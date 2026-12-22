@@ -2,6 +2,7 @@
 title: "Receipts: an audit trail for every AI run"
 description: Why every AI run in Shiba should leave a reconstructable record, what that record contains today, and where it still has gaps.
 pubDate: 2026-12-01
+updatedDate: 2026-12-22
 category: journal
 summary: An engineering note on the records Shiba keeps for approvals, runs, files, tool calls, and external actions, and why unknown stays unknown.
 ---
@@ -20,7 +21,7 @@ So the record has to be built by the system, at the moment things happen, from f
 
 ## The chain of records
 
-A run in Shiba follows a lifecycle described in the architecture notes: intake, planning, approval, dispatch, execution, evidence, verification, review, and optionally publication. Each step that matters leaves something behind.
+A run in Shiba follows a fixed lifecycle: intake, planning, approval, dispatch, execution, evidence, verification, review, and optionally publication. Each step that matters leaves something behind. **Approvals** and **Tool policy** in the table are screens in your personal workspace.
 
 | Step | What is recorded | Where you see it |
 | --- | --- | --- |
@@ -31,7 +32,7 @@ A run in Shiba follows a lifecycle described in the architecture notes: intake, 
 | Files | Size, content hash, version, source run, and the employee-profile or skill versions used | The deliverable's file card |
 | Publication | A separate approval of the captured snapshot, then the pull request link | The thread and GitHub |
 | Connected-app actions | An action receipt or error | The thread, alongside the result |
-| MCP gateway calls | Principal, tool, a hash of the arguments, and the outcome | The audit log (`GET /api/audit`) |
+| MCP gateway calls | Principal, tool, a hash of the arguments, and the outcome | **Audit log** in **Approvals**, or `GET /api/audit` |
 
 A few rows deserve a closer look.
 
@@ -77,7 +78,7 @@ That shows up in the product as refusing to tidy things up. A failed run shows a
 Being honest about the record means being honest about its limits.
 
 - **Not every lane is equally complete.** Repository runs and approvals have the most thorough records. Some newer lanes are still being brought to the same standard; the [product status page](/docs/product-status/) lists what is still partial.
-- **There is no single receipts view yet.** The records above live in different places: approval cards, Approval history, run progress, file cards, and the audit API. A unified run receipts and audit surface is part of the target UI design, not something the dashboard offers today.
+- **There is no single receipts view yet.** The records above live in different places: approval cards, Approval history, run progress, file cards, and the audit log. The dashboard has no single page that joins them today.
 - **Cost records are partial.** Budget accounting is harness-reported. Some runs have no reported cost, and the figures are not a full provider invoice.
 - **Short secret values are not redacted.** Environment variable values under eight characters are not scrubbed from output.
 - **Unit tests are not live evidence.** Much of this behaviour is covered by tests against local stubs. That establishes what the code does, not that every provider integration behaves the same way in your deployment.
@@ -90,4 +91,4 @@ The same records make rollbacks possible. [How to roll back a bad AI change](/bl
 
 ## Try it
 
-Open [the app](https://app.tryshiba.dev/tasks/), run one small artifact task, and trace it from the approval card to the file card's hash and source run. If you run your own installation, see the [self-hosting guide](/docs/self-hosting/) for where the audit database is set up.
+Open [the app](https://app.tryshiba.dev/tasks/), run one small artifact task, and trace it from the approval card to the file card's hash and source run. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. If you run your own installation, see the [self-hosting guide](/docs/self-hosting/) for where the audit database is set up.

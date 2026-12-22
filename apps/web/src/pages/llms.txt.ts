@@ -20,7 +20,7 @@ export async function GET() {
 
 > AI employees for the work behind your company. Give an employee a role and a task, provide context, approve workspace execution, and review the result.
 
-- Audience: solo builders and teams working across engineering, design, marketing, sales, operations, finance, research, and revenue planning.
+- Audience: teams working across engineering, design, marketing, sales, operations, finance, research, and revenue planning.
 - Example outputs: a code change, design specification, campaign draft, account brief, operating checklist, pipeline summary, or draft budget using supplied figures.
 - Roles: use built-in employee templates or custom instructions. Roles and skills guide work; they do not grant connected service access. The dashboard manages employee profiles under Agents.
 - Execution: artifact workspaces create reviewable files without a repository. Repository tasks use GitHub. Employee tools and supplied context use linked briefs or explicitly granted app resources. Workspace runs require exact-request human approval; pull request publication requires a separate approval of the completed changes.

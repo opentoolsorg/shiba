@@ -33,7 +33,7 @@ These pages use the workspace that you selected in the workspace switcher.
 
 | Page | What you can do |
 | --- | --- |
-| **Workspace** | See your role and your team workspaces. Set the [behaviour and brand](/docs/workspace-behaviour/) as an owner or admin. [Export or wipe your own memory](/docs/context-and-memory/#export-or-wipe-your-memory). |
+| **Workspace** | See your role and your team workspaces. Set the [behaviour and brand](/docs/workspace-behaviour/) as an owner or admin. Turn on the **Company brain** as an owner or admin. This card shows only when the person who runs Shiba has turned the feature on. [Export or wipe your own memory](/docs/context-and-memory/#export-or-wipe-your-memory). |
 | **Members** | Read-only. See the members and roles of a team workspace. Only owners and admins see pending invitations. |
 | **Connections** | Read-only. See your app accounts, or the accounts shared with the team, and their state. |
 | **Billing** | Read-only. See the credit balance, the spend and the top-ups. |

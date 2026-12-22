@@ -1,9 +1,9 @@
-// One-off motion for marketing pages. Nothing here runs when a person asks for less motion
-// or presses "Pause motion", and nothing is hidden while it waits, so no content can go missing.
+// One-off motion for marketing pages. Nothing here runs when a person asks for less motion,
+// and nothing is hidden while it waits, so no content can go missing.
 import { COATS, type CrewState } from './crew';
 
 export const SPRING = 'cubic-bezier(.2,1.5,.35,1)';
-export const quiet = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('still');
+export const quiet = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function play(el: Element | null | undefined, frames: Keyframe[], options: KeyframeAnimationOptions): Animation | null {
 	return quiet() || !el?.animate ? null : el.animate(frames, { fill: 'backwards', ...options });

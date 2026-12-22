@@ -4,6 +4,22 @@
 /welcome/ /docs/overview/ 301
 /integrations /marketplace/?type=integration 301
 /integrations/ /marketplace/?type=integration 301
+/blog/ai-employees-for-small-teams /blog/start-with-your-first-ai-employee/ 301
+/blog/ai-employees-for-small-teams/ /blog/start-with-your-first-ai-employee/ 301
+/blog/harness-and-model-choices /blog/what-is-an-agent-harness/ 301
+/blog/harness-and-model-choices/ /blog/what-is-an-agent-harness/ 301
+/blog/the-agent-loop-and-the-human-checkpoint /blog/human-in-the-loop-patterns/ 301
+/blog/the-agent-loop-and-the-human-checkpoint/ /blog/human-in-the-loop-patterns/ 301
+/docs/launch /docs/self-hosting/ 301
+/docs/launch/ /docs/self-hosting/ 301
+/docs/workspace-ready /docs/onboarding/ 301
+/docs/workspace-ready/ /docs/onboarding/ 301
+/docs/implementation-status /docs/architecture/ 301
+/docs/implementation-status/ /docs/architecture/ 301
+/docs/sandbox-cheapest-provider /docs/sandbox-providers/ 301
+/docs/sandbox-cheapest-provider/ /docs/sandbox-providers/ 301
+/docs/waitlist /docs/ 301
+/docs/waitlist/ /docs/ 301
 
 # The waitlist POST lives in the Worker on app.tryshiba.dev; Pages cannot
 # serve it. 200 = edge proxy (method, body and headers forwarded), not a

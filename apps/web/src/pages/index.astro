@@ -13,9 +13,9 @@ import MarketingPage from '../layouts/MarketingPage.astro';
 import { crew } from '../lib/crew';
 
 const repoUrl = 'https://github.com/opentoolsorg/shiba';
-const title = 'Shiba: AI employees you own and approve | Open source';
+const title = 'Shiba: AI employees that ask before they act';
 const description =
-  'Open-source, self-hosted AI employees for engineering, marketing, research and operations. Approve each plan before it runs, then review the work it returns.';
+  'Open-source AI employees for marketing, operations, research and engineering. Each one plans the job, waits for your approval, and returns work to check.';
 const heroCrew = ['marketing', 'main', 'operations'] as const;
 const { starter, business, scale } = WORKSPACE_PLANS;
 
@@ -57,8 +57,8 @@ const schema = [
     <div class="wrap">
       <div class="hello">
         <div class="copy">
-          <h1 id="home-title">Good help that asks first.</h1>
-          <p class="lead">Shiba gives your small team AI employees. Each one plans the job, waits for your yes, then returns work you can check.</p>
+          <h1 id="home-title">AI employees that ask before they act.</h1>
+          <p class="lead">Give one a job. It writes a plan, waits for your yes, and brings back work you can check.</p>
           <div class="row"><a class="btn" href={EARLY_ACCESS}>Get early access</a><a class="btn quiet" href="#jobs">See what they do</a></div>
         </div>
         <div class="crewline">
@@ -68,7 +68,7 @@ const schema = [
       <HomeBoard />
       <div class="facts">
         <div><b>Your yes first</b><p>No workspace run starts before you approve its plan.</p></div>
-        <div><b>One team price</b><p>The planned prices are for the company, not for each person.</p></div>
+        <div><b>One company price</b><p>The planned prices are for the company, not for each person.</p></div>
         <div><b>Open source</b><p>Read the code, or <a href="/docs/self-hosting/">run Shiba in your own Cloudflare account</a>.</p></div>
       </div>
     </div>
@@ -76,14 +76,14 @@ const schema = [
 
   <section id="jobs" class="tight" aria-labelledby="jobs-title">
     <div class="wrap">
-      <div class="top"><h2 id="jobs-title">Pick a job. Meet who does it.</h2><p class="lead">Each one has its own kind of work. The examples are made up. <a href="/employees/">Meet the whole crew</a></p></div>
+      <div class="top"><h2 id="jobs-title">Pick a job. Meet who does it.</h2><p class="lead">Choose the work you want off your desk. The examples are made up. <a href="/employees/">Meet the whole crew</a></p></div>
       <HomeJobs />
     </div>
   </section>
 
   <section id="team" class="tight" aria-labelledby="team-title">
     <div class="wrap">
-      <div class="top"><h2 id="team-title">Your whole team, in one room.</h2><p class="lead">Talk with each other. Hand a job to Shiba. Everyone sees the same answer.</p></div>
+      <div class="top"><h2 id="team-title">Your people and your AI employees, in one room.</h2><p class="lead">Talk with each other. Hand a job to Shiba. Everyone sees the same answer.</p></div>
       <Film spec={ROOM_FILM} tint="var(--tint-support)" />
       <div class="cards3 roomfacts">
         <article><h3>Talk is only talk</h3><p>See who is here and who is typing. A message does not start a job.</p></article>
@@ -103,7 +103,7 @@ const schema = [
         <article class="big"><h3>Watch the browser, or take over</h3><p>Follow every click. Take over to sign in, then hand it back.</p><Film spec={WEB_FILM} tint="var(--tint-engineering)" /></article>
         <div class="bsmall">
         <article>
-          <h3>Set a regular day</h3><p>The Monday report is prepared, then waits for your yes.</p>
+          <h3>Give it a regular job</h3><p>Set a day for the weekly report. Shiba prepares it, then waits for your yes.</p>
           <div class="demo"><div class="week"><span class="now">Mon<b>Ready</b><i></i></span>{['Tue', 'Wed', 'Thu', 'Fri'].map((day) => <span>{day}<i></i></span>)}</div></div>
         </article>
         <article>
@@ -121,14 +121,14 @@ const schema = [
 
   <section id="control" class="tight" aria-labelledby="control-title">
     <div class="wrap">
-      <div class="top"><h2 id="control-title">You hold the lead.</h2><p class="lead">Its tail light shows what it is doing. Your settings decide what it does alone.</p></div>
+      <div class="top"><h2 id="control-title">You decide what it does alone.</h2><p class="lead">Set what asks first, what runs by itself, and what stays off. Its tail light shows what it is doing.</p></div>
       <HomeControl />
     </div>
   </section>
 
   <section id="prices" class="tight" aria-labelledby="prices-title">
     <div class="wrap">
-      <div class="top"><h2 id="prices-title">One price for the whole team.</h2><p class="lead">These are the planned Shiba Cloud prices. They are not on sale yet. <a href="/pricing/">Compare the plans</a></p></div>
+      <div class="top"><h2 id="prices-title">One price for the company, not per person.</h2><p class="lead">These are the planned Shiba Cloud prices. They are not on sale yet. <a href="/pricing/">Compare the plans</a></p></div>
       <div class="prices">
         {[starter, business, scale].map((plan) => (
           <article class:list={[plan === business && 'mid']}><h3>{plan.name}</h3><p class="big">$<span data-price>{plan.priceUsd}</span><small> a month</small></p><p>Up to {plan.maxPeople} people</p><p class="fine">Includes ${plan.creditUsd} of run credit each month</p></article>
@@ -161,12 +161,11 @@ const schema = [
 
 <style>
   section[id] { scroll-margin-top: 72px; }
+  #home-title { text-wrap: balance; }
   .big [data-price] { font-variant-numeric: tabular-nums; }
   .skill { font-weight: 560; }
   .own { margin-top: 1.1rem; }
   .roomfacts { margin-top: clamp(1.6rem, 3vw, 2.6rem); }
   .roomfacts + .own { margin-top: 1.8rem; }
   details { border-radius: 0; }
-  /* Loops that start from nothing must show their end when motion is paused. */
-  :global(html.still) :is(.pop1, .pop2, .pop3) { animation: none !important; }
 </style>

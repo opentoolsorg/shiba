@@ -349,9 +349,8 @@ employees (`AgentMascot.tsx`), and a job has the same coat and headwear there. T
 
 **Motion.** The crew may move in a loop. Interface motion stays under 300ms.
 Only transform and opacity move, and hover motion runs only on devices that
-hover. Everything stops, and stays complete, with `prefers-reduced-motion` and
-with the Pause motion button in the footer (`html.still`). No content waits for
-a script to become visible.
+hover. Everything stops, and stays complete, with `prefers-reduced-motion`.
+No content waits for a script to become visible.
 
 **Films.** Short films in `src/data/films.ts` show one job on made-up screens.
 Say once that the job is an example. Each film has named steps to jump to, runs

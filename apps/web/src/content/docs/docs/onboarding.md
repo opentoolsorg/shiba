@@ -13,6 +13,8 @@ The app has the same list as this page. In the first-run setup, select **Operato
 
 A step shows **configuration found** when Shiba finds a saved value. That label does not test the value. A step you mark as reviewed is only a note to yourself.
 
+The app also shows a card or a label when something is missing. [Read the setup cards](#read-the-setup-cards) says what each one needs.
+
 You do not need every step. Choose what your first task needs:
 
 | First task | What to connect |
@@ -22,7 +24,7 @@ You do not need every step. Choose what your first task needs:
 | Ask for work from chat | The same, plus Slack or another chat app. |
 | Let a cloud agent read mail | A mailbox and an agent token. |
 
-> **Keep secrets in one place.** If you deployed with `pnpm run bootstrap`, put secrets in the root `.env` file and run bootstrap again. The next deploy removes a secret that you set only with `wrangler secret put`. The checklist in the app shows the `wrangler` command, which fits an installation that you deploy only with Wrangler.
+> **Keep secrets in one place.** If you deployed with `pnpm run bootstrap`, put secrets in the root `.env` file and run bootstrap again. The next deploy removes a secret that you set only with `wrangler secret put`. The checklist in the app shows the `wrangler` command, which fits an installation that you deploy only with Wrangler. A binding, such as `AI`, `BROWSER` or `FILES`, goes in the Worker config and needs a deploy.
 
 <span id="4-cloudflare-access--mandatory-webhook-bypasses-planmd-6--9"></span>
 
@@ -78,6 +80,8 @@ You have two other options:
 
 This step is optional. With Slack, people can ask for work and approve it in a channel. An empty `SLACK_APPROVERS` list allows nobody to approve. Follow [Slack setup](/docs/slack-setup/), then send one real message to test it.
 
+An AI employee can also have its own Slack app, or answer one channel of the shared app. See [Put an employee in Slack](/docs/slack-employees/).
+
 ## Receive mail with a cloud agent
 
 This step is optional. It gives an agent outside Shiba a mailbox that it can read through MCP.
@@ -98,7 +102,49 @@ This step is optional. It gives an agent outside Shiba a mailbox that it can rea
 
 See [Pair a cloud agent with its mailbox](/docs/mcp/#pair-a-cloud-agent-with-its-mailbox) and the [Email API](/docs/api/#email-api).
 
+## Read the setup cards
+
+Shiba names the missing setting but never shows its value. Some steps are for the person who needs a model. The others are for the host.
+
+| Card or notice | Where it shows | Who fixes it |
+| --- | --- | --- |
+| **Connect a model to send messages** | Chat | You, or the host |
+| **Connect ChatGPT or Claude to run tasks** | First-run setup and **Work** | You, or the host |
+| **Connect your Slack workspace** | **Settings** | The host, with [Slack setup](/docs/slack-setup/) |
+| **Needs setup** on a tool | **Tool policy**, in your personal workspace | The host |
+
+For the two model cards, open **Settings → Providers**. Sign in with ChatGPT or Claude if your installation offers it, or add an API key. The host can also add a model connection or set `AI_GATEWAY_TOKEN`. In a team workspace, an owner or admin [connects the company's AI key](/docs/team-workspaces/#chat-with-an-employee) for chat and jobs.
+
+### Tools that need setup
+
+| Tool | What it needs |
+| --- | --- |
+| Web search | `WEB_SEARCH_API_KEY`. Set `WEB_SEARCH_PROVIDER` to `tavily`, `exa` or `brave`. The default is `tavily`. |
+| Image generation | The `AI` binding, and the `FILES` or `ARTIFACTS` storage binding |
+| Browser | The `BROWSER` binding |
+| Knowledge search | The `AGENT_AUDIT` database. Without the `AI` and `MEMORY_VECTORS` bindings, it searches by keyword only. |
+
+**Ready** means that the value or binding exists. It does not mean that a test passed. An employee also needs [permission to use the tool](/docs/permissions/).
+
+### Check the setup by API
+
+`GET /api/setup/status` returns the same information. It shows the names of settings, never the values.
+
+| Field | What it tells you |
+| --- | --- |
+| `modelRoute.ready` | If you can start a task now |
+| `modelRoute.via` | The model source in use: `personal-provider`, `connection` or `gateway` |
+| `modelRoute.fix` | Where to go when no model is ready |
+| `toolSetup` | The state of each tool in the table above |
+| `channels.slack`, `channels.email` | `localConfiguration` shows if the settings are there. `missingPieces` lists the ones that are not. |
+
+Shiba keeps a passed check of the model gateway or of GitHub for up to one minute. A failed check runs again each time, so a fix shows on the next request.
+
+`liveConnection` for Slack and `liveDelivery` for email are always `unverified`. Shiba does not test them here. Send a real message or email to test each one.
+
 ## Run one test task
+
+Do this in your personal workspace, because **Turn into task** and **Approvals** work only there.
 
 Use a small public repository that you own and can delete. Keep **Create pull request** off.
 

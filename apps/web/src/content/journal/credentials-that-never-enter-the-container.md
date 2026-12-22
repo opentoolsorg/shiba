@@ -1,140 +1,97 @@
 ---
 title: Credentials that never enter the container
-description: What Shiba hands to the sandbox container, what it holds back, and where the model provider key and GitHub token are actually attached.
+description: See where your model keys and GitHub token stay while an AI agent works, how a run uses them, and the exceptions you must know.
 pubDate: 2026-09-15
+updatedDate: 2026-12-22
 category: guide
 pattern: choreography
-summary: Actors, keys, and handoffs traced from your machine to the sandbox and back out to the provider.
+summary: How a run can use your model key and GitHub token without holding them, and the cases where a secret does enter.
 ---
 
 ![Sealed glass container with key glyphs orbiting outside its boundary](/blog/credentials-that-never-enter-the-container.webp)
 
-Shiba never passes a real model-provider key or GitHub token into the sandbox
-container. The container gets a dummy key, and the real credentials are
-attached outside it, at egress and in the Worker. This post follows four actors
-through a run and shows where each secret lives at every step: the sandbox
-container, the Sandbox Durable Object, the Worker, and Cloudflare AI Gateway.
+This guide shows where your secrets are while an AI agent works in Shiba. By default, your model API key and your GitHub token stay outside the container. You will see how a run can still use them, and which exceptions put a secret inside.
 
-Every detail here comes from `README.md` and
-`apps/web/src/content/docs/docs/security.md`. Shiba is a local prototype with
-unit coverage on these paths. That is not proof of a cloud deployment, and this
-post makes no claim about a live end-to-end run.
+## Why the container should not hold a key
 
-<div class="callout">
-  <span class="callout-label">Prototype status</span>
-  <p>The credential boundary has unit coverage using fakes.
-  <code>security.md</code> says not to treat that as proof of a cloud
-  deployment, and no inference success is claimed here.</p>
-</div>
+A coding agent runs commands. It installs tools, runs tests and executes code from your repository. All of that code runs in the same container.
 
-## The one-sentence rule
+If a real key is in that container, any of that code can read it. A bad package could print the key in a log or send it to another server. A hidden instruction in a file could ask the agent to do the same.
 
-`README.md` says it directly: do not add provider credentials to the container.
+You can ask the agent to be careful, but that is not protection. It is safer when the container has nothing to steal.
 
-The container receives `DUMMY_PROVIDER_KEY`. The Sandbox Durable Object swaps in
-the real AI Gateway credential outside the container, at egress. The credential
-invariant holds for every harness.
+## How a run uses a key that it does not have
 
-That is the whole design in one sentence. The rest of this post is the
-consequences.
+Think of a hotel guest who orders dinner to the room. The guest signs with a room number. The front desk has the card details and pays. The guest never sees the card.
 
-## Actor one: the container
+A run in Shiba works in a similar way:
 
-The container is the least privileged actor and the most noisy one. It clones a
-repository, runs a coding harness, writes files, and streams output back to the
-parent UI. It has a working key-shaped value and nothing behind it.
+1. You approve the task, and a new container starts.
+2. The coding agent gets a placeholder where a key would normally be.
+3. The agent calls its model provider with that placeholder.
+4. The call leaves the container and passes through Shiba.
+5. Shiba replaces the placeholder with the real key and sends the call to the provider.
+6. The answer goes back to the agent.
 
-`security.md` states that provider credentials are not supplied to
-provider-backed harnesses in the container. They receive a dummy key, and
-provider requests are forwarded at Sandbox egress, in
-`apps/backend/src/egress.ts`.
+If something in the container copies the placeholder, it gets a value that does not work anywhere else.
 
-`spec/GOAL.md` puts the same rule in the sandbox's own requirement list as item
-seven: never pass real model-provider credentials into the container process.
-It also says the real provider key or Unified Billing credential must stay in AI
-Gateway, outside the container.
+## Where each credential stays
 
-## Actor two: egress
+| Credential | What the container has | Where the real one is |
+| --- | --- | --- |
+| Model API key | A dummy key | In Shiba's server part, or in your own AI Gateway |
+| ChatGPT plan sign-in | A placeholder token | In a store for each person, outside the container |
+| GitHub token | Nothing | In Shiba's server part |
 
-The dummy key has to work well enough that a harness does not notice the swap.
-The container calls its selected provider host, and the request is intercepted
-and forwarded through the configured AI Gateway binding.
+GitHub has one more limit. A run starts with no access to GitHub. Before it copies the code, Shiba opens a path to the approved repository only. A request to a different repository gets an error and no token.
 
-`spec/GOAL.md` describes the mechanism for the default path: intercept the
-container's HTTPS egress in the Sandbox Durable Object and forward the
-provider-native request through the account owner's AI Gateway binding.
+From inside the container, that access is read-only. The agent cannot push. Shiba pushes the change itself, after a person approves the publication.
 
-`security.md` adds two constraints worth naming. Egress is narrowed to the
-selected harness's provider host plus git, never the union across harnesses.
-There is no provider callback route. Inference is outbound only.
+## Whose key pays for the run
 
-## Actor three: AI Gateway
+This depends on who starts the task:
 
-Gateway is where the real credential lives. `README.md` notes that adding a
-provider key (BYOK) to the `default` AI Gateway is still a manual step.
+- **A signed-in person** uses their own key, or a model connection that they pick. They save it once under **Settings → Providers**. Shiba stores it encrypted and never shows it again.
+- **Slack, an automation or an MCP client**, with no signed-in person, uses the keys of the installation. The person who runs Shiba stores them in Cloudflare AI Gateway.
 
-`security.md` is careful about what forwarding proves: successful inference
-still depends on account configuration and credentials. A `401` from a provider
-is a real failure, and `troubleshooting.md` is direct about it. A 401 means the
-provider call was not successful, and egress routing alone is not inference.
+If you are signed in and have no key, Shiba tells you to connect the provider first. The task does not start. [Model authentication](/docs/model-auth/) explains keys and plans.
 
-## Actor four: the Worker and GITHUB_TOKEN
+## The network is limited too
 
-Git is a separate credential with a separate handoff. `spec/GOAL.md` allows
-`GITHUB_TOKEN` only as a Wrangler secret, and only for optional GitHub access.
-Public repositories and diff-only tasks must work without it.
+A key is one thing to protect. Your code is another. A run on the default cloud sandbox can reach only the hosts on its list: the model provider and, for a repository task, GitHub. Shiba refuses all other addresses.
 
-If `publishPullRequest` is true and no token exists, the system must fail before
-coding with a clear configuration error. If it is configured, the token stays
-out of the container. Git transport authorization is injected through Sandbox
-HTTPS interception, and the pull request API is called from Worker code.
+This has a cost that you will notice. `npm install` does not work inside a run, because the npm registry is not on the list. Plan for that. Use the tools that are already in the image, or commit what the task needs.
 
-The same line lists where the token must never appear: a clone URL, a command,
-the process environment, a log, or a UI response. `security.md` compresses it:
-`GITHUB_TOKEN` is attached in the Worker, never in the container. `README.md`
-adds that it is scoped to the approved repo for git traffic, is also used for
-Worker-side PR publishing, and should be a fine-grained token scoped to that
-repo.
+## The exceptions
 
-## Time, as a sequence
+"By default" is an important part of this guide. In these cases a secret does enter, or the protection is different.
 
-Fold the actors into order and the run reads like this.
+**Environment variables that you add to a run.** They go into the container, because your code needs them there. The agent can read them. Use test values, and never a production secret. Shiba hides these values in its output, but not a value shorter than 8 characters.
 
-1. A human approves a plan. No container exists yet.
-2. The sandbox validates an HTTPS GitHub URL, clones the requested branch, and
-   starts a harness.
-3. The harness is handed a dummy key, and the process environment contains no
-   real credential.
-4. The harness makes a provider request to its allowed host. Egress intercepts
-   it and forwards it through AI Gateway, which holds the real key.
-5. Git traffic is authorized in the Worker, not the container.
-6. On completion, cancel, or reclaim, the sandbox is destroyed.
+**The Antigravity plan sign-in.** This optional connection stores a Google sign-in inside the container. Code from the repository can read it. Do not use it with a repository that you do not trust. It is off in the default settings.
 
-Each step hands the work forward without handing over the secret.
+**Runs on your own computer.** They do not use the cloud container at all. The coding agent uses the sign-in that is already on that computer. The task runs as your user, with your access.
 
-## The Devin exception
+**Secrets in your repository or your task.** Shiba cannot protect a key that you commit to the code or paste into the message. It hides known patterns, but it cannot find every secret.
 
-One harness does not fit the AI Gateway shape. The `devin` harness is not an AI
-Gateway provider. Its CLI authenticates to Cognition's own backends with an
-account API key set as a Worker secret, `DEVIN_API_KEY`. The container's
-`credentials.toml` carries a dummy, and the egress forwarders replace the
-authorization header with the real Bearer.
+The [security page](/docs/security/#where-credentials-stay) keeps the current list.
 
-The invariant survives the exception, but only because the swap happens in a
-different place.
+## Five checks before you connect a real account
 
-## What is not claimed
+1. **Give the smallest access.** For GitHub, use a fine-grained token. Allow only the repositories that Shiba needs.
+2. **Set a limit at the provider.** The container cannot read your model key, but the agent can still spend money through it.
+3. **Search the repository for secrets.** Remove them, and replace each one that you find.
+4. **Use test data.** If a run needs a database, give it a test database.
+5. **Read the diff before you publish.** Look for new network calls and for changes to build files.
 
-`security.md` is explicit that these boundaries have unit coverage and that you
-should not treat that as proof of a cloud deployment. The unit tests use fakes.
-`docs/verification/verification.md` lists the live cloud run as not attempted.
+The second check surprises people. Hiding a key stops theft of the key. It does not stop a long and expensive run.
 
-Two things are deliberately absent from this post. There is no measured price or
-end-to-end cloud usage to report, and there is no latency comparison between
-configurations. The costs document omits earlier cost-ratio language on purpose,
-because it is not evidenced.
+## What this does not prove
 
-Read next: [harness and model choices](/blog/harness-and-model-choices/). The
-[Security docs](/docs/security/) hold the current credential rules, and [least
-privilege for AI agents](/blog/least-privilege-for-ai-agents/) covers the
-permission layers around them.
+Shiba is in early access. These rules are in the code and have tests. The tests do not prove that your own installation is set up well. No complete live run on a cloud installation is on record yet.
+
+If you run Shiba, test it with an account that you can afford to lose. The [readiness checklist](/docs/readiness/) has the steps.
+
+## Next step
+
+Read the [security page](/docs/security/) before you connect a private repository. Then see [least privilege for AI agents](/blog/least-privilege-for-ai-agents/), which covers the permissions around the keys. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. You can also [run Shiba yourself](/docs/self-hosting/).

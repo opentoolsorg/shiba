@@ -236,7 +236,7 @@ Two tools help an agent sign in to another service with a code or a link from em
 
 Both return the sender and the time, never the full message. Register the address and assign it to the agent first.
 
-## Memory ownership and legacy compatibility
+## Memory of a token
 
 Each token has its own memory. `memory_recall` and `memory_sessions` return only what the same token name saved. A client cannot ask for another agent's memory.
 
@@ -366,13 +366,27 @@ A client can ask for one level instead of a list of scopes:
 
 To see or remove these clients, open **Settings → Connected apps**.
 
+### If you use Cloudflare Access
+
+OAuth clients also call these addresses. They cannot complete an Access login, so each address must bypass Access:
+
+- `/.well-known/oauth-authorization-server`
+- `/.well-known/oauth-protected-resource`
+- `/oauth/register`
+- `/oauth/token`
+- `/oauth/revoke`
+
+Do not bypass `/oauth/authorize`. A person signs in and gives consent there. The Alchemy deploy does not add these five bypasses. Add them yourself in Cloudflare One, for both deploy paths.
+
 ## MCP Registry search and publisher verification
 
-You can search the official MCP Registry through the API. The dashboard has no screen for it yet.
+You can search the official MCP Registry through an API address. The dashboard has no screen for it yet. Sign in to Shiba, then open this address in the same browser:
 
-```bash
-curl -H "Authorization: Bearer shk_…" "https://<worker-host>/api/v1/mcp/registry/search?q=weather"
+```text
+https://<worker-host>/api/v1/mcp/registry/search?q=weather
 ```
+
+An API key does not work here. Shiba answers it with `501`.
 
 Each result says if the server's host belongs to the publisher's domain. Use this as a warning sign, not as proof of ownership. A GitHub name in the registry does not count as a domain. A result with no fixed address has no `endpoint`.
 
@@ -380,7 +394,7 @@ A result does not add a trusted host, turn on a server or grant it. Follow the n
 
 ## 4. How `/mcp` is authenticated
 
-If you use Cloudflare Access, `/mcp` and `/mcp/*` must bypass it. An MCP client cannot complete an Access login. The Worker checks each request itself:
+If you use Cloudflare Access, `/mcp` and `/mcp/*` must bypass it. An MCP client cannot complete an Access login. Clients that sign in with OAuth need [five more bypasses](#if-you-use-cloudflare-access). The Worker checks each request itself:
 
 - It looks up the token's hash. A missing, unknown, revoked or expired token gets `401`. A storage failure also gets `401`.
 - It checks the token's scopes on every tool call.

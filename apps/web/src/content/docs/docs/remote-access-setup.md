@@ -52,11 +52,13 @@ After pairing, start the daemon again at any time with:
 node scripts/shiba-local-daemon.ts
 ```
 
-### Rollout order
+### Update the dashboard before the desktop app
 
-Shiba Desktop never creates a pairing token. Its window tells you to pair in a browser. An older dashboard can still show **Add computer** inside the app window. To avoid that, deploy the current dashboard before you update the desktop app, or at the same time.
+Shiba Desktop never creates a pairing token. Its window tells you to pair in a browser. An older dashboard can still show **Add computer** inside the app window. To avoid that, deploy the current dashboard first, or update both at the same time.
 
-## Outbound Agent Host control-plane slice
+<span id="outbound-agent-host-control-plane-slice"></span>
+
+## Connect with Agent Host
 
 Agent Host is a newer way to connect a Mac or a server that you control. Each device has its own Ed25519 key and credentials that last 15 minutes and renew. All traffic is outbound HTTPS, so the machine opens no port.
 

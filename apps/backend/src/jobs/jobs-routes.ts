@@ -10,6 +10,9 @@ import {
   callFollowupInputSchema,
   contentDraftInputSchema,
   dataQuestionInputSchema,
+  SEO_PHRASE_MAX_CHARS,
+  seoBriefInputSchema,
+  seoRefreshInputSchema,
 } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { getFile } from "../files/files-store.js";
@@ -21,6 +24,7 @@ import {
   requireSameOriginBrowserMutation,
   resolveRequestIdentity,
 } from "../request-auth.js";
+import { runWebSearch, webSearchConfigured } from "../tools/web-search.js";
 import { loadWorkspaceBehaviourPrompt } from "../workspace-behaviour-store.js";
 import { callTranscript, runCallFollowup } from "./call-followup.js";
 import { runContentDraft } from "./content-draft.js";
@@ -28,6 +32,9 @@ import { runAdReport } from "./data/ad-report.js";
 import { assertQuestionFile, runDataQuestion } from "./data/data-question.js";
 import { JobError, type JobModel, resolveJobModel } from "./job-model.js";
 import { JobsStore } from "./jobs-store.js";
+import { publicPageUrl, readPage } from "./seo/page-reader.js";
+import { runSeoBrief } from "./seo/seo-brief.js";
+import { runSeoRefresh } from "./seo/seo-refresh.js";
 
 /** Model calls per organization over 24 hours. It limits what one company can spend by mistake. */
 const DAILY_CALL_LIMIT = 100;
@@ -163,6 +170,48 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
       const workspaceGuidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
       return await runJob(store, "ad_report", `${file.name}, last ${days} days`.slice(0, AGENT_JOB_TITLE_MAX_CHARS), () =>
         runAdReport({ env, file, r2Key, days, model, workspaceGuidance }),
+      );
+    } catch (error) {
+      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      throw error;
+    }
+  }
+
+  if (pathname === "/api/jobs/seo-refresh") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    const notJson = requireApplicationJson(request);
+    if (notJson) return notJson;
+    const input = seoRefreshInputSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success) return json({ error: "Choose a file." }, 400);
+    try {
+      const { file, r2Key } = await readableFile(env, org.orgId, userId, input.data.fileId);
+      assertQuestionFile(file);
+      return await runJob(store, "seo_refresh", `Pages to refresh, ${file.name}`.slice(0, AGENT_JOB_TITLE_MAX_CHARS), () =>
+        runSeoRefresh({ env, file, r2Key }),
+      );
+    } catch (error) {
+      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      throw error;
+    }
+  }
+
+  if (pathname === "/api/jobs/seo-brief") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    const notJson = requireApplicationJson(request);
+    if (notJson) return notJson;
+    const input = seoBriefInputSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success)
+      return json({ error: `Add a search phrase of up to ${SEO_PHRASE_MAX_CHARS} characters.` }, 400);
+    const { phrase } = input.data;
+    try {
+      const address = input.data.url && publicPageUrl(input.data.url).href;
+      const search = webSearchConfigured(env) ? (query: Parameters<typeof runWebSearch>[1]) => runWebSearch(env, query) : null;
+      if (!address && !search)
+        throw new JobError("Web search is not set up on this deployment, so Shiba needs the address of a page.", 409);
+      const model = await resolveJobModel(env, org.orgId);
+      const workspaceGuidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
+      return await runJob(store, "seo_brief", `Brief: ${phrase}`, async () =>
+        runSeoBrief(input.data, { page: address ? await readPage(address) : null, search, model, workspaceGuidance }),
       );
     } catch (error) {
       if (error instanceof JobError) return json({ error: error.message }, error.status);

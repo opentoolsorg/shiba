@@ -1,7 +1,4 @@
----
-title: Waitlist signups
-description: See how the public signup form stores an entry, and how the operator of the installation lists or deletes entries through the API.
----
+# Waitlist signups
 
 The website has a signup form at `/waitlist/` for project updates and contributors. This page is for the person who operates the Worker behind that form. It explains what is stored, and how to list or delete entries.
 
@@ -31,7 +28,7 @@ The API accepts a request only if:
 - the email, the interest and the consent are valid
 - the hidden `company` field is empty
 
-The API allows five signups for each IP address in a clock hour. It stores a hash of the address, not the address itself. This is basic protection. For a busy site, add Cloudflare WAF or Turnstile.
+The API allows five signups for each IP address in a clock hour. It stores a SHA-256 hash of the address without a secret, so an IPv4 address can be guessed back from it. This is basic protection. For a busy site, add Cloudflare WAF or Turnstile.
 
 A new address and a repeated address get the same answer, `{ "ok": true }`. A repeated signup changes nothing. So the public API never shows who is on the list.
 
@@ -75,6 +72,6 @@ When the deployment manages Cloudflare Access, Access protects the full hostname
 
 ## Related
 
-- [Security](/docs/security/): see how sign-in and public routes work.
-- [Deployment](/docs/deployment/): set up Cloudflare Access for your hostname.
-- [Contributing](/docs/contributing/): help to build Shiba.
+- [Security](https://tryshiba.dev/docs/security/): see how sign-in and public routes work.
+- [Deployment](https://tryshiba.dev/docs/deployment/): set up Cloudflare Access for your hostname.
+- [Contributing](https://tryshiba.dev/docs/contributing/): help to build Shiba.

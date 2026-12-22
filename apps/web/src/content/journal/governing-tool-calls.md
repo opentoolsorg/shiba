@@ -2,6 +2,7 @@
 title: "Tool calling in AI agents: governing it with Ask, Auto, Off"
 description: How tool calls work in AI agents, why they need governing, and how Shiba's Ask, Auto, and Off levels control each employee tool.
 pubDate: 2026-11-26
+updatedDate: 2026-12-22
 category: guide
 summary: What a tool call is, where the risk sits, and a practical way to set Ask, Auto, or Off for each tool an employee can use.
 ---
@@ -43,17 +44,19 @@ Policy and connection access are checked again when the tool is invoked, so an e
 
 ## Ask, Auto, and Off
 
-The fourth layer is where most day-to-day decisions happen. In **Tool policy**, each employee tool has one of three levels:
+The fourth layer is where most day-to-day decisions happen. **Tool policy** covers the employees in your personal workspace. It is not available for team employees today. Each tool there has one of three levels:
 
 | Level | What happens | Typical use |
 | --- | --- | --- |
 | **Ask** | Every call waits for a person to approve the exact payload. | Writes, sends, anything external. Default for actions that change something. |
-| **Auto** | The call runs without a per-call card. | Reads you are comfortable with. Default for reads. |
+| **Auto** | The call runs without a per-call card. | Reads you are comfortable with. Default for most reads, and for questions to other employees. |
 | **Off** | The tool never runs, and the employee no longer sees it. | Tools this employee's job does not need. |
 
-Some tools are restricted to **Ask** or **Off** only: coding run requests, connected-app execution, and sending email. Those cannot be switched to Auto. Queueing a coding run also produces its own separate approval before the sandbox starts, whatever level the tool has.
+One read is different. Opening a web page in the employee's browser starts on **Ask**, because the page address can carry data out. You can switch it to Auto.
 
-The levels apply to one employee's actions during a run. They never replace the approval that starts a workspace run, publishes a pull request, or sends from a mailbox. The [approvals guide](/docs/approval-gates/) covers those separate decisions.
+Three tools are restricted to **Ask** or **Off** only: coding run requests, connected-app execution, and sending email. Those cannot be switched to Auto. Queueing a coding run also produces its own separate approval before the sandbox starts, whatever level the tool has.
+
+The levels apply to one employee's tool calls. They never replace the approval that starts a workspace run, publishes a pull request, or sends from a mailbox. The [approvals guide](/docs/approval-gates/) covers those separate decisions.
 
 ## Choosing a level, tool by tool
 
@@ -63,7 +66,7 @@ A simple process works for most teams.
 
 **Leave writes on Ask.** The default is Ask for tools that change something. Keep it there until you have seen enough approvals to know the pattern is safe.
 
-**Promote reads to Auto deliberately.** Reads default to Auto. If a read touches sensitive data, consider moving it to Ask, at least at first. A connected-app search that needs approval stops and asks; once approved, the employee repeats the same search and receives the results.
+**Promote reads to Auto deliberately.** Most reads default to Auto. If a read touches sensitive data, consider moving it to Ask, at least at first. A connected-app search that needs approval stops and asks; once approved, the employee repeats the same search and receives the results.
 
 **Let repetition inform you.** When you approve the same tool twice within 14 days, **Tool policy** suggests switching it to Auto. On an approval card, **Approve and always allow** approves that call and switches the tool to Auto in one step. Both actions need permission to manage the employee. Treat the suggestion as a prompt to think, not a default to accept: two identical approvals of a harmless read are a good reason to promote; two approvals of a send are not.
 
@@ -95,4 +98,4 @@ Per-call approval assumes a person is available to decide. If your workflow need
 
 ## Try it
 
-Open [the app](https://app.tryshiba.dev/tasks/), pick one employee, open **Tool policy**, and set Off for every tool its job does not need. If you run your own installation, start with the [self-hosting guide](/docs/self-hosting/), then do the same before granting any connected account.
+Open [the app](https://app.tryshiba.dev/tasks/), open **Employees → Tool policy**, pick one employee, and set Off for every tool its job does not need. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. If you run your own installation, start with the [self-hosting guide](/docs/self-hosting/), then do the same before granting any connected account.

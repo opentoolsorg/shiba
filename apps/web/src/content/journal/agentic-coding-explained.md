@@ -2,6 +2,7 @@
 title: Agentic coding, explained for the people who review it
 description: What actually happens when an AI agent writes code, where runs go wrong, and a reviewer's checklist for the pull requests it produces.
 pubDate: 2026-11-29
+updatedDate: 2026-12-22
 category: guide
 summary: How an agentic coding run works from brief to pull request, where it goes wrong, and what a reviewer should check.
 ---
@@ -18,12 +19,12 @@ In Shiba, a coding run moves through a fixed sequence. Knowing it helps you unde
 
 1. **Brief.** Someone describes the change: the repository, the branch, the outcome, and any constraints.
 2. **Approval to run.** Shiba shows an approval card with the exact request, including the repository, branch, harness, model, and whether a pull request is requested. Nothing executes until a person approves it.
-3. **Execution.** A fresh container starts, clones the repository, and runs the selected coding agent. The agent reads files, edits them, and runs commands. Network access is deny-by-default, and the container never receives real provider or GitHub credentials.
+3. **Execution.** A fresh container starts, clones the repository, and runs the selected coding agent. The agent reads files, edits them, and runs commands. By default, the network is closed except for a short list of hosts, and real provider and GitHub credentials stay out of the container. The [security page](/docs/security/) lists the exceptions.
 4. **Capture.** When the agent finishes, Shiba captures the changed files and the diff from the repository's settled state, along with any reported checks.
 5. **Approval to publish.** If a pull request was requested, Shiba asks for a second approval covering the captured changes. Only after that does it push a branch and open the pull request.
 6. **Review.** Optionally, a read-only reviewer posts findings on the pull request. Then human review and your team's normal merge process take over.
 
-Two details matter for reviewers. First, the publication approval applies to a frozen snapshot, so the pull request you see is the exact set of files someone approved for publishing. Second, neither approval in Shiba is a merge approval. The [pull request review guide](/docs/review/) covers that flow.
+Two details matter for reviewers. First, the publication approval applies to a frozen snapshot, so the pull request you see is the exact set of files someone approved for publishing. Second, neither of these approvals allows a merge. A merge in Shiba needs its own approval. The [pull request review guide](/docs/review/) covers that flow.
 
 ## Where agentic runs typically go wrong
 
@@ -62,13 +63,13 @@ Some checks are handled before the pull request reaches you, which lets you focu
 
 **Secret values in the diff.** If a run was given environment variables and the change adds one of those values, the run fails and the change is dropped. Values of eight or more characters are redacted from progress, summaries, stderr, and the pull request body. Shorter values are not redacted, so do not rely on this for short secrets. See [task settings](/docs/task-settings/).
 
-**Credentials in the container.** The GitHub publishing token stays on the Worker and never enters the container, so the agent could not have pushed anything on its own.
+**Credentials in the container.** The GitHub publishing token stays on the Worker. The container has read-only access to the approved repository, so the agent could not have pushed anything on its own.
 
 None of this checks correctness. It narrows what can sneak into the diff; it does not tell you whether the diff is right.
 
 ## Reading review findings
 
-If **Read-only review after publish** was selected, a reviewer posts findings on the pull request as a GitHub review comment. Findings point to files and lines and explain possible problems. Medium- and high-severity findings can appear inline. The reviewer does not edit code.
+If **Read-only review after publish** was selected, a reviewer posts findings on the pull request as a GitHub review comment. Findings point to files and lines and explain possible problems. Medium- and high-severity findings can appear inline. The reviewer does not edit code. When new commits reach that pull request, a follow-up review can start without a new approval.
 
 Treat findings as leads. Check each one against the change and the tests. Some will be wrong; some real problems will not be flagged. The value is in catching the obvious things so your attention goes to the subtle ones.
 
@@ -84,4 +85,4 @@ Agentic coding works best on well-scoped changes in codebases with decent tests:
 
 ## Try it
 
-Open [the app](https://app.tryshiba.dev/tasks/), run a small repository task with **Create pull request** off, and review the returned diff with the checklist above. To run Shiba against your own repositories, start with the [self-hosting guide](/docs/self-hosting/).
+Open [the app](https://app.tryshiba.dev/tasks/), run a small repository task with **Create pull request** off, and review the returned diff with the checklist above. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. To run Shiba against your own repositories, start with the [self-hosting guide](/docs/self-hosting/).

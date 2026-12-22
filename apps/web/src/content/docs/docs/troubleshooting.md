@@ -5,6 +5,8 @@ description: Find the next step when you cannot sign in, a task waits or fails, 
 
 Find your question below. Each answer gives the first thing to check.
 
+**Turn into task**, **Approvals** and **Tool policy** work only in your personal workspace. If you cannot find one of them, open the workspace menu and select **Personal workspace**.
+
 ## Do I need GitHub?
 
 Only for a repository task. For other work, choose one of these:
@@ -18,15 +20,22 @@ See [Give your first task](/docs/getting-started/).
 
 Open **Employees**. Then check that the right personal or team workspace is selected. An archived employee is under the **Archived** tab.
 
+## I cannot find Turn into task
+
+You are probably in a team workspace. Select **Personal workspace** first.
+
+If you joined by invitation, your account cannot run tasks today. You can chat with employees and use [Jobs](/docs/jobs/). See [what an invited account cannot do](/docs/permissions/#what-an-invited-account-cannot-do).
+
 ## I cannot sign in
 
 1. Check that the Shiba address is correct.
 2. Check that you use an account that may enter that workspace.
-3. If it still fails, ask the person who runs your installation.
+3. If you have no account, select **Ask for access** on the sign-in page. The hosted app is by invitation.
+4. If it still fails, ask the person who runs your installation.
 
 ## My task is waiting
 
-1. Open **Work**, then **Approvals**, and look for a request that waits for a decision.
+1. In your personal workspace, open **Work**, then **Approvals**. Look for a request that waits for a decision. In a team, look in the room where the request was made.
 2. Read the request, then approve or reject it.
 3. If you cannot decide it, ask a person who can.
 4. If the task runs on your own computer, check that the computer is connected.
@@ -42,7 +51,7 @@ Read the error in the thread. These are common causes:
 - Shiba has no access to the repository.
 - The brief is too large for one task.
 
-Keep the error message, because the person who helps you needs it. A failed task has no checked result. Read any partial files before you use them.
+Keep the error message, because the person who helps you needs it. A failed task has no checked result, and Shiba does not save its unfinished files.
 
 ## I cannot see a pull request
 
@@ -58,7 +67,7 @@ An app in the list, a logo or a template does not give access. Check these three
 
 1. The app is set up for your installation.
 2. You are signed in to the right account.
-3. The employee has permission in **Tool policy**.
+3. The employee has permission. In your personal workspace, check **Tool policy**. In a team, open the employee's page and check **Tools**.
 
 See [Connections and tools](/docs/connections/).
 

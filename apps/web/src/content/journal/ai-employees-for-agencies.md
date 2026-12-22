@@ -2,92 +2,119 @@
 title: Running AI employees for client work (agencies)
 description: How an agency can separate client work, context, accounts, and costs when AI employees draft deliverables, and where one installation is not enough.
 pubDate: 2026-12-04
+updatedDate: 2026-12-22
 category: guide
 summary: Client separation, approvals, cost allocation, and delivery for agencies using AI employees, including when each client needs its own installation.
 ---
 
 ![Three sealed glass server pods behind partition walls linked to one approval console](/blog/ai-employees-for-agencies.webp)
 
-This guide is for agencies and consultancies that want AI employees to draft client deliverables. It covers how to keep one client's context and accounts away from another's, how to allocate costs, and how to deliver work without leaking it. It also covers the point where a single Shiba installation stops being enough.
+This guide gives you a setup for client work with AI employees. It shows where each client's files, accounts and costs go, and how to deliver a result to the right people. It also shows when a client needs a separate installation.
 
-The sources are the [Security](/docs/security/), [Work with your team](/docs/team-workspaces/), [Context and memory](/docs/context-and-memory/), [Files and revisions](/docs/artifacts/), and [Costs](/docs/costs/) docs.
+Take an agency with two clients, a bakery chain and a dental clinic. The same people work for both. The largest risk is a good draft that holds the wrong client's facts. So decide where the work lives before you write any instructions.
 
-## The agency problem is separation
+## Choose the boundary first
 
-A product team uses AI employees on one company's work. An agency uses them on several companies' work at once, often with the same people and the same templates. The main risk is less about bad output and more about the right output reaching the wrong client: a fact from one client's brief in another's draft, a connected account granted too broadly, or a download link forwarded to the wrong inbox.
+Shiba has two levels of separation. They are not equal.
 
-So the setup questions come before the prompting questions. Where does each client's work live, whose accounts does it use, and who can see the result?
+| Boundary | What it separates |
+| --- | --- |
+| **Installation** | The hosting account, the data, the provider keys, the approver lists and the bill |
+| **Team workspace** | Members, employees, workspace app accounts, rooms and shared work, inside one installation |
 
-## Decide the boundary first
+One installation belongs to one account. Shiba does not isolate customers from each other inside it. A team workspace keeps work in order, and it is not a security wall between clients. [Security](/docs/security/) explains the limits.
 
-Shiba has two levels of separation, and they are not equal.
+Use this rule:
 
-| Boundary | What it separates | What it does not promise |
-| --- | --- | --- |
-| **Installation** | Everything: the Cloudflare account, provider keys, approver lists, data, and billing. | Nothing beyond your own account's controls. |
-| **Team workspace** | Members, employee profiles, skills, workspace connections, and shared work within one installation. | Cross-customer multi-tenant isolation. |
+- **Separate installation:** the contract asks for isolated data, or the client wants to own the keys. Start with the [self-hosting guide](/docs/self-hosting/).
+- **One installation, one team workspace for each client:** the work is less sensitive, and the client accepts your hosting.
 
-The Security page is explicit: each installation is account-owned, and the application does not provide cross-customer multi-tenant isolation. Workspaces are a way to organize and scope work inside one installation. They are not a security wall between clients who do not trust each other.
+## Set up one workspace for each client
 
-A practical rule:
+Check the workspace switcher before you create anything. A record belongs to the workspace that you selected.
 
-- If a client's contract requires their data to be isolated from other clients, or they want to own the infrastructure and keys, give them their own installation. Self-hosting in the client's Cloudflare account is one way to do that; see the [self-hosting guide](/docs/self-hosting/).
-- If the work is lower sensitivity and the client is comfortable with your agency's infrastructure, one installation with a team workspace per client is simpler to run.
+**Members.** Invite only the people who work for that client. A new member does not get your app accounts, your model accounts or each team room.
 
-Approver lists such as `SLACK_APPROVERS` and `DASHBOARD_APPROVERS` are configured per installation, which is another reason a client with strict approval requirements may need their own.
+**AI key.** An owner or admin saves a key from the AI provider in the workspace settings. That key pays for the team's chat replies.
 
-## Set up a workspace per client
+**App accounts.** An owner or admin connects the client's account to that workspace. Shiba does not copy a member's private account into it. Then give access to the exact member, employee and resources. See [Connections and tools](/docs/connections/).
 
-Within one installation, create a team workspace per client and use the workspace switcher before creating an employee, saving a skill, or starting work. Personal records stay personal; team records belong to the selected workspace.
+**Employees.** **Hire** creates a copy in the workspace that you have open. To move a profile that you tuned for another client:
 
-Then grant access deliberately:
+1. In **Employees**, open **Templates**, then **My templates**.
+2. Select **Copy pack**. Remove each client name and fact from the text.
+3. Switch to the other client's workspace.
+4. Select **Import**, open **Paste import**, and paste the text.
+5. Read it, then select **Create employee from pack**.
 
-- **Members.** Invite only the people working on that client. Joining a workspace does not hand a member every connected account, the operator's model credentials, or billing.
-- **Connections.** A workspace app account has its own owner or admin setup and consent. It never borrows a member's private account. Grant each employee access to the specific resources the job needs. See [Permissions and roles](/docs/permissions/).
-- **Employees.** Use a template as a starting point, then adapt the instructions to the client. **Copy pack** and **Hire** let you reuse a well-tuned profile across workspaces without retyping it. Strip any client-specific detail before copying.
+The pack creates an active employee at once, so do the clean-up before you paste. [Employee templates](/docs/templates/) covers the other options.
 
-## Watch your private memory library
+## Keep client facts in the client's rooms
 
-This is the trap most likely to catch an agency. Shiba's memory source library is owner-private: it belongs to your signed-in account, and selecting a team workspace does not make it team-readable or scope it to that client. Your Client A fact sheet is still in your library when you switch to Client B's workspace.
+Some tools exist only in your **Personal workspace** today. **Turn into task**, **Tool policy**, routines, memory sources and memory projects are there. A team workspace does not show them.
 
-That is fine for privacy, and it means separation is your job. Two habits help:
+This matters for client facts. Your saved sources stay private to you, whichever workspace is open. They do not separate one client from another, and your colleagues cannot read them.
 
-- Name sources with the client in the title, so recall results make their origin obvious.
-- Use memory projects, which group up to eight sources around a purpose, one per client engagement. Choosing the project in the task composer makes the context selection explicit and visible on the approval card.
+For a team workspace, use these places:
 
-Before approving any run that used private context, read the brief on the approval card for anything from the wrong client. The [context and memory guide](/blog/context-and-memory-for-ai-employees/) covers how snapshots are frozen at approval.
+- **Room notes.** Keep the client's fact sheet and tone rules as shared notes in the client's room. You can add up to eight notes to a work request.
+- **Workspace files.** Use **Copy to workspace** on a personal file when the whole client team may read it. This is for people. Copy the facts that an employee needs into a room note.
+- **The request itself.** Put the facts that must be right in the task text.
 
-## Approvals and review
+A work request holds the task, messages, notes and employee profile. Together they must fit in 4,000 characters, so keep each note short.
 
-Every repository or artifact-workspace run waits for a person to approve the exact request, and publishing a pull request or sending from a mailbox is a separate approval. For agency work, decide in advance who approves for each client. An account manager may approve a draft run, while publication to a client's repository should be someone who knows that codebase.
+Also check what an employee knows before it answers in Slack. Its instructions and its employee-wide memory go into those answers. Remove private client facts first.
 
-Review the output before it goes to a client, not after. A file labeled **Captured** passed presence and size checks only, so read it for accuracy and for anything that belongs to another engagement. The checklist in [checking AI agent output](/blog/checking-ai-agent-output/) works well as a pre-delivery gate.
+If you use your personal memory for a client, make one project for each engagement and put the client's name in each title. [Context and memory](/blog/context-and-memory-for-ai-employees/) explains the steps.
 
-## Delivering the work
+## Ask, approve and review
 
-How you hand work over matters as much as how it was made.
+Your team can do two things today with no approval card. They can chat with an employee, alone or in a group chat. They can also use [Jobs](/docs/jobs/) to turn a brief or a CSV file into a draft. Neither one starts a run.
 
-- **Named deliverables** download only for people with authorized access to the run.
-- **Artifact ZIP links** are signed and expire after seven days, but anyone with the complete link can download the archive before then. Treat the link like the files.
-- **Chat attachments.** If a run starts in a supported Slack, Discord, or Telegram conversation, Shiba attaches captured files back there, and the chat platform controls who sees them. Start client runs only in conversations whose members may see the result.
-- **Sharing a saved task** into a collaboration room creates an editable copy. It does not move the original, start execution, or grant access to the private sources behind it.
+Files and code need a run, and a person must approve it. In a team room, that starts with **Request employee work**. An account that joined by invitation [cannot start a run](/docs/permissions/#what-an-invited-account-cannot-do) today, also when it is a workspace admin. So the person who runs your installation makes the request, approves it, and shares the result in the room.
 
-None of these sends anything to a client automatically. A draft stays a draft until someone delivers it.
+Agree on two names for each client:
 
-## Allocating costs per client
+1. The person who checks the brief before that request, such as the account manager.
+2. The person who checks the result before it leaves, such as the lead for the client's code.
 
-Shiba itself is free software. Hosting and model usage are what you pay for, and agencies usually need to attribute those to clients.
+A pull request needs a second approval, and so does a merge.
 
-If clients run their own installations, costs land in their own Cloudflare and provider accounts. Within a shared installation, the optional prepaid credits feature charges each workspace up front through Stripe, which maps naturally to a workspace per client. Credits pay for compute time and for models the installation pays for. Runs on a person's own provider key, a ChatGPT or Claude plan, or a paired computer do not draw on credits.
+Read each file before it goes to the client. **Captured** means that Shiba saved a complete file. It does not mean that the facts are correct. Look for facts that belong to another client. [Checking AI agent output](/blog/checking-ai-agent-output/) has a checklist.
 
-To quote a client before you have history, estimate from a pilot: run a few representative tasks, read token usage from your provider's dashboard, and multiply by current prices. Add hosting. Remember that planning can use model time before approval. More on the method in [what AI agents cost to run](/blog/ai-agent-costs/).
+## Deliver to the right people
 
-## When Shiba is not the right fit for an agency
+| Way | Who can open it |
+| --- | --- |
+| Named file in Shiba | People who have access to the run |
+| ZIP link | Anyone who has the complete link, for seven days |
+| File in Slack, Discord, Telegram or Teams | People in that conversation |
 
-If you need strong multi-tenant isolation inside a single shared deployment, Shiba does not offer it, and running an installation per client adds operational work. If your clients expect fully automated publishing to their channels, Shiba's separate publication approvals will feel slow. And if a client's main need is a role whose template is still unverified, such as sales or design, set expectations accordingly and check [Product status](/docs/product-status/).
+A task that starts in one of those chat apps sends its named files back to the same conversation. In Teams, you accept each file before Teams saves it.
 
-It fits agencies that already review everything before it ships and want the separation to be explicit rather than assumed.
+One case surprises agencies. If a Slack channel is shared with another company, Shiba attaches no files there. The file stays in Shiba. Download it, read it, and send it yourself. [Files and revisions](/docs/artifacts/) has the details.
 
-## Try it
+## Put the cost on the right client
 
-Create a team workspace for one client in [the Shiba app](https://app.tryshiba.dev/tasks/), add a single employee with one granted connection, and run a draft task end to end. For a client that needs its own installation, start from the [self-hosting guide](/docs/self-hosting/). The [AI employees for agencies](/industries/agencies/) page lists example agency workflows.
+Shiba is free software. You pay for hosting and models.
+
+If a client has its own installation, the bill goes to that client's accounts. In one shared installation, the host can turn on prepaid credits. Each workspace then has its own balance, and **Settings → Usage** shows the spend by person, employee and thread.
+
+Know two rules before you promise a price:
+
+- **A client's own AI key does not make a cloud run free.** The key pays for the model. Credits still pay for the computer time.
+- **At zero credit, work stops.** New runs do not start and running ones stop. By default this includes runs on your own key, a ChatGPT or Claude plan, or a paired computer.
+
+To make a quote, run a few typical tasks first and read the cost. [Costs](/docs/costs/) explains credits and limits.
+
+## When Shiba is the wrong fit
+
+- You need strong isolation between clients inside one installation.
+- Your clients expect posts to go live with no person in between.
+- You need a long production record. Shiba is in early access, and no complete live run is on record yet. See [Product status](/docs/product-status/).
+
+## Next step
+
+Choose one client with low-risk work. Create the workspace, one employee and one room. Then ask for one draft in chat, or use the **Content** job, and check it for that client. [Work with your team](/docs/team-workspaces/) has the setup steps.
+
+Hosted access is by invitation, and it covers chat and jobs today. To run tasks for clients, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/). The [agencies page](/industries/agencies/) lists example work.

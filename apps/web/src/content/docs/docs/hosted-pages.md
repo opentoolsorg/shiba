@@ -18,7 +18,7 @@ Hosted pages are off by default. The person who hosts Shiba turns them on with `
 
 The file picker takes files, not folders, so every file goes at the top level. To use folders, ask an employee to build the page, or use the [API](#api).
 
-An employee can also build the page for you. Give the employee **Save hosted page previews** in **Tool policy**, then ask for the page. By default, you approve each set of files before Shiba saves it.
+An employee in your personal workspace can also build the page for you. **Tool policy** is not available for team employees yet. Give the employee **Save hosted page previews** in **Tool policy**, then ask for the page. By default, you approve each set of files before Shiba saves it.
 
 ### File types and limits
 
@@ -71,7 +71,7 @@ In your personal scope, you approve your own request. Your account must be in `D
 
 To stop sharing, select **Unpublish**. The link stops at once. If you publish again, the page gets a new link.
 
-A workspace can also turn off **Public share links** in **Settings → Sharing**. New requests then fail and every public page link in that workspace stops. The links work again when the setting is on.
+A team workspace also has a rule that allows or stops all public page links. The rule allows them by default. The app cannot show it yet, because **Settings → Sharing** does not open in a team workspace. To stop one page now, use **Unpublish**.
 
 ## Set up hosted pages
 

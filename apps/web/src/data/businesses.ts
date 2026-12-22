@@ -15,7 +15,7 @@ export interface Business {
 	stays: string[];
 }
 
-/** The small businesses that Shiba is made for first. Other industries keep their pages. */
+/** The industries with a full page of their own. Other industries keep their shorter pages. */
 export const BUSINESSES: Business[] = [
   { slug: "e-commerce", name: "Online shops", coat: "operations", film: "store", menu: "Listings, checks and reply drafts", title: "Your store, checked before it goes live.", lead: "Give Shiba an export and your checklist. It finds the gaps, drafts the fixes, and leaves the listing to you.",
     jobs: [{ title: "Product copy from a spec sheet", text: "A description draft, with the facts it used listed beside it.", coat: "marketing" }, { title: "A check of your catalogue", text: "Missing sizes, photos and prices, grouped by how many products they touch.", coat: "operations" }, { title: "Reply drafts for common questions", text: "Shipping, returns and sizing, written from your own policies.", coat: "support" }, { title: "A weekly stock note", text: "Fast movers, slow stock, and what needs a decision from you.", coat: "research" }], stays: ["Putting a listing live", "Changing a price", "Refunds", "Messages to customers"] },

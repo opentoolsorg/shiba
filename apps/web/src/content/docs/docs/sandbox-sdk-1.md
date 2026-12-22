@@ -41,10 +41,25 @@ The repository has scripted versions of these checks. See `task-submit-and-appro
 ## Test on a staging Worker
 
 1. Copy `apps/backend/wrangler.jsonc` to a staging file, for example `wrangler.staging.jsonc` in the same folder.
-2. In the copy, change both the Worker `name` and `containers[].name`. Use a separate database, storage buckets and KV namespace. The `--name` option does not rename the container application.
-3. Deploy with `npx wrangler deploy --config apps/backend/wrangler.staging.jsonc`.
-4. Use a test repository. Publish one pull request and run one review.
-5. Move your live Worker only after these checks pass.
+2. In the copy, remove `routes` and set `workers_dev` to `true`. If you keep `routes`, the copy tries to take your live domain.
+3. Change the other names that the table below lists.
+4. Deploy with `npx wrangler deploy --config apps/backend/wrangler.staging.jsonc`.
+5. Use a test repository. Publish one pull request and run one review.
+6. Move your live Worker only after these checks pass.
+
+> **A plain copy still points at your live installation.** Change every setting in this table before you deploy.
+
+| Setting in the copy | Change it to |
+| --- | --- |
+| `name` | A new Worker name. The `--name` option does not rename the container application |
+| `containers[].name`, and the `container` value of `Sandbox` under `exports` | One new name, the same in both places |
+| `WORKER_HOSTNAME`, `BETTER_AUTH_URL` | The staging hostname, and `https://` with that hostname |
+| `kv_namespaces`, `d1_databases`, `r2_buckets` | A separate namespace, database and buckets |
+| `vectorize[].index_name` | A separate index |
+| `queues.producers` and `queues.consumers` | Separate queues, with their own dead-letter queues |
+| `workflows[].name` | A new name for each workflow |
+
+Shiba knows its queues by name. For the ingest, webhook and email queues, use `shiba-ingest-dogfood`, `shiba-webhooks-dogfood` and `shiba-email-dogfood`. With another name, Shiba drops the messages. `apps/backend/wrangler.dogfood.jsonc` shows a complete set of separate names.
 
 ## Versions
 

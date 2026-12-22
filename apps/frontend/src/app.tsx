@@ -33,10 +33,12 @@ import {
   isAppNavView,
   isKnowledgeBrainPath,
   isKnowledgeWikiPath,
+  isViewListedForScope,
   navigationLabel,
   pathForMemoryView,
   pathForView,
   readNavigationView,
+  TEAM_WORKSPACE_VIEWS,
 } from "./app-navigation";
 import { appToolsWorkIssue, sendAppToolsWork } from "./app-tools-work";
 import { authClient } from "./auth-client";
@@ -615,30 +617,6 @@ const AREA_HEADER_VIEWS: readonly MainView[] = [
   "jobs",
   "chief-of-staff",
 ];
-/** Views that work inside a team workspace; every other view is personal-only. */
-const TEAM_WORKSPACE_VIEWS: readonly string[] = [
-  "home",
-  "remote",
-  "dashboard",
-  "team",
-  "work",
-  "operations",
-  "threads",
-  "collaboration",
-  "custom-agents",
-  "skills",
-  "agents",
-  "providers",
-  "integrations",
-  "marketplace",
-  "files",
-  "library",
-  "notes",
-  "pages",
-  "projects",
-  "jobs",
-  "settings",
-];
 
 /** A bare /, /app or /app/ lands on the default employee's conversation, not the roster. A link that names a view is not bare. */
 function isBareLanding(): boolean {
@@ -952,7 +930,10 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // opening one employee). The rail then stays on Employees; any other navigation hands it back
   // to the area of the view on screen, so Chats is current when Chats was chosen.
   const [employeePageOpen, setEmployeePageOpen] = useState(landing === "conversation");
+  const teamWorkspaceSelectedRef = useRef(false);
   const openView = useCallback((view: AppNavView) => {
+    // A team shares only the Company brain; the other memory views are personal.
+    if (view === "memory" && teamWorkspaceSelectedRef.current) setMemoryView("brain");
     if (view !== "threads") nonThreadNavigationSeq.current += 1;
     setEmployeePageOpen(false);
     if (view !== "threads") clearRoomIntentRef.current();
@@ -1349,6 +1330,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       ? roomRoute.problem
       : null;
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
+  teamWorkspaceSelectedRef.current = Boolean(teamWorkspaceId);
   const toolPolicyScope = JSON.stringify([orchestratorName, teamWorkspaceId]);
   useEffect(() => {
     setToolPolicyIntent((intent) =>
@@ -3959,7 +3941,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       if (isEditableTarget(e.target)) return;
       if (e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
         const target = areaShortcutTarget(Number(e.code.slice(5)));
-        if (target) {
+        if (target && isViewListedForScope(target, Boolean(teamWorkspaceId))) {
           e.preventDefault();
           openArea(target);
         }
@@ -5254,7 +5236,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // The company brain is team data, so its memory subview works in a team workspace too.
   const personalOnlyNotice =
     Boolean(teamWorkspaceId) &&
-    !TEAM_WORKSPACE_VIEWS.includes(mainView) &&
+    !TEAM_WORKSPACE_VIEWS.has(mainView) &&
     !(mainView === "memory" && memoryView === "brain");
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
@@ -8027,7 +8009,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                       },
                     ]
                   : []),
-                ...APP_NAV_DESTINATIONS.map((item) => ({
+                ...APP_NAV_DESTINATIONS.filter((item) => isViewListedForScope(item.id, Boolean(teamWorkspaceId))).map((item) => ({
                   id: `nav-${item.id}`,
                   label: `Go to ${item.label}`,
                   run: () => openView(item.id),

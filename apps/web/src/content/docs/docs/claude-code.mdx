@@ -51,7 +51,8 @@ Grok and Pi have no guide here. See the [xAI documentation](https://docs.x.ai) a
 ### Other options
 
 - **Plan sign-ins.** A person can use their ChatGPT, Cursor or Google Antigravity plan if the deployment allows it. Read [Model authentication](/docs/model-auth/) first.
-- **Agent Client Protocol (ACP).** `claude-acp`, `codex-acp`, `gemini-acp` and `opencode-acp` run the same kinds of agents through ACP. The `acp` option runs other ACP agents. It stays off until the operator sets `ACP_REGISTRY_ALLOWLIST`.
+- **Agent Client Protocol (ACP).** The sandbox image includes four ACP options. `claude-acp` uses Anthropic models, `codex-acp` uses OpenAI models and `gemini-acp` uses Google models. `opencode-acp` uses the OpenCode providers and custom endpoints.
+- **Agents from the ACP registry.** The `acp` option is for other ACP agents. It is off until the operator sets `ACP_REGISTRY_ALLOWLIST`. It also needs a copy of the registry in `ACP_REGISTRY_JSON`. A cloud run cannot reach package registries, so it cannot download an agent from npm or PyPI.
 
 ## Choose an agent
 

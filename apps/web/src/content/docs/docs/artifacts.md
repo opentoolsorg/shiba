@@ -5,6 +5,8 @@ description: Ask an AI employee for the files you need, check what Shiba saved, 
 
 An AI employee can give you files, such as a launch brief, a research note, a checklist or a spreadsheet. Use this page to ask for files, check them and request changes.
 
+Tasks, **Work target** and **Approvals** are in your personal workspace. In a team, [ask for files from a room](/docs/collaboration/#ask-an-employee-for-work).
+
 Use an **Artifact workspace** when the files do not belong in a GitHub repository. To make an image, video or document from a Chat message, see [Create images, videos and documents](/docs/media-generation/).
 
 ## Choose the output before starting
@@ -81,7 +83,7 @@ Select **Share to room** under a completed file, then choose the room. The peopl
 
 ## Keep and share files in your library
 
-Open **Files** in the main menu to see your files and notes. **Scope** shows either **Personal** or **Workspace** items.
+Open **More → Files** to see your files and notes. **Scope** shows either **Personal** or **Workspace** items.
 
 To give the workspace a copy of a personal file or note:
 

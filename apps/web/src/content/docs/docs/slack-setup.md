@@ -7,7 +7,8 @@ This guide is for the person who runs Shiba. For everyday use, see [Slack](/docs
 
 ## What you get
 
-- People ask for work by mentioning the bot, sending it a direct message or using `/shiba`.
+- People ask for coding tasks and files by mentioning the bot, sending it a direct message or using `/shiba`.
+- One AI employee can answer questions in a channel. [Put an employee in Slack](/docs/slack-employees/#let-it-answer-a-channel-of-the-shared-app) has the steps.
 - Approval cards, progress and results appear in the same conversation.
 - Only the people you list can approve.
 - Finished files can be attached to the thread.
@@ -51,6 +52,14 @@ The manifest sets these addresses for you:
 
 It subscribes to mentions, direct messages, and messages in the channels that the bot has joined.
 
+**If people cannot write to the bot in a direct message,** turn on the Messages tab in the Slack app's **App Home** settings. The manifest does not set it. You can also add this under `features` in your copy of the manifest:
+
+```yaml
+app_home:
+  messages_tab_enabled: true
+  messages_tab_read_only_enabled: false
+```
+
 ### 2. Save the settings
 
 1. Copy the signing secret and the bot token from the Slack app.
@@ -63,7 +72,9 @@ It subscribes to mentions, direct messages, and messages in the channels that th
 
 Invite the bot to each channel where your team wants to use it.
 
-Shiba picks the repository in this order: an address in the message, an address earlier in the thread, then the channel map. If it finds none, it asks. The `/shiba` command does not use the channel map, so always include an address there.
+Shiba picks the repository in this order: an address in the message, an address earlier in the thread, then the channel map. If it finds none, it asks. The `/shiba` command does not use the channel map. Include an address there, or `workspace:` and a name for a task with no repository.
+
+The bot finds only employees of the personal workspace by default. Hire the employees that you want to use there in your personal workspace.
 
 ## Check that it works
 
@@ -123,6 +134,8 @@ To add it to an older app:
 
 Shiba does not send missed files later. They stay in Shiba. Ask again to get them in Slack.
 
+To turn off files and requests for images and videos in Slack, set `SHIBA_CHANNEL_OUTPUT_DELIVERY=0`. Text replies continue.
+
 ### Review replies to shared channels
 
 A channel shared through Slack Connect shows every reply to another organization. Shiba does not post there on its own.
@@ -147,7 +160,7 @@ When Slack limits the message rate, Shiba waits for the time that Slack gives an
 
 ## Let workspace owners install the app
 
-This is a separate setup. It lets the owner of a team workspace install the app from Shiba. An app installed this way cannot start tasks from Slack yet. Most teams should use the bot token above.
+This is a separate setup. It lets the owner of a team workspace install the app from Shiba. An app installed this way cannot start tasks from a Slack mention yet. Most teams should use the bot token above.
 
 **Warning:** `SLACK_INSTALLATIONS_ENABLED=true` changes how all Slack requests are handled. The bot from the steps above stops working unless you also set these:
 
@@ -183,9 +196,58 @@ If you cancel in Slack, the current installation does not change. To add a permi
 
 To stop, choose **Disable in Shiba**. This does not remove the app from Slack.
 
+### Link your Slack user
+
+A link tells Shiba which Shiba account belongs to a Slack user. It works only with an app that a workspace owner installed from Shiba. You need it to [make images or videos in Slack](/docs/media-generation/#generate-media-in-slack) with that app. A link gives no access to your files and approves no work.
+
+**First, the person who runs Shiba adds the command.** `slack-app-manifest.yaml` does not include it.
+
+1. In the Slack app, add a slash command named `/shiba-link`.
+2. Set its request URL to `/api/slack/command` on your Shiba address.
+3. Install the app from Shiba with the permission **Receive slash commands** (`commands`).
+
+**Then each person links their own user:**
+
+1. Sign in to Shiba with a verified email and select the team workspace.
+2. Open **Extensions** and choose **Review my Slack task drafts**.
+3. Enter the installation ID in **Managed installation ID**. The workspace owner finds it under **Manage Slack installations**.
+4. Choose **Begin identity link**. Shiba shows a command with a secret. It works once, for ten minutes.
+5. In Slack, send that command, such as `/shiba-link <secret>`. Never post the secret as a normal message.
+6. Slack names the Shiba account. If it is yours, choose **Accept link**.
+7. Back in Shiba, choose **Refresh**. Check your Slack user ID, then choose **Confirm this identity**.
+
+To remove the link, choose **Revoke identity** in the same place.
+
+## Copy a Slack thread into a team room
+
+You can copy new messages from one Slack thread into a Shiba [room](/docs/collaboration/). The room's members can then read that thread, so check who is in the room first.
+
+1. Allow the channel and its owner in `SLACK_CANVAS_OWNERS`. The default allows none.
+2. In Slack, mention the bot in the thread. Shiba then knows the thread.
+3. In the room, the room owner opens the **Slack** tab, selects the thread and chooses **Link**.
+
+Shiba copies only later messages in that thread. A Slack user does not become a Shiba account. To stop the copy, choose **Revoke**.
+
+### Send a room message to Slack
+
+This is off by default. Turn it on with these settings:
+
+| Setting | Value |
+| --- | --- |
+| `SLACK_ROOM_OUTBOX_ENABLED` | `true` |
+| `SLACK_BOT_TOKEN` | A bot token from the same Slack workspace as the thread. |
+| `SLACK_APPROVALS_CHANNEL` | The channel that holds the thread. Messages go to this channel only. |
+| `DASHBOARD_APPROVERS` | The people who may approve a message. |
+
+Each message needs its own approval. The approver must be on the list and must be an active member of the room. The author must still be a member when Shiba sends it. Shiba checks both again, with the link and the exact text, just before it sends.
+
+If the network fails during a send, Shiba marks the message **unknown**. It never sends that message again by itself. Check Slack first. If you revoke the link, Shiba sends nothing more. A send that already started can still finish.
+
+A change to the Slack app's events or permissions needs a Slack admin. The admin reviews the change and reinstalls the app.
+
 ## Related
 
 - [Slack](/docs/slack/): how your team asks for work and approves it
 - [Approvals](/docs/approval-gates/): what an approval allows
-- [Getting a workspace ready](/docs/workspace-ready/): the other setup cards
+- [Setup walkthrough](/docs/onboarding/): connect the rest of the installation
 - [Readiness](/docs/readiness/): checks before your whole team starts

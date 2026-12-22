@@ -47,7 +47,8 @@ type ModuleLookup = (id: string) => { isEntry: boolean; importers: readonly stri
 // a second start group: the sign-in screen does not need them.
 // The router loads each page component as its own module right after the entry.
 const isPageComponent = (id: string) => id.includes("?tsr-split=component");
-const isSharedPackage = (id: string) => id.includes("/packages/shared/") || id.includes("/node_modules/zod/");
+const isSharedPackage = (id: string) => id.includes("/packages/shared/") || id.includes("/node_modules/zod/")
+  || id.includes("/node_modules/@hugeicons/core-free-icons/") || id.includes("/src/icon-sets/");
 
 const reachability = { start: new Map<string, boolean>(), dashboard: new Map<string, boolean>() };
 

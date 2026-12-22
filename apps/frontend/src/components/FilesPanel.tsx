@@ -1,5 +1,7 @@
 import type { JSX } from "react";
 import { BookOpen, FileText, Folder, Globe2, Images } from "lucide-react";
+import { isViewListedForScope } from "../app-navigation";
+import { useTeamWorkspaceSelected } from "../layouts/AppShell";
 import { ContextPanel, PanelNavItem, type Scope } from "./ui/ContextPanel";
 
 export interface FilesPanelProps {
@@ -26,6 +28,7 @@ export function FilesPanel({
   onSelect,
   className = "",
 }: FilesPanelProps): JSX.Element {
+  const teamSelected = useTeamWorkspaceSelected();
   return (
     <ContextPanel
       title="Files"
@@ -35,7 +38,7 @@ export function FilesPanel({
       showAreaNavigation={false}
     >
       <nav aria-label="Files navigation" className="flex flex-col gap-0.5 pt-1">
-        {FILES_NAV_ITEMS.map((item) => (
+        {FILES_NAV_ITEMS.filter((item) => isViewListedForScope(item.id, teamSelected)).map((item) => (
           <PanelNavItem
             key={item.id}
             icon={item.icon}

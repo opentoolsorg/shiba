@@ -22,7 +22,7 @@ const stars = Array.from({ length: 30 }, () => {
 	<img src="/assets/street/town.jpg" alt="" width="1920" height="1200" loading="lazy" decoding="async" />
 	<img class="lights" src="/assets/street/lights.webp" alt="" width="1920" height="1200" loading="lazy" decoding="async" />
 	<div aria-hidden="true"><i class="shoot"></i>{stars.map((style) => <i class="star" style={style}></i>)}</div>
-	<h2 id="start-title">Start with one small job.</h2>
+	<h2 id="start-title">Hand over your first job.</h2>
 	<p class="lead" aria-live="polite" data-night-text data-wait={WAIT} data-lit={LIT}>{WAIT}</p>
 	<div class="row"><button type="button" class="btn" data-light>Approve</button><a class="btn quiet" href={EARLY_ACCESS}>Get early access</a></div>
 	<div class="team">{team.map((coat) => <button type="button" class="pet" aria-label={`Pet ${crewName(coat)}`} data-rest={coat === 'main' ? 'asking' : 'idle'} set:html={crew({ coat, state: coat === 'main' ? 'asking' : 'idle' })} />)}</div>
@@ -33,5 +33,4 @@ const stars = Array.from({ length: 30 }, () => {
 	.night { --accent: #2f6fed; --hover: #1f5cd6; --on: #fff; --link: #9dbfff; }
 	@media (scripting: none) { [data-light] { display: none; } }
 	@media (prefers-reduced-motion: reduce) { .night .lights { transition: none; } }
-	:global(html.still) .night .lights { transition: none; }
 </style>

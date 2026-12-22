@@ -32,7 +32,8 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { pathForView, type AppNavView } from "../app-navigation";
+import { isViewListedForScope, pathForView, type AppNavView } from "../app-navigation";
+import { useTeamWorkspaceSelected } from "../layouts/AppShell";
 import {
   ContextPanel,
   MainCard,
@@ -192,6 +193,7 @@ export function SettingsPanel({
   onScopeChange,
   className = "",
 }: SettingsPanelProps): JSX.Element {
+  const teamSelected = useTeamWorkspaceSelected();
   const currentActive = active ?? activeSection ?? "overview";
   const handleSelect = useCallback(
     (id: string) => {
@@ -218,14 +220,15 @@ export function SettingsPanel({
   }, [q]);
 
   const filteredDirectoryItems = useMemo(() => {
-    if (!q) return SETTINGS_DIRECTORY_ITEMS;
-    return SETTINGS_DIRECTORY_ITEMS.filter(
+    const listed = SETTINGS_DIRECTORY_ITEMS.filter((item) => isViewListedForScope(item.view, teamSelected));
+    if (!q) return listed;
+    return listed.filter(
       (item) =>
         item.label.toLowerCase().includes(q) ||
         item.blurb.toLowerCase().includes(q) ||
         item.view.toLowerCase().includes(q),
     );
-  }, [q]);
+  }, [q, teamSelected]);
 
   const directoryNavigation = (
     <nav aria-label="Settings directory" className="shrink-0 px-3 pt-2">

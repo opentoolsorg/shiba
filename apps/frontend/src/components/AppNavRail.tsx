@@ -183,9 +183,11 @@ export function AppNavRail({
   const [customizeMounted, setCustomizeMounted] = useState(false);
   const pinnedArea = useRef<string | null>(null);
   const placement = railPlacement(railLayout);
-  const byIds = (ids: readonly string[]) => APP_AREAS.filter((area) => ids.includes(area.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  // An area with no page that opens in this workspace is left out everywhere.
+  const areas = APP_AREAS.filter((area) => areaViewsForScope(area, Boolean(selectedWorkspaceId)).length > 0);
+  const byIds = (ids: readonly string[]) => areas.filter((area) => ids.includes(area.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   // The drawer has no More menu, so it lists every area with its views.
-  const railAreas = sheet ? APP_AREAS : byIds(placement.rail);
+  const railAreas = sheet ? areas : byIds(placement.rail);
   const moreAreas = byIds(placement.more);
   const railMoreButton = () => navigationRef.current?.querySelector<HTMLElement>("[data-rail-more]");
   function go(view: AppNavView) {
@@ -504,6 +506,7 @@ export function AppNavRail({
           layout={railLayout}
           onLayoutChange={setRailLayout}
           icons={AREA_ICONS}
+          teamWorkspaceSelected={Boolean(selectedWorkspaceId)}
         />
       ) : null}
       <div

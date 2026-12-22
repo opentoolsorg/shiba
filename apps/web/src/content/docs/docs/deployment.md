@@ -5,7 +5,7 @@ description: Check, deploy, test and update your own Shiba installation on Cloud
 
 This page is for the person who runs a Shiba installation on Cloudflare. It explains what the Alchemy deploy needs, how to update it and what a rollback cannot undo.
 
-For a new account, start with [Self-host Shiba](/docs/self-hosting/), which compares the two deploy paths. [Launch](/docs/launch/) walks through the bootstrap questions.
+For a new account, start with [Self-host Shiba](/docs/self-hosting/). It compares the two deploy paths and explains the bootstrap questions.
 
 ## Check your copy first
 
@@ -28,7 +28,7 @@ The last command builds the package but does not upload it. These checks prove t
 Your account needs the Workers Paid plan. Choose one sign-in method:
 
 - **Browser sign-in.** Bootstrap opens Cloudflare in your browser. This is the simpler choice, because it asks for the access that it needs.
-- **API token.** Set `CLOUDFLARE_API_TOKEN` in the root `.env` file. The token must be able to manage Workers scripts, containers, Durable Objects, KV, R2, D1, Vectorize, Queues, Workflows and Access applications.
+- **API token.** Set `CLOUDFLARE_API_TOKEN` in the root `.env` file. The token must be able to manage Workers scripts, containers, Durable Objects, KV, R2, D1, Vectorize, Queues, Workflows and Access applications. A token that covers only Workers gets `401` or `403` errors.
 
 Never commit `.env` or paste a token into a source file.
 
@@ -46,7 +46,9 @@ Bootstrap asks for these values. If you edit `.env` yourself, check them, becaus
 
 Do not set `ACCESS_AUD`, and do not set `REQUIRE_ACCESS` without `ACCESS_EMAILS`. The deploy creates both values from the Access application and refuses your own.
 
-A live deploy needs a sign-in method. Set `ACCESS_EMAILS` for Cloudflare Access. Or set `BETTER_AUTH_SECRET` with `BETTER_AUTH_BOOTSTRAP_TOKEN` or `BETTER_AUTH_OWNER_EMAIL` for the built-in sign-in. See [Security](/docs/security/).
+A live deploy needs a sign-in method. Set `ACCESS_EMAILS` for Cloudflare Access. Or set `BETTER_AUTH_SECRET` and `BETTER_AUTH_BOOTSTRAP_TOKEN` for the built-in sign-in. See [Security](/docs/security/).
+
+> **The owner email alone is not enough.** The deploy check also accepts `BETTER_AUTH_SECRET` with only `BETTER_AUTH_OWNER_EMAIL`. But on a public hostname, Shiba then refuses to create the first account. Set `BETTER_AUTH_BOOTSTRAP_TOKEN` too.
 
 ## Deploy
 
@@ -108,7 +110,15 @@ Before an update:
 3. Read the release notes for database or Durable Object changes.
 4. Run the checks at the top of this page on the new revision.
 
-Then deploy, and run one test task again. [Launch](/docs/launch/#rollback) shows the rollback command.
+Then deploy, and run one test task again.
+
+To return the Worker to its previous version:
+
+```sh
+npx wrangler rollback -c apps/backend/wrangler.jsonc
+```
+
+To turn off one feature instead, set its value to `0` in `.env` and deploy again.
 
 > **A rollback does not restore data.** Rolling back the code does not roll back Durable Object or database data. It also does not undo repository branches or pull requests. Do not delete stored data as part of a normal update.
 

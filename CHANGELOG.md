@@ -30,6 +30,7 @@ How to use this file:
 - The API reference has a summary, a description and examples for all 82 operations. The words live in `apps/backend/src/v1/openapi-words.json`, and `pnpm openapi:generate` adds them.
 - Docs have a home page at `/docs/`, with the first steps, guides, connections, self-hosting and API reference in one place.
 - The Prices page opens at `/pricing/`. It shows the planned prices, which are not on sale yet. Before, the address sent you to the costs guide.
+- **Employees → Jobs → SEO** writes a content brief for one web page. Give a page address and a search phrase, and get the question behind the phrase, a title, a description, an outline, what a reader still misses, and links to other pages of the same site. Code checks the page itself, such as its title, its main heading and whether search engines may show it. A link or a source is shown only when the search returned that page, and each line with a number that no source has is listed to check. A new page needs only the phrase. The same tab reads a Google Search Console export and lists the pages that lost clicks, without AI. Shiba reads only the address that the person gives, over https, and refuses private addresses at each redirect. The brief uses the deployment's web search (`WEB_SEARCH_API_KEY`), and works from the page alone without it. Shiba changes nothing on the site and promises no rank. Adds the `parse5` package.
 - **Employees → Jobs → Ads** compares the last 7, 14 or 30 days in an ad export with the days before, for the account and for each campaign. It reads Google Ads, Meta, LinkedIn and Microsoft column names. The database does the maths, and the summary is shown only when each number in it is in the report. It says what changed and not why. The same page tidies the tracking tags on campaign links in the browser. Shiba does not connect to the ad account or change it.
 - **Employees → Jobs → Content** turns a brief into a social post, an article or a newsletter. Earlier pieces show the voice, and the workspace instructions, response style and brand voice apply. The draft lists each line with a number, a link or a quote that is not in the brief, so the person can check it. A person can edit it, copy it or save it as a private note. Shiba does not post it.
 - **Employees → Jobs → Ask a file** answers a question about a CSV export of up to 10 MB. The model writes one read-only query and a private SQLite copy of the file does the maths. The answer shows the result, the rows it used, the query and what in the file can change the number (copied rows, empty dates, values that are not numbers). A sentence is shown only when each number in it is in the result, and two currencies are never added. File access is checked at each question, the AI provider does not get the full file, and the copy is deleted 30 days after its last use or when the file is deleted. Adds the `DataTable` Durable Object and the `papaparse` package.
@@ -151,6 +152,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The website's articles and docs match the app again. They say who can run tasks today, which answers need no approval, and what differs in a team workspace. **Jobs** has its own docs page. Three articles and five docs pages moved into others, and their old addresses redirect.
 - **Home** and employee cards no longer show the name of a Slack channel that turned private. Shiba checks a name with Slack again after five minutes. Threads in private channels count only for people who manage the employee.
 - A name in code, or in a package such as `@shiba/shared`, is not a mention.
 - `/custom-agents/<id>/` opens the employee. Before, it was an empty page. In a team, the Employees panel no longer shows the personal Shiba session or a second Jobs and Employees link, and the page no longer asks for a primary employee, which changes nothing in a team.
@@ -179,9 +181,12 @@ How to use this file:
 - Pages wait for fewer database reads. The session check, the setup status, first-run progress, the notification settings, the team page, the room list and the employee list send their reads together. Migration `0118_request_path_indexes.sql` adds five indexes. Apply it by hand; Shiba works without it.
 - The setup status keeps a passed check of the model gateway or GitHub for up to one minute. A failed check runs again each time.
 - Task history, **Live session**, **Remote access**, **Routines** and the Slack and Teams sync settings stop asking the server while their browser tab is hidden. They refresh when you return.
+- The website has new words. The home page now opens with "AI employees that ask before they act." Each feature and industry page opens with what you get. The home, pricing, use case, employee and waitlist pages speak to any company, and no longer name small teams.
+- In a team workspace, the menus, side panels, search and shortcuts list only pages that open for a team. Automations, Approvals, Tasks, Swarm, Activity, Tool policy, Chief of staff, Outputs, Spaces, Mailbox and Analytics stay in the personal workspace. Their links still work. **Memory** opens the team's Company brain directly.
 - The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
 - Messages and the message box in group chats show mentions as names, such as `@Ava`. Two equal names also show an email address or a part of the employee's ID. A person appears with the name from their account in place of the email address. An AI employee's answer shows its formatting.
 - The website has a new tab icon, drawn from the Shiba character.
+- The website shows the GitHub link and its star count in the header of every page. Before, they were in the footer. In a narrow desktop window the count goes first, then the link, which stays under **Resources** and in the footer list.
 - The website has a phone design on every page. Cards become short rows, demo films fit the screen, and tables keep their first column in view. The menu opens as a panel on the right, and a Resources menu holds the docs, blog, research and API reference.
 - Slack replies of a coding task for an AI employee show the employee's name and emoji, not "Shiba Lead" or "Shiba Fixer".
 - Every docs page was checked against the code and rewritten in plain words. Many menu names, limits, defaults and setup steps were wrong and are now correct.
@@ -193,6 +198,9 @@ How to use this file:
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history
   with the same deployment credential; wrangler rollback installs use the new
   account-local migration helper rather than the checked-in upstream database id.
+
+### Removed
+- **Pause motion** is gone from the website footer. The website stays still when the device asks for less motion, and a saved "off" from before has no effect.
 
 ## [0.1.0] - 2026-11-29
 

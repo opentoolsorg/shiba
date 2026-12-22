@@ -81,7 +81,7 @@ Images must be PNG or JPEG files that you can already open in Shiba. You can use
 
 The styles are Flux Schnell, Lucid Origin, Phoenix and SDXL Lightning. With **Choose for me**, a square image uses Flux Schnell and other shapes use Lucid Origin. Flux Schnell makes square images only.
 
-Cloudflare marks SDXL Lightning as deprecated from November 20, 2026. If it stops working, choose another style.
+Cloudflare runs these models and can retire one. If a style stops working, choose another one. The current list is on Cloudflare's [model page](https://developers.cloudflare.com/workers-ai/models/).
 
 Images use Workers AI in the Cloudflare account of your installation. You do not need a key of your own.
 
@@ -123,12 +123,14 @@ generate video a paper boat on a slow river
 
 Shiba posts the result in the same thread. A video is always eight seconds long.
 
+In a [channel where an employee answers](/docs/slack-employees/#let-it-answer-a-channel-of-the-shared-app), the employee gets this message as a question. Use another channel or a direct message to the shared app.
+
 | Slack setup | Image | Video |
 | --- | --- | --- |
 | Bot token set by the host | Works. The image is not in **Outputs**. | Not available |
 | Installed by a workspace owner in Shiba | You must link your Slack user. The image is also in **Outputs**. | You must link your Slack user and connect a Google API key. |
 
-Both need the Slack permission `files:write`. See [Slack setup](/docs/slack-setup/#attach-result-files).
+To link your Slack user, follow the steps in [Slack setup](/docs/slack-setup/#link-your-slack-user). Both setups need the Slack permission `files:write`. See [Attach result files](/docs/slack-setup/#attach-result-files).
 
 To start a video, select **Generate video** on the card within ten minutes. Only the person who asked can confirm it, and they must be in `SLACK_APPROVERS`.
 
@@ -149,9 +151,12 @@ SHIBA_VIDEO_GENERATION=1
 SHIBA_VIDEO_BACKEND=google
 ```
 
+- **With Wrangler,** set them under `vars` in `apps/backend/wrangler.jsonc`.
+- **With Alchemy,** these names in `.env` have no effect in this version. First add them to `alchemy.run.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
+
 Video also needs the `ARTIFACTS` storage binding, the database, and `MODEL_CREDENTIAL_KEY` to store each person's Google key. If something is missing, **Outputs** says why.
 
-Images need the `AI` binding and the `FILES` or `ARTIFACTS` storage binding. See [Get a workspace ready](/docs/workspace-ready/).
+Images need the `AI` binding and the `FILES` or `ARTIFACTS` storage binding. See [Setup walkthrough](/docs/onboarding/).
 
 ## HTTP API
 

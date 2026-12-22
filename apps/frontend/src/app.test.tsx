@@ -2381,6 +2381,28 @@ describe("app Work and Threads routing", () => {
     }
   });
 
+  it("offers no way to Automations in a team by shortcut or search", async () => {
+    const id = `ws_${"d".repeat(24)}`, actor = "owner@example.com";
+    window.history.replaceState(null, "", "/work/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    const destinations = await screen.findByRole("navigation", { name: "Work destinations" });
+    await waitFor(() => expect(within(destinations).queryByRole("button", { name: "Approvals" })).toBeNull());
+    fireEvent.keyDown(window, { key: "6", code: "Digit6", altKey: true });
+    expect(window.location.pathname + window.location.search).not.toContain("automations");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("Go to Files")).toBeTruthy();
+    expect(screen.queryByText("Go to Automations")).toBeNull();
+  });
+
   it("keeps personal sessions out of the Chats panel in workspace scope", async () => {
     const id = `ws_${"e".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", "/threads/");
@@ -2947,9 +2969,9 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
   });
 
-  it.each(["notice", "link"])("lets a team member reach the Company brain from the team memory %s, with no personal views", async (entry) => {
+  it.each(["notice", "link", "menu"])("lets a team member reach the Company brain from the team memory %s, with no personal views", async (entry) => {
     const id = `ws_${"9".repeat(24)}`, actor = "member@example.com";
-    window.history.replaceState(null, "", entry === "notice" ? "/memory/" : "/knowledge/brain/");
+    window.history.replaceState(null, "", entry === "link" ? "/knowledge/brain/" : entry === "menu" ? "/team/" : "/memory/");
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const requested = String(url);
@@ -2970,6 +2992,10 @@ describe("app Work and Threads routing", () => {
     if (entry === "notice") {
       await screen.findByRole("heading", { name: "Open this feature in your personal workspace" });
       fireEvent.click(screen.getByRole("button", { name: "Open Company brain" }));
+    }
+    if (entry === "menu") {
+      const directory = await screen.findByRole("navigation", { name: "Settings destinations" });
+      fireEvent.click(await within(directory).findByRole("button", { name: "Memory" }));
     }
     expect(await screen.findByRole("form", { name: "Add a fact" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();

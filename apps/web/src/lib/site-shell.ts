@@ -1,4 +1,4 @@
-// The shared menu and the shared motion switch. Listeners sit on the document, so they
+// The shared menu. Listeners sit on the document, so they
 // keep working when the docs swap the page without a full load.
 const DESK = '(min-width: 981px)';
 const nav = () => document.querySelector<HTMLElement>('[data-site-head]');
@@ -27,14 +27,9 @@ function drawer(open: boolean): void {
 }
 
 let bound = false;
-export function initSiteShell(onMotion?: () => void): void {
+export function initSiteShell(): void {
 	if (bound) return;
 	bound = true;
-	const root = document.documentElement;
-	const paintPause = () => document.querySelectorAll<HTMLButtonElement>('[data-pause]').forEach((b) => { b.textContent = root.classList.contains('still') ? 'Play motion' : 'Pause motion'; });
-	try { root.classList.toggle('still', localStorage.getItem('shiba-motion') === 'off'); } catch { /* No storage: motion stays on. */ }
-	paintPause();
-
 	document.addEventListener('click', (e) => {
 		const el = e.target as Element, menu = el.closest<HTMLButtonElement>('[data-menu]'), head = nav();
 		if (menu) {
@@ -43,12 +38,7 @@ export function initSiteShell(onMotion?: () => void): void {
 			// In the panel, show as much of the group as fits, and always its name.
 			if (!isDesk()) [menu.parentElement, menu].forEach((el) => el?.scrollIntoView({ block: 'nearest' }));
 		} else if (el.closest('[data-burger]')) drawer(!head?.classList.contains('open'));
-		else if (el.closest('[data-pause]')) {
-			const off = root.classList.toggle('still');
-			try { localStorage.setItem('shiba-motion', off ? 'off' : 'on'); } catch { /* It still works for this page. */ }
-			paintPause();
-			onMotion?.();
-		} else if (head?.classList.contains('open') && (el === head || !head.contains(el))) drawer(false);
+		else if (head?.classList.contains('open') && (el === head || !head.contains(el))) drawer(false);
 		else if (!head?.contains(el)) openMenu(null);
 		else if (el.closest('a')) drawer(false);
 	});
@@ -75,5 +65,5 @@ export function initSiteShell(onMotion?: () => void): void {
 	});
 	document.addEventListener('focusin', (e) => { if (isDesk() && !nav()?.contains(e.target as Node)) openMenu(null); });
 	matchMedia(DESK).addEventListener('change', () => drawer(false));
-	document.addEventListener('astro:page-load', () => { drawer(false); paintPause(); });
+	document.addEventListener('astro:page-load', () => drawer(false));
 }

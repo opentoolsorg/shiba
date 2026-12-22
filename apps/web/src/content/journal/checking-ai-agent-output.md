@@ -2,6 +2,7 @@
 title: Checking AI agent output before you trust it
 description: A practical review routine for files, code changes, and research an AI employee returns, and what Shiba's status labels do and do not tell you.
 pubDate: 2026-12-03
+updatedDate: 2026-12-22
 category: guide
 summary: What a captured file, a passing check, and an empty review actually prove, and a short routine for reviewing each kind of AI output.
 ---
@@ -26,7 +27,7 @@ Review is the second decision. It happens after the work exists, and it is where
 | A file card with hash, version, and source run | You can identify exactly which result you are reading and which employee and skill versions produced it. | A quality score. |
 | Reported checks on a code change | The commands that ran, with their results. | That the right tests exist, or that untested paths work. |
 | A review with no findings | The read-only reviewer did not report a problem. | Proof that the code is correct. |
-| A pull request link | Publication was approved and the link was returned. | A merge. Shiba never merges. |
+| A pull request link | Publication was approved and the link was returned. | A merge. A merge needs its own approval. |
 
 Two of these are worth dwelling on. Run results are parsed from a structured envelope, so a failed run cannot display as a successful one. That is a real protection: a red status is trustworthy. A green status only tells you the work completed and was captured. What you do with it is still your call. For what failure looks like in the interface, see [what a failed run looks like](/blog/what-a-failed-run-looks-like/).
 
@@ -55,11 +56,11 @@ A few specific traps:
 - **Scope drift.** Changes in files you did not expect are a reason to ask why before publishing.
 - **Reviewer findings.** If you enabled the read-only review after publish, findings point to files and lines. Check each one against the change. The reviewer reports problems and does not edit code.
 
-Approving publication opens a pull request. Merging follows your team's normal process. For how to frame this kind of review if you are not an engineer, see [agentic coding, explained for the people who review it](/blog/agentic-coding-explained/).
+Approving publication opens a pull request. Merging is a separate decision and follows your team's normal process. For how to frame this kind of review if you are not an engineer, see [agentic coding, explained for the people who review it](/blog/agentic-coding-explained/).
 
 ## Reviewing research
 
-Research output deserves the most scepticism, because it can be fluent and wrong at the same time. Shiba's own product contract marks the research employee journey as partial: citation accuracy and claim verification are not yet verified end to end. Review accordingly.
+Research output deserves the most scepticism, because it can be fluent and wrong at the same time. Shiba checks that a file was saved in the right format. It does not check facts or citations, so that part is yours.
 
 - Open a sample of the cited sources and confirm they say what the report claims.
 - Separate what the sources state from what the employee inferred. If the report blurs the two, ask for a revision that labels inference.
@@ -81,7 +82,7 @@ Turning the routine into a [skill](/docs/skills/) is a reasonable next step. The
 
 ## Keep shared outputs private
 
-Review includes deciding who else sees the output. Named deliverable downloads need authorized access to the run. Artifact ZIP links are signed and expire after seven days, and anyone holding the complete link can download the archive before then. If a run started in Slack, Discord, or Telegram, Shiba attaches captured files back to that conversation, where the chat platform controls access. Start runs in a conversation whose participants should see the results.
+Review includes deciding who else sees the output. Named deliverable downloads need authorized access to the run. Artifact ZIP links are signed and expire after seven days, and anyone holding the complete link can download the archive before then. If a run started in Slack, Discord, Telegram, or Microsoft Teams, Shiba sends the named files back to that conversation, where the chat platform controls access. Start runs in a conversation whose participants should see the results.
 
 ## When this routine is overkill
 
@@ -89,4 +90,4 @@ For a throwaway draft you will rewrite anyway, a quick read is enough. The routi
 
 ## Try it
 
-Give an employee a small file task in [the Shiba app](https://app.tryshiba.dev/tasks/), then work through the checklist on the captured result before saving your review. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).
+Give an employee a small file task in [the Shiba app](https://app.tryshiba.dev/tasks/), then work through the checklist on the captured result before saving your review. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).

@@ -171,7 +171,6 @@ const finalSchemas = schema
         // 'dark' wins; an explicit 'system' follows the OS.
         if (stored !== 'light' && stored !== 'dark' && stored !== 'system') stored = null;
         root.classList.add('nav-js');
-        try { if (localStorage.getItem('shiba-motion') === 'off') root.classList.add('still'); } catch (_) {}
         root.dataset.themePreference = stored === 'system' ? 'system' : 'manual';
         function applyTheme() {
           var theme = stored === 'system'
