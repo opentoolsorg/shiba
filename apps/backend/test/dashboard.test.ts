@@ -104,7 +104,6 @@ describe("dashboard rendering", () => {
       runs: [],
       pendingApprovals: [],
       storedApprovals: [],
-      agents: [],
       connectionLabel: "Connected",
       connectionTone: "ok",
       runsError: null,
@@ -119,7 +118,8 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("No runs yet");
     // Retain capability-surface coverage alongside the shared overview copy.
     expect(markup).toMatch(/<h1 id="dashboard-title"[^>]*>Home<\/h1>/);
-    expect(markup).toContain("MCP principals");
+    expect(markup).toContain("Your AI employees");
+    expect(markup).toContain("No employees yet.");
     expect(markup).toContain("Connect your tools");
   });
 

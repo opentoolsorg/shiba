@@ -43,11 +43,12 @@ import type { Env } from "./env.js";
 import { isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
 import { DEFAULT_ORCHESTRATOR_MODEL } from "./session-distill.js";
 import { InputError, redactSecrets } from "./security.js";
-import { canonicalMemoryScope, EmployeeRuntimeStore, MAX_ANSWER_LENGTH, MAX_STREAM_EVENT_LENGTH, type SqlRow } from "./employee-runtime-store.js";
+import { canonicalMemoryScope, EmployeeRuntimeStore, MAX_ANSWER_LENGTH, MAX_STREAM_EVENT_LENGTH, type SqlExec, type SqlRow } from "./employee-runtime-store.js";
 import { classifyEmployeeRuntimeError, employeeRuntimeErrorLog, employeeRuntimeErrorSentence } from "./employee-runtime-errors.js";
 import { createEmployeeRunTools, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { log } from "./obs/log.js";
 import { EmployeeSurfaceInbox, type SurfaceTurn } from "./employee-surface-inbox.js";
+import { readSurfaceConversations } from "./employee-surface-read.js";
 import { roomSurface } from "./employee-room-reply.js";
 import { slackSurface } from "./slack-employee-reply.js";
 import { loadWorkspaceBehaviourPrompt } from "./workspace-behaviour-store.js";
@@ -315,6 +316,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
 
   private readonly store: EmployeeRuntimeStore;
   private readonly surfaces: EmployeeSurfaceInbox;
+  private readonly exec: SqlExec;
   private readonly active = new Map<string, AbortController>();
   /** Conversations with a turn that is still being checked and has no execution yet. */
   private readonly admitting = new Set<string>();
@@ -325,6 +327,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     super(ctx, env);
     const exec = (sql: string, ...params: Array<string | number | boolean | null>) =>
       ctx.storage.sql.exec(sql, ...params).toArray() as unknown as SqlRow[];
+    this.exec = exec;
     this.store = new EmployeeRuntimeStore(exec);
     this.surfaces = new EmployeeSurfaceInbox({
       exec,
@@ -355,6 +358,9 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       if (url.pathname === `${PREFIX}/chat` && request.method === "POST") return await this.chat(request);
       if (url.pathname === `${PREFIX}/chat/stream` && request.method === "POST") return await this.streamChat(request);
       if (url.pathname === `${PREFIX}/chat/stream/resume` && request.method === "POST") return await this.streamResume(request);
+      if (url.pathname === `${PREFIX}/surfaces/slack/conversations` && request.method === "POST") {
+        return json({ conversations: readSurfaceConversations(this.exec, "slack", await bodyObject(request)) });
+      }
       const surface = new RegExp(`^${PREFIX}/surfaces/([a-z]+)$`).exec(url.pathname)?.[1];
       if (surface === "forget" && request.method === "POST") {
         this.surfaces.forgetSource(z.string().min(1).max(64).parse((await bodyObject(request)).sourceId));

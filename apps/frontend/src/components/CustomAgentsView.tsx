@@ -20,14 +20,15 @@ import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, type EmployeeTempl
 import { AgentAvatar as MascotAvatar } from "./AgentAvatar";
 import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
 import { AgentAvatar } from "./AgentExperience";
-import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceMember, TeamWorkspaceRole } from "@shiba/shared";
-import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
+import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceMember } from "@shiba/shared";
 import { teamMemberIdentity, teamWorkspaceHeaders } from "../team-workspaces-client";
 import type { EmployeeStatus } from "../agent-status";
 import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
 import { EmployeeStatusChip } from "./employees/EmployeeStatusChip";
+import { SlackBadge } from "./employees/SlackBadge";
+import { useEmployeeSurfaces } from "../employee-surfaces";
 
 const FIELD =
   "bg-(--panel) border border-(--border-1) rounded-(--radius-button) text-(--fg) px-2.5 py-1.5 text-xs focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] transition-colors w-full";
@@ -181,7 +182,6 @@ export interface CustomAgentsViewProps {
   onInitialHireApplied?: () => void;
   draftScope?: string;
   workspaceId?: string;
-  workspaceRole?: TeamWorkspaceRole;
   workspaceMembers?: readonly TeamWorkspaceMember[];
   actorId?: string;
   // Receives the employee to preselect after a hire; plain links pass nothing.
@@ -226,7 +226,6 @@ function ScopedCustomAgentsView({
   onInitialHireApplied,
   draftScope,
   workspaceId,
-  workspaceRole,
   workspaceMembers = [],
   actorId,
   isCurrent,
@@ -259,6 +258,8 @@ function ScopedCustomAgentsView({
     })).then((levels) => { if (!cancelled && isActive()) setCallerLevels(Object.fromEntries(levels)); });
     return () => { cancelled = true; };
   }, [agents, workspaceId, isActive]);
+  // A badge is an extra: when Slack cannot be checked, the card shows no badge.
+  const surfaces = useEmployeeSurfaces(workspaceId, Boolean(agents?.length));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [createdAgentForToolSetup, setCreatedAgentForToolSetup] = useState<CustomAgentWire | null>(null);
@@ -1248,12 +1249,6 @@ function ScopedCustomAgentsView({
                     }} onReviewToolPolicy={onOpenToolPolicy ? (employeeId) => onOpenToolPolicy(employeeId) : undefined} />
                   ) : (
                     <>
-                      {workspaceId && !showArchived && (agents !== null || !loadError) && (workspaceRole === "owner" || workspaceRole === "admin") ? (
-                        <PrimaryBotPicker
-                          workspaceId={workspaceId}
-                          agents={agents?.filter((agent) => !agent.archivedAt).map((agent) => ({ id: agent.id, name: agent.config.name })) ?? null}
-                        />
-                      ) : null}
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="relative flex min-w-0 flex-1 basis-64 items-center">
                           <span className="sr-only">Search employees</span>
@@ -1340,6 +1335,7 @@ function ScopedCustomAgentsView({
                                   </Menu>
                                 </div>
                                 <p className="line-clamp-2 text-[13px] leading-relaxed text-(--muted-foreground-1)">{summary}</p>
+                                {!showArchived ? <SlackBadge places={surfaces.data?.employees.find(({ employeeId }) => employeeId === agent.id)?.places} /> : null}
                                 {statusFor ? (
                                   <div><EmployeeStatusChip status={statusFor(agent)} /></div>
                                 ) : onOpenThread && !threadsLoading && !threadsUnavailable ? (

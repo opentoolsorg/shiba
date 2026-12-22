@@ -445,9 +445,20 @@ describe("CustomAgentsView", () => {
     expect(onStartThread).toHaveBeenCalledOnce();
     expect(onStartThread).toHaveBeenCalledWith(agent);
     expect(start.hasAttribute("disabled")).toBe(true);
-    expect(request).toHaveBeenCalledOnce();
+    // The two reads of this page: the employees, and where they work in Slack.
+    expect(request.mock.calls.map(([url]) => url)).toEqual(["/api/custom-agents", "/api/custom-agents/surfaces"]);
     finish();
     await waitFor(() => expect(start.hasAttribute("disabled")).toBe(false));
+  });
+
+  it("shows where an employee works in Slack, and no badge for the others", async () => {
+    const agents = ["Reviewer", "Writer"].map((name) => ({ id: `ag-${name}`, slug: name.toLowerCase(), version: 1, config: { name, instructions: "Help." } }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/custom-agents/surfaces"
+      ? { days: 7, incomplete: false, employees: [{ employeeId: "ag-Reviewer", access: "manage", lastAnswerAt: null, recentThreads: 0, places: [{ surface: "slack", kind: "channel", workspaceName: "Acme", channelName: null, problem: null }] }] }
+      : { agents })));
+    render(<CustomAgentsView />);
+    expect((await screen.findByText("Works in Slack: a channel that is not public")).closest("li")?.textContent).toContain("Reviewer");
+    expect(screen.getAllByText(/^Slack · /)).toHaveLength(1);
   });
 
   it("shows thread creation errors and lets the user retry", async () => {

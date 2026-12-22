@@ -18,6 +18,8 @@ const state = (connections: SlackEmployeeConnection[] = [], extra: Partial<Slack
 function serve(...replies: Array<unknown | Response>) {
   const calls: Array<{ path: string; method: string; workspace: string | null; body: unknown }> = [];
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
+    // The conversations of a connected employee have their own test.
+    if (path.endsWith("/surfaces/slack/conversations")) return Response.json({ conversations: [], hidden: { count: 0, lastAt: null } });
     calls.push({ path, method: init.method ?? "GET", workspace: new Headers(init.headers).get("X-Shiba-Workspace"), body: init.body ? JSON.parse(String(init.body)) : undefined });
     const reply = replies.shift();
     return reply instanceof Response ? reply : Response.json(reply);

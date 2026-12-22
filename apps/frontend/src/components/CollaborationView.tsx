@@ -1,4 +1,4 @@
-import { Bot, CircleCheck, FileText, MessagesSquare, UserPlus, Users, X } from "lucide-react";
+import { AtSign, Bot, CircleCheck, FileText, MessagesSquare, UserPlus, Users, X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
@@ -20,15 +20,17 @@ import {
   useRef,
   useState,
 } from "react";
-import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type AgentAvatarChoice, type AgentMascotLook, type CollabRoomKind, type CollaborationHandoffBudgetState, type CustomAgentMascotPreset, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
+import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type AgentAvatarChoice, type AgentMascotLook, type CollabRoomKind, type CollaborationHandoffBudgetState, type CustomAgentMascotPreset, type TeamWorkspaceDetail, ROOM_EMPLOYEE_WORKING_TEXT } from "@shiba/shared";
 import { useCollaborationRoomRealtime, type CollaborationRoomViewer } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
 import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
 import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCard";
 import { MessageCards, isCardMessage } from "./collab/MessageCards";
+import { decodeMentions, encodeMentions, type MentionDirectory, mentionDirectory, mentionsAsText, mentionTarget } from "./collab/mention-text";
 import { MessageBody } from "./collab/MessageBody";
 import { DayDivider, MessageList, NewMessagesDivider } from "./collab/MessageList";
-import { addRoomMessages, foldRoomHistory } from "./collab/room-history";
+import { addRoomMessages, compareRoomOrder, foldRoomHistory, replaceRoomHistory } from "./collab/room-history";
+import { readRoomDrafts, writeRoomDrafts } from "./collab/room-drafts";
 import { MessageRow } from "./collab/MessageRow";
 import { AgentAvatar } from "./AgentAvatar";
 import { MessageActions } from "./collab/MessageActions";
@@ -139,7 +141,13 @@ function EmployeeAvatar({ actorId, label, profile, size }: { actorId: string; la
   return <AgentAvatar id={employeeId} name={label} size={size} live={false} decorative mascotPreset={profile?.config.mascotPreset} look={profile?.config.look} avatar={profile?.config.avatar} />;
 }
 
-function ThreadMessage({ id, message, sender }: { id?: string; message: Message; sender: Member | undefined }): JSX.Element {
+/** When an employee started on an answer that is not here yet. Its answer later replaces this text. */
+function workingSince(message: Message): number | undefined {
+  return message.senderKind === "agent" && (!message.messageKind || message.messageKind === "text") &&
+    message.body.trim() === ROOM_EMPLOYEE_WORKING_TEXT ? message.createdAt : undefined;
+}
+
+function ThreadMessage({ id, message, sender, mentions, selfUserId }: { id?: string; message: Message; sender: Member | undefined; mentions: MentionDirectory; selfUserId: string }): JSX.Element {
   return (
     <div>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] leading-5 text-(--muted-foreground-2)">
@@ -147,7 +155,7 @@ function ThreadMessage({ id, message, sender }: { id?: string; message: Message;
         {message.senderKind === "agent" ? <AiEmployeeMark /> : null}
         <time dateTime={new Date(message.createdAt).toISOString()} className="shrink-0 tabular-nums">{messageTimeFormatter.format(new Date(message.createdAt))}</time>
       </div>
-      <MessageBody id={id} tabIndex={id ? -1 : undefined} body={message.body} editedAt={message.editedAt} deletedAt={message.deletedAt} />
+      <MessageBody id={id} tabIndex={id ? -1 : undefined} body={message.body} editedAt={message.editedAt} deletedAt={message.deletedAt} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(message)} />
     </div>
   );
 }
@@ -301,6 +309,11 @@ interface PairedComputer {
 }
 
 const OLDER_MESSAGES_PAGE = 50;
+/** A live change reads the earlier pages again, at most this many of the largest size. */
+const OLDER_MESSAGES_RELOAD_PAGES = 5;
+const OLDER_MESSAGES_RELOAD_PAGE = 100;
+/** The server's limit for one message. */
+const MAX_MESSAGE_LENGTH = 5_000;
 const OLDER_MESSAGES_SCROLL_EDGE = 80;
 /** This close to the end counts as reading the latest message. */
 const LATEST_SCROLL_EDGE = 80;
@@ -604,7 +617,7 @@ function useLatestHandlers(handlers: MessageHandlers): MessageHandlers {
 }
 
 /** Memoized, so typing in the composer does not draw every message of the room again. */
-const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sender: senderMember, profile, own, grouped, pending, editing, editDraft, editBox, menuOpen, busy, selected, selectionFull, replies, threadId, toLabel, handoffStatus, routerCandidates, reviewLabel, canReassign, canEdit, canDelete, slackLinks, on }: {
+const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sender: senderMember, profile, own, grouped, pending, editing, editDraft, editBox, menuOpen, busy, selected, selectionFull, replies, threadId, toLabel, handoffStatus, routerCandidates, reviewLabel, canReassign, canEdit, canDelete, slackLinks, mentions, selfUserId, on }: {
   item: Message;
   roomId: string;
   workspaceId?: string;
@@ -630,6 +643,8 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
   canEdit: boolean;
   canDelete: boolean;
   slackLinks: SlackLink[];
+  mentions: MentionDirectory;
+  selfUserId: string;
   on: MessageHandlers;
 }): JSX.Element {
   const senderLabel = messageSenderLabel(item, senderMember);
@@ -652,12 +667,12 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
           menuOpen={menuOpen}
           onMenuOpenChange={(open) => on.menu(item.messageId, open)}
           disabled={busy}
-          body={item.body}
+          body={mentionsAsText(item.body, mentions)}
           selected={selected}
           selectDisabled={busy || (!selected && selectionFull)}
           onSelectedChange={(next) => on.select(item.messageId, next)}
           onReact={() => on.react(item.messageId)}
-          onOpenThread={item.threadRootId ? undefined : () => on.openThread(item.messageId)}
+          onOpenThread={() => on.openThread(item.threadRootId || item.messageId)}
           onPin={() => on.pin(item.messageId)}
           onSave={() => on.save(item.messageId)}
           onFollow={() => on.follow(item.messageId)}
@@ -703,13 +718,13 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
             <button type="button" onClick={on.cancelEdit} className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
               Cancel edit
             </button>
-            <button type="submit" disabled={busy || !editDraft.trim() || editDraft.trim() === item.body} className={`${viewButtonClass} disabled:opacity-50`}>
+            <button type="submit" disabled={busy || !editDraft.trim() || editDraft.trim() === decodeMentions(item.body, mentions)} className={`${viewButtonClass} disabled:opacity-50`}>
               Save edit
             </button>
           </div>
         </form>
       ) : card ? null : (
-        <MessageBody body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} />
+        <MessageBody body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(item)} />
       )}
       {pending ? <span role="status" className="mt-0.5 text-[12px] text-(--muted-foreground-2)">Sending…</span> : null}
       {(item.attachments ?? []).length > 0 ? (
@@ -729,7 +744,7 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
         <MessageCards
           message={{
             messageKind: item.messageKind,
-            body: item.body,
+            body: mentionsAsText(item.body, mentions),
             fromLabel: agent ? (senderMember?.displayName ?? "Fixer") : senderLabel,
             toLabel,
             handoffStatus,
@@ -945,17 +960,39 @@ function ScopedCollaborationView({
   const [inviteUserId, setInviteUserId] = useState("");
   const [messageDrafts, setMessageDrafts] = useState(() => new Map<string, string>());
   const message = messageDrafts.get(openThreadId) ?? "";
-  const updateMessageDraft = useCallback((threadId: string, update: (current: string) => string) => {
-    setMessageDrafts((drafts) => {
-      const current = drafts.get(threadId) ?? "";
-      const value = update(current);
-      if (value === current) return drafts;
-      const next = new Map(drafts);
-      if (value) next.set(threadId, value);
-      else next.delete(threadId);
-      return next;
-    });
+  const messageDraftsRef = useRef(messageDrafts);
+  /** The members the drafts name. Drafts show `@Name`; the server and the saved copy hold tokens. */
+  const mentionsRef = useRef<MentionDirectory>(mentionDirectory([]));
+  const showMessageDrafts = useCallback((drafts: Map<string, string>) => {
+    messageDraftsRef.current = drafts;
+    setMessageDrafts(drafts);
   }, []);
+  const updateMessageDraft = useCallback((threadId: string, update: (current: string) => string) => {
+    const current = messageDraftsRef.current.get(threadId) ?? "";
+    const value = update(current);
+    if (value === current) return;
+    const next = new Map(messageDraftsRef.current);
+    if (value) next.set(threadId, value);
+    else next.delete(threadId);
+    showMessageDrafts(next);
+    const open = shownDetail.current;
+    if (open) writeRoomDrafts({ workspaceId, roomId: open.room.roomId, userId: open.currentUserId },
+      new Map([...next].map(([id, text]) => [id, encodeMentions(text, mentionsRef.current)])));
+  }, [showMessageDrafts, workspaceId]);
+  const draftRoomId = detail?.room.roomId;
+  const draftUserId = detail?.currentUserId;
+  // Runs before anything else can add to the drafts of a room that just opened.
+  useEffect(() => {
+    if (!draftRoomId || !draftUserId) return;
+    const owner = { workspaceId, roomId: draftRoomId, userId: draftUserId };
+    const saved = readRoomDrafts(owner);
+    if (saved.size > 0) showMessageDrafts(new Map([
+      ...[...saved].map(([id, text]) => [id, decodeMentions(text, mentionsRef.current)] as const),
+      ...messageDraftsRef.current,
+    ]));
+    // A reload keeps the text. Leaving the chat drops it, here and in the saved copy.
+    return () => writeRoomDrafts(owner, new Map());
+  }, [workspaceId, draftRoomId, draftUserId, showMessageDrafts]);
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
@@ -964,7 +1001,7 @@ function ScopedCollaborationView({
     if (!incomingMention || insertedMention.current === incomingMention.id ||
       incomingMention.roomId !== activeRoomId || detail?.room.roomId !== activeRoomId) return;
     insertedMention.current = incomingMention.id;
-    updateMessageDraft(openThreadId, (current) => `${current}${current && !/\s$/.test(current) ? " " : ""}@agent:${incomingMention.agentId} `);
+    updateMessageDraft(openThreadId, (current) => `${current}${current && !/\s$/.test(current) ? " " : ""}${decodeMentions(`@agent:${incomingMention.agentId}`, mentionsRef.current)} `);
     messageInput.current?.focus();
     onMentionConsumed?.(incomingMention.id);
   }, [incomingMention, activeRoomId, detail, onMentionConsumed, openThreadId, updateMessageDraft]);
@@ -982,7 +1019,7 @@ function ScopedCollaborationView({
   const [parentHandoffId, setParentHandoffId] = useState("");
   const [profiles, setProfiles] = useState<EmployeeProfile[]>([]);
   const [computers, setComputers] = useState<PairedComputer[]>([]);
-  const [workspaceRoster, setWorkspaceRoster] = useState<TeamWorkspaceMembership[] | null>(null);
+  const [workspaceRoster, setWorkspaceRoster] = useState<TeamWorkspaceDetail["members"] | null>(null);
   const [workspaceRosterUnavailable, setWorkspaceRosterUnavailable] = useState(false);
   const [executionTarget, setExecutionTarget] = useState("sandbox");
   const [personalExecutionMode, setPersonalExecutionMode] = useState(false);
@@ -1044,7 +1081,7 @@ function ScopedCollaborationView({
   }, [incomingTaskDraft?.id, incomingTaskDraft?.source, incomingTaskDraft?.expiresAt, draftExpiryTick]);
 
   const clearRoomDrafts = useCallback(() => {
-    setMessageDrafts(new Map());
+    showMessageDrafts(new Map());
     setAttachmentFile(null);
     if (attachmentInput.current) attachmentInput.current.value = "";
     setOpenThreadId("");
@@ -1071,7 +1108,7 @@ function ScopedCollaborationView({
     setInviteUserId("");
     setSelectedSlackSource("");
     setAddAgentRefused(false);
-  }, []);
+  }, [showMessageDrafts]);
 
   const isCurrentRoomRead = useCallback(
     (epoch: number, roomId: string) =>
@@ -1292,10 +1329,12 @@ function ScopedCollaborationView({
   }, [api]);
 
   const refreshUnreadLive = useLiveRead(() => void refreshUnread());
+  const refreshOlderRef = useRef<() => Promise<void>>(async () => {});
+  const refreshOlderLive = useLiveRead(() => void refreshOlderRef.current());
   const workspaceLive = useWorkspaceEvents({
     workspaceId: workspaceId ?? null,
     enabled: Boolean(workspaceId),
-    onReconnect: () => { roomPatches.current.clear(); messagePatches.current.clear(); void refresh(); },
+    onReconnect: () => { roomPatches.current.clear(); messagePatches.current.clear(); void refresh(); refreshOlderLive(); },
     onEvent: (event) => {
       if (event.kind === "room.updated") {
         const room = event.payload?.room as Room | undefined;
@@ -1314,6 +1353,8 @@ function ScopedCollaborationView({
         patchMessage(event.entityId, message);
       } else if (event.kind === "collaboration.change" || event.kind === "room.message") {
         void refresh();
+        // The event names the room, not the message, and an answer can replace a sign on an earlier page.
+        if (event.entityId === activeRoomRef.current) refreshOlderLive();
         if (event.kind === "room.message") refreshUnreadLive();
       }
     },
@@ -1642,6 +1683,33 @@ function ScopedCollaborationView({
       olderLoading.current = false;
     }
   };
+  const olderReload = useRef(0);
+  /** Reads the loaded earlier pages again, so an edit, a deletion or an answer there shows too. */
+  refreshOlderRef.current = async () => {
+    const roomId = activeRoomRef.current;
+    const oldest = olderHistory?.roomId === roomId ? olderHistory.messages[0] : undefined;
+    let cursor = shownDetail.current?.room.roomId === roomId ? shownDetail.current.olderCursor : null;
+    if (!oldest || !cursor) return;
+    const reload = ++olderReload.current;
+    let fresh: Message[] = [];
+    try {
+      for (let page = 0; cursor && page < OLDER_MESSAGES_RELOAD_PAGES; page++) {
+        const loaded: { messages: Message[]; olderCursor: string | null } = await api(
+          `/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages?before=${encodeURIComponent(cursor)}&limit=${OLDER_MESSAGES_RELOAD_PAGE}`,
+        );
+        fresh = [...loaded.messages, ...fresh];
+        cursor = loaded.messages[0] && compareRoomOrder(loaded.messages[0], oldest) > 0 ? loaded.olderCursor : null;
+      }
+    } catch {
+      // The pages on screen stay. The next change, or a refused room read, settles it.
+      return;
+    }
+    if (activeRoomRef.current !== roomId || olderReload.current !== reload) return;
+    // Pages above the first loaded message wait until the reader asks for them.
+    const known = fresh.filter((item) => compareRoomOrder(item, oldest) >= 0);
+    if (known.length > 0) setOlderHistory((current) => current?.roomId === roomId
+      ? { ...current, messages: replaceRoomHistory(current.messages, known) } : current);
+  };
   const patchOlderMessage = (messageId: string, patch: Partial<Message>) =>
     setOlderHistory((current) => current && current.roomId === activeRoomId
       ? { ...current, messages: current.messages.map((item) => item.messageId === messageId ? { ...item, ...patch } : item) }
@@ -1668,16 +1736,32 @@ function ScopedCollaborationView({
   }, [messageSource, linkedMessage, activeRoomId, openThreadId, workspaceId]);
 
   const members = useMemo(() => detail?.members ?? [], [detail]);
+  const builtMentions = useMemo(() => mentionDirectory(members), [members]);
+  // Every room read makes new member rows. The same names keep the same object, so messages do not draw again.
+  const stableMentions = useRef(builtMentions);
+  if (stableMentions.current.key !== builtMentions.key) stableMentions.current = builtMentions;
+  const mentions = stableMentions.current;
+  useLayoutEffect(() => {
+    const before = mentionsRef.current;
+    mentionsRef.current = mentions;
+    if (before.key === mentions.key) return;
+    // A name changed, or two people now share one: unsent text keeps naming the same members.
+    const rename = (text: string) => decodeMentions(encodeMentions(text, before), mentions);
+    if (messageDraftsRef.current.size > 0) showMessageDrafts(new Map([...messageDraftsRef.current].map(([id, text]) => [id, rename(text)])));
+    setEditDraft(rename);
+  }, [mentions, showMessageDrafts]);
   const personName = (label: string) => {
     const userId = label.replace(/^(human|agent):/, "");
-    return members.find((member) => member.actorKind === "human" && member.userId === userId)?.displayName.trim() || (userId.split("@")[0] ?? label);
+    return mentionTarget(mentions, `@user:${userId}`)?.label ?? (userId.split("@")[0] || label);
   };
+  const personLabel = (userId: string) => memberLabel(members.find((member) => member.actorKind === "human" && member.userId === userId), userId);
   const employeeProfile = (actorId: string) => profiles.find((profile) => `agent:${profile.id}` === actorId);
   // Fallback while server agent presence is flagged off: derive the working
   // indicator from active handoffs exactly as before SHIBA_AGENT_PRESENCE_V2.
   // Once the server emits agent viewers, typingSummary ignores this list.
   const legacyWorking = (detail?.handoffs ?? []).filter((handoff) => handoff.status === "active" && handoff.execution?.runStatus === "running")
     .map((handoff) => members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Employee");
+  const typingAddresses = [...new Set(realtime.viewers.filter((viewer) => viewer.actorKind === "human" && viewer.typing && viewer.label !== detail?.currentUserId).map((viewer) => viewer.label))].join(", ");
   const typing = typingSummary(realtime.viewers, realtime.viewerId, [...new Set(legacyWorking)], personName);
   // When the server emits no agent viewers (SHIBA_AGENT_PRESENCE_V2 off),
   // the pre-existing /presence agent chips render unchanged; once the flag
@@ -1952,7 +2036,7 @@ function ScopedCollaborationView({
   const startEditingMessage = (item: Message) => {
     setActionsMenuId(null);
     setEditingMessageId(item.messageId);
-    setEditDraft(item.body);
+    setEditDraft(decodeMentions(item.body, mentionsRef.current));
   };
 
   const stopEditingMessage = () => {
@@ -1962,7 +2046,11 @@ function ScopedCollaborationView({
 
   const saveEditedMessage = (messageId: string) => {
     if (!activeRoomId || !editDraft.trim()) return;
-    const body = editDraft;
+    const body = encodeMentions(editDraft, mentionsRef.current);
+    if (body.length > MAX_MESSAGE_LENGTH) {
+      toast.error("This message is too long. Make it shorter.");
+      return;
+    }
     void mutate(async () => {
       const saved = await api<{ message?: { body: string; editedAt: number | null } }>(`/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/messages/${encodeURIComponent(messageId)}`, {
         method: "PATCH",
@@ -2045,7 +2133,12 @@ function ScopedCollaborationView({
     event.preventDefault();
     if (!activeRoomId || !message.trim() || !detail || busy) return;
     const roomId = activeRoomId;
-    const text = message;
+    const typed = message;
+    const text = encodeMentions(typed, mentionsRef.current);
+    if (text.length > MAX_MESSAGE_LENGTH) {
+      toast.error("This message is too long. Make it shorter.");
+      return;
+    }
     const selectedAttachment = attachmentFile;
     // One file belongs to one message: it leaves the composer with the text, and
     // comes back only when the send or the upload fails.
@@ -2103,7 +2196,7 @@ function ScopedCollaborationView({
       },
       rollback: () => {
         setPendingMessages((current) => current.filter((item) => item.messageId !== optimistic.messageId));
-        if (activeRoomRef.current === roomId) updateMessageDraft(threadRootId ?? "", (current) => current || text);
+        if (activeRoomRef.current === roomId) updateMessageDraft(threadRootId ?? "", (current) => current || typed);
         restoreAttachment();
       },
       onError: (cause) => {
@@ -2251,6 +2344,27 @@ function ScopedCollaborationView({
     reassign: reassignHandoff,
     slackDelivery: queueSlackDeliveryIntent,
   });
+  const canAddPeople = canManageMembers && detail?.room.kind !== "dm";
+  const roomEmployees = mentions.targets.filter((target) => target.kind === "agent");
+  const firstEmployee = roomEmployees[0];
+  const onlyEmployee = mentions.targets.length === 2 && roomEmployees.length === 1 ? firstEmployee : undefined;
+  const lastAnswer = threadReplies.filter((item) => item.senderKind === "agent" && !item.deletedAt && (!item.messageKind || item.messageKind === "text")).at(-1);
+  const threadEmployee = lastAnswer ? mentionTarget(mentions, `@${lastAnswer.senderActorId}`) : undefined;
+  /** Mirrors who the server asks for an answer in a team's chat. */
+  const composerHint = !workspaceId ? "Visible to room members. Sending a message does not start an employee run."
+    : roomEmployees.length === 0 ? `Everyone in this chat sees your message.${canAddPeople ? " Add an AI employee to get answers here." : ""}`
+      : threadEmployee ? `${threadEmployee.label} answers in this thread. You do not need to mention it again.`
+        : onlyEmployee ? `${onlyEmployee.label} answers here. You do not need to mention it.`
+          : "Mention an AI employee and it answers here. Everyone in this chat sees it.";
+  const startWithMention = (label: string) => {
+    updateMessageDraft(openThreadId, (current) => `${current}${current && !/\s$/.test(current) ? " " : ""}@${label} `);
+    messageInput.current?.focus();
+  };
+  const emptyRoomText = !workspaceId || detail?.room.kind === "dm"
+    ? canAddPeople ? "Say hello below, or bring in the people and AI employees this work needs." : "Say hello below to start the conversation."
+    : firstEmployee ? `Mention @${firstEmployee.label} and ask for something. The answer appears here, and everyone in this chat sees it.`
+      : canAddPeople ? "Add an AI employee, then mention it in a message. It answers here, and everyone in this chat sees the answer."
+        : "Say hello below. The owner of this chat can add an AI employee that answers here.";
   const routerCandidates = useMemo(
     () => members.filter((member) => member.actorKind === "agent" && member.status === "active").map((member) => ({ actorId: member.actorId, name: member.displayName })),
     [members],
@@ -2265,7 +2379,7 @@ function ScopedCollaborationView({
       <header className={`relative z-30 flex min-h-12 shrink-0 items-center gap-3 border-b border-(--border-1) bg-(--chrome) pl-4 pr-1 ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
         <h1 className="shrink-0 text-sm font-semibold">Team conversations</h1>
         <p className="min-w-0 flex-1 truncate text-[13px] text-(--muted-foreground-2)">
-          <span className="@max-3xl/view:hidden">Chat with your team. Request employee work separately for human approval.</span>
+          <span className="@max-3xl/view:hidden">{workspaceId ? "Chat with your team. Mention an AI employee and it answers here." : "Chat with your team. Request employee work separately for human approval."}</span>
         </p>
         <NotificationsPanel
           workspaceId={workspaceId}
@@ -2391,7 +2505,7 @@ function ScopedCollaborationView({
                       {realtime.viewers.map((viewer) => {
                         const cursor = viewer.cursor;
                         if (!cursor || viewer.viewerId === realtime.viewerId || viewer.label === detail.currentUserId) return null;
-                        return <div key={viewer.viewerId} data-room-cursor-viewer={viewer.viewerId} className="absolute text-(--accent)" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}><svg aria-hidden="true" width="16" height="19" viewBox="0 0 16 19" className="block"><path d="M1 1V14L5 10L8 17L11 15L7 9H14Z" fill="currentColor" stroke="var(--card)" strokeWidth="1" /></svg><span className="ml-3 block max-w-40 truncate rounded-md border border-(--border-1) bg-(--popover) px-1.5 py-0.5 text-[12px] text-(--fg)">{viewer.label}</span></div>;
+                        return <div key={viewer.viewerId} data-room-cursor-viewer={viewer.viewerId} className="absolute text-(--accent)" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}><svg aria-hidden="true" width="16" height="19" viewBox="0 0 16 19" className="block"><path d="M1 1V14L5 10L8 17L11 15L7 9H14Z" fill="currentColor" stroke="var(--card)" strokeWidth="1" /></svg><span className="ml-3 block max-w-40 truncate rounded-md border border-(--border-1) bg-(--popover) px-1.5 py-0.5 text-[12px] text-(--fg)">{personName(viewer.label)}</span></div>;
                       })}
                     </div>
                   ) : null}
@@ -2473,6 +2587,8 @@ function ScopedCollaborationView({
                             canEdit={canEditMessage(item)}
                             canDelete={canDeleteMessage(item)}
                             slackLinks={activeSlackLinks}
+                            mentions={mentions}
+                            selfUserId={currentUserId}
                             on={messageHandlers}
                           />
                         </Fragment>;
@@ -2482,29 +2598,33 @@ function ScopedCollaborationView({
                           className="m-auto"
                           icon={MessagesSquare}
                           title="No messages yet"
-                          description={canManageMembers && detail.room.kind !== "dm" ? "Say hello below, or bring in the people and AI employees this work needs." : "Say hello below to start the conversation."}
-                          action={canManageMembers && detail.room.kind !== "dm" ? (
-                            <button type="button" className={viewButtonClass} onClick={() => openDetails("members", () => inviteField.current)}>
-                              <UserPlus aria-hidden="true" className="size-4" />Invite people
+                          description={emptyRoomText}
+                          action={workspaceId && firstEmployee ? (
+                            <button type="button" className={`${viewButtonClass} max-w-full`} onClick={() => startWithMention(firstEmployee.label)}>
+                              <AtSign aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">Mention {firstEmployee.label}</span>
                             </button>
-                          ) : undefined}
-                          secondaryAction={canManageMembers && detail.room.kind !== "dm" ? (
+                          ) : canAddPeople ? (
                             <button type="button" className={viewButtonClass} onClick={() => openDetails("members", () => employeeField.current)}>
                               <Bot aria-hidden="true" className="size-4" />Add an AI employee
+                            </button>
+                          ) : undefined}
+                          secondaryAction={canAddPeople ? (
+                            <button type="button" className={viewButtonClass} onClick={() => openDetails("members", () => inviteField.current)}>
+                              <UserPlus aria-hidden="true" className="size-4" />Invite people
                             </button>
                           ) : undefined}
                         />
                       )}
                     </MessageList>
                     {openThreadId ? (
-                      <ThreadPane title="Thread" subtitle={threadReplies.length ? plural(threadReplies.length, "reply", "replies") : undefined} onClose={() => setOpenThreadId("")}>
+                      <ThreadPane title="Thread" subtitle={threadReplies.length ? plural(threadReplies.length, "reply", "replies") : undefined} latest={`${openThreadId}:${threadReplies.at(-1)?.messageId}:${threadReplies.at(-1)?.body.length}`} onClose={() => setOpenThreadId("")}>
                         {threadRoot ? (
                           <div className="border-b border-(--border-1) pb-3">
-                            <ThreadMessage message={threadRoot} sender={messageSender(threadRoot, members)} />
+                            <ThreadMessage message={threadRoot} sender={messageSender(threadRoot, members)} mentions={mentions} selfUserId={currentUserId} />
                           </div>
                         ) : null}
                         {threadReplies.map((item) => (
-                          <ThreadMessage key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} message={item} sender={messageSender(item, members)} />
+                          <ThreadMessage key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} message={item} sender={messageSender(item, members)} mentions={mentions} selfUserId={currentUserId} />
                         ))}
                         {threadReplies.length === 0 ? (
                           <p className="text-[13px] text-(--muted-foreground-2)">No replies yet.</p>
@@ -2514,7 +2634,7 @@ function ScopedCollaborationView({
                   </div>
                   <div className="shrink-0">
                     <div className="mx-auto flex min-h-6 w-full max-w-3xl items-center px-5 @3xl:px-7">
-                      {typing ? <p role="status" aria-label="Typing" className="min-w-0 truncate text-[12px] text-(--muted-foreground-2)">{typing}</p> : null}
+                      {typing ? <p role="status" aria-label="Typing" title={typingAddresses || undefined} className="min-w-0 truncate text-[12px] text-(--muted-foreground-2)">{typing}</p> : null}
                     </div>
                     {selectedForTask > 0 ? (
                       <div className="mx-auto w-full max-w-3xl px-2 pb-2 @3xl:px-4">
@@ -2538,6 +2658,7 @@ function ScopedCollaborationView({
                       replying={Boolean(openThreadId)}
                       onStopReplying={() => setOpenThreadId("")}
                       busy={busy}
+                      hint={composerHint}
                     />
                   </div>
                 </div>
@@ -2613,8 +2734,8 @@ function ScopedCollaborationView({
                       {presenceChips.length > 0 ? (
                         <ul aria-label="Room presence" className="mt-2 flex flex-wrap gap-x-3 border-t border-(--border-1) pt-2">
                           {presenceChips.map((person) => (
-                            <li key={person.actorId}>
-                              <PresenceChip state={person.state} label={person.label} />
+                            <li key={person.actorId} title={person.actorId.startsWith("human:") ? person.actorId.slice("human:".length) : undefined}>
+                              <PresenceChip state={person.state} label={person.actorId.startsWith("human:") ? personName(person.actorId) : person.label} />
                             </li>
                           ))}
                         </ul>
@@ -2648,7 +2769,7 @@ function ScopedCollaborationView({
                                 )
                                 .map((candidate) => (
                                   <option key={candidate.userId} value={candidate.userId}>
-                                    {candidate.userId} · {candidate.role}
+                                    {memberIdentityLabel(candidate.displayName, candidate.userId)} · {candidate.role}
                                   </option>
                                 ))}
                             </select>
@@ -2764,7 +2885,7 @@ function ScopedCollaborationView({
                               </label>
                               <p className="mt-1 whitespace-pre-wrap wrap-break-word">{note.content}</p>
                               <p className="mt-1 text-(--muted-foreground-2)">
-                                Shared by {note.createdByUserId}
+                                Shared by {personLabel(note.createdByUserId)}
                               </p>
                               {(ownsRoom ||
                                 note.createdByUserId === detail.currentUserId) && (
@@ -3136,7 +3257,7 @@ function ScopedCollaborationView({
                           <option value="">Select recipient</option>
                           {recipients.map((member) => (
                             <option key={member.actorId} value={member.actorId}>
-                              {member.actorKind === "agent" ? member.displayName : member.userId} ·{" "}
+                              {memberLabel(member, member.userId)} ·{" "}
                               {member.role}
                             </option>
                           ))}
@@ -3170,7 +3291,7 @@ function ScopedCollaborationView({
                                 <p className="font-semibold">Human assignment</p>
                                 <p className="mt-1 wrap-break-word">Assigned to {memberLabel(members.find((member) => member.actorId === handoff.recipientActorId), "Former member")}</p>
                                 <section aria-label="Assignment instructions"><p className="mt-1 whitespace-pre-wrap wrap-break-word">{handoff.humanRequest.instructions}</p></section>
-                                <p className="mt-1 wrap-break-word text-(--muted-foreground-2)">Requested by {handoff.humanRequest.requestedByUserId} · {handoff.humanRequest.messageCount} messages · {handoff.humanRequest.noteCount} notes</p>
+                                <p className="mt-1 wrap-break-word text-(--muted-foreground-2)">Requested by {personLabel(handoff.humanRequest.requestedByUserId)} · {handoff.humanRequest.messageCount} messages · {handoff.humanRequest.noteCount} notes</p>
                                 {handoff.humanRequest.messageCount + handoff.humanRequest.noteCount > 0 && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2">Frozen assignment context</summary><p className="whitespace-pre-wrap wrap-break-word">{handoff.humanRequest.task}</p></details>}
                                 <p className="mt-1 break-all font-mono text-[12px] text-(--muted-foreground-2)">SHA-256 {handoff.humanRequest.digest}</p>
                               </div>

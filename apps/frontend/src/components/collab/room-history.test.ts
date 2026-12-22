@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldRoomHistory } from "./room-history";
+import { foldRoomHistory, replaceRoomHistory } from "./room-history";
 
 const at = (createdAt: number, messageId: string, body = messageId) => ({ createdAt, messageId, body });
 
@@ -27,4 +27,14 @@ describe("foldRoomHistory", () => {
   it("breaks a shared timestamp by message id", () => {
     expect(foldRoomHistory([at(3, "a"), at(3, "c")], [at(3, "b")]).map((m) => m.messageId)).toEqual(["a", "b"]);
   });
+});
+
+describe("replaceRoomHistory", () => {
+  const history = [at(1, "a"), at(2, "b"), at(3, "c"), at(4, "d"), at(5, "e")];
+
+  it("takes the new copies, drops what is gone there, and leaves the rest", () => {
+    expect(replaceRoomHistory(history, [at(2, "b", "answer"), at(4, "d")])).toEqual([at(1, "a"), at(2, "b", "answer"), at(4, "d"), at(5, "e")]);
+  });
+
+  it("changes nothing for an empty page", () => expect(replaceRoomHistory(history, [])).toEqual(history));
 });

@@ -1414,7 +1414,9 @@ export async function handleCollaboration(
           messageId: saved.messageId,
           body: message.body,
           channelKind: roomKind?.kind === "channel" ? "channel" : roomKind?.kind === "dm" ? "dm" : "room",
-          threadRootId: typeof body.threadRootMessageId === "string" ? body.threadRootMessageId : null,
+          // The same thread as the saved message, so an answer lands beside it.
+          threadRootId: typeof body.threadRootMessageId === "string" ? body.threadRootMessageId
+            : typeof body.replyToMessageId === "string" ? body.replyToMessageId : null,
           now: message.createdAt,
         });
         mentionHandoffs = coordinated.handoffs;

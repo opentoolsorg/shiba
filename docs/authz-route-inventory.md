@@ -204,6 +204,7 @@ Pre-gate (`index.ts:329–348`) for GET/HEAD only:
 | `/{section}` where section ∈ `MARKETING_SECTIONS` (`docs blog why-shiba privacy terms waitlist welcome`) | 301 → `https://tryshiba.dev{path}` | none |
 | `/{view}` single-segment ∈ `DASHBOARD_VIEWS` (`"" work dashboard tasks threads activity analytics diff approvals swarm collaboration team agents inbox memory files notes projects outputs automations providers employee-tools integrations skills spaces custom-agents remote settings signin login slack-canvas`) | `env.ASSETS` `/app/` shell | none — static shell renders its own sign-in |
 | `/auth/{forgot,reset}` | `/app/` shell | none |
+| `/custom-agents/cag-{id}` | 302 → `/custom-agents/?employee={id}&workspace=current` | none |
 | `/spaces/{id}` | `/app/` shell | none (page shell; data APIs gated) |
 | `/share/{c,f}/{token}` | `/app/` shell | none (page shell; `/api/share/file/*` does the token lookup) |
 | `isPublicStaticPath` GET/HEAD (`/`, `/index.html`, `/waitlist*`, `/why-shiba*`, `/docs/*`, `/_astro/*`, `/assets/*`, `/pagefind/*`, favicons, `/robots.txt`, `/sitemap*.xml`, `/llms.txt`, `/404.html`) | `env.ASSETS` | none — bypasses the gate via `isPublicRequest` |

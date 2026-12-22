@@ -1,5 +1,5 @@
 import { Lock, Pin, Users } from "lucide-react";
-import type { AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId } from "@shiba/shared";
+import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId } from "@shiba/shared";
 import type { JSX } from "react";
 import { employeeRole, employeeRoleLabel } from "../employee-templates";
 import { avatarStatusFromTask } from "../agent-mascots";
@@ -21,6 +21,7 @@ export interface OrganizationEmployee {
   config?: {
     mascotPreset?: CustomAgentMascotPreset;
     look?: AgentMascotLook;
+    avatar?: AgentAvatarChoice;
     roleTemplateId?: CustomAgentRoleTemplateId;
     name?: string;
     emoji?: string;

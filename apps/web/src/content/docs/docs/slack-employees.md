@@ -73,6 +73,17 @@ It does not start coding tasks from these conversations, and it cannot ask anoth
 
 The employee keeps each Slack conversation for 30 days after the last message. It does not save memories from Slack on its own. **Remove** erases the conversations of that connection.
 
+## Who can see it in Shiba
+
+**Home** and the employee cards show where an employee works in Slack, and when it last answered. Every person who can see the employee sees this.
+
+The **Slack** section also lists recent conversations. Only people with **manage** access to the employee can open them.
+
+- Only conversations in public channels are listed.
+- For channels that are not public, you see only the number of conversations and the time of the last one.
+- Direct messages are never shown.
+- Shiba checks a channel with Slack at each message to the employee. If a public channel becomes private, its conversations disappear after the next message there.
+
 ## Who gets an answer
 
 It answers only full members of your Slack workspace. It says nothing in these cases, and the **Slack** section shows the reason:

@@ -55,10 +55,19 @@ function toHistory(messages: unknown, threadId?: string): ChannelHistoryMessage[
   return out;
 }
 
+export interface SlackChannelInfo {
+  audience: "internal" | "external" | "unknown";
+  /** True only when Slack says so. An unclear answer is not public. */
+  isPublic: boolean;
+  name: string | null;
+}
+
 export interface SlackChannelAdapter extends ChannelAdapter {
   post(input: ChannelPostInput & { persona?: SlackPersonaRole | SlackIdentity | false }): Promise<ChannelMessageRef>;
   /** Whether the channel is inside this workspace or shared with another organization. */
-  audience(placeId: string): Promise<"internal" | "external" | "unknown">;
+  audience(placeId: string): Promise<SlackChannelInfo["audience"]>;
+  /** Who can read the channel, from one request to Slack. */
+  channelInfo(placeId: string): Promise<SlackChannelInfo>;
   /** True only for a live, non-guest, non-bot member of this same workspace. */
   isInternalUser(teamId: string, userId: string): Promise<boolean>;
   /** What Slack says about one user. `member` has the same meaning as `isInternalUser`. */
@@ -161,11 +170,19 @@ export function createSlackAdapter(input: { token: string; fetch?: typeof fetch 
       return name ? `#${name}` : placeId;
     },
     async audience(placeId) {
+      return (await this.channelInfo(placeId)).audience;
+    },
+    async channelInfo(placeId) {
       const channel = (await get("conversations.info", { channel: placeId })).channel as Record<string, unknown> | undefined;
-      if (channel?.id !== placeId) return "unknown";
-      if (channel.is_ext_shared === true || channel.is_pending_ext_shared === true) return "external";
-      if (channel.is_shared === true && channel.is_org_shared !== true) return "unknown";
-      return channel.is_ext_shared === false ? "internal" : "unknown";
+      if (channel?.id !== placeId) return { audience: "unknown", isPublic: false, name: null };
+      const audience = channel.is_ext_shared === true || channel.is_pending_ext_shared === true ? "external"
+        : channel.is_shared === true && channel.is_org_shared !== true ? "unknown"
+          : channel.is_ext_shared === false ? "internal" : "unknown";
+      return {
+        audience,
+        isPublic: channel.is_private === false && channel.is_im !== true && channel.is_mpim !== true,
+        name: asString(channel.name) || null,
+      };
     },
     async isInternalUser(teamId, userId) {
       return (await this.person(teamId, userId)).member;

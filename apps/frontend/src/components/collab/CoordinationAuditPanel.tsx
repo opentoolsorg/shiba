@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import { memberIdentityLabel } from "../../team-workspaces-client";
 import { EmptyState } from "../ui/EmptyState";
 
 interface CoordinationMember {
   actorId: string;
   displayName: string;
+  userId?: string;
   actorKind: "human" | "agent";
 }
 
@@ -117,7 +119,7 @@ export function CoordinationAuditPanel({ roomId, workspaceId, members, onDeliver
               <p className="mt-1 wrap-break-word"><span className="font-semibold">Asked: </span>{delivery.request}</p>
               <p className="mt-1 wrap-break-word"><span className="font-semibold">Result: </span>{delivery.result}</p>
               <p className="mt-1 wrap-break-word text-(--ink-2)">
-                Requested by {delivery.requestedByUserId} · recorded {when(delivery.createdAt)}
+                Requested by {memberIdentityLabel(members.find((item) => item.actorKind === "human" && item.userId === delivery.requestedByUserId)?.displayName, delivery.requestedByUserId)} · recorded {when(delivery.createdAt)}
               </p>
               {delivery.state === "delivered" ? (
                 <p className="mt-1 wrap-break-word text-(--ink-2)">Delivered to this room {when(delivery.deliveredAt)}</p>

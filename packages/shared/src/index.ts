@@ -45,6 +45,7 @@ export * from "./dry-run.js";
 export * from "./employee-bundles.js";
 export * from "./employee-goals.js";
 export * from "./employee-runtime.js";
+export * from "./employee-surfaces.js";
 export * from "./slack-employee.js";
 export * from "./events.js";
 export * from "./execution-target.js";

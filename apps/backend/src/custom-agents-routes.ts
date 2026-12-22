@@ -19,6 +19,12 @@ import {
   retireDeletedEmployeeEmail,
 } from "./employee-email.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
+import {
+  EMPLOYEE_SURFACE_ROUTE,
+  EMPLOYEE_SURFACES_ROUTE,
+  handleEmployeeSurfaceConversations,
+  handleEmployeeSurfacesOverview,
+} from "./employee-surface-routes.js";
 import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
 import type { Env } from "./env.js";
 import { creatorManageRule, resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
@@ -195,6 +201,10 @@ export async function handleCustomAgents(
                       : runtimeRoute[2]!;
     return handleEmployeeRuntimeRequest(request, env, auth, runtimeAgentId, action);
   }
+
+  if (EMPLOYEE_SURFACES_ROUTE.test(url.pathname)) return handleEmployeeSurfacesOverview(request, env, auth);
+  const surfaceRoute = url.pathname.match(EMPLOYEE_SURFACE_ROUTE);
+  if (surfaceRoute) return handleEmployeeSurfaceConversations(request, env, auth, surfaceRoute[1]!, surfaceRoute[2]);
 
   const slackRoute = url.pathname.match(SLACK_EMPLOYEE_ROUTE);
   if (slackRoute) {

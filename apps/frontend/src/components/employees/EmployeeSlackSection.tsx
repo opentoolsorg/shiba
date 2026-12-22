@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type JSX } from "react";
 import type { SlackEmployeeAppSetup, SlackEmployeeConnection, SlackEmployeeReplyMode, SlackEmployeeState } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { ACTION, FIELD, MUTED, PRIMARY } from "./employee-styles";
+import { EmployeeSlackConversations } from "./EmployeeSlackConversations";
 
 export interface EmployeeSlackSectionProps {
   employeeId: string;
@@ -154,6 +155,8 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, ar
           {connection.kind === "app" && !archived ? <button type="button" className={ACTION} disabled={busy} onClick={() => { setReplacing(connection.id); setSetup(null); setKeys(NO_KEYS); }}>Replace keys</button> : null}
           <button type="button" className={ACTION} disabled={busy} onClick={() => setRemoving(connection.id)}>Remove<span className="sr-only"> {connectionTitle(connection)}</span></button></div>}
     </li>)}</ul> : null}
+
+    {active.length > 0 ? <EmployeeSlackConversations employeeId={employeeId} employeeName={employeeName} workspaceId={workspaceId} /> : null}
 
     {state && !archived ? <section aria-labelledby="slack-own-app" className={CARD}>
       <div>

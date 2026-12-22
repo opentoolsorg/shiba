@@ -629,7 +629,7 @@ describe("the chat reads like one conversation", () => {
     const { team } = await open();
     fireEvent.click(screen.getByRole("button", { name: "Mention" }));
     fireEvent.keyDown(composer(), { key: "Enter" });
-    expect(composer().value).toBe(`@user:${BEN} `);
+    expect(composer().value).toBe("@Ben ");
     expect(team.sentBodies()).toEqual([]);
     fireEvent.keyDown(composer(), { key: "Enter" });
     await settle();

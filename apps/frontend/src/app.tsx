@@ -1277,6 +1277,11 @@ export function App(): React.JSX.Element {
     (!teamIdentityAvailable || teamDirectory.verified) &&
     firstRunSeed.completed &&
     !seededWorkspacePending;
+  // A link that cannot open is an answer, not a check that still runs, so the page says so.
+  const roomLinkProblem =
+    teamDirectory.verified && firstRunSeed.completed && !seededWorkspacePending
+      ? roomRoute.problem
+      : null;
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
   const toolPolicyScope = JSON.stringify([orchestratorName, teamWorkspaceId]);
   useEffect(() => {
@@ -5114,7 +5119,7 @@ export function App(): React.JSX.Element {
 
   // Workspace-sensitive panels and breadcrumbs must never render a personal
   // scope while first-run seeding and membership verification are still deciding it.
-  if (teamIdentityAvailable && !teamDirectory.error && !workspaceAuthorityReady) {
+  if (teamIdentityAvailable && !teamDirectory.error && !workspaceAuthorityReady && !roomLinkProblem) {
     return (
       <SessionPending
         message="Checking workspace access…"
@@ -5212,7 +5217,9 @@ export function App(): React.JSX.Element {
         }
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
-        onOpenRoster={() => openView("custom-agents")}
+        // In the Employees area, the area links above already have Employees and Jobs.
+        onOpenRoster={areaForView(mainView).id === "agents" ? undefined : () => openView("custom-agents")}
+        showDefault={!teamWorkspaceId}
         rosterActive={mainView === "custom-agents"}
         onNewAgent={() => {
           // The page editor owns the address while it is open: it has to settle any
@@ -5772,13 +5779,19 @@ export function App(): React.JSX.Element {
                 <h1 className="text-xl font-medium">
                   {teamDirectory.loading || roomRoute.pending
                     ? "Checking workspace access…"
-                    : "Workspace access could not be verified"}
+                    : roomLinkProblem
+                      ? "This link does not open"
+                      : "Workspace access could not be verified"}
                 </h1>
                 {teamDirectory.error || (!roomRoute.ready && !teamDirectory.loading) ? (
                   <>
                     <p className="mt-3 text-(--muted-foreground-2)">
                       {teamDirectory.error ??
-                        "This room link is invalid or its workspace is unavailable to your account. Links do not grant access."}
+                        (roomLinkProblem === "invalid"
+                          ? "The address is not complete, or a part of it is wrong. Ask for the link again."
+                          : roomLinkProblem === "no-access"
+                            ? "You are not a member of the workspace in this link. A link does not give access. Ask the person who sent it to invite you."
+                            : "This room link is invalid or its workspace is unavailable to your account. Links do not grant access.")}
                     </p>
                     <button
                       type="button"
@@ -5789,17 +5802,27 @@ export function App(): React.JSX.Element {
                     >
                       Retry workspace access
                     </button>
-                    <button
-                      type="button"
-                      className="ml-3 min-h-11 border border-(--border-1) px-4"
-                      onClick={() => {
-                        roomRoute.clear();
-                        employeeRoute.clearForWorkspaceSelection("");
-                        teamDirectory.selectWorkspace("");
-                      }}
-                    >
-                      Open personal workspace
-                    </button>
+                    {roomLinkProblem && (teamWorkspaceId || restrictedTeamMember) ? (
+                      <button
+                        type="button"
+                        className="ml-3 min-h-11 border border-(--border-1) px-4"
+                        onClick={roomRoute.clear}
+                      >
+                        {teamWorkspace ? `Open ${teamWorkspace.name}` : "Open my workspaces"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="ml-3 min-h-11 border border-(--border-1) px-4"
+                        onClick={() => {
+                          roomRoute.clear();
+                          employeeRoute.clearForWorkspaceSelection("");
+                          teamDirectory.selectWorkspace("");
+                        }}
+                      >
+                        Open personal workspace
+                      </button>
+                    )}
                   </>
                 ) : (
                   <p role="status" className="mt-3">
@@ -6224,7 +6247,6 @@ export function App(): React.JSX.Element {
                 onDecideApproval={decideApproval}
                 storedApprovalDecisions={storedApprovalDecisions}
                 orchestratorName={orchestratorName}
-                agents={agentPrincipals}
                 workspaceId={teamWorkspaceId || undefined}
                 currentActorId={
                   orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined
@@ -6248,7 +6270,19 @@ export function App(): React.JSX.Element {
                 employees={workEmployees}
                 workspaceName={teamWorkspace?.name}
                 sharedTasks={sharedWork.tasks}
+                employeesLoading={customAgentsLoading}
+                employeesError={customAgentsError}
+                onRetryEmployees={refreshCustomAgents}
+                canCreateEmployees={teamWorkspace?.membership.role !== "member"}
                 onOpenEmployee={openEmployeePage}
+                onChatWithEmployee={(id) => {
+                  const employee = customAgentRecords.find((record) => record.id === id);
+                  if (employee) void handleStartAgentThread(employee);
+                }}
+                onOpenEmployeeSlack={(id) => {
+                  openView("custom-agents");
+                  employeeRoute.open(id, "slack");
+                }}
                 onOpenSharedTask={(item) => {
                   if (!item.roomId) {
                     applyWorkSelection({ view: workViewMode, task: item.id, tab: "steps" }, "push");
@@ -7587,7 +7621,6 @@ export function App(): React.JSX.Element {
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
-                    workspaceRole={teamWorkspace?.membership.role}
                     workspaceMembers={employeeWorkspaceMembers}
                     actorId={orchestratorName ?? undefined}
                     draftScope={

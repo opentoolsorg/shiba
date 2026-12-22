@@ -21,8 +21,16 @@ export interface ParsedMentions {
   agents: string[];
 }
 
-const USER_MENTION = /@user:([^\s@]+@[^\s@]+)/gi;
+/** The address ends at its last letter or digit, so "@user:asha@x.test, look" still finds Asha. */
+const USER_MENTION = /@user:([^\s@]+@[^\s@]*[\p{L}\p{N}])/giu;
 const AGENT_MENTION = /@agent:([A-Za-z0-9_-]{1,80})/gi;
+
+/** The same text with each mention token replaced, such as an ID by a name. `actor` is `user:<email>` or `agent:<id>`. */
+export function replaceCollaborationMentions(body: string, replace: (actor: string, token: string) => string): string {
+  return body
+    .replace(AGENT_MENTION, (token, id: string) => replace(`agent:${id}`, token))
+    .replace(USER_MENTION, (token, id: string) => replace(`user:${id.toLowerCase()}`, token));
+}
 
 /** Agents are not invoked unless the body names them with @agent:<profileId>. */
 export function parseCollaborationMentions(body: string): ParsedMentions {

@@ -8,8 +8,12 @@ export type EmployeeSection = (typeof EMPLOYEE_SECTIONS)[number];
 export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
   EMPLOYEE_SECTIONS.some((section) => section === value);
 
+/** The workspace that is open in this browser. The Worker writes it for an address without a workspace. */
+const OPEN_WORKSPACE = "current";
+
 export interface EmployeeLink {
   employeeId: string;
+  /** Null is the personal workspace. `current` lasts until the open workspace is known. */
   workspaceId: string | null;
   /** Absent means Profile. An unknown or repeated value is read as absent, never as a refusal. */
   section?: EmployeeSection;
@@ -31,7 +35,7 @@ export function readEmployeeLink(search: string): EmployeeLinkIntent {
   const workspaces = params.getAll("workspace");
   if (ids.length !== 1 || !isEmployeeId(ids[0]) || workspaces.length > 1) return "invalid";
   const workspaceId = workspaces[0] ?? null;
-  if (workspaceId !== null && !isTeamWorkspaceId(workspaceId)) return "invalid";
+  if (workspaceId !== null && workspaceId !== OPEN_WORKSPACE && !isTeamWorkspaceId(workspaceId)) return "invalid";
   const sections = params.getAll("section");
   const section = sections.length === 1 && isEmployeeSection(sections[0]) ? sections[0] : undefined;
   return { employeeId: ids[0], workspaceId, ...(section ? { section } : {}) };
@@ -85,7 +89,9 @@ export function resolveEmployeeLink(link: EmployeeLinkIntent, context: EmployeeL
   if (link === "invalid") return { kind: "unavailable" };
   const { directory, agents } = context;
   if (directory.loading) return { kind: "loading" };
-  const target = link.workspaceId ?? "";
+  // The route below puts the open workspace here. A reader without an account has only the personal one.
+  if (link.workspaceId === OPEN_WORKSPACE && context.actorId && !directory.error) return { kind: "loading" };
+  const target = link.workspaceId === OPEN_WORKSPACE ? "" : link.workspaceId ?? "";
   if (target ? !isMember(directory, context.actorId, target) : !context.personalAllowed) return { kind: "unavailable" };
   if (directory.selectedWorkspaceId !== target) return directory.error ? { kind: "unavailable" } : { kind: "loading" };
   if (!agents.enabled) return directory.error ? { kind: "unavailable" } : { kind: "loading" };
@@ -210,6 +216,12 @@ export function useEmployeeLinkRoute(
 
   useEffect(() => {
     if (!link || link === "invalid" || directory.loading || directory.error || !directory.verified) return;
+    if (link.workspaceId === OPEN_WORKSPACE) {
+      const next = { ...link, workspaceId: directory.selectedWorkspaceId || null };
+      reset(next);
+      writeLocation(employeeLinkHref(next) ?? pathForView("custom-agents"), "replace");
+      return;
+    }
     const target = link.workspaceId ?? "";
     if (target ? !isMember(directory, actorId, target) : !personalAllowed) return;
     const key = linkKey(link);
@@ -232,7 +244,7 @@ export function useEmployeeLinkRoute(
     requested.current = { key, from: selected };
     directory.selectWorkspace(target);
   }, [link, actorId, personalAllowed, directory.loading, directory.error, directory.verified, directory.workspaces,
-    directory.selectedWorkspaceId, directory.selectWorkspace, close]);
+    directory.selectedWorkspaceId, directory.selectWorkspace, close, reset]);
 
   return { link, open, close, clearIntent, selectSection, clearForWorkspaceSelection, editing, startEdit, finishEdit };
 }

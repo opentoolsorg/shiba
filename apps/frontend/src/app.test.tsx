@@ -2049,6 +2049,36 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(editTask).toHaveBeenCalledExactlyOnceWith({ patch: { reviewerId: reviewerActor } }));
   });
 
+  it.each([
+    ["without a room opens the first room of that workspace", "member", null],
+    ["to a workspace of other people says so", "stranger", "You are not a member of the workspace in this link."],
+    ["with a broken room says so", "broken", "The address is not complete, or a part of it is wrong."],
+  ])("a workspace link %s", async (_name, link, problem) => {
+    const mine = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    const roomId = `room_${"b".repeat(24)}`;
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, mine);
+    window.history.replaceState(null, "", `/threads/?workspace=${link === "stranger" ? `ws_${"9".repeat(24)}` : mine}${link === "broken" ? "&room=broken" : ""}`);
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: mine, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: mine, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [{ roomId, title: "Room A", visibility: "private" }] });
+      if (path === `/api/collaboration/rooms/${roomId}`) return Response.json({ room: { roomId, title: "Room A", visibility: "private" }, currentUserId: actor, members: [], messages: [], handoffs: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    if (problem) {
+      await screen.findByRole("heading", { name: "This link does not open" });
+      expect(screen.getByText(new RegExp(`^${problem}`))).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Open Design team" }));
+    }
+    await screen.findByRole("heading", { name: "Room A" });
+    await waitFor(() => expect(window.location.search).toBe(`?workspace=${mine}&room=${roomId}`));
+  });
+
   it("returns to a linked room after selecting another room in legacy Collaboration", async () => {
     const id = `ws_${"a".repeat(24)}`;
     const actor = "owner@example.com";
@@ -3047,7 +3077,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { level: 1, name: "Employees" });
   });
 
-  it.each(["owner", "admin", "member"] as const)("checks primary employee picker visibility for the %s role", async (role) => {
+  it.each(["owner", "admin", "member"] as const)("shows the %s of a team its employees, without the personal session and links twice", async (role) => {
     window.history.replaceState(null, "", "/custom-agents/");
     const actor = "teammate@example.com";
     const id = `ws_${"a".repeat(24)}`;
@@ -3061,7 +3091,11 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     await screen.findByRole("heading", { level: 1, name: "Employees" });
-    expect(Boolean(screen.queryByRole("region", { name: "Primary employee" }))).toBe(role !== "member");
+    // A team's employees answer when somebody asks them, so a primary employee changes nothing here.
+    expect(screen.queryByRole("region", { name: "Primary employee" })).toBeNull();
+    expect(screen.queryByText("Default session")).toBeNull();
+    expect(screen.queryByRole("button", { name: "All employees" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Jobs" })).toHaveLength(1);
   });
 
   it("removes invitation secrets from the address before sign-in without submitting them", async () => {
