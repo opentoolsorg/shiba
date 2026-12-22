@@ -6,7 +6,7 @@ import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { employeeRole, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
 import { MarkdownPreview } from "../TaskDetailSections";
-import { QUIET_BUTTON } from "./BotPanel";
+import { QUIET_BUTTON } from "../ui/button-classes";
 import { DelegationExchangeCard } from "./DelegationExchangeCard";
 import { RuntimeApprovals } from "./RuntimeApprovals";
 import { ComposerModelNotice, useComposerModelGate } from "../ComposerModelGate";

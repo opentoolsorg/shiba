@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { MORE_MENU_AREAS, PRIMARY_RAIL_AREAS, type AppArea } from "./app-navigation";
 
 /**
@@ -114,4 +115,22 @@ export function isDefaultRailLayout(layout: RailLayout): boolean {
   return layout.every(
     (entry, index) => entry.id === shipped[index]?.id && entry.visible === shipped[index]?.visible,
   );
+}
+
+function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The viewer's rail layout, read once from localStorage and written back on every change. */
+export function useRailLayout(): readonly [RailLayout, (next: RailLayout) => void] {
+  const [layout, setLayout] = useState<RailLayout>(() => readRailLayout(browserStorage()));
+  const update = useCallback((next: RailLayout) => {
+    setLayout(next);
+    writeRailLayout(browserStorage(), next);
+  }, []);
+  return [layout, update] as const;
 }

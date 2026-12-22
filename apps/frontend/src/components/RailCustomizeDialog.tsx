@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useId,
   useRef,
@@ -14,9 +13,7 @@ import {
   defaultRailLayout,
   isDefaultRailLayout,
   moveRailArea,
-  readRailLayout,
   setRailAreaVisible,
-  writeRailLayout,
   type RailLayout,
 } from "../rail-layout";
 import { viewButtonClass } from "./ui/button-classes";
@@ -39,24 +36,6 @@ type AreaIcon = ComponentType<{
   strokeWidth?: number;
   "aria-hidden"?: boolean | "true";
 }>;
-
-function browserStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The viewer's rail layout, read once from localStorage and written back on every change. */
-export function useRailLayout(): readonly [RailLayout, (next: RailLayout) => void] {
-  const [layout, setLayout] = useState<RailLayout>(() => readRailLayout(browserStorage()));
-  const update = useCallback((next: RailLayout) => {
-    setLayout(next);
-    writeRailLayout(browserStorage(), next);
-  }, []);
-  return [layout, update] as const;
-}
 
 const moveButtonClass =
   "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-(--muted-foreground-2) transition-colors hover:bg-(--secondary-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-(--muted-foreground-2)";

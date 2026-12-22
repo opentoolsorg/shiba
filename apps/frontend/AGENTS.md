@@ -12,7 +12,9 @@ so no credential reaches this bundle.
   and is backed by an authenticated route in `apps/backend/src/index.ts`.
 - `src/icons.tsx` — the icon shim: every `lucide-react` import is aliased
   here via `resolve.alias` in `vite.config.ts`; glyphs are Hugeicons. Add a
-  mapping here, never a new icon library.
+  mapping in `src/icon-sets/`, never a new icon library: `dashboard.tsx` holds
+  the icons of the start code, `conversation.tsx` those a conversation adds, and
+  `views.tsx` the rest.
 - `src/styles.css` — app-specific visual rules layered over the canonical
   tokens in `design.md` and `@shiba/theme/tokens.css`. Read `design.md` before
   adding any color; never invent a third name for an existing one.

@@ -6,7 +6,8 @@ import { botFileDownloadPath, previewLimitation, type BotLibraryLink } from "../
 import { listAttachableFiles, readBotLibraryLink, type AuthorizedBotFile } from "../../bot-files";
 import { DeliverablePreview } from "../DeliverablePreview";
 import { VideoArtifactPlayer } from "../VideoArtifactPlayer";
-import { BotSectionState, FIELD_CLASS, QUIET_BUTTON, botRunsScopeNote, formatBytes, type BotNoticeTone, type BotRunsScope } from "./BotPanel";
+import { BotSectionState, FIELD_CLASS, botRunsScopeNote, formatBytes, type BotNoticeTone, type BotRunsScope } from "./BotPanel";
+import { QUIET_BUTTON } from "../ui/button-classes";
 import { TabsPanel } from "../ui/Tabs";
 
 /** One captured file from a run this bot started. */
