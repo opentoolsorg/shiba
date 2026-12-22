@@ -1,28 +1,76 @@
 ---
-title: Agent cloud computer
-description: Watch and temporarily control the desktop of an approved cloud run.
+title: Cloud computer
+description: Give one approved cloud run a temporary desktop, watch its screen, take control for a manual step, and find the recording afterwards.
 ---
 
-A cloud computer is a temporary Linux desktop in one approved Cloudflare sandbox run. It has a browser and starts only when the run starts. The desktop, browser profile and unsaved files are destroyed with the sandbox; it never stays on between runs.
+A cloud computer is a temporary Linux desktop with a browser, inside one approved cloud run. Use it when a task needs a screen and you want to watch or step in. It starts when the run starts. When the run ends, the desktop, its browser profile and any unsaved files are deleted.
 
-## Request and approve a computer
+## Request a computer
 
-1. In a private task thread, choose **Cloud**, enable **Cloud computer**, and choose a display size before sending your task.
-2. Review the task and its **Uses a cloud computer** label on the approval card. The display size is frozen with the approval, so neither the desktop nor its dimensions can be added or changed silently later.
-3. Open **Computer** on the running task. The view samples the screen about every two seconds when open. It isn't a live video stream. After a successful run, Shiba also tries to save an MP4 proof-of-work recording with action chapters and the final screenshot to private **Outputs**; recording failure does not fail the run.
-4. Select **Take control**, choose the manual step when relevant, and press **Done — return to agent** when finished. The agent's screen tools are refused during takeover rather than queued. Sending input extends the roughly one-minute idle deadline; merely watching the screen does not. Takeover pauses screen tools only, not the agent's other work.
+1. In a private thread, write the task and select **Turn into task**. Then choose **Cloud** as the run target.
+2. Turn on **Cloud computer** and choose a display size: 1024×768, 1280×800, 1440×900 or 1920×1080.
+3. Send the task. The approval card says **Uses a cloud computer**.
+4. Review and approve the task.
 
-Only a person authorized to see the run can open its screen or take control. Takeover and hand-back appear in the run's receipts. Live frames aren't saved automatically. Explicit agent screenshots can appear as private files in **Outputs**. To ask Chat about the running desktop, select **Use this run’s cloud computer for this message** before sending. This applies to one message and one run. Chat asks for confirmation before clicks, typing, key presses, or a batched screen action. Agent actions that submit a form, buy, or delete must explicitly declare that risk and carry confirmation before the desktop driver accepts them. Inside the sandbox, the approved run's desktop helper coordinates control; takeover isn't an isolation boundary against code running in that sandbox.
+The approval fixes the computer and its display size. Nobody can add or change them later without a new approval.
+
+## Watch the screen
+
+Open **Computer** on the running task. Shiba streams the screen at up to five frames a second. If the stream is not available, the view takes a new picture about every two seconds.
+
+Only a person who is allowed to see the run can open its screen or take control.
+
+## Take control
+
+1. Choose a **Manual step** if one fits: sign-in, CAPTCHA, payment or other.
+2. Select **Take control**. Select the screen, then click, type or scroll.
+3. Select **Done — return to agent** when you finish.
+
+The employee's screen tools are refused while you have control. They are not queued for later. Your control ends after about 60 seconds without input, and watching does not extend it. The employee's other work continues while you have control.
+
+The run's receipts record each take-over and hand-back.
+
+**Warning:** Do not type passwords, access tokens, recovery codes, card codes or other secrets into the desktop. Everyone who can see the run can see the screen, and the screen is recorded.
+
+## Ask Chat about the desktop
+
+Select **Use this run’s cloud computer for this message** before you send a Chat message. It applies to that one message and that one run.
+
+Chat asks you to confirm each click, drag, key press, typed text, app launch and group of actions. An action that submits a form, buys something or deletes something must also say so and be confirmed.
+
+## Find the recording
+
+After a successful run, Shiba tries to save two private files to **Outputs**:
+
+- the final screenshot
+- an MP4 recording of the desktop, up to 8 MB, with a chapter for each action
+
+The recording includes what you did while you had control. A failed recording does not fail the run. Screenshots that an employee takes on purpose can also appear in **Outputs**.
 
 ## Network and credential limits
 
-The desktop doesn't grant Internet access beyond the hosts selected for the approved run. The sandbox denies other outbound traffic. GitHub access is still limited to the approved repository, and Shiba attaches model and GitHub credentials at egress, not in the desktop. The browser starts with a fresh profile and no saved logins.
+The desktop can reach only the hosts allowed for the approved run. The sandbox denies other outbound traffic. GitHub access is still limited to the approved repository. Shiba adds model and GitHub credentials outside the desktop, so they are not stored in it.
 
-Don't type passwords, access tokens, recovery codes or other secrets into the desktop. The screen is visible to authorized run viewers, and the cloud computer isn't a password vault. Use [Connections & tools](/docs/connections/) for accounts that require credentials. The cloud computer is unavailable in shared rooms, on other sandbox providers, with routes that keep a login inside the container (including Codex device auth and Antigravity subscription), or when per-run environment variables or deployment-wide extra egress hosts or environment passthrough are configured.
+The browser starts with a fresh profile and no saved logins. For an app that needs an account, use [Connections and tools](/docs/connections/).
 
-The sandbox image includes Xvfb, the openbox lightweight window manager, Chromium, and ffmpeg. The desktop layers added about 371 MB compressed in a local amd64 build. All cloud runs use the larger image, but the desktop processes start and use container CPU and memory only for opted-in runs. Container and storage charges still follow the [runtime costs and limits](/docs/runtime-limits/).
+Take-over does not isolate the desktop from code in the same sandbox. Approve only code that you would let run there.
+
+A cloud computer is not available:
+
+- in shared rooms or for team workspace runs
+- on a sandbox provider other than Cloudflare
+- with a model route that keeps a login inside the container, such as Codex device sign-in or an Antigravity subscription
+- when the run has environment variables
+- when the installation sets `SHIBA_SANDBOX_EGRESS_ALLOWLIST` or `SHIBA_SANDBOX_ENV_PASSTHROUGH`
+
+## Costs
+
+The desktop uses container CPU and memory only in runs that ask for it. Normal container and storage charges apply. See [Runtime costs and limits](/docs/runtime-limits/).
+
+If you host Shiba, note that all cloud runs use the same sandbox image. That image includes the desktop software, so it is larger for every run.
 
 ## Other ways to use a computer
 
-- A **shared computer** is a separately reviewed, offline desktop for people. It never attaches to a run or accepts agent input.
-- A [paired computer](/docs/remote-access/) is your own machine running a Shiba daemon. The cloud computer doesn't connect to your machine or use its logins.
+- A **shared computer** is a separate offline desktop for people in a team room. It never joins a run and takes no input from an employee.
+- [Your own computer](/docs/remote-access/) can run approved tasks after you pair it. A cloud computer does not connect to it or use its logins.
+- [Browser live view](/docs/browser/) opens one website in Chat, without a run.

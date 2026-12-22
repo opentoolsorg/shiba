@@ -1,25 +1,32 @@
 ---
 title: Costs
-description: Understand what you pay for when you use or host Shiba.
+description: See what you pay for when you use or host Shiba, set spending limits, sell prepaid credits, and stop model spend in an emergency.
 ---
 
-Shiba is free, open-source software. Running a workspace can still incur charges for hosting and the AI services it uses.
+Shiba is free, open-source software. You still pay for the hosting and the AI models that it uses.
 
-## If you use a team's workspace
+## What you pay for
 
-The person who runs your installation chooses its hosting and model connections. Ask them which services are available and how usage is paid for.
+| You are | Who sends the bill |
+| --- | --- |
+| A member of someone else's installation | Ask the person who runs it. They choose the hosting, the models and how people pay. |
+| A host with your own installation | Your hosting and model providers. Check their prices, and set budgets or alerts with them. |
 
-There isn't a fixed price for every task. The model, task size, and time spent working can affect usage. Planning and automation-condition checks may incur usage before a workspace run is approved. A run-approval gate is not a guarantee of zero earlier model usage. Start with a small task when you're trying a new setup.
+There is no fixed price for a task. The model, the size of the task and the working time all change the cost. Start with a small task when you try a new setup.
 
-## If you run your own workspace
+An approval does not mean that nothing was spent before it. Planning and automation checks can use a model before you approve the run.
 
-You pay your hosting and model providers for the services you configure. Review their current prices and set budgets or alerts where available. Shiba’s optional execution budget uses harness-reported costs and may have unreported runs; it is not a complete provider invoice or a hard cap on all account charges.
+## Set a spending limit
 
-## Prepaid workspace credits
+In your personal workspace, open **Analytics** and find **Spending limits**. Choose **Change** to set the most to spend for each day, each month or each run. Then choose what happens at the limit:
+
+- **Stop it** stops the run.
+- **Pause it and ask me first** waits for your approval.
 
 An installation can charge each workspace up front through Stripe. Set the Worker secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, then point a Stripe webhook for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted` at `https://<host>/api/billing/stripe/webhook`. The last three carry plan subscriptions; without `invoice.paid`, a paid plan gets no monthly credits. `STRIPE_PORTAL_CONFIGURATION_ID` optionally picks a Billing Portal configuration. Use `sk_test_` keys to try it in Stripe test mode.
+A new day or month starts at midnight UTC.
 
-With both secrets set, **Analytics → Workspace credits** shows the balance and lets people add $5 to $500 at a time through Stripe Checkout or open the Billing Portal. Credits pay for computer time and for models the installation pays for. Runs on a person's own provider key, ChatGPT or Claude plan, or paired computer don't use model credits. When the balance reaches zero, approved runs don't start and running ones stop until someone adds credits. The spending limits still apply on top. Stripe keys and customer ids stay in the Worker and never reach the dashboard or a sandbox.
+> **Warning.** A spending limit uses the model cost that each run reports, plus an estimate for computer time. A run can fail to report its cost. The limit is not a full bill and does not cap your provider account.
 
 ## Plans for team workspaces
 
@@ -37,22 +44,85 @@ Like the emergency stop below, this setting does not stop the Workers AI feature
 
 ## See where the money went
 
-**Settings → Usage** and **Analytics** break spend down by person, employee, thread, automation and model over the last 7, 30 or 90 days. With prepaid credits on, the amounts are read from the credit ledger, so they add up to what left the balance. Spend recorded before this breakdown existed shows as "Not recorded". With credits off, your own page reads your retained runs instead: the model cost the harness reported plus computer time, the same way the spending limits count it.
+**Settings → Usage** shows the spend for the last 7, 30 or 90 days. It splits the spend by person, employee, thread, automation and model. In your personal workspace, **Analytics** shows the same.
 
-In a team workspace, owners and admins see everyone's spend. Members see only their own, and only once credits are on, because a team's spend is read from its credit ledger.
+- **With prepaid credits on**, the amounts come from the credit ledger, so they match what left the balance. Older spend without details shows as "Not recorded".
+- **With prepaid credits off**, your personal page uses your saved runs. A team workspace shows no spend.
+
+In a team workspace, owners and admins see all spend. Members see only their own.
+
+## Prepaid workspace credits
+
+A host can ask each workspace to pay in advance through Stripe. Credits pay for computer time, and for models that the installation pays for.
+
+### Add credits
+
+1. In your personal workspace, open **Analytics → Workspace credits**. In a team workspace, open **Settings → Team → General**.
+2. Choose an amount from $5 to $500, in whole dollars.
+3. Pay in Stripe Checkout.
+
+**Manage billing** opens the Stripe billing page after your first payment. In a team workspace, only owners and admins can add credits or manage billing.
+
+### What happens at zero
+
+When the balance reaches zero, new runs do not start and running ones stop. This includes runs that use your own provider key, a ChatGPT or Claude plan, or a paired computer. Those runs do not use credits for the model, but they still stop. A host can [change this for plans and paired computers](#turn-on-credits).
+
+Your spending limits still apply when you have credits.
+
+Shiba takes credits when a run finishes. If you clear the history of a task, you do not get its credits back. A Stripe refund removes the credits that it paid for. The balance can then go below zero, and runs stay stopped until it is above zero again.
+
+### Turn on credits
+
+This part is for hosts.
+
+1. Set the Worker secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Use an `sk_test_` key to try it in Stripe test mode.
+2. In Stripe, add a webhook to `https://<host>/api/billing/stripe/webhook`.
+3. Select these events for the webhook:
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `checkout.session.async_payment_failed`
+   - `checkout.session.expired`
+   - `charge.refunded`
+
+> **Warning.** Do not leave out `charge.refunded`. Without it, a refunded customer keeps the credits.
+
+| Optional setting | What it does |
+| --- | --- |
+| `STRIPE_PORTAL_CONFIGURATION_ID` | Chooses a Stripe Billing Portal configuration. |
+| `SHIBA_CREDITS_GATE_USER_FUNDED_RUNS=0` | At zero credits, lets runs continue on a ChatGPT or Claude plan or a paired computer. Runs on a person's own provider key still stop. |
+
+Stripe keys and customer IDs stay in the Worker. The dashboard and the computers that run tasks never receive them.
+
+> **Team workspaces can start a trial.** When credits are on, an owner or admin of a team workspace can start a 14-day trial. It adds $5 of credits, once for each workspace, and your installation pays for that usage. It also limits the workspace to three people, and the limit stays after the trial ends. Paid plans are not on sale yet.
 
 ## Spend alerts
 
-Set `SHIBA_USAGE_ALERTS=1` to warn people before money runs out. When a workspace's prepaid credits pass 70% and then 90% used, its owners and admins get one alert per threshold. Adding credits, or a refund, starts the count again. A person who set a monthly limit under spending limits gets the same two alerts for that limit, once per month. Each alert gives what was used, the limit, and an estimated run-out date from the last seven days' spend.
+A host can set `SHIBA_USAGE_ALERTS=1` to warn people before the money runs out. It is off by default.
 
-Alerts appear in the dashboard's notifications and go to any Web Push, Slack or email endpoints the person registered for notifications. They change nothing: runs still stop only at zero credits or at a spending limit.
+| What runs out | Who gets the alert | When |
+| --- | --- | --- |
+| Prepaid credits | The owners and admins of a team workspace, or you for your own credits | At 70% and 90% used. A payment or a refund starts the count again. |
+| A monthly spending limit | The person who set it | At 70% and 90% used, once each month. |
+
+An alert shows what was used and the limit. It estimates the run-out date from the last seven days, when there was spend.
+
+Alerts appear in the dashboard notifications. They also go to the browser push, Slack or email addresses that the person added for notifications. An alert does not stop a run.
 
 ## Emergency stop for hosted models
 
-Set `SHIBA_HOSTED_PROVIDER_KILL_SWITCH=1` to stop AI Gateway provider traffic, gateway-backed runs (refused before an approval is created), team model turns and the router classifier. People's own provider keys, plan subscriptions and paired computers keep working, so the switch stops the deployment's own spend rather than all inference. **Settings → Providers** tells people while the stop is on.
+A host can set `SHIBA_HOSTED_PROVIDER_KILL_SWITCH=1` to stop the model spend of the installation. **Settings → Providers** tells people while the stop is on.
 
-It does not stop Workers AI, which runs inside the Worker rather than through the gateway: chat replies and read-only specialist turns, note chat, session summaries, learning review, image generation, voice transcription, voice synthesis, and search embeddings keep working. Stop the deployment entirely if those must halt.
+| Stops | Keeps working |
+| --- | --- |
+| Model traffic through AI Gateway | A person's own provider key |
+| Runs that use the gateway, before an approval is created | ChatGPT and Claude plans |
+| Team model replies | Paired computers |
+| The model that routes messages in rooms | Workers AI features |
 
-Credits are debited to a ledger when a run finishes, so clearing a task's history never refunds what it cost. Stripe refunds for a top-up remove the credits they reverse. A balance can go negative after a refund if the credits were already spent, and runs stay stopped until it is positive again. Setting `SHIBA_CREDITS_GATE_USER_FUNDED_RUNS=0` lets runs paid for by a plan subscription or a paired computer keep going at zero credits.
+> **Warning.** The switch does not stop Workers AI, which can still cost money. Chat replies, note chat, summaries, image generation, voice and search indexing keep working. To stop those too, stop the whole deployment.
 
-The [self-hosting guide](/docs/self-hosting/) covers setup. [Runtime costs and limits](/docs/runtime-limits/) lists the technical references for installation owners.
+## Related
+
+- [Runtime costs and limits](/docs/runtime-limits/)
+- [Self-host Shiba](/docs/self-hosting/)
+- [Settings](/docs/settings/)

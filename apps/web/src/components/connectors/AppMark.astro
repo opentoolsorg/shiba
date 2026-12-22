@@ -1,0 +1,22 @@
+---
+/** The logo of one app, or its first letter. The name always stands next to it, so the picture is silent. */
+interface Props {
+	name: string;
+	logo?: string;
+	size?: number;
+}
+const { name, logo, size = 28 } = Astro.props;
+---
+
+{logo
+	? <span class="amark"><img src={`/integration-logos/${logo}`} alt="" width={size} height={size} decoding="async" style={`--mark:${size}px`} /></span>
+	: <span class="amark plain" aria-hidden="true" style={`--mark:${size}px`}>{name[0]}</span>}
+
+<style>
+	.amark { flex: none; display: grid; place-items: center; width: var(--tile, 50px); height: var(--tile, 50px); border-radius: var(--round, 14px); background: var(--panel); }
+	/* The CSS reset sets every image to its own height, so the size is set here. */
+	.amark img { width: var(--mark); height: var(--mark); object-fit: contain; }
+	.plain { background: var(--accent); color: var(--on); font-size: calc(var(--mark) * .8); font-weight: 600; line-height: 1; }
+	/* Some marks are black, so in the dark theme each one keeps a light surface. */
+	:global(html[data-theme='dark']) .amark:not(.plain) { background: var(--ink); }
+</style>

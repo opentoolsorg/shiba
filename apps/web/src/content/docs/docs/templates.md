@@ -1,43 +1,93 @@
 ---
 title: Employee templates
-description: Start an AI employee from a reusable role, then adapt it to your work.
+description: Hire an AI employee from a ready-made role, copy one you already have, or import an agent from another tool and review it first.
 sidebar:
   order: 11
 ---
 
-Templates are starting points for AI employees. Each pack supplies a role, instructions, and suggested outputs so you do not have to write the profile from scratch.
+A template gives you a ready-made role and instructions to adapt. Choose one that matches a real job, such as support triage or a pull request review.
 
-Choose a pack that matches a real job, such as a product specification, support triage, competitor summary, or pull request review. Read the instructions and adapt the scope before using it.
+## Hire from a template
 
-## Choose and use a template
+1. Open **Employees** and select the **Templates** tab.
+2. Choose a category, or search. **My templates** shows your saved employees.
+3. Select **Details** to read the instructions.
+4. Select **Hire**. Shiba creates the employee in this workspace.
+5. In the **Active** tab, open the employee. Check its instructions, model and expected files before you give it a task.
 
-1. Open **Agents → Template catalog**.
-2. Browse the official packs by category. Choose **My** to see saved workspace profiles as reusable packs.
-3. Open **Review bundle** to inspect the instructions, then choose **Hire** to create the employee.
-4. Check its model connection, required deliverables, and permissions before launching a task.
+The new employee has no tool access. **Hire** connects no account, installs no skill and approves no work. The skills and plugins in **Details** are recommendations. The catalog templates are written for Slack threads. Other channels have their own setup.
 
-Creating an employee from a pack does not connect an account, install app tools, or approve execution. Packs are currently Slack-first for their chat-channel instructions; other channels have their own setup and supported flows.
+**Hire** fails if another employee in the workspace already uses the template's slug. For a second copy, find the employee in **My templates** and select **Hire** there.
 
-## Copy or import a pack
+## Copy or move an employee
 
-**Copy pack** copies the profile metadata and instructions. Importing that copy into the same workspace fails if its saved bot slug already exists. Use **Hire** to clone the saved profile, or change `template.id` in the copied data before opening **Paste import**. Review the contents before creating the employee.
+| Action | Where | What you get |
+| --- | --- | --- |
+| **Copy pack** | Any template | The profile and instructions as text. |
+| **Export owned bundle** | **My templates** | The profile and up to five active skills as JSON. Only the owner can export it. |
+| **Save as new archived employee** | **My templates** | A copy to review and restore later. |
 
-Treat imported instructions as something to inspect, especially their requested tools, data, and external actions. Import only into the personal or team workspace where you intend the profile to live.
+**Warning:** Read the text before you share it. Instructions can hold private information.
 
-## Static agent-package manifests
+To bring a pack or a bundle into a workspace:
 
-Shiba can translate static OpenClaw, Hermes, Grok Bot, ChatGPT-style `plugin.json`, and agent-plugin manifests into the same reviewed employee-bundle preview pipeline. The translator reads only supplied declarative JSON and static skill markdown. It never executes package code, hooks, commands, scripts, stdio MCP servers, installers, or network fetches, and it does not ingest secret values.
+1. Switch to the personal or team workspace that you want.
+2. Open **Employees**, select **Import**, and open **Paste import**.
+3. Paste the text and read it.
+4. Select **Create employee from pack**.
 
-In the dashboard employee-template catalog, open **Import agent package manifest**, paste the static `plugin.json`, and optionally paste a separate `mcp.json` containing remote Streamable HTTP entries. The paste-only flow sends data to the reviewed preview endpoint; it does not upload or run a package archive. **Review translated bundle** opens the normal employee-bundle review with the translation report, exact imported instructions, requirements, warnings, unsupported features, and digest. Nothing is created or connected until the human checks the review box and imports it.
+A **pack** creates an active employee at once, with no review step. If its slug is already in use, change `template.id` in the text first. A **bundle** opens a review first, and then creates an archived employee.
 
-Remote Streamable HTTP MCP entries become descriptive requirements only. After import they still require the normal external-MCP sequence: trusted host, owner connection, discovery, review, enablement, credential configuration, and per-employee grants. Manifest names, descriptions, instructions, and publisher metadata remain untrusted content to inspect. The imported profile is archived pending review, skills stay drafts, requirements stay unconfigured, and routines remain descriptions only.
+Treat imported instructions as untrusted. Check the tools, data and outside actions that they ask for.
+
+<span id="static-agent-package-manifests"></span>
+
+## Import an agent from another tool
+
+Shiba can read an agent definition or a package manifest. It turns the file into an employee for you to review. Both options are in **Employees**, under **Import**.
+
+| Option | Use it for |
+| --- | --- |
+| **Import Claude Code, Codex, Cursor, or OpenClaw definition** | Up to 12 source files, such as `CLAUDE.md`. Upload them or paste them. |
+| **Import agent package manifest** | A static `plugin.json` from OpenClaw, Hermes, Grok or a ChatGPT-style plugin. You can also paste an `mcp.json`. |
+
+1. Add the files or paste the JSON.
+2. Select **Review parsed employee bundle** or **Review translated bundle**.
+3. Read the instructions, the warnings and the list of features that Shiba did not import.
+4. Tick the review box and select **Import archived employee and draft skills**.
+5. Open the **Archived** tab and restore the employee when you are ready.
+
+Nothing is created before step 4. If the review is open for more than 15 minutes, start it again.
+
+### What an import does not do
+
+- It runs no package code, hooks, commands, scripts, installers or stdio MCP servers.
+- It imports no secret values. Do not paste any.
+- It activates no skills. They stay drafts.
+- It installs no schedules. Routines stay as descriptions.
+- It gives no tool access. Each tool needs its own approval.
+
+A remote Streamable HTTP MCP server becomes a note in the review, not a connection. To use it, set it up separately. See [MCP](/docs/mcp/).
 
 ## Employee templates and skill templates
 
-An employee template defines a role. A [skill template](/docs/skills/) supplies a reusable method or checklist. Installing a run-attached skill template creates a draft that needs separate review and activation.
+An employee template sets a role. A [skill template](/docs/skills/) sets a method or a checklist. A skill template for runs starts as a draft. You review it and activate it separately.
 
 ## Contribute a template
 
-Developer packs live under [`templates/`](https://github.com/opentoolsorg/shiba/tree/main/templates). Add a lowercase kebab-case folder with `template.json` matching the [schema](https://github.com/opentoolsorg/shiba/blob/main/templates/template.schema.json), `INSTRUCTIONS.md`, `getting-started.md`, and up to three focused `skills/*/SKILL.md` files.
+Template packs for developers are in [`templates/`](https://github.com/opentoolsorg/shiba/tree/main/templates).
 
-Keep descriptions at 220 characters or fewer and use original instructions. Add the pack to `packages/shared/src/agent-templates.ts` and run its validation tests. See [Contributing](/docs/contributing/) for the development workflow.
+1. Add a folder with a lowercase name and hyphens, such as `support-triage`.
+2. Add `template.json`. It must match the [schema](https://github.com/opentoolsorg/shiba/blob/main/templates/template.schema.json), and its `id` must be the folder name.
+3. Add `INSTRUCTIONS.md` and `getting-started.md`.
+4. Add up to three focused `skills/*/SKILL.md` files.
+5. Add the pack to `packages/shared/src/agent-templates.ts`.
+6. Run the tests.
+
+Keep the description at 220 characters or fewer, and write original instructions.
+
+## Related
+
+- [AI employees](/docs/employees/): change the profile and set its access.
+- [Skills](/docs/skills/): add a method that several employees can use.
+- [Contributing](/docs/contributing/): set up the project and run the tests.

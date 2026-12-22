@@ -1,13 +1,13 @@
 ---
 title: Telegram
-description: Send a task to Shiba and approve it in your Telegram chat.
+description: Send a task to an AI employee from a Telegram chat or group, approve it there, and read the result in the same conversation.
 ---
 
-Use Shiba from a Telegram direct message or group chat. A task stays pending until someone allowed to approve it chooses **Approve**.
+Use Telegram to give Shiba a task from a private chat or a group. Nothing starts until an approver chooses **Approve**.
 
 ## Before you start
 
-Ask your administrator for the connected Shiba bot and confirm that your Telegram account can approve work. The administrator must set up the bot before commands will work.
+Your administrator sets up the bot and chooses who can approve work. See [Telegram setup](/docs/telegram-setup/). Ask them for the bot's name, and ask if your account can approve.
 
 ## Send a task
 
@@ -17,32 +17,39 @@ Send the bot a repository URL and a clear request:
 /shiba https://github.com/owner/repo fix the broken README link
 ```
 
-In a group, you can address the bot as `/shiba@YourBot`. If the chat has a default repository, you can omit the URL. Use `/help` to see the command format.
+In a group, you can write `/shiba@YourBot`. If the chat has a default repository, leave out the URL. Send `/help` to see the format.
 
-If your administrator turned on plain-message requests, you can skip the command: write the request directly to the bot in a private chat, or in a group mention `@YourBot` or reply to one of its messages. Each request still waits for approval.
+Your administrator can also turn on plain messages. You then do not need the command. In a private chat, write the request to the bot. In a group, mention `@YourBot` or reply to one of its messages. Each request still needs approval.
 
-For a file-only report, hire the **Sales report** employee in Shiba, then send the request where the resulting files may be shared:
+### Ask for a report without a repository
+
+Some employees create files and need no repository. For example, hire the **Sales report** employee in Shiba. Then send:
 
 ```text
 /shiba employee:sales-report Compare first-quarter sales in USD: January 900, February 1200, March 1100.
 ```
 
-Without a repository or chat repository mapping, this employee uses an artifact workspace. Check `report.pdf` and `sales.xlsx` on its approval card. With channel file delivery enabled, both files are attached to the requesting chat or forum topic after the approved run completes.
+The approval card lists the files it will create: `report.pdf` and `sales.xlsx`. After the task completes, Shiba attaches both to the same chat or topic. Everyone in that chat can open them. The limit is 32 MiB for each file. If your administrator turned file delivery off, find the files in Shiba.
 
-## Review the approval
+## Approve the task
 
-Check the full task and repository in the reply. Choose **Approve** to allow that request or **Reject** to stop it. A changed request needs a new review.
+1. Read the full task and the repository. Shiba posts a long task in more than one message.
+2. Choose **Approve** to start the work, or **Reject** to stop it.
 
-Only configured approvers can decide. Telegram approvals are handled in that chat; do not look for the same card in the dashboard.
+If you change the request, it needs a new approval. Only people on the approver list can decide. You decide in the Telegram chat. The dashboard does not show these requests.
 
-The first approval starts the run only. If approved repository work produces changes, Shiba posts a separate publication approval in the same chat or topic before pushing those changes and opening a pull request. Rejecting it leaves the completed work unpublished.
+This approval starts the work only. If the work changes code, Shiba asks for a second approval in the same chat or topic. That one lets Shiba push the changes and open a pull request. If you reject it, the finished work stays unpublished.
 
-## Read the outcome
+## Read the result
 
-Shiba posts progress and the result back to the chat. Follow any pull request link and inspect the actual changes and checks. If a run fails, read its error before starting another.
+Shiba posts progress and the result in the chat. Open the pull request link, if there is one, and check the changes. If a task fails, read its error before you start another.
 
-## Setup
+## If the bot does not answer
 
-If the bot does not reply or refuses your approval, ask your administrator to check [Telegram setup](/docs/telegram-setup/).
+Ask your administrator to check [Telegram setup](/docs/telegram-setup/). Do the same if a button refuses your approval.
 
-Related: [Approvals](/docs/approval-gates/) · [Slack](/docs/slack/) · [Discord](/docs/discord/)
+## Related
+
+- [Chat commands](/docs/chat-commands/)
+- [Approvals](/docs/approval-gates/)
+- [Telegram setup](/docs/telegram-setup/)

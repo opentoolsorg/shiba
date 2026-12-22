@@ -1,185 +1,247 @@
 ---
-title: Self-hosting on Cloudflare
-description: Deploy Shiba into your own Cloudflare account with bring-your-own model keys, one deploy tool per environment, and no secret drift between Alchemy and wrangler.
+title: Self-host Shiba on Cloudflare
+description: Run Shiba in your own Cloudflare account. Prepare the account, choose one deploy path, set your secrets, and check the installation before use.
 ---
 
-Shiba is **AGPL-3.0-only** software you run in **your** Cloudflare account. Compute, sandboxes, and stored run data stay on infrastructure you control. Model spend goes to **your** AI Gateway BYOK configuration (or your subscription lanes), not a vendor credit pool.
+This guide is for the person who runs Shiba for a team. Shiba runs in **your** Cloudflare account, under the **AGPL-3.0-only** license. Your tasks, files and run data stay in that account. You pay Cloudflare and your model provider directly.
 
-This page is the operator guide for a fresh account. It does not deploy anything from the docs site itself — run commands on a machine where you are signed in to Cloudflare (`npx wrangler whoami`) and where Docker can build the Sandbox image.
+Run the commands on a computer where you can sign in to Cloudflare. To try Shiba on your computer first, see [Local development](/docs/local-development/).
 
-## Local and cloud boundaries
+## What runs where
 
-For a credentials-free local boot check, clone the repository, install the lockfile dependencies, then run `corepack pnpm selfhost:smoke` (details in [Local development](/docs/local-development/)). This exercises a local Worker, D1 migrations, the app shell, and a safe API route using temporary state. It does not contact AI providers or prove Cloudflare-hosted services work.
-
-Shiba is not an offline inference package: it does not ship model weights or a local model server. Local dashboard/API development and local D1/DO state are available through Wrangler. Real agent execution still needs a configured model path and runtime; repository tasks also need repository access; local container execution also needs Docker. Deployed Containers, Workers AI, managed Access, public webhooks, Vectorize-backed semantic memory, and product-managed storage depend on your Cloudflare account and configured bindings. Optional external integrations need their own credentials and setup. An unset integration is not connected.
-
-## Prerequisites
-
-**Required before bootstrap**
-
-| Requirement | Why |
-| --- | --- |
-| **Node.js 22.23.4+** and **pnpm 12+** | Monorepo toolchain (`package.json` `engines`) |
-| **Workers Paid** plan | Containers, Durable Objects, and Sandbox usage |
-| **Cloudflare products enabled** | Workers, Durable Objects, **Containers**, Workers AI, KV, R2, D1, Vectorize, Browser Rendering (optional screenshots), Email Sending (optional mailbox) |
-
-**Created or reconciled by bootstrap**
-
-D1, KV, R2, Vectorize, Containers, Queues, Workflows, the Worker, Durable Objects, and Access when `ACCESS_EMAILS` plus `WORKERS_SUBDOMAIN` are configured. Alchemy reconciles existing resources; it does not duplicate them on a re-run.
-
-**Optional or conditional**
-
-| Requirement | Why |
-| --- | --- |
-| **Docker-compatible engine** | Required only when building the pinned `apps/backend/Dockerfile` image locally; a pre-pushed `SANDBOX_IMAGE` can deploy without Docker, but code execution still needs the container service |
-| **AI Gateway** with **BYOK** | Provider keys live in the gateway; the sandbox never receives real provider credentials |
-| **GitHub PAT / integration credentials** | Only for repository publishing, Slack, Teams, Discord, Telegram, email, or other lanes you enable |
-
-Shiba currently configures **`INSTANCE_TYPE=standard-3`** in its deployment defaults because the current multi-harness sandbox image needs more disk headroom than `standard-2` provides. Container sizes and platform limits are separate choices; check [Containers limits](https://developers.cloudflare.com/containers/platform/limits/) before changing the configuration. This is not a hosted “128 GB machine” product; size tasks accordingly.
-
-## Cloudflare account setup (first time)
-
-1. **Sign in** — `npx wrangler login` (OAuth) or set `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` in a gitignored root `.env` for Alchemy.
-2. **Create backing resources** on a **new** account (replace names/IDs in `apps/backend/wrangler.jsonc` with yours):
-
-   ```sh
-   npx wrangler r2 bucket create shiba-attachments
-   npx wrangler kv namespace create AGENT_TOKENS
-   npx wrangler d1 create shiba-audit
-   npx wrangler vectorize create shiba-memory --dimensions=768 --metric=cosine
-   npx wrangler vectorize create-metadata-index shiba-memory --property-name=agent --type=string
-   ```
-
-3. **Paste resource IDs** into `apps/backend/wrangler.jsonc` (`database_id`, KV `id`, Vectorize index name, R2 bucket). Keep `alchemy.run.ts` in sync — run `node scripts/check-alchemy-drift.ts` after edits.
-4. **AI Gateway** — in the dashboard, open AI Gateway → your gateway (default id `default` matches `GATEWAY_ID`) → **Provider keys** → add Google / Anthropic / OpenAI (or the provider your harness uses). This is the BYOK path; do not put those keys in the repo or in the container.
-5. **Access (recommended for any public hostname)** — Cloudflare One → Access → Applications. Allow only your team’s emails. You will bind `ACCESS_AUD` and set `REQUIRE_ACCESS=1` as secrets/vars on deploy. Machine callbacks (`/api/github/webhook`, `/api/slack/*`, `/mcp`, …) use narrow bypass rules authenticated inside the Worker — see [Security](/docs/security/).
-
-Local proof before spending quota: run **`pnpm shiba dev`** (or `bash scripts/dev.sh`) — see [Local quickstart](/docs/local-development/#worker-and-sandbox-quickstart). Optional harness: `.cursor/skills/verify-shiba` (approval → sandbox → optional PR/review when configured).
-
-## Secrets and configuration map
-
-Non-secret defaults (`CODING_MODEL`, `GATEWAY_ID`, harness flags, …) live in **`wrangler.jsonc` vars** and the matching block in **`alchemy.run.ts`**.
-
-**Credentials** belong in exactly **one** deploy source of truth per environment:
-
-| Path | Where secrets live | Risk if mixed |
+| Part | Where it runs | What it needs |
 | --- | --- | --- |
-| **Alchemy** (`pnpm run bootstrap`, `pnpm run deploy:alchemy`) | Root **`.env`** (from `.env.schema`; `pnpm env:load` validates) | Alchemy **replaces** Worker secrets on every deploy. A key set only via `wrangler secret put` but missing from `.env` is **removed** on the next Alchemy deploy. |
-| **Wrangler** (`npx wrangler deploy --config apps/backend/wrangler.jsonc`) | `npx wrangler secret put <NAME>` (and optional local `apps/backend/.dev.vars` for `wrangler dev` only) | Secrets do not auto-sync to `.env`. If you later run Alchemy against the same Worker without copying values into `.env`, you can wipe production secrets. |
+| Dashboard, API and stored data | Your Cloudflare Worker, Durable Objects, D1, KV and R2 | A Workers Paid plan |
+| Task execution | Cloudflare Containers | The sandbox image |
+| Model calls | Your AI Gateway, or a connected plan | Provider keys or a sign-in |
+| Memory search | Vectorize and Workers AI | Both products turned on |
+| Apps such as GitHub and Slack | Each provider | Its own credentials and setup |
 
-**Rule: pick one tool per stage.** Production on Alchemy → always edit `.env`, never rely on orphan `wrangler secret put` values. Production on wrangler → do not run `deploy:alchemy` against that Worker name unless you intentionally migrate and reconcile secrets first.
+Shiba does not include model weights or a local model server. It cannot run offline. An app without credentials is not connected.
 
-### Secret checklist (typical coding + PR + review install)
+## Before you start
 
-Set only what you use. Names must match `apps/backend/src/env.ts` and `apps/backend/.dev.vars.example` (checked by `node scripts/check-dev-vars-example.ts`).
+You need:
 
-| Order | Name | Purpose |
-| --- | --- | --- |
-| 1 | `ACCESS_AUD` | Access JWT audience; pair with `REQUIRE_ACCESS=1` on live hosts |
-| 2 | `GITHUB_TOKEN` | Fine-grained PAT: target repo, Contents + Pull requests (Worker-side publish + scoped git egress) |
-| 3 | `GITHUB_WEBHOOK_SECRET` | HMAC for automation webhooks (optional) |
-| 4 | `AI_GATEWAY_TOKEN` | Only if your gateway requires authenticated requests |
-| 5 | `DASHBOARD_APPROVERS` | Comma-separated emails allowed to resolve shared approvals |
-| 6 | `BETTER_AUTH_SECRET` | Optional dashboard login (≥32 chars); unset keeps Access-only gate |
-| 7 | Integration secrets | Slack / Telegram / Discord / `TRIGGER_TOKEN` as needed |
+- **Node.js 22.23.4+** and **pnpm 12+**.
+- A Cloudflare account on the **Workers Paid** plan.
+- These products turned on: Workers, Durable Objects, Containers, Workers AI, KV, R2, D1, Vectorize, Queues and Workflows.
+- A Docker-compatible engine to build the sandbox image. You can skip Docker if you already have the image in your Cloudflare registry. Set `SANDBOX_IMAGE` to its address.
+- An AI Gateway with your own provider keys (BYOK), or a plan that people can connect.
 
-Provider keys for OpenCode / Claude Code / Codex / Grok → **AI Gateway BYOK**, not Worker secrets.
+Browser Rendering is optional and makes screenshots. Email Sending is optional and sends email.
 
-Subscription lanes (`CLAUDE_SUBSCRIPTION_TOKEN`, `CODEX_SUBSCRIPTION_AUTH_JSON`, …) are optional and gated by `SHIBA_*_SUBSCRIPTION` vars in `wrangler.jsonc`.
+The sandbox uses the `standard-3` container size: 2 vCPU, 8 GiB memory and 16 GB disk. The image is about 12.6 GB, so smaller sizes do not have enough disk. See [Containers limits](https://developers.cloudflare.com/containers/platform/limits/).
 
-Local copy template (`pnpm shiba dev` creates this file and mints safe local secrets without overwriting yours):
+Get the code and check it:
 
 ```sh
-pnpm shiba dev          # or: bash scripts/dev.sh
-# Edit apps/backend/.dev.vars — add GITHUB_TOKEN and gateway/BYOK as needed.
-node scripts/check-dev-vars-example.ts
-node scripts/validate-credentials.ts --offline
+git clone https://github.com/opentoolsorg/shiba.git
+cd shiba
+pnpm install
+pnpm typecheck && pnpm test && pnpm build
 ```
 
-The complete local state directory is `.shiba/local-state`; it contains local D1 and Durable Object persistence. Stop Wrangler before copying it. Back it up outside the repository and encrypt backups because task and conversation data may be sensitive. `.dev.vars` contains credentials and key material and must be protected separately. The [local development guide](/docs/local-development/#local-data-backup-and-restore) has copy/restore commands. Those filesystem instructions do not cover remote Cloudflare resources. The repository has no coordinated remote backup/restore command, so operators must plan product-specific backups and a recovery rehearsal for each enabled remote service.
+> **Do not install from npm.** The repository contains an installer package named `@shiba/selfhost`. It is not published on npm yet. Do not run `npx @shiba/selfhost`. The npm package named `shiba` is a different product, so do not run `npx shiba` either. Use a copy of the repository.
 
 ## Choose one deploy path
 
-### Path A — Alchemy (recommended for first production)
+Use one deploy tool for each installation. The two tools store secrets in different places.
 
-Interactive bootstrap patches `.env` in place (it never rewrites comments or unchanged secrets), mints missing operational secrets without printing them, loads the saved file with dotenv semantics for deployment while process environment stays authoritative, provisions the Worker, Durable Objects, container image binding, KV/R2/D1/Vectorize/Queues through Alchemy, applies the append-only D1 migration history, and can create Access apps when `ACCESS_EMAILS` + `WORKERS_SUBDOMAIN` are set. Lock-first is explicit opt-in: the operator must type the exact selected hostname unless an incomplete state file already exists for that host. The sequence uploads a closed Worker that preserves queued work by retrying delivery, creates the Access app and machine-caller bypasses, then uploads the real Worker with the Access audience and verifies `/internal/health`. State lives in gitignored `.shiba/selfhost-install.json`; re-running `pnpm run bootstrap` resumes the first incomplete step. After the sequence is verified, later bootstrap runs use the normal open deploy so upgrades are not locked.
+| | Path A: Alchemy | Path B: Wrangler |
+| --- | --- | --- |
+| Creates Cloudflare resources | Yes | No, you create them |
+| Creates Cloudflare Access | Yes, when you set `ACCESS_EMAILS` | No, you create it |
+| Runs database migrations | Yes, during bootstrap | You run one command |
+| Where secrets live | The root `.env` file | Cloudflare, with `wrangler secret put` |
+| First installation | Blocked now, see the note below | Works with your own resource IDs |
 
-For a tagged release that has been published by the release workflow, the no-checkout installer is:
+> **Mixing the tools can delete secrets.** Each Alchemy deploy **replaces** all Worker secrets with the values in `.env`. A secret that you set only with `wrangler secret put` is **removed**. Before you change tools, copy every secret value into `.env`. Cloudflare does not show a secret again after you save it.
+
+## Path A: Alchemy
+
+> **Known problem with a first installation.** The deploy script stops when this computer has no Alchemy state for the live Worker. The message starts with `Refusing to deploy live: no Alchemy state here`. A new account has no state, so a first bootstrap stops there. Use Path B for a new account until this is fixed.
+
+1. See the plan. This command changes nothing:
+
+   ```sh
+   pnpm run bootstrap --dry-run
+   ```
+
+2. Start the setup:
+
+   ```sh
+   pnpm run bootstrap
+   ```
+
+3. Approve the Cloudflare sign-in in your browser. You can also set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in `.env` first.
+4. Enter your account ID, your `workers.dev` subdomain, the public hostname and the emails that can sign in.
+5. Choose the optional features. You can leave each one empty.
+6. For a first installation, type the exact hostname when the script asks. This starts a locked deploy. Press Enter for a normal deploy.
+7. Open `https://<your-host>/app/` and sign in. Then do the [checks after deploy](#check-the-installation).
+
+The script never asks for a secret value. It creates the signing keys that Shiba needs and saves them in `.env`. To add a token, edit `.env` and run the script again.
+
+A locked deploy keeps the hostname closed until Cloudflare Access protects it. It uploads a closed Worker, creates Access, and then uploads the real Worker. It needs `ACCESS_EMAILS`. The progress is in `.shiba/selfhost-install.json`. If a step fails, run the script again. It continues from the first step that is not complete.
+
+After the first installation:
 
 ```sh
-npx --yes @shiba/selfhost@latest --plan
-npx --yes @shiba/selfhost@latest --dir ./shiba
+pnpm deploy:preview          # show the planned changes
+pnpm run deploy:alchemy      # deploy
 ```
 
-The unscoped npm package `shiba` is unrelated; do not use `npx shiba`. The scoped installer verifies the exact source-artifact SHA-256, extracts safely outside the npm cache, installs the lockfile toolchain, runs bootstrap, and resumes non-secret step state after a failure. From a source checkout instead:
+Do not set `ACCESS_AUD` in `.env`. Alchemy creates that value and refuses your own. See [Launch](/docs/launch/) for the steps that you finish in the Cloudflare dashboard.
+
+## Path B: Wrangler
+
+The file `apps/backend/wrangler.jsonc` describes the public Shiba installation. Replace its IDs and hostnames with yours before you deploy.
+
+### 1. Create the resources
 
 ```sh
-pnpm install
-pnpm typecheck && pnpm test && pnpm build
-pnpm run bootstrap --dry-run   # prints planned resources without writes
-pnpm run bootstrap             # writes .env, builds, lock-first install or normal upgrade deploy
+npx wrangler login
+
+npx wrangler r2 bucket create shiba-attachments
+npx wrangler r2 bucket create shiba-artifacts
+npx wrangler r2 bucket create shiba-files
+npx wrangler r2 bucket lifecycle add shiba-artifacts expire-run-archives run-archives/ --expire-days 8
+
+npx wrangler kv namespace create AGENT_TOKENS
+npx wrangler d1 create shiba-audit
+
+npx wrangler vectorize create shiba-memory --dimensions=768 --metric=cosine
+npx wrangler vectorize create-metadata-index shiba-memory --property-name=agent --type=string
+
+npx wrangler queues create shiba-ingest
+npx wrangler queues create shiba-ingest-dlq
+npx wrangler queues create shiba-webhooks
+npx wrangler queues create shiba-webhooks-dlq
+npx wrangler queues create shiba-email
+npx wrangler queues create shiba-email-dlq
+npx wrangler queues create shiba-jobs
+npx wrangler queues create shiba-jobs-dlq
 ```
 
-Re-deploy: `pnpm run deploy:alchemy`. Preview plan: `pnpm deploy:preview`. Details: [Launch](/docs/launch/) and [Deployment](/docs/deployment/).
+### 2. Edit `apps/backend/wrangler.jsonc`
 
-For wrangler-only rollback installs, finish migrations with the account-local helper (it does not trust the checked-in upstream database id):
+| Setting | Change it to |
+| --- | --- |
+| `kv_namespaces[].id` | The ID of your KV namespace |
+| `d1_databases[].database_id` | The ID of your D1 database |
+| `routes` | Your own domain. For a `workers.dev` address, remove `routes` and set `workers_dev` to `true` |
+| `WORKER_HOSTNAME` | Your public hostname, without `https://` |
+| `BETTER_AUTH_URL` | `https://` and the same hostname |
+| `BETTER_AUTH_VERIFICATION_FROM` | A sender address that you verified, or an empty value |
+
+See [Configuration](/docs/configuration/) for the other settings.
+
+### 3. Protect the hostname
+
+Do this before you deploy. Wrangler does not create Cloudflare Access for you.
+
+1. In Cloudflare One, open **Access** and then **Applications**.
+2. Add an application for your hostname. Allow only the emails of your team.
+3. Copy the application audience (AUD) value. You need it in the next step.
+4. Add bypass rules for the callbacks that sign their own requests. The list is `ACCESS_BYPASS_PATHS` in `alchemy.run.ts`. See [Security](/docs/security/).
+
+### 4. Add the secrets
+
+Run this command one time for each name in the [secret checklist](#secret-checklist):
 
 ```sh
-node scripts/apply-remote-d1-migrations.ts
-```
-
-Open `https://<your-host>/app/`, sign in via Access, check `/api/setup/status`.
-
-### Path B — Wrangler only (rollback or wrangler-first operators)
-
-Same bindings as `wrangler.jsonc`; **does not** create Access applications — configure Access manually before exposing the hostname.
-
-```sh
-pnpm install && pnpm build
-# Secrets (repeat per name from the checklist):
-npx wrangler secret put GITHUB_TOKEN --config apps/backend/wrangler.jsonc
 npx wrangler secret put ACCESS_AUD --config apps/backend/wrangler.jsonc
-# …
+```
+
+### 5. Migrate and deploy
+
+```sh
+pnpm build
+npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc
 node scripts/apply-remote-d1-migrations.ts
 npx wrangler deploy --config apps/backend/wrangler.jsonc
 ```
 
-Dry-run packaging locally (no deploy): `npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc` (requires Docker).
+The migration script finds the `shiba-audit` database in your account. The dry run and the deploy build the sandbox image, so start Docker first.
 
-**Avoid secret drift:** if this Worker was ever deployed with Alchemy, export every secret from dashboard or `.env` before switching paths. Going forward, either (a) stay on wrangler and never run `deploy:alchemy` on that name, or (b) move back to Alchemy and treat `.env` as the only secret store.
+To deploy an image that is already in your registry, use this command instead. It needs `CLOUDFLARE_ACCOUNT_ID` in your shell:
 
-### Static marketing + docs (optional second hostname)
+```sh
+SANDBOX_IMAGE=<your-image-address> node scripts/deploy.ts --stage=prod --wrangler
+```
 
-The Worker serves the dashboard from **`app-public/`** (assembled by `pnpm build`). The combined **`public/`** tree (landing + `/docs/`) is for Cloudflare Pages (`tryshiba.dev` style):
+## Connect a model
+
+In the Cloudflare dashboard, open **AI Gateway** and then your gateway. The default gateway ID is `default`, which matches `GATEWAY_ID`. Add your provider under **Provider keys**.
+
+Do not put provider keys in the repository, in a task or in the container. The sandbox gets placeholder keys only.
+
+The default settings send the orchestrator role to a ChatGPT plan. If you do not use one, change that role under **Settings → Models**, or in `ROLE_MODEL_MAP`. See [Model authentication](/docs/model-auth/).
+
+## Secret checklist
+
+Set only what you use. `apps/backend/worker-secrets.json` lists every supported name.
+
+| Name | Purpose | Needed |
+| --- | --- | --- |
+| `ACCESS_AUD` | Verifies Cloudflare Access sign-ins | Path B with Access. Never set it for Path A |
+| `BETTER_AUTH_SECRET` | Turns on the built-in sign-in. Use 32 characters or more | When you do not use Access |
+| `BETTER_AUTH_BOOTSTRAP_TOKEN` | Unlocks the first account on a public hostname | With `BETTER_AUTH_SECRET` |
+| `INTERNAL_SIGNING_KEY` | Signs internal requests | Always |
+| `ARTIFACT_SIGNING_KEY` | Signs file download links | For file downloads |
+| `MODEL_CREDENTIAL_KEY` | Encrypts saved provider sign-ins. Use exactly 64 hex characters | When people connect their own plans |
+| `GITHUB_TOKEN` | Clones private repositories and opens pull requests | For GitHub work |
+| `GITHUB_WEBHOOK_SECRET` | Verifies GitHub webhooks | For GitHub automations |
+| `AI_GATEWAY_TOKEN` | Signs in to your AI Gateway | Only if your gateway requires it |
+| `DASHBOARD_APPROVERS` | Emails that can decide shared approvals. Empty means nobody can | For email and automation approvals |
+| App secrets | Slack, Teams, Discord, Telegram and other apps | Only for apps you use |
+
+Path A creates the signing keys, the built-in sign-in secrets and `MODEL_CREDENTIAL_KEY` for you. For Path B, create each key with `openssl rand -hex 32`. Use a different value for each name.
+
+For `GITHUB_TOKEN`, use a fine-grained token with **Contents** and **Pull requests** permission. Limit it to the repositories that Shiba needs.
+
+> **Keep a safe copy of the encryption key.** Shiba uses `MODEL_CREDENTIAL_KEY` to read saved sign-ins. If you lose or change it, people must connect again.
+
+## Check the installation
+
+1. Open `https://<your-host>/internal/health`. It returns `{"ok":true}`.
+2. Open your hostname in a private window. You must see a sign-in page, not the dashboard.
+3. Sign in and open `/api/setup/status`. It returns JSON and lists missing settings.
+4. Send a small task on a test repository, with publishing turned off.
+5. Check that nothing starts before you approve. Approve the task, then read the result and the diff.
+6. Turn on pull requests only after that task works.
+
+A setting that shows as present does not prove that the app works. Test each app one time.
+
+## Before your team uses it
+
+- [ ] Cloudflare Access or the built-in sign-in protects the hostname. A hostname that is hard to guess is not protection.
+- [ ] Each credential has only the access it needs. No credential is in a task, a log, an address or a sandbox.
+- [ ] The database migrations are complete.
+- [ ] You decided how long to keep data and how to delete it.
+- [ ] You have a backup plan for each Cloudflare product that you use. You tested a restore.
+
+Shiba has no single command to back up or restore a deployed installation. D1, Durable Objects, KV, R2 and Vectorize each need their own plan. For data on your computer, see [local backup and restore](/docs/local-development/#local-data-backup-and-restore).
+
+## Optional: host the website and docs
+
+The Worker serves the dashboard only, from `app-public/`. The `public/` folder holds the website and these docs. You can publish it on Cloudflare Pages:
 
 ```sh
 pnpm build
-pnpm exec wrangler pages deploy public --project-name shiba --branch main
+pnpm exec wrangler pages deploy public --project-name <your-project> --branch main
 ```
 
-Redirect `/app*` from Pages to your Worker host via `apps/web/public/_redirects`.
+First, change the hostnames in `apps/web/public/_redirects`. The file sends `/app`, `/dashboard` and `/api/waitlist` to `app.tryshiba.dev`. If you keep it, your visitors go to the public Shiba installation.
 
-## Browser installer Worker boundary
+## What is not ready
 
-The repository also contains `apps/installer`, a standalone browser-driven installer Worker vertical slice. It implements the OAuth/PKCE session, encrypted token handling, digest-pinned artifact validation, lock-first upload ordering, Access setup, publishing, wake verification, and resume against raw Cloudflare APIs. It is not the supported full install path today: the current backend needs containers, static assets, workflows, secrets, and D1 migrations that the raw installer refuses to fake, and the repository does not yet emit the installer's artifact manifest. Use the npm/bootstrap path above for real installs. See `apps/installer/README.md` before evaluating the experimental lane.
+- **Browser installer.** `apps/installer` is an experiment. It cannot install the containers, static files, workflows, secrets and database migrations that Shiba needs.
+- **Background queues on Path A.** `alchemy.run.ts` connects a consumer to the jobs queue only. The Wrangler configuration also connects the ingest, webhook and email queues.
 
-## Post-deploy verification
+## Related
 
-1. `/api/setup/status` returns JSON when the API is up (not SPA HTML).
-2. Submit a throwaway task on a test repo with publishing disabled; approve; confirm a single sandbox container and an honest diff.
-3. When ready, enable PR + review and record evidence in `docs/verification/verification.md` (see [Readiness](/docs/readiness/)).
-
-## Operator checklist before public use
-
-- [ ] Put Cloudflare Access in front of the only public Worker hostname; verify the exact hostname and policy while signed out. Do not expose a hostname just because the app URL is hard to guess.
-- [ ] Keep the default deny gate enabled (`REQUIRE_ACCESS=1` with the matching `ACCESS_AUD`) unless you have deliberately configured the built-in dashboard auth lane and its owner bootstrap controls.
-- [ ] Use a fine-grained GitHub credential scoped to the repositories this installation needs. Keep it in the selected deploy secret store; never put it in a task, log, URL, or sandbox.
-- [ ] Add only the integrations and model credentials you intend to use. Check `/api/setup/status` after signing in; a configured flag is not proof that a third-party task succeeded.
-- [ ] Confirm D1 migrations completed (automatic for bootstrap; `node scripts/apply-remote-d1-migrations.ts` for wrangler-only rollback), then create a test run with publishing disabled. Confirm approval is required before execution.
-- [ ] Decide retention and deletion needs, protect local backups or configure product-specific Cloudflare backups, and rehearse recovery before storing important work.
-
-## Related pages
-
-- [Configuration & secrets](/docs/configuration/)
-- [Local development](/docs/local-development/)
-- [Security](/docs/security/)
+- [Configuration](/docs/configuration/)
+- [Security and privacy](/docs/security/)
+- [Runtime costs and limits](/docs/runtime-limits/)
+- [Readiness checklist](/docs/readiness/)

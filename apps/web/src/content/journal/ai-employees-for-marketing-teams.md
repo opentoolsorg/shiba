@@ -147,7 +147,7 @@ with any new writer.
 
 ## A first week plan
 
-1. Open **Agents**, choose the Marketing role, and edit its instructions to
+1. Open **Employees**, choose the Marketing role, and edit its instructions to
    match your audience.
 2. Write a skill with your voice rules and citation format.
 3. Run one launch brief from real notes for something already shipped, so you

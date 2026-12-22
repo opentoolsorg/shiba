@@ -1,72 +1,102 @@
 ---
 title: Approvals and control
-description: Choose what your AI employees can use, approve concrete actions, and review the output.
+description: Read an approval card, decide what an AI employee may do next, and set Ask, Auto or Off for each tool that the employee can use.
 ---
 
-Shiba separates an employee's instructions, its access to tools, and permission to take an action. Giving an employee a role does not approve everything it might do.
+An approval is your yes to one exact request. This page shows what to check, what your yes allows, and which tools ask first. It is for anyone who gives work to an employee.
 
-## Before a workspace task runs
+A role or a set of instructions does not approve any action.
 
-Repository and artifact-workspace runs wait for human approval. Read the card in the thread, or open **Approvals** to find pending decisions.
+## Approve a task before it starts
 
-Check:
+A task in a repository or an artifact workspace waits for a person to approve it.
 
-- **Outcome:** Is the task clear and limited to your brief?
-- **Work target:** Is it the right repository and branch, or the intended artifact workspace?
-- **Execution:** Are the model, account, and runtime the ones you expect?
-- **Output:** Are the required files and checks appropriate?
-- **Publication:** Is a pull request requested, and is a review included?
+1. Read the card in the thread, or open **Work** and then **Approvals**.
+2. Check each part of the request with the table below.
+3. Choose **Approve** to start the task, or **Reject** to stop it.
 
-The card records the exact request. Approve it only if it matches your intent. If it does not, reject it and submit a revised brief.
+| Check | Ask yourself |
+| --- | --- |
+| Task | Is it clear, and does it stay inside your brief? |
+| Place | Is it the right repository and branch, or the right artifact workspace? |
+| Model and runtime | Are they the model, account and runtime that you expect? |
+| Output | Are the required files and checks correct? |
+| Publishing | Does it ask for a pull request, or for a review after publishing? |
 
-## Approval is specific
+If something is wrong, reject the card and send a corrected brief. You cannot undo a rejection.
 
-Choosing **Approve** allows the request shown. It is not permission for every future task in the conversation. Choosing **Reject** prevents that proposed run from starting.
+## What one approval allows
 
-Pending task approvals age visibly: after four hours the review copy says a reminder is due, and after 24 hours the request is expired and cannot be used as fresh consent. An expired request must be created again rather than silently revived. Separate connected-tool, Slack, email, or other specialized approvals keep their own documented deadlines.
+**Approve** allows the request on the card and nothing else. It does not cover later tasks in the same conversation.
 
-If your team uses Slack approvals, an authorized teammate can decide from the Slack card. Your administrator controls who can approve there.
+Approvals do not stay open forever:
 
-## Publishing is a separate decision
+| Approval | What happens with time |
+| --- | --- |
+| A task or a publication | After 4 hours the card says that a reminder is due. After 24 hours it expires. |
+| An employee tool call | It expires after 15 minutes. |
 
-For repository work, **Create pull request** requests publication after the work is ready. The initial run approval does not authorize the push or pull request.
+You cannot approve an expired request. Ask the employee to make a new one. Some approvals, such as a run on your own computer, can expire sooner. The card shows when.
 
-Review the completed changes, then decide on the separate publication approval. That decision applies to the captured version of the changes. Merging follows its own review and approval process.
+If your team uses Slack, an approver can decide from the Slack card. The person who runs your installation chooses the approvers.
 
-A document draft also does not automatically become a sent message or published campaign. Any supported external action must have the required account access and action approval.
+## Publishing needs a second approval
 
-## Connected apps have their own permissions
+**Create pull request** asks Shiba to publish after the work is ready. Your first approval does not allow the push or the pull request.
 
-An account connection alone does not let every employee use it. Check the employee's **Tool policy**, granted resources, and any action approval card. Some narrowly scoped reads can use explicit standing consent where your installation supports it; that does not grant write or publishing access.
+When the changes are ready, Shiba asks for a separate publication approval. Find it in **Approvals**, under **Publication review**. It covers the captured version of the changes only. A merge has its own approval.
 
-Installing a template, enabling a skill, or setting up an automation does not bypass these controls. See [Connections and tools](/docs/connections/).
+The same is true for documents. A draft does not become a sent message without its own approval.
 
-## Choose Ask, Auto or Off for each employee tool
+## Choose Ask, Auto or Off for each tool
 
-In **Tool policy**, each employee tool has an approval level:
+Open **Employees**, then **Tool policy**, and choose an employee. **Tool policy** works in your personal workspace.
 
 | Level | What happens |
-|---|---|
-| **Ask** | Every call waits for a person to approve the exact payload. This is the default for actions that change something. |
-| **Auto** | The call runs without a per-call card. This is the default for reads. |
-| **Off** | The tool never runs, and the employee no longer sees it. |
+| --- | --- |
+| **Ask** | A person approves the exact content of every call. This is the default for actions that change something. |
+| **Auto** | The call runs without a card. This is the default for reads, and for questions to other employees. |
+| **Off** | The tool never runs, and the employee does not see it. |
 
-Coding run requests, connected-app execution and sending email allow **Ask** or **Off** only. Queueing a coding run still produces a separate approval before the sandbox starts.
+Three tools allow **Ask** or **Off** only: coding run requests, actions in connected apps, and sending email. A coding run request also needs a second approval before its sandbox starts.
 
-When you approve the same tool twice within 14 days, **Tool policy** suggests switching it to **Auto**. On an approval card, **Approve and always allow** approves that call and switches the tool to **Auto** in one step. Both need permission to manage the employee. Directly changing a level returns a receipt with a time-limited **Undo level change** action. Undo restores the previous level for up to ten minutes; it does not recall work that already ran or reverse an external effect.
+A level covers one employee's tool calls. It never replaces the approval to start a task, publish a pull request or send email.
 
-A connected-app search that needs approval stops and asks you to approve it; once approved, the employee repeats the same search and gets the results.
+### Change a level
 
-**Approval history** lists decided approvals with who decided, the payload, and the tool's level when the decision was made and when the approved call ran. If someone changed the level in between, the two values differ.
+- **From a suggestion:** approve the same tool twice in 14 days, and **Tool policy** offers **Switch to Auto**.
+- **From a request:** on a tool request in **Tool policy**, choose **Approve and always allow**. It approves that call and sets the tool to **Auto**.
+- **By hand:** choose the level next to the tool. **Undo level change** restores the old level for up to 10 minutes.
 
-Levels apply to one employee's actions during a run. They never replace the approval that starts a run, publishes a pull request, or sends from a mailbox.
+You need permission to manage the employee. Undo does not take back work that already ran.
 
-## File reviews are another decision
+If a search in a connected app needs approval, the employee stops. After you approve, it repeats the same search.
 
-In a deliverable card, **Approve** records that you accept the captured file. **Request revision** plus **Save review** records feedback. To run the revision, choose **Create revision approval**, then review and approve that new request. Neither accepting a file nor saving feedback sends it to an external service. See [Files and revisions](/docs/artifacts/).
+### See past decisions
 
-## After approval
+**Approval history** in **Tool policy** lists past tool approvals. Each row shows who decided, the exact content, and the level at that time. It also shows the level when the call ran, because someone can change it in between.
 
-Read the result and its evidence. Approval gives permission to act; it does not guarantee that the output is correct or that an external service accepted the action.
+## Connected apps need permission too
 
-Continue with [Threads and results](/docs/dashboard/) or [Pull request review](/docs/review/).
+A connected account does not give access to every employee. Check the employee's **Tool policy**, the resources that you granted, and the action card. Some narrow reads can run on a permission that you gave earlier. That permission never covers writing or publishing.
+
+A template, a skill or an automation does not skip these checks. See [Connections and tools](/docs/connections/).
+
+## Accept a file or ask for a revision
+
+1. On the file, set **Review decision** to **Approve** or **Request revision**.
+2. For a revision, write what must change.
+3. Choose **Save review**.
+4. To start the revision, choose **Create revision approval**, then approve that new request.
+
+A saved review is a record. It does not start work or send the file to anyone. See [Files and revisions](/docs/artifacts/).
+
+## Check the result
+
+An approval gives permission to act. It does not prove that the output is correct, or that another service accepted the action. Read the result and its evidence.
+
+## Related
+
+- [Threads and results](/docs/dashboard/): find the output of a task.
+- [Pull request review](/docs/review/): check code changes and publish them.
+- [Permissions and roles](/docs/permissions/): see who can approve and manage.

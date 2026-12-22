@@ -3,8 +3,8 @@
  * ApiSidebar — the reference-collection nav rail over the API view-model's
  * `ApiNavItem[]`. It is the docs sidebar rendered from API data: each node is an
  * `ApiSidebarItem`, which composes the shared `SidebarGroupHeader`/`SidebarLink`
- * atoms plus a method chip. The tree math (active/expanded, ordering) lives in
- * `getApiNav`; this owns only the top-level list shell.
+ * atoms plus a method chip. The order, names and open groups come from
+ * `readableReference` (api-layout); this owns only the top-level list shell.
  */
 import { cn } from "@/lib/cn";
 import type { HTMLAttributes } from "astro/types";

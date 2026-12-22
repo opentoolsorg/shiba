@@ -1,0 +1,44 @@
+---
+import '../../styles/crew.css';
+import { crew, type Coat, type CrewState } from '../../lib/crew';
+
+/** One large card in a catalog list: a crew member on its own tint. The heading is the link. */
+interface Props {
+	href: string;
+	name: string;
+	text: string;
+	note?: string;
+	coat: Coat;
+	state?: CrewState;
+}
+const { href, name, text, note, coat, state = 'idle' } = Astro.props;
+---
+
+<li class="tile" style={`--tone:var(--tint-${coat})`}>
+	<h2><a href={href}>{name}</a></h2>
+	<p>{text}</p>
+	<div class="foot">
+		{note && <span>{note}</span>}
+		<div class="who" set:html={crew({ coat, state })} />
+	</div>
+</li>
+
+<style>
+	.tile { position: relative; display: flex; flex-direction: column; min-height: 330px; padding: clamp(20px, 2.4vw, 32px); border-radius: 30px; background: var(--tone); }
+	.tile h2 { font-size: clamp(1.6rem, 2.5vw, 2.2rem); }
+	.tile h2 a { color: inherit; text-decoration: none; }
+	/* One link for each card, named by its heading. Its hit area is the whole card. */
+	.tile h2 a::after { content: ''; position: absolute; inset: 0; border-radius: 30px; }
+	.tile h2 a:focus-visible { outline: none; }
+	.tile h2 a:focus-visible::after { outline: 3px solid var(--link); outline-offset: 3px; }
+	.tile p { margin-top: .55rem; max-width: 30rem; color: var(--tint-ink); text-wrap: pretty; }
+	.foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-top: auto; padding-top: 1rem; }
+	.foot span { padding-bottom: .2rem; color: var(--tint-ink); font-size: .95rem; line-height: 1.4; }
+	.who { flex: none; width: clamp(128px, 12vw, 168px); margin: 0 -10px -16px auto; }
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.who { transition: transform .22s var(--out); }
+		.tile:hover .who { transform: translateY(-7px); }
+		:global(.still) .tile .who { transform: none; transition: none; }
+	}
+	@media (max-width: 640px) { .tile { min-height: 0; } }
+</style>

@@ -1,52 +1,70 @@
 ---
 title: Architecture
-description: How a request moves from an AI employee to an approved, reviewable result.
+description: See how a request moves from a person to an approved, reviewable result, where the work runs, and where to find each part in the source code.
 ---
 
-Shiba brings your people, AI employees, instructions, and work together in a workspace you run. Its dashboard and connected channels send requests to a Cloudflare Worker, which coordinates the conversation, approvals, and execution.
+This page is for people who host Shiba or change its code. It shows the path of one request, the parts that handle it, and the limits between them.
 
-A marketing brief, research report, operating checklist, and code change can all follow the same reviewable workflow. The employee's instructions and available tools shape the work; the configured runtime determines what it can actually do.
+Shiba runs in your own Cloudflare account. The dashboard and your chat channels send requests to one Cloudflare Worker. The Worker keeps the conversation, waits for approvals, starts the work and records the result.
 
 ## From request to result
 
-1. **Create an employee and start a thread.** Choose an employee or create one with your own instructions. Describe the outcome, supply context, and choose a repository or artifact workspace for file-producing work. Employee app tasks use their own granted resources.
-2. **Review the request.** Shiba records the requested task and presents an approval. Check the exact task, work target, and settings before approving it. Queueing does not start a sandbox.
-3. **Run the approved work.** The orchestrator dispatches the approved task to a configured execution target. For sandbox runs, the harness works in an isolated container and returns its result and status.
-4. **Review the output.** Read the response, inspect the files and changes, and check the reported evidence. Continue in the thread or start a separate task. Publishing is a separate decision.
+1. **You ask.** You pick an employee, describe the result, and add context. For work that makes files, you choose a repository or an artifact workspace. An app task uses the accounts and resources that the employee was granted.
+2. **Shiba asks you.** It records the task and shows an approval with the exact task, target and settings. No sandbox starts at this point.
+3. **The work runs.** After you approve, the orchestrator sends the task to a place that can run it. For a sandbox run, a [coding agent](/docs/claude-code/) works in its own container.
+4. **You review.** You read the answer, the files, the changes and the evidence. To publish a pull request is a separate decision.
 
-[Start your first task](/docs/getting-started/) · [Understand approvals](/docs/approval-gates/) · [Review a result](/docs/dashboard/)
+A marketing brief, a research report, a checklist and a code change all follow the same path. The employee's instructions and tools shape the work.
 
 ## The workspace
 
 | Part | What it does |
 | --- | --- |
-| **Employees** | Save a role, instructions, model connection, and task defaults for repeat work. |
-| **Threads and work** | Keep conversations, tasks, results, and review decisions in context. |
-| **Skills** | Store reusable instructions for work such as research, writing, or review. |
-| **Connections and tools** | Make configured services available within the access and policies granted to the employee. |
-| **Automations** | Request recurring or event driven work. Every execution waits for human approval. |
+| **Employees** | Hold a role, instructions, a model connection and task defaults. |
+| **Chats and work** | Keep conversations, tasks, results and review decisions together. |
+| **Skills** | Hold instructions that you can reuse. |
+| **Connections and tools** | Make connected services available, within each employee's permissions. |
+| **Automations** | Request work on a schedule or an event. Each run waits for a person's approval. |
 
-An employee's role does not grant access to a service by itself. Availability depends on the installation, connected accounts, and tool policy. See [Employees](/docs/employees/), [Skills](/docs/skills/), and [Product status](/docs/product-status/).
+A role does not give access to a service. Access depends on your installation, the connected account and the employee's tool policy. See [Connections](/docs/connections/).
 
-## Execution and boundaries
+## Where state and credentials live
 
-The dashboard and configured channels reach Worker routes that authenticate requests and connect them to an orchestrator. The orchestrator retains task and approval state, dispatches work after approval, and records the outcome. Storage bindings support account and audit data, credentials, attachments, and optional memory.
+| What | Where it lives |
+| --- | --- |
+| Tasks, approvals and run state | Durable Objects, one orchestrator for each person or workspace scope |
+| Accounts, permissions and the audit log | A D1 database |
+| MCP tokens and API keys, as hashes | A KV namespace |
+| Attachments and files | R2 buckets |
+| Model and subscription credentials | The Worker or your AI Gateway, never the sandbox |
 
-Model and subscription credentials are attached by the Worker egress proxy. The sandbox receives a placeholder rather than the real credential. GitHub access is denied until a repository scope is approved and is limited to that repository. See [Security and privacy](/docs/security/) for the boundaries and [Readiness](/docs/readiness/) for verification status.
+The Worker adds the real credential to a request as it leaves the sandbox. The sandbox holds only a placeholder. A run cannot reach GitHub until a person approves one repository, and it can reach only that one. See [Security](/docs/security/) for each limit.
 
-A connected provider or listed integration is not proof of access to a particular account. Check the connection and test the relevant workflow in your installation. Non-code drafts can use an artifact workspace without a repository. An employee does not automatically publish a campaign, send a customer message, or perform a financial transaction. See [Connections and tools](/docs/connections/) for the distinction between accounts, employee grants, and actions.
+## Where work can run
+
+| Place | Status |
+| --- | --- |
+| Cloudflare sandbox | The default. |
+| Your own paired computer | Needs setup. See [Your computers](/docs/remote-access/). |
+| Another sandbox provider | For adapter development only. Shiba refuses coding tasks there. See [Sandbox providers](/docs/sandbox-providers/). |
+
+A connected provider or a listed app is not proof that it works with your account. Test the workflow you need. [Product status](/docs/product-status/) lists the current limits, and [Readiness](/docs/readiness/) says what has been verified.
 
 ## Source map
 
 | Area | Where to look |
 | --- | --- |
 | Dashboard and navigation | `apps/frontend/src/app.tsx` and `apps/frontend/src/components/` |
-| Worker routes and authentication | `apps/backend/src/index.ts` and `apps/backend/src/request-auth.ts` |
+| Worker routes and sign-in | `apps/backend/src/index.ts` and `apps/backend/src/request-auth.ts` |
 | Orchestration and approvals | `apps/backend/src/agents/orchestrator.ts` |
-| Sandbox execution and egress | `apps/backend/src/runtime.ts` and `apps/backend/src/egress.ts` |
+| Coding agents | `apps/backend/src/harness/` |
+| Sandbox runs and network rules | `apps/backend/src/runtime.ts` and `apps/backend/src/egress.ts` |
+| Sandbox providers | `packages/sandbox/` |
 | Employee templates | `packages/shared/src/agent-templates.ts` |
 | API contract | `apps/backend/src/v1/openapi.json` |
 
-## Alternative runtimes
+## Related
 
-Execution options depend on the configured deployment. A paired local computer and supported sandbox providers have different setup requirements; consult [Remote access](/docs/remote-access/) and [Sandbox providers](/docs/sandbox-providers/) before choosing one. The computer adapter is not a production-ready default. See [Product status](/docs/product-status/) for current limitations.
+- [Local development](/docs/local-development/): run Shiba on your machine.
+- [Security](/docs/security/): the limits in detail.
+- [API reference](/docs/api/): call Shiba from your own code.

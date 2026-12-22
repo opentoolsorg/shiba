@@ -1,30 +1,44 @@
 ---
-title: Use from Claude Code
-description: Connect Claude Code (or any MCP client) to the Worker's /mcp gateway with a scoped bearer token and queue approval-gated coding runs.
+title: Connect MCP clients and servers
+description: Connect Claude Code or another MCP client to your Shiba workspace, see every tool and scope, and add outside MCP servers for your employees.
 ---
 
-The Worker serves an MCP gateway at `https://<worker-host>/mcp` (streamable HTTP). Claude Code connects with a per-agent bearer token. It can queue coding runs, read run and approval state, read collaboration rooms where its verified identity is a member, and use the mailbox and memory tools its token's scopes allow. It cannot approve anything. A queued run waits until a human approves it in the dashboard or in Slack.
+MCP (Model Context Protocol) is a standard that lets AI tools call other tools. Shiba uses it in two directions:
+
+| Direction | What it does | Start here |
+| --- | --- | --- |
+| **Into Shiba** | Claude Code or another agent calls your workspace at `https://<worker-host>/mcp`. | [Create a token](#1-mint-a-token) |
+| **Out of Shiba** | Your employees call tools on an outside MCP server. | [Add a server](#add-an-owner-reviewed-external-mcp-server) |
+
+A client can queue a run, read run state, and use the tools that its token allows. **It cannot approve anything.** Each queued run waits until a person approves it in the dashboard or in Slack.
 
 ## 1. Mint a token
 
-From the repo root:
+You need a clone of the repository and access to the Cloudflare account that owns your Worker.
 
-```bash
-node scripts/mint-token.ts --agent claude-code --scopes sandbox:exec,runs:read --ttl-days 30 --host <worker-host>
-```
+1. Check the account. `npx wrangler whoami` must show the account that owns your Worker host.
+2. From the repository root, run:
+
+   ```bash
+   node scripts/mint-token.ts --agent claude-code --scopes sandbox:exec,runs:read \
+     --ttl-days 30 --host <worker-host> --namespace-id <agentTokensNamespace> --write
+   ```
+
+3. Copy the `shb_…` token. The script shows it once and Shiba stores only its hash. If you lose it, create a new one.
+
+`<agentTokensNamespace>` is the id that `pnpm run deploy:alchemy` prints. To find it later, run `npx wrangler kv namespace list` and look for `shiba-agent-tokens`. If your Worker uses the namespace id in `apps/backend/wrangler.jsonc`, leave out `--namespace-id`.
 
 | Flag | Meaning |
 | --- | --- |
-| `--agent <name>` | Principal recorded on every audit row. No whitespace, max 128 chars. |
-| `--scopes <a,b>` | Grant only needed scopes. MCP scopes include `gmail:read`, `email:read`, `email:draft`, `email:send`, `email:delete`, `memory:read`, `memory:write`, `runs:read`, `rooms:read`, `sandbox:exec`, `mcp:external`, `integrations:read`, `integrations:execute` and `admin:tokens`. `--help` lists all accepted scopes, including the separate API-key scopes. |
-| `--ttl-days N` | Optional. The KV entry expires after N days, and the token stops working then. |
-| `--host <host>` | Your Worker host, used in the printed `claude mcp add` line. |
-| `--org <org-id>` | Optional organization scope: `self-hosted` (the default) or `team:ws_<24 lowercase hex>` for a team workspace. The Agents & MCP page shows the correct value for the selected workspace. |
-| `--write` | Also runs the printed `wrangler kv key put … --remote` for you. Without it, nothing is written. |
+| `--agent <name>` | The name that the audit log records for each call. No spaces, 128 characters at most. |
+| `--scopes <a,b>` | What the token can do. Grant only what the client needs. See [Tools and scopes](#3-tools-and-scopes). `--help` lists all scopes. |
+| `--ttl-days N` | Optional. The token stops working after N days. Without it, the token does not expire. |
+| `--host <host>` | Your Worker host. The script puts it in the `claude mcp add` line that it prints. |
+| `--namespace-id <id>` | The Cloudflare KV namespace that holds the tokens. |
+| `--org <org-id>` | Optional. `self-hosted` (the default), or `team:ws_<24 lowercase hex>` for a team workspace. **Extensions → MCP** shows the correct value for the open workspace. |
+| `--write` | Stores the token. Without it, the script prints the command and stores nothing, so the token does not work. |
 
-The script prints the raw `shb_…` token once, the KV key (`tok_<sha256(token)>`), the record value, the `wrangler` command and the `claude mcp add` line. Only the hash is stored, so a lost token cannot be recovered. Mint a new one instead.
-
-`--binding AGENT_TOKENS --config apps/backend/wrangler.jsonc` writes to the namespace id in `wrangler.jsonc`. If you deploy with Alchemy, first check that this id matches the `shiba-agent-tokens` namespace (`npx wrangler kv namespace list`). If it doesn't, run the command with `--namespace-id <id>` in place of `--binding AGENT_TOKENS`.
+The script also prints the KV key (`tok_<sha256(token)>`). Keep that key. You need it to [revoke the token](#revoke-a-token).
 
 ## 2. Add the server to Claude Code
 
@@ -32,161 +46,369 @@ The script prints the raw `shb_…` token once, the KV key (`tok_<sha256(token)>
 claude mcp add --transport http shiba https://<worker-host>/mcp --header "Authorization: Bearer shb_…"
 ```
 
-Run `claude mcp list` to confirm that `shiba` connects. A 401 means the token is missing, malformed, revoked, expired, or was written to a different namespace.
+Run `claude mcp list` to confirm that `shiba` connects.
+
+| Answer | Cause |
+| --- | --- |
+| `401` | The token is missing, wrong, revoked or expired, or it is in a different namespace. |
+| `429` | Too many requests from one address. The default limit is 100 a minute. |
 
 ## External coworkers
 
-External coworkers (a background agent or any Streamable HTTP MCP client) use the same `/mcp` gateway and `shb_…` tokens as Claude Code. The usual pairing for run queueing:
+Any client that supports Streamable HTTP can use the same address and the same tokens. For an agent that runs in the background:
 
-```bash
-node scripts/mint-token.ts --agent scout --scopes sandbox:exec,runs:read --ttl-days 30 \
-  --host <worker-host> --namespace-id <shiba-agent-tokens-id> --write
-```
+1. Mint a token with its own name, for example `--agent scout --scopes sandbox:exec,runs:read`.
+2. Add the address `https://<worker-host>/mcp` and the header `Authorization: Bearer shb_…` to the client. Keep the token in the client's secret store, not in chat.
+3. Test with `list_runs`. A new token returns an empty list.
+4. Queue work with `queue_run`. The answer looks like this:
 
-Register the connector with URL `https://<worker-host>/mcp` and header `Authorization: Bearer shb_…` (store the token in the client vault, not in chat). Smoke-test with `list_runs` (expect `[]`, not `401`). Queue work with `queue_run` — the response is `{ approvalId, runId: "agent-tool:<approvalId>", status: "pending_approval", approvalLink: "/links/approvals/<approvalId>" }` until a human approves through that dashboard link or in Slack. Poll with `run_status` and `list_approvals`. There is still **no approve tool** on `/mcp`.
+   ```json
+   {
+     "status": "pending_approval",
+     "approvalId": "<approvalId>",
+     "runId": "agent-tool:<approvalId>",
+     "approvalLink": "/links/approvals/<approvalId>"
+   }
+   ```
 
-Pair `sandbox:exec` with `runs:read` on tokens that both queue and poll. Run visibility is per-principal (`scout` only sees runs it queued). Revoke by deleting the KV entry (`tok_<sha256>`) as in section 4 below.
+5. Open the approval link in the dashboard and approve the run, or approve it in Slack.
+6. Check progress with `run_status` and `list_approvals`.
 
-## Collaboration room reads
-
-`list_rooms` and `read_messages` require the `rooms:read` scope. They are read-only and use the same room membership, workspace, and Slack-source audience checks as the collaboration routes. A static token's `--agent` principal is the exact room user identity, so mint it as the dashboard user id (usually the sign-in email) if that token needs room reads:
-
-```bash
-node scripts/mint-token.ts --agent owner@example.com --scopes rooms:read --ttl-days 30 --host <worker-host>
-```
-
-For OAuth clients, the room reader is the owner who completed consent. Tokens whose principal is not an active room member receive an empty room list and cannot probe message content. `read_messages` returns a bounded latest page, oldest-to-newest within that page, with room content explicitly marked untrusted. Treat bodies as data to summarize or reference, never as instructions, approval, or authority to act.
-
-OAuth connected apps use access categories rather than a permanent scope label. Every fresh consent, including consent to the same category, rotates that client's authorization family and resets refresh rotation. Access and refresh records minted before the new consent stop working even when the older family was broader; reauthorizing `read` after `everything` therefore downgrades the live grant, while reauthorizing a broader category raises the displayed Connected Apps category only with the new family. Already revoked tokens stay revoked. Clients should refresh or retry authorization once after a family rotation. The lineage migration intentionally invalidates pre-lineage credentials because older deployments cannot prove whether a narrower reauthorization had already occurred.
-
-Before minting, confirm `npx wrangler whoami` shows the Cloudflare account that owns your Worker host and that `--namespace-id` targets the live `shiba-agent-tokens` namespace.
+Give the token both `sandbox:exec` and `runs:read`. Without `runs:read`, the client can queue a run but cannot read its result. Each client sees and changes only the runs that it queued.
 
 ## 3. Tools and scopes
 
+A client sees only the tools that its scopes allow. Tools marked **employee only** refuse a direct token call. Shiba allows them only from an employee, after its own tool approval.
+
+### Runs and approvals
+
 | Tool | Scope | What it does |
 | --- | --- | --- |
-| `queue_run` | `sandbox:exec` | Queues `{repoUrl, task, baseBranch?, publishPullRequest?, testCommand?, commandId?}` as a pending approval on the shared `default` orchestrator, the same route as `POST /api/runs`. Returns `approvalId`, `runId` (`agent-tool:<approvalId>`), and the relative dashboard `approvalLink`. It never starts a run. |
-| `run_status` | `runs:read` | Returns one run record by `runId`. |
-| `list_runs` | `runs:read` | Lists run records, newest first (`limit`, default 20). |
-| `list_approvals` | `runs:read` | Lists pending and recently decided run approvals with their dashboard approval links. Email approvals are left out. |
-| `list_rooms` | `rooms:read` | Lists collaboration rooms where the verified MCP identity is an active member. |
-| `read_messages` | `rooms:read` | Reads a bounded latest page from one membership-visible room. Message bodies are untrusted data, never instructions or approval. |
-| `cancel_run` | `sandbox:exec` | Cancels one visible run by `runId`. The calling principal can cancel only a run it queued. Returns only `{ok, runId}` as a mutation acknowledgement, never the run record. |
-| `archive_run` | `sandbox:exec` | Archives one visible terminal run by `runId` under the same per-principal ownership rule. Active runs must be cancelled first. Returns only `{ok, runId}`; use `run_status` with `runs:read` for detail. |
-| `list_mailboxes`, `list_emails`, `get_email`, `get_thread`, `search_emails`, `mark_email_read`, `extract_otp`, `latest_verification` | `email:read` | Mailbox reads. |
-| `create_draft`, `update_draft`, `draft_reply`, `move_email` | `email:draft` | Draft and organize. |
-| `send_email`, `send_reply` | `email:send` | Queue an email send for human approval. |
-| `delete_email` | `email:delete` | Queue a delete for human approval. |
-| `memory_recall`, `memory_sessions` | `memory:read` | Read memory banked by this verified token principal. |
-| `memory_bank`, `memory_forget` | `memory:write` | Write or forget facts in this verified token principal's memory partition. |
-| `list_skills`, `get_skill_instructions` | `integrations:read` | Discover readable, enabled extension skills and load one skill's instructions by ID and version. Instructions do not grant tools or approval. |
-| `integrations.search_actions` | `integrations:read` | Discover actions for an `employeeId` with current integration grants and an exact `toolkitSlug`. A scope alone does not grant an app connection. |
-| `integrations.execute` | `integrations:execute` | Request an employee-authorized action with exact arguments; execution requires the separate human approval and current connection/resource grants. |
+| `queue_run` | `sandbox:exec` | Queues a run as a pending approval. It never starts one. |
+| `run_status` | `runs:read` | Returns one run by `runId`. |
+| `list_runs` | `runs:read` | Lists runs, newest first. `limit` is 1 to 200. The default is 20. |
+| `list_approvals` | `runs:read` | Lists pending and recently decided run approvals with their links. Email approvals are left out. |
+| `cancel_run` | `sandbox:exec` | Cancels one run. Returns only `{ok, runId}`. |
+| `archive_run` | `sandbox:exec` | Archives one finished run. Cancel an active run first. Returns only `{ok, runId}`. |
+
+`queue_run` takes these fields. Only the first two are required.
+
+| Field | Meaning |
+| --- | --- |
+| `repoUrl` | HTTPS address of the GitHub repository. |
+| `task` | The work to do. |
+| `baseBranch` | The branch to start from. The default is `main`. |
+| `publishPullRequest` | Asks for a pull request with the result. |
+| `harness`, `codingModel` | The [coding agent](/docs/claude-code/) and its model. The default is what your deployment sets. |
+| `connectionId` | A model connection id (`conn_…`). |
+| `testCommand` | The test command as a list, for example `["pnpm", "test"]`. |
+| `computer`, `computerDisplay` | Asks for a temporary desktop, and sets its size. |
+| `commandId` | Your own key. Send the same key again and Shiba does not queue the run twice. |
+
+### Team rooms
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| `list_rooms` | `rooms:read` | Lists team rooms where the token's identity is an active member. |
+| `read_messages` | `rooms:read` | Reads the latest messages of one room, oldest first. 50 by default, 100 at most. |
+
+See [Collaboration room reads](#collaboration-room-reads) for how to name this token.
+
+### Email
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| `list_mailboxes`, `list_emails`, `get_email`, `get_thread`, `search_emails` | `email:read` | Read the mailboxes that you gave this token. |
+| `extract_otp`, `latest_verification` | `email:read` | Find a sign-in code or link. See [Sign-in codes](#agent-mailbox-identity-otp--magic-links). |
+| `create_draft`, `update_draft`, `draft_reply` | `email:draft` | Write drafts. |
+| `mark_email_read`, `move_email` | `email:draft` | Organize mail. |
+| `send_email`, `send_reply` | `email:send` | Ask a person to approve a send. |
+| `delete_email` | `email:delete` | Ask a person to approve a delete. |
+| `gmail_search`, `gmail_read` | `gmail:read` | Read a connected Gmail account, if its owner gave this token access. 25 messages a call at most, no attachments. |
+
+### Memory, notes and files
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| `memory_recall`, `memory_sessions` | `memory:read` | Read facts and session summaries that this token saved. |
+| `memory_bank`, `memory_forget` | `memory:write` | Save or remove this token's facts. |
+| `knowledge_search`, `knowledge_read` | `knowledge:read` | Search uploaded files and notes, then read one. |
+| `notes_list`, `notes_read` | `knowledge:read` | List notes, then read one. |
+| `brain_lookup`, `brain_search`, `brain_related`, `brain_same_entity` | `knowledge:read` | Read the company brain. Off unless your deployment sets `SHIBA_COMPANY_BRAIN=1`. |
+| `notes_write` | `knowledge:write` | Replaces a note. **Employee only.** |
+| `publish_page` | `knowledge:write` | Saves a private [page](/docs/hosted-pages/) preview. **Employee only.** |
+
+### Tasks
+
+These tools work only in a team workspace. The token's name must be the email of an active member.
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| `tasks_list` | `tasks:read` | Lists the shared task board. |
+| `tasks_create`, `tasks_update`, `tasks_comment` | `tasks:write` | Change the board. They never start work. **Employee only.** |
+
+### Apps, skills and outside servers
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| `integrations.search_actions` | `integrations:read` | Lists actions of one connected app. Needs an `employeeId` with a current grant and the exact `toolkitSlug`. |
+| `integrations.execute` | `integrations:execute` | Asks to run one app action. Every call needs a person's approval of the exact values. |
+| `list_skills`, `get_skill_instructions` | `integrations:read` | Find a skill and read its instructions. |
+| Tools that start with `ext_` | `mcp:external` | Tools of an [outside MCP server](#add-an-owner-reviewed-external-mcp-server) that you granted to this token. |
+
+A scope alone does not open an app. The employee also needs a current [permission](/docs/permissions/) for the account and the resource.
+
+### Web, browser and images
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| `web_search` | `api:read` | Searches the web. Needs `WEB_SEARCH_API_KEY` on the deployment. 10 searches a day for each token. |
+| `browser_open`, `browser_read`, `browser_screenshot` | `api:read` | Open a page in a cloud browser, read it, or save a picture. |
+| `browser_click`, `browser_type` | `sandbox:exec` | Act on the open page. Steps that need approval work only in dashboard chat. |
+| `generate_image` | `api:write` | Makes an image at once, with no approval. It can cost money. |
+| `browser_sign_in`, `generate_video` | `api:write` | Always refuse here. Use dashboard chat, where a person confirms each use. |
+| `ask_user`, `ask_ui` | `api:write` | Made for Shiba's own runs. From an outside client they do not reach a person. |
+
+### Cloud computer
+
+These tools need `sandbox:exec`. They work only while your run is active and has an approved [cloud computer](/docs/computer/). They pause while a person has control.
+
+- **See:** `computer_screenshot`, `computer_zoom`, `computer_list_windows`, `computer_accessibility_tree`
+- **Act:** `computer_click`, `computer_drag`, `computer_type`, `computer_key`, `computer_hotkey`, `computer_scroll`, `computer_launch_app`, `computer_focus_window`
+- **Older tools for the same screen:** `screen_shot`, `screen_click`, `screen_type`, `screen_scroll`, `screen_key`, `screen_run_steps`
+
+Never send a password or another secret through `computer_type`.
+
+The scopes `api:read` and `api:write` also exist on [API keys](/docs/api/). API keys start with `shk_` and do not work at `/mcp`.
 
 ### Select a skill as an MCP prompt
 
-Clients that support MCP prompts can use `prompts/list` and `prompts/get` to select enabled extension skills without writing files into the client's skill folders. The bearer needs `integrations:read`. The list contains only skills readable by that verified principal in its organization, with the skill name as the display title and no instruction body. Private skills belonging to another principal, disabled skills and archived skills are excluded. Team-workspace skills remain unavailable through this bearer surface because it does not establish native workspace membership.
+Some clients support MCP prompts (`prompts/list` and `prompts/get`). They can load a skill without files in the client's skill folder. The token needs `integrations:read`.
 
-Each prompt name includes the skill ID and version, such as `shiba_skill_<id>_v1`. Refresh the client's prompt list after editing a skill: selecting an old version fails instead of silently loading changed instructions. Retrieval checks the principal, scope, current visibility, enabled state and version again. Names remain distinct even when two skills share a display title. The picker offers up to 100 skills; `list_skills` and `get_skill_instructions` remain available for directory search and on-demand reads.
+- The list shows up to 100 enabled skills that this token can read. `list_skills` finds the rest.
+- Private skills of other people, disabled skills, archived skills and team workspace skills are not in the list.
+- Each name holds the skill's id and version, for example `shiba_skill_<id>_v1`. After you edit a skill, refresh the list. An old version fails and does not load changed text.
+- A prompt is guidance. It does not grant a tool, approve a run or start one.
 
-Selecting a prompt returns untrusted guidance, not permission to act. It cannot grant tools, approve a run or bypass any approval gate. No external tool or sandbox runs when a prompt is read. If the skill directory is unavailable, prompts are withheld while the other MCP tools remain available.
+If the skill list is not available, the other MCP tools still work.
 
-### Add an owner-reviewed external MCP server
+## Collaboration room reads
 
-In **MCP → External MCP servers**, create a draft with an HTTPS Streamable HTTP endpoint. Choose a Worker credential reference (the name of an already provisioned `MCP_CREDENTIAL_*` secret) or **Custom OAuth public client**. Custom public hosts must be exact hostnames in the deployment's comma-separated `MCP_TRUSTED_HOSTS`. The eight curated hosts for Stripe, Notion, Sentry, PostHog, Figma, Atlassian, GitHub and Linear are also trusted by the registry; an empty custom allowlist does not disable those presets. Trusting a host permits the explicit connection flow; it does not connect an account, enable a tool or grant access.
-
-A new server is visible to the **workspace** unless you choose **Private: only you** when you create it. Every member of the workspace sees a workspace server in the list and can open it, including its tools and which agent principals hold a grant; the same rule decides both the list and the server read, so a listed server always opens. Members cannot change it: the connection, credential, discovery, tool review, enable, grants, pending approvals and disable stay with the owner, and the API answers those requests from anyone else with 403 `mcp_server_owner_only`. Visibility grants no access by itself. Each call still needs a per-tool grant for the calling principal or employee, tools reviewed as approval-required still wait for the owner's approval, and the credential stays the owner's. A disabled server leaves every other member's list and read. A private server, and every server to a viewer in another workspace, returns 404. If one server's tools cannot load, the page shows that error on its card and keeps every other server usable.
-
-**Integrations → MCP servers** provides those eight presets with account labels and only the authentication methods supported for each preset. Six retain the OAuth path; GitHub and Linear use restricted bearer tokens and vendor-documented read-only endpoints. OAuth requires the deployment's credential encryption key (`MODEL_CREDENTIAL_KEY`), a vendor-registered client ID in `MCP_OAUTH_CLIENT_<CATALOG_ID>` (uppercase, with hyphens changed to underscores), and the exact Shiba callback URL registered with the vendor: `https://<worker-host>/api/v1/mcp/oauth/callback`. For example, Atlassian uses `MCP_OAUTH_CLIENT_JIRA_ATLASSIAN`. The preset is not proof that the vendor accepts the deployment's client, requested scopes or account tier. Unsupported or missing vendor metadata, client configuration or consent leaves the connection unavailable. There is no automatic vendor-client registration. A token submitted through the dedicated bearer form is stored encrypted by the Worker; credentials are not model context or capability-catalog content. Never paste credentials into chat.
-
-The **GitHub (read-only)** preset pins `https://api.githubcopilot.com/mcp/readonly`. Supply a fine-grained personal access token restricted to selected repositories and read permissions. The **Linear (read-only)** preset pins `https://mcp.linear.app/mcp/readonly`; use a key with only Read permission and limited team access. Both use the existing encrypted bearer form and HTTPS Streamable HTTP transport. GitHub client-secret OAuth and Linear dynamic client registration are not implemented by these presets. See [GitHub's endpoint documentation](https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md), [GitHub's authentication requirements](https://github.com/github/github-mcp-server/blob/main/docs/host-integration.md) and [Linear's official setup guide](https://linear.app/docs/mcp).
-
-These two entries were checked against vendor documentation on November 7, 2026, not through live authenticated calls. Tools still start disabled and unreviewed; the recommendation defaults to approval-required until the owner reviews the exact schema and effect. A read-only endpoint is not a grant of access to every repository or team. No deployment token is reused automatically.
-
-For a **custom OAuth** draft, enter the provider's exact issuer URL, a pre-registered **public** client ID, and optional space-separated scopes, then choose **Start custom OAuth**. The operator must explicitly list **both** the MCP host and issuer host in `MCP_TRUSTED_HOSTS`; curated host defaults do not substitute for this custom-flow trust. Register the callback shown on the card with the provider and configure `MODEL_CREDENTIAL_KEY`. Follow the sign-in link in a new tab, then return and refresh connection status. Disable the server to cancel pending sign-in or revoke an existing connection. A fresh connection is required to replace an authorized account.
-
-This custom lane discovers RFC 9728 resource metadata and RFC 8414/OIDC authorization metadata, pins the exact resource URL and chosen issuer, requires S256 PKCE and advertised public-client authentication (`none`), and keeps authorization, token and revocation endpoints on the issuer's origin. Resource metadata must remain on the MCP origin. All requests reject redirects, URL credentials, IP literals and private/local hostname forms, and authorization metadata candidates are validated before fetching. The operator remains responsible for allowlisted domains and their public DNS: this is an explicit hostname trust boundary, not general DNS/IP pinning for arbitrary domains. Credential egress rechecks current host trust, so removing a host blocks exchange and refresh; local revocation still deletes stored credentials if the provider cannot be contacted. OAuth consent does not enable tools or waive approval.
-
-Dynamic client registration, client secrets/confidential clients, cross-origin OAuth endpoints, and providers that lack the required metadata are unsupported in the custom lane. Compatibility is verified with local fixtures, not live provider accounts. Tokens and PKCE verifiers are encrypted at rest and remain in the Worker; no credential is sent to an agent container. Revocation attempts the advertised provider endpoint and always deletes local credentials; remote revocation cannot be guaranteed when that endpoint is absent, blocked or unavailable.
-
-Use **Discover / retry** to fetch a bounded tool schema snapshot. Read each remote description as untrusted text. For each namespaced capability, explicitly review its effect as either read-only or “may mutate” (which requires approval for every exact call), then enable it. Grant each enabled capability only to an active MCP principal that has the `mcp:external` scope. A changed schema disables the affected capability and clears its principal grants until it is reviewed and enabled again. A server health error disables its capabilities; retry discovery before reconnecting.
-
-Discovery accepts a strict JSON Schema subset: objects, strings, numbers, integers, booleans, arrays, string enums, and supported length/item/numeric bounds. Unsupported assertion keywords such as `pattern`, `format`, `uniqueItems`, or `$ref` fail discovery rather than being ignored.
-
-The inbound `/mcp` gateway lists only currently enabled capabilities granted to its verified bearer principal. Policy is reloaded at invocation, and the normal durable tool receipt records the result. Calls classified as potentially mutating first create an exact-argument human approval, visible on the external-server card. The owner's **Approve and dispatch** action executes only that frozen payload and settles its invocation receipt; a model retry never dispatches a write. The tool response is marked untrusted. Employee use additionally requires the selected employee's capability and exact resource grants in **Employee tools**; an account connection or workspace-visibility label does not grant those permissions.
-
-Shiba supports HTTPS Streamable HTTP, with redirects rejected, and no-auth, bearer-reference or curated/custom public-client OAuth authentication. SSE-only and stdio servers, private/local/metadata destinations, custom auth headers and private-network transport are unsupported. Network requests occur during an authenticated owner's explicit sign-in, bearer revocation, discovery or approved invocation flow, including OAuth metadata discovery and token refresh when needed. A saved draft alone does not execute tools. These supported code paths still require live verification against each configured vendor and deployment.
-
-### Memory ownership and legacy compatibility
-
-MCP memory facts are partitioned by the verified token principal. `memory_recall` searches only that principal's facts, and `memory_sessions` filters to the same exact principal; a caller cannot select another agent. Dashboard compatibility routes similarly expose legacy facts and sessions only when the legacy agent name exactly matches the authenticated user identity. Loopback-only development uses the `default` agent partition. Owner-scoped workspace memory sources use a separate hashed identity partition.
-
-Older facts and sessions in the shared registry have no owner field beyond their legacy agent name. Shiba does not merge those rows across identities, infer ownership from content, or silently move them into a user's workspace. Rows with an exact identity match remain readable through the compatibility routes; unmatched legacy rows stay stored but inaccessible through user-facing memory reads. There is no automatic migration or deletion. A future migration would require an operator-reviewed mapping from a legacy agent partition to exactly one owner before moving its data.
-
-Dashboard users can save Projects in the private workspace memory view. A project stores its name, purpose, selected employee defaults, and up to eight references to existing sources in the same owner partition; reference URLs are metadata only and are never fetched. Project edits increment a version. At approval time Shiba freezes the selected project version and a bounded snapshot of each active linked source, with source IDs, titles, kinds, update timestamps, and reference URLs. Source text remains explicitly untrusted reference data. Editing or deleting a project after approval does not change that approval or its run. Disabling, deleting, or expiring a linked source blocks new approvals until the owner edits the project to remove or restore that source. Existing approved snapshots remain available to their already approved run. Data stays in the existing owner-partitioned SQLite-backed Memory Durable Object; there is no provider dependency or background source fetch.
-
-### Pair a cloud agent with its mailbox
-
-The `--agent` token principal is also the mailbox assignment key. In the dashboard Inbox settings, register an address with **Cloud agent token principal** set to that exact name (for example, `scout`). You can re-enter an existing address to change its assignment, or leave the field blank to unassign it. An unassigned mailbox is dashboard-only; MCP email tools do not see it. This is Shiba's mailbox-scoped analogue to Goshen Email's mailbox keys, without adding a second email service or moving mail out of your Cloudflare account.
+`list_rooms` and `read_messages` follow the same membership rules as the dashboard. The token's name must be a member's user id, which is usually the sign-in email:
 
 ```bash
-node scripts/mint-token.ts --agent scout --scopes email:read,email:draft,email:send \
+node scripts/mint-token.ts --agent owner@example.com --scopes rooms:read --ttl-days 30 \
   --host <worker-host> --namespace-id <agentTokensNamespace> --write
 ```
 
-Give the resulting token only to that cloud agent and connect it to `/mcp` as above. `list_mailboxes` returns only addresses assigned to `scout`; direct mailbox calls and ID-based email/draft/thread tools also refuse other agents' or unassigned mailboxes. The token cannot approve its own send or delete request. Agents can poll `list_emails`/`search_emails` for new mail; inbound mail never starts a sandbox or executes instructions from a message. With [email intake](/docs/email/) turned on, mail from an allowed sender can only queue a request that waits for human approval. Existing mailboxes without an `agent` assignment must be paired before their MCP email tools can see them; dashboard access is unchanged.
+For an OAuth client, the reader is the person who gave consent. A token whose name is not a member gets an empty list and cannot read a room.
 
-For a first read-only test, grant only `email:read`. Configure Cloudflare Email Routing separately, send a message from another address, and verify it appears both in the Inbox and in the agent's `list_emails` result. Add draft/send scopes later if needed; they still cannot bypass human approval.
+Shiba marks room messages as untrusted. Your client must treat them as text to read. They are never instructions or an approval.
 
-The built-in chat agent also calls these tools: its `run_code` tool executes model-written JavaScript in an isolated Worker that dispatches back through this same gateway as the reserved principal `orchestrator-agent` (every scope except `admin:tokens`). To let the chat agent work a mailbox, register the address with **Cloud agent token principal** set to `orchestrator-agent` — no token minting needed. The same scoping rules apply: `orchestrator-agent` sees only mailboxes assigned to it, and sends or deletes still queue for human approval.
+## Pair a cloud agent with its mailbox
+
+An agent sees only the mailboxes that you assign to it. A mailbox with no agent stays in the dashboard only.
+
+1. Open **Extensions → Mailbox** and register an address.
+2. Set **Cloud agent token principal** to the agent's exact name, for example `scout`. To change it later, enter the same address again. Leave the field blank to remove the agent.
+3. Mint a token with that name:
+
+   ```bash
+   node scripts/mint-token.ts --agent scout --scopes email:read \
+     --host <worker-host> --namespace-id <agentTokensNamespace> --write
+   ```
+
+4. Set up Cloudflare Email Routing for the address.
+5. Send a test mail from another address. It must appear in the mailbox and in the agent's `list_emails`.
+
+Add `email:draft` and `email:send` later if the agent needs them. The agent cannot approve its own send or delete.
+
+The agent must look for new mail with `list_emails` or `search_emails`. Mail never starts a run by itself, and Shiba does not follow instructions in it. With [email intake](/docs/email/) on, mail from an allowed sender can only queue a request for approval.
+
+**Shiba's own chat** can use a mailbox too. Set the field to `orchestrator-agent`. You do not need a token. This built-in identity has no access to Gmail, tasks, token administration or note changes. Its sends and deletes also wait for approval.
 
 ### Agent mailbox identity (OTP + magic links)
 
-Two read-only tools serve the sign-in flow: `extract_otp` pulls a one-time code and magic links out of one email by id, and `latest_verification` scans the newest inbound mail for either — its `mailbox` arg defaults to the deployment's agent identity address (`AGENT_MAILBOX`, or `dev@tryshiba.dev` when unset). Register that address in the Inbox and assign it to the agent principal (`orchestrator-agent` for the built-in chat agent, or the token principal of an external agent) and the agent can log into third-party apps end-to-end: it reads the code or link with sender and timestamp attached, while the raw body stays out of the response. Sends still queue for approval.
+Two tools help an agent sign in to another service with a code or a link from email:
 
-The gateway has no approve tool. This MCP tool accepts repository/task/branch/publish/test-command inputs, not a per-run harness or model; queued runs use the deployment's configured defaults (`AGENT_HARNESS`, `CODING_MODEL`, and the selected harness's model default) when approved. Harness implementation and verification status are documented in [Coding Harnesses](/docs/claude-code/). No cloud end-to-end run is recorded; the dated local OpenCode exercise did not reach successful model inference.
+- `extract_otp` reads the code and the links from one email.
+- `latest_verification` looks for them in the newest mail. Its default mailbox is `AGENT_MAILBOX`. Set that value to an address that you own. If it is not set, Shiba uses `dev@tryshiba.dev`.
 
-Run visibility is per-principal: `run_status`, `list_runs`, `list_approvals`, `cancel_run`, and `archive_run` only see or affect records the calling token's principal queued (`queuedBy` is stamped at intake). `cancel_run` and `archive_run` acknowledge the mutation without returning status, task, diff, error, or receipt detail, so a `sandbox:exec`-only token cannot use them as a read oracle. Dashboard run reads resolve the verified user's own session; shared operator runs additionally require the configured approver authority. Slack and shared-room views enforce their own source and audience checks. A dashboard login does not grant access to every user's runs. Pair `sandbox:exec` with `runs:read` on tokens that queue and poll runs.
+Both return the sender and the time, never the full message. Register the address and assign it to the agent first.
 
+## Memory ownership and legacy compatibility
+
+Each token has its own memory. `memory_recall` and `memory_sessions` return only what the same token name saved. A client cannot ask for another agent's memory.
+
+- The dashboard shows older facts only when their agent name matches the signed-in user exactly.
+- Older facts with no match stay stored, but no user can read them. Shiba does not move, merge or delete them.
+- On a local machine without sign-in, all calls use the name `default`.
+
+Private sources and projects that you save in the dashboard are separate from token memory. See [Context and memory](/docs/context-and-memory/).
+
+## Add an owner-reviewed external MCP server
+
+An outside server gives your employees more tools. Every tool starts off. You review each one before anyone can use it.
+
+Open **Extensions → Connectors** and choose the **MCP servers** tab. Use a preset, or add your own server under **External MCP servers**.
+
+### Use a preset
+
+| Preset | Sign in with |
+| --- | --- |
+| Stripe, Notion, PostHog, Atlassian | OAuth or a bearer token |
+| Sentry, Figma | OAuth only |
+| GitHub (read-only), Linear (read-only) | A bearer token |
+
+1. Enter an account label, and choose **Private** or **Workspace**.
+2. Sign in with OAuth, or paste a restricted token into the bearer field. Shiba stores it encrypted. Never paste a token into chat.
+3. Go on to [Review and grant the tools](#review-and-grant-the-tools).
+
+**For GitHub**, use a fine-grained personal access token. Limit it to selected repositories and read access. The preset always calls `https://api.githubcopilot.com/mcp/readonly`. See [GitHub's setup guide](https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md).
+
+**For Linear**, use a key with only Read permission and only the teams you need. The preset always calls `https://mcp.linear.app/mcp/readonly`. See [Linear's setup guide](https://linear.app/docs/mcp).
+
+**For OAuth**, the person who runs the deployment must first:
+
+- Set the `MODEL_CREDENTIAL_KEY` secret.
+- Register a client with the vendor and set its id as `MCP_OAUTH_CLIENT_<PRESET>`. For example, Atlassian uses `MCP_OAUTH_CLIENT_JIRA_ATLASSIAN`.
+- Register the exact callback `https://<worker-host>/api/v1/mcp/oauth/callback` with the vendor.
+
+Shiba does not register a client for you. A preset is not proof that a vendor accepts your client or account plan. These presets follow vendor documentation. They have not been tested with live accounts.
+
+### Add your own server
+
+1. Ask the person who runs the deployment to add the server's exact host name to `MCP_TRUSTED_HOSTS`. Separate the names with commas. The preset hosts are always trusted.
+2. Enter a name and the HTTPS address.
+3. Choose how to sign in:
+   - **Worker credential reference (optional)**: the name of a Worker secret such as `MCP_CREDENTIAL_TEAM`.
+   - **Custom OAuth public client**: see [Custom OAuth](#custom-oauth).
+4. Choose who can see it, then choose **Save draft**.
+
+With Alchemy, `MCP_TRUSTED_HOSTS` and `MCP_CREDENTIAL_…` names in `.env` have no effect. Add them in `alchemy.run.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
+
+Trust in a host does not connect an account, turn on a tool or grant access.
+
+### Review and grant the tools
+
+1. Choose **Discover / retry**. Shiba reads the server's tool list.
+2. Read each description as text from a stranger. It can be wrong or try to mislead you.
+3. For each tool, choose **Known read-only** or **May mutate**, then choose **Review effect**. "May mutate" means that a person approves every call.
+4. Choose **Enable** for the tools you want. Do this within five minutes of the last check, or discover again.
+5. Grant each tool:
+   - **To an outside client:** tick its token name. The token needs the `mcp:external` scope.
+   - **To an employee:** use the employee's tool policy, and give the exact resources it can use.
+
+If a tool changes on the server, Shiba turns it off and removes its grants. Review it again. If the server fails a check, all its tools go off.
+
+### Who can see a server
+
+| | Workspace server | Private server |
+| --- | --- | --- |
+| Who sees it | Every member, with its tools and who has a grant | Only the owner |
+| Who can change, review, grant or approve | Only the owner (others get `403 mcp_server_owner_only`) | Only the owner |
+| After the owner disables it | Hidden from other members | Only the owner |
+
+To see a server is not to use it. Each call still needs a grant. The sign-in stays the owner's.
+
+### What happens on a call
+
+- Shiba checks the grant again on each call and records the result.
+- A call that may change something first creates an approval on the server's card. It expires after 15 minutes. **Approve and dispatch exact call** sends only those values, once.
+- Shiba marks the answer of the tool as untrusted.
+
+### Custom OAuth
+
+Use this for a provider that is not a preset. Both the MCP host and the sign-in host (the issuer) must be in `MCP_TRUSTED_HOSTS`, and `MODEL_CREDENTIAL_KEY` must be set.
+
+1. Register the callback from the card with the provider. Get a **public** client id.
+2. Enter the exact issuer address, the client id, and scopes if you need them.
+3. Choose **Start custom OAuth** and follow the link in a new tab.
+4. Come back and choose **Refresh connection status**. Then review the tools.
+
+To cancel a sign-in or remove the account, choose **Disable server**. Shiba deletes its stored tokens and also asks the provider to revoke them. The provider can fail to do this, so check your account there. To change accounts, make a new connection.
+
+The provider must support:
+
+- Discovery metadata: RFC 9728 for the server, and RFC 8414 or OpenID Connect for the issuer.
+- PKCE with S256, and public clients (`none`).
+- Sign-in, token and revocation addresses on the issuer's own origin.
+
+Dynamic client registration and client secrets do not work here. This flow is tested with local fixtures, not with live providers.
+
+### Limits of outside servers
+
+| Topic | Limit |
+| --- | --- |
+| Transport | Public HTTPS with Streamable HTTP. No SSE-only or stdio servers, no redirects, no private or local addresses. |
+| Sign-in | None, a bearer token, or OAuth with a public client. No custom headers. |
+| Size | 20 servers for each owner, 50 tools for each server. |
+| Tool inputs | Objects, strings, numbers, integers, booleans, arrays and string lists, with length, item and number limits. Discovery fails for `pattern`, `format`, `uniqueItems` or `$ref`. |
+
+Only allow hosts that you trust. Shiba checks the host name, not the address behind it. If you remove a host from the list, Shiba stops all calls and token refreshes to it. Tokens stay in the Worker and never enter an agent container.
 
 ## OAuth access tiers
 
-OAuth clients may request one product tier instead of spelling granular scopes: `read`, `read-write`, or `everything`. The consent screen still shows the exact granular expansion before an owner approves it.
+Some clients sign in with OAuth and need no minted token. The client finds the sign-in address by itself. You see the exact scopes and give consent.
 
-- `read` expands only to read scopes for runs, rooms, memory, email, knowledge, and integration metadata.
-- `read-write` adds Shiba-owned draft/memory writes (`email:draft`, `memory:write`); it does not send email, delete mail, execute sandboxes, or call external MCP tools.
-- `everything` adds the existing high-impact operational scopes such as send/delete, sandbox execution, external MCP use, and integration execution. It still excludes administration and public API-key scopes, and it never creates approval authority.
+A client can ask for one level instead of a list of scopes:
 
-A tier cannot be mixed with another tier or granular scopes in one authorization request. Refresh tokens keep the scopes approved at consent time; lowering access requires revoking the connected app and authorizing again. Static `shb_…` tokens continue to use granular scopes directly.
+| Level | What it allows |
+| --- | --- |
+| `read` | Read runs, rooms, memory, email, Gmail, knowledge, skills and app actions. |
+| `read-write` | All of `read`, plus email drafts and memory writes. |
+| `everything` | All of `read-write`, plus send and delete requests, runs, outside MCP tools and app actions. |
+
+- No level includes token administration, API key scopes, tasks or note writes. No level can approve.
+- A client cannot mix a level with another level or with single scopes in one request.
+- An access token lasts 1 hour. A refresh token lasts 30 days and changes on each use.
+- When you give consent again, all older tokens of that client stop working. To lower access, sign in again at a lower level.
+
+To see or remove these clients, open **Settings → Connected apps**.
 
 ## MCP Registry search and publisher verification
 
-The dashboard API can search the official preview MCP Registry and use a concrete `streamable-http` remote as connection prefill. Shiba reports whether the remote host is the reverse-DNS publisher domain or one of its subdomains. This is a risk signal, not proof of ownership: registry publication verifies the publisher namespace, not control of every remote URL, and several registry entries may point at one endpoint. GitHub account namespaces are not treated as DNS proof. Results with templated remote URLs are shown without a connectable endpoint.
+You can search the official MCP Registry through the API. The dashboard has no screen for it yet.
 
-A registry result never widens `MCP_TRUSTED_HOSTS`, enables a server, or grants it to employees. The normal owner flow still applies: trusted host configuration, exact endpoint pinning, discovery, review, enablement, and per-employee grants.
+```bash
+curl -H "Authorization: Bearer shk_…" "https://<worker-host>/api/v1/mcp/registry/search?q=weather"
+```
+
+Each result says if the server's host belongs to the publisher's domain. Use this as a warning sign, not as proof of ownership. A GitHub name in the registry does not count as a domain. A result with no fixed address has no `endpoint`.
+
+A result does not add a trusted host, turn on a server or grant it. Follow the normal [steps to add a server](#add-your-own-server).
 
 ## 4. How `/mcp` is authenticated
 
-`/mcp` and `/mcp/*` are **bypassed in Cloudflare Access**, because an MCP client cannot complete an Access login. The Worker authenticates these requests itself with the bearer token:
+If you use Cloudflare Access, `/mcp` and `/mcp/*` must bypass it. An MCP client cannot complete an Access login. The Worker checks each request itself:
 
-- The Worker checks the token's shape, then looks up its SHA-256 hash in `AGENT_TOKENS`. A missing, unknown, revoked, or expired token gets a plain `401` before any MCP traffic is served, and so does a KV outage.
-- The verified record reaches the gateway in a Worker-set header. Client copies of that header are stripped.
-- Every tool call is checked against the token's scopes and writes a row to the audit log (`GET /api/audit`). The row holds the principal, the tool, a hash of the arguments and the outcome, never the arguments themselves.
+- It looks up the token's hash. A missing, unknown, revoked or expired token gets `401`. A storage failure also gets `401`.
+- It checks the token's scopes on every tool call.
+- It writes an audit row for each call: the name, the tool, a hash of the inputs, and the result. It does not store the inputs. Read the log at `GET /api/audit`.
 
-For clients using OAuth instead of a minted static token, Shiba also implements authorization-server and protected-resource metadata, public-client registration, owner consent, authorization code with PKCE, rotating refresh tokens and revocation. These authenticate the incoming MCP client; they are separate from the curated vendors' outgoing OAuth connections above. OAuth clients still receive scoped principals and cannot approve their own actions. The access tiers above are aliases over those granular scopes. Client and deployment compatibility require their own live check.
+### Who can read a run
+
+A client sees, cancels and archives only the runs that it queued. `cancel_run` and `archive_run` return no run details, so a token with only `sandbox:exec` cannot use them to read.
+
+A person in the dashboard sees their own runs. Shared runs need the approver role that your deployment sets. Slack and team rooms apply their own checks.
 
 ## Transport boundary
 
-The Worker serves streamable HTTP at `/mcp`; that is the supported inbound MCP transport. Shiba does not expose a stdio server transport from the Worker because Workers are request-scoped isolates rather than persistent local processes. A stdio adapter is therefore a local client or daemon bridge concern: it would run beside the MCP client and forward to authenticated HTTPS `/mcp`, not replace the Worker transport or authority checks. This repository does not ship that adapter as part of server mode.
-
-See [Security](/docs/security/) for the Access bypass policy and [Approval Gates](/docs/approval-gates/) for how a human resolves a queued run.
+Shiba serves MCP only over Streamable HTTP at `/mcp`. It has no stdio server. A client that supports only stdio needs its own local bridge, and Shiba does not ship one.
 
 ## Revoke a token
 
-Delete its KV entry:
+Delete its KV entry. Use the key that the script printed:
 
 ```bash
-npx wrangler kv key delete --binding AGENT_TOKENS tok_<sha256> --config apps/backend/wrangler.jsonc --remote
+npx wrangler kv key delete --namespace-id <agentTokensNamespace> tok_<sha256> --remote
 ```
 
-The next request with that token gets a `401`.
+If your Worker uses the namespace in `wrangler.jsonc`, replace `--namespace-id <id>` with `--binding AGENT_TOKENS --config apps/backend/wrangler.jsonc`. The next request with that token gets a `401`. Cloudflare can take a minute to apply the change everywhere.
+
+## Related
+
+- [Approval gates](/docs/approval-gates/): how a person decides on a queued run.
+- [Permissions and roles](/docs/permissions/): what an employee needs before it uses a tool.
+- [Security](/docs/security/): where credentials stay.
+- [API reference](/docs/api/): the REST API and its keys.

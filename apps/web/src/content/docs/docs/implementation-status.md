@@ -1,30 +1,48 @@
 ---
-title: Implementation status reference
-description: The dated engineering inventory and live-verification gaps for developers and installation owners.
+title: Implementation status
+description: Find the code behind each part of Shiba, and see which parts still have no dated test against a real service or account.
 ---
 
-This page is the short version of the repo file `docs/plans/roadmap.md` (2026-10-19). It is dated coding-spine/platform evidence, not the complete AI employee workspace status. “In code” means a path and tests exist. “Live” means a dated entry in `docs/verification/verification.md` from a real account, container, model, and GitHub. The current product target is the shared AI employee workspace described in the architecture guide.
+This page is for developers. It shows where the main parts of Shiba are in the repository. It also lists what nobody has tested live.
+
+**In the code** means that the path exists and has tests. **Live** means a dated record from a real account, container, model and GitHub. For the product view, read [Product status](/docs/product-status/).
 
 ## In the tree
 
-- Approval-gated task, sandbox run, diff, optional pull request, optional review round (`apps/backend/src/agents/orchestrator.ts`).
-- Cloudflare Sandbox SDK 1.0 with `SandboxOutbound` (`apps/backend/package.json`, `apps/backend/src/sandbox/`).
-- Den/pack coordinator and subagent tree (`apps/backend/src/den-routes.ts`, dashboard Swarm desk).
-- Browser E2E capture code (`apps/backend/src/browser-e2e/capture.ts`).
-- Review finding triage; `review-loop` PATCH returns 501 (`apps/backend/src/v1/pulls.ts`).
-- Linear webhook and automations (`apps/backend/src/linear/routes.ts`).
-- `/api/v1` and `@shiba/sdk`.
-- Custom agents (`/api/custom-agents`).
-- Sandbox providers: Cloudflare default, `docker-local`, ComputeSDK adapter (`apps/web/src/content/docs/docs/sandbox-providers.md`).
-- `pnpm shiba dev`, `pnpm shiba doctor`, `pnpm check:deploy`.
+| Part | Where |
+| --- | --- |
+| Task with approval, sandbox run, diff, optional pull request and review | `apps/backend/src/agents/orchestrator.ts` |
+| Review findings, the review loop setting and its automatic merge request | `apps/backend/src/review/`, `apps/backend/src/api/v1/pulls-handler.ts` |
+| Employee profiles (`/api/custom-agents`) | `apps/backend/src/custom-agents-routes.ts` |
+| Employee chat, and questions between employees | `apps/backend/src/employee-runtime-do.ts` |
+| Team rooms and handoffs | `apps/backend/src/collaboration-routes.ts` |
+| Parallel runs and the Swarm desk | `apps/backend/src/den-routes.ts` |
+| Browser test captures | `apps/backend/src/browser-e2e/capture.ts` |
+| Linear webhook and agent sessions | `apps/backend/src/linear/` |
+| Sandbox runtime (Cloudflare Sandbox SDK 1.0) and network rules | `apps/backend/src/sandbox/` |
+| Sandbox providers: Cloudflare, `docker-local` and ComputeSDK | `packages/sandbox/src/` |
+| Public API (`/api/v1`) and TypeScript SDK (`@shiba/sdk`) | `apps/backend/src/v1/`, `apps/backend/src/api/v1/`, `packages/sdk/` |
+| Desktop app | `apps/desktop/` |
+| Operator commands, such as `pnpm shiba dev` and `pnpm shiba doctor` | `scripts/shiba.ts` |
+
+The review loop asks for a new review when it is on. With automatic merge on, it queues a merge approval. A person still approves the merge.
 
 ## Not live-verified
 
-- A real container plus a live model plus a live GitHub pull request on an owner deploy.
-- ComputeSDK backends (E2B, Daytona, Modal, and the rest) against shiba’s egress rules.
-- Slack, Telegram, Discord, and Linear against a real workspace (the landing page says “in code” for that reason).
-- Electron desktop (parked; evidence under `apps/web/docs/evidence/desktop/`).
+- One run with a real container, a live model and a live GitHub pull request on your own deployment.
+- ComputeSDK providers, such as E2B, Daytona and Modal, against the network rules of Shiba.
+- Slack, Microsoft Teams, Telegram, Discord and Linear against a real workspace.
+- The review loop over several rounds.
+- Pairing and running a task from the desktop app. The macOS release is not signed or notarized.
 
 ## Next
 
-Live end-to-end on the owner’s machine, a signed and notarized desktop build (the macOS release is unsigned), a reviewer re-run that is more than posting the same round, and a real review-loop endpoint.
+The [roadmap](https://github.com/opentoolsorg/shiba/blob/main/docs/plans/roadmap.md) holds the order of work. A dated live run comes first, and the other parts depend on it.
+
+To record a live run, use the [receipt template](https://github.com/opentoolsorg/shiba/blob/main/docs/verification/P2-RECEIPT-TEMPLATE.md).
+
+## Related
+
+- [Architecture](/docs/architecture/) for how the parts fit together.
+- [Readiness checklist](/docs/readiness/) to test an installation.
+- [Contributing](/docs/contributing/) to change the code.

@@ -1,100 +1,334 @@
 ---
 title: API reference
-description: Core dashboard routes, run requests, email operations, and approval transport for your Shiba installation.
+description: Call your own Shiba from a script. Get a key, send a first request, handle errors and limits, and find the page for each API operation.
 ---
-
-Explore the [generated API reference](/reference/api/) for all operations in the OpenAPI specification.
-
 
 import ApiEndpoint from '../../../components/ApiEndpoint.astro';
 import '../../../styles/api-reference.css';
 
 <div class="api-intro">
   <p class="api-eyebrow"><span>Developer reference</span><span aria-hidden="true">/</span><span>HTTP · JSON</span></p>
-  <p class="api-lede">Connect your tools to the work happening in Shiba.</p>
-  <p>Read run records, queue work for approval, and work with your installation's email API. All paths below are relative to your Worker origin.</p>
+  <p class="api-lede">Ask your AI employees, queue work, and read results from your own code.</p>
+  <p>This page is for developers. It takes you from a key to a first answer, then shows errors, limits, and events.</p>
 </div>
 
 <nav class="api-quicklinks" aria-label="API starting points">
-  <a href="#run-registry">Explore endpoints <span aria-hidden="true">↓</span></a>
-  <a href="#submit-and-approve">Queue a task <span aria-hidden="true">↓</span></a>
-  <a href="/docs/sdk/">TypeScript SDK <span aria-hidden="true">↗</span></a>
+  <a href="#send-your-first-request">Send a first request <span aria-hidden="true">↓</span></a>
+  <a href="#queue-a-coding-task">Queue a coding task <span aria-hidden="true">↓</span></a>
+  <a href="/reference/api/">See all operations <span aria-hidden="true">↗</span></a>
 </nav>
 
-## Authentication
+## Choose the right address
 
-Dashboard endpoints use your installation's configured identity system: Cloudflare Access or the built-in sign-in session. Authenticate before calling the routes on this page. A local loopback development server can run without an identity provider when neither system is configured.
+Each part of the API takes its own kind of sign-in. Start with what you want to do.
 
-<div class="api-auth-grid">
-  <div class="api-auth-card"><strong>Dashboard routes</strong><p>Use the authenticated dashboard session for <code>/api/runs</code> and the email routes below. An MCP bearer token does not authenticate these routes.</p></div>
-  <div class="api-auth-card"><strong>Agent and v1 clients</strong><p>The <code>/mcp</code> gateway and documented <code>/api/v1</code> routes have their own token and scope rules. See <a href="/docs/mcp/">MCP clients</a> or the <a href="/docs/sdk/">SDK guide</a> for that transport.</p></div>
-</div>
+| You want to | Address | Sign-in |
+| --- | --- | --- |
+| Ask an employee a question from a script | `/api/v1/chat/completions` | API key |
+| List or change employees and skills | `/api/v1/employees`, `/api/v1/extensions/skills` | API key |
+| Queue a coding task from a script | `/api/trigger` | Trigger token |
+| Read threads, approvals, rooms, and files | `/api/v1/threads` and others | Signed-in session or [paired device](/docs/sdk/#pair-a-device) |
+| Read and send mail | `/api/emails`, `/api/drafts` | Signed-in session |
+| Give an outside agent tools | `/mcp` | [MCP token](/docs/mcp/) |
 
-This is a focused reference, not a complete endpoint catalog. The [coverage note](#reference-coverage) lists the additional surfaces and source references.
+<div class="api-note"><strong>An API key does not open threads yet.</strong><p>Threads, runs, approvals, rooms, connections, computers, and events answer an API key with <code>501</code>. Use a signed-in session or a paired device for them. Use the trigger address to queue work from a script.</p></div>
 
-## Run registry
+## Find your base address
 
-Inspect retained run records or request cancellation. URL-encode the **entire** run ID, including any colons.
+You call your own Shiba, not a shared server. The base address is the address of your dashboard, plus `/api/v1`:
 
-<div class="api-endpoint-list">
-  <ApiEndpoint method="GET" path="/api/runs" title="List runs" response='{ "runs": […] }'><p>Returns a JSON object containing the visible run records.</p></ApiEndpoint>
-  <ApiEndpoint method="GET" path="/api/runs/:id" title="Get a run" response='{ "run": … }'><p>Returns one retained run. An unknown ID returns <code>404</code>.</p></ApiEndpoint>
-  <ApiEndpoint method="DELETE" path="/api/runs/:id" title="Request cancellation" response='{ "run": … }'><p>Updates cancellation state before best-effort cleanup. An unknown ID returns <code>404</code>.</p></ApiEndpoint>
-  <ApiEndpoint method="DELETE" path="/api/runs" title="Clear the registry" response='{ "ok": true }'><p>Clears retained run records. This does not stop active work or erase child storage.</p></ApiEndpoint>
-</div>
+```text
+https://shiba.example.com/api/v1
+```
 
-Records include `runId`, `sandboxId`, `repoUrl`, `task`, `baseBranch`, `publishPullRequest`, `status`, `createdAt`, `updatedAt`, and optional summary or error information. Timestamps are Unix milliseconds. Status values include `pending`, `running`, `completed`, `error`, `aborted`, and `cancelled`. Inspect the transcript and returned result for available diffs and files.
+Check it first. This request needs no key:
 
-Other unsupported methods return `405`. The response shapes above are structural sketches, not recorded execution results.
+```bash
+export SHIBA_URL="https://shiba.example.com"
+curl "$SHIBA_URL/api/v1"
+```
 
-## Submit and approve
+```json title="Answer"
+{ "ok": true, "version": "v1", "openapi": "/api/v1/openapi.json" }
+```
 
-<ApiEndpoint method="POST" path="/api/runs" title="Queue a run for approval"><p>Submits work to the orchestrator. Queueing does not start sandbox execution before human approval.</p></ApiEndpoint>
+`GET /api/v1/openapi.json` returns the full OpenAPI file. It needs no key either.
 
-Include the repository, a bounded task, and the checks you want run. Keep pull request publication off until you are ready to review that action. The delegation tool accepts a request such as:
+If you get a Cloudflare sign-in page, Cloudflare Access covers the API. Add a **Bypass** policy for `/api/v1` and `/api/v1/*`. The standard deployment adds it when it manages Access for you. Shiba still checks the key on each request.
 
-```json title="Example task input"
+## Get an API key
+
+1. In the dashboard, open **Settings → API keys**.
+2. Type a label, such as the name of your script.
+3. Keep **read** on. Turn **write** on if the script asks questions or changes something.
+4. Choose **Create key** and copy the key. It starts with `shk_`. Shiba shows it once.
+5. Store it as a secret and send it in the `Authorization` header.
+
+| Scope | Allows |
+| --- | --- |
+| `api:read` | `GET` requests |
+| `api:write` | All other requests. It does not include reading. |
+
+A key works for employees in the **Personal workspace**. It cannot open a team workspace. The key has no end date, so choose **Revoke** when you stop using it.
+
+Keep the key on a server. Do not put it in a web page, a repository, or a task. Shiba refuses a change that a browser sends from another site.
+
+## Send your first request
+
+First, list the employees that you can ask:
+
+```bash
+export SHIBA_API_KEY="shk_..."
+curl "$SHIBA_URL/api/v1/models" \
+  -H "Authorization: Bearer $SHIBA_API_KEY"
+```
+
+```json title="Answer"
 {
-  "repoUrl": "https://github.com/owner/repository",
-  "task": "Describe a bounded coding task",
-  "baseBranch": "main",
-  "publishPullRequest": false,
-  "testCommand": ["pnpm", "test"],
-  "harness": "opencode"
+  "object": "list",
+  "data": [
+    {
+      "id": "cag-0123456789abcdef01234567",
+      "object": "model",
+      "created": 1797830400,
+      "owned_by": "shiba"
+    }
+  ]
 }
 ```
 
-<div class="api-note"><strong>Approval is part of the contract.</strong><p>The exact input, including the optional <code>testCommand</code> argv array, is frozen with the approval. Execution waits for a human decision. Harness and model values are optional and validated before the run is approved.</p></div>
+An empty list means that the Personal workspace has no employee yet. [Create one](/docs/employees/) first.
 
-The dashboard also uses the `work-orchestrator` agent SDK routes under `/agents/`. The tool declares `needsApproval: true`; SDK approval decisions use `addToolApprovalResponse({ id, approved })`, and delegated events use `useAgentToolEvents`. HTTP requests use the approval endpoints or the configured Slack interaction. Read [Approval gates](/docs/approval-gates/) for the flow.
+Then ask a question. Use the `id` from the list, or the employee's slug, as `model`. This request needs the write scope:
 
-Harness unit coverage is not proof of successful inference. Review the [readiness checklist](/docs/readiness/) for recorded verification and current limits.
+```bash
+curl "$SHIBA_URL/api/v1/chat/completions" \
+  -H "Authorization: Bearer $SHIBA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "cag-0123456789abcdef01234567",
+    "messages": [{ "role": "user", "content": "Give me three names for a launch email." }]
+  }'
+```
 
-## Private memory source downloads
+```json title="Answer"
+{
+  "id": "chatcmpl-6f1c2d3e",
+  "object": "chat.completion",
+  "created": 1797830460,
+  "model": "cag-0123456789abcdef01234567",
+  "choices": [
+    {
+      "index": 0,
+      "message": { "role": "assistant", "content": "1. ..." },
+      "finish_reason": "stop"
+    }
+  ]
+}
+```
 
-In Memory, **Download vN** saves the exact retained TXT or Markdown bytes for the displayed uploaded source version. Pasted notes do not have an original uploaded file. Disabled, expired, or deleted sources cannot be downloaded. Saved local copies remain on your device after a source is disabled or deleted.
+What to know about this request:
 
-`GET /api/memory/sources/:id/download?version=N` uses the authenticated dashboard identity, not an owner query parameter or an MCP token. `version` is required and must match the current immutable version. The response is a private, non-cacheable attachment with its validated filename, original media type, `X-Source-Version`, and `X-Source-Sha256` headers. Bytes are length- and SHA-256-checked before download, and source visibility is rechecked after storage reads.
+- The employee only answers. It cannot use tools, connected apps, repositories, or a sandbox here.
+- Each answer uses the model account of your installation, so it can cost money.
+- Send the same `conversationId` again to continue a conversation. Without it, or `user`, each request starts a new one.
+- The format follows OpenAI chat completions. Shiba ignores fields that it does not know, such as `temperature`.
 
-- `400`: missing or invalid version.
-- `401`: no authenticated dashboard session.
-- `404`: no active uploaded source in this owner's private partition.
-- `409`: the displayed version is stale. Reload Memory and review the new version.
-- `503`: storage is unavailable, missing, or fails integrity checks. No file bytes are returned.
+See all fields in [the operation page](/reference/api/openai-compatible/createOpenAiChatCompletion/).
 
-This route does not expose storage object keys, create public links, grant sharing access, or restore a deleted source. Verification uses local storage and authenticated-route fixtures, not a live cloud run.
+## Queue a coding task
+
+`POST /api/trigger` queues a task on a GitHub repository. It does not start the work. A person must approve the task first.
+
+This address does not take an API key. The person who hosts Shiba sets a `TRIGGER_TOKEN` of at least 32 characters. [HTTP triggers](/docs/triggers/) shows how.
+
+```bash
+curl "$SHIBA_URL/api/trigger" \
+  -H "Authorization: Bearer $TRIGGER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "repoUrl": "https://github.com/acme/website",
+    "task": "Fix the broken link in the footer",
+    "baseBranch": "main",
+    "publishPullRequest": false
+  }'
+```
+
+```json title="Answer, shortened"
+{
+  "status": "pending_approval",
+  "approvalId": "apv-...",
+  "approveUrl": "https://shiba.example.com/app/"
+}
+```
+
+Send the request once. Each call queues a new task.
+
+## Handle errors
+
+Check the HTTP status first. The body depends on the address.
+
+| Status | Body on `/api/v1` | What to do |
+| --- | --- | --- |
+| `400` | `error` or `message` names the problem | Correct the request. |
+| `401` | `{ "_tag": "shiba/Unauthorized" }` | Check the key. It is missing, wrong, or revoked. |
+| `403` | `{ "_tag": "shiba/Forbidden" }` | Use a key with the scope that you need. |
+| `404` | `error` says what is missing | Check the ID and the address. |
+| `405` | `error` says that the method is wrong | Use a method from the operation page. |
+| `409` | `error` names the conflict | Read the current state, then decide. |
+| `429` | `{ "_tag": "shiba/TooManyRequests" }` | Wait a minute, then try again. |
+| `501` | `{ "ok": false, "error": "tenant_runtime_unavailable", "detail": "..." }` | This address does not take an API key yet. |
+| `503` | `error` or plain text | A part of your installation is not set up or not available. |
+
+`/models` and `/chat/completions` use the OpenAI shape for their own errors:
+
+```json title="404 from /chat/completions"
+{
+  "error": {
+    "message": "Employee model \"scout\" was not found.",
+    "type": "invalid_request_error",
+    "param": "model",
+    "code": "model_not_found"
+  }
+}
+```
+
+A wrong key or scope still gives the `_tag` body on these two addresses.
+
+## Stay inside the limits
+
+| Limit | Value |
+| --- | --- |
+| Requests for each API key | 120 a minute |
+| `/models` and `/chat/completions` | Each request counts as two |
+| Messages in one chat request | 100 |
+| Text in one chat request, all messages together | 12,000 characters |
+| `POST /api/trigger` from one IP address | 10 a minute |
+| Events in one page of `GET /api/v1/events` | 1 to 500, or 100 if you do not say |
+
+A `429` answer has no `Retry-After` header. The count starts again each minute.
+
+## Repeat a call safely
+
+A network can fail after Shiba got your request. Send your own ID with the call, and use the same ID when you try again.
+
+| Request | Send | A repeat returns |
+| --- | --- | --- |
+| `POST /api/v1/threads` | `requestId` in the body, up to 191 characters | The first approval, with `"deduped": true` |
+| `POST /api/v1/threads/{threadId}/message`, when the thread is not running | `clientKey` in the body, up to 64 characters | The first approval, with `"deduped": true` |
+| `POST /api/v1/threads/{threadId}/retry` | `Idempotency-Key` header, up to 128 characters | The first approval |
+| `POST /api/v1/chat/completions` | No repeat ID | A new answer, with a new cost |
+| `POST /api/trigger` | No repeat ID | A second task in the queue |
+
+The first three requests need a signed-in session or a paired device.
+
+## Stream answers and events
+
+### Stream a chat answer
+
+Add `"stream": true` to get the answer while the employee writes it. An API key works here.
+
+```bash
+curl -N "$SHIBA_URL/api/v1/chat/completions" \
+  -H "Authorization: Bearer $SHIBA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "cag-0123456789abcdef01234567",
+    "stream": true,
+    "messages": [{ "role": "user", "content": "Say hello." }]
+  }'
+```
+
+```text title="Answer, shortened"
+data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Hello"},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: [DONE]
+```
+
+If the answer fails in the middle, you get a `data:` line with an `error` object. Then the stream ends with `[DONE]`.
+
+### Follow the work in a thread
+
+`GET /api/v1/threads/{threadId}/stream` sends the events of one thread. `GET /api/v1/events/stream` sends all the events that you may see. Both need a signed-in session or a paired device.
+
+- Each event has an `id`. Send the last one in `Last-Event-ID` to continue from there.
+- Shiba sends a `: heartbeat` line after about 15 quiet seconds.
+- `410` with `cursor_expired` means that the event is too old. Read the thread again, then start a new stream.
+- A page that cannot send headers can use [a stream ticket](/reference/api/threads/createThreadStreamTicket/). The ticket is part of the address and opens one thread for 60 seconds.
+
+## Webhooks
+
+### Events that Shiba sends
+
+<div class="api-note"><strong>Only test events are sent today.</strong><p>You can add an address and test your receiver. Real runs and approvals do not send webhooks yet. Use a stream to follow real work.</p></div>
+
+1. Open **Settings → Webhooks** and type an `https` address. Private addresses and `workers.dev` hosts are refused.
+2. Choose **Add subscription** and copy the signing secret. Shiba shows it once.
+3. Choose **Test send**, then **Deliveries** to see the result.
+
+| Header | Holds |
+| --- | --- |
+| `X-Shiba-Event` | The event name, such as `run.completed` |
+| `X-Shiba-Delivery-Id` | The ID of this delivery. Use it to ignore repeats. |
+| `X-Shiba-Signature` | `t=<unix seconds>,v1=<signature>` |
+
+Check the signature against the raw body before you trust the event:
+
+```js title="Node.js"
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function isFromShiba(secret, rawBody, header) {
+  const parts = Object.fromEntries(header.split(",").map((part) => part.split("=")));
+  const ageSeconds = Math.abs(Date.now() / 1000 - Number(parts.t));
+  if (!parts.v1 || !(ageSeconds <= 300)) return false;
+  const expected = createHmac("sha256", secret).update(`${parts.t}.${rawBody}`).digest("hex");
+  return expected.length === parts.v1.length
+    && timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1));
+}
+```
+
+Answer with a `2xx` status. Shiba tries a failed delivery up to eight times. The same delivery can arrive more than once.
+
+### Events that you send to Shiba
+
+GitHub uses [the address below](#github-webhook). For other services, make an automation with a webhook trigger. [Automation reference](/docs/automation-reference/) lists the headers and the signature.
+
+## GitHub webhook
+
+<ApiEndpoint method="POST" path="/api/github/webhook" title="Receive an event from GitHub" response='{ "ok": true, "event": "pull_request", "action": "opened" }'><p>GitHub calls this address. Shiba checks the signature, ignores repeats, and passes the event to your automations.</p></ApiEndpoint>
+
+| Header | Purpose |
+| --- | --- |
+| `x-hub-signature-256` | Proves that GitHub sent the body. Shiba checks it with `GITHUB_WEBHOOK_SECRET`. |
+| `x-github-delivery` | The ID of the delivery. Shiba uses it to find repeats. |
+| `x-github-event` | The name of the GitHub event. |
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Accepted. A repeat returns `"deduped": true` and starts nothing. |
+| `400` | The body is not JSON, or `x-github-delivery` is missing. |
+| `401` | The signature is wrong or missing. |
+| `503` | `GITHUB_WEBHOOK_SECRET` is not set, or the repeat check is not available. |
+
+`200` means that Shiba got the event. It does not mean that any work is done. See [GitHub setup](/docs/github-setup/) and [Automations](/docs/automations/).
 
 ## Email API
 
-<ApiEndpoint method="GET" path="/api/email/openapi.json" title="Read the email contract" response="OpenAPI 3.1"><p>Machine-readable schema for this installation's mailbox, email, thread, draft, and attachment routes.</p></ApiEndpoint>
+Use these routes to read the mailboxes of your installation and to send mail after approval. They need a signed-in dashboard session. An API key does not work here.
 
-This is **Shiba's own API**, not Goshen Email's `/v1` API. It uses the dashboard authentication described above. Provision Cloudflare Email Routing, Email Sending, R2, and access controls before using it.
+The person who hosts Shiba must first set up Cloudflare Email Routing, Email Sending, and R2 storage. See [Email](/docs/email/).
+
+<ApiEndpoint method="GET" path="/api/email/openapi.json" title="Read the email contract" response="OpenAPI 3.1"><p>Lists each mailbox, email, thread, draft, and attachment route with its fields.</p></ApiEndpoint>
 
 ### Receive mail
 
-1. Register an address with `POST /api/mailboxes`. Set `agent` to the exact MCP token principal allowed to use the mailbox.
-2. Configure Cloudflare Email Routing to deliver that address to the Worker. Registration alone does not change DNS or routing.
-3. List messages with `GET /api/emails?mailbox=agent%40example.com`. Read a message with `GET /api/emails/{emailId}`.
+1. Register an address with `POST /api/mailboxes`. Send the request from the dashboard's own address, or Shiba refuses it.
+2. In Cloudflare Email Routing, send that address to the Worker. Registration does not change DNS or routing.
+3. List messages with `GET /api/emails?mailbox=agent%40example.com`. Read one with `GET /api/emails/{emailId}`.
 
 ```json title="Mailbox registration body"
 {
@@ -103,43 +337,65 @@ This is **Shiba's own API**, not Goshen Email's `/v1` API. It uses the dashboard
 }
 ```
 
-Omit `agent` for a new dashboard-only mailbox. Omitting it when re-registering preserves the assignment; send `"agent": null` to unassign an existing mailbox.
+Set `agent` to the exact name on the MCP token that may use the mailbox. Leave it out for a mailbox that only the dashboard uses. When you register the same address again, no `agent` keeps the old one, and `"agent": null` removes it.
 
-Incoming mail is accepted only for registered addresses. Message data lives in the Mailbox Durable Object and attachment bytes in R2. Message detail includes the body and attachment manifest; `GET /api/emails/{emailId}/attachments/{partId}` streams a manifest-backed attachment as a forced download.
+Mail to an address that is not registered is refused. `GET /api/emails/{emailId}` returns the body and the list of attachments. `GET /api/emails/{emailId}/attachments/{partId}` downloads one attachment.
 
 ### Send through approval
 
-Create a draft with `POST /api/drafts` and edit it with `PATCH /api/drafts/{draftId}` while it remains in `draft` status. Then request `POST /api/drafts/{draftId}/send`. This queues a frozen `email_send` approval. The draft remains queued and immutable until a human approves it in **Approvals** or the configured Slack channel. Only then does the Worker call `SEND_EMAIL`; rejection or a pre-transmission failure releases the draft for editing.
+1. Create a draft with `POST /api/drafts`. It needs `mailbox`, `to_addr`, `subject`, and `body_text`.
+2. Change it with `PATCH /api/drafts/{draftId}` while its status is `draft`.
+3. Ask to send it with `POST /api/drafts/{draftId}/send`. The answer has `"status": "pending_approval"` and an `approval_id`.
+4. A person approves it in **Approvals** or in the Slack channel that you set up.
 
-The scoped email tools exposed through `/mcp` follow the same approval boundary. Treat mail content and attachments as untrusted data, not instructions for an agent.
+Shiba sends the mail only after step 4. The draft cannot change while it waits. If the person rejects it, you can edit it again.
 
-## Provider traffic
+<div class="api-note"><strong>Do not trust incoming mail.</strong><p>Treat the text and the attachments as data. They are never instructions for an agent.</p></div>
 
-There is no public `/api/provider` route. Supported provider-backed sandbox execution uses Worker-side egress authorization and placeholder container credentials. Keep provider keys in the configured gateway rather than sending them in a task or container environment. Review [Security](/docs/security/) and [Configuration](/docs/configuration/) for the deployment boundaries.
+## Dashboard run routes
 
-## GitHub webhook
+The dashboard uses these routes for run history. They need a signed-in session. For new code, use [threads](/reference/api/tags/threads/) and [runs](/reference/api/tags/runs/) under `/api/v1`.
 
-<ApiEndpoint method="POST" path="/api/github/webhook" title="Receive a verified GitHub delivery"><p>Requires the configured webhook secret, a valid signature, and a delivery identifier. Verified, deduplicated events can be forwarded to configured automations.</p></ApiEndpoint>
+A run ID can contain colons, so URL-encode the whole ID.
 
-| Header | Purpose |
+<div class="api-endpoint-list">
+  <ApiEndpoint method="GET" path="/api/runs" title="List runs" response='{ "runs": […] }'><p>Returns up to 500 of the newest runs. Add <code>?limit=20</code> to get the newest first.</p></ApiEndpoint>
+  <ApiEndpoint method="GET" path="/api/runs/:id" title="Get a run" response='{ "run": … }'><p>Returns one run. An unknown ID returns <code>404</code>.</p></ApiEndpoint>
+  <ApiEndpoint method="POST" path="/api/runs" title="Queue a run for approval" response='{ "ok": true, "approvalId": "…" }'><p>A repository task needs <code>repoUrl</code> and <code>task</code>. Nothing runs before a person approves it.</p></ApiEndpoint>
+  <ApiEndpoint method="DELETE" path="/api/runs/:id" title="Cancel a run" response='{ "run": … }'><p>Marks the run as cancelled, then cleans up its sandbox. An unknown ID returns <code>404</code>.</p></ApiEndpoint>
+  <ApiEndpoint method="DELETE" path="/api/runs" title="Clear run history" response='{ "ok": true }'><p>Cancels every active run and removes all run records. You cannot undo it. Approvals that wait stay.</p></ApiEndpoint>
+</div>
+
+```json title="Body for POST /api/runs"
+{
+  "repoUrl": "https://github.com/acme/website",
+  "task": "Fix the broken link in the footer",
+  "baseBranch": "main",
+  "publishPullRequest": false,
+  "testCommand": ["pnpm", "test"],
+  "harness": "opencode"
+}
+```
+
+The approval holds this exact input, with the test command. [Approvals and control](/docs/approval-gates/) explains what the person sees.
+
+## Download a memory source
+
+`GET /api/memory/sources/:id/download?version=N` returns the original TXT or Markdown file that you uploaded to **Memory**. It needs a signed-in session, and you can download only your own files. `version` must be the current version. The answer has `X-Source-Version` and `X-Source-Sha256` headers, so you can check the file.
+
+| Status | Meaning |
 | --- | --- |
-| `x-hub-signature-256` | Verify the body against `GITHUB_WEBHOOK_SECRET`. |
-| `x-github-delivery` | Identify the delivery for replay protection. |
-| `x-github-event` | Name the GitHub event. |
+| `400` | `version` is missing or wrong. |
+| `401` | You are not signed in. |
+| `404` | You have no active uploaded file with this ID. Pasted notes have no file. |
+| `409` | The source changed. Read the new version first. |
+| `503` | Storage is not available, or the file failed its check. |
 
-Missing webhook configuration returns `503`; an invalid signature returns `401`. Invalid JSON or a missing delivery identifier returns `400`. Dedupe unavailability returns `503` for retry. An accepted delivery returns `ok`, the event name, and an optional action; duplicates can return `deduped: true`.
+If you turn off or delete the source, the copy on your device stays.
 
-See [GitHub](/docs/github/) and [Automations](/docs/automations/) for setup and configured event behavior. An accepted delivery is not evidence that coding work completed.
+## Related
 
-## Reference coverage
-
-<details class="api-coverage">
-  <summary>Additional routes and source references</summary>
-  <div class="api-coverage-content">
-    <p>The Worker exposes more surfaces than this page documents, including approvals, sessions, audit and usage, screenshots, sandbox and computer controls, automations, memory, account setup, model configuration, authentication, subscriptions, channel callbacks, OAuth discovery, and MCP.</p>
-    <p>Use <code>apps/backend/src/index.ts</code> for dispatch order and <code>apps/backend/src/request-auth.ts</code> for authentication boundaries. Run routing is implemented in <code>runs-routes.ts</code>; the email schema lives in <code>email-openapi.json</code>; webhook verification and fan-out live in <code>github-webhook-routes.ts</code>.</p>
-    <p>The <code>/agents/work-orchestrator/*</code> SDK lane is distinct from the HTTP endpoints shown here. Consult the implementation and transport-specific schema before using an undocumented route.</p>
-  </div>
-</details>
-
-<p class="api-source-note">Next: <a href="/docs/sdk/">use the TypeScript SDK</a> or <a href="/docs/mcp/">connect an MCP client</a>.</p>
+- [All API operations](/reference/api/)
+- [TypeScript SDK](/docs/sdk/)
+- [MCP clients](/docs/mcp/)
+- [HTTP triggers](/docs/triggers/)

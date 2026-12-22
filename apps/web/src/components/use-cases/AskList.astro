@@ -1,0 +1,101 @@
+---
+import '../../styles/crew.css';
+import { crew, type Coat } from '../../lib/crew';
+
+/**
+ * Example asks that a visitor can copy. Without scripts they are plain text to select,
+ * and no button shows.
+ */
+interface Props {
+	asks: string[];
+	coat: Coat;
+}
+const { asks, coat } = Astro.props;
+---
+
+<div class="wrap uask" data-asks style={`--tone:var(--tint-${coat})`}>
+	<div class="intro">
+		<div><h2 id="asks-title">Say it like this.</h2><p class="lead">Copy one, then put in your own names.</p></div>
+		<div class="hear" set:html={crew({ coat, state: 'thinking' })} />
+	</div>
+	<ul>
+		{asks.map((ask) => (
+			<li>
+				<p>{ask}</p>
+				<button type="button" hidden data-copy-ask>
+					<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.500 8.500l3 3 6-7" /></svg><span data-word>Copy</span><span class="sr-only">: {ask}</span>
+				</button>
+			</li>
+		))}
+	</ul>
+	<p class="sr-only" role="status" data-said></p>
+</div>
+
+<script>
+	import { act, play } from '../../lib/site-motion';
+
+	for (const root of document.querySelectorAll<HTMLElement>('[data-asks]')) {
+		const said = root.querySelector<HTMLElement>('[data-said]'), dog = root.querySelector('.hear .crew');
+		const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-copy-ask]')];
+		let timer: number | undefined;
+		const show = (button: HTMLButtonElement, word: string, state?: 'yes' | 'no') => {
+			const label = button.querySelector('[data-word]');
+			if (label) label.textContent = word;
+			if (state) button.dataset.result = state;
+			else delete button.dataset.result;
+		};
+		const rest = () => { buttons.forEach((button) => show(button, 'Copy')); act(dog, 'thinking'); if (said) said.textContent = ''; };
+		buttons.forEach((button) => {
+			button.hidden = false;
+			button.addEventListener('click', async () => {
+				const text = button.parentElement?.querySelector('p');
+				if (!text) return;
+				let ok = true;
+				try { await navigator.clipboard.writeText(text.textContent ?? ''); } catch { ok = false; }
+				window.clearTimeout(timer);
+				rest();
+				show(button, ok ? 'Copied' : 'Selected', ok ? 'yes' : 'no');
+				if (said) said.textContent = ok ? 'Copied.' : 'The browser did not copy. The text is selected, so copy it now.';
+				if (ok) { act(dog, 'done'); play(button, [{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' }); }
+				else getSelection()?.selectAllChildren(text);
+				timer = window.setTimeout(rest, 2400);
+			});
+		});
+	}
+</script>
+
+<style>
+	.uask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 1.6rem 4rem; }
+	.intro { display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
+	.hear { width: 168px; margin-bottom: -10px; }
+	ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+	li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.2rem; align-items: center; min-height: 116px; padding: 1.3rem 1.3rem 1.3rem 1.7rem; border-radius: 26px; background: var(--panel); transition: background .15s ease, transform .16s var(--out); }
+	li p { color: var(--ink); font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.24; letter-spacing: -.032em; font-weight: 520; text-wrap: balance; }
+	button { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 112px; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-size: .96rem; font-weight: 560; }
+	/* The whole card presses the button. */
+	button::after { content: ''; position: absolute; inset: 0; border-radius: 26px; }
+	button:focus-visible { outline: none; }
+	button:focus-visible::after { outline: 3px solid var(--link); outline-offset: 3px; }
+	svg { display: none; width: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+	li:has([data-result='yes']) { background: var(--tone); }
+	[data-result='yes'] { background: var(--oksoft); color: var(--ok); }
+	[data-result='yes'] svg { display: block; }
+	/* A failed copy selects the text, so the card stops covering it. */
+	[data-result='no'] { background: var(--waitsoft); color: var(--wait); }
+	[data-result='no']::after { content: none; }
+	li:has(button:active) { transform: scale(.988); }
+	@media (hover: hover) { li:not(:has([data-result])):has(button:not([hidden])):hover { background: var(--tone); } }
+	@media (max-width: 980px) {
+		.uask { grid-template-columns: minmax(0, 1fr); }
+		.intro { flex-direction: row; align-items: flex-end; }
+		.hear { flex: none; width: 128px; margin-bottom: -22px; }
+	}
+	@media (max-width: 640px) {
+		.hear { width: 96px; }
+		li { grid-template-columns: minmax(0, 1fr); gap: .8rem; min-height: 0; padding: 1.2rem; border-radius: 22px; }
+		button { justify-self: start; }
+		button::after { border-radius: 22px; }
+	}
+	@media (prefers-reduced-motion: reduce) { li { transition: none; } li:has(button:active) { transform: none; } }
+	:global(.still) .uask li { transition: none; transform: none; }
+</style>

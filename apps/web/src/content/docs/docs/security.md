@@ -1,70 +1,133 @@
 ---
 title: Security
-description: Authentication, credential boundaries, and known limitations.
+description: Learn who can reach your Shiba installation, where each credential stays, what a run can reach, and what Shiba does not protect.
 ---
 
-## Installation boundary
+This page is for the person who hosts Shiba. It shows how sign-in, credentials, sandboxes and automations are protected, and where each protection ends.
 
-Each installation is account-owned; the application does not provide cross-customer multi-tenant isolation. Configure and verify an identity system before exposing dashboard or runner endpoints. An obscure URL is not protection.
+These rules are in the code and have tests. The tests do not prove that your own installation is safe. Check your live address and your accounts before you use private work. The [readiness checklist](/docs/readiness/) shows what is verified.
 
-Shiba supports Cloudflare Access and the configured built-in Better Auth cookie-session lane. With `ACCESS_AUD`, Access JWT validation checks the issuer, signature, and audience before deriving the user's email. A client-supplied email header is not an identity proof. Better Auth checks the signed-in session when that lane is configured. Without an identity system, only loopback development hosts bypass the gate; deployed API requests fail closed.
+## Before you go live
 
-Signature-authenticated Slack/GitHub routes, automation webhooks, bearer-token MCP/local-runtime routes, and supported authentication endpoints have their own route-specific checks. Configure matching Access policies or bypasses for integrations that need them. `OPEN_DASHBOARD` can expose the static dashboard shell, not private APIs, identity, or execution authority.
+1. Set up sign-in before you make the app public. A secret web address is not protection.
+2. Open the live address without signing in, and confirm that the API refuses you.
+3. Give each credential the smallest access that works.
+4. Fill in the approver lists, and keep them short.
+5. Read the limits of any optional model sign-in before you turn it on.
 
-Authentication is only the first layer. Invited team membership is not deployment-operator authority. Provider setup, fleet administration, and deployment MCP configuration have separate restrictions. Room access, employee capabilities, account/resource grants, and action approval also remain separate. See [Permissions and roles](/docs/permissions/).
+One installation belongs to one account. Shiba does not isolate different customers from each other in one installation.
 
-These are implementation and test claims, not proof that a deployed hostname has the intended policy. `docs/verification/verification.md` records a dated forged-header 401 check but no cloud end-to-end coding run. Validate your actual hostname and account roles.
+## Who can sign in
 
-## The credential boundary
+Shiba supports two ways to sign in:
 
-Provider credentials are not supplied to provider-backed harnesses in the container: they receive a dummy key and provider requests are forwarded at Sandbox egress (`apps/backend/src/egress.ts`). These boundaries have unit coverage; do not treat that as proof of a cloud deployment:
+- **Cloudflare Access.** Set `ACCESS_AUD`. Shiba then checks the issuer, signature and audience of each Access token before it uses the email. It never trusts an email header that a client sends. `REQUIRE_ACCESS` without `ACCESS_AUD` lets nobody in through Access.
+- **Built-in login (Better Auth).** Shiba checks the signed-in session. See [Single sign-on](/docs/single-sign-on/).
 
-- **Model traffic.** The container is given a dummy key and calls its selected provider host. The Worker forwards supported provider requests through the configured AI Gateway binding; successful inference still depends on account configuration and credentials. There is no provider callback route.
-- **ChatGPT plan traffic (standard SIWC).** `codex-subscription` receives an `ACCESS_TOKEN` placeholder. The Worker resolves the signed-in user and attaches the real bearer at the `api.openai.com` egress boundary; refresh stays in the per-user `ChatGptAuth` Durable Object. Real OAuth tokens and `auth.json` are not supplied to that run container.
-- **Repository traffic.** `GITHUB_TOKEN` is attached in the Worker, never in the container.
+If you set up neither, only requests on the local machine work. A deployed API refuses every request that needs a sign-in.
 
-Opt-in authentication modes can have different security limits. In particular, the Antigravity container-profile path does not meet the same Worker-only credential boundary. Review [Model authentication](/docs/model-auth/) and [Configuration](/docs/configuration/) before enabling a non-default lane. Do not move standard SIWC OAuth exchange or refresh into a task sandbox as a workaround.
+**Every Access user is an operator.** Shiba treats each person that your Access policy admits as a deployment operator. Admit only people who may change the whole installation. With the built-in login, an invited person is not an operator.
 
-### Deny-by-default egress
+Some routes do not use the sign-in. Slack, GitHub and other webhooks use signatures or secrets. MCP, the v1 API and local computers use tokens. If Cloudflare Access is in front of these routes, add a matching policy or bypass.
 
-`Sandbox.allowedHosts` is an allowlist evaluated *before* any outbound handler. The Sandbox allowlist restricts outbound hosts; tests exercise the configured policy and handlers. This is an implementation/test claim, not a cloud penetration-test result. `registry.npmjs.org` is deliberately **not** on the list in v0.1: it would enable `npm install` inside runs and is simultaneously the widest exfiltration channel available.
+`OPEN_DASHBOARD=1` shows only the empty app page and its assets to visitors. It gives no access to private data, and nobody can start work with it.
 
-### The GitHub credential is scoped per run
+Sign-in is only the first check. Roles, rooms, tools and approvals have their own checks. See [Permissions and roles](/docs/permissions/).
 
-`github.com` defaults to **refusal**. Before the clone, the run calls `approveRepoScope("/owner/repo")`, which installs a scoped forwarder for that one path. Requests to any other repository get 403 with no `Authorization` header attached: repository code cannot reach every repo the token can. Sibling repositories that share a prefix (`/owner/repo-evil`) are refused too.
+## Who can approve
 
-A run that never scoped itself gets no credential at all.
+| Setting | Who it lists |
+| --- | --- |
+| `DASHBOARD_APPROVERS` | People who can decide shared approvals in the app, such as email tasks and automations. |
+| `SLACK_APPROVERS` | People who can decide on a Slack card. |
+| `TELEGRAM_APPROVERS`, `DISCORD_APPROVERS`, `TEAMS_APPROVERS` | People who can decide in that chat app. |
 
-## Automation safety
+An empty list means that nobody on that channel can approve. A person can still approve a task that they started in their own session.
 
-An automation schedules requests; it cannot approve them. `authorizeAutomationRun` applies these controls:
+Shiba verifies the signature of each Slack request. It refuses a request that is more than five minutes old. A signature proves that Slack sent the request. The list proves that the person may approve.
 
-1. **Every allowed workspace run requires human approval**, including artifact-workspace runs. Legacy `unattended` fields do not bypass the gate.
-2. **Targets stay constrained.** Artifact-workspace automations support schedule triggers and cannot request PR publication or connected-app mutations. Completed repository changes require a separate publication approval.
-3. **Per-automation daily request limits and enable switches apply.** A schedule or webhook loop can otherwise consume resources before somebody notices.
+## Where credentials stay
 
-An optional `runWhen` condition is evaluated before the coding-run approval is queued. When `TYPESAFE_API_KEY` is configured, evaluation uses TypeSafe Noul; otherwise it uses Workers AI. The check sends the relevant condition/event context to that service and can incur usage even when no coding run is approved. Errors, empty answers, and answers that are not clearly affirmative fail closed and record a skip reason.
+Model and GitHub credentials stay on the Worker by default. The container gets a placeholder, and the Worker adds the real credential when a request leaves.
 
-Use **Disable** in **Deployed Automations** to stop future requests. This does not cancel previously queued or running tasks. Operators also have the deployment-wide `AUTOMATIONS_ENABLED` switch. See the [automation reference](/docs/automation-reference/).
+| Traffic | What the container has | Where the real credential is |
+| --- | --- | --- |
+| Model API keys | A dummy key | On the Worker, or in your AI Gateway. |
+| ChatGPT plan, with Sign in with ChatGPT | A placeholder token | In a per-user store on the Worker, which also refreshes it. |
+| GitHub repository | Nothing | `GITHUB_TOKEN` on the Worker. |
 
-## Other implemented safeguards
+There are exceptions:
 
-- Repository URL validation requires HTTPS GitHub and rejects embedded credentials.
-- Dynamic shell arguments use tested POSIX quoting helpers.
-- The parent delegation tool requires human approval of the exact structured input that will execute, never a summary of it.
-- Slack requests are verified with a v0 HMAC and a 5-minute replay bound; Block Kit approvals additionally require the clicker to be on `SLACK_APPROVERS`, because a signature authenticates Slack, not the human. An unset allowlist means nobody can approve from Slack.
-- Run results are parsed from a structured envelope, so a failed run cannot display as a successful one.
-- Output paths apply bounds and known-pattern redaction. This is not a guarantee against arbitrary secrets or binary data. Never put secrets in tasks or repositories.
-- Cancellation keeps its terminal registry state against late completion; container destruction is best-effort.
+- **Environment variables.** Values that you add to a run enter its container. The code in that run can read them. See [Task settings](/docs/task-settings/#environment-variables).
+- **Antigravity subscription.** This option stores a Google sign-in inside the container, where repository code can read it. Do not use it with repositories that you do not trust.
+- **Runs on your own computer.** They run outside the sandbox and use the coding tool's sign-in on that computer.
+- **Other optional sign-ins.** Each one has its own limits. Read [Model authentication](/docs/model-auth/) and [Configuration](/docs/configuration/) first.
 
-## Retention and review
+Do not move the ChatGPT sign-in or its token refresh into a sandbox.
 
-Clearing history or the run registry does not erase all child Durable Object data or stop running containers. Review retention and deletion requirements before using confidential repositories.
+## What a run can reach
 
-Owner-private memory retention excludes expired sources from recall; it does not delete uploaded originals or rewrite approved snapshots. Artifact ZIP links expire after seven days, but anyone holding the complete signed link can use it before expiry. See [Context and memory](/docs/context-and-memory/) and [Files and revisions](/docs/artifacts/) for deletion and sharing behavior.
+On the default Cloudflare sandbox, a run can reach only the hosts on its list. The list holds the host of the selected model, and GitHub for a repository task. Shiba refuses all other hosts.
 
-Treat generated output as untrusted. Review changes and run tests. Use least-privilege credentials restricted to the needed resources. Publishing opens a PR and never merges it. Repository capture validates supported file types, bytes, and limits against an immutable snapshot, and fails rather than intentionally publishing a partial captured tree. A shortened diff display is not the complete review record.
+`registry.npmjs.org` is not on the default list, so `npm install` does not work inside a run. This is on purpose. A package registry is also an easy way to send data out.
 
-Sources: [Access](https://developers.cloudflare.com/cloudflare-one/access-controls/), [service tokens](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/), [Sandbox outbound traffic](https://developers.cloudflare.com/sandbox/guides/outbound-traffic/), [AI Gateway](https://developers.cloudflare.com/ai-gateway/).
+**Other sandbox providers may not have this protection.** Shiba cannot enforce the list on `docker-local`, and it is not verified for ComputeSDK. Do not run untrusted code there. See [Sandbox providers](/docs/sandbox-providers/).
 
-Local implementation: `apps/backend/src/index.ts`, `apps/backend/src/request-auth.ts`, `apps/backend/src/team-member-auth.ts`, `apps/backend/src/employee-tool-policy.ts`, `apps/backend/src/egress.ts`, `apps/backend/src/sandbox.ts`, `apps/backend/src/security.ts`, `apps/backend/src/automations.ts`, and `apps/backend/src/agents/orchestrator.ts`. See [Readiness](/docs/readiness/).
+### One repository for each run
+
+A run starts with no access to GitHub. Before the clone, Shiba opens one path: the approved repository. Requests to any other repository get a `403` and no token. This includes names that start the same way, such as `/owner/repo-evil`.
+
+From inside the container, access to that repository is read-only. Shiba pushes changes from the Worker, after a person approves the publication.
+
+## Automations cannot approve work
+
+An automation only asks for work. These limits apply:
+
+1. **Every allowed workspace run requires human approval.** The old `unattended` fields do not skip this.
+2. **Targets are limited.** An automation for an artifact workspace runs on a schedule only. It cannot open a pull request or change data in a connected app.
+3. **Each automation has a daily limit.** The default is 20 requests in a UTC day.
+4. **You can turn them off.** Choose **Disable** next to one automation, or set `AUTOMATIONS_ENABLED=false` for all of them.
+
+**Disable** stops new requests only. Reject the requests that already wait, and cancel the tasks that run.
+
+A trigger can have a `runWhen` condition. Shiba sends the condition and event details to an AI service before anyone approves. It uses TypeSafe if `TYPESAFE_API_KEY` is set, and Workers AI if not. This check can cost money even when no run starts. An error or an unclear answer means no run. See the [automation reference](/docs/automation-reference/).
+
+## Other protections
+
+- Shiba accepts only `https` GitHub addresses with no credentials in them.
+- Shell arguments are quoted before they run.
+- An approval shows the exact input that will run, not a summary.
+- A failed run cannot show as a successful one.
+- Shiba limits output and hides known secret patterns. It cannot find every secret. Never put secrets in tasks or repositories.
+- A cancelled run stays cancelled, even if a late result arrives. Container cleanup can fail, so check the status.
+
+## Data that stays
+
+- **Run history.** When you clear it, Shiba cancels active runs and removes the run list. Other stored data can remain.
+- **Conversations.** When you clear a conversation, its work does not stop. Cancel the work first.
+- **Memory.** Employees stop using a source after it expires. The uploaded file and approved copies remain.
+- **ZIP links.** A link to a ZIP of results works for seven days. Anyone who has the full link can use it.
+
+Decide how long you keep data before you use private repositories. See [Context and memory](/docs/context-and-memory/) and [Files and revisions](/docs/artifacts/).
+
+## Review what comes back
+
+Treat all output as untrusted. Read the changes and run the tests. A publication opens a pull request and never merges it.
+
+Shiba checks the captured files against the approved snapshot. If the capture is not complete, the publication fails. A shortened diff on screen is not the full change, so review the full diff.
+
+## Source
+
+- Sign-in: `apps/backend/src/request-auth.ts`, `apps/backend/src/access-jwt.ts`, `apps/backend/src/team-member-auth.ts`
+- Approvers: `apps/backend/src/approval-resolve-auth.ts`
+- Outbound traffic: `apps/backend/src/egress.ts`, `apps/backend/src/sandbox/outbound-config.ts`
+- Tool policy: `apps/backend/src/employee-tool-policy.ts`
+- Automations: `apps/backend/src/automations.ts`
+
+Cloudflare guides: [Access](https://developers.cloudflare.com/cloudflare-one/access-controls/), [service tokens](https://developers.cloudflare.com/cloudflare-one/identity/service-tokens/), [sandbox outbound traffic](https://developers.cloudflare.com/sandbox/guides/outbound-traffic/) and [AI Gateway](https://developers.cloudflare.com/ai-gateway/).
+
+## Related
+
+- [Readiness checklist](/docs/readiness/): what is verified, and what you must test.
+- [Permissions and roles](/docs/permissions/): what each role can do.
+- [Configuration](/docs/configuration/): all settings and secrets.

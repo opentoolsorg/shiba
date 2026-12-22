@@ -10,11 +10,11 @@ const { class: className, ...attrs } = Astro.props;
 const url = capabilities.mcpUrl;
 
 const actionBtn =
-  "inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-transparent px-2 py-1 text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2";
+  "inline-flex cursor-pointer items-center min-h-11 gap-2 rounded-full border border-border-strong bg-card px-4 text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2";
 ---
 
 {url && (
-  <div data-nb-connect-mcp data-pagefind-ignore class={cn("not-prose inline-flex text-[0.8125rem]", className)} {...attrs}>
+  <div data-nb-connect-mcp data-pagefind-ignore class={cn("not-prose inline-flex text-[0.9rem]", className)} {...attrs}>
     <button type="button" data-nb-connect-mcp-copy data-copy={url} title="Copy MCP server URL" class={actionBtn}>
       <Icon name="ph:plugs-connected" class="w-3.5 h-3.5" />
       <span data-nb-connect-mcp-label>Copy MCP URL</span>

@@ -16,14 +16,9 @@ async function verifyPages(dir: any) {
   }
 }
 await verifyPages(content);
-for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/get/threads/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
+for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/approvals/listApprovals/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
-if (!landing.includes('Hire AI')) throw new Error('Landing page is missing its title');
-if (landing.includes('Illustrative workflow · approval stays in Shiba')) throw new Error('Landing page still embeds lazy chat surfaces');
-for (const surface of ['slack', 'discord', 'teams']) {
-  const fragment = await readFile(join(dist, 'preview-surfaces', surface, 'index.html'), 'utf8');
-  if (!fragment.includes(`data-surface-panel="${surface}"`)) throw new Error(`Preview surface fragment is missing ${surface}`);
-}
+if (!landing.includes('Good help that asks first.</h1>')) throw new Error('Landing page is missing its title');
 await access(join(dist, 'employees/index.html'));
 await access(join(dist, 'features/index.html'));
 await access(join(dist, 'features/approval-gates/index.html'));
@@ -44,7 +39,7 @@ if (!blog.includes('<h1>Blog</h1>')) {
 if (!blog.includes('>Blog</a>') || blog.includes('>Journal</a>')) {
   throw new Error('Marketing navigation does not use the Blog label');
 }
-if (!blog.includes('-card.webp 800w')) throw new Error('Blog grid cards are missing generated 800px candidates');
+if (!blog.includes('class="post-art"') || /<img[^>]+\/blog\//.test(blog)) throw new Error('Blog cards do not use the covers drawn in code');
 const categoryLinks = [...blog.matchAll(/href="(\/blog\/category\/[^\"]+\/)"/g)].map((match) => match[1]);
 for (const route of categoryLinks) {
   const category = await readFile(join(dist, route, 'index.html'), 'utf8');

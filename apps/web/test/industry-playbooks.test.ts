@@ -25,13 +25,14 @@ test('every industry detail page has a Rerun-style playbook with real local inte
 
 test('homepage leads with outcomes and gives visitors a path to the sample work', () => {
   const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-  const examples = readFileSync(new URL('../src/components/landing/WorkExamples.astro', import.meta.url), 'utf8');
-  assert.match(page, /href="#work-examples"/);
-  assert.ok(page.indexOf('<WorkExamples />') < page.indexOf('<EmployeeCast />'));
-  assert.ok(page.indexOf('<WorkExamples />') < page.indexOf('<ThemedScreenshot />'));
-  assert.match(examples, /type="radio" name="shiba-home-example"/);
-  assert.match(examples, /No Shopify connection or store changes/);
-  assert.match(examples, /@supports selector\(:has\(\*\)\)/);
+  const jobs = readFileSync(new URL('../src/components/home/HomeJobs.astro', import.meta.url), 'utf8');
+  assert.match(page, /href="#jobs"/);
+  assert.match(page, /<section id="jobs"/);
+  assert.ok(page.indexOf('<HomeBoard />') < page.indexOf('<HomeJobs />'));
+  assert.ok(page.indexOf('<HomeJobs />') < page.indexOf('<HomeControl />'));
+  assert.match(page, /The examples are made up\./);
+  assert.match(jobs, /role="tablist" aria-label="Employees"/);
+  assert.match(jobs, /@media \(scripting: none\)/);
 });
 
 test('playbook integration names and captions remain available to screen readers', () => {

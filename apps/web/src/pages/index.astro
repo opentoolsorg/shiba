@@ -1,77 +1,23 @@
 ---
-import '../styles/landing.css';
-import EmployeeCast from '../components/landing/EmployeeCast.astro';
-import RobotAvatar from '../components/RobotAvatar.astro';
-import WorkExamples from '../components/landing/WorkExamples.astro';
-import ThemedScreenshot from '../components/landing/ThemedScreenshot.astro';
+import '../styles/crew.css';
+import { WORKSPACE_PLANS } from '@shiba/shared';
+import Film from '../components/film/Film.astro';
+import HomeBoard from '../components/home/HomeBoard.astro';
+import HomeControl from '../components/home/HomeControl.astro';
+import HomeJobs from '../components/home/HomeJobs.astro';
+import HomeNight from '../components/home/HomeNight.astro';
+import { CHAT_FILM, JOB_FILMS, ROOM_FILM, WEB_FILM } from '../data/films';
+import { crewName, HOME_FAQ } from '../data/home';
+import { EARLY_ACCESS } from '../data/site-navigation';
 import MarketingPage from '../layouts/MarketingPage.astro';
+import { crew } from '../lib/crew';
 
 const repoUrl = 'https://github.com/opentoolsorg/shiba';
 const title = 'Shiba: AI employees you own and approve | Open source';
 const description =
   'Open-source, self-hosted AI employees for engineering, marketing, research and operations. Approve each plan before it runs, then review the work it returns.';
-
-const steps = [
-  { t: 'Describe the outcome', d: 'Tell an employee what you need and which repository, brief, or reference files it may use.' },
-  { t: 'Approve the plan', d: 'Check the scope and expected output before Shiba starts the workspace run.' },
-  { t: 'Review the handoff', d: 'Inspect the diff and checks, or read the returned files. Sending or publishing is a separate decision.' },
-];
-
-const rows = [
-  { k: 'Start the work', a: 'Piece together the brief and instructions again.', b: 'Give a task to an employee with reusable instructions.' },
-  { k: 'Set the boundary', a: 'Explain which files and actions are in scope.', b: 'Review the proposed scope before the run starts.' },
-  { k: 'Review the result', a: 'Chase drafts and checks in separate places.', b: 'Review returned files or a diff and its checks.' },
-  { k: 'Keep the final say', a: 'Follow up to see whether anything was sent.', b: 'Decide separately what to publish, send, or merge.' },
-];
-
-// Only claims the docs and license support. Credentials and workspace state stay
-// in the installation (see docs/self-hosting and the FAQ below).
-const trust = [
-  { t: 'Self-hosted', d: 'Run Shiba on servers you control. Stored run data and workspace state stay in your installation. Model requests go to the providers you configure.' },
-  { t: 'Source you can audit', d: 'Licensed AGPL-3.0-only. Read the code, run it, or fork it if you need to change it.' },
-  { t: 'Approval before execution', d: 'Shiba drafts the plan and waits. No sandbox or workspace run starts until a person approves the exact input.' },
-];
-
-const faqs: Array<{ q: string; a: string; link?: { href: string; label: string } }> = [
-  {
-    q: 'What is Shiba?',
-    a: 'An open-source workspace for AI employees. You give an employee a task, check its plan, approve it, and review what it returns. It runs in infrastructure you control.',
-    link: { href: '/docs/overview/', label: 'AI employees at a glance' },
-  },
-  {
-    q: 'How is it different from a chat assistant?',
-    a: 'A chat assistant answers in the conversation. A Shiba employee works in a repository or a file workspace and returns a pull request, checks, or files, with a record of what it changed. You see and approve the plan before it starts.',
-  },
-  {
-    q: 'What does it cost?',
-    a: 'The software is free under AGPL-3.0-only. You pay your hosting provider and the model providers you connect, and usage depends on the model and the size of the task. Planning can use a little model time before you approve a run.',
-    link: { href: '/docs/costs/', label: 'See what it costs to run' },
-  },
-  {
-    q: 'Which models can I use?',
-    a: 'Connect OpenAI or Anthropic API keys through AI Gateway. Self-hosted installations can also sign in with a ChatGPT plan.',
-    link: { href: '/docs/model-auth/', label: 'Model authentication modes' },
-  },
-  {
-    q: 'What happens before I approve?',
-    a: 'Shiba drafts the plan and waits. No workspace run starts and nothing is published until you approve. Opening a pull request for merge or sending a message is a separate decision after that.',
-    link: { href: '/docs/approval-gates/', label: 'How approval gates work' },
-  },
-  {
-    q: 'Where does my data live?',
-    a: 'In your installation. Credentials, artifacts and workspace state stay in the deployment you run. Model requests go to the providers you configure.',
-    link: { href: '/security/', label: 'How Shiba handles security' },
-  },
-  {
-    q: 'Do I need GitHub?',
-    a: 'For coding tasks, yes: each coding run works in one GitHub repository. Briefs, drafts and other file work can use a private workspace once artifact storage is configured.',
-  },
-  {
-    q: 'What is not finished yet?',
-    a: 'Engineering, marketing, research and operations are the core employees. Sales, product, design and QA templates exist, but their full journeys are still being verified. Managed hosting prices are not final.',
-    link: { href: '/docs/product-status/', label: 'Current product status' },
-  },
-];
+const heroCrew = ['marketing', 'main', 'operations'] as const;
+const { starter, business, scale } = WORKSPACE_PLANS;
 
 const schema = [
   {
@@ -89,7 +35,7 @@ const schema = [
       'AI employees for engineering, marketing, research and operations work',
       'Approval before every proposed run',
       'A record of what each run changed',
-      'Self-hosted on your own servers',
+      'Self-hosted in your own Cloudflare account',
       'Repository tasks and configured private file workspaces',
       'Open source under AGPL-3.0-only',
     ],
@@ -98,7 +44,7 @@ const schema = [
   {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    mainEntity: faqs.map((f) => ({
+    mainEntity: HOME_FAQ.map((f) => ({
       '@type': 'Question',
       name: f.q,
       acceptedAnswer: { '@type': 'Answer', text: f.a },
@@ -106,474 +52,119 @@ const schema = [
   },
 ];
 ---
-<MarketingPage title={title} description={description} path="/" schema={schema}>
-  <div class="landing">
-    <section class="hero" aria-labelledby="home-title">
-      <div class="lp-shell hero-inner">
-        <div class="hero-copy">
-          <p class="lp-eyebrow hero-eyebrow">Open-source AI employee workspace</p>
-          <h1 id="home-title" class="hero-title">
-            <span class="hero-title-line">Hire AI employees you own.</span>
-            <span class="hero-title-line hero-accent">Approve every move.</span>
-          </h1>
-          <p class="hero-lead">
-            Give Shiba’s AI employees a bug to fix, a launch to draft, or a store catalog to review. Approve the scope first, then get checks or files you can inspect.
-          </p>
-          <div class="hero-actions">
-            <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open app</a>
-            <a class="lp-btn lp-btn-secondary" href="#work-examples">Explore example tasks <span aria-hidden="true">↓</span></a>
-          </div>
-          <p class="hero-note"><a href="/docs/self-hosting/">Self-host Shiba</a> · AGPL-3.0 · <a href={repoUrl} target="_blank" rel="noopener noreferrer">Source on GitHub<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in a new tab)</span></a></p>
+<MarketingPage title={title} description={description} path="/" schema={schema} fresh>
+  <section class="hero" aria-labelledby="home-title">
+    <div class="wrap">
+      <div class="hello">
+        <div class="copy">
+          <h1 id="home-title">Good help that asks first.</h1>
+          <p class="lead">Shiba gives your small team AI employees. Each one plans the job, waits for your yes, then returns work you can check.</p>
+          <div class="row"><a class="btn" href={EARLY_ACCESS}>Get early access</a><a class="btn quiet" href="#jobs">See what they do</a></div>
         </div>
-        <aside class="hero-example lp-surface" aria-label="Example task, awaiting approval">
-          <div class="hero-example-top">
-            <span class="hero-example-icon" aria-hidden="true"><RobotAvatar character="marketing" size="mark" /></span>
-            <div>
-              <p class="hero-example-name">Marketing employee</p>
-              <p class="hero-example-label">Sample task · no work is running</p>
-            </div>
-          </div>
-          <blockquote>“Turn our launch brief into a landing-page draft and two social posts.”</blockquote>
-          <dl class="hero-example-meta">
-            <div><dt>Materials</dt><dd>Launch brief · Brand notes</dd></div>
-            <div><dt>Handoff</dt><dd>Three drafts to review</dd></div>
-          </dl>
-          <div class="hero-example-footer"><span>Waiting for approval</span><span>Nothing will be published</span></div>
-        </aside>
-      </div>
-    </section>
-
-    <WorkExamples />
-
-    <EmployeeCast />
-
-    <section id="approve" class="lp-section lp-band" aria-labelledby="approve-title">
-      <div class="lp-shell">
-        <h2 id="approve-title" class="lp-h2 section-title">From a brief to work you can review.</h2>
-        <ol class="steps">
-          {steps.map((s, i) => (
-            <li class="step" data-motion="reveal" style={`--lp-i:${i}`}>
-              <span class="step-num" aria-hidden="true">{i + 1}</span>
-              <h3>{s.t}</h3>
-              <p>{s.d}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-
-    <section id="dashboard" class="dashboard" aria-label="Example Shiba workspace preview">
-      <div class="lp-shell dashboard-inner" data-motion="reveal">
-        <ThemedScreenshot />
-      </div>
-    </section>
-
-    <section id="compare" class="lp-section" aria-labelledby="compare-title">
-      <div class="lp-shell">
-        <h2 id="compare-title" class="lp-h2 section-title compare-title">Less chasing. A clearer handoff.</h2>
-        <p class="section-lead">Make the brief, scope and result visible in one place instead of reconstructing the work after it runs.</p>
-        <div class="cmp" data-motion="reveal" role="table" aria-label="Manual handoffs compared with Shiba">
-          <div class="cmp-row cmp-head" role="row">
-            <span class="cmp-cell" role="columnheader"><span class="visually-hidden">Aspect</span></span>
-            <span class="cmp-cell cmp-them" role="columnheader">Manual handoff</span>
-            <span class="cmp-cell cmp-us" role="columnheader">Shiba</span>
-          </div>
-          {rows.map((r) => (
-            <div class="cmp-row" role="row">
-              <span class="cmp-cell cmp-key" role="rowheader">{r.k}</span>
-              <span class="cmp-cell cmp-them" role="cell" data-label="Manual handoff">{r.a}</span>
-              <span class="cmp-cell" role="cell" data-label="Shiba">{r.b}</span>
-            </div>
-          ))}
+        <div class="crewline">
+          {heroCrew.map((coat) => <button type="button" class="pet" aria-label={`Pet ${crewName(coat)}`} data-hero-crew={coat} set:html={crew({ coat, state: 'asking' })} />)}
         </div>
       </div>
-    </section>
-
-    <section id="trust" class="lp-section" aria-labelledby="trust-title">
-      <div class="lp-shell">
-        <div class="lp-section-head">
-          <h2 id="trust-title" class="lp-h2">Run Shiba on infrastructure you control.</h2>
-        </div>
-        <ul class="trust-grid" data-motion="reveal">
-          {trust.map((item, i) => (
-            <li class="trust-item lp-surface" style={`--lp-i:${i}`}>
-              <svg class="trust-check" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
-                <circle cx="10" cy="10" r="9.25" fill="none" stroke="currentColor" stroke-opacity=".28" />
-                <path d="M6.2 10.4l2.5 2.4 5.1-5.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <h3>{item.t}</h3>
-              <p>{item.d}</p>
-            </li>
-          ))}
-        </ul>
+      <HomeBoard />
+      <div class="facts">
+        <div><b>Your yes first</b><p>No workspace run starts before you approve its plan.</p></div>
+        <div><b>One team price</b><p>The planned prices are for the company, not for each person.</p></div>
+        <div><b>Open source</b><p>Read the code, or <a href="/docs/self-hosting/">run Shiba in your own Cloudflare account</a>.</p></div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section id="faq" class="lp-section lp-band" aria-labelledby="faq-title">
-      <div class="lp-shell faq">
-        <h2 id="faq-title" class="lp-h2 faq-title">Questions people ask.</h2>
-        <div class="faq-list">
-          {faqs.map((f) => (
-            <details class="faq-item">
-              <summary>{f.q}</summary>
-              <div class="faq-answer">
-                <p>{f.a}</p>
-                {f.link && <a href={f.link.href}>{f.link.label} <span aria-hidden="true">→</span></a>}
-              </div>
-            </details>
-          ))}
-        </div>
-        <p class="faq-more">Still have a question? <a href={`${repoUrl}/issues`} target="_blank" rel="noopener noreferrer">Ask on GitHub<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in a new tab)</span></a></p>
-      </div>
-    </section>
+  <section id="jobs" class="tight" aria-labelledby="jobs-title">
+    <div class="wrap">
+      <div class="top"><h2 id="jobs-title">Pick a job. Meet who does it.</h2><p class="lead">Each one has its own kind of work. The examples are made up. <a href="/employees/">Meet the whole crew</a></p></div>
+      <HomeJobs />
+    </div>
+  </section>
 
-    <section id="cta" class="cta" aria-labelledby="cta-title">
-      <div class="lp-shell cta-inner" data-motion="reveal">
-        <div class="cta-card">
-        <span class="cta-logo" aria-hidden="true"><RobotAvatar character="shiba" size="mark" /></span>
-        <h2 id="cta-title" class="cta-title">Start with one task.</h2>
-        <p class="cta-lead">Start with a draft, a brief, or a small fix. Give it a clear scope and keep the final decision.</p>
-        <div class="cta-actions">
-          <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open app</a>
-          <a class="lp-btn lp-btn-secondary" href="/docs/self-hosting/">Self-host Shiba</a>
-        </div>
-        </div>
+  <section id="team" class="tight" aria-labelledby="team-title">
+    <div class="wrap">
+      <div class="top"><h2 id="team-title">Your whole team, in one room.</h2><p class="lead">Talk with each other. Hand a job to Shiba. Everyone sees the same answer.</p></div>
+      <Film spec={ROOM_FILM} tint="var(--tint-support)" />
+      <div class="cards3 roomfacts">
+        <article><h3>Talk is only talk</h3><p>See who is here and who is typing. A message does not start a job.</p></article>
+        <article><h3>The right person says yes</h3><p>A job that you hand over waits for approval. Only the person who asked can give it.</p></article>
+        <article><h3>Bring in your team chat</h3><p>An admin can link a Slack or Teams channel to a room. Its messages then show there too.</p></article>
       </div>
-    </section>
-  </div>
+      <p class="fine own">Team rooms need a team workspace. Hosted access is early. <a href="/docs/collaboration/">Read how rooms work</a></p>
+    </div>
+  </section>
+
+  <section id="work" class="tight" aria-labelledby="work-title">
+    <div class="wrap">
+      <div class="top"><h2 id="work-title">They work where you can see them.</h2><p class="lead">Ask, watch, step in, or stop. <a href="/how-it-works/">See how it works</a></p></div>
+      <Film spec={JOB_FILMS.consult} tint="var(--tint-research)" class="bigfilm" />
+      <div class="bento">
+        <article class="big"><h3>Ask from your team chat</h3><p>Shiba replies in the same thread. Slack works after a short setup.</p><Film spec={CHAT_FILM} tint="var(--tint-marketing)" /></article>
+        <article class="big"><h3>Watch the browser, or take over</h3><p>Follow every click. Take over to sign in, then hand it back.</p><Film spec={WEB_FILM} tint="var(--tint-engineering)" /></article>
+        <article>
+          <h3>Set a regular day</h3><p>The Monday report is prepared, then waits for your yes.</p>
+          <div class="demo"><div class="week"><span class="now">Mon<b>Ready</b><i></i></span>{['Tue', 'Wed', 'Thu', 'Fri'].map((day) => <span>{day}<i></i></span>)}</div></div>
+        </article>
+        <article>
+          <h3>Read what it did</h3><p>Each run keeps a record of its steps.</p>
+          <div class="demo"><div class="white steps2"><div class="pop1"><time>09:02</time>You approved the plan</div><div class="pop2"><time>09:03</time>Read 2 files</div><div class="pop3"><time>09:07</time>Wrote session-recap.docx</div></div></div>
+        </article>
+        <article>
+          <h3>Teach it once</h3><p>Save good instructions as a skill, and use them again.</p>
+          <div class="demo"><div class="peek"><button type="button" class="pet" aria-label="Pet Support" set:html={crew({ coat: 'support' })} /></div><div class="white"><b class="skill">Our report style</b><p class="fine">One page. Plain words. Mark every number with no source.</p></div></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="control" class="tight" aria-labelledby="control-title">
+    <div class="wrap">
+      <div class="top"><h2 id="control-title">You hold the lead.</h2><p class="lead">Its tail light shows what it is doing. Your settings decide what it does alone.</p></div>
+      <HomeControl />
+    </div>
+  </section>
+
+  <section id="prices" class="tight" aria-labelledby="prices-title">
+    <div class="wrap">
+      <div class="top"><h2 id="prices-title">One price for the whole team.</h2><p class="lead">These are the planned Shiba Cloud prices. They are not on sale yet. <a href="/pricing/">Compare the plans</a></p></div>
+      <div class="prices">
+        {[starter, business, scale].map((plan) => (
+          <article class:list={[plan === business && 'mid']}><h3>{plan.name}</h3><p class="big">$<span data-price>{plan.priceUsd}</span><small> a month</small></p><p>Up to {plan.maxPeople} people</p><p class="fine">Includes ${plan.creditUsd} of run credit each month</p></article>
+        ))}
+      </div>
+      <p class="fine own">Or run Shiba in your own Cloudflare account. The software is free, under AGPL-3.0. <a href="/docs/self-hosting/">Read how</a></p>
+    </div>
+  </section>
+
+  <section id="faq" class="tight" aria-labelledby="faq-title">
+    <div class="wrap faq">
+      <div><h2 id="faq-title">Fair questions</h2><p class="lead">Do you have another one? <a href={`${repoUrl}/issues`}>Ask us on GitHub</a></p></div>
+      <div>
+        {HOME_FAQ.map((f, i) => (
+          <details open={i === 0}><summary>{f.q}</summary><p>{f.a}{f.link && <>{' '}<a href={f.link.href}>{f.link.label}</a></>}</p></details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="close" aria-labelledby="start-title"><div class="wrap"><HomeNight /></div></section>
 </MarketingPage>
 
 <script>
-  import { initLandingMotion } from '../lib/landing-motion';
-  initLandingMotion();
+  import { initHomeBoard } from '../lib/home-board';
+  import { initHomeDemos } from '../lib/home-demos';
+  initHomeBoard();
+  initHomeDemos();
 </script>
 
 <style>
-  section[id] { scroll-margin-top: 96px; }
-
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  /* Homepage hero and its static sample. */
-  .hero { padding: clamp(48px, 7vw, 94px) 0 clamp(16px, 3vw, 34px); }
-  .hero-inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
-    align-items: center;
-    gap: clamp(30px, 6vw, 76px);
-  }
-  .hero-copy { min-width: 0; }
-  .hero-eyebrow { margin-bottom: 16px; }
-  .hero-title {
-    margin: 0 0 18px;
-    color: var(--foreground);
-    font-family: var(--font-sans);
-    font-size: clamp(46px, 5.6vw, 78px);
-    font-weight: 550;
-    line-height: 1.02;
-    letter-spacing: -.055em;
-    text-wrap: balance;
-  }
-  .hero-title-line { display: block; }
-  .hero-accent { color: var(--muted); }
-  .hero-lead { max-width: 36rem; margin: 0 0 20px; color: var(--muted); font-size: clamp(16px, 1.7vw, 19px); }
-  .hero-actions, .cta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .cta-actions { justify-content: center; }
-  .hero-actions .lp-btn { min-height: 48px; }
-  .hero-note { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
-  .hero-example { max-width: 35rem; overflow: hidden; min-width: 0; width: 100%; box-sizing: border-box; }
-  .hero-example-top { display: flex; gap: 12px; align-items: center; padding: 16px clamp(16px, 2.5vw, 24px); border-bottom: 1px solid var(--border); background: var(--surface-muted); }
-  .hero-example-icon { display: grid; place-items: center; inline-size: 38px; block-size: 38px; flex: none; overflow: hidden; border-radius: var(--radius-card); border: 1px solid var(--border); background: var(--surface-elevated); }
-  .hero-example-icon :global(img), .hero-example-icon :global(svg) { inline-size: 30px; block-size: 30px; }
-  .hero-example-name { margin: 0; font-weight: 650; }
-  .hero-example-label { margin: 0; font-size: 12px; color: var(--muted); }
-  .hero-example blockquote { padding: 0; border: 0; margin: 20px clamp(16px, 2.5vw, 24px); font-size: clamp(19px, 2.35vw, 30px); font-weight: 550; line-height: 1.3; letter-spacing: -.025em; }
-  .hero-example-meta { margin: 0 clamp(16px, 2.5vw, 24px) 20px; display: grid; gap: 9px; }
-  .hero-example-meta div { display: grid; grid-template-columns: 5rem 1fr; gap: 6px; font-size: 13px; }
-  .hero-example-meta dt { color: var(--muted); }
-  .hero-example-meta dd { margin: 0; font-weight: 550; }
-  .hero-example-footer { display: flex; flex-wrap: wrap; gap: 5px 16px; justify-content: space-between; align-items: center; padding: 12px clamp(16px, 2.5vw, 24px); border-top: 1px solid var(--border); color: var(--muted); background: var(--surface-muted); font-size: 12px; }
-  .hero-example-footer span:first-child { color: var(--foreground); font-weight: 650; }
-
-  /* Dashboard */
-  .dashboard { padding: 24px 0 84px; }
-  .dashboard-inner {
-    max-width: calc(1180px + 2 * var(--lp-gutter));
-    perspective: 1400px;
-  }
-
-  /* Shared section heading spacing */
-  .section-title { max-width: 720px; margin: 0 0 36px; }
-  .compare-title { max-width: 760px; }
-
-
-  /* Approval gate */
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .steps { gap: 32px; }
-  .step { position: relative; padding: 0 8px 0 0; }
-  .step:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    top: 17px;
-    left: 48px;
-    right: -20px;
-    height: 1px;
-    background: var(--border);
-  }
-  .step-num {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    margin-bottom: 22px;
-    border: 1px solid var(--border);
-    border-radius: 50%;
-    background: var(--surface-elevated);
-    color: var(--muted);
-    font: 600 14px/1 var(--lp-font-sans);
-    font-variant-numeric: tabular-nums;
-  }
-  .step h3 {
-    margin: 0 0 10px;
-    color: var(--lp-ink);
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-  .step p {
-    max-width: 34ch;
-    margin: 0;
-    color: var(--lp-ink2);
-    font-size: 15px;
-    line-height: 1.55;
-    text-wrap: pretty;
-  }
-
-  .section-lead {
-    max-width: 60ch;
-    margin: -16px 0 36px;
-    color: var(--lp-ink2);
-    font-size: 17px;
-    line-height: 1.55;
-    text-wrap: pretty;
-  }
-
-  /* FAQ: native details/summary, keyboard and screen-reader friendly. */
-  .faq {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-    gap: 48px;
-    align-items: start;
-  }
-  .faq-title { margin: 0; }
-  .faq-list { border-top: 1px solid var(--lp-line); }
-  .faq-item { border-bottom: 1px solid var(--lp-line); }
-  .faq-item summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-height: 56px;
-    padding: 14px 0;
-    color: var(--lp-ink);
-    font-size: 17px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    cursor: pointer;
-    list-style: none;
-  }
-  .faq-item summary::-webkit-details-marker { display: none; }
-  .faq-item summary::after {
-    content: '+';
-    /* Empty alt text keeps the marker out of the summary's accessible name. */
-    content: '+' / '';
-    flex: none;
-    color: var(--lp-ink2);
-    font: 400 20px/1 var(--lp-font-mono);
-    transition: rotate 150ms ease-out;
-  }
-  .faq-item[open] summary::after { rotate: 45deg; }
-  .faq-item summary:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; border-radius: 4px; }
-  .faq-answer { padding: 0 0 20px; }
-  .faq-answer p {
-    max-width: 62ch;
-    margin: 0;
-    color: var(--lp-ink2);
-    font-size: 15px;
-    line-height: 1.6;
-    text-wrap: pretty;
-  }
-  .faq-answer a,
-  .faq-more a,
-  .hero-note a { color: var(--lp-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--lp-line2); }
-  .faq-answer a { display: inline-block; margin-top: 10px; font-size: 14px; }
-  .faq-more { grid-column: 2; margin: 0; color: var(--lp-ink2); font-size: 15px; }
-  @media (max-width: 820px) {
-    .faq { grid-template-columns: 1fr; gap: 24px; }
-    .faq-more { grid-column: 1; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .faq-item summary::after { transition: none; }
-  }
-
-  /* Comparison */
-  .cmp {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--lp-radius-outer);
-    background: var(--surface-elevated);
-  }
-  .cmp-row {
-    display: grid;
-    grid-template-columns: 1.1fr 1fr 1fr;
-    font-size: 15px;
-    line-height: 1.5;
-  }
-  .cmp-row + .cmp-row { border-top: 1px solid var(--lp-line); }
-  .cmp-cell { padding: 18px 20px; min-width: 0; }
-  .cmp-head {
-    background: var(--lp-panel);
-    color: var(--lp-ink2);
-    font: 500 13px/1.4 var(--lp-font-sans);
-  }
-  .cmp-head .cmp-cell { padding: 16px 20px; }
-  .cmp-head .cmp-us { color: var(--foreground); font-weight: 600; }
-  .cmp-key { font-weight: 600; color: var(--lp-ink); }
-  .cmp-them { color: var(--lp-ink2); }
-  @media (hover: hover) {
-    .cmp-row:not(.cmp-head):hover { background: var(--lp-panel); }
-  }
-  .cmp-note {
-    margin: 16px 0 0;
-    color: var(--lp-ink2);
-    font-size: 13px;
-  }
-
-  /* Trust: three checklist cards on the shared elevated surface. */
-  .trust-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .trust-item { margin: 0; padding: 28px; color: var(--lp-ink2); }
-  .trust-check { display: block; margin-bottom: 22px; color: var(--muted); }
-  .trust-item h3 { margin: 0 0 10px; color: var(--lp-ink); font-size: 19px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
-  .trust-item p { margin: 0; font-size: 15px; line-height: 1.6; text-wrap: pretty; }
-  @media (max-width: 860px) {
-    .trust-grid { grid-template-columns: 1fr; }
-    .trust-item { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 14px; padding: 22px; }
-    .trust-check { grid-row: span 2; margin: 2px 0 0; }
-  }
-
-  /* Closing CTA */
-  .cta {
-    padding: 24px 0 112px;
-    text-align: center;
-  }
-  .cta-inner {
-    position: relative;
-    max-width: calc(980px + 2 * var(--lp-gutter));
-  }
-  .cta-inner > * { position: relative; }
-  .cta-card {
-    padding: 64px 32px 56px;
-    border: 1px solid var(--border);
-    border-radius: var(--lp-radius-outer);
-    background: var(--surface-elevated);
-  }
-  .cta-logo {
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    margin: 0 auto 20px;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: var(--surface-subtle);
-  }
-  .cta-logo :global(svg),
-  .cta-logo :global(img) { width: 44px; height: 44px; }
-  .cta-title {
-    max-width: 640px;
-    margin: 0 auto 14px;
-    color: var(--lp-ink);
-    font-size: 44px;
-    font-weight: 600;
-    line-height: 1.06;
-    letter-spacing: -0.04em;
-    text-wrap: balance;
-  }
-  .cta-lead {
-    max-width: 480px;
-    margin: 0 auto 28px;
-    color: var(--lp-ink2);
-    font-size: 17px;
-    line-height: 1.55;
-    text-wrap: pretty;
-  }
-  .cta-actions .lp-btn {
-    min-height: 48px;
-    padding-inline: 20px;
-    border-radius: var(--radius-full);
-    font-size: 14px;
-  }
-
-  @media (max-width: 900px) {
-    .hero-inner { grid-template-columns: 1fr; }
-    .hero-title { max-width: 46rem; font-size: clamp(44px, 8vw, 64px); }
-    .dashboard { padding: 20px 0 56px; }
-    .steps { grid-template-columns: 1fr; }
-    .trust-grid { gap: 12px; }
-    .steps { gap: 28px; }
-    .step:not(:last-child)::after { display: none; }
-    .cta { padding: 8px 0 72px; }
-    .cta-card { padding: 48px 22px 40px; }
-    .cta-title { font-size: 34px; }
-
-    .cmp-head {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .cmp-row { grid-template-columns: 1fr; padding: 16px 20px; gap: 8px; }
-    .cmp-row:nth-child(2) { border-top: 0; }
-    .cmp-cell { padding: 0; }
-    .cmp-cell[data-label]::before {
-      content: attr(data-label);
-      display: block;
-      margin-bottom: 2px;
-      color: var(--lp-ink2);
-      font: 500 12px/1.4 var(--lp-font-sans);
-    }
-    .cmp-cell[data-label='Shiba']::before { color: var(--foreground); font-weight: 600; }
-  }
-
-  @media (max-width: 480px) {
-    .hero { padding-top: 44px; }
-    .hero-inner { gap: 22px; }
-    .hero-title { font-size: clamp(40px, 10.4vw, 48px); line-height: 1.03; }
-    .hero-lead { font-size: 16px; }
-    .provider-chip { min-height: 28px; padding-inline: 9px; }
-    .hero-actions { align-self: stretch; }
-    .hero-actions .lp-btn,
-    .cta-actions .lp-btn { width: 100%; }
-  }
+  section[id] { scroll-margin-top: 72px; }
+  .big [data-price] { font-variant-numeric: tabular-nums; }
+  .skill { font-weight: 560; }
+  .own { margin-top: 1.1rem; }
+  .roomfacts { margin-top: clamp(1.6rem, 3vw, 2.6rem); }
+  .roomfacts + .own { margin-top: 1.8rem; }
+  details { border-radius: 0; }
+  /* Loops that start from nothing must show their end when motion is paused. */
+  :global(html.still) :is(.pop1, .pop2, .pop3) { animation: none !important; }
 </style>

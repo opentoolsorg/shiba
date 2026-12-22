@@ -1,36 +1,28 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import MarketingPage from '../../../../layouts/MarketingPage.astro';
+import PageTop from '../../../../components/site/PageTop.astro';
+import PageEnd from '../../../../components/site/PageEnd.astro';
 import PostFilters from '../../../../components/blog/PostFilters.astro';
 import BlogListing from '../../../../components/blog/BlogListing.astro';
-import { pageCount, pageHref } from '../../../../lib/blog-listing';
+import { CATEGORY_COAT, filterCategories, pageCount, pageHref } from '../../../../lib/blog-listing';
 import { getPublishedPosts, type JournalPost } from '../../../../lib/journal';
 
 type Category = JournalPost['data']['category'];
 
 export const getStaticPaths = (async () => {
 	const posts = await getPublishedPosts();
-	// Same filter set as the index: single-post topics are not offered as filters.
-	const filterable = (['guide', 'journal', 'note'] as const).filter(
-		(c) => posts.filter((p) => p.data.category === c).length >= 2,
-	);
 	const categories = [...new Set(posts.map((p) => p.data.category))];
-	return categories.map((category) => ({
-		params: { category },
-		props: {
-			category,
-			filterable,
-		},
-	}));
+	return categories.map((category) => ({ params: { category }, props: { category } }));
 }) satisfies GetStaticPaths;
 
 interface Props {
 	category: Category;
-	filterable: readonly Category[];
 }
 
-const { category, filterable } = Astro.props;
-const posts = (await getPublishedPosts()).filter((p) => p.data.category === category);
+const { category } = Astro.props;
+const all = await getPublishedPosts();
+const posts = all.filter((p) => p.data.category === category);
 const totalPages = pageCount(posts.length);
 const path = '/blog/category/' + category + '/';
 const categoryCopy = {
@@ -54,6 +46,7 @@ const copy = categoryCopy[category];
 ---
 
 <MarketingPage
+	fresh
 	title={copy.title}
 	description={copy.description}
 	path={path}
@@ -65,14 +58,11 @@ const copy = categoryCopy[category];
 		{ name: copy.heading, path },
 	]}
 >
-	<div class="shell blog-page">
-		<header class="blog-intro">
-			<h1>{copy.heading}</h1>
-			<p class="blog-intro-lede">{copy.description}</p>
-		</header>
-
-		<PostFilters categories={filterable} current={category} />
+	<PageTop title={copy.heading} lead={copy.description} coat={CATEGORY_COAT[category]} cta={false} />
+	<section class="tight"><div class="wrap blog-page">
+		<PostFilters categories={filterCategories(all)} current={category} />
 
 		<BlogListing posts={posts} page={1} base={'/blog/category/' + category} totalPages={totalPages} />
-	</div>
+	</div></section>
+	<PageEnd title="Read enough? Try one job." lead="Write it in your own words. Shiba shows you the plan first." />
 </MarketingPage>

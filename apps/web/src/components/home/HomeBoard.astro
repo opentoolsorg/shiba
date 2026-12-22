@@ -1,0 +1,69 @@
+---
+import '../../styles/crew.css';
+import { BOARD_COLUMNS, BOARD_JOBS, crewName } from '../../data/home';
+import { crew } from '../../lib/crew';
+
+/** The task board under the hero. Every state is in the markup, and home-board.ts moves the jobs. */
+const waiting = BOARD_JOBS.filter((job) => job.plan);
+// The colours of the crew's tail light, from crew.css.
+const lamps = ['#ffb224', '#6cbcff', '#35d08f'];
+---
+
+<div class="show" data-home-board>
+	<h2 class="unseen">An example task board</h2>
+	<div class="app">
+		<header><b>Today</b> Example workspace</header>
+		<div class="board">
+			{BOARD_COLUMNS.map((column, i) => {
+				const jobs = BOARD_JOBS.filter((job) => job.at === i);
+				return (
+					<div class="col" data-column data-note={column.note}>
+						<h3><i style={`background:${lamps[i]}`}></i>{column.name}<span data-count>{jobs.length}</span></h3>
+						{jobs.map((job) => {
+							const Card = job.plan ? 'button' : 'div';
+							const first = job === waiting[0];
+							return (
+								<Card class:list={['task', first && 'on']} type={job.plan && 'button'} aria-pressed={job.plan && (first ? 'true' : 'false')} data-task={job.id} data-coat={job.coat}>
+									<span set:html={crew({ coat: job.coat, head: true, state: column.state })} />
+									<span>{job.name}<small data-note-text>{column.note}</small></span>
+								</Card>
+							);
+						})}
+					</div>
+				);
+			})}
+		</div>
+	</div>
+	<div aria-live="polite">
+		{waiting.map((job, i) => (
+			<div class="pop plan" data-plan={job.id} hidden={i > 0}>
+				<header>{crewName(job.coat)} asks</header>
+				<div class="in">
+					<h3 tabindex="-1">{job.name}</h3>
+					<ol>{job.plan?.map((step) => <li>{step}</li>)}</ol>
+					<div class="row" data-needs-script><button type="button" class="btn small" data-yes>Approve</button><button type="button" class="btn small quiet" data-no>Not yet</button></div>
+					<p class="fine held" data-held>Nothing starts before your yes.</p>
+				</div>
+			</div>
+		))}
+		<div class="pop plan" data-plan-clear hidden>
+			<header>All clear</header>
+			<div class="in">
+				<h3 tabindex="-1">Nothing waits for you.</h3>
+				<p class="fine rest" data-clear-text>The last job is in Working.</p>
+				<button type="button" class="btn small" data-reset>Start again</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+	.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	/* A job that left the first column is no longer a choice. */
+	.task:disabled { cursor: default; }
+	.plan h3:focus { outline: none; }
+	.plan h3:focus-visible { outline: 3px solid var(--link); }
+	.held { margin-top: .6rem; }
+	.rest { margin: .4rem 0 .9rem; }
+	@media (scripting: none) { [data-needs-script] { display: none; } }
+</style>

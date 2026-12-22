@@ -1,0 +1,76 @@
+---
+import '../../styles/crew.css';
+import CatalogPage from '../../components/marketing/CatalogPage.astro';
+import UseCard from '../../components/use-cases/UseCard.astro';
+import { BUSINESSES } from '../../data/businesses';
+import { ALL_EARLY, USE_CASES, USE_GROUPS } from '../../data/use-cases';
+import { crew } from '../../lib/crew';
+
+const states = ['idle', 'asking', 'thinking', 'done'] as const;
+const groups = USE_GROUPS.map((group) => ({ ...group, jobs: USE_CASES.filter((entry) => entry.group === group.id) }));
+// The structured list has the same order as the cards.
+const items = groups.flatMap((group) => group.jobs);
+---
+
+<CatalogPage
+	title="AI employee use cases for small teams | Shiba"
+	description="Thirteen jobs for an AI employee, from call follow-up to bills. Each page shows what you give, what you get, what it asks first and what it cannot do yet."
+	path="/use-cases/"
+	headline="Pick a job to hand over."
+	lead="See what you give, what you get back, and where Shiba stops to ask."
+	coat="main"
+	state="asking"
+	more={{ label: 'See how it works', href: '/how-it-works/' }}
+	items={items}
+	guides={[
+		{ href: '/docs/getting-started/', title: 'Your first task', text: 'Start small, and check the result before you rely on it.' },
+		{ href: '/research/ai-employee-briefs/', title: 'Write a clear brief', text: 'Say what you want back, what to use, and where to stop.' },
+		{ href: '/docs/product-status/', title: 'What works today', text: 'What is in Shiba now, and what still needs a test.' },
+	]}
+	end={{ title: 'Not on the list?', lead: 'Write the job in your own words. The crew plans it with you.' }}
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Use cases', path: '/use-cases/' }]}
+>
+	<div class="wrap note"><p><span class="tag">Early access</span> {ALL_EARLY ? 'We are still building these jobs. None is live for customers yet.' : 'A job with no Live mark is still in early access.'}</p></div>
+
+	{groups.map((group) => (
+		<section class="tight" aria-labelledby={`group-${group.id}`}>
+			<div class="wrap">
+				<h2 class="mb" id={`group-${group.id}`}>{group.name}</h2>
+				<ul class="ugrid" data-count={group.jobs.length}>
+					{group.jobs.map((entry) => <UseCard entry={entry} state={states[items.indexOf(entry) % states.length]} />)}
+				</ul>
+			</div>
+		</section>
+	))}
+
+	<section class="tight" aria-labelledby="by-business">
+		<div class="wrap">
+			<div class="top"><h2 id="by-business">By kind of business</h2><p class="lead">Start from the work that you do, and see good first jobs.</p></div>
+			<div class="others bybiz">
+				{BUSINESSES.map((b) => <a href={`/industries/${b.slug}/`}><span set:html={crew({ coat: b.coat, head: true })} /><b>{b.name}</b><small>{b.menu}</small></a>)}
+				<a href="/industries/"><span set:html={crew({ head: true })} /><b>All industries</b><small>From accounting to HR</small></a>
+			</div>
+		</div>
+	</section>
+</CatalogPage>
+
+<style>
+	.note { display: grid; justify-items: center; margin-bottom: clamp(40px, 5vw, 72px); text-align: center; }
+	.note p { max-width: 34rem; color: var(--muted); text-wrap: balance; }
+	.note .tag { margin-right: .4rem; }
+	/* The spans change with the number of cards, so that no row holds one card alone. */
+	.ugrid { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+	@media (min-width: 641px) {
+		.ugrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+		.ugrid > :global(li:last-child:nth-child(odd)) { grid-column: span 2; }
+	}
+	@media (min-width: 981px) {
+		.ugrid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+		.ugrid > :global(li:nth-child(n):nth-child(n)) { grid-column: span 3; }
+		.ugrid[data-count='7'] > :global(li:nth-child(-n + 3)) { grid-column: span 4; }
+		.ugrid[data-count='2'] > :global(li:nth-child(n)) { grid-column: span 6; }
+	}
+	.bybiz a { transition: background .15s ease; }
+	@media (hover: hover) { .bybiz a:hover { background: var(--line); } }
+	@media (min-width: 981px) { .bybiz { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>

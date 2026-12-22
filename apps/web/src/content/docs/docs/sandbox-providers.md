@@ -1,108 +1,122 @@
 ---
 title: Sandbox providers
-description: Choose where shiba runs agent containers — Cloudflare by default, or alternate backends for self-hosting.
+description: See where Shiba runs an approved task, why Cloudflare is the only provider for real work, and how to test another provider on your own machine.
 ---
 
-Shiba isolates each run in a **sandbox** (Linux container or microVM). The Worker talks to sandboxes through [`@shiba/sandbox`](https://github.com/opentoolsorg/shiba/tree/main/packages/sandbox): a small typed interface with pluggable adapters.
+A **sandbox** is the isolated Linux container where Shiba runs an approved task. This page is for people who host Shiba or write a sandbox adapter.
 
-## Default: Cloudflare (`cloudflare`)
+**Use Cloudflare for real tasks.** It is the default, and you do not need to set anything. Shiba refuses coding tasks and file tasks on every other provider.
 
-Production deployments use **Cloudflare Containers** and the [Sandbox SDK 1.0](/docs/sandbox-sdk-1/). Outbound HTTP(S) from the container is intercepted by the Worker (`SandboxOutbound`), so **GitHub tokens and model keys never enter the container**. This is the only provider that satisfies shiba's five security invariants without extra flags.
+## Why only Cloudflare runs tasks
 
-No configuration is required when `SHIBA_SANDBOX_PROVIDER` is unset or `cloudflare`.
+Shiba keeps GitHub tokens and model keys out of the sandbox. To do that, the Worker must check each request that leaves the sandbox and add the real key. Only the Cloudflare adapter can do this.
 
-## Self-host on one machine (`docker-local`)
+Before a task starts, Shiba checks that the provider can control outgoing traffic. A provider that cannot do it gets this error:
 
-For local development without Cloudflare Containers, set:
-
-```bash
-SHIBA_SANDBOX_PROVIDER=docker-local
-SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1
-SHIBA_DOCKER_SANDBOX_IMAGE=shiba-sandbox:local   # docker build -f apps/backend/Dockerfile .
+```text
+Sandbox provider "docker-local" is missing required capabilities: edgeEgress.
 ```
 
-**Honest limitations:**
+`SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1` does not change this. It only lets Shiba load the provider, so that you can develop and test an adapter.
 
-| Capability | Cloudflare | docker-local |
+**To run tasks without Cloudflare Containers**, pair [your own computer](/docs/remote-access/). That path is separate from sandbox providers.
+
+## Compare the providers
+
+| | `cloudflare` | `docker-local` | `computesdk` | `e2b` |
+| --- | --- | --- | --- | --- |
+| **Runs approved tasks** | Yes | No | No | No |
+| **Controls outgoing traffic** | Yes | No | No | No |
+| **Preview links** | Yes, with a token | No | Depends on the vendor | Not live |
+| **Snapshots** | Yes | No | Depends on the vendor | No |
+| **Where it runs** | Your Cloudflare account | Docker on your machine | A hosted vendor | A stub for tests |
+
+Hosted vendors have their own network rules. Shiba has not checked them against its security limits.
+
+## Cloudflare (`cloudflare`)
+
+Shiba uses Cloudflare Containers through the [Sandbox SDK 1.0](/docs/sandbox-sdk-1/). It uses this provider if `SHIBA_SANDBOX_PROVIDER` is unset or `cloudflare`. Set the container size with `INSTANCE_TYPE`: `lite`, `basic`, `standard-1`, `standard-2`, `standard-3` or `standard-4`. The default is `standard-3`. The current image needs `standard-2` or larger.
+
+## Docker on your machine (`docker-local`)
+
+Use this to test an adapter on a machine that you trust. The container shares your machine's network, and nothing limits what it can reach.
+
+1. Build the image from the repository root:
+
+   ```bash
+   docker build -t shiba-sandbox:local apps/backend
+   ```
+
+2. Set these values:
+
+   ```bash
+   SHIBA_SANDBOX_PROVIDER=docker-local
+   SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1
+   SHIBA_DOCKER_SANDBOX_IMAGE=shiba-sandbox:local
+   ```
+
+Without the second value, Shiba refuses to load this provider. This stops you from turning off traffic control by accident.
+
+## Hosted vendors (`computesdk`)
+
+[ComputeSDK](https://github.com/computesdk/computesdk) gives one API for many sandbox vendors. Shiba has settings for `e2b`, `modal`, `daytona`, `vercel` and `cloudflare` (ComputeSDK's own remote version).
+
+ComputeSDK cannot run inside a Worker. Start the runner on a Node host, then point the Worker at it:
+
+1. On the host, install `computesdk` and the vendor's package, such as `@computesdk/e2b`. The repository uses `computesdk` 4.1.32.
+2. Set a long random token and start the runner. It listens on port 8789.
+
+   ```bash
+   SHIBA_COMPUTESDK_PROVIDER=e2b E2B_API_KEY=... SHIBA_COMPUTESDK_RUNNER_TOKEN=... \
+     node scripts/computesdk-runner.ts
+   ```
+
+3. On the Worker, set:
+
+   ```bash
+   SHIBA_SANDBOX_PROVIDER=computesdk
+   SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1
+   SHIBA_COMPUTESDK_PROVIDER=e2b
+   SHIBA_COMPUTESDK_RUNNER_URL=https://<runner-host>
+   SHIBA_COMPUTESDK_RUNNER_TOKEN=...   # the same token, as a secret
+   ```
+
+The [vendor table](https://github.com/opentoolsorg/shiba/blob/main/packages/sandbox/adapters/COMPUTESDK-MATRIX.md) in the repository shows what each vendor supports, and what nobody has tested. For prices, see [Sandbox costs](/docs/sandbox-cheapest-provider/).
+
+## Choose the provider
+
+Shiba uses the first of these that has a value:
+
+1. The task.
+2. The employee.
+3. The workspace, in **Settings → Sandbox**.
+4. The deployment, in `SHIBA_SANDBOX_PROVIDER`.
+
+**Settings → Sandbox** also shows what each provider can do.
+
+## Settings
+
+With Alchemy, a value in `.env` has no effect for these names. Add the name in `alchemy.run.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
+
+| Setting | Default | What it does |
 | --- | --- | --- |
-| Edge egress enforcement | Yes | **No** — container has normal Docker networking |
-| Token-gated preview URLs | Yes | Best-effort via host networking |
-| Container snapshots | Beta (SDK) | No |
-| Managed by | Worker + Sandbox DO | Local Docker Engine |
-
-The backend **refuses** `docker-local` unless `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1`, so you cannot accidentally disable egress enforcement in production.
-
-## Docker "runner node" evaluation
-
-A separate OpenBot-style Docker runner service is not a Cloudflare Containers
-replacement. Shiba already has two narrower lanes that cover coherent use cases:
-
-- the paired **Local Machine Host** (`scripts/shiba-local-daemon.ts` plus
-  `LocalDispatch`) is an outbound-only, device-authenticated execution lane for
-  operator-approved machines; and
-- `docker-local` is a trusted single-box development adapter with the explicit
-  unenforced-egress opt-in described above.
-
-A production runner node needs the same approval lineage, device identity,
-claim/settlement, cancellation, evidence, egress, preview, reaping, and
-publication boundaries as the existing lanes. Implementing it as a parallel
-Docker control plane duplicates that authority model and, on ordinary Docker
-networking, still cannot enforce Worker-side egress. Treat any such runner as a
-bounded execution lane with those controls, not as a drop-in way to bypass
-Cloudflare Containers or the approval boundary.
-
-## Multi-provider via ComputeSDK (`computesdk`)
-
-[ComputeSDK](https://github.com/computesdk/computesdk) (MIT, core **4.1.12**) unifies ~25 sandbox vendors behind one TypeScript API (`compute.instances.create`, `runCommand`, `filesystem`, `getUrl`, `destroy`).
-
-```bash
-SHIBA_SANDBOX_PROVIDER=computesdk
-SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1
-SHIBA_COMPUTESDK_PROVIDER=e2b
-# plus provider credentials (E2B_API_KEY, MODAL_TOKEN_*, …) — never logged
-```
-
-| Topic | Detail |
-| --- | --- |
-| **Worker edge** | **Not supported** — `computesdk` loads only on Node/Bun (host agent / control plane). Production Workers should use `cloudflare`. |
-| **Egress** | Not shiba Worker egress. Optional ComputeSDK instance egress router is documented upstream; treat as **NOT VERIFIED** for shiba invariants. |
-| **`raw()`** | Exposes the native ComputeSDK `Instance` when `rawProviderHandle` is true. |
-| **Matrix** | `packages/sandbox/adapters/COMPUTESDK-MATRIX.md` |
-
-Cost-oriented picking guide: [Sandbox cost guide](/docs/sandbox-cheapest-provider/).
-
-## Other providers (research)
-
-Neutral comparison and official doc links (pricing checked **2026-10-19**) live in the repo at `packages/sandbox/adapters/RESEARCH.md`:
-
-- [E2B](https://e2b.dev/docs) — hosted sandboxes with API keys on the control plane
-- [Daytona](https://www.daytona.io/docs/) — workspace-oriented dev environments
-- [Modal](https://modal.com/docs/guide/sandbox) — Python-centric sandboxes
-- [Fly Machines](https://fly.io/docs/machines/) — Firecracker VMs you operate
-
-An E2B adapter stub exists for contract tests; live wiring is not enabled in this release.
-
-## Extending: registry API
-
-```typescript
-import { registerSandboxProvider } from "@shiba/sandbox";
-registerSandboxProvider("my-co", (ctx) => /* SandboxProvider */);
-```
-
-Built-ins register on package import. Full guide: [Custom sandbox provider](/docs/sandbox-custom-provider/).
-
-## Configuration reference
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `SHIBA_SANDBOX_PROVIDER` | `cloudflare` | Registered provider id |
-| `SHIBA_SANDBOX_TIMEOUT_MS` | `900000` | Default exec timeout (ms) |
-| `SHIBA_SANDBOX_REGION` | unset | Region hint (provider-specific) |
-| `SHIBA_SANDBOX_EGRESS_ALLOWLIST` | unset | Extra egress hosts (cloudflare pin) |
-| `SHIBA_SANDBOX_ENV_PASSTHROUGH` | unset | Non-secret `KEY=value` exec env |
-| `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS` | off | Opt-in when edge egress is not enforced |
+| `SHIBA_SANDBOX_PROVIDER` | `cloudflare` | The provider to use |
+| `INSTANCE_TYPE` | `standard-3` | Size of the Cloudflare container |
+| `SHIBA_SANDBOX_TIMEOUT_MS` | `900000` (15 minutes) | Default time limit for one command |
+| `SHIBA_SANDBOX_EGRESS_ALLOWLIST` | Unset | More host names that a Cloudflare run can reach, separated by commas |
+| `SHIBA_SANDBOX_ENV_PASSTHROUGH` | Unset | `KEY=value` pairs for commands, separated by commas. Never put a secret here |
+| `SHIBA_SANDBOX_REGION` | Unset | A region hint. No built-in provider uses it yet |
+| `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS` | Off | Lets Shiba load a provider with no traffic control |
+| `SHIBA_SANDBOX_PLUGIN` | Unset | A module that adds [your own provider](/docs/sandbox-custom-provider/) |
 | `SHIBA_DOCKER_SANDBOX_IMAGE` | `shiba-sandbox:local` | Image for `docker-local` |
-| `SHIBA_DOCKER_PREVIEW_HOST` | `127.0.0.1` | Preview URL host for `docker-local` |
-| `SHIBA_COMPUTESDK_PROVIDER` | — | Backend id when `computesdk` |
+| `SHIBA_DOCKER_PREVIEW_HOST` | `127.0.0.1` | Reserved. `docker-local` has no preview links |
+| `SHIBA_COMPUTESDK_PROVIDER` | `e2b` | The ComputeSDK vendor |
+| `SHIBA_COMPUTESDK_RUNNER_URL`, `SHIBA_COMPUTESDK_RUNNER_TOKEN` | Unset | Address and secret of the ComputeSDK runner |
 
-See also [Configuration & Secrets](/docs/configuration/) and [Security](/docs/security/).
+> **Warning.** Each host that you add to `SHIBA_SANDBOX_EGRESS_ALLOWLIST` is a place where a run can send data. Add only hosts that you trust.
+
+## Related
+
+- [Write your own provider](/docs/sandbox-custom-provider/): add an adapter.
+- [Security](/docs/security/): what a run can reach.
+- [Your computers](/docs/remote-access/): run tasks on a machine that you own.

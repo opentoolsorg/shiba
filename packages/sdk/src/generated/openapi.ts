@@ -11,63 +11,17 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List threads */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Thread list with requested-output metadata */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            threads?: components["schemas"]["Thread"][];
-                        };
-                    };
-                };
-            };
-        };
+        /**
+         * List threads
+         * @description Returns every thread in your own run store, oldest first. Use it to show a list or to find a thread id. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
+        get: operations["threads.list"];
         put?: never;
         /**
-         * Create thread (idempotent requestId)
-         * @description Creates an approval pointer; execution still requires human approval. Org API-key runtime calls return 501 until tenant runtime routing is configured.
+         * Create a thread
+         * @description Asks for a new coding task on a GitHub repository. No work starts until a person approves it. A dashboard session or a paired device can call it. Org API keys get 501.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["CreateThreadRequest"];
-                };
-            };
-            responses: {
-                /** @description Thread or approval receipt */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Tenant runtime unavailable for org API keys */
-                501: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        post: operations["threads.create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -83,29 +37,11 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Send message */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["SendMessageRequest"];
-                };
-            };
-            responses: {
-                /** @description AdmitReceipt */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /**
+         * Send a message
+         * @description Sends a follow-up that waits for approval by a person. By default it cancels an active run first. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
+        post: operations["threads.sendMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -121,25 +57,11 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Interrupt active run (legacy alias) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Cancelled thread */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /**
+         * Interrupt a thread
+         * @description Cancels the active run of a thread and every run that depends on it. New code can use `/threads/{threadId}/stop` instead. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
+        post: operations["threads.interrupt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -154,27 +76,10 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * SSE stream for thread events
-         * @description Authenticate with an operation-eligible bearer credential/dashboard cookie or the exact-thread short-lived ticket query capability.
+         * Stream thread events
+         * @description Opens a server-sent events stream with the run and approval events of one thread. Use it to follow progress without polling. A dashboard session, a paired device or a stream ticket can open it. Org API keys get 501.
          */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description text/event-stream */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        get: operations["threads.stream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -190,25 +95,11 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Org event stream (SSE) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description text/event-stream */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /**
+         * Stream all events
+         * @description Opens a server-sent event stream of run and approval events that the caller can see. Use it to follow many threads at once. Use a dashboard session or paired device; API keys get 501. The stream can close at any time, so reconnect with the `Last-Event-ID` header.
+         */
+        get: operations["events.stream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -224,25 +115,11 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** This document */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OpenAPI JSON */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /**
+         * Get the API description file
+         * @description Returns the OpenAPI 3.1 file for this API as JSON. Use it to generate a client or to load the API in a tool. It is public, so no sign-in is needed. The answer is never cached.
+         */
+        get: operations["system.getOpenApi"];
         put?: never;
         post?: never;
         delete?: never;
@@ -258,36 +135,20 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Read thread and captured deliverable metadata */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    threadId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Thread detail */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            thread?: components["schemas"]["Thread"];
-                        };
-                    };
-                };
-            };
-        };
+        /**
+         * Get a thread
+         * @description Returns the current state of one thread, with its result and file details. Use it to check if the work is done. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
+        get: operations["threads.get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Archive a thread
+         * @description Archives a thread. No other change works today, and archiving does not stop an active run. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
         patch: operations["threads.update"];
         trace?: never;
     };
@@ -298,68 +159,17 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List org-scoped bot profiles */
-        get: {
-            parameters: {
-                query?: {
-                    archived?: "true" | "false";
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Bot profiles */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            ok?: boolean;
-                            agents?: components["schemas"]["CustomAgent"][];
-                        };
-                    };
-                };
-            };
-        };
+        /**
+         * List organization agents
+         * @description Returns the AI employees of your organization, most recently updated first. Use an API key, a paired device or a dashboard session with read access. In a team workspace you see only the agents you may view. The list has no pages, and archived agents are left out by default.
+         */
+        get: operations["orgAgents.list"];
         put?: never;
-        /** Create an org-scoped bot profile */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateCustomAgentRequest"];
-                };
-            };
-            responses: {
-                /** @description Versioned bot profile */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            ok?: boolean;
-                            agent?: components["schemas"]["CustomAgent"];
-                        };
-                    };
-                };
-                /** @description Invalid configuration or unsupported tool scopes */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /**
+         * Create an organization agent
+         * @description Creates an AI employee from code, with a slug and a configuration. It needs write access. In a team workspace, a dashboard user must be owner or admin. A second call with the same slug gives 400.
+         */
+        post: operations["orgAgents.create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -373,88 +183,21 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Read a bot profile, including archived history */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    agentId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Versioned bot profile */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            ok?: boolean;
-                            agent?: components["schemas"]["CustomAgent"];
-                        };
-                    };
-                };
-                /** @description Bot not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /**
+         * Get an organization agent
+         * @description Returns one AI employee with its full configuration and version. Read it before an update, because an update replaces the whole configuration. You need read access, and view access to the agent in a team workspace. Archived agents are returned too, with an `archivedAt` time.
+         */
+        get: operations["orgAgents.get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Update a bot profile configuration and version */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    agentId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UpdateCustomAgentRequest"];
-                };
-            };
-            responses: {
-                /** @description Versioned bot profile */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            ok?: boolean;
-                            agent?: components["schemas"]["CustomAgent"];
-                        };
-                    };
-                };
-                /** @description Invalid configuration or unsupported tool scopes */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Version conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /**
+         * Update an organization agent
+         * @description Replaces the whole configuration of an active agent and adds one to its version. Fields you leave out are removed, so send the full configuration. You need write access, and manage access to the agent in a team workspace. Every successful call makes a new version, even when nothing changed.
+         */
+        patch: operations["orgAgents.update"];
         trace?: never;
     };
     "/approvals": {
@@ -464,7 +207,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List pending and decided approvals */
+        /**
+         * List approvals
+         * @description Returns the actions that wait for a human, and the recent decisions. Use it to build an inbox before you call the decision operation. It needs a dashboard session or a paired device, because API keys get 501. An approval that nobody decides within 24 hours leaves the list.
+         */
         get: operations["listApprovals"];
         put?: never;
         post?: never;
@@ -483,7 +229,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Approve or reject an approval */
+        /**
+         * Approve or reject an action
+         * @description Records your decision on one waiting approval. Approving starts the real action, such as a coding run, an email or a merge. You can decide your own approvals, but shared ones need the dashboard approver list. A repeated call returns the first decision and starts nothing new.
+         */
         post: operations["decideApproval"];
         delete?: never;
         options?: never;
@@ -498,7 +247,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List employee definitions visible to the caller */
+        /**
+         * List employees
+         * @description Returns the AI employees you may see, most recently updated first. It gives the same data as the organization agents list. Use an API key, a paired device or a dashboard session with read access. The list has no pages, and archived employees are left out.
+         */
         get: operations["listEmployees"];
         put?: never;
         post?: never;
@@ -515,7 +267,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List collaboration rooms */
+        /**
+         * List rooms
+         * @description Returns the rooms where you are an active member, newest first. Use it to find a `roomId` or to show a room list. It needs a dashboard session or a paired device, because API keys get 501. The answer holds at most 100 rooms and has no next page.
+         */
         get: operations["listRooms"];
         put?: never;
         post?: never;
@@ -532,7 +287,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List workspace integration connections */
+        /**
+         * List workspace connections
+         * @description Returns the app accounts that a team workspace shares, newest first. Use it to check which apps are connected and healthy. It needs a dashboard session with a verified native account in that workspace. Owners and admins see all, and members see only accounts granted to them.
+         */
         get: operations["listConnections"];
         put?: never;
         post?: never;
@@ -549,7 +307,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List the paired local execution machine fleet for the caller workspace */
+        /**
+         * List paired computers
+         * @description Returns the computers paired with this deployment, most recent signal first. Use it to see which machines can run work now. It needs a dashboard session of a deployment operator. It also shows approved agent hosts that you own, but not personal computers.
+         */
         get: operations["listComputers"];
         put?: never;
         post?: never;
@@ -568,7 +329,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Revoke a paired local execution machine */
+        /**
+         * Revoke a paired computer
+         * @description Removes a computer from the deployment and ends its access. Use it when a machine is lost, sold or no longer trusted. It needs a dashboard session of a deployment operator, and no request body. The computer must be paired again before it can return.
+         */
         post: operations["revokeComputer"];
         delete?: never;
         options?: never;
@@ -583,7 +347,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List artifact metadata for a thread run */
+        /**
+         * List thread artifacts
+         * @description Returns the details of the files that a thread produced, at most 8. Use an `index` from this list to download a file. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
         get: operations["listThreadArtifacts"];
         put?: never;
         post?: never;
@@ -600,7 +367,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Download a verified artifact */
+        /**
+         * Download an artifact
+         * @description Downloads one file of a completed thread. The server checks the size and the SHA-256 hash before it sends the file. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
         get: operations["getThreadArtifactContent"];
         put?: never;
         post?: never;
@@ -617,7 +387,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List employees as OpenAI-compatible model IDs */
+        /**
+         * List employees as models
+         * @description Returns your active AI employees in the OpenAI model list format. Use it when an OpenAI client needs a value for `model`. Use an API key, a paired device or a dashboard session with read access. Each id is an employee, and you may see one that you cannot chat with.
+         */
         get: operations["listOpenAiModels"];
         put?: never;
         post?: never;
@@ -637,8 +410,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Run inference-only employee chat through an OpenAI-compatible shape
-         * @description With `stream: true`, the successful response is `text/event-stream` containing OpenAI chat completion chunks followed by `[DONE]`; without streaming it is the JSON chat completion schema below.
+         * Chat with an employee
+         * @description Sends messages to an AI employee and returns its answer in the OpenAI chat format. The employee only writes text here, and it cannot use tools or repositories. It needs write access, and it does not work in team workspaces, which get 403. With `stream: true` the answer arrives as events and ends with `[DONE]`.
          */
         post: operations["createOpenAiChatCompletion"];
         delete?: never;
@@ -656,7 +429,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Create a short-lived single-use device pairing code and QR payload */
+        /**
+         * Create a device pairing code
+         * @description Creates a one-time code that connects a phone or another device to your account. Only a signed-in dashboard session may call it. The code works once and ends after 10 minutes. Each call makes a new code, and older unused codes stay valid until they end.
+         */
         post: operations["createDevicePairingCode"];
         delete?: never;
         options?: never;
@@ -673,7 +449,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Redeem a single-use pairing code for device credentials */
+        /**
+         * Pair a device
+         * @description Swaps a pairing code for the device's own access token and refresh token. The code is the only sign-in this call needs. It works once, so a second call with the same code gets 401. Keep both tokens in secure storage on the device.
+         */
         post: operations["redeemDevicePairingCode"];
         delete?: never;
         options?: never;
@@ -690,7 +469,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Rotate a device refresh token and mint a short-lived access JWT */
+        /**
+         * Refresh device tokens
+         * @description Swaps a refresh token for a new access token and a new refresh token. Each refresh token works once, so save the new one. If you send a used token again, Shiba revokes the device.
+         */
         post: operations["refreshDeviceCredentials"];
         delete?: never;
         options?: never;
@@ -705,7 +487,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List the caller's paired devices */
+        /**
+         * List paired devices
+         * @description Lists every device paired with your account, newest first. Revoked devices stay in the list with a `revokedAt` time. A dashboard session or a paired device may call it. An org API key gets 501.
+         */
         get: operations["listDevices"];
         put?: never;
         post?: never;
@@ -724,7 +509,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Revoke a paired device and all refresh tokens */
+        /**
+         * Revoke a paired device
+         * @description Signs a device out at once and ends all its refresh tokens. A dashboard session or any of your paired devices may call it. A paired device can also revoke itself or your other devices. This cannot be undone, but you can pair the device again.
+         */
         post: operations["revokeDevice"];
         delete?: never;
         options?: never;
@@ -741,7 +529,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Mint a short-lived single-thread stream URL capability */
+        /**
+         * Create a stream ticket
+         * @description Creates a ticket that opens the event stream of one thread without other credentials. It works for 60 seconds, so treat its URL as a secret. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
         post: operations["createThreadStreamTicket"];
         delete?: never;
         options?: never;
@@ -756,10 +547,16 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** List redacted notification delivery endpoints */
+        /**
+         * List notification endpoints
+         * @description Lists the places where Shiba sends your notifications, newest first. Each address is cut to its last 12 characters. Removed endpoints are not in the list. A dashboard session or a paired device may call it.
+         */
         get: operations["listNotificationEndpoints"];
         put?: never;
-        /** Register an encrypted webpush, Slack, or email endpoint */
+        /**
+         * Add a notification endpoint
+         * @description Adds a browser, a Slack conversation or an email address that receives your notifications. The address and browser keys are stored encrypted, but `metadata` is not. For Slack, you must be a member of that conversation. Each call adds a new endpoint, so a repeat call can cause double notifications.
+         */
         post: operations["registerNotificationEndpoint"];
         delete?: never;
         options?: never;
@@ -774,9 +571,15 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Read notification event/channel preferences */
+        /**
+         * Get notification preferences
+         * @description Returns which events and channels you turned on or off. An event or channel that is not listed is on. Preferences are kept per workspace. This call reads the workspace named `default` unless `workspaceId` is set.
+         */
         get: operations["getNotificationPreferences"];
-        /** Replace notification event/channel preferences */
+        /**
+         * Replace notification preferences
+         * @description Saves which events and channels may notify you. It replaces everything saved before, so send the full set each time. Set a value to `false` to turn it off. Only `webpush`, `slack` and `email` deliver today, so the other channels have no effect.
+         */
         put: operations["putNotificationPreferences"];
         post?: never;
         delete?: never;
@@ -792,7 +595,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Get the authenticated paired device */
+        /**
+         * Get the current device
+         * @description Returns the device and the user behind the access token in the request. Use it to check that a paired device is still signed in. Only a paired device may call it. A dashboard session gets 403 and an org API key gets 501.
+         */
         get: operations["getCurrentDevice"];
         put?: never;
         post?: never;
@@ -812,7 +618,10 @@ export type paths = {
         get?: never;
         put?: never;
         post?: never;
-        /** Revoke a notification endpoint */
+        /**
+         * Remove a notification endpoint
+         * @description Stops notifications to one of your endpoints. A dashboard session or a paired device may call it. To use the address again, add it as a new endpoint.
+         */
         delete: operations["deleteNotificationEndpoint"];
         options?: never;
         head?: never;
@@ -826,7 +635,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Get the deployment Web Push VAPID public key */
+        /**
+         * Get the Web Push key
+         * @description Returns the public key a browser needs to subscribe to push notifications. Use it as `applicationServerKey`, then add the subscription as a `webpush` endpoint. The key is public and is the same for every user of this server. A dashboard session or a paired device may call it.
+         */
         get: operations["getWebPushPublicKey"];
         put?: never;
         post?: never;
@@ -843,6 +655,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get server capabilities
+         * @description Tells you who you are signed in as and what this server can do. Use it to test a new API key. Any signed-in caller may use it, and an API key needs the `api:read` scope. For an API key, `availability.runs` is `false`.
+         */
         get: operations["system.capabilities"];
         put?: never;
         post?: never;
@@ -859,6 +675,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List model providers
+         * @description Lists the default models of the coding agents on this server and their providers. Use a model `id` from this list to choose a model. Any signed-in caller may use it, and an API key needs the `api:read` scope. A model in the list does not prove that its provider key is set.
+         */
         get: operations["system.modelProviders"];
         put?: never;
         post?: never;
@@ -875,6 +695,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get an operation receipt
+         * @description This operation is reserved and does not work yet. It always returns 501 for a valid id. Do not build on it. To follow work, read the thread's runs or events.
+         */
         get: operations["system.operation"];
         put?: never;
         post?: never;
@@ -891,6 +715,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get thread diff
+         * @description Returns the files that a thread changed, with a patch for each file. Use it to show the work of a run before you merge. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["diffs.getThreadDiff"];
         put?: never;
         post?: never;
@@ -907,6 +735,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List thread checkpoints
+         * @description Lists the points where Shiba saved the files of a run, oldest first. Pass an `id` from this list to the restore operation. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["diffs.listCheckpoints"];
         put?: never;
         post?: never;
@@ -925,6 +757,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Request run from checkpoint
+         * @description Asks for a new run that repeats the thread's task and names this checkpoint. The run waits for approval, and the old thread does not change. The new run does not load the checkpoint files yet. Dashboard users and paired devices may call it, but not API keys.
+         */
         post: operations["diffs.restoreCheckpoint"];
         delete?: never;
         options?: never;
@@ -941,6 +777,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Get published pull request
+         * @description Returns the pull request that the thread already published. It never opens a new one, so a repeat call is safe. A signed-in dashboard user or a paired device may call it. A thread with no pull request gets `501`.
+         */
         post: operations["pulls.createPullRequest"];
         delete?: never;
         options?: never;
@@ -955,6 +795,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get pull request status
+         * @description Reads the thread's pull request and its checks from GitHub. Use it to see if the pull request is ready to merge. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["pulls.getPullRequestStatus"];
         put?: never;
         post?: never;
@@ -971,6 +815,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List pull request comments
+         * @description Reads the comments on the thread's pull request from GitHub. It returns up to 100 conversation comments and 100 line comments. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["pulls.getPullRequestComments"];
         put?: never;
         post?: never;
@@ -989,6 +837,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Mark pull request ready
+         * @description Changes the thread's draft pull request on GitHub to ready for review. It acts at once and asks for no approval. A repeat call is safe and returns `changed: false`. Dashboard users and paired devices may call it, but not API keys.
+         */
         post: operations["pulls.markPullRequestReady"];
         delete?: never;
         options?: never;
@@ -1005,6 +857,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Request pull request merge
+         * @description Asks for approval to merge the thread's pull request. Nothing merges until a person approves the request. Shiba keeps one request for each pull request, so a repeat gets `409`. Dashboard users and paired devices may call it, but not API keys.
+         */
         post: operations["pulls.mergePullRequest"];
         delete?: never;
         options?: never;
@@ -1019,6 +875,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get pull request review
+         * @description Returns the latest Shiba review of the thread's pull request, with its findings. Use a finding `id` from here to triage it. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["pulls.getPullRequestReview"];
         put?: never;
         post?: never;
@@ -1037,6 +897,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Retry pull request review
+         * @description Tries the latest review again. It posts a finished review to GitHub, or runs the reviewer again. A running review stops first, and a posted review stays as it is. Dashboard users and paired devices may call it, but not API keys.
+         */
         post: operations["pulls.retryPullRequestReview"];
         delete?: never;
         options?: never;
@@ -1051,12 +915,20 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get review loop settings
+         * @description Returns the settings for automatic reviews of the thread's pull request. Use it before you change them. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["pulls.getReviewLoop"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Update review loop settings
+         * @description Turns automatic reviews on or off for the thread's pull request. Turning them on can start a review at once. `autoMerge` asks a person to approve the merge, and never merges alone. Dashboard users and paired devices may call it, but not API keys.
+         */
         patch: operations["pulls.updateReviewLoop"];
         trace?: never;
     };
@@ -1073,6 +945,10 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Triage a review finding
+         * @description Marks one finding of the latest review as open, resolved or irrelevant. It changes the finding in Shiba only, not the comment on GitHub. A repeat call is safe. Dashboard users and paired devices may call it, but not API keys.
+         */
         patch: operations["pulls.triageReviewFinding"];
         trace?: never;
     };
@@ -1083,6 +959,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get preview status
+         * @description Says if a thread has a live preview. Live previews do not work yet, so `status` is always `unsupported`. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["previews.getPreview"];
         put?: never;
         post?: never;
@@ -1101,6 +981,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Start a preview
+         * @description Reserved for live previews. It does not start anything yet, and a valid request always gets `501`. Do not build on it for now. A signed-in dashboard user or a paired device may call it.
+         */
         post: operations["previews.startPreview"];
         delete?: never;
         options?: never;
@@ -1115,6 +999,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get preview access
+         * @description Reserved for the link that opens a live preview. Live previews do not work yet, so `gateway` is always `null`. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["previews.getPreviewAccess"];
         put?: never;
         post?: never;
@@ -1131,6 +1019,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List GitHub installations
+         * @description Returns the GitHub account behind this Shiba server and its repositories. It uses the server's GitHub token, so every caller sees the same repositories. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["repositories.listGithubInstallations"];
         put?: never;
         post?: never;
@@ -1147,6 +1039,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List GitHub repositories
+         * @description Lists up to 100 repositories that Shiba can use, the latest updated first. It uses the server's GitHub token, so every caller sees the same repositories. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["repositories.listGithubRepositories"];
         put?: never;
         post?: never;
@@ -1163,6 +1059,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List repository branches
+         * @description Lists the branch names of one GitHub repository. Use it to choose a base branch for a run. It returns at most 100 names. Dashboard users and paired devices may call it, but not API keys.
+         */
         get: operations["repositories.listGithubBranches"];
         put?: never;
         post?: never;
@@ -1179,6 +1079,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Inspect repository setup
+         * @description Reads `package.json` at the root and suggests the framework, port and commands. It runs nothing and saves nothing. A signed-in dashboard user or a paired device may call it. Organization API keys get `501`.
+         */
         get: operations["repositories.inspectGithubRepository"];
         put?: never;
         post?: never;
@@ -1195,6 +1099,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List thread messages
+         * @description Returns the task text and the final summary of a thread, oldest first. It does not hold the full agent conversation. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
         get: operations["threads.messages"];
         put?: never;
         post?: never;
@@ -1211,6 +1119,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Export a thread
+         * @description Downloads the task and the final summary of a thread as one file. Use it to keep a copy or to share the result. A dashboard session or a paired device can call it. Org API keys get 501.
+         */
         get: operations["threads.export"];
         put?: never;
         post?: never;
@@ -1227,6 +1139,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List thread questions
+         * @description Returns the open questions of a thread. The list is always empty today, because threads do not store questions. Use the approvals operations to find work that waits for a person. A dashboard session or a paired device can call it.
+         */
         get: operations["threads.questions"];
         put?: never;
         post?: never;
@@ -1245,6 +1161,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Answer a thread question
+         * @description Reserved for answers to thread questions. It never succeeds today, because threads do not store questions. To decide an approval, use `/approvals/{approvalId}/decision`. A dashboard session or a paired device can call it.
+         */
         post: operations["threads.answerQuestion"];
         delete?: never;
         options?: never;
@@ -1261,6 +1181,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
+        /**
+         * Compact a thread
+         * @description Reserved for shortening the stored conversation of a thread. It is not supported yet, so a valid request returns 501. Do not build on it. A dashboard session or a paired device can call it.
+         */
         post: operations["threads.compact"];
         delete?: never;
         options?: never;
@@ -1275,7 +1199,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Read runs with captured deliverable metadata */
+        /**
+         * List runs in a thread
+         * @description Returns the runs of a thread with their status, times and output files. Use it to see how a task ended and what it made. Use a dashboard session or paired device; API keys get 501. A thread has exactly one run today, so the list always holds one item.
+         */
         get: operations["runs.list"];
         put?: never;
         post?: never;
@@ -1292,7 +1219,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Read run-state with captured deliverable metadata */
+        /**
+         * Get the run state
+         * @description Returns the status of the run, the task text and the final answer. Use it to poll one thread until the work ends. Use a dashboard session or paired device; API keys get 501. `assistantMessage` is null until the run has a summary.
+         */
         get: operations["runs.state"];
         put?: never;
         post?: never;
@@ -1309,7 +1239,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Get the active run for a thread */
+        /**
+         * Get the active run
+         * @description Returns the run of a thread while it is queued or running. Use it to decide whether to show a stop button. Use a dashboard session or paired device; API keys get 501. `activeRun` is null once the run has ended.
+         */
         get: operations["getThreadActiveRun"];
         put?: never;
         post?: never;
@@ -1326,7 +1259,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Get durable failure detail for a run */
+        /**
+         * Get why a run failed
+         * @description Returns a code and a safe message for a failed run. Use it when the status of a run is `failed`. Use a dashboard session or paired device; API keys get 501. A run with any other status gives 404, also a cancelled one.
+         */
         get: operations["getThreadRunFailure"];
         put?: never;
         post?: never;
@@ -1343,7 +1279,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Get redacted run activity items */
+        /**
+         * List run activity
+         * @description Lists the recorded steps of a run, in the order they were recorded. Use it to draw a progress list. Use a dashboard session or paired device; API keys get 501. Items hold step names and times only, not tool input or output.
+         */
         get: operations["getThreadRunActivity"];
         put?: never;
         post?: never;
@@ -1360,7 +1299,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Get the first and last activity times for a run */
+        /**
+         * Get run activity times
+         * @description Returns the times of the first and the last recorded step of a run. Use it to show a duration without loading every step. Use a dashboard session or paired device; API keys get 501. All three values are null when no step was recorded.
+         */
         get: operations["runs.activityBounds"];
         put?: never;
         post?: never;
@@ -1379,7 +1321,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Stop the active or named run for a thread */
+        /**
+         * Stop a run
+         * @description Cancels the active run of a thread and its active subagents and reviews. Use it to end work that you no longer want. The caller needs write access; API keys get 501. A stop on an ended run changes nothing and returns its final status.
+         */
         post: operations["stopThreadRun"];
         delete?: never;
         options?: never;
@@ -1396,7 +1341,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Retry a finished thread run */
+        /**
+         * Retry an ended run
+         * @description Asks to run the same task again with the same repository and model settings. The new run waits for approval and gets its own thread ID. The caller needs write access; API keys get 501. Send a key, because each call without one makes another approval.
+         */
         post: operations["retryThreadRun"];
         delete?: never;
         options?: never;
@@ -1411,6 +1359,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get the plan
+         * @description Returns one fixed plan that is the same on every server. It exists so that clients which expect a plan keep working. It does not show a real subscription. A dashboard session or a paired device may call it.
+         */
         get: operations["billing.plan"];
         put?: never;
         post?: never;
@@ -1427,6 +1379,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get today's budget
+         * @description Shows today's spending against your daily limit. Every credit value is in US dollars, and the day starts at 00:00 UTC. It counts model cost plus an estimate for computer time. A dashboard session or a paired device may call it.
+         */
         get: operations["billing.summary"];
         put?: never;
         post?: never;
@@ -1443,6 +1399,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get total usage
+         * @description Adds up the cost and tokens of all your runs that this server still keeps. Costs are in micros, so 1,000,000 is one US dollar. The total includes an estimate for computer time. A dashboard session or a paired device may call it.
+         */
         get: operations["billing.orgUsage"];
         put?: never;
         post?: never;
@@ -1459,6 +1419,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get thread usage
+         * @description Shows the cost, tokens and computer time of one thread. Costs are in micros, so 1,000,000 is one US dollar. Computer cost is an estimate, not an invoice. A dashboard session or a paired device may call it.
+         */
         get: operations["billing.threadUsage"];
         put?: never;
         post?: never;
@@ -1475,6 +1439,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List subagents in a thread
+         * @description Lists the child runs that the agent of a thread started, oldest first. Use it to show how a task was split. Use a dashboard session or paired device; API keys get 501. Subagents of subagents are in the list too.
+         */
         get: operations["subagents.listThreadSubagents"];
         put?: never;
         post?: never;
@@ -1491,6 +1459,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get a subagent
+         * @description Returns one subagent with its status, parent and usage. Use it to refresh one row of a subagent list. Use a dashboard session or paired device; API keys get 501. The ID of a normal thread gives 404 here.
+         */
         get: operations["subagents.getSubagent"];
         put?: never;
         post?: never;
@@ -1507,6 +1479,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List subagent messages
+         * @description Returns the task given to a subagent and its final summary. Use it to read what a subagent was asked and what it found. Use a dashboard session or paired device; API keys get 501. It is not a full transcript, so expect one or two messages.
+         */
         get: operations["subagents.listSubagentMessages"];
         put?: never;
         post?: never;
@@ -1523,6 +1499,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * List events
+         * @description Lists run and approval events, oldest first. Use it to catch up after a break, or to poll. Use a dashboard session or paired device; API keys get 501. Only the newest 1,000 log entries are kept, so an old cursor can expire.
+         */
         get: operations["listEvents"];
         put?: never;
         post?: never;
@@ -1539,6 +1519,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Get the latest event cursor
+         * @description Returns the cursor of the newest entry in the event log. Call it before you list or stream, to skip old events. Use a dashboard session or paired device; API keys get 501. The value is `0` when the log is empty.
+         */
         get: operations["getEventHead"];
         put?: never;
         post?: never;
@@ -2559,56 +2543,615 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
-    "threads.update": {
+    "threads.list": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                threadId: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["V1ThreadUpdateRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description V1ThreadUpdate */
+            /** @description All threads, archived ones included. There is no limit or cursor. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "threads": [
+                     *         {
+                     *           "threadId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *           "repoUrl": "https://github.com/acme-example/web-shop",
+                     *           "title": "Fix the total on the cart page",
+                     *           "status": "completed",
+                     *           "lane": "needs_review",
+                     *           "archived": false,
+                     *           "costUsd": 0.42,
+                     *           "createdAt": 1789992000000,
+                     *           "updatedAt": 1789992840000,
+                     *           "pullUrl": "https://github.com/acme-example/web-shop/pull/128",
+                     *           "summary": "The cart total now includes the discount.",
+                     *           "error": null,
+                     *           "errorCode": null,
+                     *           "timedOut": false,
+                     *           "usage": {
+                     *             "inputTokens": 48210,
+                     *             "outputTokens": 3120,
+                     *             "costUsd": 0.42
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        threads?: components["schemas"]["Thread"][];
+                    };
+                };
+            };
+        };
+    };
+    "threads.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Send `repoUrl` or `projectId`, and `task` or `message`. The first of each pair wins. The repository must be an https github.com URL. The task can have at most 4000 characters. Send a unique `requestId` to make a retry safe. */
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "requestId": "cart-total-fix-001",
+                 *       "repoUrl": "https://github.com/acme-example/web-shop",
+                 *       "task": "Fix the total on the cart page",
+                 *       "publishPullRequest": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateThreadRequest"];
+            };
+        };
+        responses: {
+            /** @description The approval that waits for a person. `id` is the approval id, not a thread id. A repeat with the same `requestId` returns the first approval with `deduped: true`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller used an org API key. API keys cannot use threads yet. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "threads.sendMessage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        /** @description `text` is required. `delivery` is `interrupt` (default), `queue` or `steer`. While a run is active, `queue` only stores the message and `steer` returns 501. If no run is active, all three ask for a new run. A `clientKey` prevents duplicates for `queue` and for new runs. */
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "Also update the total on the checkout page",
+                 *       "delivery": "interrupt",
+                 *       "clientKey": "followup-001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description The message was accepted. `approvalId` names the approval that a person must decide. After approval, the work runs as a new thread with its own id. A stored message returns `status: "queued"` and no `approvalId`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "threads.interrupt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread after the cancel. If the run already ended, the thread comes back unchanged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "threads.stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An open `text/event-stream`. Each event has an `id` that you can send back in `Last-Event-ID` to resume. A comment line arrives after about 15 quiet seconds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "events.stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A stream of events. Each `id` is a cursor. A `: heartbeat` line comes after about 15 quiet seconds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "system.getOpenApi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The full OpenAPI document. This example shows only its first fields. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "threads.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread. `status` is `pending`, `running`, `completed`, `error`, `aborted`, `cancelled` or `unknown`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "thread": {
+                     *         "threadId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *         "repoUrl": "https://github.com/acme-example/web-shop",
+                     *         "title": "Fix the total on the cart page",
+                     *         "status": "completed",
+                     *         "lane": "needs_review",
+                     *         "archived": false,
+                     *         "costUsd": 0.42,
+                     *         "createdAt": 1789992000000,
+                     *         "updatedAt": 1789992840000,
+                     *         "pullUrl": "https://github.com/acme-example/web-shop/pull/128",
+                     *         "summary": "The cart total now includes the discount.",
+                     *         "error": null,
+                     *         "errorCode": null,
+                     *         "timedOut": false,
+                     *         "usage": {
+                     *           "inputTokens": 48210,
+                     *           "outputTokens": 3120,
+                     *           "costUsd": 0.42
+                     *         },
+                     *         "expectedDeliverables": [
+                     *           "reports/cart-check.md"
+                     *         ],
+                     *         "deliverables": [
+                     *           {
+                     *             "path": "reports/cart-check.md",
+                     *             "mediaType": "text/markdown; charset=utf-8",
+                     *             "bytes": 2048,
+                     *             "sha256": "3b7e1c9f0a5d2468b1c3e5f7092a4b6d8e0f1c3a5b7d9e2f4a6c8b0d1e3f5a79",
+                     *             "artifactId": "artifact_0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+                     *             "version": 1,
+                     *             "sourceRunId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55"
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        thread?: components["schemas"]["Thread"];
+                    };
+                };
+            };
+        };
+    };
+    "threads.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Send `archived: true` or `status: "archived"`. If you send both, they must agree. A title, a spend limit, a version check or an unarchive returns 501. Unknown fields return 400. */
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "archived": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["V1ThreadUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description The thread after the change. A repeat keeps the first archive time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "thread": {
+                     *         "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *         "projectId": "https://github.com/acme-example/web-shop",
+                     *         "title": "Fix the total on the cart page",
+                     *         "status": "archived",
+                     *         "archivedAt": "2026-09-21T13:00:00.000Z",
+                     *         "createdAt": "2026-09-21T12:00:00.000Z",
+                     *         "updatedAt": "2026-09-21T13:00:00.000Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadUpdate"];
                 };
             };
-            /** @description V1ThreadBadRequest */
+            /** @description The body is not a JSON object, or a field is unknown or invalid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
-            /** @description V1ThreadNotFound */
+            /** @description No thread with this id is in your store. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "thread_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
-            /** @description V1NotImplemented */
+            /** @description The change is not supported yet, or the caller used an org API key. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "not_implemented",
+                     *       "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplemented"];
                 };
+            };
+        };
+    };
+    "orgAgents.list": {
+        parameters: {
+            query?: {
+                /**
+                 * @description Send `true` to get only archived agents. Leave it out, or send `false`, to get only active agents. Any other value gives 400.
+                 * @example false
+                 */
+                archived?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agents you may see. Dates are Unix times in milliseconds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "agents": [
+                     *         {
+                     *           "id": "cag-0f3a9c2b7d418e65a0c4f1d2",
+                     *           "orgId": "org-example",
+                     *           "slug": "release-helper",
+                     *           "version": 1,
+                     *           "config": {
+                     *             "name": "Release Helper",
+                     *             "instructions": "Write release notes from merged pull requests. Keep them short.",
+                     *             "model": "@cf/meta/llama-3.1-8b-instruct"
+                     *           },
+                     *           "createdAt": 1767225600000,
+                     *           "updatedAt": 1767225600000
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        ok?: boolean;
+                        agents?: components["schemas"]["CustomAgent"][];
+                    };
+                };
+            };
+        };
+    };
+    "orgAgents.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `slug` is changed to lower case, and other characters become hyphens. `config.name` and `config.instructions` are required. Unknown configuration fields are dropped without an error. Leave out `toolScopes`, because a value that is not empty gives 400. */
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "slug": "release-helper",
+                 *       "config": {
+                 *         "name": "Release Helper",
+                 *         "instructions": "Write release notes from merged pull requests. Keep them short.",
+                 *         "model": "@cf/meta/llama-3.1-8b-instruct"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateCustomAgentRequest"];
+            };
+        };
+        responses: {
+            /** @description The new agent, at version 1. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "agent": {
+                     *         "id": "cag-0f3a9c2b7d418e65a0c4f1d2",
+                     *         "orgId": "org-example",
+                     *         "slug": "release-helper",
+                     *         "version": 1,
+                     *         "config": {
+                     *           "name": "Release Helper",
+                     *           "instructions": "Write release notes from merged pull requests. Keep them short.",
+                     *           "model": "@cf/meta/llama-3.1-8b-instruct"
+                     *         },
+                     *         "createdAt": 1767225600000,
+                     *         "updatedAt": 1767225600000
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        ok?: boolean;
+                        agent?: components["schemas"]["CustomAgent"];
+                    };
+                };
+            };
+            /** @description The body or a setting is not valid, or the slug is in use. `error` says which. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "orgAgents.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The agent id, which starts with `cag-`. The slug does not work here.
+                 * @example cag-0f3a9c2b7d418e65a0c4f1d2
+                 */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent at its current version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "agent": {
+                     *         "id": "cag-0f3a9c2b7d418e65a0c4f1d2",
+                     *         "orgId": "org-example",
+                     *         "slug": "release-helper",
+                     *         "version": 1,
+                     *         "config": {
+                     *           "name": "Release Helper",
+                     *           "instructions": "Write release notes from merged pull requests. Keep them short.",
+                     *           "model": "@cf/meta/llama-3.1-8b-instruct"
+                     *         },
+                     *         "createdAt": 1767225600000,
+                     *         "updatedAt": 1767225600000
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        ok?: boolean;
+                        agent?: components["schemas"]["CustomAgent"];
+                    };
+                };
+            };
+            /** @description No agent has this id in your organization, or you may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "orgAgents.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The agent id, which starts with `cag-`. The slug does not work here.
+                 * @example cag-0f3a9c2b7d418e65a0c4f1d2
+                 */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        /** @description `config` is the complete new configuration, not a list of changes. Send `expectedVersion` with the version you read, to protect the changes of other people. The slug cannot change here. Email routing cannot change here either, so send back the stored value. */
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "config": {
+                 *         "name": "Release Helper",
+                 *         "instructions": "Write release notes from merged pull requests. Group them by area.",
+                 *         "model": "@cf/meta/llama-3.1-8b-instruct"
+                 *       },
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateCustomAgentRequest"];
+            };
+        };
+        responses: {
+            /** @description The agent at its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "agent": {
+                     *         "id": "cag-0f3a9c2b7d418e65a0c4f1d2",
+                     *         "orgId": "org-example",
+                     *         "slug": "release-helper",
+                     *         "version": 2,
+                     *         "config": {
+                     *           "name": "Release Helper",
+                     *           "instructions": "Write release notes from merged pull requests. Group them by area.",
+                     *           "model": "@cf/meta/llama-3.1-8b-instruct"
+                     *         },
+                     *         "createdAt": 1767225600000,
+                     *         "updatedAt": 1767312000000
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        ok?: boolean;
+                        agent?: components["schemas"]["CustomAgent"];
+                    };
+                };
+            };
+            /** @description The body or a setting is not valid. `error` says which. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another change was saved first. Read the agent again, then retry. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2621,21 +3164,54 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description `approvals` holds waiting items, oldest first. `decided` holds up to 25 decisions, newest first. An item with no `kind` is a coding run. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "approvals": [
+                     *         {
+                     *           "approvalId": "4c0d8e52-93b7-4f1a-8a26-6be1f7d0c913",
+                     *           "threadKey": "user@example.com",
+                     *           "status": "pending",
+                     *           "kind": "run",
+                     *           "repoUrl": "https://github.com/example-org/example-app",
+                     *           "task": "Fix the broken link on the pricing page",
+                     *           "baseBranch": "main",
+                     *           "createdAt": 1767225600000
+                     *         }
+                     *       ],
+                     *       "decided": [
+                     *         {
+                     *           "approvalId": "b81f2a07-5d3c-4e69-9f40-27ac0e58d1b4",
+                     *           "threadKey": "user@example.com",
+                     *           "status": "approved",
+                     *           "kind": "run",
+                     *           "repoUrl": "https://github.com/example-org/example-app",
+                     *           "task": "Update the changelog",
+                     *           "createdAt": 1767139200000,
+                     *           "decidedAt": 1767142800000
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ApprovalList"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the token is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2646,48 +3222,75 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Approval identifier */
+                /**
+                 * @description The `approvalId` from the approvals list. Encode it for a URL, because it can hold a colon.
+                 * @example 4c0d8e52-93b7-4f1a-8a26-6be1f7d0c913
+                 */
                 approvalId: string;
             };
             cookie?: never;
         };
+        /** @description Send `threadKey` exactly as the list gave it. `expectedInputHash` is the hash of the content you reviewed. Run approvals give 409 without it. To refuse, always send `approved: false`. `claimAction` applies only when another run holds the same branch. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "threadKey": "user@example.com",
+                 *       "approved": true,
+                 *       "expectedInputHash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c"
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1ApprovalDecisionRequest"];
             };
         };
         responses: {
-            /** @description Decision recorded */
+            /** @description Read `result`: `approved`, `rejected`, `queued` or `unknown`. `unknown` means that nothing was decided, for example because the approval expired. `queued` means that the approval still waits, so decide again later. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Invalid body */
+            /** @description The body is not valid, or it has a field that is not known. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_body"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the token is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Approval not found */
+            /** @description The session or the approval is not yours, or it does not exist. Other unknown approvals give 200 with `unknown`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Approval not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2702,21 +3305,46 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The employees you may see. Dates are Unix times in milliseconds. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "agents": [
+                     *         {
+                     *           "id": "cag-0f3a9c2b7d418e65a0c4f1d2",
+                     *           "orgId": "org-example",
+                     *           "slug": "release-helper",
+                     *           "version": 1,
+                     *           "config": {
+                     *             "name": "Release Helper",
+                     *             "instructions": "Write release notes from merged pull requests. Keep them short.",
+                     *             "model": "@cf/meta/llama-3.1-8b-instruct"
+                     *           },
+                     *           "createdAt": 1767225600000,
+                     *           "updatedAt": 1767225600000
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1EmployeeList"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the key is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2731,21 +3359,42 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The rooms you belong to in the chosen workspace. `createdAt` is a Unix time in milliseconds. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "rooms": [
+                     *         {
+                     *           "roomId": "room_5d2e90b17ac3f4680e1b9d72",
+                     *           "tenantId": "self-hosted",
+                     *           "workspaceId": "ws_4e1b7a90c3d25f68ab017c3e",
+                     *           "title": "Launch planning",
+                     *           "visibility": "private",
+                     *           "createdByUserId": "user@example.com",
+                     *           "createdAt": 1767225600000,
+                     *           "memberCount": 3
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RoomList"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the token is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2755,6 +3404,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /**
+                 * @description The id of the team workspace to read. It starts with `ws_`. You must be an active member.
+                 * @example ws_4e1b7a90c3d25f68ab017c3e
+                 */
                 "x-shiba-workspace": string;
             };
             path?: never;
@@ -2762,30 +3415,66 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The connections you may see, at most 50. They hold no app passwords or tokens. `state` is `pending`, `active`, `revoking`, `revoked`, `unknown` or `error`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "workspaceId": "ws_4e1b7a90c3d25f68ab017c3e",
+                     *       "canManage": true,
+                     *       "configured": true,
+                     *       "connections": [
+                     *         {
+                     *           "id": "wci_8c41f07be2d95a36c0e7b8124fd3a951",
+                     *           "scope": "workspace",
+                     *           "workspaceId": "ws_4e1b7a90c3d25f68ab017c3e",
+                     *           "providerKey": "github",
+                     *           "version": 2,
+                     *           "generation": 1,
+                     *           "state": "active",
+                     *           "identityLabel": "example-org",
+                     *           "authorizationFingerprint": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c",
+                     *           "upstreamReady": true,
+                     *           "health": "healthy",
+                     *           "healthCheckedAt": 1767225600000,
+                     *           "healthDetail": "The account answered.",
+                     *           "grantCount": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ConnectionList"];
                 };
             };
-            /** @description Workspace selector required */
+            /** @description The workspace header is missing, or the URL has a `workspaceId` query. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "workspace_selector_required"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the token is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2800,21 +3489,45 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The paired computers. `status` is `idle`, `busy` or `offline`. A computer is `offline` after 75 seconds without a signal. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "computers": [
+                     *         {
+                     *           "machineId": "2f7b6c1e-0a94-4d38-b5e2-91c6d30f8a57",
+                     *           "hostname": "build-machine-1",
+                     *           "platform": "linux-x64",
+                     *           "daemonVersion": "1.4.0",
+                     *           "harnesses": [
+                     *             "claude",
+                     *             "codex"
+                     *           ],
+                     *           "status": "idle",
+                     *           "lastHeartbeat": 1767225600000,
+                     *           "pairedAt": 1767139200000
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ComputerList"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the token is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2825,26 +3538,34 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Machine identifier */
+                /**
+                 * @description The `machineId` from the computers list. An id that starts with `ah_` is an agent host.
+                 * @example 2f7b6c1e-0a94-4d38-b5e2-91c6d30f8a57
+                 */
                 machineId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Computer revoked */
+            /** @description The computer has no access now. A normal computer also gives this answer when the id is unknown. An agent host returns a `host` object instead, and its waiting work is cancelled. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the token is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2855,37 +3576,68 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Thread or run identifier */
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The files with their type, size and SHA-256 hash. The list is empty if there are no files. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "threadId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *       "artifacts": [
+                     *         {
+                     *           "index": 0,
+                     *           "path": "reports/cart-check.md",
+                     *           "mediaType": "text/markdown; charset=utf-8",
+                     *           "bytes": 2048,
+                     *           "sha256": "3b7e1c9f0a5d2468b1c3e5f7092a4b6d8e0f1c3a5b7d9e2f4a6c8b0d1e3f5a79",
+                     *           "artifactId": "artifact_0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+                     *           "version": 1,
+                     *           "sourceRunId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ArtifactList"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description The request has no valid credential. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Run not found */
+            /** @description No thread with this id is in your store. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2896,16 +3648,22 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Thread or run identifier */
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
-                /** @description Artifact index */
+                /**
+                 * @description The `index` of the file in the artifact list, from 0 to 7.
+                 * @example 0
+                 */
                 index: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Artifact bytes */
+            /** @description The file bytes as an attachment. The `Content-Type` header has the real type of the file. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2914,21 +3672,32 @@ export interface operations {
                     "application/octet-stream": string;
                 };
             };
-            /** @description Invalid artifact identity */
+            /** @description The index is not from 0 to 7, or the path has broken encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_artifact_index"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Artifact not found */
+            /** @description The thread or the file does not exist, or the thread is not completed. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Deliverable not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2943,21 +3712,45 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The employees you may see, most recently updated first. `created` is a Unix time in seconds. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "object": "list",
+                     *       "data": [
+                     *         {
+                     *           "id": "cag-0f3a9c2b7d418e65a0c4f1d2",
+                     *           "object": "model",
+                     *           "created": 1767225600,
+                     *           "owned_by": "shiba"
+                     *         },
+                     *         {
+                     *           "id": "cag-7b20d4e8f1936ac5520e8b9d",
+                     *           "object": "model",
+                     *           "created": 1767139200,
+                     *           "owned_by": "shiba"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OpenAIModelList"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description You are not signed in, or the key is not valid. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -2970,36 +3763,87 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description `model` is an employee id or slug. All messages together may have at most 12,000 characters. Send the same `conversationId` to continue a conversation, and then send only the new message. A `user` value of up to 116 characters does the same job. With neither, each call starts a new conversation. Other OpenAI settings, such as `temperature`, are ignored. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "model": "release-helper",
+                 *       "messages": [
+                 *         {
+                 *           "role": "user",
+                 *           "content": "Write a one line summary of this release."
+                 *         }
+                 *       ],
+                 *       "conversationId": "release-2026-01"
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1OpenAIChatCompletionRequest"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The answer of the employee. `finish_reason` is always `stop`, and there is no token count. In a stream, an error arrives as an event, and the status stays 200. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "chatcmpl-run_1c9e4b7a50d2f3860be71a94",
+                     *       "object": "chat.completion",
+                     *       "created": 1767225600,
+                     *       "model": "cag-0f3a9c2b7d418e65a0c4f1d2",
+                     *       "choices": [
+                     *         {
+                     *           "index": 0,
+                     *           "message": {
+                     *             "role": "assistant",
+                     *             "content": "This release fixes three links and adds a faster search."
+                     *           },
+                     *           "finish_reason": "stop"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OpenAIChatCompletion"];
                 };
             };
-            /** @description Invalid request */
+            /** @description The body is not valid, or the messages are too long. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "message": "Flattened messages exceed the 12000-character employee runtime limit.",
+                     *         "type": "invalid_request_error",
+                     *         "param": "messages",
+                     *         "code": "context_length_exceeded"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Employee model not found */
+            /** @description No active employee has this id or slug, or you may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "message": "Employee model \"release-helper\" was not found.",
+                     *         "type": "invalid_request_error",
+                     *         "param": "model",
+                     *         "code": "model_not_found"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3012,36 +3856,63 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description Optional details about the device. Shiba keeps the name and platform that the device sends when it pairs. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "deviceName": "My phone",
+                 *       "platform": "ios"
+                 *     }
+                 */
                 "application/json": components["schemas"]["DevicePairingCreateRequest"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The code, its QR content and its end time in milliseconds. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "pairingId": "pair_0d9b6c1e-53f7-4a28-b1c4-7e2a8f3d6015",
+                     *       "code": "K7MPQ2XR",
+                     *       "qrPayload": "shiba://pair?code=K7MPQ2XR",
+                     *       "expiresAt": 1797850600000
+                     *     }
+                     */
                     "application/json": components["schemas"]["DevicePairingCreateResponse"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Dashboard session required */
+            /** @description A paired device made the call. Use a dashboard session. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "dashboard_session_required"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3054,27 +3925,58 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description The code from the dashboard and the name to show for this device. Letter case in the code does not matter. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "code": "K7MPQ2XR",
+                 *       "deviceName": "My phone",
+                 *       "platform": "ios"
+                 *     }
+                 */
                 "application/json": components["schemas"]["DevicePairingRedeemRequest"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The new device and its tokens. The access token lasts 10 minutes and the refresh token lasts 30 days. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "device": {
+                     *         "deviceId": "dev_4f0c1a52-8d3e-4b67-9a21-6c5e0f7b9d10",
+                     *         "name": "My phone",
+                     *         "platform": "ios",
+                     *         "createdAt": 1797850000000,
+                     *         "lastSeenAt": 1797850000000,
+                     *         "revokedAt": null
+                     *       },
+                     *       "refreshToken": "shdr_...",
+                     *       "accessToken": "eyJ...",
+                     *       "accessTokenExpiresAt": 1797850600000,
+                     *       "refreshTokenExpiresAt": 1800442000000
+                     *     }
+                     */
                     "application/json": components["schemas"]["DevicePairingRedeemResponse"];
                 };
             };
-            /** @description Invalid, expired, or used code */
+            /** @description The code is wrong, ended or already used. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "Pairing code is invalid, expired, or already used."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3087,27 +3989,56 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description The latest refresh token this device received. No other sign-in is needed. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "refreshToken": "shdr_..."
+                 *     }
+                 */
                 "application/json": components["schemas"]["DeviceRefreshRequest"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The device and its new tokens. The old refresh token no longer works. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "device": {
+                     *         "deviceId": "dev_4f0c1a52-8d3e-4b67-9a21-6c5e0f7b9d10",
+                     *         "name": "My phone",
+                     *         "platform": "ios",
+                     *         "createdAt": 1797850000000,
+                     *         "lastSeenAt": 1797850540000,
+                     *         "revokedAt": null
+                     *       },
+                     *       "refreshToken": "shdr_...",
+                     *       "accessToken": "eyJ...",
+                     *       "accessTokenExpiresAt": 1797851140000,
+                     *       "refreshTokenExpiresAt": 1800442540000
+                     *     }
+                     */
                     "application/json": components["schemas"]["DeviceRefreshResponse"];
                 };
             };
-            /** @description Invalid, expired, rotated, or replayed token */
+            /** @description The token is unknown, ended or already used, or the device is revoked. Pair the device again. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "Refresh token replay detected; device revoked."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3122,21 +4053,49 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Your devices. All times are in milliseconds. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "devices": [
+                     *         {
+                     *           "deviceId": "dev_4f0c1a52-8d3e-4b67-9a21-6c5e0f7b9d10",
+                     *           "name": "My phone",
+                     *           "platform": "ios",
+                     *           "createdAt": 1797850000000,
+                     *           "lastSeenAt": 1797850540000,
+                     *           "revokedAt": null
+                     *         },
+                     *         {
+                     *           "deviceId": "dev_b17e93d4-2a6c-4f08-8e35-90d1c4a7f263",
+                     *           "name": "Old tablet",
+                     *           "platform": "android",
+                     *           "createdAt": 1797763600000,
+                     *           "lastSeenAt": 1797842800000,
+                     *           "revokedAt": 1797846400000
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["DeviceList"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3147,35 +4106,48 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Device identifier */
+                /**
+                 * @description The id of one of your devices, from the device list.
+                 * @example dev_4f0c1a52-8d3e-4b67-9a21-6c5e0f7b9d10
+                 */
                 deviceId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Device revoked */
+            /** @description The device is revoked. A repeat call also returns 200. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Device not found */
+            /** @description You have no device with this id. The body has no `error` field. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3186,26 +4158,34 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Thread identifier */
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Stream ticket */
+            /** @description The ticket, the ready stream URL and the expiry time in milliseconds. Each call creates a new ticket. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Unauthorized */
+            /** @description The request has no valid credential. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3220,19 +4200,24 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Endpoint list */
+            /** @description Your active endpoints. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3245,34 +4230,55 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description Set `endpoint` to match the channel. For `webpush`, use a public HTTPS push URL. For `slack`, use a Slack conversation id. Send `keys` with `webpush`, or the push arrives with no content. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "channel": "email",
+                 *       "endpoint": "person@example.com",
+                 *       "metadata": {
+                 *         "label": "Work mail"
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["NotificationEndpointInput"];
             };
         };
         responses: {
-            /** @description Endpoint registered */
+            /** @description The new endpoint, with its address cut short. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Invalid body */
+            /** @description A field is missing or wrong, or the address does not fit the channel. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_body"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3287,21 +4293,40 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Your saved choices. Both lists are empty if you saved nothing. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "preferences": {
+                     *         "events": {
+                     *           "approval-needed": true,
+                     *           "run-finished": false
+                     *         },
+                     *         "channels": {
+                     *           "email": false
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationPreference"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3314,27 +4339,58 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description Your full set of choices. An event or channel that you leave out is on. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "events": {
+                 *         "approval-needed": true,
+                 *         "run-finished": false
+                 *       },
+                 *       "channels": {
+                 *         "email": false
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["NotificationPreference"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The choices that are now saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "preferences": {
+                     *         "events": {
+                     *           "approval-needed": true,
+                     *           "run-finished": false
+                     *         },
+                     *         "channels": {
+                     *           "email": false
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationPreference"];
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3349,23 +4405,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The device id and the user it acts for. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "deviceId": "dev_4f0c1a52-8d3e-4b67-9a21-6c5e0f7b9d10",
+                     *       "userId": "person@example.com"
+                     *     }
+                     */
                     "application/json": {
                         [key: string]: unknown;
                     };
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3376,38 +4444,57 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The id of one of your endpoints, from the endpoint list.
+                 * @example nep_2c8a7f14-96b0-4d5e-a3f1-5b0e6d9c8472
+                 */
                 endpointId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The endpoint is removed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true
+                     *     }
+                     */
                     "application/json": {
                         [key: string]: unknown;
                     };
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Endpoint not found */
+            /** @description You have no active endpoint with this id. A repeat call gets this answer. The body has no `error` field. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3422,12 +4509,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The public VAPID key, as base64url text. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "publicKey": "BExampleVapidPublicKey..."
+                     *     }
+                     */
                     "application/json": {
                         ok: boolean;
                         /** @description Base64url uncompressed P-256 VAPID public key. Public by design; never a private key. */
@@ -3435,21 +4528,32 @@ export interface operations {
                     };
                 };
             };
-            /** @description Unauthorized */
+            /** @description No valid sign-in came with the request. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/Unauthorized"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
-            /** @description Web Push is not configured */
+            /** @description This server has no Web Push key set. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "webpush_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Error"];
                 };
             };
@@ -3464,12 +4568,122 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1Capabilities */
+            /** @description Your identity, a short list of operations, feature flags and limits. A limit of `0` means there is no promise. The list does not hold every operation. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "principalId": "person@example.com",
+                     *       "video": {
+                     *         "enabled": false,
+                     *         "reason": "Video generation is disabled. Set SHIBA_VIDEO_GENERATION=1."
+                     *       },
+                     *       "orgId": "self-hosted",
+                     *       "projectIds": null,
+                     *       "permissions": null,
+                     *       "operations": [
+                     *         {
+                     *           "operationId": "listThreadMessages",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/messages",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "exportThreadTranscript",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/export",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "listThreadRuns",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/runs",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "getThreadRunState",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/run-state",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "getActiveRun",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/active-run",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "stopRun",
+                     *           "method": "POST",
+                     *           "path": "/api/v1/threads/{id}/stop",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "retryThread",
+                     *           "method": "POST",
+                     *           "path": "/api/v1/threads/{id}/retry",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "getRunFailure",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/runs/{runId}/failure",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "listRunActivity",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/runs/{runId}/activity",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "getRunActivityBounds",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/runs/{runId}/activity/bounds",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "listThreadQuestions",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/threads/{id}/questions",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "getModelProviders",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/model-providers",
+                     *           "permissions": []
+                     *         },
+                     *         {
+                     *           "operationId": "getCapabilities",
+                     *           "method": "GET",
+                     *           "path": "/api/v1/capabilities",
+                     *           "permissions": []
+                     *         }
+                     *       ],
+                     *       "availability": {
+                     *         "runs": true,
+                     *         "models": true,
+                     *         "questions": false,
+                     *         "compaction": false,
+                     *         "fullTranscripts": false,
+                     *         "operationReceipts": false,
+                     *         "threadMetadata": false
+                     *       },
+                     *       "limits": {
+                     *         "eventRetentionDays": 0,
+                     *         "idempotencyRetentionDays": 0,
+                     *         "credentialLifetimeDays": 0,
+                     *         "credentialOverlapHours": 0,
+                     *         "attachmentMaxBytes": 0,
+                     *         "commandReceiptMaxCount": 256
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Capabilities"];
                 };
             };
@@ -3484,12 +4698,54 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1ModelProviders */
+            /** @description The providers, the models and the default run settings. `modelConfigurationRevision` changes when the model list changes. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "modelConfigurationRevision": "3f9a0c7be1d24856a7c2e90b5d18f6347ab0c95e2d7f41863c5be8a90d12f764",
+                     *       "providers": [
+                     *         {
+                     *           "provider": "openai",
+                     *           "label": "openai",
+                     *           "defaultModelId": "openai/gpt-5.3-codex"
+                     *         },
+                     *         {
+                     *           "provider": "anthropic",
+                     *           "label": "anthropic",
+                     *           "defaultModelId": "anthropic/claude-sonnet-4-6"
+                     *         }
+                     *       ],
+                     *       "models": [
+                     *         {
+                     *           "id": "anthropic/claude-sonnet-4-6",
+                     *           "name": "anthropic/claude-sonnet-4-6",
+                     *           "provider": "anthropic"
+                     *         },
+                     *         {
+                     *           "id": "openai/gpt-5.3-codex",
+                     *           "name": "openai/gpt-5.3-codex",
+                     *           "provider": "openai"
+                     *         }
+                     *       ],
+                     *       "runConfig": {
+                     *         "defaultModelId": "anthropic/claude-sonnet-4-6",
+                     *         "defaultReasoning": "off",
+                     *         "defaultSpeed": "standard",
+                     *         "defaultsVersion": 1,
+                     *         "providerMappingsVersion": 1,
+                     *         "modelFallbackIds": [],
+                     *         "reasoningOptions": [],
+                     *         "speedOptions": [
+                     *           "standard"
+                     *         ]
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ModelProviders"];
                 };
             };
@@ -3500,13 +4756,17 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The id of the operation. Any text is accepted, because no receipts exist yet.
+                 * @example op_example
+                 */
                 operationId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Never returned today. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3515,21 +4775,34 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description V1InvalidOperation */
+            /** @description The id in the path is not valid URL encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_operation"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidOperation"];
                 };
             };
-            /** @description V1NotImplemented */
+            /** @description Receipts are not available. An org API key gets the error `tenant_runtime_unavailable` instead. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "not_implemented",
+                     *       "detail": "Command receipts are not exposed by the orchestrator read API."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplemented"];
                 };
             };
@@ -3538,40 +4811,85 @@ export interface operations {
     "diffs.getThreadDiff": {
         parameters: {
             query?: {
+                /**
+                 * @description `uncommitted` (the default), `base` or `pr`. Shiba stores one diff, against the base commit. Every mode returns that diff, and `isFallback` is `true` for a mode other than `base`.
+                 * @example base
+                 */
                 mode?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1ThreadDiff */
+            /** @description The stored diff. `files` is empty and `unavailableReason` is `no_diff_recorded` when the run has no diff. The stored text keeps the last 120,000 characters. `source` is `run_inline_tail` when the diff was longer, so the first files can be missing. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "diff": {
+                     *         "threadId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "mode": "base",
+                     *         "files": [
+                     *           {
+                     *             "path": "src/cart.ts",
+                     *             "state": "modified",
+                     *             "additions": 1,
+                     *             "deletions": 1,
+                     *             "patch": "diff --git a/src/cart.ts b/src/cart.ts\nindex 1a2b3c4..5d6e7f8 100644\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,2 +1,2 @@\n-const limit = 10;\n+const limit = 20;\n export { limit };\n"
+                     *           }
+                     *         ],
+                     *         "stats": {
+                     *           "files": 1,
+                     *           "additions": 1,
+                     *           "deletions": 1
+                     *         },
+                     *         "source": "run_inline",
+                     *         "effectiveMode": "base",
+                     *         "isFallback": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadDiff"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `mode` is empty or is not one of the three values. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
@@ -3580,41 +4898,88 @@ export interface operations {
     "diffs.listCheckpoints": {
         parameters: {
             query?: {
+                /**
+                 * @description How many checkpoints to return. A whole number from 1 to 100. The default is 100.
+                 * @example 20
+                 */
                 limit?: string | string[];
+                /**
+                 * @description The `nextCursor` value of the page before. Leave it out for the first page.
+                 * @example 0
+                 */
                 cursor?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1CheckpointList */
+            /** @description One page of checkpoints. `nextCursor` is `null` on the last page. The first checkpoint has the label `baseline` and the others have `settle`. `gitCommitSha` is always `null`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "nextCursor": null,
+                     *       "checkpoints": [
+                     *         {
+                     *           "id": "0",
+                     *           "threadId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *           "runId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *           "label": "baseline",
+                     *           "gitCommitSha": null,
+                     *           "createdAt": "2026-01-15T09:30:00.000Z"
+                     *         },
+                     *         {
+                     *           "id": "1",
+                     *           "threadId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *           "runId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *           "label": "settle",
+                     *           "gitCommitSha": null,
+                     *           "createdAt": "2026-01-15T09:42:00.000Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1CheckpointList"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `invalid_limit`: `limit` is not a whole number from 1 to 100. `invalid_cursor`: `cursor` is not a checkpoint of this thread. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_limit"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
@@ -3625,41 +4990,78 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
+                /**
+                 * @description The checkpoint `id` from the checkpoint list.
+                 * @example 1
+                 */
                 checkpointId: string;
             };
             cookie?: never;
         };
+        /** @description Optional. `clientOperationId` makes a repeat safe: 1 to 128 characters, not only spaces. The same value returns the same approval. Without it, each call makes a new approval. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "clientOperationId": "restore-0001"
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1CheckpointRestoreBody"];
             };
         };
         responses: {
-            /** @description V1CheckpointRestore */
+            /** @description The approval is ready for a decision. `status` is always `waiting`. Pass `approvalId` to the approval decision operation. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "result": {
+                     *         "threadId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "checkpointId": "1",
+                     *         "status": "waiting",
+                     *         "approvalId": "7c2e5b90-4a1d-4f38-8e62-0b9d3c7a5f14"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1CheckpointRestore"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `invalid_request`: the body is not a JSON object. `invalid_idempotency_key`: the repeat key is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_idempotency_key"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The thread has no checkpoint with this id. A missing thread gets `Run not found.` in `error`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "checkpoint_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
@@ -3670,67 +5072,128 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
+        /** @description All fields are optional. `title`, `body` and `draft` are checked but not used, because the pull request already exists. `title` cannot be an empty string. `clientOperationId` is optional, 1 to 64 characters. It is checked but does not change the result. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "clientOperationId": "open-pr-0001"
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1PullRequestCreateBody"];
             };
         };
         responses: {
-            /** @description V1PullRequestCreated */
+            /** @description The existing pull request. The code is `201` even though nothing is created. `state` is `open`, `closed` or `merged`. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "pullRequest": {
+                     *         "id": "PR_example42",
+                     *         "threadId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "number": 42,
+                     *         "url": "https://github.com/example-org/storefront/pull/42",
+                     *         "repoFullName": "example-org/storefront",
+                     *         "state": "open",
+                     *         "headRef": "shiba/raise-cart-limit",
+                     *         "headSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *         "baseRef": "main",
+                     *         "draft": true
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1PullRequestCreated"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The body is not a JSON object, or a field is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description GitHub answered 404 for the pull request. A missing thread gets `Run not found.` in `error`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed",
+                     *       "userMessage": "GitHub could not complete that request."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The thread has no pull request. Start the run with `publishPullRequest` to get one. Organization API keys also get this code, with the error `tenant_runtime_unavailable`. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "not_implemented",
+                     *       "code": "not_implemented",
+                     *       "detail": "Opening a PR for a settled run needs its captured files; queue it with publishPullRequest."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused or failed the request. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed",
+                     *       "userMessage": "GitHub could not complete that request."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -3741,63 +5204,134 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1PullRequestStatus */
+            /** @description The pull request now. `mergeable` is `unknown` while GitHub works it out, so ask again. `checks` holds the first page of check runs from GitHub. Pass `headSha` to the merge operation as `expectedHeadSha`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "pullRequestStatus": {
+                     *         "number": 42,
+                     *         "url": "https://github.com/example-org/storefront/pull/42",
+                     *         "repoFullName": "example-org/storefront",
+                     *         "provider": "github",
+                     *         "title": "Raise the cart limit",
+                     *         "body": "Raises the limit from 10 to 20.",
+                     *         "descriptionAvailable": true,
+                     *         "state": "open",
+                     *         "draft": false,
+                     *         "mergeable": "mergeable",
+                     *         "checks": [
+                     *           {
+                     *             "id": 1001,
+                     *             "name": "unit-tests",
+                     *             "status": "completed",
+                     *             "conclusion": "success",
+                     *             "startedAt": "2026-01-15T09:45:00Z",
+                     *             "completedAt": "2026-01-15T09:47:30Z",
+                     *             "url": "https://github.com/example-org/storefront/runs/1001"
+                     *           }
+                     *         ],
+                     *         "checksAvailable": true,
+                     *         "additions": 1,
+                     *         "deletions": 1,
+                     *         "changedFiles": 1,
+                     *         "baseRef": "main",
+                     *         "headRef": "shiba/raise-cart-limit",
+                     *         "headSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1PullRequestStatus"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The thread id in the path is badly encoded. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The thread has no pull request, or GitHub answered 404. A missing thread gets `Run not found.` in `error`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "pull_request_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused or failed the request. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed",
+                     *       "userMessage": "GitHub could not complete that request."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -3808,63 +5342,123 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1PullRequestComments */
+            /** @description Conversation comments first, then line comments. `path` and `line` are `null` for a conversation comment. `unresolvedCount` is always 0, because Shiba cannot read which comments are resolved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "pullRequestComments": {
+                     *         "number": 42,
+                     *         "repoFullName": "example-org/storefront",
+                     *         "commentsAvailable": true,
+                     *         "unresolvedCount": 0,
+                     *         "comments": [
+                     *           {
+                     *             "id": "5001",
+                     *             "authorLogin": "example-user",
+                     *             "authorAvatarUrl": null,
+                     *             "body": "Please add a test for the new limit.",
+                     *             "createdAt": "2026-01-15T10:05:00Z",
+                     *             "path": "src/cart.ts",
+                     *             "line": 1,
+                     *             "url": "https://github.com/example-org/storefront/pull/42#discussion_r5001",
+                     *             "isOutdated": false
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1PullRequestComments"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The thread id in the path is badly encoded. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The thread has no pull request, or GitHub answered 404. A missing thread gets `Run not found.` in `error`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "pull_request_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused or failed the request. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed",
+                     *       "userMessage": "GitHub could not complete that request."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -3875,63 +5469,111 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1PullRequestReady */
+            /** @description The pull request is not a draft. `changed` is `true` only when this call changed it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "result": {
+                     *         "changed": true,
+                     *         "draft": false,
+                     *         "number": 42,
+                     *         "repoFullName": "example-org/storefront",
+                     *         "state": "open"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1PullRequestReady"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The body is not a JSON object, or `clientOperationId` is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The thread has no pull request, or GitHub answered 404. A missing thread gets `Run not found.` in `error`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "pull_request_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused or failed the request. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed",
+                     *       "userMessage": "GitHub could not complete that request."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -3942,53 +5584,89 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
+        /** @description `expectedHeadSha` is required: the 40 to 64 character head commit. GitHub refuses the merge if the head has moved. `mergeMethod` is `merge`, `squash` or `rebase`, and the default is `squash`. `commitTitle` has 1 to 256 characters and `commitMessage` has at most 65,536. `pullRequestId` and `clientOperationId` (1 to 64 characters) are checked but not used. Any other field gets `400`. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "expectedHeadSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                 *       "mergeMethod": "squash",
+                 *       "commitTitle": "Raise the cart limit (#42)"
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1PullRequestMergeBody"];
             };
         };
         responses: {
-            /** @description V1OrchestratorResult */
+            /** @description The approval waits for a decision. The pull request is not merged yet. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "approvalId": "pr-merge:example-org/storefront#42"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OrchestratorResult"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The body has an unknown field, or a field is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The thread has no pull request. A missing thread gets `Run not found.` in `error`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "pull_request_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -3997,7 +5675,7 @@ export interface operations {
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This code is declared for the whole group. This operation does not return it. A missing `GITHUB_TOKEN` shows later, as a failed approval. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4013,49 +5691,138 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1OrchestratorResult */
+            /** @description `round` is the latest review, or `null` when there is none. `rounds` holds all reviews in the caller's store, not only this thread's. `status` is `queued`, `running`, `posted`, `failed` or `skipped`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "round": {
+                     *         "roundId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10:9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *         "codingRunId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "reviewRunId": "agent-tool:chain-review-example",
+                     *         "pull": {
+                     *           "owner": "example-org",
+                     *           "repo": "storefront",
+                     *           "number": 42,
+                     *           "headSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *           "url": "https://github.com/example-org/storefront/pull/42"
+                     *         },
+                     *         "status": "posted",
+                     *         "findings": [
+                     *           {
+                     *             "id": "a1b2c3d4e5f60718",
+                     *             "path": "src/cart.ts",
+                     *             "line": 1,
+                     *             "category": "bug",
+                     *             "severity": "high",
+                     *             "confidence": "confirmed",
+                     *             "title": "Limit is not checked on update",
+                     *             "failureScenario": "A shopper changes the quantity to 500 and the cart accepts it.",
+                     *             "triage": "open"
+                     *           }
+                     *         ],
+                     *         "summary": "One problem found.",
+                     *         "githubReviewId": 7001,
+                     *         "postedAt": 1768471200000,
+                     *         "generation": 0
+                     *       },
+                     *       "rounds": [
+                     *         {
+                     *           "roundId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10:9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *           "codingRunId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *           "reviewRunId": "agent-tool:chain-review-example",
+                     *           "pull": {
+                     *             "owner": "example-org",
+                     *             "repo": "storefront",
+                     *             "number": 42,
+                     *             "headSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *             "url": "https://github.com/example-org/storefront/pull/42"
+                     *           },
+                     *           "status": "posted",
+                     *           "findings": [
+                     *             {
+                     *               "id": "a1b2c3d4e5f60718",
+                     *               "path": "src/cart.ts",
+                     *               "line": 1,
+                     *               "category": "bug",
+                     *               "severity": "high",
+                     *               "confidence": "confirmed",
+                     *               "title": "Limit is not checked on update",
+                     *               "failureScenario": "A shopper changes the quantity to 500 and the cart accepts it.",
+                     *               "triage": "open"
+                     *             }
+                     *           ],
+                     *           "summary": "One problem found.",
+                     *           "githubReviewId": 7001,
+                     *           "postedAt": 1768471200000,
+                     *           "generation": 0
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OrchestratorResult"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The thread id in the path is badly encoded. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -4064,7 +5831,7 @@ export interface operations {
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4080,63 +5847,150 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1OrchestratorResult */
+            /** @description `action` is `noop` (already posted), `repost` (posted now) or `rerun` (the reviewer starts again). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "round": {
+                     *         "roundId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10:9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *         "codingRunId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "reviewRunId": "pending:agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10:9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *         "pull": {
+                     *           "owner": "example-org",
+                     *           "repo": "storefront",
+                     *           "number": 42,
+                     *           "headSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *           "url": "https://github.com/example-org/storefront/pull/42"
+                     *         },
+                     *         "status": "queued",
+                     *         "findings": [],
+                     *         "summary": "",
+                     *         "generation": 1
+                     *       },
+                     *       "action": "rerun"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OrchestratorResult"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The body is not a JSON object, or `clientOperationId` is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The thread has no review yet. A missing thread gets `Run not found.` in `error`. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "round_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused the review, or its answer is not known. Read `userMessage`: check GitHub before you retry when the review may be there. The body also holds `round`. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "round": {
+                     *         "roundId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10:9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *         "codingRunId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "reviewRunId": "agent-tool:chain-review-example",
+                     *         "pull": {
+                     *           "owner": "example-org",
+                     *           "repo": "storefront",
+                     *           "number": 42,
+                     *           "headSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *           "url": "https://github.com/example-org/storefront/pull/42"
+                     *         },
+                     *         "status": "failed",
+                     *         "findings": [
+                     *           {
+                     *             "id": "a1b2c3d4e5f60718",
+                     *             "path": "src/cart.ts",
+                     *             "line": 1,
+                     *             "category": "bug",
+                     *             "severity": "high",
+                     *             "confidence": "confirmed",
+                     *             "title": "Limit is not checked on update",
+                     *             "failureScenario": "A shopper changes the quantity to 500 and the cart accepts it.",
+                     *             "triage": "open"
+                     *           }
+                     *         ],
+                     *         "summary": "One problem found.",
+                     *         "generation": 1,
+                     *         "error": "GitHub review failed 422"
+                     *       },
+                     *       "userMessage": "GitHub rejected the review post. You can retry again."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description Shiba has no GitHub credential for this repository. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured",
+                     *       "userMessage": "GitHub is not configured, so the review cannot be posted."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -4147,49 +6001,82 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1OrchestratorResult */
+            /** @description `reviewLoop` is `null` until someone saves settings for this thread. `updatedAt` is in milliseconds. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "reviewLoop": {
+                     *         "threadId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "enabled": true,
+                     *         "autoMerge": false,
+                     *         "updatedAt": 1768471200000
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OrchestratorResult"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The thread id in the path is badly encoded. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -4198,7 +6085,7 @@ export interface operations {
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4214,53 +6101,93 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
+        /** @description Send only the fields to change. A field that you leave out keeps its value. `enabled` and `autoMerge` start as `false`. `autoMerge` works only while `enabled` is `true` and the review is posted. An open or resolved `high` finding stops it, and an `irrelevant` one does not. Any field other than `enabled`, `autoMerge` and `pullRequestId` gets `400`. That includes `clientOperationId` for now. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "enabled": true,
+                 *       "autoMerge": false
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1ReviewLoopBody"];
             };
         };
         responses: {
-            /** @description V1OrchestratorResult */
+            /** @description The saved settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "reviewLoop": {
+                     *         "threadId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "enabled": true,
+                     *         "autoMerge": false,
+                     *         "updatedAt": 1768471200000
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OrchestratorResult"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description The body is not a JSON object, or a field is unknown or not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -4269,7 +6196,7 @@ export interface operations {
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4285,54 +6212,122 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
+                /**
+                 * @description The finding `id` from the review.
+                 * @example a1b2c3d4e5f60718
+                 */
                 findingId: string;
             };
             cookie?: never;
         };
+        /** @description `triage` is required: `open`, `resolved` or `irrelevant`. Other fields are ignored. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "triage": "resolved"
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1ReviewFindingTriageBody"];
             };
         };
         responses: {
-            /** @description V1OrchestratorResult */
+            /** @description The review with the changed finding. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "round": {
+                     *         "roundId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10:9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *         "codingRunId": "agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10",
+                     *         "reviewRunId": "agent-tool:chain-review-example",
+                     *         "pull": {
+                     *           "owner": "example-org",
+                     *           "repo": "storefront",
+                     *           "number": 42,
+                     *           "headSha": "9f2c4e6a8b0d1f3a5c7e9b1d3f5a7c9e1b3d5f70",
+                     *           "url": "https://github.com/example-org/storefront/pull/42"
+                     *         },
+                     *         "status": "posted",
+                     *         "findings": [
+                     *           {
+                     *             "id": "a1b2c3d4e5f60718",
+                     *             "path": "src/cart.ts",
+                     *             "line": 1,
+                     *             "category": "bug",
+                     *             "severity": "high",
+                     *             "confidence": "confirmed",
+                     *             "title": "Limit is not checked on update",
+                     *             "failureScenario": "A shopper changes the quantity to 500 and the cart accepts it.",
+                     *             "triage": "resolved"
+                     *           }
+                     *         ],
+                     *         "summary": "One problem found.",
+                     *         "githubReviewId": 7001,
+                     *         "postedAt": 1768471200000,
+                     *         "generation": 0
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OrchestratorResult"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `triage` is missing or not valid, or the thread has no review. An id with bad encoding gets `invalid_id`. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The latest review has no finding with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "finding_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description The caller used an organization API key. Those keys cannot reach thread data yet. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "tenant_runtime_unavailable",
+                     *       "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -4341,7 +6336,7 @@ export interface operations {
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4355,41 +6350,75 @@ export interface operations {
     "previews.getPreview": {
         parameters: {
             query?: {
+                /**
+                 * @description A name for the preview. It comes back in the answer. The default is `default`.
+                 * @example web
+                 */
                 name?: string | string[];
+                /**
+                 * @description The port of the app, from 3000 to 9999. It comes back in the answer.
+                 * @example 3000
+                 */
                 port?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1Preview */
+            /** @description The preview state. `reason` says why there is no preview. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "preview": {
+                     *         "name": "web",
+                     *         "status": "unsupported",
+                     *         "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+                     *         "port": 3000
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Preview"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `port` is not a whole number from 3000 to 9999. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
@@ -4398,18 +6427,30 @@ export interface operations {
     "previews.startPreview": {
         parameters: {
             query?: {
+                /**
+                 * @description A name for the preview. It comes back in the answer. The default is `default`.
+                 * @example web
+                 */
                 name?: string | string[];
+                /**
+                 * @description The port of the app, from 3000 to 9999. It comes back in the answer.
+                 * @example 3000
+                 */
                 port?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Not returned yet. Live previews are not built. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4418,30 +6459,49 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `port` is not a whole number from 3000 to 9999. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1NotImplementedDetail */
+            /** @description Live previews are not supported. Organization API keys also get this code, with the error `tenant_runtime_unavailable`. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "not_implemented",
+                     *       "code": "not_implemented",
+                     *       "detail": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplementedDetail"];
                 };
             };
@@ -4450,42 +6510,81 @@ export interface operations {
     "previews.getPreviewAccess": {
         parameters: {
             query?: {
+                /**
+                 * @description A name for the preview. It comes back in the answer. The default is `default`.
+                 * @example web
+                 */
                 name?: string | string[];
+                /**
+                 * @description The port of the app, from 3000 to 9999. It comes back in the answer.
+                 * @example 3000
+                 */
                 port?: string | string[];
+                /**
+                 * @description The full address of the page that will show the preview. The code requires it, and a missing or bad address gets `400`.
+                 * @example https://app.example.com
+                 */
                 frameOrigin?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description The thread id, which is also the run id. Encode it for a URL.
+                 * @example agent-tool:3f1c9a52-7b0e-4d86-9c41-2a5e8d7f6b10
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1Preview */
+            /** @description The preview state. `gateway` is `null` because there is no preview to open. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "preview": {
+                     *         "name": "web",
+                     *         "status": "unsupported",
+                     *         "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+                     *         "port": 3000,
+                     *         "gateway": null
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Preview"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `frameOrigin` is missing or is not a full address. Or `port` is not from 3000 to 9999. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description The caller has no thread with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "error": "Run not found."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
@@ -4500,16 +6599,44 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1RepositoryInstallations */
+            /** @description Always one item with the id `pat`. The server uses one token and not a GitHub App. It holds at most 100 repositories, the latest updated first. `framework` is always `null`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "installations": [
+                     *         {
+                     *           "id": "pat",
+                     *           "installationId": 0,
+                     *           "apiBaseUrl": "https://api.github.com",
+                     *           "accountLogin": "example-org",
+                     *           "accountType": "Organization",
+                     *           "repositories": [
+                     *             {
+                     *               "id": "100200300",
+                     *               "installationId": "pat",
+                     *               "repositoryId": 100200300,
+                     *               "fullName": "example-org/storefront",
+                     *               "apiBaseUrl": "https://api.github.com",
+                     *               "cloneUrl": "https://github.com/example-org/storefront.git",
+                     *               "language": "TypeScript",
+                     *               "framework": null,
+                     *               "defaultBranch": "main",
+                     *               "private": true
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RepositoryInstallations"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4518,30 +6645,48 @@ export interface operations {
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description GitHub answered 404. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused the request, failed, or did not answer in 30 seconds. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -4556,16 +6701,29 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1RepositoryList */
+            /** @description The repositories. Pass `id` to the branch and inspect operations. There are no more pages. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "repositories": [
+                     *         {
+                     *           "id": "100200300",
+                     *           "fullName": "example-org/storefront",
+                     *           "defaultBranch": "main",
+                     *           "private": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RepositoryList"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description This code is declared for the whole group. This operation does not return it. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4574,30 +6732,48 @@ export interface operations {
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description GitHub answered 404. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused the request, failed, or did not answer in 30 seconds. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -4608,54 +6784,91 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The numeric GitHub id, or `owner/repo` encoded as one path part (`example-org%2Fstorefront`).
+                 * @example 100200300
+                 */
                 repositoryId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1RepositoryBranches */
+            /** @description The branch names. There are no more pages. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "branches": [
+                     *         "main",
+                     *         "develop"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RepositoryBranches"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `repositoryId` is not a number and not `owner/repo`. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_repository"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description GitHub has no such repository, or the server's token cannot read it. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused the request, failed, or did not answer in 30 seconds. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -4666,54 +6879,109 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The numeric GitHub id, or `owner/repo` encoded as one path part (`example-org%2Fstorefront`).
+                 * @example 100200300
+                 */
                 repositoryId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1RepositoryInspection */
+            /** @description The suggested setup. `framework` and `previewPort` are `null` for a framework that Shiba does not know. `scripts` is empty when there is no `package.json`. `invalid` is `true` when the file is not valid JSON. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "inspection": {
+                     *         "framework": "nextjs",
+                     *         "settings": {
+                     *           "path": ".",
+                     *           "previewPort": 3000,
+                     *           "invalid": false,
+                     *           "scripts": {
+                     *             "setup": {
+                     *               "enabled": true,
+                     *               "command": "pnpm install"
+                     *             },
+                     *             "run": {
+                     *               "enabled": true,
+                     *               "command": "pnpm run dev"
+                     *             },
+                     *             "archive": {
+                     *               "enabled": false,
+                     *               "command": null
+                     *             }
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RepositoryInspection"];
                 };
             };
-            /** @description V1InvalidRequest */
+            /** @description `repositoryId` is not a number and not `owner/repo`. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_repository"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1InvalidRequest"];
                 };
             };
-            /** @description V1ResourceNotFound */
+            /** @description GitHub has no such repository, or the server's token cannot read it. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ResourceNotFound"];
                 };
             };
-            /** @description V1GithubRequestFailed */
+            /** @description GitHub refused the request, failed, or did not answer in 30 seconds. */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_request_failed"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubRequestFailed"];
                 };
             };
-            /** @description V1GithubNotConfigured */
+            /** @description This Shiba server has no `GITHUB_TOKEN`. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "github_not_configured"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
                 };
             };
@@ -4722,42 +6990,98 @@ export interface operations {
     "threads.messages": {
         parameters: {
             query?: {
+                /**
+                 * @description The most messages to return. The default and the maximum are 500. A higher number counts as 500.
+                 * @example 50
+                 */
                 limit?: string | string[];
+                /**
+                 * @description A whole number, 0 or more. The default is 5000. It has no effect today.
+                 * @example 100
+                 */
                 activityLimit?: string | string[];
+                /**
+                 * @description The `nextCursor` of the last page. It returns older messages. Leave it out for the newest page.
+                 * @example eyJpZCI6IjdkMGMxZjNhLTUyYjgtNGUwZS05YTQxLTJjNmYwYjhkMWU1NTphc3Npc3RhbnQiLCJjcmVhdGVkQXQiOiIyMDI2LTA5LTIxVDEyOjE0OjAwLjAwMFoifQ
+                 */
                 cursor?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1ThreadMessages */
+            /** @description One page of messages. `nextCursor` is null when no older messages exist. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "messages": [
+                     *         {
+                     *           "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55:user",
+                     *           "threadId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *           "runId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *           "role": "user",
+                     *           "kind": "chat",
+                     *           "content": "Fix the total on the cart page",
+                     *           "createdAt": "2026-09-21T12:00:00.000Z"
+                     *         },
+                     *         {
+                     *           "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55:assistant",
+                     *           "threadId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *           "runId": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *           "role": "assistant",
+                     *           "kind": "chat",
+                     *           "content": "The cart total now includes the discount.",
+                     *           "createdAt": "2026-09-21T12:14:00.000Z"
+                     *         }
+                     *       ],
+                     *       "hasMore": false,
+                     *       "activityHasMore": false,
+                     *       "nextCursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadMessages"];
                 };
             };
-            /** @description V1ThreadBadRequest */
+            /** @description `limit` or `activityLimit` is not a valid number, or the cursor is unknown. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_cursor"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
-            /** @description V1ThreadNotFound */
+            /** @description No thread with this id is in your store. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "thread_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
@@ -4766,52 +7090,133 @@ export interface operations {
     "threads.export": {
         parameters: {
             query?: {
+                /**
+                 * @description How much to export: `messages` (default) or `activity`, which adds the run steps. `full` returns 501.
+                 * @example activity
+                 */
                 level?: string | string[];
+                /**
+                 * @description The file type: `markdown` (default) or `json`.
+                 * @example json
+                 */
                 format?: string | string[];
+                /**
+                 * @description `true` (default) or `false`. It only sets `includeSubagents` in the JSON file. No subagent text is added.
+                 * @example false
+                 */
                 subagents?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1ThreadExport */
+            /** @description The file as an attachment, named `transcript.md` or `transcript.json`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "schemaVersion": 1,
+                     *       "exportedAt": "2026-09-21T13:05:00.000Z",
+                     *       "level": "activity",
+                     *       "includeSubagents": false,
+                     *       "thread": {
+                     *         "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *         "title": "Fix the total on the cart page",
+                     *         "createdAt": "2026-09-21T12:00:00.000Z"
+                     *       },
+                     *       "runs": [
+                     *         {
+                     *           "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55",
+                     *           "status": "completed",
+                     *           "createdAt": "2026-09-21T12:00:00.000Z",
+                     *           "entries": [
+                     *             {
+                     *               "type": "message",
+                     *               "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55:user",
+                     *               "role": "user",
+                     *               "author": "user",
+                     *               "content": "Fix the total on the cart page",
+                     *               "createdAt": "2026-09-21T12:00:00.000Z"
+                     *             },
+                     *             {
+                     *               "type": "message",
+                     *               "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55:assistant",
+                     *               "role": "assistant",
+                     *               "author": "assistant",
+                     *               "content": "The cart total now includes the discount.",
+                     *               "createdAt": "2026-09-21T12:14:00.000Z"
+                     *             },
+                     *             {
+                     *               "type": "tool_call",
+                     *               "id": "7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55:signal:0",
+                     *               "createdAt": "2026-09-21T12:01:00.000Z",
+                     *               "toolName": "sandbox.ready",
+                     *               "label": "sandbox.ready",
+                     *               "status": "completed"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadExport"];
                     "text/markdown": string;
                 };
             };
-            /** @description V1ThreadBadRequest */
+            /** @description `level`, `format` or `subagents` has an unknown value. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_export_options"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
-            /** @description V1ThreadNotFound */
+            /** @description No thread with this id is in your store. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "thread_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
-            /** @description V1NotImplemented */
+            /** @description `level` is `full`, or the caller used an org API key. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "not_implemented",
+                     *       "detail": "Full harness transcripts are not persisted."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplemented"];
                 };
             };
@@ -4822,36 +7227,58 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1ThreadQuestions */
+            /** @description An empty list for every thread that exists. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "questions": []
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadQuestions"];
                 };
             };
-            /** @description V1ThreadBadRequest */
+            /** @description The thread id in the path has broken encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
-            /** @description V1ThreadNotFound */
+            /** @description No thread with this id is in your store. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "thread_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
@@ -4862,18 +7289,32 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
+                /**
+                 * @description The id of the question. No id is valid today.
+                 * @example question-1
+                 */
                 questionId: string;
             };
             cookie?: never;
         };
+        /** @description Any JSON object. The fields are not read. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "answer": "Use the staging database"
+                 *     }
+                 */
                 "application/json": components["schemas"]["V1ThreadQuestionAnswer"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Not returned today. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4882,21 +7323,33 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description V1ThreadBadRequest */
+            /** @description The body is not a JSON object. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
-            /** @description V1ThreadNotFound | V1QuestionNotFound */
+            /** @description The thread or the question does not exist. Every valid request ends here. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "question_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadNotFound"] | components["schemas"]["V1QuestionNotFound"];
                 };
             };
@@ -4907,17 +7360,23 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The id of the thread. A thread has one run, and both use the same id.
+                 * @example 7d0c1f3a-52b8-4e0e-9a41-2c6f0b8d1e55
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
+        /** @description Any JSON object. The fields are not read. */
         requestBody: {
             content: {
+                /** @example {} */
                 "application/json": components["schemas"]["V1ThreadQuestionAnswer"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Not returned today. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4926,30 +7385,49 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description V1ThreadBadRequest */
+            /** @description The body is not a JSON object. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
-            /** @description V1ThreadNotFound */
+            /** @description No thread with this id is in your store. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "thread_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
-            /** @description V1NotImplemented */
+            /** @description Compaction is not supported yet. Org API keys also get 501. */
             501: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "not_implemented",
+                     *       "detail": "The run registry does not support conversation compaction."
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1NotImplemented"];
                 };
             };
@@ -4958,23 +7436,59 @@ export interface operations {
     "runs.list": {
         parameters: {
             query?: {
+                /**
+                 * @description A number from 1 to 100. It is checked, but it changes nothing because there is one run.
+                 * @example 20
+                 */
                 limit?: string | string[];
+                /** @description Do not send it. There is no second page, so any value gives a 400 answer. */
                 cursor?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The one run of the thread. `startedAt` is null until the agent starts. `finishedAt` is null while the run is active. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "nextCursor": null,
+                     *       "runs": [
+                     *         {
+                     *           "id": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "status": "completed",
+                     *           "expectedDeliverables": [
+                     *             "report.md"
+                     *           ],
+                     *           "deliverables": [
+                     *             {
+                     *               "path": "report.md",
+                     *               "mediaType": "text/markdown",
+                     *               "bytes": 2048,
+                     *               "sha256": "4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f"
+                     *             }
+                     *           ],
+                     *           "createdAt": "2026-03-04T09:15:00.000Z",
+                     *           "startedAt": "2026-03-04T09:16:12.000Z",
+                     *           "finishedAt": "2026-03-04T09:24:40.000Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5028,21 +7542,33 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description The limit is not from 1 to 100, or a cursor was sent. A malformed thread ID gives `invalid_thread`. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_cursor"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description No run with this ID exists for the caller. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
@@ -5053,18 +7579,61 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The run with its task and its final summary. `finishedAt` is null while the run is active. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "run": {
+                     *         "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *         "status": "completed",
+                     *         "finishedAt": "2026-03-04T09:24:40.000Z",
+                     *         "expectedDeliverables": [
+                     *           "report.md"
+                     *         ],
+                     *         "deliverables": [
+                     *           {
+                     *             "path": "report.md",
+                     *             "mediaType": "text/markdown",
+                     *             "bytes": 2048,
+                     *             "sha256": "4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f"
+                     *           }
+                     *         ],
+                     *         "userMessage": {
+                     *           "id": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21:user",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "role": "user",
+                     *           "kind": "chat",
+                     *           "content": "Write a report on the slow tests.",
+                     *           "createdAt": "2026-03-04T09:15:00.000Z"
+                     *         },
+                     *         "assistantMessage": {
+                     *           "id": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21:assistant",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "role": "assistant",
+                     *           "kind": "chat",
+                     *           "content": "I wrote the report. Three tests take most of the time.",
+                     *           "createdAt": "2026-03-04T09:24:40.000Z"
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5132,21 +7701,33 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description The thread ID in the path has broken percent-encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description No run with this ID exists for the caller. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
@@ -5157,18 +7738,31 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The active run, or null when the run has ended. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "activeRun": {
+                     *         "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *         "status": "running"
+                     *       }
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5180,21 +7774,33 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description The thread ID in the path has broken percent-encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description No run with this ID exists for the caller. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
@@ -5205,19 +7811,37 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
+                /**
+                 * @description ID of the run. It must equal the thread ID, or the answer is 404.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 runId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The failure code, a message for people, and whether a time limit was hit. The code is `unknown` when none was recorded. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "detail": {
+                     *         "code": "request_timeout",
+                     *         "message": "The request timed out; retrying may succeed.",
+                     *         "timedOut": true
+                     *       }
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5229,21 +7853,33 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description An ID in the path has broken percent-encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description The run does not exist, or it did not fail. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_failure_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
@@ -5252,25 +7888,77 @@ export interface operations {
     getThreadRunActivity: {
         parameters: {
             query?: {
+                /**
+                 * @description Most items to return in one page, from 1 to 100. The default is 100.
+                 * @example 2
+                 */
                 limit?: string | string[];
+                /**
+                 * @description ID of the last item you have. Use `nextCursor` from the last page.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21:signal:1
+                 */
                 cursor?: string | string[];
+                /**
+                 * @description Optional. The only value allowed is `cursor`, and it changes nothing.
+                 * @example cursor
+                 */
                 pagination?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
+                /**
+                 * @description ID of the run. It must equal the thread ID, or the answer is 404.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 runId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description One page of steps. `activitySpanDurationMs` covers all steps, not this page. `activeDurationMs` is always null. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "items": [
+                     *         {
+                     *           "kind": "tool",
+                     *           "id": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21:signal:0",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "toolName": "sandbox.ready",
+                     *           "status": "completed",
+                     *           "createdAt": "2026-03-04T09:15:40.000Z",
+                     *           "description": "sandbox.ready"
+                     *         },
+                     *         {
+                     *           "kind": "tool",
+                     *           "id": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21:signal:1",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "toolName": "harness.started",
+                     *           "status": "completed",
+                     *           "createdAt": "2026-03-04T09:16:12.000Z",
+                     *           "description": "harness.started"
+                     *         }
+                     *       ],
+                     *       "hasMore": true,
+                     *       "nextCursor": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21:signal:1",
+                     *       "activitySpanDurationMs": 508000,
+                     *       "activeDurationMs": null,
+                     *       "activeDurationProvenance": "unknown"
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5294,21 +7982,33 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description The limit or `pagination` is wrong (`invalid_request`), or the cursor matches no item (`invalid_cursor`). */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_cursor"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description No such run exists, or the run ID differs from the thread ID. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
@@ -5319,19 +8019,37 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
+                /**
+                 * @description ID of the run. It must equal the thread ID, or the answer is 404.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 runId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The first time, the last time, and the milliseconds between them. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "bounds": {
+                     *         "firstActivityAt": "2026-03-04T09:15:40.000Z",
+                     *         "lastActivityAt": "2026-03-04T09:24:08.000Z",
+                     *         "durationMs": 508000
+                     *       }
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5343,21 +8061,33 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description An ID in the path has broken percent-encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_thread"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description No such run exists, or the run ID differs from the thread ID. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
@@ -5368,12 +8098,22 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
+        /** @description `runId` is required and must equal the thread ID. `clientOperationId` is optional, with at most 64 characters. It is checked but not used. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21"
+                 *     }
+                 */
                 "application/json": {
                     runId: string;
                     clientOperationId?: string;
@@ -5383,12 +8123,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The run after the stop. `status` can also be `completed` or `failed` when the run had already ended. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "result": {
+                     *         "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *         "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *         "status": "cancelled"
+                     *       }
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5401,21 +8151,33 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description The body is not a JSON object, `runId` is missing, or `clientOperationId` is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description The run does not exist, or `runId` differs from the thread ID. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
@@ -5426,12 +8188,22 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread. It is also the ID of the only run in that thread.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
+        /** @description Send `{}` or a `clientOperationId` of at most 64 characters. A repeat with the same key returns the same approval. `runId` is ignored. */
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "clientOperationId": "retry-2026-03-04-01"
+                 *     }
+                 */
                 "application/json": {
                     runId?: string;
                     clientOperationId?: string;
@@ -5441,12 +8213,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The retry waits for approval. `threadId` is the old thread, and `approvalId` names the approval to decide. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "result": {
+                     *         "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *         "status": "waiting",
+                     *         "approvalId": "e81f3c5d-0a96-47b2-b4de-25c7f9016a8b"
+                     *       }
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
@@ -5459,30 +8241,48 @@ export interface operations {
                     };
                 };
             };
-            /** @description V1RunsBadRequest */
+            /** @description The body is not valid (`invalid_request`), or the `Idempotency-Key` header is (`invalid_idempotency_key`). */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_request"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsBadRequest"];
                 };
             };
-            /** @description V1RunsNotFound */
+            /** @description No run with this ID exists for the caller. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_not_found"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsNotFound"];
                 };
             };
-            /** @description V1RunsConflict */
+            /** @description The run is still active (`run_active`), or its secret variables are gone (`environment_discarded`). */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "run_active"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1RunsConflict"];
                 };
             };
@@ -5497,12 +8297,23 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1BillingPlan */
+            /** @description The fixed plan values. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "plan": {
+                     *         "plan": "scale",
+                     *         "billingInterval": "monthly",
+                     *         "sandboxIdleMinutes": 5,
+                     *         "seatCount": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1BillingPlan"];
                 };
             };
@@ -5517,12 +8328,34 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1BillingSummary */
+            /** @description With no daily limit, `dailyIncludedCredits` is `null` and `remainingCredits` is `0`. Use `available` to see if a new run can start. It turns `false` when the daily or monthly limit is reached. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "billing": {
+                     *         "customerId": "self-hosted",
+                     *         "featureId": "self-hosted",
+                     *         "grantedCredits": 10,
+                     *         "remainingCredits": 9,
+                     *         "usedCredits": 1,
+                     *         "heldCredits": 0.5,
+                     *         "available": true,
+                     *         "nextResetAt": "2026-12-22T00:00:00.000Z",
+                     *         "includedPeriodStart": "2026-12-21T00:00:00.000Z",
+                     *         "includedCredits": 10,
+                     *         "remainingIncludedCredits": 9,
+                     *         "prepaidCredits": 0,
+                     *         "dailyIncludedCredits": 10,
+                     *         "remainingDailyIncludedCredits": 9,
+                     *         "creditsNeededToStartRun": 0
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1BillingSummary"];
                 };
             };
@@ -5537,12 +8370,24 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1OrgUsage */
+            /** @description The totals. `events` is the number of runs that reported usage. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "usage": {
+                     *         "orgId": "self-hosted",
+                     *         "totalCostMicros": 1000000,
+                     *         "inputTokens": 48200,
+                     *         "outputTokens": 6100,
+                     *         "events": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1OrgUsage"];
                 };
             };
@@ -5553,18 +8398,59 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description The id of one of your threads.
+                 * @example run_example1
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1ThreadUsage */
+            /** @description The usage of this thread. `runtimeMs` stays `0` while the run is active. `spendLimitMicros` is `null` when no limit per run is set. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "usage": {
+                     *         "totalCostMicros": 257334,
+                     *         "spendLimitMicros": 2000000,
+                     *         "threadVersion": 3,
+                     *         "llmCostMicros": 250000,
+                     *         "vmCostMicros": 7334,
+                     *         "vmCostSource": "instance-type-rates",
+                     *         "vmCostStatus": "estimated",
+                     *         "vmCostProvenance": {
+                     *           "source": "instance-type-rates",
+                     *           "instanceType": "standard-3",
+                     *           "pricingVersion": "cloudflare-containers-2026-11-13",
+                     *           "startedAt": 1797850000000,
+                     *           "endedAt": 1797850120000
+                     *         },
+                     *         "vmCostUpdatedAt": 1797850120000,
+                     *         "vmCpuSeconds": 240,
+                     *         "vmRamGbSeconds": 960,
+                     *         "vmDiskGbSeconds": 1920,
+                     *         "runCount": 1,
+                     *         "usesCodexSubscription": false,
+                     *         "usesGrokSubscription": false,
+                     *         "usesClaudeCodeSubscription": false,
+                     *         "usesByok": false,
+                     *         "usesGateway": false,
+                     *         "inputTokens": 18400,
+                     *         "outputTokens": 2300,
+                     *         "latestContextTokens": 0,
+                     *         "latestContextSource": null,
+                     *         "topModel": "anthropic/claude-sonnet-4-6",
+                     *         "runtimeMs": 110000
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1ThreadUsage"];
                 };
             };
@@ -5573,32 +8459,78 @@ export interface operations {
     "subagents.listThreadSubagents": {
         parameters: {
             query?: {
+                /**
+                 * @description Most subagents to return in one page, from 1 to 100. The default is 50.
+                 * @example 20
+                 */
                 limit?: string | string[];
+                /**
+                 * @description ID of the last subagent you have. Use `cursor` from the last page.
+                 * @example agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354
+                 */
                 cursor?: string | string[];
             };
             header?: never;
             path: {
+                /**
+                 * @description ID of the thread whose subagents you want.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1SubagentPage */
+            /** @description One page of subagents. `cursor` is null on the last page. `usage` is null when no usage was reported. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "parentId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "subagentPath": "1",
+                     *           "taskPath": "1",
+                     *           "projectId": "https://github.com/example-org/example-repo",
+                     *           "title": "Find the slowest test files",
+                     *           "status": "completed",
+                     *           "archived": false,
+                     *           "usage": {
+                     *             "inputTokens": 18200,
+                     *             "outputTokens": 2100,
+                     *             "costUsd": 0.09
+                     *           },
+                     *           "role": "fixer",
+                     *           "sandboxMode": "fresh",
+                     *           "createdAt": "2026-03-04T09:16:12.000Z",
+                     *           "updatedAt": "2026-03-04T09:20:05.000Z",
+                     *           "lastActivityAt": "2026-03-04T09:20:05.000Z"
+                     *         }
+                     *       ],
+                     *       "cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1SubagentPage"];
                 };
             };
-            /** @description V1SubagentBadRequest */
+            /** @description The limit is not 1 to 100, or the cursor is not in this thread. A malformed ID gives `invalid_id`. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_limit"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1SubagentBadRequest"];
                 };
             };
@@ -5609,36 +8541,75 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the subagent. It is the run ID of the child run.
+                 * @example agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354
+                 */
                 subagentId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1Subagent */
+            /** @description The subagent. `threadId` is the top thread, and `parentId` is the run that started it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354",
+                     *       "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *       "parentId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *       "subagentPath": "1",
+                     *       "taskPath": "1",
+                     *       "projectId": "https://github.com/example-org/example-repo",
+                     *       "title": "Find the slowest test files",
+                     *       "status": "completed",
+                     *       "archived": false,
+                     *       "usage": {
+                     *         "inputTokens": 18200,
+                     *         "outputTokens": 2100,
+                     *         "costUsd": 0.09
+                     *       },
+                     *       "role": "fixer",
+                     *       "sandboxMode": "fresh",
+                     *       "createdAt": "2026-03-04T09:16:12.000Z",
+                     *       "updatedAt": "2026-03-04T09:20:05.000Z",
+                     *       "lastActivityAt": "2026-03-04T09:20:05.000Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1Subagent"];
                 };
             };
-            /** @description V1SubagentBadRequest */
+            /** @description The subagent ID in the path has broken percent-encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_id"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1SubagentBadRequest"];
                 };
             };
-            /** @description V1SubagentNotFound */
+            /** @description The run is not a subagent, or its parent is not visible to the caller. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/SubagentNotFound",
+                     *       "subagentId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1SubagentNotFound"];
                 };
             };
@@ -5649,36 +8620,77 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description ID of the subagent. It is the run ID of the child run.
+                 * @example agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354
+                 */
                 subagentId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description V1SubagentMessagePage */
+            /** @description The task, then the summary when there is one. `cursor` is always null. `threadId` holds the subagent ID here. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354:user",
+                     *           "threadId": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354",
+                     *           "runId": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354",
+                     *           "role": "user",
+                     *           "kind": "chat",
+                     *           "content": "Find the slowest test files",
+                     *           "createdAt": "2026-03-04T09:16:12.000Z"
+                     *         },
+                     *         {
+                     *           "id": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354:assistant",
+                     *           "threadId": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354",
+                     *           "runId": "agent-tool:9d42a6f0-73be-4c15-8e02-6fa1b7c9d354",
+                     *           "role": "assistant",
+                     *           "kind": "chat",
+                     *           "content": "Three files take 80 percent of the time.",
+                     *           "createdAt": "2026-03-04T09:20:05.000Z"
+                     *         }
+                     *       ],
+                     *       "cursor": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1SubagentMessagePage"];
                 };
             };
-            /** @description V1SubagentBadRequest */
+            /** @description The subagent ID in the path has broken percent-encoding. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_id"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1SubagentBadRequest"];
                 };
             };
-            /** @description V1SubagentNotFound */
+            /** @description The run is not a subagent, or its parent is not visible to the caller. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "_tag": "shiba/SubagentNotFound",
+                     *       "subagentId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1SubagentNotFound"];
                 };
             };
@@ -5687,11 +8699,35 @@ export interface operations {
     listEvents: {
         parameters: {
             query?: {
+                /**
+                 * @description Return events after this one. Use `nextCursor` from the last page. Digits only. Without it, the list starts at the oldest kept event.
+                 * @example 40
+                 */
                 cursor?: string | string[];
+                /**
+                 * @description Most events to return in one page, from 1 to 500. The default is 100.
+                 * @example 50
+                 */
                 limit?: string | string[];
+                /**
+                 * @description Event types to keep, split by commas. Spaces around a name are ignored. An unknown type matches nothing.
+                 * @example run.started,run.completed
+                 */
                 types?: string | string[];
+                /**
+                 * @description Keep only events of this project. The value is the repository URL.
+                 * @example https://github.com/example-org/example-repo
+                 */
                 projectId?: string | string[];
+                /**
+                 * @description Keep only events of this thread. Approval events have no thread, so this drops them.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 threadId?: string | string[];
+                /**
+                 * @description Keep only events of this run. It is the same value as the thread ID.
+                 * @example agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21
+                 */
                 runId?: string | string[];
             };
             header?: never;
@@ -5700,30 +8736,83 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1EventsPage */
+            /** @description One page of events. Send `nextCursor` as `cursor` to continue, even when `hasMore` is false. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "events": [
+                     *         {
+                     *           "id": "evt_41",
+                     *           "orgId": "self-hosted",
+                     *           "projectId": "https://github.com/example-org/example-repo",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "sequence": "41",
+                     *           "type": "run.started",
+                     *           "data": {
+                     *             "id": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *             "status": "running"
+                     *           },
+                     *           "occurredAt": "2026-03-04T09:16:12.000Z",
+                     *           "publishedAt": "2026-03-04T09:16:12.000Z",
+                     *           "cursor": "41"
+                     *         },
+                     *         {
+                     *           "id": "evt_42",
+                     *           "orgId": "self-hosted",
+                     *           "projectId": "https://github.com/example-org/example-repo",
+                     *           "threadId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "runId": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *           "sequence": "42",
+                     *           "type": "run.completed",
+                     *           "data": {
+                     *             "id": "agent-tool:5b0e7c1a-2f64-4d0b-9a57-c1d8e3f40a21",
+                     *             "status": "completed"
+                     *           },
+                     *           "occurredAt": "2026-03-04T09:24:40.000Z",
+                     *           "publishedAt": "2026-03-04T09:24:40.000Z",
+                     *           "cursor": "42"
+                     *         }
+                     *       ],
+                     *       "hasMore": false,
+                     *       "nextCursor": "42"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1EventsPage"];
                 };
             };
-            /** @description V1EventsBadRequest */
+            /** @description The limit is not from 1 to 500, or the cursor is not digits only. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "invalid_limit"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1EventsBadRequest"];
                 };
             };
-            /** @description V1EventsCursorExpired */
+            /** @description Events after this cursor are no longer kept. Start again without a cursor. */
             410: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": false,
+                     *       "error": "cursor_expired"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1EventsCursorExpired"];
                 };
             };
@@ -5738,12 +8827,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description V1EventHead */
+            /** @description The newest cursor. Send it as `cursor` to get only later events. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "cursor": "42"
+                     *     }
+                     */
                     "application/json": components["schemas"]["V1EventHead"];
                 };
             };

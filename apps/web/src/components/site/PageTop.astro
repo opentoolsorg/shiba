@@ -1,0 +1,26 @@
+---
+import '../../styles/crew.css';
+import { EARLY_ACCESS } from '../../data/site-navigation';
+import { crew, type Coat, type CrewState } from '../../lib/crew';
+
+/** The top of every marketing page: one crew member, one short title, one line, two buttons. */
+interface Props {
+	title: string;
+	lead: string;
+	coat?: Coat;
+	state?: CrewState;
+	more?: { label: string; href: string };
+	/** Turn the early access button off where the page has its own action. */
+	cta?: boolean;
+}
+const { title, lead, coat = 'main', state = 'idle', more, cta = true } = Astro.props;
+---
+
+<section class="ptop">
+	<div class="wrap">
+		<div class="pcrew" data-walk-in set:html={crew({ coat, state })} />
+		<h1>{title}</h1>
+		<p class="lead">{lead}</p>
+		{(cta || more) && <div class="row">{cta && <a class="btn" href={EARLY_ACCESS}>Get early access</a>}{more && <a class="btn quiet" href={more.href}>{more.label}</a>}</div>}
+	</div>
+</section>
