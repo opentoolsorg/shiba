@@ -24,6 +24,7 @@ import {
   EMPLOYEE_SURFACES_ROUTE,
   handleEmployeeSurfaceConversations,
   handleEmployeeSurfacesOverview,
+  readTeamSurfacesEarly,
 } from "./employee-surface-routes.js";
 import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
 import type { Env } from "./env.js";
@@ -61,6 +62,9 @@ export async function handleCustomAgents(
 ): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/custom-agents")) return null;
+  const earlySurfaces = !authenticatedAuth && request.method === "GET" && EMPLOYEE_SURFACES_ROUTE.test(url.pathname)
+    ? readTeamSurfacesEarly(request, env)
+    : undefined;
   const auth =
     authenticatedAuth ??
     (await resolveOrgForApiRequest(request, env, {
@@ -202,7 +206,7 @@ export async function handleCustomAgents(
     return handleEmployeeRuntimeRequest(request, env, auth, runtimeAgentId, action);
   }
 
-  if (EMPLOYEE_SURFACES_ROUTE.test(url.pathname)) return handleEmployeeSurfacesOverview(request, env, auth);
+  if (EMPLOYEE_SURFACES_ROUTE.test(url.pathname)) return handleEmployeeSurfacesOverview(request, env, auth, earlySurfaces);
   const surfaceRoute = url.pathname.match(EMPLOYEE_SURFACE_ROUTE);
   if (surfaceRoute) return handleEmployeeSurfaceConversations(request, env, auth, surfaceRoute[1]!, surfaceRoute[2]);
 
