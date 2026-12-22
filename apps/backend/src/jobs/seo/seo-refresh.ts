@@ -5,6 +5,7 @@
 import type { KnowledgeFile, SearchNumbers, SeoRefreshResult } from "@shiba/shared";
 import type { Env } from "../../env.js";
 import { openTable } from "../data/data-question.js";
+import { MAX_TEXT_CHARS } from "../data/data-table-do.js";
 import type { Cell, TableColumn, TableInfo } from "../data/read-table.js";
 import { JobError } from "../job-model.js";
 
@@ -36,7 +37,8 @@ function periods(table: TableInfo, metric: Metric): TableColumn[] {
   return table.columns.filter(({ label, type }) => type === "number" && new RegExp(`(?:^|\\s)${metric}$`, "i").test(label.trim())).sort(newerFirst);
 }
 
-const periodName = (column: TableColumn) => column.label.replace(/\s*clicks\s*$/i, "").trim() || "This period";
+const periodOf = (column: TableColumn, metric: Metric) => column.label.trim().slice(0, -metric.length).trim();
+const periodName = (column: TableColumn) => periodOf(column, "clicks") || "This period";
 
 export async function runSeoRefresh({ env, file, r2Key }: { env: Env; file: KnowledgeFile; r2Key: string }): Promise<SeoRefreshResult> {
   const { store, table } = await openTable(env, file, r2Key);
@@ -49,7 +51,11 @@ export async function runSeoRefresh({ env, file, r2Key }: { env: Env; file: Know
 
   const compared = columns.clicks.length === 2;
   // A metric counts only when it has the same periods as the clicks.
-  const used = METRICS.filter((metric) => columns[metric].length === columns.clicks.length);
+  const used = METRICS.filter(
+    (metric) =>
+      columns[metric].length === columns.clicks.length &&
+      columns[metric].every((column, at) => periodOf(column, metric) === periodOf(columns.clicks[at]!, "clicks")),
+  );
   const name = (metric: Metric, at: 0 | 1) => columns[metric][at]!.name;
   const notes = [...table.notes];
   let filter: string;
@@ -71,7 +77,11 @@ export async function runSeoRefresh({ env, file, r2Key }: { env: Env; file: Know
     query: `SELECT ${[page.name, ...wanted.map(({ at, metric }) => name(metric, at))].join(", ")} FROM used ORDER BY ${order} LIMIT ${PAGE_LIMIT + 1}`,
   });
   if ("refused" in reply) throw new Error(`Search export query refused: ${reply.refused}`);
-  const { rows, usedRowCount } = reply.result;
+  const { usedRowCount } = reply.result;
+  // The table cuts a long text, and a cut address opens another page or none.
+  const rows = reply.result.rows.filter((row) => String(row[0] ?? "").length < MAX_TEXT_CHARS);
+  if (rows.length < reply.result.rows.length)
+    notes.push(`Shiba left out pages with an address of ${MAX_TEXT_CHARS} characters or more.`);
   const numbers = (row: Cell[], at: 0 | 1): SearchNumbers => {
     const read = (metric: Metric) => {
       const index = wanted.findIndex((item) => item.at === at && item.metric === metric);
