@@ -9,8 +9,8 @@ export function SessionPending({ onRetry, message = "Checking your session…", 
   }, []);
   return (
     <div className="shiba-app-shell flex h-dvh overflow-hidden bg-(--bg) font-sans text-(--fg)" role="region" aria-busy="true" aria-label="Loading workspace">
-      <aside aria-hidden="true" className="shiba-app-rail hidden w-12 shrink-0 flex-col items-center gap-3 px-1 py-3 lg:flex">
-        {[0, 1, 2, 3, 4].map((item) => <div key={item} className="size-8 rounded-md bg-(--secondary)" />)}
+      <aside aria-hidden="true" className="shiba-app-rail hidden shrink-0 flex-col gap-2 px-2 py-3 lg:flex">
+        {[0, 1, 2, 3, 4].map((item) => <div key={item} className="h-8 w-full rounded-md bg-(--secondary)" />)}
       </aside>
       <aside aria-hidden="true" className="shiba-destination-panel hidden shrink-0 flex-col gap-3 p-3 lg:flex">
         <div className="h-6 w-40 rounded-md bg-(--secondary)" />

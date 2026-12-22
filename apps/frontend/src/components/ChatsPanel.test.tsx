@@ -47,7 +47,6 @@ describe("ChatsPanel", () => {
     render(
       <ChatsPanel
         scope="personal"
-        onScopeChange={onScopeChange}
         active="sess-1"
         onSelect={onSelect}
         sessions={MOCK_SESSIONS}
@@ -70,7 +69,6 @@ describe("ChatsPanel", () => {
     render(
       <ChatsPanel
         scope="personal"
-        onScopeChange={vi.fn()}
         active=""
         onSelect={vi.fn()}
         sessions={[]}
@@ -84,7 +82,6 @@ describe("ChatsPanel", () => {
     render(
       <ChatsPanel
         scope="personal"
-        onScopeChange={vi.fn()}
         active=""
         onSelect={vi.fn()}
         sessions={MOCK_SESSIONS}
@@ -107,7 +104,6 @@ describe("ChatsPanel", () => {
     render(
       <ChatsPanel
         scope="workspace"
-        onScopeChange={vi.fn()}
         active="chan-1"
         onSelect={vi.fn()}
         teamRooms={MOCK_TEAM_ROOMS}
@@ -146,7 +142,6 @@ describe("ChatsPanel", () => {
     render(
       <ChatsPanel
         scope="workspace"
-        onScopeChange={vi.fn()}
         active=""
         onSelect={vi.fn()}
         activityItems={[]}

@@ -1,7 +1,5 @@
-import { AppAreaNavigation } from "../../layouts/AppShell";
 import { useState, type ComponentType, type JSX, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { WorkspaceHeaderSwitcher } from "../WorkspaceSwitcher";
 import { EmptyState as SharedEmptyState, type EmptyStateIcon } from "./EmptyState";
 
 export type Scope = "personal" | "workspace";
@@ -13,22 +11,15 @@ export function PanelIconButton({ label, onClick, children, quiet = false }: { l
   return <button type="button" aria-label={label} title={label} onClick={onClick} className={`${iconButton} ${quiet ? "panel-quiet-action" : ""}`}>{children}</button>;
 }
 
-/** ~265px context panel: title row, optional scope switch, then content. */
-export function ContextPanel({ title, actions, children, className = "", scope, showAreaNavigation = true, beforeTitle }: {
+/** The column beside the menu that holds a page's own list: title row, then content. */
+export function ContextPanel({ title, actions, children, className = "" }: {
   title: string;
   actions?: ReactNode;
-  scope?: Scope;
-  onScopeChange?: (scope: Scope) => void;
-  showAreaNavigation?: boolean;
-  beforeTitle?: ReactNode;
   children: ReactNode;
   className?: string;
 }): JSX.Element {
   return (
     <aside aria-label={title} className={`shiba-destination-panel flex h-full shrink-0 flex-col overflow-hidden ${className}`.trim()}>
-      {scope ? <WorkspaceHeaderSwitcher scope={scope} className="px-2 pb-1 pt-3" /> : null}
-      {beforeTitle}
-      {showAreaNavigation ? <AppAreaNavigation /> : null}
       <div className="flex shrink-0 items-center justify-between min-h-12 px-4 py-2">
         <h2 className="text-[13px] font-medium text-(--fg)">{title}</h2>
         <div className="panel-action-cluster flex items-center gap-1">{actions}</div>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   APP_AREAS,
   APP_NAV_ITEMS,
+  areaEntryView,
   areaForView,
   areaShortcutTarget,
   areaViewsForScope,
@@ -13,13 +14,17 @@ import {
 } from "./app-navigation";
 
 describe("deployed navigation contracts", () => {
-  it("assigns every current destination to exactly one of seven areas", () => {
+  it("assigns every current destination to exactly one of eleven areas", () => {
     expect(APP_AREAS.map((area) => area.label)).toEqual([
-      "Employees",
+      "Home",
+      "Needs you",
       "Chats",
       "Work",
+      "Apps",
+      "Employees",
       "Files",
-      "Extensions",
+      "Skills",
+      "Memory",
       "Automations",
       "Settings",
     ]);
@@ -27,7 +32,6 @@ describe("deployed navigation contracts", () => {
     const destinations = APP_AREAS.flatMap((area) => area.views);
     expect(new Set(destinations).size).toBe(destinations.length);
     for (const item of APP_NAV_ITEMS) expect(destinations).toContain(item.id);
-    expect(APP_AREAS).toHaveLength(7);
   });
   it.each(APP_NAV_ITEMS)("round trips the primary $id flat route", ({ id }) => {
     const [path, query = ""] = pathForView(id).split("?");
@@ -65,7 +69,7 @@ describe("deployed navigation contracts", () => {
       expect(navigationLabel(view)).not.toBe(view);
     }
   });
-  it("maps Alt+1..7 to Employees, Chats, Work, Files, Extensions, Automations, Settings", () => {
+  it("maps Alt+1..7 to Employees, Chats, Work, Files, Apps, Automations, Settings", () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(areaShortcutTarget)).toEqual([
       "custom-agents",
       "threads",
@@ -77,32 +81,40 @@ describe("deployed navigation contracts", () => {
     ]);
     expect(areaShortcutTarget(8)).toBeNull();
   });
-  it("lists Home in Work for a team only, and keeps normalized targets resolvable", () => {
-    expect(areaForView("home").id).toBe("work");
-    expect(areaViewsForScope(areaForView("work"), true)[0]).toBe("home");
-    expect(areaViewsForScope(areaForView("work"), false)).not.toContain("home");
-    expect(areaForView("dashboard").id).toBe("work");
+  it("lists Home for a team only, and keeps normalized targets resolvable", () => {
+    expect(areaForView("home").id).toBe("home");
+    expect(areaViewsForScope(areaForView("home"), true)).toEqual(["home"]);
+    expect(areaViewsForScope(areaForView("home"), false)).toEqual([]);
+    expect(areaForView("dashboard").id).toBe("home");
     expect(areaForView("chief-of-staff").id).toBe("agents");
-    expect(areaForView("approvals").id).toBe("work");
-    expect(areaForView("memory").id).toBe("settings");
+    expect(areaForView("approvals").id).toBe("needs-you");
+    expect(areaForView("memory").id).toBe("memory");
     expect(areaForView("inbox").id).toBe("extensions");
   });
   it("lists only the views that open for a team, and keeps every personal view for a person", () => {
     const listed = (team: boolean) => APP_AREAS.map((area) => [area.id, areaViewsForScope(area, team)]);
     expect(Object.fromEntries(listed(true))).toEqual({
-      agents: ["custom-agents", "jobs"],
+      home: ["home"],
+      "needs-you": ["operations"],
       chat: ["threads", "collaboration"],
-      work: ["home", "work", "operations"],
+      work: ["work"],
+      agents: ["custom-agents", "jobs"],
       files: ["files", "library", "notes", "pages", "projects"],
-      extensions: ["integrations", "marketplace", "skills", "agents"],
-      automations: [],
+      extensions: ["integrations", "marketplace", "agents"],
+      skills: ["skills"],
       // Memory stays because it opens the team's shared Company brain.
-      settings: ["settings", "team", "memory", "providers", "remote"],
+      memory: ["memory"],
+      automations: [],
+      settings: ["settings", "team", "providers", "remote"],
     });
     const personalOnly = ["approvals", "tasks", "swarm", "activity", "employee-tools", "chief-of-staff", "automations", "outputs", "spaces", "inbox", "analytics"];
     expect(listed(false).flatMap(([, views]) => views)).toEqual(expect.arrayContaining(personalOnly));
     // Old links still resolve, so a direct address reaches the personal-workspace notice.
     expect(readNavigationView("/work/", "?tab=automations")).toBe("automations");
+  });
+  it("opens Needs you on the page that works in the selected workspace", () => {
+    expect(areaEntryView(areaForView("approvals"), false)).toBe("approvals");
+    expect(areaEntryView(areaForView("approvals"), true)).toBe("operations");
   });
   it("emits canonical container URLs for retired flat surfaces", () => {
     expect(pathForView("operations")).toBe("/home/?tab=operations");

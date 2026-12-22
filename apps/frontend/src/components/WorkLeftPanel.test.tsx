@@ -1,15 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { AppShell } from "../layouts/AppShell";
 import { WorkLeftPanel, type WorkLeftPanelProps } from "./WorkLeftPanel";
 
 afterEach(() => cleanup());
 
 const setup = (overrides: Partial<WorkLeftPanelProps> = {}) => {
   const props: WorkLeftPanelProps = {
-    scope: "workspace",
-    onScopeChange: vi.fn(),
     view: "list",
     onViewChange: vi.fn(),
     needsYou: [],
@@ -27,43 +24,10 @@ describe("WorkLeftPanel", () => {
     const props = setup();
     expect(screen.queryByRole("button", { name: "Workspace" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Personal" })).toBeNull();
-    expect(props.onScopeChange).not.toHaveBeenCalled();
     const nav = screen.getByRole("navigation", { name: "Work pages" });
     expect(within(nav).getByRole("button", { name: "List" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(within(nav).getByRole("button", { name: "Organization" }));
     expect(props.onViewChange).toHaveBeenCalledWith("organization");
-  });
-
-  it("opens the shell's workspace list from the panel header", () => {
-    const onSelect = vi.fn();
-    render(
-      <AppShell
-        activeView="work"
-        onNavigate={vi.fn()}
-        pendingApprovalCount={0}
-        workspaceMenu={{
-          workspaces: [
-            {
-              workspaceId: `ws_${"a".repeat(24)}`,
-              name: "Acme team",
-              version: 1,
-              createdAt: 1,
-              membership: { workspaceId: `ws_${"a".repeat(24)}`, userId: "o@example.com", role: "owner", version: 1, joinedAt: 1 },
-            },
-          ],
-          selectedWorkspaceId: "",
-          onSelect,
-          onCreate: vi.fn(),
-        }}
-      >
-        <WorkLeftPanel scope="personal" onScopeChange={vi.fn()} view="list" onViewChange={vi.fn()} needsYou={[]} assignedToMe={[]} everything={[]} onOpenTask={vi.fn()} />
-      </AppShell>,
-    );
-    const trigger = screen.getByRole("button", { name: "Switch workspace, current: Personal workspace" });
-    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
-    fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Acme team" }));
-    expect(onSelect).toHaveBeenCalledWith(`ws_${"a".repeat(24)}`);
   });
 
   it("shows real empty copy for each section", () => {

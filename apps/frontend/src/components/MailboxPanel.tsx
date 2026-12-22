@@ -47,8 +47,6 @@ export type MailboxPanelItem = Omit<InboxMailbox, "label"> & {
 };
 
 export interface MailboxPanelProps {
-  scope: Scope;
-  onScopeChange: (s: Scope) => void;
   active: string;
   onSelect: (id: string) => void;
   counts?: Partial<MailboxCounts>;
@@ -62,8 +60,6 @@ export interface MailboxPanelProps {
 }
 
 export function MailboxPanel({
-  scope,
-  onScopeChange,
   active,
   onSelect,
   counts: providedCounts,
@@ -98,8 +94,6 @@ export function MailboxPanel({
   return (
     <ContextPanel
       title="Mailbox"
-      scope={scope}
-      onScopeChange={onScopeChange}
       className={className}
       actions={
         <>

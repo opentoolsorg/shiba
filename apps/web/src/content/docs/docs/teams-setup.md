@@ -59,7 +59,7 @@ If a login service protects your Shiba address, let this path through with its `
 ### 3. Turn on the connection
 
 1. Sign in to Shiba as the workspace owner and select the workspace from `TEAMS_WORKSPACE_ID`.
-2. Open **Extensions**, then choose **Manage Microsoft Teams connection**.
+2. Open **Apps**, then choose **Manage Microsoft Teams connection**.
 3. Choose **Enable Teams in Shiba**.
 
 Shiba now accepts messages from Teams. This does not install the app in Teams.

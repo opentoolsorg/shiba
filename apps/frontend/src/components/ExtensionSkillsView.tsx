@@ -194,7 +194,7 @@ export function ExtensionSkillsView({
 
   const canCreate = view !== "archived" && canManage;
   const scopeCrumb = scope === "workspace" || view === "workspace" ? "Workspace" : "Personal";
-  const crumbs = [scopeCrumb, "Extensions", "Skills"];
+  const crumbs = [scopeCrumb, "Skills"];
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

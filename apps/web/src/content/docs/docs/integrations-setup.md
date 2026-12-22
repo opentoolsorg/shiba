@@ -11,7 +11,7 @@ The featured apps are:
 - **Files and messages:** Notion, Google Drive, Gmail, Outlook, Google Calendar and Slack.
 - **Code:** GitHub.
 
-Until you set up the service, **Extensions → Connectors** shows a **Set up integrations** card. The apps then show **Needs setup**, and nobody can connect them. The rest of Shiba works.
+Until you set up the service, **Apps → Connectors** shows a **Set up integrations** card. The apps then show **Needs setup**, and nobody can connect them. The rest of Shiba works.
 
 This service gives employees access to app data. It does not connect the Shiba bot to a chat app. For that, see [Slack setup](/docs/slack-setup/).
 

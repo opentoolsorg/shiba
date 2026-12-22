@@ -9,7 +9,7 @@ A workspace owner or admin adds custom APIs. The feature is off by default. To t
 
 ## Add an API
 
-1. Open **Extensions → Connectors** and choose **Custom APIs**.
+1. Open **Apps → Connectors** and choose **Custom APIs**.
 2. Choose **Add an API**.
 3. Fill in the fields below.
 4. Choose **Save API**.

@@ -341,10 +341,7 @@ describe("Agents page", () => {
   const panel = (agents: CustomAgentWire[], threads: WebThread[] = [], extra = {}) =>
     render(
       <AgentsPanel
-        scope="workspace"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={agents}
         threads={threads}
         {...extra}

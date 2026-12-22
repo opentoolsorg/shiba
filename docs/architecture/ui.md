@@ -115,13 +115,27 @@ for a team, `/api/integrations/provider/meta` for a personal scope). A 401, 403 
 renders "not available to you", a 501 or 503 renders unavailable, and anything else
 renders a retryable error.
 
+The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
+holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work and Apps;
+Employees with up to eight people; More with Files, Skills, Memory and Automations; then Settings.
+A heading opens the area's own page, and the current area unfolds its other pages under it. There is
+no second menu beside the page: a side panel exists only where a page has a list of its own
+(employees and their threads, personal chats, the mailbox, memory, automations and the settings
+sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
+
+An employee row shows the face, the name, "Needs you" or "Working" when that is known, and the title
+of the newest thread or task. It says nothing for a quiet or unknown state. The rows are left out
+while the Employees side panel shows the same people. A team's rows read the shared task list, so a
+team workspace polls it on every page.
+
 Menus list only pages that open in the selected workspace. `isViewListedForScope`
-(`apps/frontend/src/app-navigation.ts`) is the one rule, and the rail, its More menu,
-the phone drawer, the side panels, search and the Alt+number shortcuts all read it. A team does not see Approvals,
+(`apps/frontend/src/app-navigation.ts`) is the one rule, and the menu, the phone drawer, search and
+the Alt+number shortcuts all read it. A team does not see Approvals,
 Tasks, Swarm, Activity, Tool policy, Chief of staff, Automations, Outputs, Spaces,
 Mailbox or Analytics until each one works for a team: add the view to
-`TEAM_WORKSPACE_VIEWS` when it does. Memory stays listed for a team and opens the shared Company brain. An
-unlisted page keeps its address, and a direct link in a team shows the
+`TEAM_WORKSPACE_VIEWS` when it does. For a team, Memory is named Company brain. The menu shows it only
+after `GET /api/brain/settings` answers, and hides it on a 404, which means that the deployment has
+the brain off. An unlisted page keeps its address, and a direct link in a team shows the
 personal-workspace notice.
 
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus

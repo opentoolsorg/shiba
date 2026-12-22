@@ -179,8 +179,8 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
 
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
   const crumbs = detailId && detail?.id === detailId
-    ? [scopeCrumb, "Extensions", "Apps", detail.name]
-    : [scopeCrumb, "Extensions", "Apps"];
+    ? [scopeCrumb, "Apps", "Spaces", detail.name]
+    : [scopeCrumb, "Apps", "Spaces"];
 
   if (detailId && detail?.id === detailId) {
     return (
