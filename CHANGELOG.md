@@ -176,6 +176,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The website shows the GitHub link and its star count in the header of every page. Before, they were in the footer. In a narrow desktop window the count goes first, then the link, which stays under **Resources** and in the footer list.
 - The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
 - Messages and the message box in group chats show mentions as names, such as `@Ava`. Two equal names also show an email address or a part of the employee's ID. A person appears with the name from their account in place of the email address. An AI employee's answer shows its formatting.
 - The website has a new tab icon, drawn from the Shiba character.
@@ -190,6 +191,9 @@ How to use this file:
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history
   with the same deployment credential; wrangler rollback installs use the new
   account-local migration helper rather than the checked-in upstream database id.
+
+### Removed
+- **Pause motion** is gone from the website footer. The website stays still when the device asks for less motion, and a saved "off" from before has no effect.
 
 ## [0.1.0] - 2026-11-29
 

@@ -211,4 +211,3 @@ section.tight{padding-top:0}.mb{margin-bottom:1.6rem}
 @keyframes cross{0%{transform:translateX(-120px)}100%{transform:translateX(calc(100vw + 20px))}}
 @keyframes beat{0%,60%,100%{transform:none}15%{transform:translateY(-14px)}30%{transform:none}42%{transform:translateY(-5px)}}
 @keyframes up{from{transform:translateY(10px);opacity:0}}
-.still :is(*,::before,::after){animation:none!important}

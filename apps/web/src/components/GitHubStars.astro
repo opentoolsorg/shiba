@@ -18,8 +18,13 @@ import { GITHUB_REPOSITORY_URL } from '../lib/github-stars';
 </a>
 <script>
   import { initGitHubStars } from '../lib/github-stars';
-  const link = document.querySelector<HTMLAnchorElement>('[data-github-stars]');
-  if (link) void initGitHubStars(link);
+  const showCount = () => {
+    const link = document.querySelector<HTMLAnchorElement>('[data-github-stars]');
+    if (link) void initGitHubStars(link);
+  };
+  showCount();
+  // The docs swap the page without a full load, and the new header has no count yet.
+  document.addEventListener('astro:after-swap', showCount);
 </script>
 <style>
   .github-stars {
@@ -28,19 +33,10 @@ import { GITHUB_REPOSITORY_URL } from '../lib/github-stars';
     justify-content: center;
     gap: 9px;
     min-height: 44px;
-    padding: 0 1rem;
-    border: 1px solid var(--line2);
-    border-radius: 99px;
-    color: var(--muted);
-    text-decoration: none;
-    font-size: 0.92rem;
     white-space: nowrap;
   }
   .github-icon { flex: none; }
   .github-stars-meta { display: inline-flex; align-items: center; gap: 5px; }
   .github-stars-count { min-width: 3ch; font-variant-numeric: tabular-nums; }
   .github-stars:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
-  @media (hover: hover) {
-    .github-stars:hover { background: var(--panel); color: var(--ink); }
-  }
 </style>

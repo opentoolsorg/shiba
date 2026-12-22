@@ -35,7 +35,7 @@ const { entry, state = 'idle' } = Astro.props;
 	.ucard { transition: transform .16s var(--out); }
 	@media (hover: hover) {
 		.dog { transition: transform .22s var(--out); }
-		:global(html:not(.still)) .ucard:hover .dog { transform: translateY(-9px); }
+		.ucard:hover .dog { transform: translateY(-9px); }
 	}
 	/* A phone gets a low card, with the crew member beside the words. */
 	@media (max-width: 640px) {
@@ -45,7 +45,5 @@ const { entry, state = 'idle' } = Astro.props;
 		.ucard h3 { font-size: 1.4rem; }
 		.dog { width: 112px; margin: 0 -2px -7px 0; }
 	}
-	@media (prefers-reduced-motion: reduce) { .ucard, .dog { transition: none; } .ucard:active, :global(html:not(.still)) .ucard:hover .dog { transform: none; } }
-	:global(.still) .ucard, :global(.still) .dog { transition: none; }
-	:global(.still) .ucard:active { transform: none; }
+	@media (prefers-reduced-motion: reduce) { .ucard, .dog { transition: none; } .ucard:active, .ucard:hover .dog { transform: none; } }
 </style>
