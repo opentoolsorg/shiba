@@ -58,14 +58,14 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
   const { config, slug, id } = employee;
   return (
     <ComposerModelGateProvider value={gate}>
-      <p className={`mb-2 px-1 text-xs ${MUTED}`}>Only you can see this chat. Your company's AI key pays for the replies.</p>
-      {/* On a narrow screen the details sit under the composer and must not push the messages away. */}
-      <div className="flex h-[max(30rem,calc(100dvh-20rem))] min-w-0 flex-col max-xl:[&_aside]:max-h-40">
+      <p className={`mb-1 shrink-0 px-1 text-xs ${MUTED}`}>Only you can see this chat. Your company's AI key pays for the replies.</p>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <BotRuntimeChat
           agentId={id}
           workspaceId={workspaceId}
           conversationId="default"
           variant="main"
+          foldSteps
           employeeNames={names}
           employee={{ id, slug, name: config.name, role: employeeRole(slug, config.roleTemplateId), mascotPreset: config.mascotPreset, look: config.look, avatar: config.avatar }}
           onTurnEnd={() => void refresh()}

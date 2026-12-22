@@ -139,33 +139,53 @@ the brain off. An unlisted page keeps its address, and a direct link in a team s
 personal-workspace notice.
 
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
-`&workspace=ws_<id>` for a team workspace and `&section=profile|work|goals|tools|access`
-for one section of the page (`employee-links.ts`; no `section` means Profile, an
-unknown or repeated one is read as Profile). The selector is a request, not a
-grant: verified membership may select the workspace, and the employee opens only
+`&workspace=ws_<id>` for a team workspace and
+`&section=chat|result|work|goals|profile|tools|slack|access` for one part of the page
+(`employee-links.ts`; no `section` means the chat, and an unknown or repeated one is
+read as no section). The selector is a request, not a grant: verified membership may select the workspace, and the employee opens only
 if it is in the roster the reader already loads. Unknown, unauthorized and
 other-workspace ids share one "Employee unavailable" state. An archived employee
 the reader may list opens read-only (Chat and edit controls absent, Restore for a
 manager; queue create, reassign and cancel are hidden); it is looked up only after
 the active roster misses, with the same workspace headers. If that lookup fails the
 link shows "Employees could not be loaded" with Try again, not "unavailable". Queue
-controls on the Work section need chat or manage access and an active employee.
+controls in Tasks need chat or manage access and an active employee.
 The selector is read only on the Employees route. Opening pushes history; moving between sections replaces the entry, so Back returns to the
 roster; a workspace the reader picks always wins and drops the employee (replace),
 and a link never switches into a workspace the reader may not use.
 
-There is one employee page (`components/employees/EmployeePage.tsx`). The roster
-name and **Open** are real links to it; the roster has no second detail screen.
-Chat, Edit profile and Edit avatar are header actions, so a team workspace never
-opens on a dead end. A team page also has Start a room, which makes a shared
-room, and a Chat section: the member's own chat, paid by the company's AI key. Its
-composer waits only when the server says that no key or no reply is left.
-Sections: Profile (identity, instructions, boundaries), Chat (teams only), Work
-(threads, team task queue, recent work, runs, routines, outputs and memory
-links), Goals, Tools (read-only grants, Manage link) and Access (acts-as line, tool
-authority, team access editor).
+The Employees page has three columns. `AgentsPanel` at the left is the one list of
+employees: departments in a fixed order (`employee-departments.ts`), each active employee
+once, "Needs you" first, then "Working", then pinned people, then the latest work. A
+department without people does not show. The browser remembers which departments are closed,
+and a search (name, job, department) opens them. Below `lg` that panel does not exist, so the
+page without an employee (`CustomAgentsView`) shows the same list. At `lg` it hides its own
+list while the panel is open, so nobody is listed twice. Archived employees are only in its
+Archived tab, and Templates and Import are there too.
 
-Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The roster card and the page header only render the result (`EmployeeStatusChip`, text plus glyph). A source that cannot be read gives "Status unavailable", never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Profile shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
+There is one employee page (`components/employees/EmployeePage.tsx`): the chat in the
+middle and a panel with three tabs at the right. The address says which part is open:
+
+| Tab | Sections | What it holds |
+| --- | --- | --- |
+| Result | `result` | The last finished work that has something in it (`employee-result.ts`). The tab does not exist without one. |
+| Tasks | `work`, `goals` | Team queue, recent work, runs, routines and goals. A list without rows does not show. |
+| Setup | `profile`, `tools`, `slack`, `access` | Rows that open in place: Instructions, Apps, Slack, Who can use it, Department, Advanced. |
+
+Slug, version, harness, coding model, sandbox, repository and deliverables are only in
+Advanced. The page measures its own width, because the menu and the list take a part of the
+window. From 880px the panel is always open. From 660px a button opens it beside the chat.
+Below that, the tabs are above the chat and the panel takes its place; a chat that was on
+screen stays mounted, so its text is kept.
+
+In a team the middle is the member's own chat, paid by the company's AI key. Its composer
+waits only when the server says that no key or no reply is left. In the personal workspace
+the middle lists the employee's chats, and **Chat** opens the newest one on the thread page,
+where the conversation and its run tools are. An archived team employee has no chat. Edit
+profile, Edit avatar, Start a group chat (teams), Archive and Delete are in the header menu,
+and a department saves from its row with the same versioned PATCH.
+
+Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
 
 Edit profile opens the form from the employee page without leaving its address: the
 page pushes a marked history entry with the same URL, and Save or Cancel pops it so
@@ -182,14 +202,14 @@ the page depends on that read alone. An opened employee belongs
 to the scope it opened in: after a workspace switch the page shows a notice and
 reads nothing under the new workspace.
 
-Profile separates Reporting from Ownership. Manager links and direct reports
+Setup separates Reporting (in Department) from Ownership (in Who can use it). Manager links and direct reports
 come only from the visible active roster in the selected scope. A saved
 employee manager outside that roster reads “Manager unavailable”; “Not set”
 means there is no saved edge. Human manager names come from the existing team
 workspace member detail read, which attaches a display name only for an active
 member with one verified native account. Unresolved names use a neutral label,
-never an account ID. The roster's department filter uses the saved department
-or the role template's default and combines with search and role.
+never an account ID. A department is the saved one, or the role template's
+default when none is saved.
 
 Ownership names the workspace and the invoking member, not an inferred owner.
 Only a manager's authoritative employee access read can supply explicit manage
@@ -308,7 +328,7 @@ First make the product objects legible. Then polish the interface.
 
 ## 11. Accessibility and touch on the employee surfaces
 
-The Employees roster, the employee page and its sections are usable by keyboard
+The Employees list, the employee page and its sections are usable by keyboard
 and by touch alone.
 
 - Every pointer target is at least 24×24 CSS px, and controls reach 44 px under
@@ -320,7 +340,7 @@ and by touch alone.
 - A focusable control always shows its 2 px outline; the page heading takes focus
   on open so the reader lands at the top of the page.
 - Status changes surface through `role="status"`/`role="alert"` notices rather
-  than through live region on every card, so a refresh does not announce the
+  than through live region on every row, so a refresh does not announce the
   whole grid.
 - Motion stays under 150 ms and stops under `prefers-reduced-motion: reduce`.
 

@@ -67,7 +67,7 @@ An app in the list, a logo or a template does not give access. Check these three
 
 1. The app is set up for your installation.
 2. You are signed in to the right account.
-3. The employee has permission. In your personal workspace, check **Tool policy**. In a team, open the employee's page and check **Tools**.
+3. The employee has permission. In your personal workspace, check **Tool policy**. In a team, open the employee's page and check **Setup → Apps**.
 
 See [Connections and tools](/docs/connections/).
 

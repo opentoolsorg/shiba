@@ -12,7 +12,7 @@ const agent: CustomAgentWire = {
 const connections = [{ id: "google-ready", label: "Google workspace", service: "google", status: "ready" as const }];
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-/** Card actions other than Chat and Open live in the card's ⋯ menu. */
+/** The actions of a row live in its ⋯ menu. */
 async function chooseCardAction(employeeName: string, action: string) {
   const trigger = await screen.findByRole("button", { name: `More actions for ${employeeName}` });
   trigger.focus();
@@ -89,16 +89,16 @@ it("archives and restores profiles without offering execution from the archived 
   await screen.findByText(/Employee archived/);
   fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
   await screen.findByRole("button", { name: "Restore employee Reviewer" });
-  expect(screen.queryByRole("button", { name: "Chat with Reviewer" })).toBeNull();
   const trigger = screen.getByRole("button", { name: "More actions for Reviewer" });
   trigger.focus();
   await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
   expect(screen.queryByRole("menuitem", { name: "Edit employee" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "New chat" })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Restore employee" })).toBeTruthy();
   await act(async () => { fireEvent.keyDown(document.activeElement ?? trigger, { key: "Escape" }); });
   fireEvent.click(screen.getByRole("button", { name: "Restore employee Reviewer" }));
   await screen.findByText("Employee restored.");
   fireEvent.click(screen.getByRole("tab", { name: "Active" }));
-  await screen.findByRole("button", { name: "Chat with Reviewer" });
+  await screen.findByRole("button", { name: "More actions for Reviewer" });
   expect(request.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(0);
 });

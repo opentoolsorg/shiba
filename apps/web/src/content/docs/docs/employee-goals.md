@@ -24,7 +24,7 @@ Set the **Role** on the employee before you create the goal. A goal keeps the em
 
 ## Create a goal
 
-1. Open the employee's page and select **Goals**.
+1. Open the employee's page and select **Tasks**, then **Goals**.
 2. Enter the **Outcome**: the result that you want.
 3. In **Deliverable paths**, list the files from the table above. Put a comma between them.
 4. In **Execution lane**, choose **Workspace files**.

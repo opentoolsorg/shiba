@@ -3,7 +3,7 @@ import { canCancelBoardTask, employeeQueueTasks } from "../../employee-tasks";
 import type { TeamWorkItem } from "../../team-work-items";
 import type { WorkTaskPatch } from "../../work-mutations";
 import type { CustomAgentWire } from "../CustomAgentsView";
-import { FIELD, MUTED, PRIMARY } from "./employee-styles";
+import { ACTION, FIELD, MUTED } from "./employee-styles";
 
 export interface EmployeeTaskQueueProps {
   employee: CustomAgentWire;
@@ -40,7 +40,7 @@ export function EmployeeTaskQueue({ employee, tasks, loading = false, reassignTa
     {onCreate ? <form onSubmit={(event) => void submit(event)} className="mt-3 flex gap-2">
       <label className="sr-only" htmlFor="employee-queue-task">Queue work for {employee.config.name}</label>
       <input id="employee-queue-task" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Queue work for this employee" className={`${FIELD} min-w-0 flex-1`} maxLength={200} />
-      <button type="submit" disabled={!title.trim()} className={PRIMARY}>Queue</button>
+      <button type="submit" disabled={!title.trim()} className={ACTION}>Queue</button>
     </form> : null}
     {loading ? <p className={`mt-3 text-xs ${MUTED}`}>Loading queue…</p> : queue.length === 0 ? <p className={`mt-3 text-xs ${MUTED}`}>No active work is assigned to this employee.</p> : <ol className="mt-3 flex flex-col gap-2">
       {queue.map((task, index) => <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-(--radius-button) border border-(--border-1) bg-(--card) p-2 text-xs">

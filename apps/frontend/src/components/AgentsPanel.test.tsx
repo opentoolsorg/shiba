@@ -2,12 +2,14 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WebThread } from "../agent-threads";
-import { AgentsPanel } from "./AgentsPanel";
+import type { EmployeeStatus } from "../agent-status";
+import { AgentsPanel, type AgentsPanelProps } from "./AgentsPanel";
 import { AppShell } from "../layouts/AppShell";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
 
 const mockAgents: CustomAgentWire[] = [
@@ -266,6 +268,8 @@ describe("AgentsPanel", () => {
       />,
     );
 
+    // A closed row shows the title of the last thread as its last work.
+    expect(screen.getByRole("button", { name: /Research Partner Literature review$/ })).toBeTruthy();
     expect(screen.queryByText("Competitor analysis")).toBeNull();
     const expandBtn = screen.getByRole("button", { name: "Show Research Partner threads", expanded: false });
     expect(expandBtn.getAttribute("aria-expanded")).toBe("false");
@@ -278,7 +282,7 @@ describe("AgentsPanel", () => {
     const buttons = group.querySelectorAll("button");
     expect(buttons[0]?.textContent).toContain("Literature review");
     expect(buttons[1]?.textContent).toContain("Competitor analysis");
-    expect(screen.queryByText("Tech debt review")).toBeNull();
+    expect(group.textContent).not.toContain("Tech debt review");
 
     fireEvent.click(screen.getByRole("button", { name: /Competitor analysis/ }));
     expect(onSelectThread).toHaveBeenCalledWith("thread-1");
@@ -347,7 +351,7 @@ describe("AgentsPanel", () => {
     expect(onNewThread).toHaveBeenCalledWith(undefined);
   });
 
-  it("shows only nonzero in-progress counts and live thread status", () => {
+  it("shows working only for an employee that works, and the live thread status", () => {
     render(
       <AgentsPanel
         active="thread-3"
@@ -357,7 +361,8 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    expect(screen.getByText("1 working")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Research Partner Working$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Engineering Lead Tech debt review$/ })).toBeTruthy();
     expect(screen.queryByText("Research · opencode")).toBeNull();
     expect(screen.queryByText("Custom · opencode")).toBeNull();
     // The row holding the active thread opens on its own.
@@ -378,10 +383,10 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    const needsYou = screen.getByText("1 needs you");
-    expect(needsYou.className).toContain("--warning-fg");
-    expect(screen.queryByText("2 working")).toBeNull();
-    expect(screen.getByText("1 working").className).toContain("--muted-foreground-2");
+    expect(screen.getByText("Needs you").className).toContain("--warning-fg");
+    expect(screen.getByText("Working").className).toContain("--success-fg");
+    const rows = within(screen.getByRole("list", { name: "General" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["Research Partner Needs you · Literature review", "Engineering Lead Working · Tech debt review"]);
   });
 
   it("row actions start a thread and toggle the thread list", () => {
@@ -405,7 +410,7 @@ describe("AgentsPanel", () => {
     expect(screen.getByRole("group", { name: "Engineering Lead threads" })).toBeTruthy();
   });
 
-  it("pins an agent to the top of the list and remembers it", () => {
+  it("pins an agent to the top of its department and remembers it", () => {
     localStorage.removeItem("shiba.agents.pinned");
     render(
       <AgentsPanel
@@ -414,16 +419,16 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    const names = () => screen.getAllByRole("listitem").map((item) => item.textContent ?? "");
-    expect(names()[1]).toContain("Research Partner");
-    const pin = screen.getByRole("button", { name: "Pin Engineering Lead" });
+    const names = () => within(screen.getByRole("list", { name: "General" })).getAllByRole("listitem").map((item) => item.textContent ?? "");
+    expect(names()[0]).toContain("Engineering Lead");
+    const pin = screen.getByRole("button", { name: "Pin Research Partner" });
     fireEvent.click(pin);
     expect(
-      screen.getByRole("button", { name: "Unpin Engineering Lead" }).getAttribute("aria-pressed"),
+      screen.getByRole("button", { name: "Unpin Research Partner" }).getAttribute("aria-pressed"),
     ).toBe("true");
-    expect(names()[1]).toContain("Engineering Lead");
+    expect(names()[0]).toContain("Research Partner");
     expect(screen.queryByRole("heading", { name: "Pinned" })).toBeNull();
-    expect(localStorage.getItem("shiba.agents.pinned")).toBe(JSON.stringify(["agent-2"]));
+    expect(localStorage.getItem("shiba.agents.pinned")).toBe(JSON.stringify(["agent-1"]));
     localStorage.removeItem("shiba.agents.pinned");
   });
 
@@ -506,5 +511,56 @@ describe("AgentsPanel", () => {
     fireEvent.change(screen.getByPlaceholderText("Search employees…"), { target: { value: "zzz" } });
     expect(screen.getByText("No matching employees")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Hire your first teammate" })).toBeNull();
+  });
+
+  describe("departments", () => {
+    const person = (id: string, name: string, config: Partial<CustomAgentWire["config"]> = {}, archivedAt?: number): CustomAgentWire =>
+      ({ id, slug: id, version: 1, ...(archivedAt === undefined ? {} : { archivedAt }), config: { name, instructions: "Help.", ...config } });
+    const team = [
+      person("gen", "Atlas"),
+      person("eng", "Build", { roleTemplateId: "engineering" }),
+      person("sales-1", "Pip", { roleTemplateId: "sales" }),
+      person("sales-2", "Milo", { roleTemplateId: "sales", title: "Lead finder" }),
+      person("sales-3", "Zed", { roleTemplateId: "sales" }),
+      person("fin", "Kepler", { roleTemplateId: "finance", department: "support" }),
+      person("old", "Retired", { roleTemplateId: "marketing" }, 5),
+    ];
+    const statusFor = (employee: CustomAgentWire): EmployeeStatus =>
+      employee.id === "sales-3" ? { kind: "needs-you", count: 1 }
+        : employee.id === "sales-2" ? { kind: "working", count: 1 }
+          : { kind: "quiet", lastActiveAt: null };
+    const panel = (props: Partial<AgentsPanelProps> = {}) =>
+      render(<AgentsPanel active="" showDefault={false} agents={team} statusFor={statusFor} latestWorkFor={(id) => id === "sales-3" ? "Acme proposal" : null} {...props} />);
+    const names = (department: string) => within(screen.getByRole("list", { name: department })).getAllByRole("button", { name: /^(?!Pin)/ }).map((row) => row.textContent);
+
+    it("lists each active employee once, by department, with needs-you and working first", () => {
+      panel({ activeAgentId: "sales-2" });
+      const headings = [...document.querySelectorAll("[data-department] > button")].map((button) => button.textContent);
+      expect(headings).toEqual(["Sales", "Support", "Engineering", "General"]);
+      expect(names("Sales")).toEqual(["Zed Needs you · Acme proposal", "Milo Working", "Pip Sales"]);
+      expect(names("Support")).toEqual(["Kepler Finance"]);
+      expect(screen.queryByText("Retired")).toBeNull();
+      expect(screen.getByRole("button", { name: /Milo Working$/ }).getAttribute("aria-current")).toBe("page");
+      // A team has no private threads, so a row has no thread buttons.
+      expect(screen.queryByRole("button", { name: /threads$|^New thread/ })).toBeNull();
+    });
+
+    it("closes a department, remembers it, and still finds its people in a search by name, job or department", () => {
+      const first = panel();
+      fireEvent.click(screen.getByRole("button", { name: "Sales", expanded: true }));
+      expect(screen.queryByText("Pip")).toBeNull();
+      first.unmount();
+      panel();
+      expect(screen.getByRole("button", { name: /^Sales/, expanded: false }).textContent).toBe("Sales3");
+      fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
+      const search = screen.getByRole("searchbox", { name: "Filter employees" });
+      fireEvent.change(search, { target: { value: "lead finder" } });
+      expect(names("Sales")).toEqual(["Milo Working"]);
+      fireEvent.change(search, { target: { value: "SUPPORT" } });
+      expect(names("Support")).toEqual(["Kepler Finance"]);
+      expect(screen.queryByRole("list", { name: "Sales" })).toBeNull();
+      fireEvent.change(search, { target: { value: "" } });
+      expect(screen.getByRole("button", { name: /^Sales/, expanded: false })).toBeTruthy();
+    });
   });
 });

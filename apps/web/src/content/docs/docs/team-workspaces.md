@@ -59,7 +59,7 @@ A workspace admin does not manage the installation. See [Permissions and roles](
 
 ## Choose who can use an employee
 
-Members can chat with every employee by default, but they cannot edit one. An owner or admin can give more or less access under **Access** on the employee page. The member who creates an employee can manage it.
+Members can chat with every employee by default, but they cannot edit one. An owner or admin can give more or less access under **Setup → Who can use it** on the employee page. The member who creates an employee can manage it.
 
 ## Chat with an employee
 

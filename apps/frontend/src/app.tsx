@@ -1875,8 +1875,8 @@ export function App(): React.JSX.Element {
   );
   const employeeSection =
     employeeRoute.link && employeeRoute.link !== "invalid"
-      ? (employeeRoute.link.section ?? "profile")
-      : "profile";
+      ? (employeeRoute.link.section ?? "chat")
+      : "chat";
   const employeeLinkTarget = resolveEmployeeLink(employeeRoute.link, {
     actorId: teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
     directory: teamDirectory,
@@ -5171,6 +5171,9 @@ export function App(): React.JSX.Element {
               ? (selectedRunId ?? selectedSessionId)
               : mainView
         }
+        activeAgentId={mainView === "custom-agents" ? linkedEmployeeId : mainView === "threads" ? customAgentId || null : null}
+        statusFor={employeeStatusFor}
+        latestWorkFor={latestWorkFor}
         agents={
           signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []
         }
@@ -7509,10 +7512,15 @@ export function App(): React.JSX.Element {
                         refreshCustomAgents();
                         archivedAgents.refresh();
                       }}
+                      onRemoved={() => {
+                        employeeRoute.close("replace");
+                        refreshCustomAgents();
+                      }}
                       onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
                       onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
-                      onOpenMemory={() => openView("memory")}
-                      onInspectRun={openRunInAnalytics}
+                      onOpenMemory={teamWorkspaceId && !companyBrainAvailable ? undefined : () => openView("memory")}
+                      // The run page belongs to the personal workspace.
+                      onInspectRun={teamWorkspaceId ? undefined : openRunInAnalytics}
                       threads={visibleWebSessions}
                       threadsLoading={!sessionsLoaded}
                       threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
@@ -7576,6 +7584,8 @@ export function App(): React.JSX.Element {
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}:${pageEditorId ?? "roster"}`}
                     onOpenEmployee={(employee) => employeeRoute.open(employee.id)}
                     statusFor={employeeStatusFor}
+                    latestWorkFor={latestWorkFor}
+                    onRosterChanged={refreshCustomAgents}
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={togglePagePanel}
                     workspaceId={teamWorkspaceId || undefined}
@@ -7620,13 +7630,7 @@ export function App(): React.JSX.Element {
                             )
                         : []
                     }
-                    threads={visibleWebSessions}
-                    threadsLoading={!sessionsLoaded}
-                    threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
                     onOpenToolPolicy={openEmployeeToolPolicy}
-                    onOpenThread={(id) => {
-                      void handleSelectSession(id);
-                    }}
                   />
                 )}
               </div>

@@ -54,9 +54,9 @@ Workspace instructions apply to every employee. If they conflict with the employ
 
 ## Give it a task or a goal
 
-- **For an answer,** select **Chat** and ask. An answer needs no approval card.
+- **For an answer,** pick the employee and ask in its chat. An answer needs no approval card.
 - **For a task,** select **Chat** in your personal workspace, describe the outcome, and select **Turn into task**. [Give your first task](/docs/getting-started/) shows each step.
-- **For an outcome with a plan,** open the **Goals** section on the employee's page. Read [Employee goals](/docs/employee-goals/) first, because only some roles can run a goal.
+- **For an outcome with a plan,** open the **Goals** section in **Tasks** on the employee's page. Read [Employee goals](/docs/employee-goals/) first, because only some roles can run a goal.
 
 Read the exact request before you approve a task or a goal. Instructions guide the work. They never replace your approval or give access to an app.
 
@@ -66,8 +66,8 @@ These are separate choices:
 
 - A **model connection** powers the employee.
 - An **app connection** links one account, such as a project tracker.
-- **Tool policy** sets which tools an employee in your personal workspace can use. Open **Tools** on its page and select **Manage in Tool policy**.
-- **Access** sets who can use an employee in a team workspace. Open **Access** on its page.
+- **Tool policy** sets which tools an employee in your personal workspace can use. Open **Setup → Apps** on its page and select **Manage in Tool policy**.
+- **Who can use it** sets who can use an employee in a team workspace. Open **Setup** on its page.
 
 Connect only what the job needs. Check the account and the resources that you share. In a team workspace, an owner or admin gives an employee access to a shared app account. [Connections and tools](/docs/connections/#connect-an-app-in-a-team-workspace) has the steps.
 
@@ -75,23 +75,23 @@ A template cannot send campaigns, update customer records or make payments by it
 
 ## Use the employee's page
 
-Select the employee's name or **Open** on its card. The page has six sections. In a team workspace it has one more, **Chat**:
+**Employees** lists your employees by department. The ones that need you are first, then the ones that work. Select a department name to close or open it. Search looks at the name, the job and the department.
 
-| Section | What it shows |
+Select an employee to open its page. The chat is in the middle, and three tabs are at the right. On a small screen, the tabs are above the chat.
+
+| Tab | What it shows |
 | --- | --- |
-| **Profile** | Instructions, model, repository, reporting and ownership. |
-| **Work** | Recent threads, recent work and runs. In a team workspace, also its task queue. |
-| **Goals** | Outcomes, plans and linked approvals. |
-| **Tools** | The tools it can use. |
-| **Slack** | Where people reach it in Slack. See [Put an employee in Slack](/docs/slack-employees/). |
-| **Access** | Who can use it, and whose authority it acts with. |
-| **Chat** | Your private chat with it, in a team workspace. See [Chat with an employee](/docs/team-workspaces/#chat-with-an-employee). |
+| **Result** | The last finished work, to read, copy or open. It shows only when there is one. |
+| **Tasks** | Recent work, runs and goals. In a team workspace, also the task queue. In your personal workspace, also its routines. |
+| **Setup** | **Instructions**, **Apps**, **Slack**, **Who can use it**, **Department** and **Advanced**. |
 
-**Chat**, **Edit profile** and **Edit avatar** are at the top. To continue earlier work, open **Work** and choose a thread. Start a new conversation for unrelated work.
+In a team workspace, the chat is private to you. See [Chat with an employee](/docs/team-workspaces/#chat-with-an-employee). In your personal workspace, the page lists your chats with the employee. Choose one to continue earlier work, or start a new conversation for unrelated work.
+
+**Advanced** has the slug, the model, the repository and the other settings for code work. [Put an employee in Slack](/docs/slack-employees/) explains the **Slack** row.
 
 ### Share the page
 
-Each section has its own address. Copy it from your browser to share it. The link opens only for people who can already see that employee in the same workspace. A link never gives access.
+Each tab has its own address, and so do most parts of **Setup**. Copy it from your browser to share it. The link opens only for people who can already see that employee in the same workspace. A link never gives access.
 
 ### Read the status
 
@@ -99,21 +99,21 @@ Each section has its own address. Copy it from your browser to share it. The lin
 | --- | --- |
 | **Working** | Work is in progress. |
 | **Needs you** | A conversation or a shared task waits for you. |
-| **No active work** | Nothing is in progress. It also shows when the employee was last active. |
+| No word | Nothing is in progress. The list shows when the employee was last active. |
 | **Status unavailable** | Shiba could not read the status. |
 
 In your personal workspace, the status comes from the employee's conversations. In a team workspace, it comes from shared tasks. It does not say that the employee is available.
 
 ### Read the reporting line
 
-**Reporting** shows the employee's manager and direct reports. If the manager is archived, removed or hidden from you, it shows **Manager unavailable**. Reporting lines are labels. They give no access, credentials or approval.
+**Setup → Department** shows the employee's manager and direct reports. If the manager is archived, removed or hidden from you, it shows **Manager unavailable**. Reporting lines are labels. They give no access, credentials or approval.
 
 ## Edit, archive or delete
 
-Open the menu on the employee's card.
+Open the menu at the top of the employee's page.
 
-- **Edit employee** changes the profile. You can also use **Edit profile** on its page.
-- **Archive employee** takes it out of use and keeps its conversation history. Find it in the **Archived** tab, then select **Restore**.
+- **Edit profile** changes the instructions, the role and the other settings. **Edit avatar** changes the picture.
+- **Archive employee** takes it out of use and keeps its conversation history. Find it in the **Archived** tab of **Employees**, then select **Restore**.
 - **Delete employee** removes it.
 
 **Warning:** You cannot undo a delete. Archive the employee if you might need it again.
