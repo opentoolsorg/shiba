@@ -10,6 +10,9 @@ import {
   callFollowupInputSchema,
   contentDraftInputSchema,
   dataQuestionInputSchema,
+  MEETING_INVITE_MAX_CHARS,
+  MEETING_NOTES_MAX_CHARS,
+  meetingPrepInputSchema,
   SEO_PHRASE_MAX_CHARS,
   seoBriefInputSchema,
   seoRefreshInputSchema,
@@ -29,9 +32,10 @@ import { loadWorkspaceBehaviourPrompt } from "../workspace-behaviour-store.js";
 import { callTranscript, runCallFollowup } from "./call-followup.js";
 import { runContentDraft } from "./content-draft.js";
 import { runAdReport } from "./data/ad-report.js";
-import { assertQuestionFile, runDataQuestion } from "./data/data-question.js";
+import { assertQuestionFile, hideContacts, runDataQuestion } from "./data/data-question.js";
 import { JobError, type JobModel, resolveJobModel } from "./job-model.js";
 import { JobsStore } from "./jobs-store.js";
+import { runMeetingPrep } from "./meeting-prep.js";
 import { publicPageUrl, readPage } from "./seo/page-reader.js";
 import { runSeoBrief } from "./seo/seo-brief.js";
 import { runSeoRefresh } from "./seo/seo-refresh.js";
@@ -212,6 +216,38 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
       const workspaceGuidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
       return await runJob(store, "seo_brief", `Brief: ${phrase}`, async () =>
         runSeoBrief(input.data, { page: address ? await readPage(address) : null, search, model, workspaceGuidance }),
+      );
+    } catch (error) {
+      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      throw error;
+    }
+  }
+
+  if (pathname === "/api/jobs/meeting-prep") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    const notJson = requireApplicationJson(request);
+    if (notJson) return notJson;
+    const input = meetingPrepInputSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success)
+      return json({
+        error: `Add the invite, up to ${MEETING_INVITE_MAX_CHARS.toLocaleString("en-US")} characters. Notes can have up to ${MEETING_NOTES_MAX_CHARS.toLocaleString("en-US")}.`,
+      }, 400);
+    const { data } = input;
+    try {
+      const website = data.website && publicPageUrl(data.website).href;
+      const call = data.callJobId ? (await store.get(data.callJobId))?.result : null;
+      if (data.callJobId && call?.kind !== "call_followup") throw new JobError("This earlier call is gone. Choose another one.", 404);
+      const model = await resolveJobModel(env, org.orgId);
+      const workspaceGuidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
+      const title = `Prep: ${hideContacts(data.invite.split("\n")[0]!.trim())}`.slice(0, 100);
+      return await runJob(store, "meeting_prep", title, () =>
+        runMeetingPrep(data, {
+          call: call?.kind === "call_followup" ? call : null,
+          readWebsite: website ? () => readPage(website) : null,
+          search: webSearchConfigured(env) ? (query) => runWebSearch(env, query) : null,
+          model,
+          workspaceGuidance,
+        }),
       );
     } catch (error) {
       if (error instanceof JobError) return json({ error: error.message }, error.status);

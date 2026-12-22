@@ -61,12 +61,30 @@ describe("SEO refresh job", () => {
     expect(result.notes.join(" ")).toContain("Turn on Compare in Search Console");
   });
 
+  it("does not mix numbers of other periods, and leaves out an address that the table cuts", async () => {
+    const long = `https://shop.test/${"a".repeat(600)}`;
+    const result = await refresh(`Page,Last 7 days Clicks,Previous 7 days Clicks,Last 28 days Impressions,Previous 28 days Impressions\nhttps://shop.test/a,1,5,100,200\n${long},1,9,100,200\n`);
+    expect(result.pages).toEqual([
+      { url: "https://shop.test/a", now: { clicks: 1, impressions: null, position: null }, before: { clicks: 5, impressions: null, position: null } },
+    ]);
+    expect(result.notes).toContain("Shiba left out pages with an address of 500 characters or more.");
+  });
+
   it("shows the first 25 pages and says how many there are", async () => {
     const lines = Array.from({ length: 30 }, (_, index) => `https://shop.test/${index},1,${index + 2}`).join("\n");
     const result = await refresh(`Page,Last 7 days Clicks,Previous 7 days Clicks\n${lines}\n`);
     expect(result.pages).toHaveLength(25);
     expect(result.pages[0]!.url).toBe("https://shop.test/29");
     expect(result.notes).toContain("The list shows the first 25 of 30 pages.");
+    const long = Array.from(
+      { length: 5 },
+      (_, index) => `https://shop.test/${index}${"a".repeat(600)},1,99`,
+    ).join("\n");
+    const filled = await refresh(
+      `Page,Last 7 days Clicks,Previous 7 days Clicks\n${long}\n${lines}\n`,
+    );
+    expect(filled.pages).toHaveLength(25);
+    expect(filled.notes).toContain("The list shows the first 25 of 30 pages.");
   });
 
   it.each([

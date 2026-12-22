@@ -55,6 +55,11 @@ describe("SEO page reader", () => {
     expect(list).toMatchObject({ words: 121, dataTypes: ["Product"] });
   });
 
+  it("skips a main part that is hidden", () => {
+    const facts = pageFacts(`<div hidden><main>${words}</main></div><main><p>${words} shown</p></main>`, "https://shop.test/");
+    expect(facts.text).toBe(`${words} shown`);
+  });
+
   it("counts words in a language with vowel signs and in one with no spaces", () => {
     expect(pageFacts("<p>ऊनी कोट कैसे साफ करें</p>", "https://shop.test/").words).toBe(5);
     expect(pageFacts("<p>ウールのコートを家で洗う方法</p>", "https://shop.test/").words).toBeGreaterThan(5);
