@@ -98,8 +98,7 @@ describe("AuthScreen", () => {
     expect((screen.getByLabelText(/invitation token/i) as HTMLInputElement).value).toBe(token);
     fillSignIn();
     fireEvent.click(screen.getByRole("button", { name: "Create team account" }));
-    expect((await screen.findByText(/check your email and open/i)).textContent).toContain("accept the workspace invitation");
-    expect(screen.getByText(/keep this invitation tab open/i).textContent).toContain("reopen the original invitation link");
+    expect((await screen.findByText(/check your email and open/i)).textContent).toContain("your workspace opens");
     expect(signUp).toHaveBeenCalledWith(expect.objectContaining({ email: "owner@example.com", callbackURL: "/app/?email_verified=1" }),
       expect.objectContaining({ headers: { "x-shiba-workspace-invitation": token } }));
     expect(JSON.stringify(fetcher.mock.calls)).not.toContain(token);

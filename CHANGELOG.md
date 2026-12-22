@@ -143,6 +143,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- An invited person joins the workspace when they confirm their email address and sign in. Before, they had to find the invitation link and open it again.
+- Shiba waits for the invitation email and says if it went out. Before, the page always said that no email was sent. The link in the email now also works for a person who is already signed in.
 - A connected-app action that was sent but not confirmed, for example after a timeout, is now recorded as unknown instead of failed. The employee is told not to send it again and to check the app. A refused shared-account action, such as a rate limit, no longer blocks the account.
 - A shared app account that ended in an unclear state after a disconnect or a failed first connect no longer blocks that app for ever. An owner or admin can disconnect it again; Shiba checks that no account remains before it allows a new sign-in. Switching back to Shiba during a shared sign-in no longer closes the sign-in window.
 - Employee chat says why a reply failed: a refused AI key, an account without credit, a busy provider, a full chat or a cut answer. Text that arrived before an error, a cancel or a restart is saved. A second message while a reply runs is refused and stays in the composer. Long answers no longer lose their end.

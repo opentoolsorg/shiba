@@ -23,10 +23,12 @@ Owners and admins can invite people. An owner can invite any role. An admin can 
 
 1. Open **Settings → Team**, then select **Invitations**.
 2. Enter the person's email address and choose a role.
-3. Select **Create invitation link**.
-4. Copy the link and send it to that person. Shiba shows the link only in this session.
+3. Select **Invite**.
+4. Read the message. If Shiba sent the email, you are done. If not, copy the link and send it yourself.
 
-The link works for that exact email address and expires after 24 hours. The person signs in, verifies the email address and accepts. If your installation can send email, Shiba also tries to email the invitation.
+Shiba shows the link only in this session. It works for that exact email address and expires after 24 hours.
+
+A person with an account signs in and selects **Accept invitation**. A new person creates an account, confirms the email address and signs in. Then the workspace opens.
 
 The count on **Invitations** shows pending invitations. **Invitation activity** keeps the past ones, and you can revoke a pending invitation there.
 

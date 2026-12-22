@@ -1,7 +1,9 @@
 import type { Env } from "./env.js";
 import { isAuthorizedRequest, requireJsonContentType, requireSameOriginBrowserMutation, resolveUserId } from "./request-auth.js";
+import { resolveBetterAuthSessionAccount } from "@shiba/auth/better-auth";
+import { redactSecrets } from "./security.js";
 import {
-  acceptTeamWorkspaceInvitation, changeTeamWorkspaceMember, createTeamWorkspace,
+  acceptEnrolledTeamInvitation, acceptTeamWorkspaceInvitation, changeTeamWorkspaceMember, createTeamWorkspace,
   createTeamWorkspaceInvitation, getTeamWorkspace, listTeamWorkspaces,
   normalizeTeamWorkspaceEmail, renameTeamWorkspace, revokeTeamWorkspaceInvitation, TeamWorkspaceError,
 } from "./team-workspaces-store.js";
@@ -64,6 +66,14 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
       const body = await readBody(request); exact(body, ["token"]);
       return json({ workspace: await acceptTeamWorkspaceInvitation(env, user, body.token) });
     }
+    // An invited account has verified the invited address before it can hold a session here.
+    if (path === `${PREFIX}/invitations/enrolled` && request.method === "POST") {
+      exact(await readBody(request), []);
+      const account = await resolveBetterAuthSessionAccount(request, env, redactSecrets);
+      const policy = account?.emailVerified && account.policy.kind === "invited" ? account.policy : null;
+      if (!policy?.invitationId || !policy.workspaceId) return json({ workspace: null });
+      return json({ workspace: await acceptEnrolledTeamInvitation(env, { email: policy.email, invitationId: policy.invitationId, workspaceId: policy.workspaceId }) });
+    }
     const match = /^\/api\/workspaces\/(ws_[a-f0-9]{24})(?:\/(invitations|members)(?:\/([^/]+))?)?$/.exec(path);
     if (!match) return json({ error: "Workspace route not found." }, 404);
     const workspaceId = match[1]!;
@@ -82,12 +92,13 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
       if (!match[3] && request.method === "POST") {
         const body = await readBody(request); exact(body, ["email", "role"]);
         const created = await createTeamWorkspaceInvitation(env, workspaceId, user, { email: body.email, role: body.role });
-        void sendWorkspaceInvitationEmail(env, {
+        // Waited for: the runtime drops work that is still open after the response, and the page says what happened.
+        const emailed = await sendWorkspaceInvitationEmail(env, {
           email: created.invitation.email,
           token: created.token,
           workspaceName: workspace.name,
-        }).catch(() => {});
-        return json(created, 201);
+        }).catch(() => false);
+        return json({ ...created, emailed }, 201);
       }
       if (match[3] && request.method === "DELETE") {
         await revokeTeamWorkspaceInvitation(env, workspaceId, user, match[3]);

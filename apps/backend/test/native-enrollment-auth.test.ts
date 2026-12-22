@@ -9,6 +9,7 @@ import type { Env } from "../src/env.js";
 import { handleOrgModelKeys } from "../src/org-model-keys-routes.js";
 import { sendNativeEnrollmentVerification } from "../src/native-enrollment-email.js";
 import { enforceTeamMemberApiPolicy, isRestrictedTeamMember, isTeamDeploymentOperator } from "../src/team-member-auth.js";
+import { handleTeamWorkspaces } from "../src/team-workspaces-routes.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation, revokeTeamWorkspaceInvitation, validatePendingTeamInvitation } from "../src/team-workspaces-store.js";
 
 const BASE = "https://team.example.test";
@@ -194,6 +195,20 @@ describe("invitation-only verified native enrollment", () => {
     expect(await isTeamDeploymentOperator(req("/api/api-keys"), f.env)).toBe(false);
     f.sqlite.prepare("UPDATE team_workspace_memberships SET status='removed' WHERE user_id=?").run(member);
     expect((await enforceTeamMemberApiPolicy(req("/api/custom-agents", { "X-Shiba-Workspace": setup.workspace.workspaceId }), f.env))?.status).toBe(404);
+  });
+
+  it("joins the invited workspace after sign-up without a second visit to the invitation link", async () => {
+    const f = fixture(), setup = await invited(f);
+    await verify(f, setup.verificationUrl);
+    const signIn = (email: string, password: string) => request("/api/auth/sign-in/email", "POST", { email, password });
+    const cookie = cookies((await native(signIn(member, "password-456"), f.env))!);
+    const join = async (session: string) => (await handleTeamWorkspaces(request("/api/workspaces/invitations/enrolled", "POST", {}, { cookie: session }), f.env))!;
+    // An account that did not sign up with an invitation has nothing to join.
+    expect(await (await join(cookies((await ownerAuth(signIn(owner, "password-123"), f.env))!))).json()).toEqual({ workspace: null });
+    expect(await (await join(cookie)).json()).toMatchObject({ workspace: { workspaceId: setup.workspace.workspaceId, membership: { userId: member, role: "member" } } });
+    f.sqlite.prepare("UPDATE team_workspace_memberships SET status='removed' WHERE user_id=?").run(member);
+    expect(await (await join(cookie)).json()).toEqual({ workspace: null });
+    expect(f.sqlite.prepare("SELECT status FROM team_workspace_memberships WHERE user_id=?").get(member)?.status).toBe("removed");
   });
 
   it("opens company AI and billing to an invited person only inside their own workspace", async () => {

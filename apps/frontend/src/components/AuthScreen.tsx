@@ -426,7 +426,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           {verificationPending ? <p role="status" className="text-sm text-(--muted-foreground-2)">
             {mode === "signin"
               ? "Check your email and open the verification link, then return here and sign in. Use the button below if no email arrived."
-              : "Check your email and open the verification link. Keep this invitation tab open and return here to sign in after verifying. If you close it, sign in and reopen the original invitation link. You will still review and accept the workspace invitation yourself."}
+              : "Check your email and open the verification link. Then sign in, and your workspace opens."}
           </p> : null}
           {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm text-(--text-link) transition-colors hover:bg-(--secondary) disabled:opacity-60"
             onClick={() => {

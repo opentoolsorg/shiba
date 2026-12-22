@@ -133,6 +133,7 @@ import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
 } from "./execution-target-input";
+import { useEnrolledInvitation } from "./enrolled-invitation";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
 import { lazyView } from "./lazy-view";
@@ -1239,6 +1240,16 @@ export function App(): React.JSX.Element {
     enabled: signedIn && teamIdentityAvailable && !restrictedTeamMember,
   });
   const hasTeamWorkspaces = teamDirectory.workspaces.length > 0;
+  useEnrolledInvitation(
+    restrictedTeamMember && signedIn && teamDirectory.verified && !hasTeamWorkspaces
+      ? orchestratorName
+      : null,
+    (id) => {
+      setInvitationToken("");
+      employeeRoute.clearForWorkspaceSelection(id);
+      void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+    },
+  );
   useEffect(() => {
     if (hasTeamWorkspaces) void CollaborationView.preload();
   }, [hasTeamWorkspaces]);

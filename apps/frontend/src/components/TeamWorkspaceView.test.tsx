@@ -248,11 +248,24 @@ describe("team workspace settings", () => {
     render(<TeamWorkspaceView actorId="Owner@Example.com" workspaceId={idA} />);
     await loaded();
     fireEvent.change(screen.getByLabelText("Teammate email"), { target: { value: "guest@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     await screen.findByRole("button", { name: "Copy invitation link" });
     expect(readChecklist("Owner@Example.com").done).toContain("invite");
     expect(readChecklist("owner@example.com").done).toContain("invite");
     expect(readChecklist(idA).done).toContain("invite");
+  });
+
+  it.each([
+    [true, "Invitation sent to guest@example.com. You can also copy the link below."],
+    [false, "Invitation created. No email was sent. Copy the link below and share it with that person."],
+  ])("says whether the invitation email went out (%s)", async (emailed, text) => {
+    vi.stubGlobal("fetch", vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) =>
+      Response.json(init?.method === "POST" ? { invitation: pendingInvitation(), token: "raw-token", emailed } : { workspace: detail() })));
+    render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} />);
+    await loaded();
+    fireEvent.change(screen.getByLabelText("Teammate email"), { target: { value: "guest@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    await screen.findByText(text);
   });
 
   it("creates a link once, rechecks membership before fragment-safe clipboard copy and revokes it", async () => {
@@ -280,7 +293,7 @@ describe("team workspace settings", () => {
     fireEvent.change(screen.getByLabelText("Teammate email"), {
       target: { value: "guest@example.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     await screen.findByRole("button", { name: "Copy invitation link" });
     expect(copy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Copy invitation link" }));
@@ -334,7 +347,7 @@ describe("team workspace settings", () => {
     fireEvent.change(screen.getByLabelText("Teammate email"), {
       target: { value: "guest@example.com" },
     });
-    const button = screen.getByRole("button", { name: "Create invitation link" });
+    const button = screen.getByRole("button", { name: "Invite" });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(fetcher.mock.calls.filter((call) => call[1]?.method === "POST")).toHaveLength(1);
@@ -370,7 +383,7 @@ describe("team workspace settings", () => {
     fireEvent.change(screen.getByLabelText("Teammate email"), {
       target: { value: "guest@example.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     const button = await screen.findByRole("button", { name: "Copy invitation link" });
     role = "member";
     fireEvent.click(button);
@@ -431,7 +444,7 @@ describe("team workspace settings", () => {
     await loaded();
     const email = screen.getByLabelText("Teammate email");
     fireEvent.change(email, { target: { value: "blocked@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Same-origin request required.");
     expect(email.getAttribute("aria-describedby")).toBe(alert.id);
@@ -510,7 +523,7 @@ describe("team coworker launchpad", () => {
     expect(screen.queryByRole("button", { name: "Set up the team’s employees" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Review employee tool policy" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Tool access is a separate decision" })).toBeDefined();
-    expect(screen.getByText("The recipient signs in and verifies that email.")).toBeDefined();
+    expect(screen.getByText("They sign in, or create an account and confirm that email address.")).toBeDefined();
 
     view.rerender(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} onOpenAgents={onOpenAgents} onOpenToolPolicy={onOpenToolPolicy} />);
     fireEvent.click(screen.getByRole("button", { name: "Set up the team’s employees" }));

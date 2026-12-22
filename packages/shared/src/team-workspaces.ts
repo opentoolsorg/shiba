@@ -43,3 +43,8 @@ export interface CreatedTeamWorkspaceInvitation {
   /** Returned once. Clients must use a URL fragment, never a query string. */
   token: string;
 }
+/** The invitation reply of the server. */
+export interface SentTeamWorkspaceInvitation extends CreatedTeamWorkspaceInvitation {
+  /** False when no mail went out, so the inviter has to share the link. */
+  emailed: boolean;
+}

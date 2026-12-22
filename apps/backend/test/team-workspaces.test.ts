@@ -265,11 +265,12 @@ describe("workspace human-session routes", () => {
     expect((await remove(1))?.status).toBe(200);
     expect(rechecked.sort()).toEqual([shared, `${f.workspaceId}/internal/recheck`].sort());
   });
-  it("creates and accepts with exact authenticated email and never sends an email automatically", async () => {
+  it("creates and accepts with exact authenticated email, and says when no email went out", async () => {
     const f = await fixture();
     const create = await handleTeamWorkspaces(request(`/${f.workspaceId}/invitations`, "POST", { email: bob, role: "member" }), f.env);
     expect(create?.status).toBe(201);
-    const created = await create!.json() as { token: string };
+    const created = await create!.json() as { token: string; emailed: boolean };
+    expect(created.emailed).toBe(false);
     const invite = { token: created.token };
     auth.userId = eve;
     expect((await handleTeamWorkspaces(request("/invitations/accept", "POST", invite), f.env))?.status).toBe(404);

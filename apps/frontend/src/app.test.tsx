@@ -2988,6 +2988,23 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByText(/Employees couldn’t load/)).toBeNull();
   });
 
+  it("joins the workspace an invited account signed up for", async () => {
+    window.history.replaceState(null, "", "/app/?email_verified=1");
+    const actor = "invitee@example.com", id = `ws_${"a".repeat(24)}`;
+    const workspace = { workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } };
+    let joined = false;
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: joined ? [workspace] : [] });
+      if (path === "/api/workspaces/invitations/enrolled") { joined = true; return Response.json({ workspace }); }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id));
+  });
+
   it.each(["owner", "admin", "member"] as const)("checks primary employee picker visibility for the %s role", async (role) => {
     window.history.replaceState(null, "", "/custom-agents/");
     const actor = "teammate@example.com";
