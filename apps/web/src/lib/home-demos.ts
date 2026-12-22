@@ -21,6 +21,9 @@ function initJobs(root: ParentNode): void {
 			tab.tabIndex = i === at ? 0 : -1;
 			panels[i].hidden = i !== at;
 		});
+		// On a phone the tabs are a row to swipe.
+		const row = tabs[at].parentElement!;
+		if (row.scrollWidth > row.clientWidth + 1) row.scrollTo({ left: tabs[at].offsetLeft - (row.clientWidth - tabs[at].offsetWidth) / 2, behavior: quiet() ? 'auto' : 'smooth' });
 		if (quiet()) return;
 		// The employee arrives, says what it did, then shows the file.
 		const panel = panels[at], c = panel.querySelector('.crew');
