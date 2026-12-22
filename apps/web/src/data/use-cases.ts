@@ -61,7 +61,7 @@ export const USE_APPS = {
 } as const;
 
 // Web search is a tool of the main chat (chat-agent-tools.ts), and needs a key. Employees do not have it.
-const NO_SEARCH = 'For this job, web search works in the main Shiba chat only, after a short setup.';
+const NO_SEARCH = 'For this job, web search works only in the main Shiba chat, after setup.';
 
 export const USE_CASES: UseCase[] = [
 	{
