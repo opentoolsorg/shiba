@@ -130,6 +130,11 @@ const MAX_AUTOMATIC_MEMORY_ACTIONS = 5;
 const MEMORY_REVIEW_TURN_INTERVAL = 5;
 /** JSON escapes can make a delta several times longer, so this stays well under the stream event limit. */
 const MAX_DELTA_LENGTH = 2000;
+/** These read or change what one person keeps in Shiba, not what a connected app holds. */
+const PRIVATE_KNOWLEDGE_TOOLS = [
+  "knowledge_search", "knowledge_read", "notes_list", "notes_read", "notes_write",
+  "brain_lookup", "brain_search", "brain_related", "brain_same_entity", "brain_remember",
+];
 const CANCELLED_SENTENCE = "Employee execution was cancelled.";
 const TEAM_CHAT_PAUSED_SENTENCE = "AI replies are paused on this Shiba server. Try again later.";
 /** How often a reconnected team reader proves again that they are a member. */
@@ -906,7 +911,12 @@ ${input.prompt}`, mode: "chat" };
         const context = await resolveEmployeeRunToolContext(this.env, body.profile.employeeId, body.profile.orgId, body.toolActorId, executionId, true);
         if (!context) return null;
         // A team's sandbox run needs an approved room task, so its private chat never offers one.
-        const allowed = isTeamOrg(body.profile.orgId) ? context.allowed.filter((id) => id !== capabilityId("queue_run")) : context.allowed;
+        const withheld = new Set([
+          ...(isTeamOrg(body.profile.orgId) ? ["queue_run"] : []),
+          // In Slack a person shares their connected apps, not their own files, notes and facts.
+          ...(body.surfaceNote === undefined ? [] : PRIVATE_KNOWLEDGE_TOOLS),
+        ].map(capabilityId));
+        const allowed = context.allowed.filter((id) => !withheld.has(id));
         return clampEmployeeRunToolContext({ ...context, allowed }, body.delegation);
       },
     );

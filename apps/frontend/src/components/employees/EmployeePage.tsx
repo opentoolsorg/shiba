@@ -100,7 +100,7 @@ function EmployeePageBody({
   const canManage = !workspaceId || level === "manage";
   const canChat = !workspaceId || level === "chat" || level === "manage";
   // A personal chat has its own page with threads, so only a team employee has the Chat section.
-  const sections = EMPLOYEE_SECTIONS.filter((id) => id === "chat" ? workspaceId && !archived : id !== "slack" || !archived);
+  const sections = EMPLOYEE_SECTIONS.filter((id) => id === "chat" ? workspaceId && !archived : id !== "slack" || !archived || canManage);
   const section = sections.includes(requestedSection) ? requestedSection : "profile";
   const [busy, setBusy] = useState<"chat" | "room" | "restore" | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
@@ -185,7 +185,7 @@ function EmployeePageBody({
       /> : null}
       {section === "tools" ? <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} /> : null}
       {section === "slack" ? workspaceId && level === null ? <p role="status" className={`text-xs ${MUTED}`}>Loading Slack settings…</p>
-        : canManage ? <EmployeeSlackSection employeeId={employee.id} employeeName={config.name} workspaceId={workspaceId} />
+        : canManage ? <EmployeeSlackSection employeeId={employee.id} employeeName={config.name} workspaceId={workspaceId} archived={archived} />
           : <p className={`text-xs ${MUTED}`}>Only a person with manage access can connect {config.name} to Slack.</p> : null}
       {section === "access" ? <EmployeeAccessSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} onAccessChange={refreshAccess} /> : null}
     </div>

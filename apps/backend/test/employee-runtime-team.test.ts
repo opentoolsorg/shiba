@@ -335,6 +335,23 @@ describe("EmployeeRuntime in a team workspace", () => {
     expect((await (await acme.approvals(MEMBER)).json())).toMatchObject({ approvals: [] });
   });
 
+  it("keeps a person's own notes and files out of a conversation in Slack", async () => {
+    const { company } = await fixture();
+    const acme = await company("acme", "sk-company-a");
+    const employee = await acme.hire("lead", "Team lead");
+    await acme.grant(employee, { "mcp:shiba:tasks_list": ["workspace"], "mcp:shiba:notes_list": ["workspace"], "mcp:shiba:knowledge_search": ["workspace"] });
+    const catalog = async (surfaceNote?: string) => {
+      const runtime = employee.runtime as unknown as { runtimeTools(body: object, executionId: string): Promise<Record<string, { execute(input: object, options: object): Promise<unknown> }>> };
+      const tools = await runtime.runtimeTools({ profile: employee.profile, conversationId: "default", message: "hi", toolActorId: MEMBER, ...(surfaceNote ? { surfaceNote } : {}) }, "run_1");
+      return JSON.stringify(await tools.employee_tool_catalog!.execute({}, { toolCallId: "call_1", messages: [] }));
+    };
+    const dashboard = await catalog();
+    for (const tool of ["tasks_list", "notes_list", "knowledge_search"]) expect(dashboard).toContain(`"tool":"${tool}"`);
+    const slack = await catalog("This conversation is in Slack.");
+    expect(slack).toContain('"tool":"tasks_list"');
+    expect(slack).not.toMatch(/notes_list|knowledge_search/);
+  });
+
   it("gives an enrolled person's app tools to nobody else, not even to an owner", async () => {
     const { company } = await fixture();
     const acme = await company("acme", "sk-company-a");

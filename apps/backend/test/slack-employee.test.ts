@@ -173,7 +173,7 @@ beforeEach(() => { eventCount = 0; });
 function event(message: Record<string, unknown>, envelope: Record<string, unknown> = {}) {
   eventCount += 1;
   return {
-    type: "event_callback", api_app_id: "AOWN01", team_id: TEAM, event_id: `EV${1000 + eventCount}`,
+    type: "event_callback", api_app_id: "AOWN01", team_id: TEAM, event_id: `Ev08MFMK${1000 + eventCount}`,
     event: { type: "app_mention", user: "UASHA", channel: "CSUPPORT", ts: `1800000000.00000${eventCount}`, ...message },
     ...envelope,
   };
@@ -482,6 +482,20 @@ describe("a channel with its own employee on the shared app", () => {
       { type: "message", channel: "DASHA01", channel_type: "im", text: "hi" },
     ]) expect(await routeSlackChannelEmployee(shared(message), f.env)).toBe(false);
     expect(f.runtimes.size).toBe(0);
+  });
+
+  it("gives the channel back to the shared app while the employee is archived", async () => {
+    const { settled } = slackApi();
+    const f = await fixture();
+    const { id } = await assign(f);
+    const ask = () => routeSlackChannelEmployee(shared({ text: "<@USHARED> how long is a refund?" }), f.env);
+    await setCustomAgentArchived(f.env, ORG, f.employee.id, true);
+    expect(await ask()).toBe(false);
+    await setCustomAgentArchived(f.env, ORG, f.employee.id, false);
+    expect(await ask()).toBe(true);
+    await settled(1);
+    await setCustomAgentArchived(f.env, ORG, f.employee.id, true);
+    expect((await (await setup(f, `/${id}`, "DELETE")).json() as SlackEmployeeState).connections).toEqual([]);
   });
 
   it("leaves a coding thread to the coding lane, also one from before the setup", async () => {

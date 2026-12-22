@@ -7,6 +7,8 @@ export interface EmployeeSlackSectionProps {
   employeeId: string;
   employeeName: string;
   workspaceId?: string;
+  /** An archived employee answers nobody. Its connections can only be removed. */
+  archived?: boolean;
 }
 
 const CARD = "flex flex-col gap-3 rounded-button border border-(--border-1) p-4";
@@ -52,7 +54,7 @@ function SlackKeys({ value, onChange }: { value: typeof NO_KEYS; onChange: (valu
 }
 
 /** Where people reach an employee in Slack. It needs manage access, and the Worker checks that again. */
-export function EmployeeSlackSection({ employeeId, employeeName, workspaceId }: EmployeeSlackSectionProps): JSX.Element {
+export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, archived = false }: EmployeeSlackSectionProps): JSX.Element {
   const [state, setState] = useState<SlackEmployeeState | null>(null);
   const [setup, setSetup] = useState<SlackEmployeeAppSetup | null>(null);
   const [busy, setBusy] = useState(false);
@@ -120,7 +122,7 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId }: 
   return <div className="flex max-w-3xl flex-col gap-5 text-sm">
     <div>
       <h2 className="text-sm font-semibold text-(--fg)">{employeeName} in Slack</h2>
-      <p className={`mt-1 text-xs ${MUTED}`}>People in your Slack workspace can ask {employeeName} for help. Guests and channels shared with another company get no answer.</p>
+      <p className={`mt-1 text-xs ${MUTED}`}>{archived ? `${employeeName} is archived, so it does not answer in Slack. You can remove its connections here.` : `People in your Slack workspace can ask ${employeeName} for help. Guests and channels shared with another company get no answer.`}</p>
     </div>
     {error ? <p role="alert" className="text-xs text-(--danger-fg)">{error}</p> : null}
     {notice ? <p role="status" className="text-xs text-(--success-fg)">{notice}</p> : null}
@@ -131,14 +133,14 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId }: 
         <h3 className="text-sm font-medium text-(--fg)">{connectionTitle(connection)}</h3>
         <p className={`mt-1 text-xs ${connection.lastProblem ? "text-(--warning-fg)" : MUTED}`}>{connectionStatus(connection, employeeName)}</p>
       </div>
-      <ReplyMode value={connection.replyMode} disabled={busy} onChange={(replyMode) => change(connection, { replyMode })} />
+      {archived ? null : <><ReplyMode value={connection.replyMode} disabled={busy} onChange={(replyMode) => change(connection, { replyMode })} />
       <label className="flex min-h-11 items-start gap-2 text-xs">
         <input type="checkbox" className="mt-0.5 size-4" checked={connection.toolActorId !== null} disabled={busy} onChange={(event) => change(connection, { useMyApps: event.target.checked })} />
         <span>
           <span className="font-medium">{connection.toolActorId ? `Uses the connected apps of ${connection.toolActorId}` : `Let ${employeeName} use my connected apps`}</span>
-          <span className={`mt-1 block ${MUTED}`}>Every full member of this Slack workspace can then ask for these actions. The tool rules of {employeeName} still apply, and an action that needs approval waits for it here.</span>
+          <span className={`mt-1 block ${MUTED}`}>Every full member of this Slack workspace can then ask for these actions. The tool rules of {employeeName} still apply, and an action that needs approval waits for it here. Your files and notes in Shiba stay private.</span>
         </span>
-      </label>
+      </label></>}
       {removing === connection.id
         ? <div className="flex flex-wrap items-center gap-2 text-xs"><span>Remove this and erase its keys?</span>
           <button type="button" className={ACTION} disabled={busy} onClick={() => remove(connection)}>Yes, remove</button>
@@ -149,11 +151,11 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId }: 
           <div className="flex flex-wrap gap-2"><button type="submit" className={PRIMARY} disabled={busy}>{busy ? "Checking with Slack…" : "Save new keys"}</button>
             <button type="button" className={ACTION} disabled={busy} onClick={() => setReplacing(null)}>Cancel</button></div></form>
         : <div className="flex flex-wrap gap-2">
-          {connection.kind === "app" ? <button type="button" className={ACTION} disabled={busy} onClick={() => { setReplacing(connection.id); setSetup(null); setKeys(NO_KEYS); }}>Replace keys</button> : null}
+          {connection.kind === "app" && !archived ? <button type="button" className={ACTION} disabled={busy} onClick={() => { setReplacing(connection.id); setSetup(null); setKeys(NO_KEYS); }}>Replace keys</button> : null}
           <button type="button" className={ACTION} disabled={busy} onClick={() => setRemoving(connection.id)}>Remove<span className="sr-only"> {connectionTitle(connection)}</span></button></div>}
     </li>)}</ul> : null}
 
-    {state ? <section aria-labelledby="slack-own-app" className={CARD}>
+    {state && !archived ? <section aria-labelledby="slack-own-app" className={CARD}>
       <div>
         <h3 id="slack-own-app" className="text-sm font-medium text-(--fg)">Give {employeeName} its own Slack app</h3>
         <p className={`mt-1 text-xs ${MUTED}`}>It gets its own name, picture and @mention, and people can send it direct messages. A Slack admin needs about ten minutes.</p>
@@ -177,7 +179,7 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId }: 
           </form>}
     </section> : null}
 
-    {state ? <section aria-labelledby="slack-channel" className={CARD}>
+    {state && !archived ? <section aria-labelledby="slack-channel" className={CARD}>
       <div>
         <h3 id="slack-channel" className="text-sm font-medium text-(--fg)">Let {employeeName} answer a channel of the shared app</h3>
         <p className={`mt-1 text-xs ${MUTED}`}>This is quicker. Answers show the name of {employeeName}, but people mention the shared app. One channel has one employee.</p>

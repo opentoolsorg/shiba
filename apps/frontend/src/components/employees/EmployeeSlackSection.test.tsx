@@ -88,6 +88,17 @@ describe("EmployeeSlackSection", () => {
     expect(calls.slice(1).map(({ method, body }) => [method, body])).toEqual([["PATCH", { useMyApps: true }], ["DELETE", undefined]]);
   });
 
+  it("offers only Remove for an archived employee", async () => {
+    const calls = serve(state([connected]), state());
+    render(<EmployeeSlackSection employeeId="cag-1" employeeName="Mia" archived />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Remove/ }));
+    expect(screen.getByText(/Mia is archived, so it does not answer in Slack/)).toBeTruthy();
+    for (const name of ["Replace keys", "Set up its Slack app", "Add channel"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
+    await waitFor(() => expect(calls[1]?.method).toBe("DELETE"));
+  });
+
   it("says why the employee did not answer, and why the shared app is not offered", async () => {
     serve(state([{ ...connected, lastProblem: "The channel is shared with another company." }], { sharedApp: { available: false, reason: "The shared app belongs to another workspace." } }));
     show();

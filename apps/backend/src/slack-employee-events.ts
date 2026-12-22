@@ -13,6 +13,7 @@ import { parseChatCommand } from "@shiba/shared";
 import { createSlackAdapter, slackMentions } from "./channels/slack/index.js";
 import { isChatEmployeeRosterCommand, resolveChatEmployeeOrgId, stripChatEmployeeToken } from "./chat-employee.js";
 import { chatCommandsEnabled, isChatThreadMuted } from "./chat-commands.js";
+import { getCustomAgentById } from "./custom-agents-store.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
 import type { Env } from "./env.js";
 import { log } from "./obs/log.js";
@@ -38,6 +39,8 @@ import { verifySlackBotInstallation, verifySlackRequest } from "./slack.js";
 
 const MAX_BODY_BYTES = 262_144;
 const SLACK_ID = /^[A-Z0-9]{2,32}$/;
+/** Slack writes an event ID as `Ev` and then letters and numbers. */
+const SLACK_EVENT_ID = /^[A-Za-z0-9]{2,64}$/;
 const SLACK_TS = /^\d{1,12}\.\d{1,12}$/;
 
 interface PersonMessage {
@@ -206,7 +209,7 @@ export async function handleSlackEmployeeEvents(request: Request, env: Env): Pro
     return ack();
   }
   const message = personMessage(event);
-  if (!message || typeof body.event_id !== "string" || !SLACK_ID.test(body.event_id)) return ack();
+  if (!message || typeof body.event_id !== "string" || !SLACK_EVENT_ID.test(body.event_id)) return ack();
   try {
     if (await acceptMessage(env, row, message, row.team_id, row.bot_user_id))
       await handToEmployee(env, row, body.event_id, message);
@@ -267,6 +270,8 @@ export async function routeSlackChannelEmployee(body: SlackEventCallbackBody, en
     row = await getSlackChannelConnection(env, teamId, message.channelId);
     // The shared app belongs to the workspace that runs it, and to no other.
     if (!row || row.org_id !== resolveChatEmployeeOrgId(env)) return false;
+    // An archived employee does not answer, so the shared app keeps its channel.
+    if (!(await getCustomAgentById(env, row.org_id, row.employee_id))) return false;
     const words = withoutMentions(message.text);
     if (isSharedCommand(env, words)) return false;
     const thread = threadOf(row.org_id, teamId, message);

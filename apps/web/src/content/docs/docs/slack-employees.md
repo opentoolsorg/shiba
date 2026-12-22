@@ -65,7 +65,7 @@ It first writes “Working on it…”. Then it posts the answer and removes tha
 
 It answers from its instructions, its memory and the conversation. There is no approval card for each question.
 
-It has no connected apps in Slack until you select **Let it use my connected apps**. Every full member of the Slack workspace can then ask for actions with your accounts. The employee's tool rules still apply. An action that needs approval waits in Shiba. Approve it there, then write to the employee again in the thread.
+It has no connected apps in Slack until you select **Let it use my connected apps**. Every full member of the Slack workspace can then ask for actions with your accounts. The employee cannot read your Shiba files, notes or company brain facts from Slack. The employee's tool rules still apply. An action that needs approval waits in Shiba. Approve it there, then write to the employee again in the thread.
 
 It does not start coding tasks from these conversations, and it cannot ask another employee for help there.
 
