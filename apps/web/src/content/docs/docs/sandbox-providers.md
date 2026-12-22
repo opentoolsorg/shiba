@@ -35,7 +35,27 @@ Hosted vendors have their own network rules. Shiba has not checked them against 
 
 ## Cloudflare (`cloudflare`)
 
-Shiba uses Cloudflare Containers through the [Sandbox SDK 1.0](/docs/sandbox-sdk-1/). It uses this provider if `SHIBA_SANDBOX_PROVIDER` is unset or `cloudflare`. Set the container size with `INSTANCE_TYPE`: `lite`, `basic`, `standard-1`, `standard-2`, `standard-3` or `standard-4`. The default is `standard-3`. The current image needs `standard-2` or larger.
+Shiba uses Cloudflare Containers through the [Sandbox SDK 1.0](/docs/sandbox-sdk-1/). It uses this provider if `SHIBA_SANDBOX_PROVIDER` is unset or `cloudflare`. Set the container size with `INSTANCE_TYPE`: `lite`, `basic`, `standard-1`, `standard-2`, `standard-3` or `standard-4`. The default is `standard-3`. Do not use a smaller size. The current image takes about 12.6 GB, and a run needs free space too. `standard-3` has 16 GB of disk, and `standard-2` has only 12 GB.
+
+### What the machine costs
+
+You pay Cloudflare directly. Model costs are separate, see [Costs](/docs/costs/).
+
+| Machine | Estimate for one hour |
+| --- | --- |
+| `standard-3`, the default | About $0.22 |
+| `standard-4` | About $0.40 |
+| [Your own paired computer](/docs/remote-access/) | No cloud machine to pay for |
+
+These amounts use the rates in Shiba's own cost estimate, dated 2026-11-13. They count the full size of the machine for the full hour. They are not an invoice. Check [Cloudflare's prices](https://developers.cloudflare.com/containers/pricing/) before you plan a budget.
+
+To spend less:
+
+- Give a task a clear end, so that it finishes sooner.
+- Cancel a run that you no longer need.
+- Set a [spending limit](/docs/costs/#set-a-spending-limit) in Shiba, and a budget alert with Cloudflare.
+
+Another provider does not lower this cost, because Shiba runs no coding or file tasks there.
 
 ## Docker on your machine (`docker-local`)
 
@@ -81,7 +101,7 @@ ComputeSDK cannot run inside a Worker. Start the runner on a Node host, then poi
    SHIBA_COMPUTESDK_RUNNER_TOKEN=...   # the same token, as a secret
    ```
 
-The [vendor table](https://github.com/opentoolsorg/shiba/blob/main/packages/sandbox/adapters/COMPUTESDK-MATRIX.md) in the repository shows what each vendor supports, and what nobody has tested. For prices, see [Sandbox costs](/docs/sandbox-cheapest-provider/).
+The [vendor table](https://github.com/opentoolsorg/shiba/blob/main/packages/sandbox/adapters/COMPUTESDK-MATRIX.md) in the repository shows what each vendor supports, and what nobody has tested. The Node host for the runner can cost money too.
 
 ## Choose the provider
 
@@ -101,9 +121,9 @@ With Alchemy, a value in `.env` has no effect for these names. Add the name in `
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `SHIBA_SANDBOX_PROVIDER` | `cloudflare` | The provider to use |
-| `INSTANCE_TYPE` | `standard-3` | Size of the Cloudflare container |
+| `INSTANCE_TYPE` | `standard-3` | Size of the Cloudflare container. Use `standard-3` or `standard-4` |
 | `SHIBA_SANDBOX_TIMEOUT_MS` | `900000` (15 minutes) | Default time limit for one command |
-| `SHIBA_SANDBOX_EGRESS_ALLOWLIST` | Unset | More host names that a Cloudflare run can reach, separated by commas |
+| `SHIBA_SANDBOX_EGRESS_ALLOWLIST` | Unset | More host names for the allow list of a Cloudflare run, separated by commas. A host also needs a handler, see below |
 | `SHIBA_SANDBOX_ENV_PASSTHROUGH` | Unset | `KEY=value` pairs for commands, separated by commas. Never put a secret here |
 | `SHIBA_SANDBOX_REGION` | Unset | A region hint. No built-in provider uses it yet |
 | `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS` | Off | Lets Shiba load a provider with no traffic control |
@@ -113,7 +133,9 @@ With Alchemy, a value in `.env` has no effect for these names. Add the name in `
 | `SHIBA_COMPUTESDK_PROVIDER` | `e2b` | The ComputeSDK vendor |
 | `SHIBA_COMPUTESDK_RUNNER_URL`, `SHIBA_COMPUTESDK_RUNNER_TOKEN` | Unset | Address and secret of the ComputeSDK runner |
 
-> **Warning.** Each host that you add to `SHIBA_SANDBOX_EGRESS_ALLOWLIST` is a place where a run can send data. Add only hosts that you trust.
+> **A name in `SHIBA_SANDBOX_EGRESS_ALLOWLIST` does not open a host on its own.** Shiba also needs a handler for that host in its code. Without a handler, the request still gets a `403`. The code has handlers for GitHub and for the model providers. It has none for package registries such as `registry.npmjs.org`.
+
+If you write a handler, add only hosts that you trust. A run can send data to each open host.
 
 ## Related
 

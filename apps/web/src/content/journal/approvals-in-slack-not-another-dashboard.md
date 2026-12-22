@@ -1,135 +1,120 @@
 ---
 title: Approving AI agent runs in Slack, not another dashboard
-description: A mention in a Slack thread becomes a pending approval card, and a click from a named approver on that card is what allows a run to start.
+description: Ask an AI employee for work in a Slack thread, approve it there, and get the result in the same place. See who can approve and what to watch for.
 pubDate: 2026-09-18
+updatedDate: 2026-12-22
 category: guide
 pattern: choreography
-summary: A Slack mention, a signed card, a named approver, and the run that only starts when the right person clicks.
+summary: How a Slack message becomes a task, who can approve it, and which questions need no approval at all.
 ---
 
 ![Chat bubble holograms converging into a single approval card](/blog/approvals-in-slack-not-another-dashboard.webp)
 
-You can approve a Shiba coding run from Slack instead of the dashboard. A
-mention or a slash command queues a pending approval and posts a card in the
-thread, and the run starts only when a person on the approver list clicks it.
-This guide follows that path from the message to the click.
+You can ask an AI employee for work in Slack, approve it in the thread, and read the result there. This guide follows one request from the first message to the pull request. It also shows who can approve, and what Shiba reads from your thread.
 
-Sources: `README.md`, `spec/GOAL.md`, and
-`apps/web/src/content/docs/docs/mcp.md`. Shiba is a local prototype. The
-flows below are implemented and unit-tested; they are not a verified live
-cloud run.
+## One request, from start to finish
 
-<div class="callout">
-  <span class="callout-label">Prototype status</span>
-  <p>Slack slash commands, mentions, and card interactions are implemented and
-  signature-verified in code. No live end-to-end cloud run is claimed, and the
-  verification record stays dated and honest about that.</p>
-</div>
+Suppose the export button in your product does nothing. Your team discusses it in a Slack thread. Someone finds the cause, and you write:
 
-## Two ways in
+> @shiba fix the export button as described above. Add a test for it. https://github.com/acme/web
 
-There are two Slack entry points, and they behave the same way once inside.
+This is what happens next:
 
-The first is a mention. Type `@shiba` in a thread and describe
-the task. The Worker receives it at `POST /api/slack/events`.
+1. Shiba reads the thread and prepares a request.
+2. It posts an approval card in the same thread.
+3. An approver reads the card and chooses **Approve** or **Reject**.
+4. After a yes, the work starts in a sandbox. Shiba posts progress in the thread.
+5. When the change is ready, Shiba asks for a second approval. This one covers the push and the pull request.
+6. After that yes, Shiba posts the link to the pull request.
 
-The second is a slash command. `/shiba <repo> <task>` arrives at
-`POST /api/slack/command` when you want to start a task without an existing
-thread.
+Nobody had to copy the discussion into another tool. The people who know the problem can see the request and the result.
 
-Both requests are HMAC-verified against the Slack signing secret before
-anything else happens. These routes sit outside the Cloudflare Access app that
-protects human traffic, so the Worker authenticates them itself. A bad
-signature means the request was never from Slack, and it stops there.
+## What Shiba reads from the thread
 
-## What a mention becomes
+The thread is part of the task. When you mention Shiba in a thread, it takes up to 50 messages, and the newest ones win. It adds their text to the request. This is why "as described above" works.
 
-A verified mention is prose. The orchestrator LLM turns that prose into a
-structured `delegate_coding_task` call, and the prose itself never crosses
-the child boundary. `parseAgentToolInput` enforces that: the model's free
-text shapes a structured input, it does not leak into the sandbox as
-instructions.
+It also means that you must know what is in the thread. Shiba removes known patterns of secrets, such as common key formats, but it cannot find every secret. Before you mention it, check the messages above for passwords, customer data and private remarks.
 
-The task still needs a repository. The resolution order is documented: a
-GitHub URL in the mention or thread wins, then `SLACK_CHANNEL_REPOS` maps
-the channel to its repository, and if neither resolves the bot asks in the
-thread instead of guessing.
+You can keep a message out of the request. Start that message with the word `aside`, and Shiba leaves it out.
 
-One honest edge: mentions need `SLACK_BOT_TOKEN` to post the card. An empty
-token means no card and no run. The failure is silent by design, because a
-half-posted approval surface is worse than none.
+Shiba reads the words, not the files. The card names each file that it did not get. Paste the part that matters into your message.
 
-## The card is the gate
+## Which repository it uses
 
-Neither entry point starts anything. Both queue a durable pending approval and
-post a Block Kit card into the thread. The card is the decision point, and the
-approval gate rule still applies in full: no container starts before a human
-approves the exact tool input.
+Shiba does not guess. It looks for a repository in this order:
 
-This is also why there is no approve tool in the MCP surface. `queue_run`
-queues a run. A human approves it in the dashboard, on an iPhone home-screen
-app, or on the Slack card. Any path that lets a machine approve its own queued
-work would route around the gate, so that path does not exist.
+1. A GitHub address in your message.
+2. A GitHub address earlier in the thread.
+3. The default repository of the channel, if your administrator set one.
 
-## Who is allowed to click
+If it finds none, it asks you.
 
-The most important setting in the Slack flow is `SLACK_APPROVERS`. Unset, it
-means nobody can approve from Slack.
+## Who can approve
 
-That default is deliberate, and `README.md` says so in plain terms. A valid
-HMAC signature authenticates Slack's servers, not the human who clicked. A
-Block Kit button in a public channel is clickable by every member of that
-channel. Signing proves the button was rendered by your workspace's request;
-it says nothing about whether the person pressing it should hold the gate.
+The person who runs Shiba keeps a list of Slack approvers. Only people on that list can use the buttons. For anyone else, Shiba refuses the click. If the list is empty, nobody can approve from Slack.
 
-So approvers are an explicit list. If you want Slack approvals, you name the
-people who may approve. If you do not, the cards still render and the clicks
-still arrive, and every one of them is refused.
+The list is important because of how Slack works. Everyone in a channel can see a card and press its buttons. Shiba can check that a click came from Slack, but that does not show that this person may decide. The list does.
 
-## Where the click lands
+Choose approvers who know the repository. Name at least two, so that one of them can be away.
 
-A click resolves on the Durable Object named by the card's pointer. For slash
-commands that pointer is `default`. For mentions it is
-`slack:{team}:{channel}:{thread_ts}`, which pins the approval to the thread
-that produced it.
+## Read the card before you click
 
-That pointer is what keeps the choreography honest. The pending approval
-lives in a durable record, the card points at it, and the click resolves
-against that record rather than against whatever state happens to be in the
-thread. A mention in one thread cannot approve a run queued from another.
+The card shows these things:
 
-Once the right person clicks, the existing machinery takes over. The DO
-dispatches the run, the sandbox provisions, and the approval record holds who
-approved what. Slack is a surface, not a second system; the gate underneath
-is the same one the dashboard holds.
+- who asked, and the target repository or workspace
+- the text of the task
+- the coding agent that will run, and the tests, if there are any
+- when the request expires
+- a note that publishing needs a separate approval, if the task asks for a pull request
 
-## What Slack cannot do
+A long task is cut in Slack. Open it in Shiba to read all of it. The Slack card does not list the branch or the model, so ask your administrator which defaults Slack uses.
 
-Slack cannot approve itself. It cannot pick a repository you did not give it
-without asking. It cannot run with an empty bot token, cannot let an unlisted
-member approve, and cannot turn a mention's prose into raw sandbox
-instructions.
+If something is wrong, choose **Reject** and send a clearer message. The [approval gate guide](/blog/approval-gate/) has five questions that make this quick.
 
-Each of those limits is a refusal the dashboard shares, because they come
-from the same rules. The point of the Slack surface is convenience for a
-human who already has authority, not a new kind of authority.
+## Use a mention, not the slash command, for team approval
 
-If your team lives in threads, the gate should live there too. It does, with
-the same signature checks, the same approver list, and the same record.
+You can also start a task with `/shiba`, a repository address and the task. The difference is who sees it. Only the person who typed the command sees the approval card and the result.
 
-## Slack as a trigger, not just a gate
+So use `/shiba` only if you are an approver yourself. If another person must say yes, mention Shiba in the channel.
 
-Slack events can also start the other end of the loop. The automation engine
-accepts Slack as a trigger alongside schedules, GitHub events, incoming
-webhooks, and manual triggers, with at most one run per event. An automation
-fired from Slack still queues an approval unless unattended mode has been
-granted, and unattended mode itself is restricted to pull-request-only
-mutations on an explicit repo allowlist.
+| | Mention | `/shiba` |
+| --- | --- | --- |
+| Who sees the card | Everyone in the conversation | Only you |
+| Who sees the result | Everyone in the conversation | Only you |
+| Channel's default repository | Works | Does not work, so add the address |
+| Choose an employee | Yes | No |
 
-So even the automated path funnels back to the same decision record. A Slack
-message can cause a run to be proposed; it cannot cause a run to be trusted.
+## Questions do not need a card
 
-Read next: [why the approval gate comes before the
-container](/blog/approval-gate/). To set this up, follow the [Slack setup
-guide](/docs/slack-setup/); for commands and task review, see [Shiba in
-Slack](/docs/slack/).
+Some requests start no work. "What is our refund rule?" needs an answer, not a sandbox.
+
+For this, you can put an AI employee in Slack with its own name and picture. It answers in the thread when someone mentions it. No approval card appears for each question. It does not start coding tasks from these conversations.
+
+Two settings need care before you do this:
+
+- **Private facts.** The employee uses its instructions and its memory in Slack answers. Remove private facts from both first. Everyone in the channel can read the answer.
+- **Connected apps.** The employee has no connected apps in Slack until you allow it. After you allow it, every full member of your Slack workspace can ask for actions with your accounts. An action that needs approval still waits for your yes in Shiba.
+
+The [guide to employees in Slack](/docs/slack-employees/) shows the setup and the limits.
+
+## Continue in the same thread
+
+Reply in the thread to ask for a change. You do not need to mention Shiba again. The same employee continues, and new work gets a new approval card.
+
+If a task still runs, Shiba keeps your reply for the next turn. A short "thanks" gets a check mark and starts nothing.
+
+## What stays the same outside Slack
+
+Slack is one place to decide. The rules are the same in the app. A scheduled task that a Slack message starts also waits for a person. No setting lets a Slack message approve its own work.
+
+A card in Slack also has the same time limit. After 24 hours a task request expires, and you must ask again.
+
+## What to know before you start
+
+- Setup needs a Slack administrator and the person who runs Shiba.
+- In a channel that you share with another company, Shiba does not post directly. It sends the reply to one reviewer first.
+- Shiba is in early access. No complete live run on a cloud installation is on record yet. Start in a test channel.
+
+Try this first test: ask someone who is not on the list to press **Approve**. Shiba must refuse. Then reject the request, and check that nothing runs.
+
+Next, read the [Slack setup guide](/docs/slack-setup/) if you run Shiba, or [Shiba in Slack](/docs/slack/) if you use it. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet.

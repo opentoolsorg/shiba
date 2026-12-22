@@ -32,7 +32,7 @@ The command works once and expires after 15 minutes. If it expires, close the wi
 
 ## Run a task locally
 
-1. In a thread, write the task and select **Turn into task**. Choose the repository.
+1. Open a thread in your personal workspace. **Turn into task** works only there. Write the task, select **Turn into task** and choose the repository.
 2. Open the **Cloud** or **Local** selector and choose **Local (Paired computer)**.
 3. Choose OpenCode, Claude Code or Codex, and an online computer that has it.
 4. Send the task. Review and approve the exact request before work starts.
@@ -74,9 +74,9 @@ This part of the page only lists and ends items. It does not start a computer or
 
 The page checks at most 25 rooms and 50 employees. If a workspace has more, a notice says how many are not listed. If one lookup fails, the page shows a message and a retry, and keeps the other items.
 
-## Outbound Agent Host status
+## Agent Host is not ready yet
 
-Agent Host is a newer way to connect a Mac or a server. It is not ready in the dashboard yet. An operator can pair a host only through the API, as described in the [setup reference](/docs/remote-access-setup/#outbound-agent-host-control-plane-slice). A paired host then appears in this list, and you can revoke it here. For normal use, pair with **Add computer**.
+Agent Host is a newer way to connect a Mac or a server. It is not ready in the dashboard yet. An operator can pair a host only through the API, as described in [Computer setup](/docs/remote-access-setup/#connect-with-agent-host). A paired host then appears in this list, and you can revoke it here. For normal use, pair with **Add computer**.
 
 ## Setup and troubleshooting
 

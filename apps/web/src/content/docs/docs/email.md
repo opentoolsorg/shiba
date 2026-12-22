@@ -45,7 +45,7 @@ An employee can attach files from Shiba when it sends or replies to mail. An adm
 
 This part is for the administrator of your installation.
 
-1. **Route the address.** Send each address to the Worker with Cloudflare Email Routing, then register it as a mailbox. Follow **Agent mailbox** in [Launch](/docs/launch/).
+1. **Route the address.** Send each address to the Worker with Cloudflare Email Routing, then register it as a mailbox. Follow [Connect a mailbox and chat apps](/docs/self-hosting/#connect-a-mailbox-and-chat-apps).
 2. **Turn on replies.** Shiba replies through the `SEND_EMAIL` binding. Without it, requests are still queued but senders get no reply.
 3. **Choose the employee.** Map each task mailbox to a saved employee with `EMAIL_TASK_EMPLOYEES`. Use the employee ID or slug. Other registered mailboxes still receive ordinary mail only.
 4. **Allow the senders.** Set `EMAIL_TASK_SENDERS` to the exact addresses that may send tasks. If it is empty, task intake for these mailboxes is off.
@@ -112,5 +112,5 @@ The rules above for authentication, senders, automated mail, length and approval
 ## Related
 
 - [Approvals and control](/docs/approval-gates/)
-- [Launch](/docs/launch/) for the mailbox route
+- [Self-hosting](/docs/self-hosting/#connect-a-mailbox-and-chat-apps) for the mailbox route
 - [Slack setup](/docs/slack-setup/) for the approval card

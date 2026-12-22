@@ -2,6 +2,7 @@
 title: "Least privilege for AI agents: permissions that hold up"
 description: How to grant an AI employee only the access a job needs in Shiba, layer by layer, and which shortcuts quietly widen that access.
 pubDate: 2026-12-05
+updatedDate: 2026-12-22
 category: guide
 summary: The four permission layers an action must pass, how to set each one narrowly, and the habits that keep an AI employee's access from creeping.
 ---
@@ -41,15 +42,15 @@ Connect one account for one purpose. A personal account is not shared with a tea
 
 ### Tool policy: Ask, Auto, Off
 
-Each employee tool has an approval level in **Tool policy**:
+Each tool of a personal employee has an approval level in **Tool policy**. Team employees do not have Tool policy today, so use the [team workspace controls](/docs/team-workspaces/) for them.
 
 | Level | Behaviour | Use it for |
 | --- | --- | --- |
 | **Ask** | Every call waits for a person to approve the exact payload. Default for actions that change something. | Writes, sends, anything with an external effect. |
-| **Auto** | Runs without a per-call card. Default for reads. | Reads you have already checked. |
+| **Auto** | Runs without a per-call card. Default for most reads. | Reads you have already checked. |
 | **Off** | The tool never runs, and the employee no longer sees it. | Anything the job does not need. |
 
-Turning a tool **Off** is the most underused control. An employee that cannot see a tool cannot be talked into using it. Coding run requests, connected-app execution, and sending email allow only **Ask** or **Off**.
+Turning a tool **Off** is the most underused control. An employee that cannot see a tool cannot be talked into using it. Coding run requests, connected-app execution, and sending email allow only **Ask** or **Off**. Opening a web page in the employee's browser is a read, but it starts on **Ask**.
 
 Be deliberate about promotions to **Auto**. Shiba suggests switching a tool to **Auto** when you approve it twice within 14 days, and **Approve and always allow** does it in one click. That is convenient for genuine low-risk reads. For anything else, decline the suggestion. A level change returns a receipt with an undo that lasts ten minutes, though undo does not reverse work that already ran.
 
@@ -69,11 +70,13 @@ External clients that connect to Shiba's `/mcp` gateway use bearer tokens with e
 
 ## Credentials stay out of reach
 
-Least privilege also means the agent's environment never holds credentials it could misuse. In a Shiba sandbox:
+Least privilege also means that the agent's environment does not hold credentials it could misuse. These are the defaults in the Cloudflare sandbox:
 
 - Model provider keys are attached at the egress boundary, and the container holds a dummy key.
 - GitHub access is refused by default. Before cloning, the run scopes itself to one repository path. Requests to any other repository, including look-alikes that share a name prefix, get a 403 with no credential attached.
-- Outbound traffic is deny-by-default against an allowlist. The npm registry is deliberately left off in the current version because it would also be the widest exfiltration channel.
+- Outbound traffic is deny-by-default against an allowlist. The npm registry is left off the list on purpose, because a package registry is also an easy way to send data out.
+
+There are exceptions. Environment variables that you add to a run do enter its container, and the code in that run can read them. Use test values there. Runs on your own computer use the sign-in on that computer. The [security page](/docs/security/#where-credentials-stay) lists the exceptions.
 
 The background is in [credentials that never enter the container](/blog/credentials-that-never-enter-the-container/).
 
@@ -88,15 +91,16 @@ The same separation applies to humans. A deployment operator controls installati
 - [ ] Each connection covers only the specific resources the job uses.
 - [ ] MCP tokens have minimal scopes and an expiry.
 - [ ] Nobody has pasted a key or password into a task or employee instructions.
+- [ ] Environment variables on runs hold test values only.
 - [ ] Auto promotions were deliberate, and you have reviewed **Approval history** recently.
 - [ ] Old connections and tokens for retired employees are revoked.
 
 ## Known limits
 
-Some boundaries are weaker than others, and the docs say so. The Antigravity container-profile authentication path does not meet the same Worker-only credential boundary. Approved runs still share an orchestrator principal, which the product contract lists as remaining work toward per-employee isolation. An installation does not provide cross-customer multi-tenant isolation. And the security claims are implementation and test claims rather than a penetration test of your hostname. Validate your own deployment's roles and policies.
+Some boundaries are weaker than others, and the docs say so. The optional Antigravity sign-in stores a Google credential inside the container, where repository code can read it. Other sandbox providers may not enforce the network allowlist. An installation does not provide cross-customer multi-tenant isolation. The security rules are in the code and have tests, but those tests do not cover your own installation. Validate your own deployment's roles and policies.
 
 If you need certified isolation between untrusted tenants in one deployment, Shiba does not provide it. Separate installations are the answer there.
 
 ## Try it
 
-Open **Tool policy** for one employee in [the Shiba app](https://app.tryshiba.dev/tasks/), turn off every tool its job does not use, and run a small task to confirm it still works. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).
+Open **Employees → Tool policy** for one employee in [the Shiba app](https://app.tryshiba.dev/tasks/), turn off every tool its job does not use, and run a small task to confirm it still works. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).

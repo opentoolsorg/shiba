@@ -1,152 +1,110 @@
 ---
 title: "AI employees for operations: runbooks you can approve"
-description: Use AI employees to draft runbooks, checklists, and summaries for operations work, with every write and send held for a person to approve.
+description: Use an AI employee for recurring reports, runbooks, checklists and support triage, and decide which actions wait for a person.
 pubDate: 2026-11-23
+updatedDate: 2026-12-22
 category: guide
-summary: Where an operations AI employee helps, how to write runbooks that separate reads from writes, and what to automate on a schedule.
+summary: Start with a weekly report, write runbooks that separate reads from writes, and know which steps wait for your approval.
 ---
 
 ![Glass operations console with read-only gauges and a switch under a safety cover](/blog/ai-employees-for-operations.webp)
 
-An operations AI employee is most useful for the writing and sorting around
-operational work: turning a process into a runbook, summarising a week of
-updates, triaging reports into categories with drafted replies. This guide
-covers those use cases, a runbook format that makes approval easy, and how to
-put recurring operations requests on a schedule without giving up review.
+An operations AI employee can take the writing and sorting out of your week. It can write a report when a supplier's status page changes, turn rough notes into a runbook, or sort a batch of support messages. You approve the work and check the result.
 
-The theme is that the employee prepares and a person approves. In operations
-that line matters more than elsewhere, because operational actions often touch
-customers, money, or systems other people depend on.
+This guide starts with a report that repeats, because it needs no code repository. Then it shows a runbook format, and the steps that wait for you.
 
-## Where it helps
+The routines, **Tool policy** and tasks in this guide are for a person who runs Shiba. They are in the **Personal workspace**. An account that joined by invitation [cannot use them](/docs/permissions/#what-an-invited-account-cannot-do) today. It can chat with an operations employee, and it can use [Jobs](/docs/jobs/) to ask a question about a CSV file.
 
-The [employee guide](/docs/employees/) gives the operations role a plain first
-assignment: turn a process into a checklist or handoff. That is a good
-indicator of where the value is. Most operations work has a large share of
-reading, summarising, and drafting before any action, and that share is what
-an employee can take on.
+## Start with one report
 
-| Task | What you supply | What you get back |
+Say that your team depends on a payment provider with a public status page. Today someone opens that page each morning. A routine can read it and ask for a report only when it changes.
+
+1. Open **Work** and choose **Routines**.
+2. Choose **New report routine**. Give it a name.
+3. Describe the report. For example: "Say what changed, which of our services it can affect, and what we must check. Write 'unknown' where the page does not say."
+4. Choose **Weekdays**, then set the time and time zone.
+5. Enter the page address in **Watch URL**.
+6. Choose the operations employee, so that the routine uses its instructions.
+7. Choose **Create routine**.
+
+The first read only saves the page for comparison. The page must open without a sign-in and must be 16 KB or smaller. A status feed often fits.
+
+Each scheduled run waits for a person to approve it. By default, the routine skips a run while the last one still waits. So one missed approval does not become five.
+
+Without **Watch URL**, a routine asks for the same report each time. The run works from the task text and what it can reach. A report run cannot change a connected app. If your report needs data from an app, test first that the run can read it.
+
+### Decide where the report goes
+
+The routine's history always keeps the report. You can also post it to Slack, Teams or email, in up to five places. The person who runs your installation must turn this on.
+
+After you set a place, the report goes there when the approved run ends. Shiba does not ask you a second time. So check the reader list when you save it. You can choose a Slack channel that you are in, a Teams conversation where Shiba already replies, or your own email address. Shiba does not post to a Slack channel that you share with another company.
+
+### Test it first
+
+Choose **Start test run** and approve it. The test does the task once and refuses every write. It lists what the routine tried to change, and it posts nothing outside Shiba. [Routines and reminders](/docs/routines-and-reminders/) has all the settings.
+
+## More work that fits
+
+| Task | What you supply | What you get |
 | --- | --- | --- |
-| Turn a process into a runbook | Notes, a recording summary, or the current wiki page | A step-by-step runbook with owners and checks |
-| Weekly status summary | Work notes, thread context | Decisions, owners, and open questions |
-| Support triage | A batch of reports | Each sorted as reproducible issue, question, or escalation, with draft replies |
-| Shift handoff | The shift's notes and open items | A handoff with what changed, what is pending, and what to watch |
-| Checklist from a policy | The policy text | A checklist a person can run through |
+| Process to runbook | Rough notes or a wiki page | Steps with owners and checks |
+| Support triage | A batch of reports | Issues, questions and escalations, with draft replies |
+| Shift handoff | Notes and open items | What changed, what waits, what to watch |
 
-The template catalog includes several packs aimed at this kind of work:
-**Standup Summarizer**, **Slack Digester**, and **Support Triage**. Each works
-from context you supply or grant. Read a template's instructions before hiring
-it and narrow the scope to your team.
+The template list has **Standup Summarizer**, **Slack Digester** and **Support Triage** for some of this work. Read the instructions, then change them for your team.
 
-## A runbook format that is easy to approve
+## Write runbooks that are easy to approve
 
-A runbook drafted by an employee is a document. It becomes useful when someone
-can follow it, and safe when the risky steps are obvious. Ask for this
-structure in the brief:
+A good runbook makes the risky steps easy to see. Ask for this structure in the brief:
 
-1. **Purpose and trigger.** What situation the runbook is for, and how you know
-   you are in it.
-2. **Preconditions.** Access, tools, and information needed before starting.
-3. **Steps.** Numbered, one action each. Every step is labelled **read** or
-   **write**.
-4. **Approval points.** Each write step names who approves it.
-5. **Checks.** How to confirm each write had the intended effect.
-6. **Rollback.** How to undo each write, or a note that it cannot be undone.
+1. **Trigger.** When to use it.
+2. **Before you start.** Access and information that you need.
+3. **Steps.** One action for each step. Mark each step **read** or **write**.
+4. **Approval.** For each write, the person who approves it.
+5. **Check.** How to see that each write worked.
+6. **Undo.** How to reverse it, or a note that you cannot.
 7. **Owner and review date.**
 
-The read and write labels are the important part. They map directly to how
-Shiba governs tools: reads can be set to run automatically, and anything that
-changes something is set to wait for a person. A runbook that already makes
-that split is easy to turn into an employee's tool policy later. [How to roll
-back a bad AI change](/blog/rolling-back-ai-changes/) covers the rollback
-section in more depth.
+Here is one step from a refund runbook:
 
-Ask the employee to save the runbook as a named file in an artifact workspace,
-such as `out/runbook.md`. You can then review it with **Approve** or
-**Request revision**, keep earlier versions in **Version history**, and run
-revisions through a separate approval.
+> Step 4 (write). Issue the refund in the billing tool. Approved by: finance lead. Check: the order shows "refunded". Undo: not possible.
 
-## What it can act on, and what waits for you
+The marks also help you in **Tool policy**. Most reads run without a card, and writes start on **Ask**.
 
-Operations work often needs to touch email, chat, or a tracker. Shiba keeps
-each of those behind its own decision.
+Ask the employee to save the runbook as a file, such as `out/runbook.md`, in an artifact workspace. You can then read it, write a note and approve a revision. [Rolling back AI changes](/blog/rolling-back-ai-changes/) helps with the undo steps.
 
-**Email.** You can send a task to a Shiba mailbox. Approval never happens by
-email: replying "approve" does nothing, because email is easy to forge.
-Decisions happen in the dashboard or Slack. An employee with mailbox tools can
-read and draft, but sending or deleting an email queues an approval. See the
-[email guide](/docs/email/).
+## Know what waits for you
 
-**Connected apps.** An app account must be connected, the tool must be allowed
-in the employee's **Tool policy**, and the specific resource must be granted.
-Writes default to **Ask**. If a task needs an app that is not connected, the
-run pauses and shows a connect card rather than failing or acting.
+| Action | What happens |
+| --- | --- |
+| A run in a workspace | Waits for a person, also when a schedule asks for it |
+| An action in a connected app | **Ask** or **Off**. You cannot set it to **Auto** |
+| An email that the employee sends | **Ask** or **Off** |
+| A routine report to a place that you chose | Goes out after the approved run, with no second card |
+| An answer in chat, or in Slack where you placed the employee | No approval card |
 
-**Approvals expire.** A pending task approval shows a reminder after four hours
-and expires after 24. For time-sensitive operations, make sure the right
-approvers are available, or the request will need to be created again.
+A task approval expires after 24 hours. A tool request expires after 15 minutes. For work that cannot wait, make sure that an approver is there. [Approvals and control](/docs/approval-gates/) explains each level.
 
-The [approvals guide](/docs/approval-gates/) has the full set of decisions.
+### Tasks by email or event
 
-## Put recurring requests on a schedule
+Tasks by [email](/docs/email/) are for work on a GitHub repository, and they are off until an administrator sets them up. A reply that says "approve" approves nothing, because email is easy to forge. The ready-made [automation](/docs/automations/) recipes need a GitHub repository too.
 
-Much operations work recurs: a Monday summary, a nightly check, a weekly
-review of open items. [Automations](/docs/automations/) can request that work
-on a schedule or in response to an event.
+## Watch the cost and the off switch
 
-What to know before you set one up:
-
-- **A schedule requests work; it does not approve it.** Each request lands as
-  an approval card.
-- **Test before going live.** **Start test run** executes the routine once with
-  every write refused and lists what it tried.
-- **There is a daily limit.** Each automation defaults to 20 requests per UTC
-  day, which stops a loop from running up costs.
-- **Conditions can cost money.** A condition like "only if there are new
-  escalations" may be evaluated before approval and incur usage even when no
-  run starts.
-- **Disabling is not cancelling.** **Disable** stops future requests. It does
-  not cancel requests already queued or runs in progress, so check for late
-  approvals after disabling.
-- **Some targets are not available.** The gallery currently starts from a
-  GitHub repository, and the advanced API supports scheduled artifact-workspace
-  requests. Connected-app automation execution is unavailable.
-
-[Scheduling recurring work](/blog/scheduling-recurring-work/) goes through
-setting one up.
-
-## Current status
-
-The operations journey is partial. An operations template and a required
-runbook output are implemented, along with reusable mail, approval, and
-trigger tools. What has not been shown end to end is an employee working
-through an authorized inbox, producing a verified report, and running
-controlled follow-up as one integrated goal. The [product status
-page](/docs/product-status/) explains what that means for your installation.
-
-The practical reading: drafting runbooks, summaries, and triage is ready to
-try with review. Treat any end-to-end inbox workflow as something to test
-carefully in your own setup.
+- A routine uses models and computer time on each run. Set a [spending limit](/docs/costs/) first.
+- The switch on a routine stops future requests. It does not cancel a request that already waits, or a run in progress. Check **Approvals** after you turn a routine off.
 
 ## When it is the wrong fit
 
-- **Incident response that needs action in seconds.** Approval takes a person's
-  attention. Use paging and pre-approved scripts for the urgent path, and an
-  employee for the write-up afterwards.
-- **Fully unattended operations.** Every workspace run and every send waits for
-  a person. That is the design, and it will not change by configuration.
-- **Processes nobody has written down.** The employee can structure notes, but
-  it cannot discover how your team actually works. Start with a person's rough
-  notes.
-- **Actions on systems without a supported connection.** Do not paste
-  credentials into a task to work around a missing connection. Ask the operator
-  for the right setup.
+- **An incident that needs action in seconds.** Use your paging tool and scripts. Ask the employee for the write-up afterwards.
+- **Work with no person at all.** Each run needs a yes.
+- **A process that nobody wrote down.** The employee can order your notes. It cannot know what your team really does.
+- **A system with no supported connection.** Do not paste a password into a task. Ask your administrator for a safe setup.
 
-## Try it
+Shiba is in early access, and no complete live run is on record yet. Test each app and each report in your own workspace. [Product status](/docs/product-status/) shows what needs setup.
 
-Take one process your team runs from memory, give the notes to an operations
-employee, and ask for a runbook with read and write steps labelled, in [the
-app](https://app.tryshiba.dev/tasks/) or on an instance you run from the
-[self-hosting guide](/docs/self-hosting/). The [AI employees for operations
-teams](/industries/operations-teams/) page lists example operations workflows.
+## Next step
+
+Choose the report that you write most often. Create the routine, then use **Start test run** before the first real one. [Routines and reminders](/docs/routines-and-reminders/) has the steps.
+
+To run routines, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/). Hosted access is by invitation, and it covers chat and jobs today. The [operations teams page](/industries/operations-teams/) lists example work.

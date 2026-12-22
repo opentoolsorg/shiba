@@ -29,6 +29,8 @@ A new day or month starts at midnight UTC.
 
 ## Plans for team workspaces
 
+If your host turned on billing, this section applies to you. Shiba's own hosted service does not sell plans yet. The prices on the [pricing page](/pricing/) are planned.
+
 A team workspace can start a 14-day trial with $5 of credits, once, with no card. Its owners and admins can then buy the Starter, Business or Scale plan. Each plan sets a people limit and adds that plan's credits for every paid month.
 
 To sell plans, create one recurring monthly Stripe price for each plan. Set their ids as the Worker secrets `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_BUSINESS` and `STRIPE_PRICE_SCALE`. A plan without a price id shows as not for sale. Then select the plan events for the webhook, as in [Turn on credits](#turn-on-credits).
@@ -38,6 +40,8 @@ A workspace holds one open plan Checkout at a time. A second click reuses it, an
 ## Client-owned model keys
 
 Set `SHIBA_CLIENT_MODEL_KEYS_ONLY=1` when every customer brings their own model access. Shiba then refuses each model call that the deployment would pay for: at run intake, at sandbox egress, for team model turns and for the router classifier. People's own provider keys, team workspace model keys, plan subscriptions, custom endpoints and paired computers keep working. Runs on that access use credits for computer time only.
+
+> **Do not put customers who must stay apart in one installation.** Shiba does not isolate different customers from each other there. See [Security](/docs/security/#before-you-go-live).
 
 Like the emergency stop below, this setting does not stop the Workers AI features that run inside the Worker. The emergency stop section lists them.
 
@@ -52,7 +56,7 @@ In a team workspace, owners and admins see all spend. Members see only their own
 
 ## Prepaid workspace credits
 
-A host can ask each workspace to pay in advance through Stripe. Credits pay for computer time, and for models that the installation pays for.
+This is off until a host sets it up. A host can ask each workspace to pay in advance through Stripe. Credits pay for computer time, and for models that the installation pays for.
 
 ### Add credits
 

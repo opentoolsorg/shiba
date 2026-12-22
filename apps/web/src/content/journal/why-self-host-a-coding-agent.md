@@ -1,149 +1,111 @@
 ---
 title: "Why self-host a coding agent: harness, model, and account"
-description: Self-hosting a coding agent only matters if the harness, the model, and the account are all yours, because that combination is what the seat fee never buys.
+description: Decide whether to run a coding agent in your own cloud account. See what you control, what it costs you in work, and when it is the wrong choice.
 pubDate: 2026-09-19
+updatedDate: 2026-12-22
 category: note
 pattern: what-is-what-could-be
-summary: What self-hosted usually means, what it could mean, and the three belongings that decide which one you actually get.
+summary: Three things that self-hosting should give you, what you take on in return, and a way to decide.
 ---
 
 ![Three glass pillars holding up a floating terminal platform](/blog/why-self-host-a-coding-agent.webp)
 
-Self-hosting a coding agent is worth the setup only when three things are
-yours: the harness that does the work, the model it calls, and the cloud
-account it runs in. Software that hands you the container and keeps the rest
-saves a seat fee and little else. Shiba is built around that stricter reading,
-and this note writes down what it is.
+This note helps you decide whether to run a coding agent in your own cloud account. It explains what you gain, what work you take on, and when a hosted tool is the better choice. The examples use Shiba, which you can run in your own Cloudflare account.
 
-Sources: `README.md`, `docs/plans/plan.md`, `spec/GOAL.md`, and `design.md`. Shiba
-is a local prototype, so this note describes an architecture and a position,
-not a verified live cloud run.
+## What "self-hosted" should give you
 
-<div class="callout">
-  <span class="callout-label">Prototype status</span>
-  <p>Shiba's own status is local prototype, not production-ready. Everything
-  below is what the code and plan are built to do, checked against tests and
-  typechecks, not a claim about a live service.</p>
-</div>
+The word covers very different products. Some let you run a program on your own machine, but the vendor still chooses the model and keeps the records. You do the hosting work and gain little control.
 
-## What self-hosted usually means
+A useful test is to ask who controls three things: the harness, the model and the account.
 
-The usual offer is a binary. Run the vendor's agent on your machines, keep
-your repos on your side, and call it self-hosted.
+**The harness** is the program that does the coding work, such as OpenCode, Claude Code or Codex. It decides how the agent reads files, runs commands and edits code.
 
-`docs/plans/plan.md` names the setup this project targets: a team runs its harness in
-its cloud account with its chosen model provider.
+**The model** is the AI that the harness calls. It has a price, a data policy and a level of quality.
 
-That is the gap. You can self-host the workload and still rent the judgment.
-The agent's identity, the model it thinks with, and the account it bills to
-stay on the vendor's side of the line.
+**The account** is where everything runs. It holds the tasks, the approvals, the results and the bill.
 
-## The three belongings
+If you control all three, you can change one without losing the others.
 
-The plan reduces the whole argument to one sentence: without the combination,
-self-hosted saves a seat fee and nothing else. The combination is three
-things.
+## How that works in Shiba
 
-Your harness. Shiba's runs execute OpenCode or Claude Code inside a
-sandboxed container. The coding agent is a tool the run invokes, not the
-product's identity, so the harness is a per-run choice with its own model
-routing.
+- **Harness:** you choose the coding agent for each task, or set a default. [Coding agents](/docs/claude-code/) lists them.
+- **Model:** you connect your own provider account. Shiba supports several providers, so you can move when a price or a policy changes. You can also use a ChatGPT plan on your own installation.
+- **Account:** the app, the stored data and the containers run in your Cloudflare account. The code is open source under AGPL-3.0-only, so you can read and change it.
 
-Your model. The provider is configurable, and the bring-your-own-key path is
-load-bearing rather than cosmetic. You add a provider key to the AI Gateway
-named `default`, and the egress boundary does the rest: real credentials
-are injected at the gateway, the container only ever sees a dummy key.
+You also choose who can sign in and who can approve work.
 
-Your account. The whole workspace is a Cloudflare account you own. The
-Worker, the Durable Objects, the queue, the approval records, and the
-sandbox containers all live there. So do the approver lists. The gate's
-authority is yours because the infrastructure holding it is yours.
+## An example
 
-## Why the model leg carries weight
+Suppose you run a software agency. One client allows only OpenAI models for its code. A second client allows only Anthropic models.
 
-The plan is blunt about the alternative. If users are locked to one
-provider, the self-hosted pitch saves the subscription and nothing else. The
-vendor still decides what the agent is.
+With a hosted tool that has one fixed model, you need two tools or two contracts. In your own installation, you choose Codex for the first client's tasks and Claude Code for the second. The approvals and the results for both stay in your account.
 
-It is equally blunt about a tempting shortcut. Anthropic's OAuth terms allow
-ordinary use; third parties routing requests through Free, Pro, or Max
-credentials on behalf of users is a different matter. Self-hosted use of
-your own subscription is grayer, but shipping that as a documented feature
-means facilitating it, and the person who loses a plan is your user. So
-Shiba ships the configurable provider instead and lets you point it wherever
-you want.
+Later, a client asks who approved a certain change. You can look it up yourself. You do not need to ask a vendor for a record.
 
-That is a slower road. It is also the only one where the model leg is
-actually yours rather than borrowed under terms someone else wrote.
+One limit matters in this example. An installation belongs to one account, and Shiba does not isolate different customers from each other inside it. Do not give two clients a login to the same installation and expect full separation.
 
-## Why I am building it
+## What you gain when something fails
 
-The motivation is personal before it is strategic. I have used hosted agents, and I
-run my own agent setup daily. Their coding quality is genuinely
-good, and that is exactly the problem: the quality made the tradeoffs
-visible, not the flaws.
+Every coding agent fails sometimes. The question is what you can see.
 
-What I wanted was narrower than what any single tool sells. I wanted to
-pick the harness and the model per task, because different tasks deserve
-different combinations and no vendor defaults them the way I would. I
-wanted the runs to live in my own Cloudflare account, where the records,
-the bills, and the approval lists are mine to inspect. And I wanted to see
-the work and the failures directly — the diff, the exit code, the bounded
-stderr tail — rather than trust a hosted verdict about either.
+In your own installation, you can read the approval, the status, the reason and the logs of your own server. You can check whether the problem was the model, the task or the setup. [What a failed run looks like](/blog/what-a-failed-run-looks-like/) shows what Shiba keeps.
 
-Shiba is what those three wants look like as code. It is also a prototype,
-and it behaves like one: the architecture holds, the verification record is
-honest about its level, and the rest is still being built.
+Self-hosting does not make failures rare. It lets you look into them. It also means that nobody else fixes them for you.
 
-## What it could be
+## What it costs you
 
-What is: a local prototype. Submit a task, hold it at a gate, dispatch to a
-sandbox, collect a diff, report failures honestly. The static site, the
-dashboard UI, and the docs are deployed; the backend is verified to the
-level the verification record states, no further.
+The software has no licence fee, but running it is not free.
 
-What could be: a team running its own harness, on its own cloud account,
-against its own model, with every approval decided by people it names. Not a
-self-hosted binary under a hosted brain. The whole loop, owned.
+**Money.** You pay Cloudflare for hosting. You need a Workers Paid plan. You also pay your model provider for each task. [What AI agents cost to run](/blog/ai-agent-costs/) helps you estimate this.
 
-The honest gap between those two paragraphs is the product. The differentiator
-only exists if all three belongings hold at once; lose any one and you are
-back to renting something with extra steps.
+**Setup.** You create the database, storage, queues and sign-in protection. You add keys and choose approvers. You need a person who is comfortable with a command line and a cloud account.
 
-## What it costs
+**Care.** You install updates, watch the bill and plan backups. Shiba has no single command that backs up or restores a deployed installation.
 
-Self-hosting costs you the account. You provision the gateway key, create
-the Slack app from the manifest, mint the MCP token, and name your
-approvers. Email routing needs a domain on Cloudflare.
+**One host.** Cloudflare is the only host with a documented setup. You cannot move the installation to a different cloud today. Shiba also cannot run offline, because it needs the hosting account and a model provider.
 
-It also costs you the ceiling. The sandbox size is documented at standard-4:
-four vCPU, twelve GiB of memory, twenty GB of disk. Nobody should discover
-that on a monorepo, so it is stated up front.
+**A size limit.** The default container has 2 virtual CPUs, 8 GiB of memory and 16 GB of disk. The coding agent has 15 minutes for one task. A very large repository or a slow build can be too much. Test your own repository early.
 
-And it costs you the status. A prototype you own is still a prototype. The
-plan keeps the phrase local prototype until a dated acceptance run replaces
-it, because self-hosted honesty beats hosted confidence.
+**A closed network.** A run can reach its model provider and the approved GitHub repository. It cannot install packages from npm during the run.
 
-That is the trade. More setup, more responsibility, a hard resource ceiling,
-and in exchange the three belongings stay on your side of the line.
+## What your data still touches
 
-## What ownership buys when things break
+Self-hosting reduces the number of companies that see your code. It does not bring that number to zero.
 
-The boring payoff shows up on a bad day. When a run fails, the evidence lives
-in your account: the approval record, the run status, the structured result
-envelope, the bounded stderr tail. `run_status` and `list_runs` read back
-records your own infrastructure holds, scoped to the token that queued them.
+The model provider receives the parts of your code that the agent sends. Cloudflare runs the installation. Apps that you connect receive what you send to them. Read the data policy of each one.
 
-There is no vendor status page to refresh and no support queue between you
-and the log. The failure contract — real exit code, bounded tail, error
-envelope, no fake success — is only trustworthy if you can check the
-underlying records, and you can only check them if they are yours.
+If no outside model may see your code, this setup does not solve that. Shiba does not include a model.
 
-Self-hosting does not make failures rarer. It makes them legible, and that
-legibility is the point of owning the infrastructure in the first place.
+## When a hosted tool is better
 
-Read next: [harness and model
-choices](/blog/harness-and-model-choices/). To run your own installation, start
-with the [self-hosting guide](/docs/self-hosting/) and [what AI agents cost to
-run](/blog/ai-agent-costs/). The [self-hosted control](/features/self-hosted-control/)
-page summarises what stays in your account.
+Choose a hosted tool when most of these are true:
+
+- You want to start today, and nobody can own the setup.
+- One model and one coding agent are enough for you.
+- Your clients and your own rules allow the vendor to hold the code and the records.
+- You need a support contract for the service.
+
+Choose your own installation when most of these are true:
+
+- A client or a rule decides which model provider you may use.
+- You want the approvals and the results in your own account.
+- You want to read or change the code that runs your agents.
+- Someone on your team can look after a cloud service.
+
+If you are not sure, wait. You can learn most of what you need from a test with one repository.
+
+## Where Shiba stands today
+
+Shiba is in early access. You can deploy it, and tests cover its rules. No complete live run on a cloud installation is on record yet. That means approval, container, model, result and pull request in one dated test.
+
+So treat your first installation as a test. Use a separate repository, not your main product.
+
+## A small test that gives you an answer
+
+1. Follow the [self-hosting guide](/docs/self-hosting/) with a test repository.
+2. Write down how long the setup takes and who had to help.
+3. Run one small task, such as a text fix. Leave pull requests off.
+4. Reject one request, and check that no work starts.
+5. After a week, look at the Cloudflare bill and the provider bill.
+
+If the setup took too long, or nobody wants to own it, you have your answer. If you kept using it, go on to the [readiness checklist](/docs/readiness/) before you add real work.

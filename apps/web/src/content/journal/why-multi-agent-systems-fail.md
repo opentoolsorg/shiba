@@ -1,89 +1,111 @@
 ---
 title: Why multi-agent systems fail, and how scoped employees help
-description: The common ways teams of AI agents go wrong, and why Shiba keeps employees scoped, separately authorized, and slow to hand work to each other.
+description: The common ways teams of AI agents go wrong, and how clear roles, limited questions and a person at each run keep the work under control.
 pubDate: 2026-12-04
+updatedDate: 2026-12-22
 category: note
-summary: Handoffs lose context, authority blurs, errors compound, and loops burn money. A note on how Shiba's design responds, and what it still does not do.
+summary: Handoffs lose context, access spreads, errors grow and loops cost money. This note shows five failures and what to do about each one.
 ---
 
 ![Chain of glass consoles passing a data packet that fades and tangles at each handoff](/blog/why-multi-agent-systems-fail.webp)
 
-This note explains the usual ways a system of cooperating AI agents goes wrong, and why Shiba has been deliberately cautious about letting its employees work together. The short version: most failures happen at the handoffs, and Shiba treats every handoff as something a person should be able to see and stop.
+This note shows five ways that a group of AI agents goes wrong, and one habit that helps with each. You can use it with any tool. The last part shows what Shiba does, and what it leaves to you.
 
-It draws on Shiba's [architecture map](https://github.com/opentoolsorg/shiba/blob/main/ARCHITECTURE.md), its [product contract](https://github.com/opentoolsorg/shiba/blob/main/docs/product/ai-employees.md), and the [Product status](/docs/product-status/) and [Swarm desk](/docs/swarm-desk/) docs.
+The idea is easy to like. One agent plans, one researches, one writes and one reviews. But people in a team share things that agents do not have. They remember why a decision was made. They know who is responsible. They stop when something feels wrong.
 
-## The appeal is real
+## An example: the launch page
 
-The idea is easy to like. One agent plans, another researches, a third writes code, a fourth reviews, and together they finish a project while you do something else. Specialization works for human teams, so it seems like it should work for agents.
+Four agents make a launch page from your product notes.
 
-The trouble is that human teams rely on things agents do not have by default: shared memory of why a decision was made, a sense of who is accountable, and the habit of stopping when something feels wrong. Take those away and the same structure produces confident nonsense at scale.
+1. The research agent reads the notes. They say "faster in our first test, with 20 files".
+2. It passes on a summary: "faster exports".
+3. The writer turns that into "exports are twice as fast".
+4. The reviewer checks grammar and tone, and says that the page is good.
 
-## Where it goes wrong
+Each step looks correct. The page now has a claim that nobody can prove. Here is what went wrong.
 
-### Context is lost at every handoff
+## Failure 1: context gets lost
 
-When one agent passes work to another, it passes a summary. The summary drops the caveats, the rejected options, and the assumption that only held for the first agent's inputs. The second agent works from a cleaner story than the facts support. After three or four handoffs, the final output can be internally consistent and disconnected from the original request.
+An agent passes on a summary. The summary drops the limits, such as "first test" and "20 files". The next agent works from a cleaner story than the facts support.
 
-### Errors compound instead of cancelling
+**What helps:** pass the source with the summary. Ask each agent to keep the limits of a claim next to the claim.
 
-A single agent that is right most of the time is usable, because a person reviews its output. Chain several together without review in between and their error rates multiply. Worse, a later agent tends to treat an earlier agent's output as ground truth. A planner's wrong guess about a file path becomes a coder's confident edit and a reviewer's approval.
+## Failure 2: errors grow
 
-### Authority blurs
+One agent makes a small guess. The next one treats it as a fact. With no check between them, a chain makes more errors than one agent alone.
 
-If agent A can ask agent B to act, and B holds a broader permission than A, then A effectively holds that permission too. In a mesh of agents, the real permission of any one of them is the union of everything it can reach. That is very hard to reason about, and it is how a read-only research step ends up triggering a write.
+**What helps:** use fewer steps. Put a person where the result changes hands, and not only at the end.
 
-### Nobody owns the result
+## Failure 3: access spreads
 
-When five agents contributed, which one was wrong? Without a record of who produced each piece from which inputs, debugging becomes guesswork, and so does accountability.
+Say that agent A can only read, and agent B can send email. If A can tell B what to do, A can now send email too. In a large group, it is hard to know what any one agent can really reach.
 
-### Loops cost money quietly
+**What helps:** a request from one agent to another must never add access. The second agent works with the limits of the first.
 
-Agents that can trigger each other can trigger each other forever. A disagreement between a writer and a reviewer, each sending work back to the other, burns model time until a budget or a person notices.
+## Failure 4: nobody owns the result
 
-## How Shiba responds
+Five agents worked on the page. Which one added "twice as fast"? If you cannot tell, you cannot correct it.
 
-Shiba's response is to make each employee a scoped unit and to make the connections between them explicit, approved, and visible. Some of this is shipped, and some is still a requirement the code has not fully met.
+**What helps:** give each agent one clear job. Keep a record of who made each part, and from which input.
 
-### Employees do not quietly coordinate
+## Failure 5: loops cost money
 
-Creating several employee profiles does not make them a team. The docs are direct: multiple profiles do not share private conversations automatically, do not act on each other's behalf, and do not form an unattended team. The named employee-to-employee coordination foundation is review-only, with no production executor and no switch that lets employees call each other.
+A writer and a reviewer can send work back to each other for hours. Each round uses a model, and no one sees it.
 
-That will read as a limitation, and it is one. It is also the honest current state. A person routes work between employees today, which keeps the handoff in human hands.
+**What helps:** set hard limits on rounds, time and money. Do not rely on a person to notice.
 
-### Roles inside a run are narrow
+## What Shiba does today
 
-Within a coding run, there is a division of labour, and each role is limited. The orchestrator plans and delegates and does not edit the repository. A builder edits inside the sandbox. A reviewer reads the diff and reports findings without editing. The Swarm desk shows these as Captain, Build, and Review modes over existing runs rather than as a separate system.
+AI employees in Shiba can ask each other questions. They cannot run a project as a team without you. The two are easy to mix up, so here is the difference.
 
-Delegation from the planner to the builder goes through a tool that requires a person to approve the exact structured input that will execute. The planner cannot hand itself a sandbox. See [the approval gate](/blog/approval-gate/) for why that point is where the line sits.
+### An employee can ask a colleague
 
-### Each run is isolated
+An employee can hand one question to another employee in the same workspace. The other one answers in its own conversation. This is on by default.
 
-The architecture gives every approved run its own execution unit, which owns that run's session, progress, and result envelope, and isolates a hung or crashed harness to that one run. One run failing does not leave a half-finished state in another. Results come back in a structured envelope, so a failed child cannot be displayed as a success.
+- The colleague gets only tools that the first employee already has.
+- The question starts no code task, no sandbox and no publication.
+- It does not share your private conversations.
+- One chain of questions has a limit of six steps, and an employee cannot appear in it twice.
 
-### Authority cannot grow through delegation
+So a marketing employee can ask a research employee to check a claim. It cannot use that employee to reach an app that it has no access to.
 
-The product contract sets the rule that a delegated worker inherits no more authority than its parent plan grants, with repository, service, publication, and budget limits following the delegation. At the tool level, every action is checked against the connection, the employee's tool policy, the resource grant, and any action approval at the moment it runs. Adding a capability to one employee cannot override a narrower policy elsewhere. The [least privilege guide](/blog/least-privilege-for-ai-agents/) covers those layers.
+For an employee in your personal workspace, you can change this in **Tool policy**. Set **Ask other employees** to **Ask** to approve each question, or to **Off**. In a group chat or in Slack, an employee cannot ask a colleague at all. [Work with your team](/docs/team-workspaces/#let-employees-ask-each-other) has the details.
 
-### Loops hit limits
+### A person starts each run
 
-Automations cannot approve their own requests, and each automation has a daily request limit, 20 per UTC day by default, plus an enable switch. Concurrency is capped too, at five active runs per orchestrator by default. These are blunt instruments, and they exist because a loop is cheaper to stop at the door than to diagnose afterwards.
+Work that uses files or code in a workspace needs a yes from a person. That is also true for a scheduled run. In a team room, a person sends each piece of work to an employee.
 
-### Context is selected, not inherited
+There is one exception to know. When new commits reach a pull request that Shiba opened, its follow-up review can start under your first approval. That review only reads the code. A merge has its own approval.
 
-Private memory does not flow between employees or into shared rooms on its own. The contract says personal memory moves into employee or team scope only through an explicit, manager-approved copy, and shared rooms use frozen room sources rather than loading anyone's personal memory. When a task uses a memory project, the context snapshot is frozen at approval, so you can see what the employee was given. See [context and memory for AI employees](/blog/context-and-memory-for-ai-employees/).
+Chat answers are different. They need no approval card, in the app, in a group chat or in Slack. They start no run. [Approvals and control](/docs/approval-gates/) shows what each approval covers.
 
-## What is still missing
+### Each run has a clear role
 
-The product contract describes a fuller collaboration journey: a multi-employee goal with assigned tasks, scoped shared context, handoffs with returned output, visible parent and child state, and cancellation that reaches the whole delegated tree. Parts of that exist, including durable delegation cancellation in the employee runtime. The contract itself says the current coding sub-agent path does not establish the complete journey.
+Inside a code task, the roles are separate. One plans and does not edit the repository. One works in the sandbox. One reads the changes. The [Swarm desk](/docs/swarm-desk/) in your personal workspace shows these as **Den**, **Build** and **Review** on each card.
 
-There is also a known shared identity: approved runs still use a shared orchestrator principal, which the contract lists as remaining work toward per-employee resource and permission isolation.
+### Limits stop a loop
 
-So if you need agents that negotiate, split, and finish a large project without a person at each junction, Shiba is not that today, and that kind of autonomy is outside its design aims. If you want several specialised employees whose work you route and review, it fits.
+An automation can ask for at most 20 runs in a day by default. It cannot approve its own request. During one reply, five identical tool calls in a row stop the tools. You can also set a [spending limit](/docs/costs/).
 
-## The underlying bet
+## What stays your job
 
-Multi-agent systems fail mostly at the seams. You can try to make the seams smarter, or you can make them visible and put a decision at each one. Shiba bets on the second. It is slower per task, and it means the person reviewing can always answer three questions: who did this, with what context, and on whose approval. For a related view of where people should step in, see [human-in-the-loop patterns](/blog/human-in-the-loop-patterns/).
+Shiba does not split a large project between employees and finish it for you. You decide the order of the work, and you read the result between two steps. That is slower. It also means that you can answer three questions about each file: who made it, from what, and who said yes.
 
-## Try it
+If you need agents that plan, split and finish a project with no person, Shiba is the wrong tool.
 
-Set up two employees with different roles in [the Shiba app](https://app.tryshiba.dev/tasks/), and route one piece of work from the first to the second yourself, reviewing in between. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).
+## How to use two employees well
+
+Go back to the launch page. Two employees are enough:
+
+1. Ask the research employee for a list of claims, each with its source and its limits.
+2. Read the list. Remove what you cannot prove.
+3. Give the list to the marketing employee. Tell it to use only those claims.
+4. Compare the draft with the list.
+
+You read two short results, and the weak claim stops at step two.
+
+## Next step
+
+Try those four steps with product notes that you already have. [AI employees](/docs/employees/) shows how to create the two roles. [Human-in-the-loop patterns](/blog/human-in-the-loop-patterns/) helps you decide where to check.
+
+Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) today. To run tasks, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/).

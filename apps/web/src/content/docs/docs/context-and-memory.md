@@ -83,9 +83,11 @@ If an upload is marked unresolved, Shiba did not save a new version. Choose **Sy
 
 An employee can remember facts, preferences and lessons from its own chat. To see them, open the employee, open its details, and expand **Memory**.
 
-- **Employee** memory is shared by the whole employee, in every conversation. You need permission to manage the employee to change it.
+- **Employee** memory is shared by the whole employee, in every conversation. This includes chats with other people, group chats and Slack. You need permission to manage the employee to change it.
 - **This thread** memory stays in one conversation.
 - **Essential** memories go to the employee first when it replies, up to 12 at a time.
+
+**Before you put an employee in Slack,** delete private facts from its **Employee** memory and its instructions. It can use both in an answer that a whole channel reads. See [Put an employee in Slack](/docs/slack-employees/).
 
 Shiba also shows this memory as files, such as `MEMORY.md`. You can read these files but not edit them. A large file can be cut short, so use the memory list to see everything.
 

@@ -1,122 +1,103 @@
 ---
-title: What a failed AI coding run looks like, and what it records
-description: Shiba reports failures with a real exit code, a bounded stderr tail, and an error envelope, and never dresses a failure up as a success.
+title: What a failed AI coding run looks like, and what to do next
+description: Learn to read a failed run in Shiba. See what each common failure means, what is saved, what is lost, and when it is safe to try again.
 pubDate: 2026-09-17
+updatedDate: 2026-12-22
 category: journal
 pattern: protagonist-arc
-summary: A run is stopped mid-flight, and the record it leaves behind is an error with evidence rather than a success badge.
+summary: The common ways a run can fail, what Shiba keeps after a failure, and how to choose the next step.
 ---
 
 ![Glass console beneath a fractured holographic error panel](/blog/what-a-failed-run-looks-like.webp)
 
-A failed run in Shiba is reported as an error, with the real exit code, a
-bounded and redacted stderr tail, and any diff the run produced before it
-stopped. It is never shown as a success. This build log entry walks through the
-rules behind that record.
+AI coding runs fail. This guide helps you read a failed run in Shiba, find the cause and choose the next step. It also tells you what Shiba keeps after a failure, so that you know what you must do again. The screens described here are in your personal workspace.
 
-Sources: `spec/GOAL.md`, `docs/plans/plan.md`, `docs/verification/verification.md`, and
-`apps/web/src/content/docs/docs/troubleshooting.md`. Shiba is a local
-prototype, and this post describes required and unit-tested behaviour rather
-than a verified live cloud run.
+## Where to look first
 
-<div class="callout">
-  <span class="callout-label">Prototype status</span>
-  <p>The rules below are code requirements with unit coverage. A live cloud run
-  is recorded as not attempted, and the verification record is dated, so treat
-  it as an honest account rather than a live demonstration.</p>
-</div>
+Open the thread and find **Run progress**. The status tells you what kind of ending it was:
 
-## The requirement
+| Status | What it means |
+| --- | --- |
+| **Error** | The run failed. Shiba knows that it did not complete. |
+| **Cancelled** or **Aborted** | The run was stopped before it completed. |
+| **Unknown** | Shiba cannot confirm how the run ended. For example, it lost contact, or it could not collect the result. |
 
-`spec/GOAL.md` gives the sandbox a numbered list, and item six is the one this
-post is about: report failures honestly, including process exit code and a
-bounded stderr tail.
+Below the status you see the reason in red. If there is more to read, choose **Show technical details**. In Slack, Shiba posts the reason in the thread.
 
-Item five, capturing changed files and a unified diff including new files, sits
-directly above it. A run that produced a diff and then failed still has a diff,
-and the report has to say so without dressing the partial work up as a finished
-task.
+## An example: a run that changed too much
 
-`spec/GOAL.md` closes the same section with a rule about the assistant's own
-output: no generated placeholder implementation, no fake successful output, no
-external deployment, no push. If a dry run cannot complete because no compatible
-local container engine is running, the exact limitation gets recorded, while
-the TypeScript build and unit tests still have to pass.
+You ask an employee to rename a function in your whole codebase. The agent works for ten minutes. Then the run ends with this message:
 
-## The envelope
+> Change collection failed: Run changed 63 files; capture limit is 50.
 
-`docs/plans/plan.md` describes the structured result a run returns. Error envelopes must
-report `error`. A malformed result, or an absent one, is `error` too. The plan's
-word for the failure mode is never silent success.
+Nothing is wrong with the agent here. The task was too big for one run. Shiba saves at most 50 changed files, and it refuses to save only a part of them. Half of a rename would break your code.
 
-`troubleshooting.md` turns that into a symptom you can actually see. If a
-completed badge conflicts with the output, inspect the structured result
-envelope, because failed runs should report error rather than successful
-completion.
+The status can be **Unknown** here, because the agent had finished when the failure came. The reason still tells you what to do: send a smaller request. Ask for one folder at a time, and start again.
 
-That conflict is the bug this rule exists to prevent. A UI that shows a green
-completion for a run whose envelope says `error` is lying about the run, and the
-envelope is the source of truth.
+## The common failures
 
-## What the failure message carries
+| What you see | What happened | What to do |
+| --- | --- | --- |
+| A message about the provider key, or a `401` | The model provider refused the key | Check the key under **Settings → Providers** |
+| A usage or rate limit | Your provider account reached a limit | Wait, or raise the limit with your provider |
+| The coding agent "exited with code" and a number | The agent stopped with an error. The end of its error output follows | Read the last lines first. They often name the cause |
+| "produced no file changes" | The agent finished but changed nothing | Say in the brief which file or behavior must change |
+| A test command "did not exit 0" | The tests that you required did not pass | Check that the tests pass without the change. Then make the task clearer |
+| Too many files, or a file that is too large | The change is over a size limit | Split the task |
+| A blocked network request | The run tried to reach an address that is not allowed | Remove that step. `npm install` is a common one |
+| A required file is **Not captured** | The agent did not create the file at that path | Check the path in your brief |
 
-`docs/plans/plan.md` requires failure messages to include the real error and the real exit
-code, passed through `safeText` and `redactSecrets` before they leave the
-runtime. Redaction is not optional formatting; it is what allows a real error to
-be reported at all.
+A run also has a time limit. The coding agent gets 15 minutes, and a test command gets 5. If a task needs more, split it. All numbers are in [runtime limits](/docs/runtime-limits/).
 
-The tail is bounded. `costs.md` lists the stderr tail at 8,000 characters, with
-the collected diff at 120,000, the transcript diff display at 20,000, captured
-files at 50, per-file captured contents at 100,000 characters, and total captured
-contents at 500,000. These are application settings, not guaranteed in-memory
-read bounds, and capture truncation can make a publication incomplete.
+Two rows in this table can surprise you. A repository task that changes nothing normally counts as a failure, even when the agent says that all is well. A run with a required test that fails is a failure too. Shiba does not mark these as completed.
 
-So a failure report is deliberately partial. It is partial by design, and the
-limit is documented rather than discovered.
+## What is saved, and what is lost
 
-## The record-keeping rule
+After a failure, Shiba keeps the record:
 
-`docs/plans/plan.md` also sets the standard for the build log itself. Record the date, the
-versions, and every failure. A failing task reports its real exit code.
+- the request that you approved
+- the status and the reason
+- the end of the error output, if there is any
+- the usage that the agent reported, if it reported any
 
-`docs/verification/verification.md` is written to that standard, which is why it contains awkward
-lines. A live cloud run is listed as not attempted. The one local end-to-end
-exercise with OpenCode on 2026-09-19 returned a 401, so model inference was not
-verified. Claude Code and Codex have not run live. `troubleshooting.md` adds
-that the verification file is dated, that unit tests use fakes, and that none of
-it establishes successful cloud deployment or model inference.
+Shiba removes known secret patterns from this text. A long log is cut, so the first lines can be missing.
 
-An unflattering 401 in the record is the system working. A green run nobody can
-reproduce is the failure mode.
+**The unfinished code is not saved.** A failed run gives you no changed files and no diff. You may see changes in the live view while the agent works. Do not count on them after a failure. The next run starts from your branch again.
 
-## How to report one yourself
+This is another reason to keep tasks small. If a small run fails, you lose a few minutes of work.
 
-`troubleshooting.md` gives the format for a bug report: the command, the
-versions, bounded redacted output, the expected and actual behavior, and whether
-the evidence is a unit test, a local exercise, or a cloud run. Never send secrets
-or private run transcripts.
+Your repository on GitHub stays as it was. A run cannot push by itself, and a failed run does not reach the publication step.
 
-Label the evidence type and the claim follows it. A 401 means the provider call
-was not successful, and egress routing alone is not inference. If the container
-engine is missing, say the container engine is missing, because static build
-success does not validate container startup.
+## Error or Unknown: the difference matters
 
-## Why the honesty costs something
+With **Error**, you can fix the cause and start again.
 
-Bounded tails mean you cannot always see why a run failed. Redaction means the
-exact secret-adjacent line is gone. Truncation means a publication can be
-incomplete. A refused config check means a run you wanted did not start.
+With **Unknown**, stop and check first. Read the reason. If it names a clear limit, as in the example, make the task smaller. If Shiba lost contact, look at the repository, the pull requests and any connected app. When you know the real state, decide whether you need a new run.
 
-Each of those is a worse experience than a confident success message. The
-project takes them anyway, because the alternative is a dashboard that reports
-activity it cannot back up, and `spec/GOAL.md` rules out fake metrics,
-testimonials, and fabricated activity outright.
+The same care applies after you cancel. An action that had already started can still finish.
 
-The rule is simple enough to state and hard enough to keep. A run that fails is
-reported as failed, with the exit code it actually had, the stderr it actually
-produced, up to a documented limit, with secrets removed.
+## Try again
 
-Read next: [why the approval gate comes before the container](/blog/approval-gate/).
-When a failed run has already changed something, see [how to roll back a bad AI
-change](/blog/rolling-back-ai-changes/) and the [receipts Shiba keeps for each
-run](/blog/receipts-for-ai-work/).
+1. Read the reason, and open the technical details.
+2. Decide whether the cause is the setup or the brief. A bad key is setup. "No file changes" is usually the brief.
+3. Fix that one thing.
+4. Start again. If the thread shows **Task history**, choose **Retry** there. You can also send a new message.
+5. Read the new approval card. A retry needs a new approval.
+
+**Retry** repeats the same request, so use it when you fixed the setup. If the brief was the problem, write a new one. Shiba does not offer **Retry** for a run with an unknown result. You also cannot retry a run that had environment variables. Start a new run and enter them again.
+
+A failed run can still cost money. The model did real work before the failure. If the same task fails twice for the same reason, change something before the third try.
+
+## When the run worked but publishing failed
+
+Sometimes the run is complete, but no pull request appears. This is a different problem. Look in **Approvals** under **Publication review** first, because the request may still wait for you. If you already approved it, read the publishing error in the thread.
+
+## When the status is Completed
+
+**Completed** means that the run ended and passed Shiba's checks. It does not mean that the code is right. Read the diff and test it. The [guide to checking AI output](/blog/checking-ai-agent-output/) helps with that.
+
+Shiba is in early access, and no complete live run on a cloud installation is on record yet. You may see a failure that this guide does not cover. When you report it, include what you tried, what you expected and the error text. Remove passwords and private messages first.
+
+## Next step
+
+See [Common questions](/docs/troubleshooting/) when a task waits or a file is missing. If a finished change was a mistake, read [how to roll back a bad AI change](/blog/rolling-back-ai-changes/).

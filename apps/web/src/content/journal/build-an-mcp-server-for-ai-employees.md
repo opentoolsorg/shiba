@@ -2,6 +2,7 @@
 title: How to give AI employees a new tool with MCP
 description: Design a remote MCP server that Shiba can connect to, and take its tools through review, enablement, and per-employee grants.
 pubDate: 2026-11-15
+updatedDate: 2026-12-22
 category: guide
 summary: What your MCP server must support, how to design tools an approval flow can work with, and the steps from draft to a granted employee tool.
 ---
@@ -49,9 +50,10 @@ rather than being ignored. If you validate an email address with `format:
 keep the schema simple.
 
 **The host must be trusted explicitly.** The operator adds your server's exact
-hostname to `MCP_TRUSTED_HOSTS`. For custom OAuth, both the MCP host and the
-issuer host must be listed. Trusting a host only permits the connection flow.
-It does not connect an account or enable a tool.
+hostname to `MCP_TRUSTED_HOSTS`. The [MCP docs](/docs/mcp/#add-your-own-server)
+say where to set it with an Alchemy deploy. For custom OAuth, both the MCP host
+and the issuer host must be listed. Trusting a host only permits the connection
+flow. It does not connect an account or enable a tool.
 
 If you use OAuth, Shiba expects resource metadata (RFC 9728) and authorization
 server or OIDC metadata (RFC 8414), S256 PKCE, and a pre-registered public
@@ -126,21 +128,25 @@ enum, so the reviewer and the model both see the allowed values.
 Once the server is running, the owner of the Shiba installation takes it
 through these steps. Each one is a separate decision.
 
-1. **Create a draft.** In **MCP → External MCP servers**, add the HTTPS
-   endpoint and choose the authentication: a Worker credential reference, or a
-   custom OAuth public client.
+1. **Create a draft.** Open **Extensions → Connectors** and choose the **MCP
+   servers** tab. Under **External MCP servers**, add the HTTPS endpoint. Choose
+   the authentication: a Worker credential reference, or a custom OAuth public
+   client. Then choose **Save draft**.
 2. **Connect.** For OAuth, follow the sign-in link and refresh the connection
    status. For a bearer token, the operator provisions the secret.
 3. **Discover.** **Discover / retry** fetches a bounded snapshot of the tool
    schemas. A schema with unsupported keywords fails here.
 4. **Review each tool.** Read the description as untrusted text and classify
-   the effect as read-only or may-mutate.
-5. **Enable.** Only reviewed tools can be enabled.
-6. **Grant to a principal.** Grant each enabled tool to an active MCP principal
-   that has the `mcp:external` scope.
-7. **Grant to an employee.** In **Employee tools**, give a specific employee
-   the capability and the exact resources it needs. An account connection does
-   not grant this by itself.
+   the effect as **Known read-only** or **May mutate**.
+5. **Enable.** Only reviewed tools can be enabled. Enable them within five
+   minutes of the last discovery, or choose **Discover / retry** again.
+6. **Grant.** For an employee, open **Employees → Tool policy** and give the
+   tool and the exact resources it needs. For an outside MCP client, tick its
+   token name. That token needs the `mcp:external` scope. An account connection
+   does not grant access by itself.
+
+**Tool policy** covers employees in your personal workspace. It is not available
+for team employees today.
 
 If your server later changes a tool's schema, Shiba disables that tool and
 clears its grants until it is reviewed and enabled again. Plan schema changes
@@ -155,8 +161,8 @@ frozen payload. A model retry never dispatches a write.
 ## When MCP is not the right route
 
 - **You only need a read from a supported vendor.** Check the curated presets
-  in **Integrations → MCP servers** first. There are presets for eight vendors,
-  including read-only GitHub and Linear endpoints.
+  in **Extensions → Connectors**, on the **MCP servers** tab, first. There are
+  presets for eight vendors, including read-only GitHub and Linear endpoints.
 - **The tool must run locally.** Shiba does not expose or connect to stdio
   servers from the Worker. A local bridge would be a separate component.
 - **The work is a fixed sequence.** If no model judgment is involved, an
@@ -167,8 +173,8 @@ frozen payload. A model retry never dispatches a write.
 ## Status
 
 The custom OAuth lane is verified with local fixtures, not live provider
-accounts. The two read-only presets were checked against vendor documentation,
-not through live authenticated calls. The supported code paths still need live
+accounts. The presets follow vendor documentation and were not tested with live
+accounts. The supported code paths still need live
 verification against each vendor and deployment, so test your server with one
 employee and one read before granting writes. [Least privilege for AI
 agents](/blog/least-privilege-for-ai-agents/) and [governing tool
@@ -176,8 +182,9 @@ calls](/blog/governing-tool-calls/) cover how to size those grants.
 
 ## Try it
 
-Stand up a server with one read tool, then add it as a draft under **MCP** in
-[the app](https://app.tryshiba.dev/tasks/) or in an instance you run from the
-[self-hosting guide](/docs/self-hosting/). The [connections
+Stand up a server with one read tool. Then add it as a draft under **Extensions
+→ Connectors** in [the app](https://app.tryshiba.dev/tasks/), or in an instance
+you run from the [self-hosting guide](/docs/self-hosting/). Hosted access is by
+invitation. The [connections
 guide](/docs/connections/) explains how app access and employee grants fit
 together.

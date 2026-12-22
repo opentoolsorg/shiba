@@ -10,12 +10,14 @@ Use this page to let an AI employee work in the apps your team already uses. Sta
 | Choice | What it decides | Where to set it |
 | --- | --- | --- |
 | Model connection | Which AI service does the work. | **Providers** in **Settings** |
-| App connection | Which account Shiba may sign in to, such as a project tracker. | **Extensions → Connectors** |
-| Employee permissions | Which tools and resources one employee may use. | **Employees → Tool policy** |
+| App connection | Which account Shiba may sign in to, such as a project tracker. | Personal: **Extensions → Connectors**. Team: **Extensions**, under **Workspace-shared app accounts**. |
+| Employee permissions | Which tools and resources one employee may use. | Personal: **Employees → Tool policy**. Team: the **Review … permissions** button on the shared account. |
 
-A connected account gives no employee access. You grant access to each employee yourself. A team workspace does not get your personal account. It needs its own account, which an owner or admin connects.
+A connected account gives no employee access. A person gives access to each employee. A team workspace does not get your personal account. It needs its own account, which an owner or admin connects.
 
-## Connect an app
+**Tool policy** works only in your personal workspace today. Team workspaces have their own steps below.
+
+## Connect an app in your personal workspace
 
 1. Open **Extensions → Connectors** and find the app.
 2. Read its setup status. A listed app is an option, not a connected account.
@@ -27,7 +29,25 @@ To see your accounts and their state, open **Settings → Connections**.
 
 If an account expires, choose **Reconnect** next to it. To replace an account that still works, choose **Disconnect** first.
 
-### If an app shows "Needs setup"
+## Connect an app in a team workspace
+
+You must be an owner or admin of the workspace.
+
+1. Select the team workspace and open **Extensions**.
+2. Under **Workspace-shared app accounts**, choose **Browse workspace app catalog** and pick the app.
+3. Read the sharing text and tick the box. Then choose **Continue to app sign-in**.
+4. Sign in with an account that you may share with this workspace.
+5. On the new account, choose **Review … permissions**. The button shows the app's name in the middle.
+6. Choose one employee and one workspace member.
+7. Tick what they may do: **Discover available app actions**, **Request approved actions**, or both. Then choose **Save exact grant**.
+
+Repeat steps 5 to 7 for each employee and each member who needs the account. Nobody else gets access.
+
+**Request approved actions** does not approve an action. A person still reviews each write.
+
+[Work with your team](/docs/team-workspaces/#share-an-app-account-with-the-workspace) explains how to check a shared account, and when sharing pauses.
+
+## If an app shows "Needs setup"
 
 The person who runs your Shiba must set up the service behind app sign-ins. Send them to [Set up integrations](/docs/integrations-setup/). Never paste an API key, a password or a token into a task instead.
 
@@ -48,7 +68,7 @@ An approval lets Shiba send the action. It does not prove that the app accepted 
 A task pauses when it needs an account that is not connected. The conversation shows a card for that app. Shiba does not start the action.
 
 1. Choose **Connect** on the card and sign in to the app.
-2. Check the employee's access. The card links to **Tool policy**.
+2. Check the employee's access. In your personal workspace, the card links to **Tool policy**.
 3. Choose **Resume run**.
 
 Nothing runs by itself after you connect. A write asks for your approval again, with the exact action. A result that Shiba already recorded does not run twice.

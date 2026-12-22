@@ -130,8 +130,8 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     ],
   },
   startups: {
-    eyebrow: 'Lean company leverage',
-    title: 'The weekly work that a small team never finishes.',
+    eyebrow: 'Startup work',
+    title: 'The weekly work that never gets finished.',
     lead: 'Give one employee one clear job at a time. Setup, publishing and the last review stay with your team.',
     painPoints: [
       { title: 'The founder does everything', description: 'Inbox, investor updates, launches and research all compete with product work.' },
@@ -275,7 +275,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
   },
   'solo-founders': {
     eyebrow: 'One-person company',
-    title: 'The help of a small team, with you in charge.',
+    title: 'Get help with the work, and stay in charge.',
     lead: 'Shiba prepares briefs, research, drafts and small fixes. Setup, review and the final decision stay with you.',
     painPoints: [
       { title: 'Sales stop when you deliver', description: 'Drafts and follow-ups wait when client or product work gets busy.' },

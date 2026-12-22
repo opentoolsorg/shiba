@@ -21,11 +21,8 @@ export const DOCS_HOME = '/docs/';
 
 /** Pages that no sidebar group lists. Links and search reach them. They open Guides unless this says otherwise. */
 const UNLISTED: Record<string, string> = {
-	'/docs/implementation-status': 'Developers',
 	'/docs/sandbox-sdk-1': 'Developers',
-	'/docs/waitlist': 'Developers',
 	'/docs/integrations-setup': 'Self-hosting',
-	'/docs/workspace-ready': 'Self-hosting',
 };
 
 const isGroup = (item: SidebarItem): item is Group => item.type === 'group';

@@ -124,16 +124,20 @@ Every operation starts at **Ask** for every employee. To change it, pick the emp
 
 At **Ask**, Shiba sends nothing until someone approves. Only the person whose conversation made the request can decide. You decide in the dashboard. The approval buttons in chat apps do not work for these requests.
 
-1. Open **Employees → Tool policy**.
-2. Find the request under **Pending exact-payload approvals**.
-3. Check the method, the full URL, the JSON body and the authentication.
-4. Choose **Approve exact payload** or **Deny**.
+These steps work in a personal and in a team workspace:
 
-The employee then calls the tool again with the same arguments, and Shiba sends the request once. If the employee repeats that call, Shiba returns the earlier receipt. It does not send the request again.
+1. Open your chat with the employee. The request shows above the message box.
+2. Check the method, the full URL, the JSON body and the authentication.
+3. Choose **Approve** or **Decline**.
+4. After you approve, send a message such as "Go on". Nothing runs before that.
+
+In your personal workspace, you can also open **Employees → Tool policy**. Find the request under **Pending exact-payload approvals**. Choose **Approve exact payload** or **Deny**.
+
+After an approval, the employee calls the tool again with the same arguments, and Shiba sends the request once. If the employee repeats that call, Shiba returns the earlier receipt. It does not send the request again.
 
 An approval expires after 15 minutes. It also stops working if the base URL, the authentication, the credential or the operation changes.
 
-**In a team workspace:** Tool policy lists requests from your personal workspace only. The dashboard has no screen yet to approve a team workspace's custom API requests. There, use `GET` operations at **Auto**.
+**In a team workspace:** use the employee chat. Tool policy lists requests from your personal workspace only.
 
 ## Limits
 

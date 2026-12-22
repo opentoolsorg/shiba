@@ -2,105 +2,117 @@
 title: When an AI agent needs a browser or a computer
 description: How to decide whether a task needs a cloud browser, a temporary cloud desktop, your own machine, or no screen at all, and what each option exposes.
 pubDate: 2026-12-02
+updatedDate: 2026-12-22
 category: guide
 summary: Four ways an AI employee can reach a screen in Shiba, what each one can touch, and how to pick the smallest one that does the job.
 ---
 
 ![Row of four glass devices growing from a tiny terminal to a full workstation](/blog/when-an-agent-needs-a-computer.webp)
 
-This guide helps you decide whether a task needs a screen at all, and if it does, which kind. Shiba offers a live cloud browser in Chat, a temporary cloud desktop inside an approved run, and runs on a computer you pair yourself. Each one exposes different things, so the choice is mostly a question of what you are willing to let the work touch.
+This guide helps you choose the smallest screen that does the job. Often that is no screen at all. When a task does need one, Shiba has three: a browser in Chat, a cloud desktop, and a computer that you own.
 
-Everything below comes from the [Browser live view](/docs/browser/), [Agent cloud computer](/docs/computer/), and [Remote access](/docs/remote-access/) docs. Check them against the revision your installation runs.
+Each one can reach different things. So the main question is what you want the work to touch.
 
-## Start with the question "does it need a screen?"
+These options are for a person who runs Shiba. The browser works in that person's private threads, and shared rooms cannot use it. Team workspace runs cannot use a cloud computer. An account that joined by invitation [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) today.
 
-Most work an AI employee does is text in, text out. Drafting a launch brief, summarizing supplied research notes, or fixing a bug in a repository does not need anyone to click anything. A screen adds a moving part: pages change layout, sign-in forms vary, and a visual step is harder to review afterwards than a diff or a file.
+## First ask: does it need a screen?
 
-Reach for a screen when the information or the action only exists behind a user interface. Typical examples:
+Most tasks take text in and give text back. A launch brief, a summary of notes or a bug fix needs no clicks.
 
-- Checking how a public page renders after a change.
-- Reading a site that has no API and no export.
-- Walking through a web flow to describe or test it.
-- Using a desktop tool inside a run, such as a browser that the coding harness drives to verify a UI change.
+A screen adds risk. Pages change, sign-in forms differ, and a list of clicks is harder to check than a file.
 
-If the service has an app connection or an MCP tool, prefer that. A connection goes through [tool policy and grants](/docs/connections/), and its actions produce structured receipts. A screen session produces a sequence of clicks that is harder to scope and harder to audit.
+Use a screen when the information exists only on a page or in a program. For example:
+
+- See how your pricing page looks after a change.
+- Read a public site that has no export.
+- Walk through a sign-up flow and describe each step.
+- Check a web app inside a coding run.
+
+If the service has an app connection, use that first. You can limit it to one account and one resource, and it leaves a clear record. See [Connections and tools](/docs/connections/).
 
 ## The four options
 
-| Option | Where it runs | Good for | What it cannot do |
-| --- | --- | --- | --- |
-| No screen | Model, tools, supplied context | Drafts, analysis, code changes | See a rendered page |
-| Browser in Chat | Cloudflare Browser Rendering, outside the coding sandbox | Opening a public site, approved sign-in to one origin | Start a sandbox, change repository permissions, run unattended with saved logins |
-| Cloud computer | A Linux desktop inside one approved sandbox run | Visual checks and desktop steps during a run | Persist between runs, reach hosts outside the run's allowlist |
-| Paired computer | Your own machine running the Shiba daemon | Work that genuinely needs your local environment | Inherit cloud sandbox isolation |
-
-The rest of this post covers when each one fits and what to check before you use it.
+| Option | Good for | Main limit |
+| --- | --- | --- |
+| No screen | Drafts, analysis, code | Cannot see a page |
+| Browser in Chat | One public site, or one sign-in that you approve | Stays on the hostname that it opened first |
+| Cloud computer | Visual checks and desktop steps inside one approved run | Deleted when the run ends |
+| Your own computer | Work that needs your local tools | Not isolated like a cloud sandbox |
 
 ## Browser in Chat
 
-The browser is a tool you enable for a single message in a dashboard Chat thread. It runs in a separate cloud browser, so it does not share tabs, cookies, or passwords with the browser you are using to look at Shiba.
+Say that you want to check a competitor's public pricing page. Open a thread in Chat, select the plus button, and turn on **Browser**. Then ask Shiba to open the page.
 
-You can watch it in the **Browser** panel, which shows the current address without query parameters or fragments. **Take over** lets you click, scroll, or type yourself; the agent's browser tools pause while you are in control. **Hand back** returns control, and **Stop** closes the browser and clears its session. Take-over and hand-back are recorded in Audit.
+**Browser** stays on in that thread until you turn it off. Turn it off when you finish, so later messages do not use it.
 
-The session is short-lived on purpose. It closes at the end of the Chat turn or after three minutes without input from the agent or a person. Watching the tab does not reset that timer.
+The browser runs in the cloud. It does not share tabs, cookies or passwords with your own browser. You watch it in the **Browser** panel, and you can act at any time:
 
-### Saved logins
+- **Take over** gives you the mouse and keyboard. Shiba's browser tools pause.
+- **Hand back** returns control.
+- **Stop** closes the browser and clears its session.
 
-For a site that needs a sign-in, you can store a login under **Integrations → Saved logins** with the site's exact HTTPS origin. Every use needs a person to approve that specific sign-in request in Chat, and a later edit to the saved login invalidates the approval.
+The browser closes when the reply ends, unless an approval waits. It also closes after three minutes with no action.
 
-The rules are strict, and they are worth knowing before you plan a workflow around them:
+Shiba asks for approval before it submits a form, and before most clicks and typing.
 
-- Shiba checks that both the page and the form's submit destination match the saved origin. A sibling host, a different port, or a redirect elsewhere does not match.
-- Only a standard same-origin POST form in the main tab is supported. Multi-step logins, embedded forms, CAPTCHAs, and JavaScript-submitted forms need **Take over** instead.
-- Saved logins work only in your own private Chat. Shared rooms and unattended work cannot use them.
-- The password is decrypted in the Worker after approval and sent only to the site's form. The model never sees it, and agent screenshots are disabled after a saved sign-in.
+### Sign in without sharing a password
 
-That last point is the reason to use saved logins over typing a password into a prompt. The model gets a result that says whether the sign-in appeared to succeed, and nothing more.
+For a site that needs an account, save a login first. In your personal workspace, open **Extensions** and then **Saved logins**. Enter the exact address of the site, the username and the password.
+
+You approve each use in Chat. The password goes only to the sign-in form of that site. Shiba does not show it to the model, and it cannot take screenshots of the page afterwards.
+
+Some sites do not work this way. For a CAPTCHA, an embedded form or a sign-in with several steps, use **Take over**. [Browser live view](/docs/browser/) lists the rules.
 
 ## Cloud computer
 
-A cloud computer is a temporary Linux desktop with a browser, created inside one approved cloud run. It starts when the run starts and is destroyed with the sandbox, including its browser profile and any unsaved files.
+A cloud computer is a temporary Linux desktop with a browser. It exists inside one approved run. Use it when the run itself must look at a screen, such as a coding task that checks its own page.
 
-You request it in a private task thread by enabling **Cloud computer** and picking a display size. The approval card then shows a **Uses a cloud computer** label, and the display size is frozen with the approval. Nobody can add a desktop to a run, or change its size, after you approve.
+To ask for one:
 
-While the run is going, the **Computer** view samples the screen roughly every two seconds. It is a sequence of snapshots, not a live video. **Take control** lets you step in; the agent's screen tools are refused during that time, though its other work continues. After a successful run, Shiba tries to save an MP4 recording with action chapters to private **Outputs**. If the recording fails, the run does not.
+1. Write the task in a private thread and select **Turn into task**.
+2. Choose **Cloud**, then turn on **Cloud computer** and choose a display size.
+3. Send the task. The approval card says **Uses a cloud computer**.
+4. Read the card and approve it.
 
-### What the desktop can reach
+Open **Computer** on the running task to watch. Shiba streams the live screen at up to five frames a second. If the stream is not available, you see a new picture about every two seconds. **Take control** lets you do a step yourself.
 
-The desktop gets no Internet access beyond the hosts selected for the approved run. GitHub access stays limited to the approved repository, and model and GitHub credentials are attached at egress rather than inside the desktop. The browser starts with a fresh profile and no saved logins.
+After a successful run, Shiba tries to save a last screenshot and a recording in **Outputs**.
 
-Agent actions that submit a form, buy something, or delete something must declare that risk and carry confirmation before the desktop driver accepts them. Chat also asks for confirmation before clicks or typing when you point a message at a running desktop.
+The desktop reaches only the hosts that the run allows. It starts with an empty browser profile and no saved logins. When the run ends, the desktop and its unsaved files are deleted.
 
-### Where it is not available
+Do not type a password or a code into this desktop. Everyone who can see the run can see the screen, and Shiba records it.
 
-The docs list several cases where a cloud computer cannot be used: shared rooms, sandbox providers other than Cloudflare, routes that keep a login inside the container, and runs with per-run environment variables or deployment-wide extra egress hosts. If your setup uses any of these, plan for a different option.
+It also has setup limits. For example, it needs the Cloudflare sandbox, and a run with environment variables cannot use it. [Cloud computer](/docs/computer/) has the full list.
 
-One honest caveat from the docs: takeover coordinates who controls the screen, and it does not isolate you from code running in the same sandbox. And the desktop is visible to anyone authorized to view the run, so never type a password, token, or recovery code into it. Use [Connections and tools](/docs/connections/) for anything that needs credentials.
+## Your own computer
 
-## Paired computer
+Some work needs tools or a sign-in that exist only on one machine. You can pair that machine with Shiba and send it an approved task.
 
-A paired computer is a machine you own, running the Shiba daemon and connected through **Remote Access**. You choose **Local (Paired computer)** for a task, pick an online machine with a compatible agent, and approve the exact request before work starts.
+Two facts decide if this is for you:
 
-This is the option for work that depends on your local environment: a toolchain you cannot reproduce in the cloud image, or a model sign-in that only exists on that machine. The trade-off is isolation. Operators can confine some local harness commands in Docker, but the docs describe that executor as narrower than cloud sandbox isolation. Revoking a computer also does not guarantee that an active process stops immediately, so cancel running work first.
+- **Only deployment operators can see and manage paired computers.** A paired computer belongs to the whole installation. If you are not an operator, ask the person who runs Shiba.
+- **A local task runs as your user.** It is not isolated like a cloud sandbox. Pair only a machine where you would run that code yourself.
 
-The cloud computer never connects to your paired machine or uses its logins. They are separate paths.
+Each local task needs its own approval. The cloud computer never connects to your machine or uses its logins. See [Your computers](/docs/remote-access/).
 
-## A short decision checklist
+## Choose in one minute
 
-- [ ] Could an app connection, MCP tool, or supplied file answer this? Use that first.
-- [ ] Is it one public page or a single approved sign-in? Use Browser in Chat.
-- [ ] Does a run need to see or drive a UI as part of its work? Request a cloud computer before approval.
-- [ ] Does it need your own machine's environment? Pair a computer, and accept the weaker isolation.
-- [ ] Does any step involve typing a secret into a screen? Stop and use a connection or saved login.
+1. Can an app connection or a file that you supply answer this? Use that.
+2. Is it one public page, or one sign-in that you approve? Use **Browser** in Chat.
+3. Must a run see or use a screen? Turn on **Cloud computer** before you send the task.
+4. Does it need your own machine? Ask for a paired computer, and accept the weaker isolation.
+5. Must someone type a secret on the screen of a run? Stop, and use a connection instead.
 
-## Costs and limits to expect
+## What it costs
 
-The browser runs in Cloudflare Browser Rendering and the cloud computer runs in your sandbox, so both bill against your Cloudflare account like the rest of the installation. The desktop layers make the sandbox image larger, about 371 MB compressed in one local build according to the docs, and every cloud run uses that larger image. The desktop processes themselves use container CPU and memory only on runs that opted in. See [Runtime costs and limits](/docs/runtime-limits/) and the related post on [what AI agents cost to run](/blog/ai-agent-costs/).
+The browser and the cloud computer use the hosting account of your installation. A cloud computer uses more processor time and memory, only in the runs that ask for it. [Runtime costs and limits](/docs/runtime-limits/) lists what the host pays for.
 
-## When none of this is the right fit
+## When this is the wrong fit
 
-If your workflow depends on staying signed in across sessions, on multi-step logins the agent completes alone, or on a desktop that persists between tasks, Shiba's screens will feel restrictive. That is deliberate. Each option is scoped to a turn, a run, or a machine you control, and each one keeps a person in the path for sign-ins and risky actions. For background on why credentials stay outside the work environment, read [credentials that never enter the container](/blog/credentials-that-never-enter-the-container/).
+These screens are temporary on purpose. They do not suit work that must stay signed in for days, or a desktop that keeps its state between tasks. They also do not suit a sign-in with several steps and no person there.
 
-## Try it
+## Next step
 
-Open a Chat thread in [the Shiba app](https://app.tryshiba.dev/tasks/), enable **Browser** for one message, and ask it to open a public page while you watch the panel. If you run your own installation, start from the [self-hosting guide](/docs/self-hosting/).
+Try the browser on a page that you know well. Turn on **Browser**, ask one question about the page, and watch the panel. [Browser live view](/docs/browser/) has the steps.
+
+To use these screens, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/). Hosted access is by invitation, and it covers chat and jobs today.
