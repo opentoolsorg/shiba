@@ -208,7 +208,7 @@ Read [the security page](https://tryshiba.dev/security/) and [the operator secur
 | Discord and Teams | Implemented narrower adapters. Capability parity is incomplete. |
 | Employee app actions | Partial. Connector-specific behavior and verification depth vary. |
 | Cloud Team pricing | Planned. Price is `TODO(price)`. |
-| Commercial license | By signed agreement. See [`COMMERCIAL_LICENSE.md`](COMMERCIAL_LICENSE.md). Price is `TODO(price)`. |
+| Commercial license | By signed agreement. See [`COMMERCIAL_LICENSE.md`](COMMERCIAL_LICENSE.md). The price is not decided yet. |
 | macOS desktop app | Unsigned GitHub release artifact. Ad-hoc signed only, with no Developer ID and no notarization, so macOS blocks the first launch until the person allows the app. [Desktop app](https://tryshiba.dev/docs/desktop/) says what to expect. |
 
 ## Repository layout

@@ -1,6 +1,6 @@
 # Notices
 
-Copyright (c) 2026 TODO(licensor).
+Copyright (c) 2026 the Shiba authors.
 
 ## Shiba code
 
