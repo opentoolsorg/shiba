@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InsightsPanel } from "./InsightsPanel";
 import { AppShell } from "../layouts/AppShell";
@@ -57,7 +57,8 @@ describe("InsightsPanel", () => {
         <InsightsPanel scope="workspace" onScopeChange={vi.fn()} active="dashboard" onSelect={vi.fn()} />
       </AppShell>,
     );
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Dashboard"]);
+    const navigation = screen.getByRole("navigation", { name: "Insights navigation" });
+    expect(within(navigation).getAllByRole("button").map((button) => button.textContent)).toEqual(["Dashboard"]);
   });
 
   it("hides the pending badge when count is zero", () => {

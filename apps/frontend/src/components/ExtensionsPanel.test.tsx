@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExtensionsPanel } from "./ExtensionsPanel";
 import { AppShell } from "../layouts/AppShell";
@@ -53,8 +53,8 @@ describe("ExtensionsPanel", () => {
       </AppShell>,
     );
     expect(
-      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent),
-    ).toEqual(["Search extensions", "Connectors", "Skills", "MCP"]);
+      within(screen.getByTestId("extensions-panel-nav")).getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Connectors", "Skills", "MCP"]);
   });
 
   it("handles alias active states like 'integrations', 'agents', 'mcp', 'spaces'", () => {
