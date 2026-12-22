@@ -192,8 +192,9 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
   const gatewayProbe = probe ? probeGateway(env) : Promise.resolve("unknown" as const);
   const [registeredMailboxes, modelSnapshot] = await Promise.all([readRegisteredMailboxSummary(env), readModelConfig(env)]);
   const gatewayToken = Boolean(env.AI_GATEWAY_TOKEN);
-  const [gatewayReachable, doctor] = await Promise.all([
+  const [gatewayReachable, modelRoute, doctor] = await Promise.all([
     gatewayProbe,
+    gatewayProbe.then((reachable) => readModelRoute(env, initiatorUserId, reachable, modelSnapshot)),
     runSetupDoctor(env, { gateway: { token: gatewayToken, reachable: gatewayProbe }, initiatorUserId, modelSnapshot }),
   ]);
   const channels = readChannelSetupStatuses(env, approvers.length, registeredMailboxes);
@@ -277,7 +278,7 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
       workspaceEvents: env.WorkspaceEvents !== undefined,
     },
     missingSecrets,
-    modelRoute: await readModelRoute(env, initiatorUserId, gatewayReachable, modelSnapshot),
+    modelRoute,
     toolSetup: readToolSetup(env),
     doctor,
   };

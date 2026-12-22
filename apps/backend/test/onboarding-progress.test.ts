@@ -73,6 +73,19 @@ describe("server-owned onboarding progress", () => {
     expect(trips()).toBe(6);
   });
 
+  it("starts the evidence reads beside the progress read, but after a saved action", async () => {
+    const ctx = context();
+    const order: string[] = [];
+    const batch = ctx.env.AGENT_AUDIT.batch.bind(ctx.env.AGENT_AUDIT);
+    ctx.env.AGENT_AUDIT.batch = (async (statements: D1PreparedStatement[]) => { const rows = await batch(statements); order.push("progress"); return rows; }) as D1Database["batch"];
+    ctx.deps.readSuccessfulRun = async () => { order.push("evidence"); return false; };
+    await call(ctx);
+    expect(order.slice(0, 2)).toEqual(["evidence", "progress"]);
+    order.length = 0;
+    await call(ctx, "POST", { action: "step", currentStep: "agent", expectedRevision: 0 });
+    expect(order.slice(0, 2)).toEqual(["progress", "evidence"]);
+  });
+
   it("dismisses setup without completing the reminder checklist", async () => {
     const ctx = context();
     const progress = await (await call(ctx, "POST", { action: "dismiss", expectedRevision: 0 })).json();

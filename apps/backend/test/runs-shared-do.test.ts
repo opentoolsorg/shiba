@@ -9,11 +9,16 @@ const stores = vi.hoisted(() => ({
   runs: {} as Record<string, Array<{ runId: string; createdAt: number }>>,
   sessions: {} as Record<string, WebSessionRecord[]>,
   user: "op@example.com",
+  /** Set by a test that checks which store reads run at the same time. */
+  log: null as string[] | null,
 }));
 vi.mock("agents/routing", () => ({
   getAgentByName: async (_ns: unknown, name: string) => ({
     fetch: async (input: Request | string) => {
       const url = new URL(typeof input === "string" ? input : input.url);
+      stores.log?.push(`start ${name}`);
+      if (stores.log) await new Promise(setImmediate);
+      stores.log?.push(`end ${name}`);
       const sessionId = url.pathname.match(/^\/internal\/web-sessions\/([^/]+)$/)?.[1];
       if (sessionId) {
         const session = stores.sessions[name]?.find((row) => row.id === decodeURIComponent(sessionId));
@@ -76,6 +81,24 @@ describe("GET /api/runs reads the shared default DO", () => {
   it("keeps the bounded listing newest-first and capped", async () => {
     stores.user = "op@example.com";
     expect(await list("/api/runs?limit=2", env("op@example.com"))).toEqual(["review", "mine"]);
+  });
+
+  it.each(["/api/runs?limit=5", "/api/tasks"])("reads the own and the shared list of %s at the same time", async (path) => {
+    stores.user = "op@example.com";
+    stores.log = [];
+    try {
+      expect((await handleRuns(new Request(`https://shiba.test${path}`), env(stores.user)))?.status).toBe(200);
+      expect(stores.log.slice(0, 2).sort()).toEqual(["start default", "start op@example.com"]);
+    } finally { stores.log = null; }
+  });
+
+  it("asks the shared store for one run only when the own store does not have it", async () => {
+    stores.user = "op@example.com";
+    stores.log = [];
+    try {
+      expect((await handleRuns(new Request("https://shiba.test/api/runs/mine"), env(stores.user)))?.status).toBe(200);
+      expect(stores.log).not.toContain("start default");
+    } finally { stores.log = null; }
   });
 
   it("falls back to the default DO for run detail", async () => {

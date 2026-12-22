@@ -1,10 +1,10 @@
-import { employeeAccessLevelSchema, type EmployeeAccessGrant, type EmployeeAccessLevel, type TeamWorkspaceMembership } from "@shiba/shared";
+import { employeeAccessLevelSchema, isTeamWorkspaceId, type EmployeeAccessGrant, type EmployeeAccessLevel } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
-import { getTeamWorkspaceMembership, TeamWorkspaceError } from "../team-workspaces-store.js";
+import { ensureTeamWorkspacesSchema, getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "../team-workspaces-store.js";
 import { getCustomAgentById, getCustomAgentBySlug } from "../custom-agents-store.js";
 import { randomHex } from "../mailbox-store.js";
-import { GovernanceError, hashOpaqueToken, listActiveGroupIdsForUser } from "./governance-store.js";
+import { GovernanceError, hashOpaqueToken } from "./governance-store.js";
 
 type AccessEnv = Pick<Env, "AGENT_AUDIT">;
 const rank: Record<EmployeeAccessLevel, number> = { none: 0, view: 1, chat: 2, manage: 3 };
@@ -23,34 +23,50 @@ export async function listEmployeeAccess(env: AccessEnv, workspaceId: string, em
   return rows.results ?? [];
 }
 
-/** Null also for an identity that is not an email address. */
-function getMembership(env: AccessEnv, workspaceId: string, userId: string): Promise<TeamWorkspaceMembership | null> {
-  return getTeamWorkspaceMembership(env, workspaceId, userId).catch((error: unknown) => {
-    if (error instanceof TeamWorkspaceError && error.status === 400) return null;
-    throw error;
-  });
+interface EmployeeLevel { employeeId: string | null; level: EmployeeAccessLevel }
+
+/**
+ * One person's level for each employee id or slug, read in one D1 call. `employeeId` is null when
+ * no such employee exists. A person who is not an active member gets "none" for every one.
+ */
+async function readEmployeeLevels(env: AccessEnv, workspaceId: string, userId: string, references: string[]): Promise<(reference: string) => EmployeeLevel> {
+  const nothing = (): EmployeeLevel => ({ employeeId: null, level: "none" });
+  if (!isTeamWorkspaceId(workspaceId)) return nothing;
+  let user: string;
+  try { user = normalizeTeamWorkspaceEmail(userId); }
+  catch { return nothing; }
+  await ensureTeamWorkspacesSchema(env);
+  const db = env.AGENT_AUDIT!, orgId = `team:${workspaceId}`, asked = JSON.stringify([...new Set(references)]);
+  const [members, profiles, grants] = await db.batch([
+    db.prepare(`SELECT role FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active'`)
+      .bind(COLLAB_TENANT_ID, workspaceId, user),
+    db.prepare(`SELECT asked.value AS reference, (SELECT id FROM org_custom_agents WHERE org_id=? AND (id=asked.value OR slug=asked.value) AND deleted_at IS NULL
+      ORDER BY (id=asked.value) DESC, (archived_at IS NULL) DESC, id LIMIT 1) AS id FROM json_each(?) asked`).bind(orgId, asked),
+    // Only the rules that can apply to this person: their own, those of their active groups, and Everyone.
+    db.prepare(`SELECT employee_id, principal_kind, level FROM employee_access WHERE tenant_id=? AND workspace_id=?
+      AND employee_id IN (SELECT value FROM json_each(?) UNION SELECT id FROM org_custom_agents WHERE org_id=? AND slug IN (SELECT value FROM json_each(?)))
+      AND ((principal_kind='user' AND principal_id=?) OR principal_kind='everyone' OR (principal_kind='group' AND principal_id IN
+        (SELECT group_id FROM workspace_group_members WHERE tenant_id=? AND workspace_id=? AND user_id=? AND removed_at IS NULL)))`)
+      .bind(COLLAB_TENANT_ID, workspaceId, asked, orgId, asked, user, COLLAB_TENANT_ID, workspaceId, user),
+  ]);
+  const role = (members?.results[0] as { role: string } | undefined)?.role;
+  if (!role) return nothing;
+  const ids = new Map((profiles?.results as { reference: string; id: string | null }[]).map((row) => [row.reference, row.id]));
+  const rules = grants?.results as { employee_id: string; principal_kind: string; level: EmployeeAccessLevel }[];
+  return (reference) => {
+    const employeeId = ids.get(reference) ?? null;
+    if (role === "owner" || role === "admin") return { employeeId, level: "manage" };
+    const own = rules.filter((rule) => rule.employee_id === (employeeId ?? reference));
+    const levels = (kind: string) => own.filter((rule) => rule.principal_kind === kind).map((rule) => rule.level);
+    const [direct] = levels("user"), groups = levels("group");
+    if (direct) return { employeeId, level: direct };
+    if (groups.length) return { employeeId, level: groups.reduce((best, level) => rank[level] > rank[best] ? level : best) };
+    return { employeeId, level: levels("everyone")[0] ?? "chat" };
+  };
 }
 
 export async function resolveEmployeeAccess(env: AccessEnv, workspaceId: string, employeeId: string, userId: string): Promise<EmployeeAccessLevel> {
-  const membership = await getMembership(env, workspaceId, userId);
-  return membership ? resolveMemberEmployeeAccess(env, membership, employeeId) : "none";
-}
-
-async function resolveMemberEmployeeAccess(env: AccessEnv, membership: TeamWorkspaceMembership, employeeId: string): Promise<EmployeeAccessLevel> {
-  const { workspaceId } = membership;
-  if (membership.role === "owner" || membership.role === "admin") return "manage";
-  const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL
-    ORDER BY (id=?) DESC, (archived_at IS NULL) DESC, id LIMIT 1`)
-    .bind(`team:${workspaceId}`, employeeId, employeeId, employeeId).first<{ id: string }>();
-  employeeId = profile?.id ?? employeeId;
-  const grants = await listEmployeeAccess(env, workspaceId, employeeId);
-  const direct = grants.find((grant) => grant.principalKind === "user" && grant.principalId === membership.userId);
-  if (direct) return direct.level;
-  const groups = grants.some((grant) => grant.principalKind === "group")
-    ? await listActiveGroupIdsForUser(env, workspaceId, membership.userId) : [];
-  const matching = grants.filter((grant) => grant.principalKind === "group" && groups.includes(grant.principalId));
-  if (matching.length) return matching.reduce((best, grant) => rank[grant.level] > rank[best] ? grant.level : best, "none" as EmployeeAccessLevel);
-  return grants.find((grant) => grant.principalKind === "everyone")?.level ?? "chat";
+  return (await readEmployeeLevels(env, workspaceId, userId, [employeeId]))(employeeId).level;
 }
 
 /**
@@ -69,15 +85,12 @@ export async function visibleEmployees<T extends { id: string }>(env: AccessEnv,
   return filterEmployeesByAccess(env, { workspaceId, userId }, employees, "view", (employee) => employee.id);
 }
 
-/** The team's employees this person can see, each with their level. The membership is read once for the list. */
+/** The team's employees this person can see, each with their level. */
 export async function visibleEmployeesWithAccess<T extends { id: string }>(env: AccessEnv, workspaceId: string, userId: string, employees: T[]): Promise<{ employee: T; access: EmployeeAccessLevel }[]> {
   if (employees.length === 0) return [];
-  const membership = await getMembership(env, workspaceId, userId);
-  if (!membership) return [];
-  const levels = await Promise.all(employees.map(async (employee) => ({
-    employee, access: await resolveMemberEmployeeAccess(env, membership, employee.id),
-  })));
-  return levels.filter(({ access }) => rank[access] >= rank.view);
+  const levels = await readEmployeeLevels(env, workspaceId, userId, employees.map(({ id }) => id));
+  return employees.map((employee) => ({ employee, access: levels(employee.id).level }))
+    .filter(({ access }) => rank[access] >= rank.view);
 }
 
 export async function filterEmployeesByAccess<T>(
@@ -88,17 +101,18 @@ export async function filterEmployeesByAccess<T>(
   reference: (item: T) => string | null,
 ): Promise<T[]> {
   if (!scope.workspaceId.startsWith("ws_")) return items;
-  const allowed = await Promise.all(items.map(async (item) => {
+  const named = items.map((item) => {
     const ref = reference(item);
-    if (ref === null) return true;
-    const key = ref.startsWith("agent:") ? ref.slice(6) : ref;
-    const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL
-      ORDER BY (id=?) DESC, (archived_at IS NULL) DESC, id LIMIT 1`)
-      .bind(`team:${scope.workspaceId}`, key, key, key).first<{ id: string }>();
-    if (!profile) return false;
-    return rank[await resolveEmployeeAccess(env, scope.workspaceId, profile.id, scope.userId)] >= rank[required];
-  }));
-  return items.filter((_, index) => allowed[index]);
+    return { item, key: ref?.startsWith("agent:") ? ref.slice(6) : ref };
+  });
+  const keys = named.flatMap(({ key }) => key === null ? [] : [key]);
+  if (keys.length === 0) return items;
+  const levels = await readEmployeeLevels(env, scope.workspaceId, scope.userId, keys);
+  return named.filter(({ key }) => {
+    if (key === null) return true;
+    const { employeeId, level } = levels(key);
+    return employeeId !== null && rank[level] >= rank[required];
+  }).map(({ item }) => item);
 }
 
 export async function setEmployeeAccess(env: AccessEnv, workspaceId: string, employeeId: string, actorId: string, input: Record<string, unknown>): Promise<void> {

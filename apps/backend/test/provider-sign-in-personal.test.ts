@@ -4,13 +4,14 @@ import { resolveCodexSubscriptionAuthJson } from "../src/codex-subscription-cred
 import type { Env } from "../src/env.js";
 import { beginProviderSignIn, completeProviderSignIn, inspectProviderSignIn } from "../src/provider-sign-in.js";
 import { putUserProviderSecret } from "../src/user-provider-keys.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 function storage(): Env {
   const records = new Map<string, string>();
   return {
     MODEL_CREDENTIAL_KEY: "ab".repeat(32),
     AGENT_TOKENS: {
-      get: async (key: string) => records.get(key) ?? null,
+      get: kvGet((key) => records.get(key)),
       put: async (key: string, value: string) => { records.set(key, value); },
       delete: async (key: string) => { records.delete(key); },
     },

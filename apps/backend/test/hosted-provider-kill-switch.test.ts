@@ -6,6 +6,7 @@ import { assertModelRunPreflight } from "../src/run-preflight.js";
 import { readSetupStatus } from "../src/setup-status.js";
 import { requireTeamModelPolicy } from "../src/team-model-store.js";
 import { putUserProviderSecret } from "../src/user-provider-keys.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 function env(overrides: Partial<Env> = {}): Env {
   const records = new Map<string, string>();
@@ -17,7 +18,7 @@ function env(overrides: Partial<Env> = {}): Env {
     AI_GATEWAY_TOKEN: "gateway-token",
     MODEL_CREDENTIAL_KEY: "ab".repeat(32),
     AGENT_TOKENS: {
-      get: async (key: string) => records.get(key) ?? null,
+      get: kvGet((key) => records.get(key)),
       put: async (key: string, value: string) => { records.set(key, value); },
       delete: async () => undefined,
       list: async () => ({ keys: [] }),

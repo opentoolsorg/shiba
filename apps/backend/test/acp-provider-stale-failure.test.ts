@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { readProviderSnapshot, resetProvider } from "../src/acp-providers.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 function kvStore(): KVNamespace {
   const data = new Map<string, string>();
   return {
-    get: async (key: string) => data.get(key) ?? null,
+    get: kvGet((key) => data.get(key)),
     put: async (key: string, value: string) => {
       data.set(key, value);
     },

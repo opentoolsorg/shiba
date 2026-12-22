@@ -1,3 +1,5 @@
+import { COLLAB_TENANT_ID } from "./collaboration-store.js";
+
 export interface TeamMembershipGrant {
   workspaceId: string;
   userId: string;
@@ -21,8 +23,8 @@ export function teamMembershipWriteGuard(orgId: string, userId: string, grant?: 
   }
   if (orgId !== `team:${grant.workspaceId}` || userId !== grant.userId) throw new Error("workspace_authority_changed");
   return {
-    sql: ` AND EXISTS (SELECT 1 FROM team_workspace_memberships WHERE workspace_id = ? AND user_id = ? AND status = 'active' AND role IN (${allowMember ? "'owner','admin','member'" : "'owner','admin'"}) AND role = ? AND version = ?)`,
-    values: [grant.workspaceId, grant.userId, grant.role, grant.version],
+    sql: ` AND EXISTS (SELECT 1 FROM team_workspace_memberships WHERE tenant_id = ? AND workspace_id = ? AND user_id = ? AND status = 'active' AND role IN (${allowMember ? "'owner','admin','member'" : "'owner','admin'"}) AND role = ? AND version = ?)`,
+    values: [COLLAB_TENANT_ID, grant.workspaceId, grant.userId, grant.role, grant.version],
   };
 }
 
