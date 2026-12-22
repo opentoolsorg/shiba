@@ -180,7 +180,7 @@ How to use this file:
 
 ### Changed
 - The dashboard opens faster. The sign-in page no longer waits for the dashboard code, and each large page loads its own code. The code for the page you open starts to load at once, and the most used pages load while the browser is idle.
-- Pages wait for fewer database reads. The session check, the setup status, first-run progress, the notification settings, the team page, the team's work, the room list and the employee list send their reads together. A team's dashboard gains the most. Migration `0118_request_path_indexes.sql` adds five indexes. Apply it by hand; Shiba works without it.
+- Pages wait for fewer database reads. The session check, the setup status, first-run progress, the notification settings, the team page, the team's work, the room list and the employee list send their reads together. A team's dashboard gains the most. Migration `0119_request_path_indexes.sql` adds five indexes. Apply it by hand; Shiba works without it.
 - The setup status keeps a passed check of the model gateway or GitHub for up to one minute. A failed check runs again each time.
 - Task history, **Live session**, **Remote access**, **Routines** and the Slack and Teams sync settings stop asking the server while their browser tab is hidden. They refresh when you return.
 - The dashboard asks the server for less while it is open. A closed browser panel in a quiet chat is checked about every 10 seconds. A tab without the Chrome extension no longer takes browser commands that wait for another tab.

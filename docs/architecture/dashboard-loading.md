@@ -64,7 +64,7 @@ This section covers the built-in sign-in (Better Auth). Each signed-in request r
 
 ## Database indexes
 
-Migration `0118_request_path_indexes.sql` adds five indexes for reads that people wait for: connected apps, unfinished app actions, saved run outputs, handoffs by id, and copies of provider direct messages. It changes no table and no row. The code works without it, but these reads then scan more rows.
+Migration `0119_request_path_indexes.sql` adds five indexes for reads that people wait for: connected apps, unfinished app actions, saved run outputs, handoffs by id, and copies of provider direct messages. It changes no table and no row. The code works without it, but these reads then scan more rows.
 
 ## Team work list
 
