@@ -83,7 +83,7 @@ for await (const chunk of chunks) {
 }
 ```
 
-Keep `.call(shiba, ...)`. In this version, a direct `shiba.openai.chatStream(...)` call fails.
+Keep `.call(shiba, ...)`. In this version, a direct `shiba.openai.chatStream(...)` call fails. An answer that was cut off ends with `finish_reason: "length"`.
 
 The employee only answers here. It cannot use tools, connected apps, repositories, or a sandbox. Shiba can save the conversation. Send the same `conversationId` to continue it.
 

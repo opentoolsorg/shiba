@@ -141,7 +141,7 @@ Implemented in this branch:
 - Namespace conversations by the authenticated actor at the Worker boundary so
   shared employees do not expose private threads. Cancellation is bound to the
   scoped conversation and recovery requires manage authority.
-- Add cancellation plus checkpointed interrupted-execution recovery. Manager-initiated, optionally thread-scoped recovery replays the exact pinned user message when no assistant response was persisted, completes already-persisted executions without duplicating them, and fails closed for unfunded team inference.
+- Add cancellation plus checkpointed interrupted-execution recovery. Manager-initiated, optionally thread-scoped recovery replays the exact pinned user message when no full assistant response was persisted, replaces a partial one, completes already-persisted executions without duplicating them, and fails closed for unfunded team inference.
 - Add an explicit `inferenceOnly` chat lane for request/response API facades. The lane carries no tool actor or delegation authority, exposes an empty model tool set at the EmployeeRuntime boundary, is persisted for interruption recovery, and still permits only runtime-owned transcript/checkpoint state. Implemented first consumer: the versioned OpenAI-compatible chat facade.
 - Add SSE streaming for runtime chat and a details-panel runtime chat surface
   that streams answers, stops generation, and lets authorized managers recover
@@ -188,6 +188,14 @@ Remaining:
   `/runtime/chat/stream/resume`, and the runtime chat surface automatically
   reattaches to a live nonrecoverable execution after reload. Shared-thread
   writer arbitration remains.
+- Keep every turn safe. Implemented rules in `employee-runtime-do.ts`:
+  - One conversation runs one live turn. A second send gets 409, and nothing is saved for it.
+  - Every turn ends in `settleTurn`: save the text, close the execution, send the final event, free the chat.
+  - A turn that fails, is cancelled or reaches the token limit keeps its text. `cut_off` is a failed execution. The buffered route still answers 200 with that text and the code.
+  - `employee-runtime-errors.ts` maps provider errors to a code and a sentence. Raw provider text is never stored, sent or logged.
+  - On start, executions that a restart killed become `interrupted` with their partial text. Recovery replaces that text.
+  - The final event repeats the answer only while it fits. The deltas always carry the whole text.
+  - The turn guard never changes the system prompt or the tool list. It adds a message, and at five minutes it sets `toolChoice: "none"`.
 - Share employee identity, memory, and conversation context across Chat and
   Work modes.
 - Add cancellation of live streams, checkpoint replay after eviction, retry

@@ -10,11 +10,22 @@ import { QUIET_BUTTON } from "./BotPanel";
 import { DelegationExchangeCard } from "./DelegationExchangeCard";
 import { ComposerModelNotice, useComposerModelGate } from "../ComposerModelGate";
 
-type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content">;
+type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content" | "executionId">;
 const runtimeDrafts = new Map<string, string>();
 
 function runtimeMessage(id: string, role: "user" | "assistant", content: string): ChatMessage {
   return { id, role, content };
+}
+
+const ROUTE_ERROR_SENTENCES: Record<string, string> = {
+  employee_runtime_funding_required: "Employee chat is not open for team workspaces yet.",
+  employee_archived: "This employee is archived. Restore it to chat.",
+};
+
+/** Some routes answer with a code such as `not_found`. A person sees words, never the code. */
+function plainError(error: string | undefined, fallback: string): string {
+  if (!error) return fallback;
+  return ROUTE_ERROR_SENTENCES[error] ?? (/^[a-z0-9_]+$/.test(error) ? fallback : error);
 }
 
 const CHAT_STARTERS = [
@@ -160,7 +171,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId),
       });
       const body = await response.json().catch(() => ({})) as Partial<EmployeeRuntimeState> & { error?: string };
-      if (!response.ok || !Array.isArray(body.messages)) throw new Error(body.error ?? `Runtime chat could not be loaded (${response.status}).`);
+      if (!response.ok || !Array.isArray(body.messages)) throw new Error(plainError(body.error, `Runtime chat could not be loaded (${response.status}).`));
       if (request === loadRequest.current) {
         setMessages(body.messages.filter((message) => message.role === "user" || message.role === "assistant"));
         setExecutions(Array.isArray(body.executions) ? body.executions : []);
@@ -230,7 +241,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => ({})) as { error?: string };
-          throw new Error(payload.error ?? `Runtime chat failed (${response.status}).`);
+          throw new Error(plainError(payload.error, `Runtime chat failed (${response.status}).`));
         }
         await readSse(response, (event, eventId) => {
           if (typeof eventId === "number" && Number.isFinite(eventId)) lastSeq = Math.max(lastSeq, eventId);
@@ -268,15 +279,15 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     if (!running || autoResumeAttempts.current.has(running.id)) return;
     autoResumeAttempts.current.add(running.id);
     setBusy(true);
-    setError(null);
+    // An error stays until this reply ends: after a refused second send it says why the text is back in the composer.
     setStreamingText("");
     setToolEvents([]);
     setActiveExecution(running);
     void (async () => {
       try {
         const streamError = await consumeExecutionStream({ path: "/chat/stream/resume", body: { conversationId, executionId: running.id, afterSeq: 0 } }, running.id);
-        if (streamError) setError(streamError);
-        else setReplyAnnouncement(`${displayName} replied.`);
+        setError(streamError);
+        if (!streamError) setReplyAnnouncement(`${displayName} replied.`);
         await finishTurn();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Runtime stream could not be resumed.");
@@ -335,7 +346,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         body: JSON.stringify({ conversationId }),
       });
       const payload = await response.json().catch(() => ({})) as { error?: string; failed?: number };
-      if (!response.ok) throw new Error(payload.error ?? `Recovery failed (${response.status}).`);
+      if (!response.ok) throw new Error(plainError(payload.error, `Recovery failed (${response.status}).`));
       if (payload.failed) throw new Error("Interrupted work could not be recovered. Inspect the employee runtime execution state.");
       await load();
     } catch (cause) {
@@ -355,7 +366,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({})) as { error?: string };
-        throw new Error(payload.error ?? `Clear failed (${response.status}).`);
+        throw new Error(plainError(payload.error, `Clear failed (${response.status}).`));
       }
       setConfirmingClear(false);
       setMessages([]);
@@ -377,7 +388,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({})) as { error?: string };
-        throw new Error(payload.error ?? `Cancellation failed (${response.status}).`);
+        throw new Error(plainError(payload.error, `Cancellation failed (${response.status}).`));
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Cancellation failed.");
@@ -498,6 +509,9 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             <ol role="log" aria-live="off" aria-label={`Conversation with ${displayName}`} className="flex flex-col gap-4">
               {visible.map((message) => {
                 const user = message.role === "user";
+                const execution = message.executionId ? executions.find((item) => item.id === message.executionId) : undefined;
+                // The alert above already says it right after the turn; this line stays after a reload.
+                const cutNote = !user && execution?.code && execution.error !== error ? execution.error : undefined;
                 return (
                   <li key={message.id} className={`group flex w-full min-w-0 flex-col ${user ? "items-end pl-10" : "items-start pr-10"}`}>
                     <div className={`flex max-w-full items-end gap-1 ${user ? "flex-row-reverse" : ""}`}>
@@ -513,6 +527,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                             <MarkdownPreview source={message.content} allowMailto={false} />
                           </div>
                         )}
+                        {cutNote ? <p className="mt-1 text-[12px] leading-5 text-(--muted-foreground-2)">{cutNote}</p> : null}
                       </div>
                       <MessageCopyButton text={message.content} label={`Copy ${user ? "your" : "employee"} message`} />
                     </div>

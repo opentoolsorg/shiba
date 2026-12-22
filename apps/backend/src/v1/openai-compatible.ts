@@ -54,9 +54,10 @@ type RuntimeStreamEvent = {
   text?: unknown;
   answer?: unknown;
   error?: unknown;
+  code?: unknown;
 };
 
-function openAiChunk(id: string, created: number, model: string, delta: Record<string, string>, finishReason: "stop" | null = null) {
+function openAiChunk(id: string, created: number, model: string, delta: Record<string, string>, finishReason: "stop" | "length" | null = null) {
   return {
     id,
     object: "chat.completion.chunk",
@@ -111,6 +112,11 @@ function translateOpenAiStream(response: Response, model: string): Response {
             emit(openAiChunk(id, created, model, { content: parsed.answer }));
           }
           emit(openAiChunk(id, created, model, {}, "stop"));
+          finish();
+          continue;
+        }
+        if (parsed.type === "error" && parsed.code === "cut_off") {
+          emit(openAiChunk(id, created, model, {}, "length"));
           finish();
           continue;
         }
@@ -204,6 +210,7 @@ export async function handleOpenAiCompatible(ctx: V1Context): Promise<Response |
     answer?: unknown;
     execution?: { id?: unknown; status?: unknown };
     error?: unknown;
+    code?: unknown;
   } | null;
   if (!runtimeResponse.ok || typeof payload?.answer !== "string") {
     const detail = typeof payload?.error === "string" && payload.error.length < 200 ? ` ${payload.error}` : "";
@@ -218,7 +225,7 @@ export async function handleOpenAiCompatible(ctx: V1Context): Promise<Response |
     choices: [{
       index: 0,
       message: { role: "assistant", content: payload.answer },
-      finish_reason: "stop",
+      finish_reason: payload.code === "cut_off" ? "length" : "stop",
     }],
   }, { headers: { "cache-control": "no-store" } });
 }

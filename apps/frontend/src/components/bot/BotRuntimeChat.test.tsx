@@ -213,6 +213,79 @@ describe("BotRuntimeChat", () => {
     expect(screen.getByText("hello?")).toBeTruthy();
   });
 
+  it("keeps the typed text and says why when another turn still runs", async () => {
+    let stateReads = 0;
+    let endRunningReply: () => void = () => undefined;
+    const sentence = "This employee is still answering. Wait for the reply, then send your message again.";
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) {
+        stateReads += 1;
+        const executions = stateReads === 2 ? [{ ...execution, resumable: true }] : [];
+        return json({ conversationId: "thread-1", messages: stateReads > 2 ? [user, assistant] : [], memories: [], executions });
+      }
+      if (path.includes("/runtime/chat/stream/resume")) {
+        return new Response(new ReadableStream<Uint8Array>({
+          start(controller) {
+            endRunningReply = () => {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done", execution, message: assistant, answer: "" })}\n\n`));
+              controller.close();
+            };
+          },
+        }), { headers: { "content-type": "text/event-stream" } });
+      }
+      return Response.json({ error: sentence }, { status: 409 });
+    }));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "second question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+    // The chat attaches to the running reply, and the reason stays until that reply ends.
+    await screen.findByRole("button", { name: "Stop generating" });
+    expect(screen.getByText(sentence)).toBeTruthy();
+    expect(box.value).toBe("second question");
+    endRunningReply();
+    expect(await screen.findByText("Hello there")).toBeTruthy();
+    expect(screen.queryByText(sentence)).toBeNull();
+    expect(box.value).toBe("second question");
+  });
+
+  it("shows a cut answer with its sentence, also after a reload", async () => {
+    const sentence = "The answer was cut off. The text so far is saved.";
+    const failed = { ...execution, status: "failed" as const, code: "cut_off" as const, error: sentence };
+    let stateReads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/runtime/state")) {
+        stateReads += 1;
+        return json({ conversationId: "thread-1", messages: stateReads === 1 ? [] : [user, { ...assistant, executionId: "run_1" }], memories: [], executions: stateReads === 1 ? [] : [failed] });
+      }
+      return streamResponse([{ type: "execution", execution }, { type: "delta", text: "Hello there" }, { type: "error", error: sentence, code: "cut_off", execution: failed }]);
+    }));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(sentence);
+    await waitFor(() => expect(stateReads).toBe(2));
+    expect(screen.getAllByText(sentence)).toHaveLength(1);
+    cleanup();
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    expect((await screen.findByText(sentence)).closest("li")?.textContent).toContain("Hello there");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["employee_runtime_funding_required", "Employee chat is not open for team workspaces yet."],
+    ["some_new_code", "Runtime chat failed (403)."],
+  ])("never shows the raw code %s", async (code, sentence) => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("/runtime/state")
+      ? json({ conversationId: "thread-1", messages: [], memories: [], executions: [] })
+      : Response.json({ ok: false, error: code }, { status: 403 })));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(sentence);
+  });
+
   it("keeps drafts separate when the selected thread changes or the surface unmounts", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const conversationId = new URL(String(input), "https://x").searchParams.get("conversationId") ?? "thread-1";

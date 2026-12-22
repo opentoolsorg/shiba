@@ -28,6 +28,7 @@ vi.mock("agents", () => ({
     get state(): { startedAt: number } { return this.currentState ?? this.initialState; }
     setState(state: { startedAt: number }): void { this.currentState = state; }
     get sessionAffinity(): string { return "test-employee-runtime"; }
+    keepAliveWhile<T>(run: () => Promise<T>): Promise<T> { return run(); }
     private schedules: Array<{ id: string; callback: string; payload: unknown; type: "interval"; time: number; intervalSeconds: number }> = [];
     private scheduleCounter = 0;
     async scheduleEvery(intervalSeconds: number, callback: string, payload?: unknown): Promise<{ id: string; callback: string; payload: unknown; type: "interval"; time: number; intervalSeconds: number }> {
@@ -54,7 +55,7 @@ vi.mock("agents", () => ({
 
 import { EmployeeRuntime } from "../src/employee-runtime-do.js";
 import { createEmployeeRunTools } from "../src/employee-run-tools.js";
-import { generateText } from "ai";
+import { APICallError, generateText } from "ai";
 import type { Env } from "../src/env.js";
 import { saveWorkspaceBehaviour } from "../src/workspace-behaviour-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -99,6 +100,196 @@ function chat(message: string): Request {
     body: JSON.stringify({ profile, conversationId: "default", message, mode: "chat" }),
   });
 }
+
+type AiRun = (model: string, input: { stream?: boolean }) => unknown;
+
+/** A Workers AI binding: `run` answers a stream the way the platform does. */
+function aiFixture(run: AiRun, envOverrides: Partial<Env> = {}) {
+  return fixture({ SHIBA_VERIFY_STANDIN: undefined, AGENT_AUDIT: undefined, AI: { run: async (...args: Parameters<AiRun>) => run(...args) } as unknown as Env["AI"], ...envOverrides });
+}
+
+function sse(...events: string[]): ReadableStream<Uint8Array> {
+  return new ReadableStream({ start(controller) { for (const event of events) controller.enqueue(new TextEncoder().encode(`data: ${event}\n\n`)); controller.close(); } });
+}
+
+const textChunk = (response: string) => JSON.stringify({ response });
+const finishChunk = (finish_reason: string) => JSON.stringify({ choices: [{ delta: {}, finish_reason }] });
+
+function streamChat(message: string, extra: Record<string, unknown> = {}): Request {
+  return new Request("https://do/internal/employee-runtime/chat/stream", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ profile, conversationId: "default", message, mode: "chat", ...extra }),
+  });
+}
+
+type StreamedEvent = { type: string; text?: string; answer?: string; error?: string; code?: string; message?: { content: string }; execution?: { id: string; status: string } };
+async function readEvents(response: Response): Promise<StreamedEvent[]> {
+  return (await response.text()).trim().split("\n\n").map((event) => JSON.parse(event.split("\n").find((line) => line.startsWith("data: "))!.slice(6)) as StreamedEvent);
+}
+
+async function readState(runtime: EmployeeRuntime) {
+  const response = await runtime.onRequest(new Request("https://do/internal/employee-runtime/state?conversationId=default"));
+  return await response.json() as { messages: Array<{ role: string; content: string }>; executions: Array<{ id: string; status: string; code?: string; error?: string; recoverable?: boolean }> };
+}
+
+describe("EmployeeRuntime turns end once and say why", () => {
+  const refusedKey = () => { throw new APICallError({ message: "Incorrect API key provided: sk-secret-tail", url: "https://provider.test", requestBodyValues: {}, statusCode: 401, responseBody: "sk-secret-tail" }); };
+
+  it.each([
+    ["self-hosted", "The AI key was refused. Replace it and try again."],
+    ["team:ws_test", "Your company's AI key was refused. An owner or admin can replace it."],
+  ])("ends a refused key as failed with a plain sentence for %s", async (orgId, sentence) => {
+    vi.mocked(generateText).mockRejectedValueOnce(new Error("backup refused"));
+    const logs = [vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
+    const { runtime, db } = aiFixture(refusedKey);
+    const events = await readEvents(await runtime.onRequest(streamChat("hello", { profile: { ...profile, orgId } })));
+    expect(events.at(-1)).toMatchObject({ type: "error", error: sentence, code: "bad_key", execution: { status: "failed", code: "bad_key", error: sentence } });
+    const stored = JSON.stringify([events, db.prepare("SELECT * FROM employee_runtime_executions").all(), db.prepare("SELECT * FROM employee_runtime_stream_events").all(), db.prepare("SELECT * FROM employee_runtime_messages").all(), logs.map((spy) => spy.mock.calls.map(String))]);
+    logs.forEach((spy) => { spy.mockRestore(); });
+    expect(stored).not.toContain("sk-secret-tail");
+    expect((await readState(runtime)).messages.map((message) => message.role)).toEqual(["user"]);
+  });
+
+  it("still tries the backup model when the reply model fails before any text", async () => {
+    const { runtime } = aiFixture(refusedKey);
+    const events = await readEvents(await runtime.onRequest(streamChat("hello")));
+    expect(events.at(-1)).toMatchObject({ type: "done", answer: "Recovered deterministic answer." });
+  });
+
+  it.each([
+    ["the token limit", [textChunk("Half an "), textChunk("answer"), finishChunk("length"), "[DONE]"], "answer_cut_off"],
+    ["a stream that dies", [textChunk("Half an "), textChunk("answer")], "answer_cut_off"],
+  ])("keeps the text that arrived before %s", async (_name, chunks, checkpoint) => {
+    const { runtime, db } = aiFixture(() => sse(...chunks));
+    const events = await readEvents(await runtime.onRequest(streamChat("hello")));
+    expect(events.at(-1)).toMatchObject({ type: "error", code: "cut_off", error: "The answer was cut off. The text so far is saved." });
+    const state = await readState(runtime);
+    expect(state.messages.at(-1)).toMatchObject({ role: "assistant", content: "Half an answer" });
+    expect(state.executions[0]).toMatchObject({ status: "failed", code: "cut_off" });
+    expect(db.prepare("SELECT checkpoint FROM employee_runtime_executions").get()).toEqual({ checkpoint });
+  });
+
+  it("does not call an unfinished turn without text an answer", async () => {
+    vi.mocked(generateText).mockResolvedValueOnce({ text: "" } as never);
+    const { runtime } = aiFixture(() => sse(finishChunk("length"), "[DONE]"));
+    expect((await readEvents(await runtime.onRequest(streamChat("hello")))).at(-1)).toMatchObject({ type: "error", code: "failed", error: "Employee inference failed." });
+  });
+
+  it("answers a buffered chat with the cut text, or with a coded error", async () => {
+    const { runtime } = aiFixture(refusedKey);
+    vi.mocked(generateText).mockResolvedValueOnce({ text: "Half", finishReason: "length" } as never);
+    const cut = await runtime.onRequest(chat("hello"));
+    expect(cut.status).toBe(200);
+    expect(await cut.json()).toMatchObject({ answer: "Half", code: "cut_off", execution: { status: "failed" } });
+    vi.mocked(generateText).mockRejectedValueOnce(new APICallError({ message: "slow down", url: "https://provider.test", requestBodyValues: {}, statusCode: 429 }));
+    const busy = await runtime.onRequest(chat("again"));
+    expect(busy.status).toBe(502);
+    expect(await busy.json()).toMatchObject({ error: "The AI provider is busy. Try again in a minute.", code: "busy", execution: { status: "failed" } });
+  });
+
+  it("refuses a second send while a turn runs, and saves nothing for it", async () => {
+    let release: (stream: ReadableStream<Uint8Array>) => void = () => undefined;
+    const held = new Promise<ReadableStream<Uint8Array>>((resolve) => { release = resolve; });
+    const { runtime } = aiFixture(() => held);
+    const [first, second, buffered, otherChat] = await Promise.all([
+      runtime.onRequest(streamChat("first")), runtime.onRequest(streamChat("second")), runtime.onRequest(chat("third")),
+      runtime.onRequest(new Request("https://do/internal/employee-runtime/chat", { method: "POST", body: JSON.stringify({ profile, conversationId: "other", message: "hi" }) })),
+    ]);
+    expect([first.status, second.status, buffered.status, otherChat.status]).toEqual([200, 409, 409, 200]);
+    expect(await second.json()).toEqual({ error: "This employee is still answering. Wait for the reply, then send your message again." });
+    expect((await readState(runtime)).messages.map((message) => message.content)).toEqual(["first"]);
+    release(sse(textChunk("Done"), finishChunk("stop"), "[DONE]"));
+    expect((await readEvents(first)).at(-1)).toMatchObject({ type: "done", answer: "Done" });
+    expect((await runtime.onRequest(chat("fourth"))).status).toBe(200);
+  });
+
+  it("saves the text so far on cancel and frees the chat at once", async () => {
+    const { runtime, db } = aiFixture(() => new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode(`data: ${textChunk("Started")}\n\n`)); } }));
+    const response = await runtime.onRequest(streamChat("hello"));
+    await vi.waitFor(() => expect(db.prepare("SELECT COUNT(*) AS n FROM employee_runtime_stream_events WHERE event_json LIKE '%Started%'").get()).toEqual({ n: 1 }));
+    const executionId = (await readState(runtime)).executions[0]!.id;
+    const cancelled = await runtime.onRequest(new Request("https://do/internal/employee-runtime/cancel", { method: "POST", body: JSON.stringify({ executionId, conversationId: "default" }) }));
+    expect(await cancelled.json()).toMatchObject({ cancelled: true, execution: { status: "cancelled" } });
+    expect((await runtime.onRequest(chat("next"))).status).toBe(200);
+    expect((await readEvents(response)).at(-1)).toMatchObject({ type: "error", error: "Employee execution was cancelled." });
+    expect((await readState(runtime)).messages.map((message) => message.content)).toEqual(["hello", "Started", "next", "Recovered deterministic answer."]);
+  });
+
+  it("stores and streams an answer that is too long for one event", async () => {
+    const long = "long \"answer\" ".repeat(2000).trim();
+    const { runtime } = aiFixture(() => sse(textChunk(long), finishChunk("stop"), "[DONE]"));
+    const events = await readEvents(await runtime.onRequest(streamChat("hello")));
+    expect(events.filter((event) => event.type === "delta").map((event) => event.text).join("")).toBe(long);
+    expect(events.at(-1)).toMatchObject({ type: "done", answer: "", message: { content: "" }, execution: { status: "completed" } });
+    expect((await readState(runtime)).messages.at(-1)?.content).toBe(long);
+  });
+
+  it("holds the object awake for the whole turn", async () => {
+    const { runtime } = fixture();
+    const awake = vi.spyOn(runtime as unknown as { keepAliveWhile(run: () => Promise<unknown>): Promise<unknown> }, "keepAliveWhile");
+    await readEvents(await runtime.onRequest(streamChat("hello")));
+    expect(awake).toHaveBeenCalled();
+  });
+
+  it("settles a turn that a restart killed, and recovery replaces its partial text", async () => {
+    const { runtime, db } = fixture();
+    db.prepare("INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES('default',?,1)").run(JSON.stringify(profile));
+    db.prepare("INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES('msg_user','default','user','hello',1)").run();
+    db.prepare("INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at) VALUES('run_dead','default','chat','running','inference',?,1,1)")
+      .run(JSON.stringify({ userMessageId: "msg_user", stream: true }));
+    const addEvent = db.prepare("INSERT INTO employee_runtime_stream_events(execution_id,conversation_id,seq,event_json,created_at) VALUES('run_dead','default',?,?,2)");
+    addEvent.run(1, JSON.stringify({ type: "delta", text: "Half an " }));
+    addEvent.run(2, JSON.stringify({ type: "delta", text: "answer" }));
+
+    await runtime.onStart();
+    const dead = await readState(runtime);
+    expect(dead.messages.map((message) => message.content)).toEqual(["hello", "Half an answer"]);
+    expect(dead.executions[0]).toMatchObject({ status: "interrupted", code: "cut_off", recoverable: true });
+    const resumed = await readEvents(await runtime.onRequest(new Request("https://do/internal/employee-runtime/chat/stream/resume", {
+      method: "POST", body: JSON.stringify({ conversationId: "default", executionId: "run_dead", afterSeq: 2 }),
+    })));
+    expect(resumed).toMatchObject([{ type: "error", code: "cut_off" }]);
+
+    const recovery = await runtime.onRequest(new Request("https://do/internal/employee-runtime/recover", { method: "POST", body: "{}" }));
+    expect(await recovery.json()).toMatchObject({ recovered: 1, completed: 0, failed: 0 });
+    const recovered = await readState(runtime);
+    expect(recovered.messages).toHaveLength(2);
+    expect(recovered.messages[1]?.content).toContain("Synthetic employee runtime response");
+    expect(recovered.executions[0]).toMatchObject({ status: "completed" });
+    expect(recovered.executions[0]?.code).toBeUndefined();
+  });
+
+  it("does not recover a chat while a routine holds it", async () => {
+    const { runtime, db } = aiFixture(refusedKey, { AGENT_AUDIT: {} as Env["AGENT_AUDIT"] });
+    db.prepare("INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES('default',?,1)").run(JSON.stringify(profile));
+    db.prepare("INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES('msg_user','default','user','hello',1)").run();
+    db.prepare("INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at) VALUES('run_dead','default','chat','interrupted','recovery_required',?,1,1)")
+      .run(JSON.stringify({ userMessageId: "msg_user" }));
+    let answerRoutine: (value: unknown) => void = () => undefined;
+    vi.mocked(generateText).mockReturnValueOnce(new Promise((resolve) => { answerRoutine = resolve; }) as never);
+    const routine = runtime.runEmployeeRoutine({ conversationId: "default", name: "Morning check", prompt: "Summarize", createdAt: 1 }, { id: "schedule_1" });
+    await vi.waitFor(async () => expect((await readState(runtime)).executions[0]?.status).toBe("running"));
+    const recover = async () => (await runtime.onRequest(new Request("https://do/internal/employee-runtime/recover", { method: "POST", body: "{}" }))).json();
+    expect(await recover()).toMatchObject({ recovered: 0, skipped: 1 });
+    answerRoutine({ text: "Routine answer." });
+    await routine;
+    expect(await recover()).toMatchObject({ recovered: 1, skipped: 0 });
+  });
+
+  it("keeps the partial text when the recovery fails too", async () => {
+    const { runtime, db } = aiFixture(refusedKey);
+    db.prepare("INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES('default',?,1)").run(JSON.stringify(profile));
+    db.prepare("INSERT INTO employee_runtime_messages(id,conversation_id,role,content,execution_id,created_at) VALUES('msg_user','default','user','hello',NULL,1),('msg_half','default','assistant','Half','run_dead',2)").run();
+    db.prepare("INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,error_code,created_at,updated_at) VALUES('run_dead','default','chat','interrupted','recovery_required',?,'cut_off',1,1)")
+      .run(JSON.stringify({ userMessageId: "msg_user" }));
+    vi.mocked(generateText).mockRejectedValueOnce(new Error("socket closed"));
+    const recovery = await runtime.onRequest(new Request("https://do/internal/employee-runtime/recover", { method: "POST", body: "{}" }));
+    expect(await recovery.json()).toMatchObject({ recovered: 0, failed: 1 });
+    const state = await readState(runtime);
+    expect(state.messages.map((message) => message.content)).toEqual(["hello", "Half"]);
+    expect(state.executions[0]).toMatchObject({ status: "failed", code: "cut_off" });
+  });
+});
 
 describe("EmployeeRuntime Durable Object", () => {
   it("answers standin chat without repository, sandbox, harness, or model inference", async () => {

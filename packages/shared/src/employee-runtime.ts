@@ -157,6 +157,10 @@ export interface EmployeeRuntimeMemoryUndoResult {
   error?: string;
 }
 
+/** Why a turn stopped early. The plain sentence travels next to it, so a client may ignore the code. */
+export const EMPLOYEE_RUNTIME_ERROR_CODES = ["bad_key", "no_credit", "busy", "too_long", "cut_off", "failed"] as const;
+export type EmployeeRuntimeErrorCode = (typeof EMPLOYEE_RUNTIME_ERROR_CODES)[number];
+
 export interface EmployeeRuntimeExecution {
   id: string;
   conversationId: string;
@@ -166,6 +170,7 @@ export interface EmployeeRuntimeExecution {
   createdAt: number;
   updatedAt: number;
   error?: string;
+  code?: EmployeeRuntimeErrorCode;
   recoverable?: boolean;
   /** True only for executions created by the durable streaming transport. */
   resumable?: boolean;
@@ -261,6 +266,9 @@ export interface EmployeeRuntimeChatResponse {
   execution: EmployeeRuntimeExecution;
   message: EmployeeRuntimeMessage;
   answer: string;
+  /** Set with `error` when `answer` is only the part that arrived. */
+  code?: EmployeeRuntimeErrorCode;
+  error?: string;
 }
 
 export interface EmployeeRuntimeToolActivity {
@@ -276,5 +284,6 @@ export type EmployeeRuntimeStreamEvent =
   | { type: "execution"; execution: EmployeeRuntimeExecution }
   | { type: "delta"; text: string }
   | { type: "tool"; tool: EmployeeRuntimeToolActivity }
+  /** The deltas carry the whole text. `answer` and `message.content` repeat it only while the event stays small, and are empty otherwise. */
   | { type: "done"; execution: EmployeeRuntimeExecution; message: EmployeeRuntimeMessage; answer: string }
-  | { type: "error"; error: string; execution?: EmployeeRuntimeExecution };
+  | { type: "error"; error: string; code?: EmployeeRuntimeErrorCode; execution?: EmployeeRuntimeExecution };
