@@ -69,6 +69,8 @@ Never put a secret in the repository or in a chat message.
 | `toolSetup` | The state of each tool in the table above |
 | `channels.slack`, `channels.email` | `localConfiguration` shows if the settings are there. `missingPieces` lists the ones that are not. |
 
+Shiba keeps a passed check of the model gateway or of GitHub for up to one minute. A failed check runs again each time, so a fix shows on the next request.
+
 `liveConnection` for Slack and `liveDelivery` for email are always `unverified`. Shiba does not test them here. To test Slack, send a message. To test email, set up Cloudflare Email Routing and send an email.
 
 ## Related

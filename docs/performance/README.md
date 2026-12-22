@@ -1,5 +1,7 @@
 # Shiba performance audit — 2026-10-15
 
+> This is a dated audit of revision `eb80e4a`, not the current design. Since then, the dashboard start, the session check and the setup status changed. [Dashboard loading](../architecture/dashboard-loading.md) describes how they work now. Check a finding against the code before you act on it.
+
 ## Scope and evidence limits
 
 Target: this repository at initial revision `eb80e4a`; inferred flow is dashboard → approval → coding execution/progress → optional PR publication. Ancillary webhook/automation/memory paths were also reviewed because no narrower flow or binary was supplied. This is an **analysis, not an implementation**.

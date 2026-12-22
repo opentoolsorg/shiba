@@ -175,6 +175,10 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The dashboard opens faster. The sign-in page no longer waits for the dashboard code, and each large page loads its own code. The code for the page you open starts to load at once, and the most used pages load while the browser is idle.
+- Pages wait for fewer database reads. The session check, the setup status, first-run progress, the notification settings, the team page, the room list and the employee list send their reads together. Migration `0118_request_path_indexes.sql` adds five indexes. Apply it by hand; Shiba works without it.
+- The setup status keeps a passed check of the model gateway or GitHub for up to one minute. A failed check runs again each time.
+- Task history, **Live session**, **Remote access**, **Routines** and the Slack and Teams sync settings stop asking the server while their browser tab is hidden. They refresh when you return.
 - The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
 - Messages and the message box in group chats show mentions as names, such as `@Ava`. Two equal names also show an email address or a part of the employee's ID. A person appears with the name from their account in place of the email address. An AI employee's answer shows its formatting.
 - The website has a new tab icon, drawn from the Shiba character.
