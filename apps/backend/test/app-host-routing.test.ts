@@ -61,6 +61,15 @@ describe("app host routing", () => {
     }
   });
 
+  it.each([[200, "public, max-age=31536000, immutable"], [404, "no-store"]])("serves a build file with status %i as %s", async (status, cacheControl) => {
+    // The `_headers` rule for build files covers every status.
+    const assets = { fetch: async () => new Response("body", { status, headers: { "cache-control": "public, max-age=31536000, immutable" } }) };
+    const response = await worker.fetch(new Request("https://app.tryshiba.dev/assets/build/app-abc123.js"), { ...env, ASSETS: assets } as unknown as Env);
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe(cacheControl);
+    expect(await response.text()).toBe("body");
+  });
+
   it.each(["/signin", "/signin/", "/login", "/login/"])("serves the static sign-in shell at %s without API authentication", async (path) => {
     const assets = { fetch: vi.fn(async () => new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } })) };
     for (const method of ["GET", "HEAD"]) {
