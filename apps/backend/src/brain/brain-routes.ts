@@ -4,7 +4,7 @@
  * resolve, edit, merge, alias, state a fact, confirm a fact is still true) need a same-origin
  * browser request, a workspace member role, and read access to every claim or record they touch.
  *
- * `/api/brain/settings` reads and sets the workspace switch. Every other route answers 404 until
+ * `/api/brain/settings` reads and sets the workspace switch. Every other route answers 404, with what to do next, until
  * the workspace's owner or admin turns the brain on, the same as when the deployment flag is off.
  * `/api/brain/settings/trusted` lists and sets the sources whose facts skip review (`brain-trusted.ts`).
  */
@@ -311,7 +311,10 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
   }
 
   if (!(await companyBrainOnFor(env, workspaceId)))
-    return json({ error: "The company brain is off on this deployment." }, 404);
+    return json(
+      { error: "The company brain is off for this workspace. A workspace owner or admin can turn it on in workspace settings." },
+      404,
+    );
   const reader = new BrainReader(env, userId, workspaceId);
 
   if (path === "/api/brain/settings/trusted")

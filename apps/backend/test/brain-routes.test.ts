@@ -367,10 +367,13 @@ describe("company brain routes", () => {
     const room = await syncedRoom(f);
     const now = Date.now();
     room.say("m1", "Falcon ships on Friday.", now - 5 * 60_000);
-    // Off: routes answer as when the deployment flag is off, and no room or context is read.
+    // Off: routes answer 404 with what to do next, and no room or context is read.
     expect(await f.call("/api/brain/entities")).toEqual({
       status: 404,
-      body: { error: "The company brain is off on this deployment." },
+      body: {
+        error:
+          "The company brain is off for this workspace. A workspace owner or admin can turn it on in workspace settings.",
+      },
     });
     const fact = { subject: "Falcon", subjectKind: "project", predicate: "status", value: "Paused" };
     expect((await f.call("/api/brain/corrections", "POST", { action: "state_fact", fact })).status).toBe(404);
