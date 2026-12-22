@@ -2,6 +2,7 @@ import { createWorkspaceNotification } from "../src/notifications/notifications-
 import { applyAllMigrations } from "./fixtures/all-migrations.js";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
 import {
@@ -363,6 +364,10 @@ describe("full Worker ingress for restricted native team members", () => {
       m = await member(f);
     const env = { ...f.env, SHIBA_COMPANY_BRAIN: "1" } as Env;
     const headers = { cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId };
+    // The member reads the workspace switch but cannot change it; the owner turned it on.
+    const settings = await worker.fetch(request("/api/brain/settings", "GET", undefined, headers), env);
+    expect(await settings.json()).toEqual({ enabled: false, canEdit: false });
+    await setCompanyBrainEnabled(env, m.workspace.workspaceId, true, OWNER);
     const list = await worker.fetch(request("/api/brain/entities", "GET", undefined, headers), env);
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({ entities: [] });

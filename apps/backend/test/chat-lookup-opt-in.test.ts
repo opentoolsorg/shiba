@@ -3,6 +3,7 @@ import { MockLanguageModelV3 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { WorkOrchestrator } from "../src/agents/orchestrator.js";
+import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { chatCreateTool, chatOptInTools } from "../src/conversation-mode.js";
 import { createChatAgentMediaTools } from "../src/tools/chat-agent-tools.js";
 import { insertFileRecord } from "../src/files/files-store.js";
@@ -43,17 +44,31 @@ describe("chat lookup opt-in", () => {
     expect(instance.getSystemPrompt()).toContain("do not use tools");
   });
 
-  it("lets a Chat turn use the Company brain tools only when the brain is on", async () => {
+  it("lets a Chat turn use the Company brain tools only when the brain is on for its workspace", async () => {
     const tools = { brain_lookup: {}, brain_remember: {}, web_search: {} };
-    const on = Object.assign(host(chat({})), { env: { SHIBA_COMPANY_BRAIN: "1", AGENT_AUDIT: {} } as unknown as Env });
-    expect((await on.beforeTurn({ tools, system: "base" } as never)).activeTools).toEqual(["brain_lookup", "brain_remember"]);
-    const prompt = on.getSystemPrompt();
-    expect(prompt).toContain("use no tool other than the Company brain tools");
-    expect(prompt).toContain("brain_remember saves only after the user approves it");
-    expect(prompt).not.toContain("do not use tools");
-    const lookup = Object.assign(host(chat({ shibaChatTools: ["web_search"] })), { env: { SHIBA_COMPANY_BRAIN: "1", AGENT_AUDIT: {} } as unknown as Env });
-    expect(lookup.getSystemPrompt()).toContain("Do not use any other tool beyond those");
-    // Off: the prompt keeps its plain no-tools rule.
+    const { database, sqlite } = customAgentD1();
+    try {
+      const env = { SHIBA_COMPANY_BRAIN: "1", AGENT_AUDIT: database } as unknown as Env;
+      const turn = async (messages: unknown[]) => {
+        const instance = Object.assign(host(messages), { env });
+        return instance.beforeTurn({ tools, system: instance.getSystemPrompt() } as never) as Promise<{ activeTools: string[]; instructions: string }>;
+      };
+      // Deployment flag on, but this workspace never turned the brain on: no tools, no brain text.
+      const off = await turn(chat({}));
+      expect(off.activeTools).toEqual([]);
+      expect(off.instructions).toContain("do not use tools");
+      expect(off.instructions).not.toContain("brain_");
+      await setCompanyBrainEnabled(env, "self-hosted", true, "owner@example.test");
+      const on = await turn(chat({}));
+      expect(on.activeTools).toEqual(["brain_lookup", "brain_remember"]);
+      expect(on.instructions).toContain("use no tool other than the Company brain tools");
+      expect(on.instructions).toContain("brain_remember saves only after the user approves it");
+      expect(on.instructions).not.toContain("do not use tools");
+      expect((await turn(chat({ shibaChatTools: ["web_search"] }))).instructions).toContain("Do not use any other tool beyond those");
+    } finally {
+      sqlite.close();
+    }
+    // Deployment flag off: the prompt keeps its plain no-tools rule.
     expect(host(chat({})).getSystemPrompt()).toContain("do not use tools");
   });
 

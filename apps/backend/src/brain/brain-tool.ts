@@ -6,7 +6,8 @@
  * One write: `brain_remember`, chat only. It saves a fact the person in the chat stated, and
  * it always asks that person to approve the exact fact first (`needsApproval`), so a model
  * cannot store something a document or another agent said in a person's name. MCP clients
- * get no write tool. All tools register only when SHIBA_COMPANY_BRAIN=1.
+ * get no write tool. All tools register only when SHIBA_COMPANY_BRAIN=1, and each call
+ * answers `BRAIN_UNAVAILABLE` unless the caller's workspace turned the brain on.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
@@ -27,14 +28,20 @@ import { KNOWLEDGE_SEARCH_SCOPE } from "../knowledge/knowledge-tool.js";
 import type { ToolRegistry } from "../mcp-gateway.js";
 import { InputError } from "../security.js";
 import { BrainConfirmError, stateBrainFact } from "./brain-confirm.js";
-import { companyBrainEnabled } from "./brain-ingest.js";
+import { brainWorkspaceForOrg, companyBrainEnabled, companyBrainOnFor } from "./brain-ingest.js";
 import { BRAIN_DATA_NOTE, BrainReader, renderBrainEntityPage } from "./brain-read.js";
+import { runBrainRemember } from "./brain-writer.js";
 
+/** Every reading tool repeats this, so the agent never states an old fact as certain. */
+const BRAIN_DUE_HINT =
+  " A fact with dueForCheck true has not been confirmed for a while: use it, but say it may be out of date and give its checkedAt date.";
 export const BRAIN_LOOKUP_DESCRIPTION =
   "Look up one person, project, customer or team in the company brain by name, email or @handle. " +
-  "Returns current facts with their source and date, plus linked records. Set includeHistory for facts that are no longer true.";
+  "Returns current facts with their source and date, plus linked records. Set includeHistory for facts that are no longer true." +
+  BRAIN_DUE_HINT;
 export const BRAIN_SEARCH_DESCRIPTION =
-  "Search company brain facts by topic (keyword plus semantic ranking). Returns facts with the record they belong to and their source.";
+  "Search company brain facts by topic (keyword plus semantic ranking). Returns facts with the record they belong to and their source." +
+  BRAIN_DUE_HINT;
 export const BRAIN_RELATED_DESCRIPTION =
   "List records linked to one company brain record (works_on, owns, reports_to, customer_of), one or two hops away.";
 export const BRAIN_REMEMBER_DESCRIPTION =
@@ -46,6 +53,13 @@ export const BRAIN_SAME_ENTITY_DESCRIPTION =
 export function brainToolsConfigured(env: Pick<Env, "AGENT_AUDIT">): boolean {
   return companyBrainEnabled(env) && Boolean(env.AGENT_AUDIT);
 }
+
+/** Tools register for the whole deployment; each call answers this when its workspace is off. */
+export const BRAIN_UNAVAILABLE = {
+  ok: false,
+  unavailable: true,
+  message: "The company brain is off for this workspace. A workspace owner or admin can turn it on in settings.",
+} as const;
 
 export async function runBrainTool(
   env: Env,
@@ -122,7 +136,12 @@ export function registerBrainMcpTools(registry: ToolRegistry, env: Env): void {
         const parsed = definition.schema.safeParse(args);
         if (!parsed.success)
           throw new InputError(parsed.error.issues[0]?.message ?? "Invalid arguments.");
-        const workspaceId = (ctx.principal.orgId ?? "self-hosted").replace(/^team:/, "");
+        const workspaceId = brainWorkspaceForOrg(ctx.principal.orgId);
+        if (!(await companyBrainOnFor(env, workspaceId)))
+          return {
+            content: [{ type: "text", text: JSON.stringify(BRAIN_UNAVAILABLE, null, 2) }],
+            isError: true,
+          };
         const payload = await runBrainTool(
           env,
           ctx.principal.principal,
@@ -164,9 +183,7 @@ export async function rememberBrainFact(
     if (error instanceof BrainConfirmError) {
       // Name only records this person can already see; a record only a private source
       // supports stays hidden, as in the review queue.
-      const candidates: Array<{ entityId: string; name: string }> = [];
-      for (const candidate of error.candidates ?? [])
-        if (await reader.entityKnown(candidate.entityId)) candidates.push(candidate);
+      const candidates = await reader.knownCandidates(error.candidates ?? []);
       return { ok: false, error: error.message, candidates };
     }
     throw error;
@@ -174,10 +191,19 @@ export async function rememberBrainFact(
 }
 
 /** AI SDK tools for chat employees. Same workspace rule as `knowledge_search` in chat. */
-export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: string }): ToolSet {
+export function createBrainChatTools(
+  env: Env,
+  ctx: { userId?: string; orgId?: string; resolveOrgId?: () => Promise<string> },
+): ToolSet {
   const userId = ctx.userId;
   if (!userId || !brainToolsConfigured(env)) return {};
-  const workspaceId = (ctx.orgId ?? "self-hosted").replace(/^team:/, "");
+  // Tool creation is sync, so the workspace (a team session's team workspace when
+  // resolveOrgId is given) and its switch are read on each call.
+  const workspaceFor = async () => brainWorkspaceForOrg(ctx.resolveOrgId ? await ctx.resolveOrgId() : ctx.orgId);
+  const run = async <T>(call: (workspaceId: string) => Promise<T>) => {
+    const workspaceId = await workspaceFor();
+    return (await companyBrainOnFor(env, workspaceId)) ? call(workspaceId) : { ...BRAIN_UNAVAILABLE };
+  };
   return {
     ...Object.fromEntries(
       TOOLS.map((definition) => [
@@ -186,7 +212,7 @@ export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: s
           description: definition.description,
           inputSchema: definition.schema,
           execute: async (input: unknown) =>
-            runBrainTool(env, userId, workspaceId, definition.name, input),
+            run((workspaceId) => runBrainTool(env, userId, workspaceId, definition.name, input)),
         }),
       ]),
     ),
@@ -194,7 +220,7 @@ export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: s
       description: BRAIN_REMEMBER_DESCRIPTION,
       inputSchema: brainRememberToolArgsSchema,
       needsApproval: async () => true,
-      execute: async (input) => rememberBrainFact(env, userId, workspaceId, input),
+      execute: async (input) => run((workspaceId) => runBrainRemember(env, userId, workspaceId, input)),
     }),
   };
 }

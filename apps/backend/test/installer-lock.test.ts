@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { expect, it, vi } from "vitest";
 import worker, {
   Automations,
+  BrainWriter,
   BrowserSession,
   ChatGptAuth,
   WorkOrchestrator,
@@ -62,6 +63,7 @@ it("serves only thin liveness while every other route is locked", async () => {
 it("re-exports the production Durable Object classes required by the locked upload", () => {
   const durableObjects = {
     Automations,
+    BrainWriter,
     BrowserSession,
     ChatGptAuth,
     WorkOrchestrator,

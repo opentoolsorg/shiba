@@ -1,11 +1,19 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acceptBrainClaim, reconcileBrainGroup } from "../src/brain/brain-confirm.js";
+import {
+  acceptBrainClaim,
+  autoAcceptBrainClaim,
+  reconcileBrainGroup,
+} from "../src/brain/brain-confirm.js";
 import { brainCompanyCardBlock, brainThreadContextBlock } from "../src/brain/brain-context.js";
+import { resolveEntity } from "../src/brain/brain-entities.js";
 import { BrainReader } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
+import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { handleBrain } from "../src/brain/brain-routes.js";
 import { BrainStore } from "../src/brain/brain-store.js";
+import { BRAIN_LOOKUP_DESCRIPTION, runBrainTool } from "../src/brain/brain-tool.js";
+import { BrainWriter, type BrainWriteOp, runBrainRemember } from "../src/brain/brain-writer.js";
 import {
   addCollaborationMember,
   type CollaborationScope,
@@ -14,15 +22,25 @@ import {
   humanActorId,
 } from "../src/collaboration-store.js";
 import type { Env } from "../src/env.js";
+import { insertFileRecord } from "../src/files/files-store.js";
 import { meetingKey } from "../src/meeting-capture.js";
 import {
   acceptTeamWorkspaceInvitation,
   createTeamWorkspace,
   createTeamWorkspaceInvitation,
 } from "../src/team-workspaces-store.js";
+import { brainWriterBinding } from "./fixtures/brain-writer-binding.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
-const state = vi.hoisted(() => ({ userId: "ada@example.test" }));
+const state = vi.hoisted(() => ({
+  userId: "ada@example.test",
+  /** The API credential a bearer request resolves to, if any. */
+  principal: null as null | { principal: string; orgId: string; scopes: string[] },
+}));
+vi.mock("../src/v1-auth.js", async (original) => ({
+  ...(await original<typeof import("../src/v1-auth.js")>()),
+  authorizeV1Request: async () => state.principal,
+}));
 vi.mock("../src/request-auth.js", async (original) => ({
   ...(await original<typeof import("../src/request-auth.js")>()),
   resolveRequestIdentity: async () => ({ authorized: true, userId: state.userId }),
@@ -37,6 +55,7 @@ const databases: DatabaseSync[] = [];
 afterEach(() => {
   for (const database of databases.splice(0)) database.close();
   state.userId = ADA;
+  state.principal = null;
 });
 
 async function fixture() {
@@ -87,6 +106,8 @@ async function fixture() {
   );
   await acceptTeamWorkspaceInvitation(env, BEN, invite.token, 3);
   const workspaceId = workspace.workspaceId;
+  // The brain runs only for a workspace that turned it on; these tests cover a workspace that did.
+  await setCompanyBrainEnabled(env, workspaceId, true, ADA);
   const call = async (path: string, method = "GET", body?: unknown, user = ADA) => {
     state.userId = user;
     const response = await handleBrain(
@@ -187,6 +208,150 @@ async function twoPendingStatuses(f: Fixture) {
 }
 
 describe("company brain routes", () => {
+  it("refuses an API key beside a dashboard session, so a meeting cannot be kept in the key's workspace", async () => {
+    const f = await fixture();
+    const meetingId = `mtg_${"b".repeat(32)}`;
+    await f.env.ATTACHMENTS.put(
+      meetingKey(meetingId, "status.json"),
+      JSON.stringify({ ownerId: EVE, title: "Board", status: "draft_ready", summary: { overview: "x" } }),
+    );
+    await f.env.ATTACHMENTS.put(meetingKey(meetingId, "summary-draft.md"), "# Board\n\nSecret plan.");
+    // Eve owns the meeting and is signed in, but is not in the key's workspace.
+    state.userId = EVE;
+    state.principal = { principal: ADA, orgId: `team:${f.workspaceId}`, scopes: ["api:read"] };
+    const send = (path: string, body: unknown) =>
+      handleBrain(
+        new Request(`https://shiba.test${path}`, {
+          method: "POST",
+          headers: {
+            Origin: "https://shiba.test",
+            "Content-Type": "application/json",
+            Authorization: "Bearer shb_test",
+          },
+          body: JSON.stringify(body),
+        }),
+        f.env,
+      );
+    expect((await send(`/api/brain/meetings/${meetingId}/keep`, { scope: "workspace" }))!.status).toBe(
+      403,
+    );
+    expect(
+      (await send("/api/brain/corrections", {
+        action: "state_fact",
+        fact: { subject: "Falcon", subjectKind: "project", predicate: "status", value: "Paused" },
+      }))!.status,
+    ).toBe(403);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM notes").get()).toEqual({ n: 0 });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
+  });
+
+  it("never lets one person's private fact retire a fact the whole workspace reads", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const entity = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const fact = (value: string, author: string, scope: "personal" | "workspace", statedAt: number) =>
+      store.insertClaim({
+        workspaceId: f.workspaceId,
+        entityId: entity,
+        subject: "Falcon",
+        predicate: "status",
+        value,
+        objectEntityId: null,
+        sourceKind: "person",
+        sourceId: author,
+        sourceVersion: 1,
+        sourceScope: scope,
+        sourceCreatedBy: author,
+        statedAt,
+        invalidAt: null,
+        status: "pending",
+        supersedes: null,
+        fingerprint: `fp-${value}`,
+        textHash: `th-${value}`,
+        confirmedBy: null,
+        confirmedAt: null,
+      });
+    const shared = await fact("On track", BEN, "workspace", 10 * DAY_MS);
+    const mine = await fact("Blocked", ADA, "personal", 12 * DAY_MS);
+    await acceptBrainClaim(f.env, store, f.workspaceId, shared, BEN);
+    await acceptBrainClaim(f.env, store, f.workspaceId, mine, ADA);
+    const status = (id: string) =>
+      (f.sqlite.prepare("SELECT status FROM brain_claims WHERE id=?").get(id) as { status: string })
+        .status;
+    // Ben cannot read Ada's note, so his answer stays as it was.
+    expect([status(shared), status(mine)]).toEqual(["current", "current"]);
+    const view = async (user: string) =>
+      Object.fromEntries(
+        ((await new BrainReader(f.env, user, f.workspaceId).detail(entity, true))?.claims ?? []).map(
+          (claim) => [claim.value, claim.status],
+        ),
+      );
+    expect(await view(BEN)).toEqual({ "On track": "current" });
+    // Ada sees both, so her view puts the newer value first and the older one in history.
+    expect(await view(ADA)).toEqual({ Blocked: "current", "On track": "history" });
+  });
+
+  it("refuses a merge that would move facts the person merging cannot read", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const from = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const into = await store.createEntity(f.workspaceId, "project", "Project Falcon");
+    const now = Date.now();
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,?,'note',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_shared", f.workspaceId, from, "Falcon", "Kickoff done", BEN, "workspace", BEN, now, "fp-a", "th-a", BEN, now, now);
+    claim.run("c_private", f.workspaceId, from, "Falcon", "Budget at risk", ADA, "personal", ADA, now, "fp-b", "th-b", ADA, now, now);
+    claim.run("c_into", f.workspaceId, into, "Project Falcon", "Owner is Ben", BEN, "workspace", BEN, now, "fp-c", "th-c", BEN, now, now);
+    const merge = (user: string) =>
+      f.call("/api/brain/corrections", "POST", { action: "merge", entityId: from, intoEntityId: into }, user);
+    expect((await merge(BEN)).status).toBe(403);
+    expect(f.sqlite.prepare("SELECT entity_id FROM brain_claims WHERE id='c_private'").get()).toEqual({
+      entity_id: from,
+    });
+    // Ada can read every fact on the record, so she may merge it.
+    expect((await merge(ADA)).status).toBe(200);
+  });
+
+  it("shows a teammate only the names a readable fact uses for a record", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    // The record's stored name and one alias came from Ada's personal note.
+    f.sqlite
+      .prepare(
+        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES ('bent_hawk',?,'person','Codename Hawk','codename hawk','active',?,?)`,
+      )
+      .run(f.workspaceId, now, now);
+    for (const value of ["codename hawk", "ada lovelace"])
+      f.sqlite
+        .prepare(
+          "INSERT INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at) VALUES (?,'name',?,'bent_hawk',?)",
+        )
+        .run(f.workspaceId, value, now);
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,'bent_hawk',?,'role',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("bclm_private", f.workspaceId, "Codename Hawk", "Spy", ADA, "personal", ADA, now - 2000, "fp-1", "th-1", ADA, now, now);
+    claim.run("bclm_shared", f.workspaceId, "Ada Lovelace", "Engineer", ADA, "workspace", ADA, now - 1000, "fp-2", "th-2", ADA, now, now);
+    const ben = new BrainReader(f.env, BEN, f.workspaceId);
+    expect((await ben.listEntities()).map((entity) => entity.name)).toEqual(["Ada Lovelace"]);
+    const detail = await ben.detail("bent_hawk");
+    expect(detail?.entity.name).toBe("Ada Lovelace");
+    expect(detail?.aliases).toEqual([{ kind: "name", value: "ada lovelace" }]);
+    expect(await ben.lookup("Codename Hawk")).toEqual({ found: false, matches: [] });
+    expect((await ben.lookup("Ada Lovelace")).found).toBe(true);
+    const card = await brainCompanyCardBlock(f.env, `team:${f.workspaceId}`);
+    expect(card).toContain("Ada Lovelace");
+    expect(card).not.toContain("Hawk");
+    // Ada wrote the private note, so she sees the name it gave.
+    const ada = new BrainReader(f.env, ADA, f.workspaceId);
+    expect((await ada.detail("bent_hawk"))?.entity.name).toBe("Codename Hawk");
+    expect((await ada.lookup("Codename Hawk")).found).toBe(true);
+  });
+
   it("is off unless the flag is set", async () => {
     const f = await fixture();
     const response = await handleBrain(new Request("https://shiba.test/api/brain/entities"), {
@@ -194,6 +359,61 @@ describe("company brain routes", () => {
       SHIBA_COMPANY_BRAIN: "0",
     } as Env);
     expect(response!.status).toBe(404);
+  });
+
+  it("stays off for a workspace until an owner turns it on, and only owners and admins switch it", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    room.say("m1", "Falcon ships on Friday.", now - 5 * 60_000);
+    // Off: routes answer 404 with what to do next, and no room or context is read.
+    expect(await f.call("/api/brain/entities")).toEqual({
+      status: 404,
+      body: {
+        error:
+          "The company brain is off for this workspace. A workspace owner or admin can turn it on in workspace settings.",
+        code: "brain_off_workspace",
+      },
+    });
+    const fact = { subject: "Falcon", subjectKind: "project", predicate: "status", value: "Paused" };
+    expect((await f.call("/api/brain/corrections", "POST", { action: "state_fact", fact })).status).toBe(404);
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+    expect(await brainThreadContextBlock(f.env, "slack:T1:C1:1700000000.000100")).toBe("");
+    expect(await brainCompanyCardBlock(f.env, `team:${f.workspaceId}`)).toBe("");
+    // A member reads the switch but cannot change it; a cross-site write is refused.
+    expect(await f.call("/api/brain/settings", "GET", undefined, BEN)).toEqual({
+      status: 200,
+      body: { enabled: false, canEdit: false },
+    });
+    expect((await f.call("/api/brain/settings", "PUT", { enabled: true }, BEN)).status).toBe(403);
+    const crossSite = await handleBrain(
+      new Request("https://shiba.test/api/brain/settings", {
+        method: "PUT",
+        headers: { Origin: "https://evil.test", "Content-Type": "application/json", "X-Shiba-Workspace": f.workspaceId },
+        body: JSON.stringify({ enabled: true }),
+      }),
+      f.env,
+    );
+    expect(crossSite!.status).toBe(403);
+    expect((await f.call("/api/brain/settings", "PUT", { enabled: "yes" })).status).toBe(400);
+    expect(await f.call("/api/brain/settings")).toEqual({ status: 200, body: { enabled: false, canEdit: true } });
+    // The owner turns it on: routes and the room schedule work.
+    expect(await f.call("/api/brain/settings", "PUT", { enabled: true })).toEqual({
+      status: 200,
+      body: { enabled: true, canEdit: true },
+    });
+    expect((await f.call("/api/brain/corrections", "POST", { action: "state_fact", fact })).status).toBe(200);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    // The personal workspace's own dashboard user may switch it too.
+    const personal = await handleBrain(new Request("https://shiba.test/api/brain/settings"), f.env);
+    expect(await personal!.json()).toEqual({ enabled: false, canEdit: true });
+    // With the deployment flag off the settings route is gone too, so the dashboard hides the card.
+    const flagOff = await handleBrain(new Request("https://shiba.test/api/brain/settings"), {
+      ...f.env,
+      SHIBA_COMPANY_BRAIN: "0",
+    } as Env);
+    expect(flagOff!.status).toBe(404);
   });
 
   it("lets a member state a fact, read the record and its page, and blocks cross-site writes", async () => {
@@ -808,5 +1028,598 @@ describe("company brain routes", () => {
         .prepare("SELECT value, object_entity_id FROM brain_claims WHERE id=?")
         .get(saved.body.claimId),
     ).toEqual({ value: "Carol King", object_entity_id: carol.id });
+  });
+  it("refuses a dismissal that arrives after the fact was accepted, and keeps what the accept added", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    f.sqlite
+      .prepare(
+        "INSERT INTO brain_claim_aliases (workspace_id,claim_id,alias_kind,value,created_at) VALUES (?,?,'email','falcon@example.test',1)",
+      )
+      .run(f.workspaceId, g.a);
+    const dismiss = BrainStore.prototype.dismissClaim;
+    const spy = vi
+      .spyOn(BrainStore.prototype, "dismissClaim")
+      .mockImplementationOnce(async function (this: BrainStore, ...args) {
+        // Ada accepts the fact after Ben's page read it as pending.
+        await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+        return dismiss.apply(this, args);
+      });
+    const dismissed = await f.call(
+      "/api/brain/corrections",
+      "POST",
+      { action: "dismiss_claim", claimId: g.a },
+      BEN,
+    );
+    spy.mockRestore();
+    expect(dismissed.status).toBe(409);
+    expect(g.status(g.a)).toBe("current");
+    expect(f.sqlite.prepare("SELECT entity_id, claim_id FROM brain_aliases WHERE alias_kind='email'").all()).toEqual([
+      { entity_id: g.entity, claim_id: g.a },
+    ]);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_dismissals").get()).toEqual({ n: 0 });
+  });
+
+  it("removes the aliases a dismissed side of a disagreement brought", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    f.sqlite
+      .prepare(
+        "INSERT INTO brain_claim_aliases (workspace_id,claim_id,alias_kind,value,created_at) VALUES (?,?,'email','falcon@example.test',1)",
+      )
+      .run(f.workspaceId, g.b);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+    expect(g.status(g.b)).toBe("conflict");
+    const dismissed = await f.call("/api/brain/corrections", "POST", { action: "dismiss_claim", claimId: g.b });
+    expect(dismissed.status).toBe(200);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_aliases WHERE alias_kind='email'").get()).toEqual({ n: 0 });
+  });
+
+  it("never lets two people's edits of one fact overwrite each other", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    const value = () =>
+      (f.sqlite.prepare("SELECT value FROM brain_claims WHERE id=?").get(g.a) as { value: string }).value;
+    const edit = (to: string, user: string, expectedValue?: string) =>
+      f.call(
+        "/api/brain/corrections",
+        "POST",
+        { action: "edit_claim", claimId: g.a, value: to, ...(expectedValue ? { expectedValue } : {}) },
+        user,
+      );
+    // Ben edits while Ada's edit, read from the same value, is on its way.
+    const commit = BrainStore.prototype.commitGroup;
+    const spy = vi
+      .spyOn(BrainStore.prototype, "commitGroup")
+      .mockImplementationOnce(async function (this: BrainStore, ...args) {
+        expect((await edit("Paused", BEN)).status).toBe(200);
+        return commit.apply(this, args);
+      });
+    const ada = await edit("On hold", ADA);
+    spy.mockRestore();
+    expect(ada.status).toBe(409);
+    expect(value()).toBe("Paused");
+    // A page that still shows the old value cannot overwrite the newer one either.
+    expect((await edit("On hold", ADA, "On track")).status).toBe(409);
+    expect(value()).toBe("Paused");
+    // The log keeps the value each correction replaced.
+    const logged = f.sqlite
+      .prepare("SELECT payload_json FROM brain_corrections WHERE action='edit_claim'")
+      .all() as Array<{ payload_json: string }>;
+    expect(logged.map((row) => JSON.parse(row.payload_json).previousValue)).toEqual(["On track"]);
+  });
+
+  it("finds a record by an email only for people who can read the fact that gave it", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const entity = await store.createEntity(f.workspaceId, "person", "Bob Stone");
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,'Bob Stone',?,?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_private", f.workspaceId, entity, "note", "Home email noted", ADA, "personal", ADA, now, "fp-a", "th-a", ADA, now, now);
+    claim.run("c_shared", f.workspaceId, entity, "role", "Designer", ADA, "workspace", ADA, now, "fp-b", "th-b", ADA, now, now);
+    f.sqlite
+      .prepare(
+        "INSERT INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id) VALUES (?,'email','bob.home@example.test',?,?,'c_private')",
+      )
+      .run(f.workspaceId, entity, now);
+    const lookup = (user: string) => new BrainReader(f.env, user, f.workspaceId).lookup("bob.home@example.test");
+    expect(await lookup(BEN)).toEqual({ found: false, matches: [] });
+    expect((await lookup(ADA)).found).toBe(true);
+  });
+
+  it("puts two files that give one email before anyone reviews them on one record", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const first = await resolveEntity(f.env, store, f.workspaceId, "Priya Shah", "person", ["priya@example.test"]);
+    await store.insertClaim({
+      workspaceId: f.workspaceId,
+      entityId: first.entityId,
+      subject: "Priya Shah",
+      predicate: "role",
+      value: "Designer",
+      objectEntityId: null,
+      sourceKind: "file",
+      sourceId: "file_a",
+      sourceVersion: 1,
+      sourceScope: "workspace",
+      sourceCreatedBy: ADA,
+      statedAt: 1,
+      invalidAt: null,
+      status: "pending",
+      supersedes: null,
+      fingerprint: "fp-priya",
+      textHash: "th-priya",
+      confirmedBy: null,
+      confirmedAt: null,
+      pendingAliases: first.aliases,
+    });
+    const second = await resolveEntity(f.env, store, f.workspaceId, "P. Shah", "person", ["priya@example.test"]);
+    expect(second.entityId).toBe(first.entityId);
+    // Matching binds nothing: the email joins the index only when a person accepts a fact.
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_aliases WHERE alias_kind='email'").get()).toEqual({ n: 0 });
+  });
+
+  it("names the records of an ambiguous name only by names the person can see", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    // One record's stored name came from Ada's personal note.
+    const hidden = await store.createEntity(f.workspaceId, "person", "Ada Nightingale");
+    const open = await store.createEntity(f.workspaceId, "person", "Ada Two");
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,?,'note',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_1", f.workspaceId, hidden, "Ada Nightingale", "Secret", ADA, "personal", ADA, now, "fp-1", "th-1", ADA, now, now);
+    claim.run("c_2", f.workspaceId, hidden, "Ada One", "Kickoff", ADA, "workspace", ADA, now, "fp-2", "th-2", ADA, now, now);
+    claim.run("c_3", f.workspaceId, open, "Ada Two", "Planning", ADA, "workspace", ADA, now, "fp-3", "th-3", ADA, now, now);
+    const stated = await f.call(
+      "/api/brain/corrections",
+      "POST",
+      { action: "state_fact", fact: { subject: "Ada", subjectKind: "person", predicate: "role", value: "Lead" } },
+      BEN,
+    );
+    expect(stated.status).toBe(409);
+    expect(JSON.stringify(stated.body)).not.toContain("Nightingale");
+    expect(stated.body.candidates.map((candidate: { name: string }) => candidate.name).sort()).toEqual([
+      "Ada One",
+      "Ada Two",
+    ]);
+  });
+
+  it("gives a reader the value their own sources give when the newer fact became private", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    f.sqlite.prepare("UPDATE brain_claims SET stated_at=stated_at - ? WHERE id=?").run(30 * 24 * 60 * 60 * 1000, g.a);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["history", "current"]);
+    // Ben makes his statement private after it was accepted; Ada can no longer read it.
+    f.sqlite.prepare("UPDATE brain_claims SET source_scope='personal' WHERE id=?").run(g.b);
+    const detail = await new BrainReader(f.env, ADA, f.workspaceId).detail(g.entity);
+    expect(detail?.claims.map((claim) => [claim.value, claim.status])).toEqual([["On track", "current"]]);
+  });
+
+  it("asks readers to re-check old facts, only ones they can see, and Still true clears it", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const falcon = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const hawk = await store.createEntity(f.workspaceId, "project", "Hawk");
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const fact = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,?,?,?,'person',?,1,?,?,?,?,?,?,?,?,?)`,
+    );
+    const add = (id: string, entity: string, subject: string, predicate: string, author: string, scope: string, status: string, checked: number) =>
+      fact.run(id, f.workspaceId, entity, subject, predicate, `${id} value`, author, scope, author, checked, status, `fp-${id}`, `th-${id}`, author, checked, checked);
+    add("c_shared", falcon, "Falcon", "status", BEN, "workspace", "current", now - 100 * DAY_MS);
+    add("c_note", falcon, "Falcon", "note", BEN, "workspace", "current", now - 400 * DAY_MS);
+    add("c_old", falcon, "Falcon", "deadline", BEN, "workspace", "history", now - 200 * DAY_MS);
+    add("c_private", hawk, "Hawk", "deadline", ADA, "personal", "current", now - 120 * DAY_MS);
+    const dueIds = async (user: string) =>
+      (await f.call("/api/brain/open-items", "GET", undefined, user)).body.dueForCheck.map(
+        (claim: { id: string }) => claim.id,
+      );
+    // Ben cannot read Ada's personal fact, so it is not on his list. Oldest check first for Ada.
+    expect(await dueIds(BEN)).toEqual(["c_shared"]);
+    expect(await dueIds(ADA)).toEqual(["c_private", "c_shared"]);
+    // The tool output flags the old status, never the note, and tells the agent to say so.
+    const looked = (await runBrainTool(f.env, BEN, f.workspaceId, "brain_lookup", { name: "Falcon" })) as {
+      entity: { claims: Array<{ id: string; dueForCheck: boolean; checkedAt: number }> };
+      page: string;
+    };
+    expect(Object.fromEntries(looked.entity.claims.map((claim) => [claim.id, claim.dueForCheck]))).toEqual({
+      c_shared: true,
+      c_note: false,
+    });
+    expect(looked.page).toContain("due for a check, last checked");
+    expect(BRAIN_LOOKUP_DESCRIPTION).toContain("may be out of date");
+    const verify = (claimId: string, user: string) =>
+      f.call("/api/brain/corrections", "POST", { action: "verify_claim", claimId }, user);
+    expect((await verify("c_private", BEN)).status).toBe(404);
+    expect((await verify("c_old", BEN)).status).toBe(409);
+    expect((await verify("c_shared", BEN)).status).toBe(200);
+    expect(
+      f.sqlite.prepare("SELECT status, value, verified_at >= ? AS fresh FROM brain_claims WHERE id='c_shared'").get(now),
+    ).toEqual({ status: "current", value: "c_shared value", fresh: 1 });
+    expect(await dueIds(BEN)).toEqual([]);
+    const after = (await f.call(`/api/brain/entities/${falcon}`, "GET", undefined, BEN)).body.claims.find(
+      (claim: { id: string }) => claim.id === "c_shared",
+    );
+    expect(after).toMatchObject({ dueForCheck: false, checkedAt: expect.any(Number) });
+    expect(after.checkedAt).toBeGreaterThanOrEqual(now);
+    expect(
+      f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_corrections WHERE action='verify_claim'").get(),
+    ).toEqual({ n: 1 });
+  });
+
+  it("refuses Still true when an edit made the fact history between the read and the write", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    // Accepting sets the last check to the confirm time.
+    expect(
+      f.sqlite.prepare("SELECT verified_at = confirmed_at AS same FROM brain_claims WHERE id=?").get(g.a),
+    ).toEqual({ same: 1 });
+    f.sqlite.prepare("UPDATE brain_claims SET status='history' WHERE id=?").run(g.a);
+    expect(await g.store.verifyClaim(f.workspaceId, g.a)).toBe(false);
+  });
+
+  it("answers 503, not off, when the brain setting cannot be read", async () => {
+    const f = await fixture();
+    const prepare = f.env.AGENT_AUDIT.prepare.bind(f.env.AGENT_AUDIT);
+    const spy = vi.spyOn(f.env.AGENT_AUDIT, "prepare").mockImplementation((sql: string) => {
+      if (sql.includes("FROM brain_workspace_settings")) throw new Error("database is down");
+      return prepare(sql);
+    });
+    const read = await f.call("/api/brain/settings");
+    spy.mockRestore();
+    expect(read.status).toBe(503);
+  });
+  it("finds a record's readable name past many facts the reader cannot see, and never by a pending one", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    f.sqlite
+      .prepare(
+        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES ('bent_hawk',?,'person','Codename Hawk','codename hawk','active',?,?)`,
+      )
+      .run(f.workspaceId, now, now);
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,'bent_hawk',?,'note',?,'person',?,1,?,?,?,?,?,?,?,?,?)`,
+    );
+    // 250 private facts, each from its own source, older than the one shared fact.
+    Array.from({ length: 250 }, (_, index) =>
+      claim.run(`c_p${index}`, f.workspaceId, "Codename Hawk", `Secret ${index}`, `${ADA}#${index}`, "personal", ADA, now - 100_000 + index, "history", `fp-p${index}`, `th-p${index}`, ADA, now, now),
+    );
+    claim.run("c_shared", f.workspaceId, "Ada Lovelace", "Engineer", BEN, "workspace", BEN, now - 1000, "current", "fp-s", "th-s", BEN, now, now);
+    // A newer readable fact still waiting for review does not rename the record.
+    claim.run("c_pending", f.workspaceId, "Ada L. (draft)", "Maybe a lead", BEN, "workspace", BEN, now, "pending", "fp-d", "th-d", null, null, now);
+    const ben = new BrainReader(f.env, BEN, f.workspaceId);
+    expect((await ben.detail("bent_hawk"))?.entity.name).toBe("Ada Lovelace");
+    // No name alias holds "Ada Lovelace"; the readable fact's subject is enough to find it.
+    expect((await ben.lookup("Ada Lovelace")).found).toBe(true);
+    expect(await ben.lookup("Codename Hawk")).toEqual({ found: false, matches: [] });
+  });
+
+  it("finds the readable records of a name past more than 10 records the reader cannot see", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    const entity = f.sqlite.prepare(
+      `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES (?,?,'person',?,?,'active',?,?)`,
+    );
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,'Ada Lovelace','note','Fact','person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    // 11 records named only by Ada's private facts sort before the two that Ben can read.
+    const hidden = Array.from({ length: 11 }, (_, index) => `bent_a${String(index).padStart(2, "0")}`);
+    for (const id of [...hidden, "bent_z1", "bent_z2"]) {
+      const shared = id.startsWith("bent_z");
+      entity.run(id, f.workspaceId, `Codename ${id}`, `codename ${id}`, now, now);
+      claim.run(`c_${id}`, f.workspaceId, id, shared ? BEN : `${ADA}#${id}`, shared ? "workspace" : "personal", shared ? BEN : ADA, now, `fp-${id}`, `th-${id}`, ADA, now, now);
+    }
+    const ben = await new BrainReader(f.env, BEN, f.workspaceId).lookup("Ada Lovelace");
+    expect(ben.found).toBe(false);
+    expect(ben.found ? [] : ben.matches.map((match) => match.entityId)).toEqual(["bent_z1", "bent_z2"]);
+    // The limit of 10 counts only records the reader can see.
+    const ada = await new BrainReader(f.env, ADA, f.workspaceId).lookup("Ada Lovelace");
+    expect(ada.found ? 1 : ada.matches.length).toBe(10);
+  });
+
+  it("finds a record's readable name and facts past more than 2000 private sources", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    f.sqlite
+      .prepare(
+        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES ('bent_kite',?,'person','Codename Kite','codename kite','active',?,?)`,
+      )
+      .run(f.workspaceId, now, now);
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,'bent_kite',?,'note',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_shared", f.workspaceId, "Ada Lovelace", "Engineer", BEN, "workspace", BEN, now - 100_000, "fp-s", "th-s", BEN, now, now);
+    // 2100 private facts, each from its own source, all newer than the one shared fact.
+    for (let index = 0; index < 2100; index += 1) {
+      claim.run(`c_p${index}`, f.workspaceId, "Codename Kite", `Secret ${index}`, `${ADA}#${index}`, "personal", ADA, now - 50_000 + index, `fp-p${index}`, `th-p${index}`, ADA, now, now);
+    }
+    const ben = new BrainReader(f.env, BEN, f.workspaceId);
+    const detail = await ben.detail("bent_kite");
+    expect(detail?.entity.name).toBe("Ada Lovelace");
+    expect(detail?.claims.map((fact) => fact.value)).toEqual(["Engineer"]);
+    expect((await ben.lookup("Ada Lovelace")).found).toBe(true);
+    expect(await ben.lookup("Codename Kite")).toEqual({ found: false, matches: [] });
+  });
+
+  it("lets everyone who can see a record use a name a person gave it", async () => {
+    const f = await fixture();
+    const saved = await f.call("/api/brain/corrections", "POST", {
+      action: "state_fact",
+      fact: { subject: "Falcon", subjectKind: "project", predicate: "status", value: "On track" },
+    });
+    expect(saved.status).toBe(200);
+    const entity = (f.sqlite.prepare("SELECT entity_id FROM brain_claims WHERE id=?").get(saved.body.claimId) as {
+      entity_id: string;
+    }).entity_id;
+    const added = await f.call(
+      "/api/brain/corrections",
+      "POST",
+      { action: "add_alias", entityId: entity, alias: "Project Hawk" },
+      BEN,
+    );
+    expect(added.status).toBe(200);
+    expect((await new BrainReader(f.env, BEN, f.workspaceId).lookup("Project Hawk")).found).toBe(true);
+    expect((await new BrainReader(f.env, ADA, f.workspaceId).detail(entity))?.aliases).toContainEqual({
+      kind: "name",
+      value: "project hawk",
+    });
+  });
+
+  it("lets only owners and admins trust a shared source they can open, and accepts its facts at once", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const trust = (kind: string, id: string, trusted: boolean, user = ADA) =>
+      f.call("/api/brain/settings/trusted", "PUT", { kind, id, trusted }, user);
+    // Members read the list, but cannot change it and get no picker.
+    expect(await f.call("/api/brain/settings/trusted", "GET", undefined, BEN)).toEqual({
+      status: 200,
+      body: { sources: [], candidates: [], canEdit: false },
+    });
+    expect((await trust("room", room.roomId, true, BEN)).status).toBe(403);
+    expect((await f.call("/api/brain/settings/trusted")).body.candidates).toContainEqual({
+      kind: "room",
+      id: room.roomId,
+      name: "#ops",
+    });
+    // A private channel, a personal file and a room the admin cannot open are never trusted.
+    f.sqlite.prepare("UPDATE collaboration_rooms SET is_private=1 WHERE room_id=?").run(room.roomId);
+    expect((await trust("room", room.roomId, true)).status).toBe(404);
+    f.sqlite.prepare("UPDATE collaboration_rooms SET is_private=0 WHERE room_id=?").run(room.roomId);
+    const personal = await insertFileRecord(f.env, {
+      workspaceId: f.workspaceId,
+      scope: "personal",
+      name: "mine.md",
+      mime: "text/markdown",
+      size: 1,
+      r2Key: "mine.md",
+      sha256: "a".repeat(64),
+      createdBy: ADA,
+    });
+    expect((await trust("file", personal.id, true)).status).toBe(404);
+    const bensRoom = `room_${"d".repeat(24)}`;
+    await createCollaborationRoom(
+      f.env,
+      { tenantId: "self-hosted", workspaceId: f.workspaceId, userId: BEN },
+      { roomId: bensRoom, title: "#ben", visibility: "private", createdAt: 1 },
+    );
+    expect((await trust("room", bensRoom, true)).status).toBe(404);
+    const trusted = await trust("room", room.roomId, true);
+    expect(trusted.status).toBe(200);
+    expect(trusted.body.sources).toEqual([
+      expect.objectContaining({ kind: "room", id: room.roomId, name: "#ops", addedBy: ADA }),
+    ]);
+    expect(trusted.body.candidates).not.toContainEqual(expect.objectContaining({ id: room.roomId }));
+    // An API key never reaches the list.
+    state.principal = { principal: ADA, orgId: `team:${f.workspaceId}`, scopes: ["api:read"] };
+    const keyed = await handleBrain(
+      new Request("https://shiba.test/api/brain/settings/trusted", {
+        headers: { Authorization: "Bearer shb_test" },
+      }),
+      f.env,
+    );
+    expect(keyed?.status).toBe(403);
+    state.principal = null;
+    // A new fact from the trusted room is accepted at once and marked; access stays the room's.
+    const now = Date.now();
+    room.say("m1", "Falcon is blocked.", now - 5 * 60_000);
+    f.replies.push([{ subject: "Falcon", subjectKind: "project", predicate: "status", value: "Blocked" }]);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    const claim = f.sqlite
+      .prepare("SELECT id, entity_id, status, confirmed_by FROM brain_claims")
+      .get() as { id: string; entity_id: string; status: string; confirmed_by: string };
+    expect(claim).toMatchObject({ status: "current", confirmed_by: `auto:${ADA}` });
+    const detail = await new BrainReader(f.env, ADA, f.workspaceId).detail(claim.entity_id);
+    expect(detail?.claims).toEqual([
+      expect.objectContaining({ id: claim.id, autoAccepted: true, sourceName: "#ops" }),
+    ]);
+    expect(await new BrainReader(f.env, BEN, f.workspaceId).detail(claim.entity_id)).toBeNull();
+    // Ben is not in the room, so the trusted list shows him no row for it.
+    expect((await f.call("/api/brain/settings/trusted", "GET", undefined, BEN)).body.sources).toEqual([]);
+    // Removing the room stops future auto-accepts; the accepted fact stays.
+    expect((await trust("room", room.roomId, false)).body.sources).toEqual([]);
+    room.say("m2", "Falcon is on track again.", now - 4 * 60_000);
+    f.replies.push([{ subject: "Falcon", subjectKind: "project", predicate: "status", value: "On track" }]);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(
+      f.sqlite.prepare("SELECT value, status FROM brain_claims ORDER BY created_at, value").all(),
+    ).toEqual([
+      { value: "Blocked", status: "current" },
+      { value: "On track", status: "pending" },
+    ]);
+  });
+
+  it("undoes an automatic accept: the fact waits for review and the older value is current again", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const entity = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const insert = (value: string, sourceId: string, statedAt: number) =>
+      store.insertClaim({
+        workspaceId: f.workspaceId,
+        entityId: entity,
+        subject: "Falcon",
+        predicate: "status",
+        value,
+        objectEntityId: null,
+        sourceKind: "person",
+        sourceId,
+        sourceVersion: 1,
+        sourceScope: "workspace",
+        sourceCreatedBy: sourceId,
+        statedAt,
+        invalidAt: null,
+        status: "pending",
+        supersedes: null,
+        fingerprint: `fp-${value}`,
+        textHash: `th-${value}`,
+        confirmedBy: null,
+        confirmedAt: null,
+      });
+    const row = (id: string) =>
+      f.sqlite
+        .prepare("SELECT status, invalid_at, confirmed_by FROM brain_claims WHERE id=?")
+        .get(id);
+    const byHand = await insert("Planning", ADA, 8 * DAY_MS);
+    await acceptBrainClaim(f.env, store, f.workspaceId, byHand, ADA);
+    // A trusted source never moves a fact a person accepted into history: a person decides.
+    const later = await insert("Cancelled", BEN, 9 * DAY_MS);
+    expect(await autoAcceptBrainClaim(f.env, store, f.workspaceId, later, ADA)).toBeNull();
+    expect(row(later)).toEqual({ status: "pending", invalid_at: null, confirmed_by: null });
+    expect(row(byHand)).toEqual({ status: "current", invalid_at: null, confirmed_by: ADA });
+    // Ada dismisses both, so the rest of the test starts from facts accepted automatically.
+    f.sqlite.prepare("UPDATE brain_claims SET status='rejected' WHERE id IN (?, ?)").run(byHand, later);
+    const older = await insert("On track", ADA, 10 * DAY_MS);
+    expect(await autoAcceptBrainClaim(f.env, store, f.workspaceId, older, ADA)).toMatchObject({ status: "current" });
+    const newer = await insert("Blocked", BEN, 12 * DAY_MS);
+    expect(await autoAcceptBrainClaim(f.env, store, f.workspaceId, newer, ADA)).toMatchObject({
+      status: "current",
+      confirmed_by: `auto:${ADA}`,
+    });
+    expect(row(older)).toEqual({ status: "history", invalid_at: 12 * DAY_MS, confirmed_by: `auto:${ADA}` });
+    const undo = (claimId: string) =>
+      f.call("/api/brain/corrections", "POST", { action: "undo_auto_accept", claimId }, BEN);
+    // A fact a person accepted is not undone this way.
+    expect((await undo(byHand)).status).toBe(409);
+    expect(await undo(newer)).toEqual({ status: 200, body: { ok: true } });
+    expect(row(newer)).toEqual({ status: "pending", invalid_at: null, confirmed_by: null });
+    expect(row(older)).toEqual({ status: "current", invalid_at: null, confirmed_by: `auto:${ADA}` });
+    expect((await undo(newer)).status).toBe(409);
+    expect(
+      f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_corrections WHERE action='undo_auto_accept'").get(),
+    ).toEqual({ n: 1 });
+  });
+});
+
+describe("one brain writer per workspace", () => {
+  it("runs two writes to one workspace one after the other, and never holds up another workspace", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    const other = (await createTeamWorkspace(f.env, ADA, { name: "Other" }, 4)).workspaceId;
+    await setCompanyBrainEnabled(f.env, other, true, ADA);
+    const events: string[] = [];
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    class GatedWriter extends BrainWriter {
+      protected override async write(workspaceId: string, op: BrainWriteOp) {
+        const name =
+          op.kind === "correction" && "claimId" in op.correction ? op.correction.claimId : op.kind;
+        events.push(`start ${name}`);
+        if (name === g.a) await gate;
+        const response = await super.write(workspaceId, op);
+        events.push(`end ${name}`);
+        return response;
+      }
+    }
+    const { calls } = brainWriterBinding(f.env, (ctx, env) => new GatedWriter(ctx, env));
+    const first = f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.a });
+    await vi.waitFor(() => expect(events).toEqual([`start ${g.a}`]));
+    const second = f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.b });
+    // The second write has reached the object; it waits there for the first.
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    const remembered = await runBrainRemember(f.env, ADA, other, {
+      subject: "Kite",
+      subjectKind: "project",
+      predicate: "status",
+      value: "Paused",
+    });
+    expect(remembered).toMatchObject({ ok: true, saved: { value: "Paused", status: "current" } });
+    // Another workspace's write ran to the end while the first write still waited.
+    expect(events).toEqual([`start ${g.a}`, "start remember", "end remember"]);
+    open();
+    expect((await first).status).toBe(200);
+    expect((await second).status).toBe(200);
+    expect(events.slice(3)).toEqual([`end ${g.a}`, `start ${g.b}`, `end ${g.b}`]);
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
+  });
+
+  it("lets the next write start when one write holds the queue past its slot", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    class StuckWriter extends BrainWriter {
+      protected override slotMs = 20;
+      protected override async write(workspaceId: string, op: BrainWriteOp) {
+        // The first write hangs, as a stuck embedding call would.
+        if (op.kind === "correction" && "claimId" in op.correction && op.correction.claimId === g.a)
+          await gate;
+        return super.write(workspaceId, op);
+      }
+    }
+    brainWriterBinding(f.env, (ctx, env) => new StuckWriter(ctx, env));
+    const first = f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.a });
+    const second = await f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.b });
+    expect(second.status).toBe(200);
+    expect(g.status(g.b)).toBe("current");
+    open();
+    expect((await first).status).toBe(200);
+    // The group lock still settles the two writes into the state either order gives.
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
+  });
+
+  it("answers what the inline path answers, and runs inline without the binding", async () => {
+    const answers = async (withWriter: boolean) => {
+      const f = await fixture();
+      const writer = withWriter ? brainWriterBinding(f.env) : null;
+      const g = await twoPendingStatuses(f);
+      const send = (body: unknown) => f.call("/api/brain/corrections", "POST", body);
+      const stated = await send({
+        action: "state_fact",
+        fact: { subject: "Kite", subjectKind: "project", predicate: "status", value: "Paused" },
+      });
+      const replies = [
+        { ...stated, body: { ...stated.body, claimId: typeof stated.body.claimId } },
+        await send({ action: "accept_claim", claimId: g.a }),
+        await send({ action: "accept_claim", claimId: g.a }),
+        await send({ action: "dismiss_claim", claimId: g.a }),
+        await send({ action: "verify_claim", claimId: "missing" }),
+      ];
+      expect(writer?.objects.size ?? 0).toBe(withWriter ? 1 : 0);
+      return { replies, statuses: [g.status(g.a), g.status(g.b)] };
+    };
+    const inline = await answers(false);
+    expect(inline.replies.map((reply) => reply.status)).toEqual([200, 200, 409, 409, 404]);
+    expect(await answers(true)).toEqual(inline);
   });
 });

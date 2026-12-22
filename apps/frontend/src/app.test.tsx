@@ -2869,6 +2869,7 @@ describe("app Work and Threads routing", () => {
       if (requested.startsWith("/api/brain/")) {
         const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
         if (headers.get("X-Shiba-Workspace") !== id) return Response.json({ error: "Select an active team workspace to use this feature." }, { status: 403 });
+        if (requested === "/api/brain/settings") return Response.json({ enabled: true, canEdit: false });
         return Response.json(requested.startsWith("/api/brain/open") ? { pending: [], unresolved: [], conflicts: [] } : { entities: [] });
       }
       if (requested.startsWith("/api/memory/")) return Response.json({ facts: [{ id: "f1" }], sessions: [], sources: [] });
