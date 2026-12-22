@@ -94,6 +94,17 @@ describe("DashboardStart", () => {
     expect(seenByDashboard.mock.calls[0]?.[0]).toEqual({ invitationToken: invitation, early: null });
   });
 
+  it("shows the questions that a dashboard view asks before a destructive action", async () => {
+    earlyAnswer(Promise.resolve(Response.json({ agent: "operator" })));
+    await start(Promise.resolve());
+    expect(await screen.findByText("Dashboard")).toBeTruthy();
+    const { confirmAction } = await import("./components/ui/ConfirmDialog");
+    const answer = confirmAction({ title: "Delete this note?" });
+    expect(await screen.findByRole("alertdialog", { name: "Delete this note?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await answer).toBe(true);
+  });
+
   it("hands a dashboard that cannot load to the error boundary", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     earlyAnswer(Promise.resolve(Response.json({ agent: "operator" })));

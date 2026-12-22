@@ -9,12 +9,6 @@ import { INTEGRATION_CATALOG } from "./integration-catalog.js";
  * person it was made for.
  */
 
-/** Fragment key on `/integrations#connect-link=<token>`. */
-export const CONNECT_LINK_FRAGMENT = "connect-link";
-
-/** `ccl_<24 hex>.<43 base64url>`: the row id, then the secret whose digest is stored. */
-export const CONNECT_LINK_TOKEN = /^ccl_[0-9a-f]{24}\.[A-Za-z0-9_-]{43}$/;
-
 const providerKey = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 
 export const connectLinkRedeemResponseSchema = z.object({
@@ -43,13 +37,6 @@ export const connectLinkCompleteResponseSchema = z.object({
   notified: z.boolean(),
 }).strict();
 export type ConnectLinkCompleteResponse = z.infer<typeof connectLinkCompleteResponseSchema>;
-
-/** Read the token from a dashboard URL fragment; null when absent or malformed. */
-export function connectLinkTokenFromHash(hash: string): string | null {
-  const params = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
-  const token = params.get(CONNECT_LINK_FRAGMENT);
-  return token && CONNECT_LINK_TOKEN.test(token) ? token : null;
-}
 
 /** Human name for an app service id ("gmail" → "Gmail"); the id itself when the catalog has none. */
 export function connectAppLabel(serviceId: string): string {
