@@ -71,7 +71,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "analytics", label: "Analytics", description: "Usage & Run Insights" },
   { id: "approvals", label: "Approvals", description: "Review & Decision Queue" },
   { id: "swarm", label: "Swarm", description: "Run Lanes, Modes & Share Links" },
-  { id: "collaboration", label: "Collaboration", description: "Private rooms for people and agents" },
+  { id: "collaboration", label: "Collaboration", description: "Group chats for people and AI employees" },
   { id: "team", label: "Team", description: "Workspaces, members and invitations" },
   { id: "providers", label: "Providers", description: "Connect AI Coding Agents" },
   { id: "skills", label: "Skills", description: "Your Saved Skills" },
@@ -111,13 +111,13 @@ interface AppAreaDefinition {
 }
 // Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
 // console, so coding-run pull requests are not a navigation destination.
-const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "home"]);
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff"]);
 // Rail order: Employees, Chats and Work are rail icons; Files, Extensions and Automations live in
 // the rail's More menu; Settings is reached from the account menu. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "jobs", "employee-tools", "chief-of-staff"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
-  { id: "work", label: "Work", defaultView: "work", views: ["work", "home", "operations", "approvals", "tasks", "swarm", "diff"] },
+  { id: "work", label: "Work", defaultView: "work", views: ["home", "work", "operations", "approvals", "tasks", "swarm", "diff"] },
   { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "pages", "projects", "outputs"] },
   { id: "extensions", label: "Extensions", defaultView: "integrations", views: ["integrations", "marketplace", "skills", "agents", "spaces", "inbox"] },
   { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
@@ -128,8 +128,9 @@ export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((are
   ...area,
   views: area.views.filter((view) => !NAV_HIDDEN_VIEWS.has(view)),
 }));
-// Team chat needs a team: these views stay routable but are only listed while a team workspace is selected.
-const TEAM_ONLY_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["collaboration"]);
+// These views stay routable but are only listed while a team workspace is selected: Team chat needs a
+// team, and Home is where a team lands. The personal workspace opens the employee chat instead.
+const TEAM_ONLY_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["collaboration", "home"]);
 /** An area's listed views for the selected workspace scope. */
 export function areaViewsForScope(
   area: Pick<AppAreaDefinition, "views">,
@@ -241,7 +242,7 @@ export function navigationLabel(view: AppNavView): string {
     work: "Board & timeline",
     settings: "General",
     team: "Members",
-    collaboration: "Rooms",
+    collaboration: "Group chats",
     "chief-of-staff": "Chief of staff",
   };
   return labels[view] ?? APP_SURFACE_ITEMS.find((item) => item.id === view)?.label ?? view;

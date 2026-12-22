@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { SHIBA_MASCOT_LOOK } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
 import { AgentAvatar } from "./AgentAvatar";
 
@@ -14,7 +15,7 @@ function face(name: string): HTMLElement {
 }
 
 describe("AgentAvatar", () => {
-  it("renders a deterministic visor mascot for a catalog teammate", () => {
+  it("renders a deterministic crew mascot for a catalog teammate", () => {
     const { rerender } = render(<AgentAvatar id="coding-coworker" name="Coder" />);
     const first = face("Coder");
     expect(first.getAttribute("data-shape")).toBe("pointed");
@@ -25,9 +26,9 @@ describe("AgentAvatar", () => {
     expect(face("Coder").getAttribute("data-color")).toBe(first.getAttribute("data-color"));
   });
 
-  it("uses the dark robot look only for the uncustomized default avatar", () => {
+  it("uses the orange look of the brand for the uncustomized default avatar", () => {
     render(<AgentAvatar id="shiba" name="Shiba" />);
-    expect(face("Shiba").getAttribute("data-color")).toBe("#27272a");
+    expect(face("Shiba").getAttribute("data-color")).toBe(SHIBA_MASCOT_LOOK.color);
     expect(face("Shiba").getAttribute("data-acc")).toBe("none");
   });
 

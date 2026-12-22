@@ -3,7 +3,11 @@ import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
 import { TEAM_WORKSPACE_REVOKED_ERROR } from "./team-workspaces-client";
 
 export interface RoomLink { workspaceId: string; roomId: string }
-export type RoomLinkIntent = RoomLink | "invalid" | null;
+/** A link to a team workspace can leave the room out. The chat then opens at its own first room. */
+export interface WorkspaceLink { workspaceId: string; roomId?: string }
+export type RoomLinkIntent = WorkspaceLink | "invalid" | null;
+/** Why a link cannot open: its address is broken, or this account is not a member of its workspace. */
+export type RoomLinkProblem = "invalid" | "no-access";
 const isRoomId = (value: string): boolean => /^room_[a-f0-9]{24}$/.test(value);
 
 export function readRoomLink(search: string): RoomLinkIntent {
@@ -16,6 +20,7 @@ export function readRoomLink(search: string): RoomLinkIntent {
   if (!params.has("room") && params.has("employee")) return null;
   const workspaceId = params.get("workspace");
   const roomId = params.get("room") ?? "";
+  if (!params.has("room")) return params.getAll("workspace").length === 1 && isTeamWorkspaceId(workspaceId) ? { workspaceId } : "invalid";
   if (params.getAll("workspace").length !== 1 || params.getAll("room").length !== 1 ||
     !isTeamWorkspaceId(workspaceId) || !isRoomId(roomId)) return "invalid";
   return { workspaceId, roomId };
@@ -56,6 +61,10 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
     directory.workspaces.some((workspace) => workspace.workspaceId === target.workspaceId &&
       workspace.membership.workspaceId === target.workspaceId && workspace.membership.userId === actorId));
   const ready = !intent || Boolean(membership && directory.selectedWorkspaceId === target?.workspaceId);
+  // Said only after the directory answered. Before that, or while it reports an error, the link can still open.
+  const problem: RoomLinkProblem | null = directory.loading || ready ? null
+    : intent === "invalid" ? "invalid"
+      : directory.verified && !directory.error && !membership ? "no-access" : null;
   useEffect(() => {
     if (membership && !directory.loading && target && directory.selectedWorkspaceId !== target.workspaceId) directory.selectWorkspace(target.workspaceId);
   }, [membership, target, directory.loading, directory.selectedWorkspaceId, directory.selectWorkspace]);
@@ -96,5 +105,5 @@ export function useRoomLinkRoute(actorId: string | null, directory: Directory) {
     pendingRoom.current = null;
     if (pending.actorId === actorId && pending.workspaceId === directory.selectedWorkspaceId) onRoomChange(pending.roomId);
   }, [actorId, directory.loading, directory.selectedWorkspaceId, onRoomChange]);
-  return { ready, pending: Boolean(intent && !ready && directory.loading), roomId: ready ? target?.roomId : undefined, clear, clearForWorkspaceSelection, clearIntent, onRoomChange };
+  return { ready, problem, pending: Boolean(intent && !ready && directory.loading), roomId: ready ? target?.roomId : undefined, clear, clearForWorkspaceSelection, clearIntent, onRoomChange };
 }

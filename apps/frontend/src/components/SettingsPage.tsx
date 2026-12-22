@@ -695,6 +695,7 @@ export function SettingsPage({
   onChanged,
   onOpenChat,
   onOpenWork,
+  onChatWithEmployee,
   onOpenApps,
   withPanel = false,
   showSectionSwitcher = false,
@@ -788,6 +789,7 @@ export function SettingsPage({
             onChanged={onChanged}
             onOpenChat={onOpenChat}
             onOpenWork={onOpenWork}
+            onChatWithEmployee={onChatWithEmployee}
             onOpenApps={onOpenApps}
           />
         ) : activeSection === "providers" && providersBlocked ? (

@@ -83,7 +83,7 @@ for await (const chunk of chunks) {
 }
 ```
 
-Keep `.call(shiba, ...)`. In this version, a direct `shiba.openai.chatStream(...)` call fails.
+Keep `.call(shiba, ...)`. In this version, a direct `shiba.openai.chatStream(...)` call fails. An answer that was cut off ends with `finish_reason: "length"`.
 
 The employee only answers here. It cannot use tools, connected apps, repositories, or a sandbox. Shiba can save the conversation. Send the same `conversationId` to continue it.
 
@@ -155,7 +155,7 @@ const review = await shiba.pullRequests.review("thread-id");
 
 `shiba.artifacts.content("thread-id", index)` downloads a file and checks its size and SHA-256.
 
-To read a team workspace, pass its ID to `employees.list` or `connections.list`. This needs a dashboard session. An API key gets a `403` error if you pass one.
+To read a team workspace, pass its ID to `employees.list` or `connections.list`. This needs a dashboard session. An API key gets a `403` error if you pass one. Chat with the employees of a team workspace also needs a signed-in member, so an API key of that workspace gets `403`.
 
 ## Use it in a page on the same address
 

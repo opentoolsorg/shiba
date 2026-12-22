@@ -185,6 +185,10 @@
       {
         "name": "DataTable",
         "class_name": "DataTable"
+      },
+      {
+        "name": "BRAIN_WRITER",
+        "class_name": "BrainWriter"
       }
     ]
   },
@@ -388,7 +392,8 @@
     "WorkspaceEvents": { "type": "durable-object", "storage": "sqlite" },
     "EmployeeRuntime": { "type": "durable-object", "storage": "sqlite" },
     "BrowserSession": { "type": "durable-object", "storage": "sqlite" },
-    "DataTable": { "type": "durable-object", "storage": "sqlite" }
+    "DataTable": { "type": "durable-object", "storage": "sqlite" },
+    "BrainWriter": { "type": "durable-object", "storage": "sqlite" }
   },
   // No OPEN_CONNECTOR service binding: shiba-openconnector-dogfood does not
   // exist in the account, and wrangler.jsonc leaves the same binding commented

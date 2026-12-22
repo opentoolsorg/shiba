@@ -865,7 +865,7 @@ function PersonalIntegrationsView({
                       <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-(--border-1) px-2 py-0.5 font-mono text-[12px] uppercase text-(--muted-foreground-2)">{template.categories[0]}</span></div>
                       <p className="mt-2 text-xs leading-relaxed text-(--muted-foreground-2)">{template.description}</p>
                       <p className="mt-3 font-mono text-[12px] text-(--muted-foreground-2)">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
-                      <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-(--primary) px-3 pt-0 text-xs font-semibold text-(--primary) disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
+                      <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-(--primary) px-3 pt-0 text-xs font-semibold text-(--text-link) disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
                     </article>
                   ))}
                 </div>
@@ -892,7 +892,7 @@ function PersonalIntegrationsView({
               ].map(([title, copy]) => <article key={title} className="rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-2 text-xs leading-relaxed text-(--muted-foreground-2)">{copy}</p></article>)}
               <div className="md:col-span-3 rounded-card border border-(--border-1) bg-(--panel) p-4">
                 <p className="text-xs text-(--muted-foreground-2)">Memory is built in and user-controlled. It is available in local and cloud deployments through the same Worker memory APIs; there is no third-party memory plugin runtime yet.</p>
-                <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 border border-(--primary) px-3 text-xs font-semibold text-(--primary) disabled:opacity-50">Open Memory</button>
+                <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 border border-(--primary) px-3 text-xs font-semibold text-(--text-link) disabled:opacity-50">Open Memory</button>
               </div>
             </div>
           </div>

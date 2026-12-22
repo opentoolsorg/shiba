@@ -1,8 +1,8 @@
 /**
- * Bot avatars: a curated set of parameterised visor-mascot variants plus the
- * brand coat palette. Nothing here is an image file — a variant names the parts
- * `AgentMascot` already draws, so one renderer serves the gallery, the profile
- * and every surface a bot appears on.
+ * Bot avatars: a curated set of Shiba crew variants plus the coat palette.
+ * Nothing here is an image file — a variant names the parts `AgentMascot`
+ * already draws, so one renderer serves the gallery, the profile and every
+ * surface a bot appears on.
  */
 import type { AgentMascotAcc, AgentMascotEyes, AgentMascotLook, AgentMascotShape } from "./agent-mascot.js";
 
@@ -14,11 +14,7 @@ export interface AgentAvatarVariant {
   acc: AgentMascotAcc;
 }
 
-/**
- * Twenty silhouettes across the construction: upright ears on the pointed head,
- * floppy silhouettes on cloud and bean, earless round, hex, squircle, pebble,
- * egg and capsule heads, each with its own face and muzzle glyph.
- */
+/** Each variant has its own mix of a small mark (`shape`), eyes and a thing to wear (`acc`). */
 export const AGENT_AVATAR_VARIANTS: readonly AgentAvatarVariant[] = [
   { id: "classic", label: "Classic", shape: "pointed", eyes: "happy", acc: "none" },
   { id: "coder", label: "Coder", shape: "pointed", eyes: "code", acc: "wrench" },
@@ -26,7 +22,7 @@ export const AGENT_AVATAR_VARIANTS: readonly AgentAvatarVariant[] = [
   { id: "writer", label: "Writer", shape: "pointed", eyes: "pill", acc: "pen" },
   { id: "announcer", label: "Announcer", shape: "pointed", eyes: "big", acc: "megaphone" },
   { id: "napper", label: "Napper", shape: "pointed", eyes: "sleepy", acc: "coffee" },
-  { id: "chum", label: "Flop-ear chum", shape: "cloud", eyes: "happy", acc: "none" },
+  { id: "chum", label: "Chum", shape: "cloud", eyes: "happy", acc: "none" },
   { id: "scout", label: "Scout", shape: "cloud", eyes: "surprised", acc: "loupe" },
   { id: "messenger", label: "Messenger", shape: "cloud", eyes: "wink", acc: "megaphone" },
   { id: "buddy", label: "Buddy", shape: "bean", eyes: "big", acc: "headset" },
@@ -40,7 +36,7 @@ export const AGENT_AVATAR_VARIANTS: readonly AgentAvatarVariant[] = [
   { id: "closer", label: "Closer", shape: "squircle", eyes: "happy", acc: "bag" },
   { id: "drifter", label: "Drifter", shape: "pebble", eyes: "wink", acc: "none" },
   { id: "hatchling", label: "Hatchling", shape: "egg", eyes: "big", acc: "pen" },
-  { id: "capsule", label: "Capsule", shape: "capsule", eyes: "sleepy", acc: "coffee" },
+  { id: "capsule", label: "Night owl", shape: "capsule", eyes: "sleepy", acc: "coffee" },
 ] as const;
 
 export type AgentAvatarVariantId = (typeof AGENT_AVATAR_VARIANTS)[number]["id"];

@@ -423,6 +423,41 @@ export async function findEmployeeActionApproval(
   return approval;
 }
 
+/** One approved request that did not run yet, as the exact tool call that uses it. */
+export interface ApprovedEmployeeCall { tool: string; input: Record<string, unknown> }
+
+/**
+ * A turn ends when a tool asks for approval, so the person decides after it. Their next turn in the same conversation
+ * takes over the open approvals and learns the exact calls. Payload, person, version, expiry and single use stay the same.
+ */
+export async function takeOverEmployeeActionApprovals(
+  env: AuditEnv,
+  input: { orgId: string; employeeId: string; employeeVersion: number; actorId: string; executionId: string; earlierExecutionIds: string[]; delegationContextId: string; now?: number },
+): Promise<ApprovedEmployeeCall[]> {
+  const now = input.now ?? Date.now();
+  const open = `org_id = ? AND employee_id = ? AND employee_version = ? AND actor_id = ? AND expires_at > ?
+    AND consumed_at IS NULL AND consumed_invocation_id IS NULL AND employee_context_json IS NULL`;
+  const bindings = [input.orgId, input.employeeId, input.employeeVersion, input.actorId, now];
+  await env.AGENT_AUDIT.prepare(`UPDATE OR IGNORE employee_tool_approvals SET execution_context_id = ?
+    WHERE ${open} AND status IN ('pending', 'approved') AND execution_context_id IN (SELECT value FROM json_each(?))`)
+    .bind(input.executionId, ...bindings, JSON.stringify(input.earlierExecutionIds)).run();
+  const rows = await env.AGENT_AUDIT.prepare(`${APPROVAL_SELECT}
+    WHERE ${open} AND status = 'approved' AND execution_context_id IN (?, ?) ORDER BY created_at LIMIT 5`)
+    .bind(...bindings, input.executionId, input.delegationContextId).all<Record<string, unknown>>();
+  return (rows.results ?? []).flatMap((row): ApprovedEmployeeCall[] => {
+    const approval = approvalFromRow(row);
+    if (!approval) return [];
+    const { action, payload } = approval;
+    if (payload.kind === "employee_delegation") {
+      const target = payload.target as { employeeId: string; name: string };
+      return [{ tool: action, input: { description: `${target.name} (${target.employeeId})`, task: payload.task,
+        ...(payload.context === null ? {} : { context: payload.context }), permissions: payload.permissions } }];
+    }
+    if (payload.kind === "custom_api_request") return [{ tool: "tool_call", input: { name: payload.tool, args: payload.args } }];
+    return [{ tool: "employee_tool_call", input: { tool: action, args: payload, ...(row.read_request_id ? { readRequestId: row.read_request_id } : {}) } }];
+  });
+}
+
 export async function listEmployeeActionApprovals(
   env: AuditEnv,
   input: { orgId: string; status?: EmployeeApprovalRecord["status"]; decided?: boolean; limit?: number },

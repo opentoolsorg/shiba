@@ -20,8 +20,8 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | dev-oauth-session | ingress | `*` | `^/api/dev/oauth-loopback$` | session | GET requires session and pending OAuth state; other methods return 405. |
 | deep-link-association | ingress | `GET` | `^/\.well-known/(?:apple-app-site-association\|assetlinks\.json)$` | public | Reserved native-link association documents; empty until a native app id exists. |
 | deep-link | ingress | `GET` | `^/links/(?:approvals\|threads\|computers)/[^/]+/?$` | public | Credential-free universal-link fallback; native apps intercept before network load. |
-| shell | ingress | `GET` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|quick-panel\|signin\|login\|\|home\|threads\|work\|custom-agents\|memory\|settings\|operations\|approvals\|collaboration\|tasks\|diff\|swarm\|automations\|outputs\|team\|employee-tools\|skills\|spaces\|files\|notes\|pages\|projects\|activity\|analytics\|providers\|agents\|inbox\|integrations\|remote\|dashboard\|chief-of-staff\|run-registry\|orchestrator\|mailbox)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
-| shell-head | ingress | `HEAD` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|quick-panel\|signin\|login\|\|home\|threads\|work\|custom-agents\|memory\|settings\|operations\|approvals\|collaboration\|tasks\|diff\|swarm\|automations\|outputs\|team\|employee-tools\|skills\|spaces\|files\|notes\|pages\|projects\|activity\|analytics\|providers\|agents\|inbox\|integrations\|remote\|dashboard\|chief-of-staff\|run-registry\|orchestrator\|mailbox)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
+| shell | ingress | `GET` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|quick-panel\|signin\|login\|\|home\|threads\|work\|custom-agents\|memory\|settings\|operations\|approvals\|collaboration\|tasks\|diff\|swarm\|automations\|outputs\|team\|employee-tools\|skills\|spaces\|files\|notes\|pages\|projects\|activity\|analytics\|providers\|agents\|inbox\|integrations\|remote\|dashboard\|chief-of-staff\|run-registry\|orchestrator\|mailbox)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/custom-agents/cag-[a-f0-9]{24}/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
+| shell-head | ingress | `HEAD` | `^(?:/(?:docs\|blog\|why-shiba\|privacy\|terms\|waitlist\|welcome)(?:/\|$)\|/(?:slack-canvas\|quick-panel\|signin\|login\|\|home\|threads\|work\|custom-agents\|memory\|settings\|operations\|approvals\|collaboration\|tasks\|diff\|swarm\|automations\|outputs\|team\|employee-tools\|skills\|spaces\|files\|notes\|pages\|projects\|activity\|analytics\|providers\|agents\|inbox\|integrations\|remote\|dashboard\|chief-of-staff\|run-registry\|orchestrator\|mailbox)/?$\|/auth/(?:forgot\|reset)/?$\|/spaces/[^/]+/?$\|/custom-agents/cag-[a-f0-9]{24}/?$\|/share/[cf]/[^/]+/?$)` | public | Read-only marketing redirect or dashboard shell; no private API data. |
 | share-read | ingress | `GET` | `^(?:/share/[cf]/[^/]+\|/api/share/file/[^/]+)$` | public | Token capability read; unknown/expired tokens fail closed. |
 | hostedPageFile | ingress | `*` | `^/p/(?:v\|s)/` | public | Hosted page file by view or link token; never reads a session; sandbox CSP on every file. |
 | hostedPageOpen | ingress | `*` | `^/p/page_[a-f0-9]{24}/?$` | session | Checks the dashboard session and page access itself, then redirects to a short-lived view token. |
@@ -68,6 +68,8 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | oauth-consent | authenticated | `*` | `^/oauth/authorize$` | session | Browser consent requires session. |
 | waitlist-signup | authenticated | `*` | `^/api/waitlist$` | public | Anonymous signup; public ingress permits POST only. |
 | waitlist-admin | authenticated | `*` | `^/api/admin/waitlist$` | session |  |
+| access-request | authenticated | `POST` | `^/api/access-requests$` | public | Anonymous request for access; it only stores the request. |
+| access-requests-owner | authenticated | `*` | `^/api/access-requests(?:/\|$)` | session | The handler admits the first account of the deployment only. |
 | callbackMethod | authenticated | `*` | `^/api/(?:slack/(?:events\|command\|interact)\|telegram/webhook\|discord/interactions\|github/webhook\|linear/webhook\|sentry/webhook\|trigger)$` | signature |  |
 | health | authenticated | `*` | `^/(?:api\|internal)/health$` | public | Read-only health; ingress permits GET/HEAD only. |
 | metadata | authenticated | `*` | `^/api/(?:whoami$\|email/openapi\.json$\|setup/\|agents$\|model-config)` | session |  |
@@ -100,7 +102,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | founderEvidenceResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/reports` | session |  |
 | founderSkillsResponse | authenticated | `*` | `^/api/founder-skills` | session |  |
 | orgSandboxResponse | authenticated | `*` | `^/api/org/sandbox(?:/test)?$` | bearer | Session or scoped API bearer, verified by org resolver. |
-| orgModelKeysResponse | authenticated | `*` | `^/api/org/model-keys` | bearer | Session or scoped API bearer, verified by org resolver. |
+| orgModelKeysResponse | authenticated | `*` | `^/api/org/model-keys` | bearer | Session or scoped API bearer, verified by org resolver. Members of a team workspace read only. |
 | userOpenAiSubscriptionResponse | authenticated | `*` | `^/api/subscription/openai` | session |  |
 | subscriptionAuthResponse | authenticated | `*` | `^/api/(?:auth/(?:claude\|codex\|cursor\|antigravity)-subscription\|antigravity/callback)` | session |  |
 | mcpResponse | authenticated | `*` | `^/mcp(?:/\|$)` | bearer |  |
@@ -147,6 +149,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | discordResponse | model | `*` | `^/api/discord/interactions$` | signature |  |
 | teamsResponse | model | `*` | `^/api/teams/messages$` | signature | Bot Framework JWT verified inside handler. |
 | managedSlackResponse | model | `*` | `^/api/slack/(?:events\|command\|interact)$` | signature |  |
+| slackEmployeeEventsResponse | model | `*` | `^/api/slack/employees/[^/]+/events$` | signature | An AI employee's own Slack app. Its signature is verified inside handler. |
 | slackEventsResponse | model | `*` | `^/api/slack/events$` | signature |  |
 | slackResponse | model | `*` | `^/api/slack/command$` | signature |  |
 | triggerResponse | model | `*` | `^/api/trigger$` | bearer |  |

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TEAM_WORKSPACE_INVITATION_TTL_MS } from "@shiba/shared";
+import { TEAM_WORKSPACE_INVITATION_TTL_MS, type TeamStartStatus } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { createCollaborationRoom, addCollaborationMember, getCollaborationRoom, removeCollaborationMember, humanActorId } from "../src/collaboration-store.js";
+import { createCustomAgent } from "../src/custom-agents-store.js";
+import { setOrgModelKey } from "../src/org-model-keys-store.js";
 import { handleTeamWorkspaces } from "../src/team-workspaces-routes.js";
 import {
   acceptTeamWorkspaceInvitation, changeTeamWorkspaceMember, createTeamWorkspace,
@@ -265,11 +267,35 @@ describe("workspace human-session routes", () => {
     expect((await remove(1))?.status).toBe(200);
     expect(rechecked.sort()).toEqual([shared, `${f.workspaceId}/internal/recheck`].sort());
   });
-  it("creates and accepts with exact authenticated email and never sends an email automatically", async () => {
+  it("reads the first steps of a workspace from its records", async () => {
+    const f = await fixture();
+    const start = async () => {
+      const response = await handleTeamWorkspaces(request(`/${f.workspaceId}/start`), f.env);
+      return response?.status === 200 ? (await response.json() as { start: TeamStartStatus }).start : response?.status;
+    };
+    const empty = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: [alice] };
+    expect(await start()).toEqual(empty);
+
+    const org = `team:${f.workspaceId}`;
+    await setOrgModelKey({ ...f.env, MODEL_CREDENTIAL_KEY: "ab".repeat(32) } as Env, org, "openai", "sk-company-key");
+    await createCustomAgent(f.env, org, "helper", { name: "Helper", instructions: "Help." });
+    await createTeamWorkspaceInvitation(f.env, f.workspaceId, alice, { email: bob, role: "member" });
+    f.sqlite.prepare("INSERT INTO workspace_ai_daily_usage(org_id,day,replies) VALUES(?,?,1)").run(org, "2026-12-22");
+    f.sqlite.prepare("INSERT INTO slack_installations VALUES('s1',?,'o','o','{}','a','t','b','b','i','[]',1,1,1,'active','d',NULL,NULL,NULL,1,1,NULL)").run(f.workspaceId);
+    f.sqlite.prepare("INSERT INTO agent_jobs(id,org_id,created_by,kind,title,status,created_at,updated_at) VALUES('j1',?,?,'call_followup','Call','ready',1,1)").run(org, bob);
+    // Bob's job is private to Bob, so it does not count as a result for Alice.
+    expect(await start()).toEqual({ ...empty, aiReady: true, appConnected: true, hasEmployee: true, employeeAnswered: true, invited: true });
+    f.sqlite.prepare("UPDATE agent_jobs SET created_by=?").run(alice);
+    expect(await start()).toMatchObject({ firstResult: true });
+    auth.userId = eve;
+    expect(await start()).toBe(404);
+  });
+  it("creates and accepts with exact authenticated email, and says when no email went out", async () => {
     const f = await fixture();
     const create = await handleTeamWorkspaces(request(`/${f.workspaceId}/invitations`, "POST", { email: bob, role: "member" }), f.env);
     expect(create?.status).toBe(201);
-    const created = await create!.json() as { token: string };
+    const created = await create!.json() as { token: string; emailed: boolean };
+    expect(created.emailed).toBe(false);
     const invite = { token: created.token };
     auth.userId = eve;
     expect((await handleTeamWorkspaces(request("/invitations/accept", "POST", invite), f.env))?.status).toBe(404);

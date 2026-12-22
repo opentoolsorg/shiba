@@ -31,9 +31,9 @@ describe("EmployeePage", () => {
     expect(screen.queryByText("finance department")).toBeNull();
     const nav = screen.getByRole("navigation", { name: "Ledger sections" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Work", "Goals", "Tools", "Access"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Work", "Goals", "Tools", "Slack", "Access"]);
     const base = `/custom-agents/?employee=${linked.id}`;
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([base, `${base}&section=work`, `${base}&section=goals`, `${base}&section=tools`, `${base}&section=access`]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([base, `${base}&section=work`, `${base}&section=goals`, `${base}&section=tools`, `${base}&section=slack`, `${base}&section=access`]);
     expect(within(nav).getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
@@ -147,6 +147,85 @@ describe("EmployeePage", () => {
     render(<Page employee={agent} onChat={vi.fn(async () => { throw new Error("Pick a workspace first."); })} />);
     fireEvent.click(screen.getByRole("button", { name: "Chat with Ledger" }));
     await screen.findByText("Pick a workspace first.");
+  });
+
+  describe("team chat section", () => {
+    const owner = { workspaceId: teamWorkspace, userId: "owner@example.test", role: "owner" as const, version: 1, joinedAt: 1, displayName: "Sam Chen" };
+    const connected = { configured: true, provider: "anthropic", model: "claude-sonnet-5-6", backgroundModel: "claude-haiku-5-5", dailyReplyLimit: 5, repliesToday: 1 };
+    const noKey = { ...connected, configured: false, provider: null, model: null, backgroundModel: null };
+    /** `ai` is read on every request, so a test can change the answer; null fails the read. */
+    function team(ai: { settings: object | null }, level = "chat") {
+      const sent: string[] = [];
+      vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/access")) return Response.json({ level });
+        expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(teamWorkspace);
+        if (path === "/api/org/model-keys/settings") return ai.settings ? Response.json({ ok: true, settings: ai.settings }) : Response.json({}, { status: 500 });
+        if (path.includes("/runtime/state")) return Response.json({ conversationId: "default", messages: [], memories: [], executions: [] });
+        if (path === "/api/employee-tools/approvals") return Response.json({ approvals: [] });
+        sent.push(path);
+        ai.settings = { ...connected, repliesToday: 5 };
+        return Response.json({ error: "Your company reached its daily limit of AI replies. An owner or admin can change it.", code: "daily_limit" }, { status: 429 });
+      }));
+      return sent;
+    }
+    const linked = { ...agent, id: `cag-${"1".repeat(24)}` };
+    const chat = (props: Partial<EmployeePageProps> = {}) => render(<Page employee={linked} workspaceId={teamWorkspace} workspaceMembers={[owner]} section="chat" onChat={vi.fn()} {...props} />);
+    const type = async (text: string) => {
+      fireEvent.change(await screen.findByLabelText(/Runtime message/), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+    };
+
+    it("is private, belongs to a team only, and hides controls that a team cannot use", async () => {
+      team({ settings: connected });
+      const view = chat();
+      expect(await screen.findByText("Only you can see this chat. Your company's AI key pays for the replies.")).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Chat" }).getAttribute("aria-current")).toBe("page");
+      expect(await screen.findByRole("button", { name: "Clear chat" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Turn into task" })).toBeNull();
+      view.unmount();
+      stubPolicy();
+      render(<Page employee={linked} section="chat" />);
+      expect(screen.queryByRole("link", { name: "Chat" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBe("page");
+    });
+
+    it("tells an owner to connect a key and opens the setting, and keeps the typed text", async () => {
+      const sent = team({ settings: { ...noKey, keys: [] } }, "manage");
+      const onOpenAiSettings = vi.fn();
+      chat({ onOpenAiSettings });
+      expect((await screen.findByText("Connect an AI key to chat with employees.")).getAttribute("role")).toBe("status");
+      await type("hello");
+      expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("hello");
+      expect(sent).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Connect an AI key" }));
+      expect(onOpenAiSettings).toHaveBeenCalledOnce();
+    });
+
+    it.each([[[owner], "Ask Sam Chen to connect an AI key."], [[], "Ask a workspace owner to connect an AI key."]])("tells a member who to ask, with no button", async (workspaceMembers, sentence) => {
+      team({ settings: noKey });
+      chat({ workspaceMembers, onOpenAiSettings: vi.fn() });
+      expect(await screen.findByText(sentence)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Connect an AI key" })).toBeNull();
+    });
+
+    it("lets a message go while the key status is unknown, and shows the limit after the server names it", async () => {
+      const sent = team({ settings: null });
+      chat({ onOpenAiSettings: vi.fn() });
+      await type("hello");
+      expect((await screen.findByRole("alert")).textContent).toContain("daily limit of AI replies");
+      expect(sent).toHaveLength(1);
+      await waitFor(() => expect(screen.getByTestId("composer-model-notice").textContent).toContain("daily limit of AI replies"));
+      expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("hello");
+    });
+
+    it("stays closed to a member who may only view", async () => {
+      const sent = team({ settings: connected }, "view");
+      chat();
+      expect(await screen.findByText(/You can view Ledger, but not chat/)).toBeTruthy();
+      expect(screen.queryByLabelText(/Runtime message/)).toBeNull();
+      expect(sent).toEqual([]);
+    });
   });
 
   it("shows the status chip in the header and a plain explanation on Work", () => {
@@ -297,7 +376,7 @@ describe("EmployeePage", () => {
     render(<Page employee={agent} onChanged={onChanged} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit avatar" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Shell 3" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sand" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save avatar" }));
     const alert = await within(await screen.findByRole("dialog")).findByRole("alert");
     expect(alert.textContent).toContain("This employee changed since you opened it");

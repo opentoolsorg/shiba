@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type JSX } from "react";
 import { Building2, Check, Copy, Shield, UserPlus, Users, X } from "lucide-react";
 import type {
-  CreatedTeamWorkspaceInvitation,
+  SentTeamWorkspaceInvitation,
   TeamWorkspaceDetail,
   TeamWorkspaceMembership,
   TeamWorkspaceRole,
@@ -12,6 +12,7 @@ import {
   TeamWorkspaceRequestError,
 } from "../team-workspaces-client";
 import { markChecklistDone } from "../onboarding-checklist";
+import { WorkspaceAiPanel } from "./WorkspaceAiPanel";
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 import { confirmAction } from "./ui/ConfirmDialog";
 
@@ -40,6 +41,8 @@ export interface TeamWorkspaceViewProps {
   onOpenApps?: () => void;
   onOpenAgents?: () => void;
   onOpenToolPolicy?: () => void;
+  /** Opens a private chat with an employee. Absent while the workspace has none. */
+  onChatWithEmployee?: () => void;
 }
 
 export type TeamWorkspaceTab = "people" | "invitations" | "roles" | "settings";
@@ -122,6 +125,7 @@ function TeamWorkspaceSurface({
   onOpenApps,
   onOpenAgents,
   onOpenToolPolicy,
+  onChatWithEmployee,
   isCurrent,
 }: TeamWorkspaceViewProps & { isCurrent: () => boolean }): JSX.Element {
   const [workspace, setWorkspace] = useState<TeamWorkspaceDetail | null>(null);
@@ -335,7 +339,7 @@ function TeamWorkspaceSurface({
     if (!manager) return;
     void mutate("invite", async () => {
       setCreatedLink(null);
-      const created = await teamWorkspaceRequest<CreatedTeamWorkspaceInvitation>(
+      const created = await teamWorkspaceRequest<SentTeamWorkspaceInvitation>(
         `${path}/invitations`,
         {
           method: "POST",
@@ -369,7 +373,9 @@ function TeamWorkspaceSurface({
       for (const completionScope of completionScopes) markChecklistDone(completionScope, "invite");
       setEmail("");
       setNotice(
-        "Invitation created. Copy and share its link with the exact email address below. No email was sent.",
+        created.emailed
+          ? `Invitation sent to ${created.invitation.email}. You can also copy the link below.`
+          : "Invitation created. No email was sent. Copy the link below and share it with that person.",
       );
     });
   };
@@ -784,7 +790,16 @@ function TeamWorkspaceSurface({
               )}
             </div>
             {activeTab === "settings" && workspaceId ? (
-              <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={manager} />
+              <>
+                <WorkspaceAiPanel
+                  key={`${workspaceId}:${manager}`}
+                  workspaceId={workspaceId}
+                  canManage={manager}
+                  managers={workspace.members.filter((item) => item.role !== "member").map((item) => item.userId).slice(0, 3)}
+                  onChatWithEmployee={onChatWithEmployee}
+                />
+                <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={manager} />
+              </>
             ) : null}
 
             {/* People Tab (Members list) */}
@@ -889,17 +904,16 @@ function TeamWorkspaceSurface({
                 <div className="border-b border-(--border-1) pb-3">
                   <h3 className="text-sm font-semibold text-(--fg)">Invite a teammate</h3>
                   <p className="text-xs text-(--muted-foreground-1) mt-0.5">
-                    Create a link for one exact email address. It expires after 24 hours. Share it
-                    yourself; Shiba sends no invitation email.
+                    Each invitation is for one exact email address and works for 24 hours. Shiba emails
+                    it when mail is set up, and always shows you a link to share.
                   </p>
                 </div>
                 <div className="mt-4">
-                  <h4 className="text-xs font-medium text-(--fg)">What happens after you create a link?</h4>
+                  <h4 className="text-xs font-medium text-(--fg)">What happens after you invite someone?</h4>
                   <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-xs text-(--muted-foreground-1)">
-                    <li>Copy the invitation while it is visible in this session.</li>
-                    <li>Share it with the exact invited address.</li>
-                    <li>The recipient signs in and verifies that email.</li>
-                    <li>Acceptance adds the member with the selected role.</li>
+                    <li>They open the invitation from the email or from the link you share.</li>
+                    <li>They sign in, or create an account and confirm that email address.</li>
+                    <li>They join this workspace with the role you chose.</li>
                   </ol>
                 </div>
                 <form onSubmit={invite} className="mt-4 grid items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -937,7 +951,7 @@ function TeamWorkspaceSurface({
                     disabled={busy || !email.trim()}
                     aria-describedby={errorFor("invite")?.id}
                   >
-                    Create invitation link
+                    Invite
                   </button>
                 </form>
                 <ActionError error={errorFor("invite")} />
@@ -1047,7 +1061,7 @@ function TeamWorkspaceSurface({
               <div className="mt-4 space-y-3">
                 <div className="rounded-lg border border-(--border-1) p-3.5 bg-(--card)">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-(--inverse) text-(--inverse-text)">
                       Owner
                     </span>
                     <span className="text-xs font-medium text-(--fg)">Full workspace control</span>

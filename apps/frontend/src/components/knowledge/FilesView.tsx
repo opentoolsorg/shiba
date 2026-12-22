@@ -822,7 +822,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
     if (mime === "application/json" || extension === "json") return <Code size={size} className="shrink-0 text-amber-700 dark:text-amber-300" />;
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return <Code size={size} className="shrink-0 text-cyan-700 dark:text-cyan-300" />;
     if (mime === "text/csv" || extension === "csv" || mime.includes("spreadsheet")) return <FileSpreadsheet size={size} className="shrink-0 text-emerald-700 dark:text-emerald-300" />;
-    if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return <FileText size={size} className="shrink-0 text-indigo-700 dark:text-indigo-300" />;
+    if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return <FileText size={size} className="shrink-0 text-(--text-link)" />;
     if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return <FileText size={size} className="shrink-0 text-(--muted-foreground-1)" />;
     return <FileArchive size={size} className="shrink-0 text-neutral-500 dark:text-neutral-300" />;
   };
@@ -834,7 +834,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
     if (mime === "application/json" || extension === "json") return "bg-amber-100 dark:bg-amber-950/45";
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return "bg-cyan-100 dark:bg-cyan-950/45";
     if (mime === "text/csv" || extension === "csv" || mime.includes("spreadsheet")) return "bg-emerald-100 dark:bg-emerald-950/45";
-    if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return "bg-indigo-100 dark:bg-indigo-950/45";
+    if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return "bg-(--primary-soft)";
     if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return "bg-(--panel)";
     return "bg-neutral-100 dark:bg-neutral-900/60";
   };

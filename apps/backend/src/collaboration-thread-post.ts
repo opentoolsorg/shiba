@@ -13,6 +13,8 @@ import { finalizeMessageV2 } from "./collaboration-v2-store.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
 import type { Env } from "./env.js";
 import { randomHex } from "./mailbox-store.js";
+import { log } from "./obs/log.js";
+import { redactSecrets } from "./security.js";
 
 export interface PostRoomEventResult {
   messageId: string;
@@ -35,10 +37,16 @@ function payloadJson(payload: ThreadMessagePayload | undefined): string {
   return JSON.stringify(ids);
 }
 
+/** Tells open screens to read the chat again. The message is saved by now, so a failure here must not look like a failed post. */
+export async function announceRoomMessage(env: Env, workspaceId: string, roomId: string, version: number): Promise<void> {
+  await publishWorkspaceEvent(env, workspaceId, { type: "room.message", resourceId: roomId, version, audience: { roomId } })
+    .catch((error: unknown) => log.warn("room_message_not_announced", { error: redactSecrets(String(error)) }));
+}
+
 export async function postRoomEvent(
   env: Env,
   scope: CollaborationScope,
-  input: PostRoomEventInput & { actorId?: string; userId?: string; now?: number },
+  input: PostRoomEventInput & { actorId?: string; userId?: string; now?: number; messageId?: string },
 ): Promise<PostRoomEventResult> {
   await ensureCollaborationSchema(env);
   const now = input.now ?? Date.now();
@@ -65,16 +73,11 @@ export async function postRoomEvent(
         scope.workspaceId,
         existing.message_id,
       ).run();
-      await publishWorkspaceEvent(env, scope.workspaceId, {
-        type: "room.message",
-        resourceId: input.roomId,
-        version,
-        audience: { roomId: input.roomId },
-      });
+      await announceRoomMessage(env, scope.workspaceId, input.roomId, version);
       return { messageId: existing.message_id, seq: 0, version, edited: true };
     }
   }
-  const messageId = `evt_${randomHex(8)}`;
+  const messageId = input.messageId ?? `evt_${randomHex(8)}`;
   const saved = await createCollaborationMessage(env, scope, {
     messageId,
     tenantId: scope.tenantId,
@@ -115,11 +118,6 @@ export async function postRoomEvent(
       now,
     });
   }
-  await publishWorkspaceEvent(env, scope.workspaceId, {
-    type: "room.message",
-    resourceId: input.roomId,
-    version: seq,
-    audience: { roomId: input.roomId },
-  });
+  await announceRoomMessage(env, scope.workspaceId, input.roomId, seq);
   return { messageId, seq, version: 1, edited: false };
 }

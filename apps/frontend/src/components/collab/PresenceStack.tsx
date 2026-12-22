@@ -11,6 +11,7 @@ const DOT: Record<CollaborationRoomViewer["status"], string> = {
   away: "border-(--muted-foreground-2) bg-(--card)",
   idle: "border-(--muted-foreground-2) bg-(--card)",
 };
+const address = (label: string) => label.replace(/^(human|agent):/, "");
 const name = (label: string) => label.replace(/^(human|agent):/, "").split("@")[0] ?? label;
 
 /** "Asha is typing…", "Asha and Ben are typing…", "3 people are typing…". */
@@ -62,7 +63,7 @@ export function PresenceStack({ viewers, selfViewerId, nameOf = name, renderAgen
       {shown.map((viewer) => (
         <li
           key={viewer.viewerId}
-          title={`${nameOf(viewer.label)}${viewer.viewerId === selfViewerId ? " (you)" : ""} · ${viewer.status}`}
+          title={`${nameOf(viewer.label)}${viewer.actorKind === "human" && address(viewer.label) !== nameOf(viewer.label) ? ` · ${address(viewer.label)}` : ""}${viewer.viewerId === selfViewerId ? " (you)" : ""} · ${viewer.status}`}
           className="relative grid size-7 place-items-center rounded-full bg-(--secondary) text-[12px] font-semibold text-(--muted-foreground-1) ring-2 ring-(--card)"
         >
           {viewer.actorKind === "agent" && renderAgent ? renderAgent(viewer) : <span aria-hidden="true">{initial(nameOf(viewer.label))}</span>}

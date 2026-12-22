@@ -56,6 +56,7 @@ vi.mock("agents", () => ({
     get state(): { startedAt: number } { return this.currentState ?? this.initialState; }
     setState(state: { startedAt: number }): void { this.currentState = state; }
     get sessionAffinity(): string { return "test-employee-runtime"; }
+    keepAliveWhile<T>(run: () => Promise<T>): Promise<T> { return run(); }
     async listSchedules(): Promise<[]> { return []; }
   },
 }));

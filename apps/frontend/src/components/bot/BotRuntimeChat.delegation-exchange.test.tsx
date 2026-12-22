@@ -166,6 +166,7 @@ describe("BotRuntimeChat delegation exchange", () => {
     stubFetch(() => { throw new Error("unused"); });
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       if (String(input).includes("/runtime/state")) return Response.json({ conversationId: "thread-1", messages: [], memories: [], executions: [], delegations: [delegation] });
+      if (String(input) === "/api/employee-tools/approvals") return Response.json({ approvals: [] });
       return new Promise<Response>((resolve) => { pending.push(resolve); });
     });
     mount();

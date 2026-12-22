@@ -220,6 +220,30 @@ describe("QuickPanel", () => {
     expect(screen.queryByRole("option", { name: "Alpha team" })).toBeNull();
   });
 
+  it("gives a screenshot that arrives during the account check to the checked account only", async () => {
+    const server: { actor: string; whoami?: number } = { actor: ACTOR };
+    mockServer(server);
+    const { emit } = mockBridge();
+    render(<QuickPanel />);
+    await ready();
+    const reopen = () => {
+      act(() => { window.dispatchEvent(new Event("focus")); });
+      emit({ kind: "attach", screenshot });
+    };
+    server.actor = "eve@example.com";
+    reopen();
+    expect(screen.queryByText(screenshot.name)).toBeNull();
+    await screen.findByRole("option", { name: "Not mine" });
+    expect(await screen.findByText(screenshot.name)).toBeTruthy();
+    server.whoami = 401;
+    reopen();
+    await screen.findByText("Sign in to Shiba");
+    server.whoami = undefined;
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await ready();
+    expect(screen.queryByText(screenshot.name)).toBeNull();
+  });
+
   it("sends nothing while it still checks who is signed in", async () => {
     const calls = mockServer();
     mockBridge();

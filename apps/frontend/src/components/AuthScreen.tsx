@@ -11,7 +11,8 @@ import { useEffect, useState, type FormEvent, type JSX } from "react";
 import { authClient } from "../auth-client";
 import { signInReturnPath } from "../auth-next";
 import { AUTH_CLIENT_TIMEOUT_MS, AuthTimeoutError, withAuthTimeout } from "../auth-timeout";
-import { ShibaMark } from "./ShibaMark";
+import { AccessRequestForm } from "./AccessRequestForm";
+import { ShibaFigure } from "./ShibaMark";
 
 const BOOTSTRAP_HEADER = "x-shiba-bootstrap-token";
 const INVITATION_HEADER = "x-shiba-workspace-invitation";
@@ -21,7 +22,7 @@ function invitationFromHash(): string {
   return /^[a-f0-9]{64}$/.test(token) ? token : "";
 }
 
-type AuthMode = "signin" | "signup" | "invite" | "forgot" | "reset";
+type AuthMode = "signin" | "signup" | "invite" | "request" | "forgot" | "reset";
 
 function initialAuthMode(suppliedInvitation?: string): AuthMode {
   if (typeof window === "undefined") return "signin";
@@ -29,6 +30,8 @@ function initialAuthMode(suppliedInvitation?: string): AuthMode {
   if (/^\/auth\/reset\/?$/.test(window.location.pathname)) return "reset";
   if (suppliedInvitation && /^[a-f0-9]{64}$/.test(suppliedInvitation)) return "invite";
   if (invitationFromHash()) return "invite";
+  // A link that opens the form directly: /app/?access=request
+  if (new URLSearchParams(window.location.search).get("access") === "request") return "request";
   return "signin";
 }
 
@@ -64,7 +67,7 @@ export function SessionProblem({
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-11 w-full rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) transition-colors hover:bg-(--primary-soft-hover)"
+          className="min-h-11 w-full rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) transition-colors hover:bg-(--button-primary-hover)"
         >
           Retry
         </button>
@@ -291,11 +294,12 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   }
 
   return (
-    <div className="h-dvh bg-(--bg) text-(--fg) font-sans flex items-center justify-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="flex w-full max-w-104 flex-col items-center gap-4 rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) p-7 text-center shadow-sheet sm:p-8">
-        <ShibaMark />
+    <div className="h-dvh overflow-y-auto bg-(--bg) text-(--fg) font-sans flex p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="m-auto flex w-full max-w-104 flex-col items-center gap-4 rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) p-7 text-center shadow-sheet sm:p-8">
+        <ShibaFigure state={passwordUpdated ? "done" : "idle"} className="size-28" />
         <h1 className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15]">
           {mode === "invite" ? "Join your team"
+            : mode === "request" ? "Ask for access"
             : mode === "signup" ? "Create account"
             : mode === "forgot" ? "Forgot your password?"
             : mode === "reset" ? "Choose a new password"
@@ -304,6 +308,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         <p className="text-sm text-(--muted-foreground-2) leading-relaxed">
           {mode === "invite"
             ? "Use your invitation and verify its exact email address. Team membership does not grant deployment administration."
+            : mode === "request"
+            ? "Shiba is open by invitation. Tell us who you are."
             : mode === "signup"
             ? policy?.ownerExists
               ? "New members need a workspace invitation."
@@ -343,7 +349,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             </div>
           </>
         ) : null}
-        <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
+        {mode === "request" ? <AccessRequestForm /> : <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
           {mode !== "signin" && mode !== "forgot" && mode !== "reset" ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Name
@@ -426,7 +432,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           {verificationPending ? <p role="status" className="text-sm text-(--muted-foreground-2)">
             {mode === "signin"
               ? "Check your email and open the verification link, then return here and sign in. Use the button below if no email arrived."
-              : "Check your email and open the verification link. Keep this invitation tab open and return here to sign in after verifying. If you close it, sign in and reopen the original invitation link. You will still review and accept the workspace invitation yourself."}
+              : "Check your email and open the verification link. Then sign in, and your workspace opens."}
           </p> : null}
           {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm text-(--text-link) transition-colors hover:bg-(--secondary) disabled:opacity-60"
             onClick={() => {
@@ -441,7 +447,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           <button
             type="submit"
             disabled={pending || (mode === "signup" && policy?.locked === true) || (mode === "invite" && !invitationPolicy?.enabled) || (mode === "forgot" && resetSent)}
-            className="w-full min-h-11 rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--primary-soft-hover) active:scale-[0.99] disabled:opacity-60"
+            className="w-full min-h-11 rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--button-primary-hover) active:scale-[0.99] disabled:opacity-60"
           >
             {pending
               ? "Working…"
@@ -451,7 +457,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               : mode === "reset" ? "Update password"
               : "Sign in"}
           </button>
-        </form>
+        </form>}
         {mode === "signin" ? (
           <div className="flex flex-col gap-2 w-full">
             <a href="/auth/forgot" className="text-xs text-(--text-link) hover:underline">Forgot password?</a>
@@ -468,7 +474,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           <button
             type="button"
             onClick={() => {
-              setMode(mode === "signin" ? "signup" : "signin");
+              // After the first account, only an invitation opens another one.
+              setMode(mode !== "signin" ? "signin" : policy?.ownerExists ? "request" : "signup");
               setError(null);
               setVerificationPending(false);
             }}
@@ -476,7 +483,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           >
             {mode !== "signin"
               ? "Have an account? Sign in"
-              : "Create account"}
+              : policy?.ownerExists ? "Ask for access" : "Create account"}
           </button>
         ) : (
           <a href="/app/" className="text-xs text-(--text-link) hover:underline">Back to sign in</a>

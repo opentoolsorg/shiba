@@ -6,7 +6,7 @@ import { MentionMenu, useMentionAutocomplete, type MentionMember } from "./Menti
 
 const MAX_HEIGHT = 160;
 
-export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, input, fileInput, file, onFile, onScreenshot, replying, onStopReplying, busy }: {
+export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, input, fileInput, file, onFile, onScreenshot, replying, onStopReplying, busy, hint }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent) => void;
@@ -21,6 +21,8 @@ export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, i
   replying: boolean;
   onStopReplying: () => void;
   busy: boolean;
+  /** Who reads the message, and what an AI employee does with it. */
+  hint: string;
 }): JSX.Element {
   const form = useRef<HTMLFormElement>(null);
   const mentions = useMentionAutocomplete({ members, selfUserId, value, setValue: onChange, input });
@@ -108,7 +110,7 @@ export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, i
         </div>
       </form>
       <p className="mt-1 text-center text-[12px] leading-4 text-(--muted-foreground-3)">
-        Visible to room members. Sending a message does not start an employee run.
+        {hint}
       </p>
     </div>
   );

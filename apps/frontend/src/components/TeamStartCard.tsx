@@ -1,0 +1,221 @@
+/**
+ * The first steps of a workspace, on Home. Owners and admins get the setup in
+ * order; a member gets the places to begin. A step is done when the server
+ * finds the record behind it, never because somebody clicked.
+ */
+import type { AgentJobKind, TeamStartStatus, TeamWorkspaceRole } from "@shiba/shared";
+import { Check } from "lucide-react";
+import { type JSX, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
+import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
+
+type FirstWork = AgentJobKind | "chat";
+
+const FIRST_WORK: Record<FirstWork, { choice: string; result: string }> = {
+  call_followup: { choice: "Follow up after calls", result: "Paste one client call. Get a recap and an email to edit." },
+  data_question: { choice: "Get answers from a spreadsheet", result: "Give an export and ask one question. Get a number with its rows." },
+  content_draft: { choice: "Write posts and newsletters", result: "Give a short brief. Get a draft in your voice." },
+  ad_report: { choice: "Read ad results", result: "Give an ad export. See what changed for each campaign." },
+  chat: { choice: "Something else", result: "Tell an AI employee what you need, in your own words." },
+};
+
+interface Saved { first?: FirstWork; hidden?: true }
+const storageKey = (workspaceId: string, actorId: string) => `shiba:team-start:${workspaceId}:${encodeURIComponent(actorId)}`;
+function readSaved(key: string): Saved {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "{}") as Saved | null;
+    return {
+      ...(value?.first && Object.hasOwn(FIRST_WORK, value.first) ? { first: value.first } : {}),
+      ...(value?.hidden === true ? { hidden: true } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+interface Step { id: string; title: string; detail: string; done: boolean; action?: { label: string; run: () => void } }
+
+export interface TeamStartCardProps {
+  workspaceId: string;
+  workspaceName: string;
+  actorId: string;
+  viewerRole: TeamWorkspaceRole;
+  onOpenAiSettings: () => void;
+  onOpenJob: (kind: AgentJobKind) => void;
+  onOpenApps: () => void;
+  onOpenEmployees: () => void;
+  onOpenInvitations: () => void;
+  onOpenGroupChats: () => void;
+  /** Absent while the workspace has no employee to talk to. */
+  onChatWithEmployee?: () => void;
+}
+
+export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
+  const { workspaceId, actorId } = props;
+  const key = storageKey(workspaceId, actorId);
+  const [saved, setSaved] = useState(() => readSaved(key));
+  const [status, setStatus] = useState<TeamStartStatus | null>(null);
+  const { hidden } = saved;
+  useEffect(() => {
+    if (hidden) return;
+    const abort = new AbortController();
+    const read = () => {
+      void teamWorkspaceRequest<{ start: TeamStartStatus }>(`/api/workspaces/${workspaceId}/start`, {
+        signal: abort.signal,
+        headers: teamWorkspaceHeaders(workspaceId),
+      }).then(({ start }) => {
+        if (!abort.signal.aborted) setStatus(start);
+      }).catch(() => {
+        // Home works without this card, so a failed read shows nothing.
+      });
+    };
+    read();
+    // A key or an app is often connected in another tab.
+    window.addEventListener("focus", read);
+    return () => {
+      abort.abort();
+      window.removeEventListener("focus", read);
+    };
+  }, [workspaceId, hidden]);
+  const save = (next: Saved) => {
+    setSaved(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // Storage is optional: the choice then lasts for this visit.
+    }
+  };
+  if (hidden || !status) return null;
+  // The pressed button goes away with the card, so the keyboard goes on from the page title.
+  const hide = () => {
+    document.getElementById("dashboard-title")?.focus();
+    save({ ...saved, hidden: true });
+  };
+  return props.viewerRole === "member"
+    ? <MemberStart {...props} status={status} onHide={hide} />
+    : <ManagerStart {...props} status={status} first={saved.first} onChoose={(first) => save(first ? { first } : {})} onHide={hide} />;
+}
+
+function StartFrame({ title, detail, onHide, headingRef, children }: { title: string; detail: string; onHide: () => void; headingRef?: RefObject<HTMLHeadingElement | null>; children: JSX.Element }): JSX.Element {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="rounded-(--radius-card) border border-(--border-1) bg-(--card)">
+      <header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
+        <div className="min-w-0">
+          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="outline-hidden text-lg font-semibold text-balance text-(--fg)">{title}</h2>
+          <p className="mt-1 text-[13px] text-(--muted-foreground-1)">{detail}</p>
+        </div>
+        <button type="button" onClick={onHide}
+          className="min-h-11 shrink-0 rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring)">
+          Hide
+        </button>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function ManagerStart({ status, first, onChoose, onHide, ...props }: TeamStartCardProps & {
+  status: TeamStartStatus;
+  first: FirstWork | undefined;
+  onChoose: (first: FirstWork | undefined) => void;
+  onHide: () => void;
+}): JSX.Element | null {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Each choice removes the button that was pressed.
+  const choose = (next: FirstWork | undefined) => {
+    heading.current?.focus();
+    onChoose(next);
+  };
+  const employee = props.onChatWithEmployee
+    ? { label: "Chat with an employee", run: props.onChatWithEmployee }
+    : { label: "Add an employee", run: props.onOpenEmployees };
+  // Without a choice there is nothing to start yet, and without a key every start would be refused.
+  const result = !first || !status.aiReady ? undefined
+    : first === "chat" ? employee : { label: "Start the job", run: () => props.onOpenJob(first) };
+  const steps: Step[] = [
+    { id: "ai", title: "Connect your company's AI key", detail: "Your company pays its own AI provider. You set a daily limit.", done: status.aiReady,
+      action: { label: "Connect a key", run: props.onOpenAiSettings } },
+    { id: "result", title: "Get your first result", detail: first ? FIRST_WORK[first].result : "Choose a first job above.",
+      done: status.firstResult || (first === "chat" && status.employeeAnswered), ...(result ? { action: result } : {}) },
+    { id: "app", title: "Connect one app", detail: "Start with the app that holds the work.", done: status.appConnected,
+      action: { label: "Open apps", run: props.onOpenApps } },
+    { id: "test", title: "Test an AI employee", detail: "Give it one small task, and check the answer yourself.", done: status.hasEmployee && status.employeeAnswered,
+      action: employee },
+    { id: "invite", title: "Invite your team", detail: "Each person gets their own private chat with every employee.", done: status.invited,
+      action: { label: "Invite people", run: props.onOpenInvitations } },
+  ];
+  const done = steps.filter((step) => step.done).length;
+  if (done === steps.length) return null;
+  const next = steps.find((step) => !step.done && step.action)?.id;
+  return (
+    <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done`} onHide={onHide} headingRef={heading}>
+      <>
+        {first || status.firstResult ? null : (
+          <fieldset className="border-t border-(--border-1) px-4 py-4 sm:px-5">
+            <legend className="float-left mb-3 w-full text-sm font-medium text-(--fg)">What should Shiba do first?</legend>
+            <div className="clear-both flex flex-wrap gap-2">
+              {(Object.keys(FIRST_WORK) as FirstWork[]).map((id) => (
+                <button key={id} type="button" className={viewButtonClass} onClick={() => choose(id)}>{FIRST_WORK[id].choice}</button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <ol className="divide-y divide-(--border-1) border-t border-(--border-1)">
+          {steps.map((step, index) => (
+            <li key={step.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+              <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px] tabular-nums ${step.done ? "border-transparent bg-(--primary) text-(--primary-text)" : "border-(--border-1) text-(--muted-foreground-1)"}`}>
+                {step.done ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
+              </span>
+              <span className="min-w-48 flex-1">
+                <span className="block text-sm font-medium text-(--fg)">
+                  {step.title}{step.done ? <span className="sr-only"> (done)</span> : null}
+                </span>
+                {step.done ? null : <span className="block text-[13px] text-(--muted-foreground-1)">{step.detail}</span>}
+              </span>
+              {!step.done && step.action ? (
+                <button type="button" className={step.id === next ? primaryButtonClass : viewButtonClass} onClick={step.action.run}>{step.action.label}</button>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+        {first && !status.firstResult ? (
+          <p className="border-t border-(--border-1) px-4 py-2 text-[13px] text-(--muted-foreground-1) sm:px-5">
+            First job: {FIRST_WORK[first].choice}.{" "}
+            <button type="button" className="min-h-11 font-medium text-(--text-link) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring)" onClick={() => choose(undefined)}>Change</button>
+          </p>
+        ) : null}
+      </>
+    </StartFrame>
+  );
+}
+
+function MemberStart({ status, onHide, ...props }: TeamStartCardProps & { status: TeamStartStatus; onHide: () => void }): JSX.Element {
+  const places = [
+    ...(props.onChatWithEmployee ? [{ title: "Chat with an AI employee", detail: "Only you can see this chat.", label: "Start a chat", run: props.onChatWithEmployee }] : []),
+    { title: "Try a ready-made job", detail: FIRST_WORK.call_followup.result, label: "Open jobs", run: () => props.onOpenJob("call_followup") },
+    { title: "Say hello to your team", detail: "Group chats are for the people here.", label: "Open group chats", run: props.onOpenGroupChats },
+  ];
+  return (
+    <StartFrame title={`Welcome to ${props.workspaceName}`} detail="Good places to begin." onHide={onHide}>
+      <>
+        {status.aiReady ? null : (
+          <p role="status" className="border-t border-(--border-1) bg-(--secondary) px-4 py-3 text-[13px] text-(--fg) sm:px-5">
+            AI does not answer here yet. {status.managers.length ? `Ask ${status.managers.join(" or ")}` : "Ask an owner or admin"} to connect the company's AI key.
+          </p>
+        )}
+        <ul className="divide-y divide-(--border-1) border-t border-(--border-1)">
+          {places.map((place) => (
+            <li key={place.title} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+              <span className="min-w-48 flex-1">
+                <span className="block text-sm font-medium text-(--fg)">{place.title}</span>
+                <span className="block text-[13px] text-(--muted-foreground-1)">{place.detail}</span>
+              </span>
+              <button type="button" className={viewButtonClass} onClick={place.run}>{place.label}</button>
+            </li>
+          ))}
+        </ul>
+      </>
+    </StartFrame>
+  );
+}

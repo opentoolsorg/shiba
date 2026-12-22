@@ -43,3 +43,23 @@ export interface CreatedTeamWorkspaceInvitation {
   /** Returned once. Clients must use a URL fragment, never a query string. */
   token: string;
 }
+/** How far a workspace is with its first setup, read from what exists. */
+export interface TeamStartStatus {
+  /** The company's AI key is saved and a provider is chosen. */
+  aiReady: boolean;
+  /** The viewer has a finished job. Jobs are private, so this never speaks of another person. */
+  firstResult: boolean;
+  appConnected: boolean;
+  hasEmployee: boolean;
+  /** An AI employee answered somebody in this workspace. */
+  employeeAnswered: boolean;
+  /** The viewer invited somebody, or three people are here. Two can be an owner and the person who set the workspace up for them. */
+  invited: boolean;
+  /** Owners and admins to ask, at most three. */
+  managers: string[];
+}
+/** The invitation reply of the server. */
+export interface SentTeamWorkspaceInvitation extends CreatedTeamWorkspaceInvitation {
+  /** False when no mail went out, so the inviter has to share the link. */
+  emailed: boolean;
+}

@@ -15,7 +15,7 @@ For docs, inspect `apps/web/astro.config.ts`, `packages/theme/tokens.css`, `apps
 
 ## Apply the smallest useful design change
 
-- Keep the canonical neutral/indigo palette, Geist body text, rounded card structure, and existing robot identity unless the user asks to change the identity. Reuse shared CSS variables from `design.md` and `packages/theme/tokens.css`.
+- Keep the canonical warm neutral and sky blue palette, Geist body text, rounded card structure, and existing robot identity unless the user asks to change the identity. Reuse shared CSS variables from `design.md` and `packages/theme/tokens.css`.
 - Make the first viewport answer what the page provides and where to start. Separate navigation, reference data, examples, and coverage notes. Preserve essential authentication and approval information where users make decisions.
 - Align labels, icons, route names, and content to a shared grid. Use monospace for paths/code and tabular numbers where values align. Keep API method names visible alongside their colors.
 - Let tables and code scroll inside their own region on narrow screens; prose and headings should wrap without making the page wider than the viewport.

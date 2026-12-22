@@ -240,7 +240,7 @@ function statusTextClass(status: string): string {
   if (planning) return STATUS_TONE[planning];
   const normalized = status.toLowerCase().replace(/[\s_]/g, "-");
   if (["running", "live", "in-progress"].includes(normalized)) return "text-amber-600 dark:text-amber-400";
-  if (["pr-open", "pr-review", "pr-draft", "waiting-approval", "needs-approval", "in-review"].includes(normalized)) return "text-violet-600 dark:text-violet-400";
+  if (["pr-open", "pr-review", "pr-draft", "waiting-approval", "needs-approval", "in-review"].includes(normalized)) return "text-(--text-link)";
   if (["completed", "done", "pr-merged"].includes(normalized)) return "text-green-600 dark:text-green-400";
   if (["error", "failed", "blocked", "cancelled", "unknown", "needs-provider", "aborted"].includes(normalized)) return "text-red-600 dark:text-red-400";
   return "text-zinc-500 dark:text-zinc-400";

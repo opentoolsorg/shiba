@@ -53,7 +53,7 @@ describe("CollaborationView channels tab", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Channels/ }));
 
     expect(await screen.findByRole("button", { name: /^General/ })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /Channels.*\(2\)/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Channels 2 unread/ })).toBeTruthy();
   });
 
   it("archives a channel into the archived section and restores it", async () => {
@@ -74,14 +74,14 @@ describe("CollaborationView channels tab", () => {
       "/api/collaboration/rooms/chn_demo/archive",
       expect.objectContaining({ method: "POST" }),
     ));
-    await waitFor(() => expect(withinList("Rooms").queryByRole("button", { name: /^General/ })).toBeNull());
-    expect(withinList("Archived rooms").getByRole("button", { name: /^General/ })).toBeTruthy();
+    await waitFor(() => expect(withinList("Channels").queryByRole("button", { name: /^General/ })).toBeNull());
+    expect(withinList("Archived group chats").getByRole("button", { name: /^General/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Unarchive General" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       "/api/collaboration/rooms/chn_demo/archive",
       expect.objectContaining({ method: "DELETE" }),
     ));
-    await waitFor(() => expect(withinList("Rooms").getByRole("button", { name: /^General/ })).toBeTruthy());
+    await waitFor(() => expect(withinList("Channels").getByRole("button", { name: /^General/ })).toBeTruthy());
   });
 });

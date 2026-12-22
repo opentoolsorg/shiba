@@ -110,7 +110,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
       <div className="flex items-center justify-between gap-3">
         <div className="font-mono font-semibold text-[15px] tracking-[-0.01em] text-(--fg) flex items-center gap-2 min-w-0">
           <span className="shrink-0">
-            <ShibaMark className="size-5" label="Shiba Guard" />
+            <ShibaMark className="size-5" small label="Shiba Guard" />
           </span>
           <span className="truncate">{browserSignIn ? "Confirm saved sign-in" : secretRequest ? "Enter masked secret" : approval.tool}</span>
         </div>

@@ -4,14 +4,28 @@
  * before anything leaves the Worker.
  */
 import {
+  BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
   type BrainClaimStatus,
   type BrainEntityKind,
   type BrainPredicate,
   type BrainSourceKind,
+  type BrainTrustedSourceKind,
   brainPredicateSchema,
 } from "@shiba/shared";
 import type { MatchEntity } from "./brain-match.js";
 import { type BrainAliasKind, brainId, brainNameKey } from "./brain-text.js";
+
+/**
+ * Rows per page for reads that must see every row before access is checked. A reader pages on
+ * until a page comes back short, so no row is cut off before the access check.
+ */
+export const BRAIN_PAGE_ROWS = 500;
+
+/** One page of a paged read. */
+export interface BrainPage {
+  limit: number;
+  offset: number;
+}
 
 /** Follow merge pointers from the bound entity id to the surviving record. */
 const SURVIVOR_OF_BOUND_ID = `(WITH RECURSIVE chain(id, hop) AS (
@@ -24,6 +38,8 @@ const SURVIVOR_OF_BOUND_ID = `(WITH RECURSIVE chain(id, hop) AS (
 /** A person's change to a claim's value; it lands in the same batch as its confirmation. */
 export interface BrainClaimEdit {
   value: string;
+  /** The value the person edited. The edit lands only while the fact still has it. */
+  previousValue: string;
   objectEntityId: string | null;
   fingerprint: string;
   textHash: string;
@@ -63,6 +79,8 @@ export interface BrainClaimRow {
   confirmed_by: string | null;
   confirmed_at: number | null;
   created_at: number;
+  /** When a person last confirmed the fact is still true; NULL means `confirmed_at`. */
+  verified_at: number | null;
 }
 
 export interface NewBrainClaim {
@@ -85,12 +103,16 @@ export interface NewBrainClaim {
   textHash: string;
   confirmedBy: string | null;
   confirmedAt: number | null;
+  /** Aliases the model proposed for the subject; they apply only when a person accepts the claim. */
+  pendingAliases?: Array<{ kind: string; value: string }>;
 }
 
 const ENTITY_COLUMNS = "id,workspace_id,kind,name,status,merged_into,created_at,updated_at";
-const CLAIM_COLUMNS =
+/** Columns a new claim is inserted with; `verified_at` starts NULL and is set by a person. */
+const INSERT_CLAIM_COLUMNS =
   "id,workspace_id,entity_id,subject,predicate,value,object_entity_id,source_kind,source_id,source_version," +
   "source_scope,source_created_by,stated_at,invalid_at,status,supersedes,fingerprint,text_hash,confirmed_by,confirmed_at,created_at";
+const CLAIM_COLUMNS = `${INSERT_CLAIM_COLUMNS},verified_at`;
 const MAX_MERGE_HOPS = 5;
 
 function toMatch(row: Pick<BrainEntityRow, "id" | "kind" | "name">): MatchEntity {
@@ -116,6 +138,11 @@ export function claimFingerprint(
   return sha256Hex(
     JSON.stringify([workspaceId, brainNameKey(subject), predicate, brainNameKey(value)]),
   );
+}
+
+/** True when the fact was accepted automatically and no person has edited it since. */
+export function isAutoAcceptedClaim(claim: Pick<BrainClaimRow, "confirmed_by">): boolean {
+  return Boolean(claim.confirmed_by?.startsWith(BRAIN_AUTO_ACCEPT_ACTOR_PREFIX));
 }
 
 export function claimTextHash(text: string): Promise<string> {
@@ -153,9 +180,15 @@ export class BrainStore {
     return current && current.status === "active" ? current : null;
   }
 
+  /**
+   * Records these aliases point to. With `pending`, an alias that is not in the index yet also
+   * matches the one record a claim still waiting for review proposed it for; this only matches
+   * and binds nothing.
+   */
   async entitiesByAliases(
     workspaceId: string,
     aliases: Array<{ kind: BrainAliasKind; value: string }>,
+    options: { pending?: boolean } = {},
   ): Promise<MatchEntity[]> {
     const hits: MatchEntity[] = [];
     for (const alias of aliases) {
@@ -165,23 +198,51 @@ export class BrainStore {
         )
         .bind(workspaceId, alias.kind, alias.value)
         .first<{ entity_id: string }>();
-      const entity = row ? await this.resolve(workspaceId, row.entity_id) : null;
+      let entityId = row?.entity_id ?? null;
+      if (!entityId && options.pending) {
+        const waiting = await this.db
+          .prepare(
+            `SELECT DISTINCT c.entity_id FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+             WHERE a.workspace_id=? AND a.alias_kind=? AND a.value=? AND c.entity_id IS NOT NULL
+               AND c.status IN ('pending','unresolved') LIMIT 2`,
+          )
+          .bind(workspaceId, alias.kind, alias.value)
+          .all<{ entity_id: string }>();
+        // Two records waiting on the same alias is a question for a person, not a match.
+        if (waiting.results.length === 1) entityId = waiting.results[0]!.entity_id;
+      }
+      const entity = entityId ? await this.resolve(workspaceId, entityId) : null;
       if (entity) hits.push(toMatch(entity));
     }
     return hits;
+  }
+
+  /** The accepted claim an indexed alias came from, or null (taught names, chat identities). */
+  async aliasClaimId(
+    workspaceId: string,
+    alias: { kind: BrainAliasKind; value: string },
+  ): Promise<string | null> {
+    const row = await this.db
+      .prepare("SELECT claim_id FROM brain_aliases WHERE workspace_id=? AND alias_kind=? AND value=?")
+      .bind(workspaceId, alias.kind, alias.value)
+      .first<{ claim_id: string | null }>();
+    return row?.claim_id ?? null;
   }
 
   async entitiesByName(
     workspaceId: string,
     name: string,
     kind?: BrainEntityKind,
+    page?: BrainPage,
   ): Promise<MatchEntity[]> {
     const key = brainNameKey(name);
+    // Without a page, the first 10 are enough: callers that match new facts check no access.
     const rows = await this.db
       .prepare(
-        `SELECT id,kind,name FROM brain_entities WHERE workspace_id=? AND status='active' AND name_key=?${kind ? " AND kind=?" : ""} LIMIT 10`,
+        `SELECT id,kind,name FROM brain_entities WHERE workspace_id=? AND status='active' AND name_key=?${kind ? " AND kind=?" : ""}
+         ${page ? "ORDER BY id LIMIT ? OFFSET ?" : "LIMIT 10"}`,
       )
-      .bind(workspaceId, key, ...(kind ? [kind] : []))
+      .bind(workspaceId, key, ...(kind ? [kind] : []), ...(page ? [page.limit, page.offset] : []))
       .all<BrainEntityRow>();
     return rows.results.map(toMatch);
   }
@@ -223,19 +284,113 @@ export class BrainStore {
     return id;
   }
 
-  /** First writer wins: an alias never moves to another entity without a human merge. */
+  /**
+   * First writer wins: an alias never moves to another entity without a human merge.
+   * `addedBy` is the person who gave this name (add_alias); readers who can see the record use
+   * such a name even when no fact repeats it. `claimId` is the fact the name comes from
+   * (resolve_claim); only readers of that fact use it. A person who gives a name that this same
+   * record already has from a fact or the system makes it a person's name.
+   */
   async addAlias(
     workspaceId: string,
     alias: { kind: BrainAliasKind; value: string },
     entityId: string,
+    from: { addedBy?: string; claimId?: string } = {},
   ): Promise<void> {
     if (!alias.value) return;
     await this.db
       .prepare(
-        "INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at) VALUES (?,?,?,?,?)",
+        `INSERT INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,added_by,claim_id) VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT (workspace_id,alias_kind,value) DO UPDATE SET added_by=excluded.added_by, claim_id=NULL
+         WHERE excluded.added_by IS NOT NULL AND brain_aliases.added_by IS NULL AND brain_aliases.entity_id=excluded.entity_id`,
       )
-      .bind(workspaceId, alias.kind, alias.value, entityId, this.now())
+      .bind(workspaceId, alias.kind, alias.value, entityId, this.now(), from.addedBy ?? null, from.claimId ?? null)
       .run();
+  }
+
+  /** Name aliases a person gave this record. */
+  async personNames(workspaceId: string, entityId: string): Promise<string[]> {
+    const rows = await this.db
+      .prepare(
+        "SELECT value FROM brain_aliases WHERE workspace_id=? AND entity_id=? AND alias_kind='name' AND added_by IS NOT NULL",
+      )
+      .bind(workspaceId, entityId)
+      .all<{ value: string }>();
+    return rows.results.map((row) => row.value);
+  }
+
+  /**
+   * The names facts use for a record, one row per name and source, newest first: the subject of
+   * each claim about it and the value of each claim that points at it. Grouping by source keeps
+   * a record with many facts from one source to a few rows, so readable names are not cut off
+   * behind facts the reader cannot see. Only accepted facts count, unless `pending` is set
+   * (review pages, where the facts waiting for review are the point). Returns one page of
+   * `BRAIN_PAGE_ROWS` rows; the reader pages on, so no name is cut off before access is checked.
+   */
+  async nameClaims(
+    workspaceId: string,
+    entityId: string,
+    options: { pending?: boolean; offset?: number } = {},
+  ): Promise<
+    Array<
+      Pick<
+        BrainClaimRow,
+        | "workspace_id"
+        | "entity_id"
+        | "object_entity_id"
+        | "subject"
+        | "value"
+        | "source_kind"
+        | "source_id"
+        | "source_version"
+        | "source_scope"
+        | "source_created_by"
+        | "confirmed_at"
+        | "stated_at"
+      >
+    >
+  > {
+    const statuses = options.pending
+      ? "('current','history','conflict','pending','unresolved')"
+      : "('current','history','conflict')";
+    const rows = await this.db
+      .prepare(
+        `SELECT workspace_id, entity_id, object_entity_id, subject, value, source_kind, source_id,
+                source_version, source_scope, source_created_by,
+                MAX(confirmed_at) AS confirmed_at, MAX(stated_at) AS stated_at
+         FROM (SELECT workspace_id, entity_id, object_entity_id, subject,
+                      CASE WHEN object_entity_id=? THEN value ELSE '' END AS value,
+                      source_kind, source_id, source_version, source_scope, source_created_by,
+                      confirmed_at, stated_at, confirmed_at IS NULL AS unconfirmed
+               FROM brain_claims
+               WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status IN ${statuses}
+                 ${options.pending ? "" : "AND confirmed_at IS NOT NULL"})
+         GROUP BY entity_id, object_entity_id, subject, value, source_kind, source_id, source_version,
+                  source_scope, source_created_by, unconfirmed
+         ORDER BY stated_at DESC, source_kind, source_id, source_version, entity_id, object_entity_id,
+                  subject, value, unconfirmed
+         LIMIT ? OFFSET ?`,
+      )
+      .bind(entityId, workspaceId, entityId, entityId, BRAIN_PAGE_ROWS, options.offset ?? 0)
+      .all();
+    return rows.results as never;
+  }
+
+  /**
+   * Records that accepted facts name with this exact name (any case), for lookups. Returns one
+   * page; the reader checks access on each record and pages on until it has enough.
+   */
+  async entitiesBySubject(workspaceId: string, name: string, page: BrainPage): Promise<string[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT DISTINCT entity_id FROM brain_claims
+         WHERE workspace_id=? AND subject=? COLLATE NOCASE AND entity_id IS NOT NULL
+           AND confirmed_at IS NOT NULL AND status IN ('current','history','conflict')
+         ORDER BY entity_id LIMIT ? OFFSET ?`,
+      )
+      .bind(workspaceId, name.trim(), page.limit, page.offset)
+      .all<{ entity_id: string }>();
+    return rows.results.map((row) => row.entity_id);
   }
 
   async aliases(
@@ -281,6 +436,13 @@ export class BrainStore {
            SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL)`,
         )
         .bind(kind, sourceId, version),
+      // Proposed aliases of claims that go away (a retry of this version, or stale older ones).
+      this.db
+        .prepare(
+          `DELETE FROM brain_claim_aliases WHERE claim_id IN (
+           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version<=? AND confirmed_at IS NULL)`,
+        )
+        .bind(kind, sourceId, version),
       this.db
         .prepare(
           "DELETE FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL",
@@ -296,7 +458,7 @@ export class BrainStore {
   }
 
   /**
-   * True when this fact was dismissed anywhere in the workspace, or the same source already
+   * True when a person dismissed this fact from this same source, or the same source already
    * holds it: in this version, as a fact a person confirmed that is still live, or (for a room,
    * which has no versions) still waiting for review. Each source keeps its own copy, so archiving
    * one file never hides a fact that another readable source also states. A history copy does
@@ -309,8 +471,10 @@ export class BrainStore {
     source: { kind: BrainSourceKind; id: string; version: number },
   ): Promise<boolean> {
     const dismissed = await this.db
-      .prepare("SELECT 1 AS hit FROM brain_dismissed WHERE workspace_id=? AND fingerprint=?")
-      .bind(workspaceId, fingerprint)
+      .prepare(
+        "SELECT 1 AS hit FROM brain_dismissals WHERE workspace_id=? AND fingerprint=? AND source_kind=? AND source_id=?",
+      )
+      .bind(workspaceId, fingerprint, source.kind, source.id)
       .first<{ hit: number }>();
     if (dismissed) return true;
     const existing = await this.db
@@ -332,22 +496,57 @@ export class BrainStore {
    * predicate a caller should recompute: the one read first and the one the claim is on after
    * the write, which differ when a merge moved the claim in between.
    */
-  async dismissClaim(workspaceId: string, claimId: string, actorUserId: string): Promise<string[]> {
+  /**
+   * Dismiss a pending claim, or one side of a disagreement. Returns null when the claim was
+   * accepted (or otherwise settled) since the caller read it: then nothing changes.
+   */
+  async dismissClaim(
+    workspaceId: string,
+    claimId: string,
+    actorUserId: string,
+  ): Promise<string[] | null> {
     const claim = await this.claim(workspaceId, claimId);
     if (!claim) return [];
     const now = this.now();
-    await this.db.batch([
+    // Every statement after the first runs only if this dismissal is the one that rejected it.
+    const mine =
+      "EXISTS (SELECT 1 FROM brain_claims r WHERE r.workspace_id=? AND r.id=? AND r.status='rejected' AND r.invalid_at=?)";
+    const mineArgs = [workspaceId, claimId, now];
+    const results = await this.db.batch([
       this.db
         .prepare(
-          "UPDATE brain_claims SET status='rejected', invalid_at=COALESCE(invalid_at, ?) WHERE workspace_id=? AND id=?",
+          `UPDATE brain_claims SET status='rejected', invalid_at=?
+           WHERE workspace_id=? AND id=? AND status IN ('pending','unresolved','conflict')
+             AND (confirmed_at IS NULL OR status='conflict')`,
         )
         .bind(now, workspaceId, claimId),
-      this.db.prepare("DELETE FROM brain_claims_fts WHERE claim_id=?").bind(claimId),
+      this.db.prepare(`DELETE FROM brain_claims_fts WHERE claim_id=? AND ${mine}`).bind(claimId, ...mineArgs),
       this.db
         .prepare(
-          "INSERT OR IGNORE INTO brain_dismissed (workspace_id,fingerprint,dismissed_by,created_at) VALUES (?,?,?,?)",
+          // Only this source is blocked: another source that states the same fact still gets
+          // its own review item, which its own readers can accept.
+          `INSERT OR IGNORE INTO brain_dismissals (workspace_id,fingerprint,source_kind,source_id,dismissed_by,created_at)
+           SELECT ?,?,?,?,?,? WHERE ${mine}`,
         )
-        .bind(workspaceId, claim.fingerprint, actorUserId, now),
+        .bind(workspaceId, claim.fingerprint, claim.source_kind, claim.source_id, actorUserId, now, ...mineArgs),
+      // A dismissed side of a disagreement takes its accepted aliases with it, unless another
+      // accepted claim on the same record proposed the same one.
+      this.db
+        .prepare(`DELETE FROM brain_aliases WHERE workspace_id=? AND claim_id=? AND ${mine}`)
+        .bind(workspaceId, claimId, ...mineArgs),
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id)
+           SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?, MIN(a.claim_id)
+           FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+           WHERE a.workspace_id=? AND c.workspace_id=? AND c.id<>? AND c.entity_id IS NOT NULL
+             AND c.confirmed_at IS NOT NULL AND c.status IN ('current','history','conflict')
+             AND EXISTS (SELECT 1 FROM brain_claim_aliases d WHERE d.claim_id=? AND d.alias_kind=a.alias_kind AND d.value=a.value)
+             AND ${mine}
+           GROUP BY a.alias_kind, a.value`,
+        )
+        .bind(now, workspaceId, workspaceId, claimId, claimId, ...mineArgs),
+      this.db.prepare(`DELETE FROM brain_claim_aliases WHERE claim_id=? AND ${mine}`).bind(claimId, ...mineArgs),
       // A recompute that read the group before this dismissal must read it again. The group is
       // taken from the row inside this transaction, so a merge that moved the claim after the
       // read above still bumps the group the claim is in now.
@@ -363,6 +562,7 @@ export class BrainStore {
         ? [this.bumpGroups(workspaceId, [claim.entity_id], [claim.predicate])]
         : []),
     ]);
+    if (!((results[0]?.meta?.changes ?? 0) > 0)) return null;
     const after = await this.claim(workspaceId, claimId);
     return [
       ...new Set([claim.entity_id, after?.entity_id].filter((id): id is string => Boolean(id))),
@@ -447,10 +647,21 @@ export class BrainStore {
       "EXISTS (SELECT 1 FROM brain_group_locks k WHERE k.workspace_id=? AND k.entity_id=? AND k.predicate=? AND k.token=?)";
     const heldArgs = [workspaceId, entityId, predicate, token];
     const fromJson = JSON.stringify(confirm?.from ?? []);
+    // With an edit, the claim must still hold the value the person edited (or, once the edit
+    // statement below ran, the new value): two people editing at once never overwrite each other.
+    const editGuard = confirm?.edit ? " AND i.value IN (?, ?)" : "";
     const still = confirm
-      ? " AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.entity_id=? AND i.status IN (SELECT value FROM json_each(?)))"
+      ? ` AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.entity_id=? AND i.status IN (SELECT value FROM json_each(?))${editGuard})`
       : "";
-    const stillArgs = confirm ? [workspaceId, confirm.claimId, entityId, fromJson] : [];
+    const stillArgs = confirm
+      ? [
+          workspaceId,
+          confirm.claimId,
+          entityId,
+          fromJson,
+          ...(confirm.edit ? [confirm.edit.previousValue, confirm.edit.value] : []),
+        ]
+      : [];
     const statements = [
       this.db
         .prepare(
@@ -465,7 +676,7 @@ export class BrainStore {
             this.db
               .prepare(
                 `UPDATE brain_claims SET value=?, object_entity_id=?, fingerprint=?, text_hash=?
-                 WHERE workspace_id=? AND id=? AND ${held}${still}`,
+                 WHERE workspace_id=? AND id=? AND value=? AND ${held}${still}`,
               )
               .bind(
                 confirm.edit.value,
@@ -474,6 +685,7 @@ export class BrainStore {
                 confirm.edit.textHash,
                 workspaceId,
                 confirm.claimId,
+                confirm.edit.previousValue,
                 ...heldArgs,
                 ...stillArgs,
               ),
@@ -494,8 +706,8 @@ export class BrainStore {
       statements.push(
         this.db
           .prepare(
-            `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=?
-             WHERE workspace_id=? AND id=? AND entity_id=? AND status IN (SELECT value FROM json_each(?)) AND ${held}`,
+            `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=?, verified_at=?
+             WHERE workspace_id=? AND id=? AND entity_id=? AND status IN (SELECT value FROM json_each(?))${confirm.edit ? " AND value=?" : ""} AND ${held}`,
           )
           .bind(
             confirm.status,
@@ -503,16 +715,34 @@ export class BrainStore {
             confirm.supersedes,
             confirm.actorUserId,
             now,
+            // Accepting, editing or stating a fact is also a check that it is true now.
+            now,
             workspaceId,
             confirm.claimId,
             entityId,
             fromJson,
+            // With an edit, the confirmation lands only if this batch's edit did.
+            ...(confirm.edit ? [confirm.edit.value] : []),
             ...heldArgs,
           ),
       );
+    const confirmIndex = statements.length - 1;
+    // The aliases the model proposed with this claim join the index only now that a person
+    // accepted it, and only if the confirmation above landed in this batch.
+    if (confirm)
+      statements.push(
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id)
+             SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?, a.claim_id
+             FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+             WHERE a.claim_id=? AND c.entity_id=? AND c.confirmed_at=? AND c.confirmed_by=? AND ${held}`,
+          )
+          .bind(now, confirm.claimId, entityId, now, confirm.actorUserId, ...heldArgs),
+      );
     const results = await this.db.batch(statements);
     if (!((results[0]?.meta?.changes ?? 0) > 0)) return "locked";
-    if (confirm && !((results.at(-1)?.meta?.changes ?? 0) > 0)) return "changed";
+    if (confirm && !((results[confirmIndex]?.meta?.changes ?? 0) > 0)) return "changed";
     return "applied";
   }
 
@@ -587,7 +817,7 @@ export class BrainStore {
     await this.db.batch([
       this.db
         .prepare(
-          `INSERT INTO brain_claims (${CLAIM_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO brain_claims (${INSERT_CLAIM_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .bind(
           id,
@@ -633,6 +863,13 @@ export class BrainStore {
               .bind(claim.objectEntityId, id),
           ]
         : []),
+      ...(claim.pendingAliases ?? []).map((alias) =>
+        this.db
+          .prepare(
+            "INSERT OR IGNORE INTO brain_claim_aliases (workspace_id,claim_id,alias_kind,value,created_at) VALUES (?,?,?,?,?)",
+          )
+          .bind(claim.workspaceId, id, alias.kind, alias.value, now),
+      ),
     ]);
     return id;
   }
@@ -644,30 +881,40 @@ export class BrainStore {
       .first<BrainClaimRow>();
   }
 
-  /** Claims about an entity (subject) and claims that point at it (object). */
+  /**
+   * Claims about an entity (subject) and claims that point at it (object), newest first. Returns
+   * one page of `BRAIN_PAGE_ROWS` rows; readers page on until they find what they can see.
+   */
   async entityClaims(
     workspaceId: string,
     entityId: string,
     includeHistory: boolean,
+    offset = 0,
   ): Promise<BrainClaimRow[]> {
     const statuses = includeHistory ? "('current','conflict','history')" : "('current','conflict')";
     const rows = await this.db
       .prepare(
         `SELECT ${CLAIM_COLUMNS} FROM brain_claims
        WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status IN ${statuses}
-       ORDER BY stated_at DESC LIMIT 200`,
+       ORDER BY stated_at DESC, id LIMIT ? OFFSET ?`,
       )
-      .bind(workspaceId, entityId, entityId)
+      .bind(workspaceId, entityId, entityId, BRAIN_PAGE_ROWS, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }
 
-  async anyEntityClaims(workspaceId: string, entityId: string): Promise<BrainClaimRow[]> {
+  async anyEntityClaims(
+    workspaceId: string,
+    entityId: string,
+    limit = BRAIN_PAGE_ROWS,
+    offset = 0,
+  ): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
-        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status<>'rejected' LIMIT 200`,
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status<>'rejected'
+         ORDER BY id LIMIT ? OFFSET ?`,
       )
-      .bind(workspaceId, entityId, entityId)
+      .bind(workspaceId, entityId, entityId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }
@@ -687,14 +934,200 @@ export class BrainStore {
     return rows.results;
   }
 
-  async openClaims(workspaceId: string, limit = 50): Promise<BrainClaimRow[]> {
+  async openClaims(workspaceId: string, limit = 50, offset = 0): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
-        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND status IN ('pending','unresolved','conflict') ORDER BY created_at DESC LIMIT ?`,
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND status IN ('pending','unresolved','conflict') ORDER BY created_at DESC, id LIMIT ? OFFSET ?`,
       )
-      .bind(workspaceId, limit)
+      .bind(workspaceId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
+  }
+
+  /**
+   * Current facts whose last check is older than their predicate's age, oldest check first.
+   * `cutoffs` maps each predicate that can go stale to the time before which it is due.
+   */
+  async dueClaims(
+    workspaceId: string,
+    cutoffs: Partial<Record<BrainPredicate, number>>,
+    limit: number,
+    offset = 0,
+  ): Promise<BrainClaimRow[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT ${CLAIM_COLUMNS.split(",")
+          .map((column) => `c.${column}`)
+          .join(",")}
+       FROM brain_claims c JOIN json_each(?) p ON p.key = c.predicate
+       WHERE c.workspace_id=? AND c.status='current' AND COALESCE(c.verified_at, c.confirmed_at) < p.value
+       ORDER BY COALESCE(c.verified_at, c.confirmed_at) ASC, c.id LIMIT ? OFFSET ?`,
+      )
+      .bind(JSON.stringify(cutoffs), workspaceId, limit, offset)
+      .all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /**
+   * A person confirms a current fact is still true. Only `verified_at` changes, so no group
+   * lock is needed. The status guard makes a check that lands after an edit made the fact
+   * history, or a dismissal rejected it, change nothing. Returns false then.
+   */
+  async verifyClaim(workspaceId: string, claimId: string): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        "UPDATE brain_claims SET verified_at=? WHERE workspace_id=? AND id=? AND status='current'",
+      )
+      .bind(this.now(), workspaceId, claimId)
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  /** Confirmed facts of one group that a newer value moved to history at `invalidAt`. */
+  async historyClaimsRetiredAt(
+    workspaceId: string,
+    entityId: string,
+    predicate: BrainPredicate,
+    invalidAt: number,
+  ): Promise<BrainClaimRow[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND entity_id=? AND predicate=?
+         AND status='history' AND invalid_at=? AND confirmed_at IS NOT NULL`,
+      )
+      .bind(workspaceId, entityId, predicate, invalidAt)
+      .all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /**
+   * Put an auto-accepted fact back to `pending` and write its group's new statuses, in one batch
+   * under the group lock (see `commitGroup`). Every statement runs only while the fact is still
+   * an auto-accepted live fact on this record, so a race with an edit, a dismissal or another
+   * undo writes nothing. The aliases the fact's acceptance added go too, unless another accepted
+   * fact proposed the same one; the proposals stay with the fact for the person who reviews it.
+   */
+  async undoAutoAccept(
+    workspaceId: string,
+    entityId: string,
+    predicate: BrainPredicate,
+    expected: string | null,
+    claimId: string,
+    changes: Array<{ id: string; status: "current" | "history" | "conflict"; invalidAt: number | null }>,
+  ): Promise<"locked" | "changed" | "applied"> {
+    const token = brainId("blck");
+    const now = this.now();
+    const guard = `EXISTS (SELECT 1 FROM brain_group_locks k WHERE k.workspace_id=? AND k.entity_id=? AND k.predicate=? AND k.token=?)
+      AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.entity_id=?
+        AND i.status IN ('current','conflict') AND substr(i.confirmed_by, 1, length(?))=?)`;
+    const guardArgs = [
+      workspaceId,
+      entityId,
+      predicate,
+      token,
+      workspaceId,
+      claimId,
+      entityId,
+      BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
+      BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
+    ];
+    const statements = [
+      this.db
+        .prepare(
+          `INSERT INTO brain_group_locks (workspace_id,entity_id,predicate,token,updated_at) VALUES (?,?,?,?,?)
+           ON CONFLICT(workspace_id,entity_id,predicate) DO UPDATE SET token=excluded.token, updated_at=excluded.updated_at
+           WHERE brain_group_locks.token IS ?`,
+        )
+        .bind(workspaceId, entityId, predicate, token, now, expected),
+      this.db
+        .prepare(`DELETE FROM brain_aliases WHERE workspace_id=? AND claim_id=? AND ${guard}`)
+        .bind(workspaceId, claimId, ...guardArgs),
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id)
+           SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?, MIN(a.claim_id)
+           FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+           WHERE a.workspace_id=? AND c.workspace_id=? AND c.id<>? AND c.entity_id IS NOT NULL
+             AND c.confirmed_at IS NOT NULL AND c.status IN ('current','history','conflict')
+             AND EXISTS (SELECT 1 FROM brain_claim_aliases d WHERE d.claim_id=? AND d.alias_kind=a.alias_kind AND d.value=a.value)
+             AND ${guard}
+           GROUP BY a.alias_kind, a.value`,
+        )
+        .bind(now, workspaceId, workspaceId, claimId, claimId, ...guardArgs),
+      ...changes.map((change) =>
+        this.db
+          .prepare(
+            `UPDATE brain_claims SET status=?, invalid_at=? WHERE workspace_id=? AND id=? AND id<>? AND ${guard}`,
+          )
+          .bind(change.status, change.invalidAt, workspaceId, change.id, claimId, ...guardArgs),
+      ),
+      // Last, so every statement above still saw the fact live.
+      this.db
+        .prepare(
+          `UPDATE brain_claims SET status='pending', invalid_at=NULL, supersedes=NULL, confirmed_by=NULL,
+             confirmed_at=NULL, verified_at=NULL
+           WHERE workspace_id=? AND id=? AND ${guard}`,
+        )
+        .bind(workspaceId, claimId, ...guardArgs),
+    ];
+    const results = await this.db.batch(statements);
+    if (!((results[0]?.meta?.changes ?? 0) > 0)) return "locked";
+    if (!((results.at(-1)?.meta?.changes ?? 0) > 0)) return "changed";
+    return "applied";
+  }
+
+  /** Who trusted this source, or null when the workspace does not trust it. */
+  async trustedSource(
+    workspaceId: string,
+    kind: BrainSourceKind,
+    sourceId: string,
+  ): Promise<{ added_by: string; added_at: number } | null> {
+    return this.db
+      .prepare(
+        "SELECT added_by, added_at FROM brain_trusted_sources WHERE workspace_id=? AND source_kind=? AND source_id=?",
+      )
+      .bind(workspaceId, kind, sourceId)
+      .first<{ added_by: string; added_at: number }>();
+  }
+
+  async trustedSources(workspaceId: string): Promise<
+    Array<{ source_kind: BrainTrustedSourceKind; source_id: string; added_by: string; added_at: number }>
+  > {
+    const rows = await this.db
+      .prepare(
+        "SELECT source_kind, source_id, added_by, added_at FROM brain_trusted_sources WHERE workspace_id=? ORDER BY added_at DESC LIMIT 200",
+      )
+      .bind(workspaceId)
+      .all<{ source_kind: BrainTrustedSourceKind; source_id: string; added_by: string; added_at: number }>();
+    return rows.results;
+  }
+
+  /**
+   * Trust a source or stop trusting it. The last person who trusted it answers for it, so a
+   * source works again when its first truster has lost the role.
+   */
+  async setTrustedSource(
+    workspaceId: string,
+    kind: BrainTrustedSourceKind,
+    sourceId: string,
+    trusted: boolean,
+    userId: string,
+  ): Promise<void> {
+    if (trusted)
+      await this.db
+        .prepare(
+          `INSERT INTO brain_trusted_sources (workspace_id,source_kind,source_id,added_by,added_at) VALUES (?,?,?,?,?)
+           ON CONFLICT (workspace_id,source_kind,source_id) DO UPDATE SET added_by=excluded.added_by, added_at=excluded.added_at`,
+        )
+        .bind(workspaceId, kind, sourceId, userId, this.now())
+        .run();
+    else
+      await this.db
+        .prepare(
+          "DELETE FROM brain_trusted_sources WHERE workspace_id=? AND source_kind=? AND source_id=?",
+        )
+        .bind(workspaceId, kind, sourceId)
+        .run();
   }
 
   async listEntities(
@@ -712,11 +1145,16 @@ export class BrainStore {
   }
 
   /** Entities with live claims stated in one room: the room's own people and projects. */
+  /**
+   * Records this room's live facts are about. Each name is the subject of the newest such fact
+   * (SQLite takes bare columns from the MAX row), so a room member sees the name the room used,
+   * not a stored name that may come from a source outside the room.
+   */
   async roomEntities(workspaceId: string, roomId: string, limit = 20): Promise<BrainEntityRow[]> {
     const rows = await this.db
       .prepare(
         `SELECT ${ENTITY_COLUMNS.split(",")
-          .map((column) => `e.${column}`)
+          .map((column) => (column === "name" ? "c.subject AS name" : `e.${column}`))
           .join(",")}, MAX(c.stated_at) AS last_stated
        FROM brain_claims c JOIN brain_entities e ON e.id = c.entity_id AND e.workspace_id = c.workspace_id
        WHERE c.workspace_id=? AND c.source_kind='room' AND c.source_id=? AND c.status IN ('current','conflict') AND e.status='active'

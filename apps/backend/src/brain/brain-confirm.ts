@@ -7,10 +7,15 @@
  * the group, computes all statuses from scratch, and writes them (with the confirmation, if any)
  * in one batch under the group's lock token. A change that raced another reads again.
  */
-import { BRAIN_LINK_PREDICATES, type BrainPredicate, type BrainStatedFact } from "@shiba/shared";
+import {
+  BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
+  BRAIN_LINK_PREDICATES,
+  type BrainPredicate,
+  type BrainStatedFact,
+} from "@shiba/shared";
 import type { Env } from "../env.js";
 import { resolveEntity } from "./brain-entities.js";
-import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
+import { brainAudience, isSingleValuePredicate, reconcileByAudience } from "./brain-freshness.js";
 import {
   type BrainClaimEdit,
   type BrainClaimRow,
@@ -19,6 +24,7 @@ import {
   claimFingerprint,
   claimSearchText,
   claimTextHash,
+  isAutoAcceptedClaim,
 } from "./brain-store.js";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
@@ -94,13 +100,14 @@ export async function pruneBrainVectors(env: Env, store: BrainStore): Promise<vo
 /** The stored fields of a person's new value for a claim. */
 export async function brainClaimEdit(
   workspaceId: string,
-  claim: Pick<BrainClaimRow, "subject" | "predicate">,
+  claim: Pick<BrainClaimRow, "subject" | "predicate" | "value">,
   value: string,
   objectEntityId: string | null,
 ): Promise<BrainClaimEdit> {
   const text = claimSearchText(claim.subject, claim.predicate, value);
   return {
     value,
+    previousValue: claim.value,
     objectEntityId,
     fingerprint: await claimFingerprint(workspaceId, claim.subject, claim.predicate, value),
     textHash: await claimTextHash(text),
@@ -108,7 +115,7 @@ export async function brainClaimEdit(
   };
 }
 
-type GroupClaim = Parameters<typeof reconcileSingleValue>[0][number];
+type GroupClaim = Parameters<typeof reconcileByAudience>[0][number];
 
 function groupClaim(row: BrainClaimRow): GroupClaim {
   return {
@@ -120,6 +127,12 @@ function groupClaim(row: BrainClaimRow): GroupClaim {
     sourceId: row.source_id,
     status: row.status,
     invalidAt: row.invalid_at,
+    audience: brainAudience({
+      sourceKind: row.source_kind,
+      sourceId: row.source_id,
+      sourceScope: row.source_scope,
+      sourceCreatedBy: row.source_created_by,
+    }),
   };
 }
 
@@ -140,14 +153,25 @@ async function settleBrainGroup(
     actorUserId: string;
     from: "pending" | "live";
     edit?: BrainClaimEdit;
+    /** Write nothing and answer `conflict` when the result would put any fact in conflict. */
+    unlessConflict?: boolean;
   },
-): Promise<"applied" | "changed"> {
+): Promise<"applied" | "changed" | "conflict"> {
   const from = confirm?.from === "pending" ? ["pending"] : ["current", "conflict"];
   // A merge can move the claim to confirm onto another record; its group then follows it.
   let groupId = entityId;
   for (let attempt = 0; attempt < GROUP_ATTEMPTS; attempt += 1) {
     const token = await store.groupToken(workspaceId, groupId, predicate);
-    const claims = (await store.liveClaims(workspaceId, groupId, predicate)).map(groupClaim);
+    const rows = await store.liveClaims(workspaceId, groupId, predicate);
+    // Facts a person accepted (not `auto:`): an automatic accept never moves them to history.
+    const byPerson = new Set(
+      rows
+        .filter(
+          (row) => row.confirmed_by && !row.confirmed_by.startsWith(BRAIN_AUTO_ACCEPT_ACTOR_PREFIX),
+        )
+        .map((row) => row.id),
+    );
+    const claims = rows.map(groupClaim);
     let incoming: GroupClaim | null = null;
     if (confirm) {
       const row = await store.claim(workspaceId, confirm.claimId);
@@ -167,12 +191,22 @@ async function settleBrainGroup(
         claims.push(incoming);
       }
     }
-    const changes = reconcileSingleValue(claims);
+    const changes = reconcileByAudience(claims);
     const own = incoming ? changes.find((change) => change.id === incoming.id) : undefined;
     const others = changes.filter((change) => change.id !== incoming?.id);
     let confirmStep: Parameters<BrainStore["commitGroup"]>[5] = null;
     if (confirm && incoming) {
       const status = own?.status ?? (incoming.status === "conflict" ? "conflict" : "current");
+      if (
+        confirm.unlessConflict &&
+        (status === "conflict" ||
+          others.some(
+            (change) =>
+              change.status === "conflict" ||
+              (change.status === "history" && byPerson.has(change.id)),
+          ))
+      )
+        return "conflict";
       // The newest older value this claim replaces, if it ends up current.
       const replaced = others
         .filter((change) => change.status === "history")
@@ -280,6 +314,100 @@ export async function acceptBrainClaim(
   if (!confirmed) throw new BrainConfirmError("Fact not found.", 404);
   if (confirmed.status !== "history") await embedClaimText(env, store, confirmed);
   return confirmed;
+}
+
+/**
+ * Accept a pending claim from a trusted source without review. It takes the normal accept path
+ * (freshness, group lock, proposed aliases, embedding), with the actor `auto:<user who trusted
+ * the source>`. It writes nothing and answers null when the claim has no record, is no longer
+ * pending, or when accepting it would put any fact in conflict or move a fact a person accepted
+ * into history: a person settles that.
+ */
+export async function autoAcceptBrainClaim(
+  env: Env,
+  store: BrainStore,
+  workspaceId: string,
+  claimId: string,
+  trustedBy: string,
+): Promise<BrainClaimRow | null> {
+  const claim = await store.claim(workspaceId, claimId);
+  // A claim read while its source was personal stays for a person, even if the source is shared now.
+  if (!claim?.entity_id || claim.status !== "pending" || claim.source_scope !== "workspace")
+    return null;
+  const outcome = await settleBrainGroup(store, workspaceId, claim.entity_id, claim.predicate, {
+    claimId,
+    actorUserId: `${BRAIN_AUTO_ACCEPT_ACTOR_PREFIX}${trustedBy}`,
+    from: "pending",
+    unlessConflict: true,
+  });
+  if (outcome !== "applied") return null;
+  const confirmed = await store.claim(workspaceId, claimId);
+  if (confirmed && confirmed.status !== "history") await embedClaimText(env, store, confirmed);
+  return confirmed;
+}
+
+/**
+ * Put a fact accepted automatically back to review (`pending`). The facts it moved to history
+ * (those that stopped being true at its statement time) take part again, and the whole group is
+ * recomputed, so the older value is current again. Everything lands in one batch under the
+ * group lock. 409 when the fact is not an auto-accepted `current` or `conflict` fact any more.
+ */
+export async function undoAutoAcceptedBrainClaim(
+  store: BrainStore,
+  workspaceId: string,
+  claimId: string,
+): Promise<void> {
+  const refused = new BrainConfirmError(
+    "Only a fact that was accepted automatically and is still live can be undone.",
+    409,
+  );
+  for (let attempt = 0; attempt < GROUP_ATTEMPTS; attempt += 1) {
+    const claim = await store.claim(workspaceId, claimId);
+    if (
+      !claim?.entity_id ||
+      !["current", "conflict"].includes(claim.status) ||
+      !isAutoAcceptedClaim(claim)
+    )
+      throw refused;
+    const entityId = claim.entity_id;
+    const token = await store.groupToken(workspaceId, entityId, claim.predicate);
+    const live = (await store.liveClaims(workspaceId, entityId, claim.predicate))
+      .filter((row) => row.id !== claim.id)
+      .map(groupClaim);
+    const retired = await store.historyClaimsRetiredAt(
+      workspaceId,
+      entityId,
+      claim.predicate,
+      claim.stated_at,
+    );
+    // Retired facts join as if live; the recompute decides what they become.
+    const revived = retired.map((row) => ({
+      ...groupClaim(row),
+      status: "current" as const,
+      invalidAt: null,
+    }));
+    const changes = reconcileByAudience([...live, ...revived]);
+    const writes = changes.filter((change) => !revived.some((row) => row.id === change.id));
+    for (const row of retired) {
+      const change = changes.find((item) => item.id === row.id);
+      const status = change?.status ?? "current";
+      const invalidAt = change ? change.invalidAt : null;
+      if (status !== row.status || invalidAt !== row.invalid_at)
+        writes.push({ id: row.id, status, invalidAt });
+    }
+    const outcome = await store.undoAutoAccept(
+      workspaceId,
+      entityId,
+      claim.predicate,
+      token,
+      claim.id,
+      writes,
+    );
+    // Otherwise the group or the fact changed (a merge can move it): read again. The read at the
+    // top refuses a fact that is no longer an auto-accepted live fact.
+    if (outcome === "applied") return;
+  }
+  throw new BrainConfirmError("Someone else is changing this record. Try again.", 409);
 }
 
 /** Save a fact a person stated. The subject must match one record or be new; an ambiguous name is refused with candidates. */

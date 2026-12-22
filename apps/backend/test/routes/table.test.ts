@@ -19,6 +19,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     "Hosted page files are served only for an unguessable view or share token that is rechecked per request.",
   "oauth-public": "OAuth clients require anonymous discovery, registration and grant exchange.",
   "waitlist-signup": "Anonymous POST signup; other methods remain gated at ingress.",
+  "access-request":
+    "A person without an account asks for access by POST. It stores one request, answers every address the same and has IP and daily limits.",
   health: "Read-only GET/HEAD liveness; other methods remain gated at ingress.",
   "v1-schema": "Published GET API schema; other methods remain gated at ingress.",
   "public-static": "GET public site content and browser assets carry no private data.",
@@ -98,6 +100,8 @@ const PATHS = [
   "/.well-known/apple-app-site-association",
   "/.well-known/assetlinks.json",
   "/api/waitlist",
+  "/api/access-requests",
+  "/api/access-requests/acr_one/invite",
   "/api/admin/waitlist",
   "/api/health",
   "/internal/health",
@@ -193,6 +197,7 @@ const PATHS = [
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",
+  `/api/slack/employees/sla_${"a".repeat(32)}/events`,
   "/api/slack/events",
   "/api/slack/command",
   "/api/trigger",
@@ -219,6 +224,26 @@ const request = (path: string, method = "GET") =>
 // The broad workspace handler already consumes events; changing that is separate work.
 const INTENDED_SHADOWS = Object.fromEntries(
   [
+    [
+      "slackEmployeeEventsResponse",
+      "agentResponse apiMiss assets",
+      "Slack signs these events with the employee's own secret. The handler checks it and never falls through.",
+    ],
+    [
+      "sandboxResponse",
+      "slackEmployeeEventsResponse",
+      "The sandbox proxy answers only its own preview hosts and falls through for every other host.",
+    ],
+    [
+      "access-request",
+      "access-requests-owner agentResponse apiMiss assets sandboxResponse",
+      "The public POST comes first. The same handler asks for the owner's session on every other method and path.",
+    ],
+    [
+      "access-requests-owner",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
     [
       "acpProviderResponse",
       "agentResponse apiMiss assets sandboxResponse",
@@ -1033,6 +1058,13 @@ describe("reviewed route table", () => {
         PATHS.some((path) => new RegExp(entry.pattern).test(path)),
         entry.id,
       ).toBe(true);
+    }
+  });
+
+  it("sends every billing action to the billing handler", () => {
+    const billing = ROUTES.find((entry) => entry.id === "billing")!;
+    for (const path of ["checkout", "portal", "plan/trial", "plan/checkout"]) {
+      expect(matchesRoute(billing, request(`/api/billing/${path}`, "POST")), path).toBe(true);
     }
   });
 

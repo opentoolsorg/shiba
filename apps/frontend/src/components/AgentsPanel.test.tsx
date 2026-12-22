@@ -485,6 +485,14 @@ describe("AgentsPanel", () => {
     expect(screen.queryByRole("button", { name: "Hire your first teammate" })).toBeNull();
   });
 
+  it("shows a team only its own employees, and no link that the area already has", () => {
+    render(<AgentsPanel scope="workspace" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} showDefault={false} />);
+    expect(screen.queryByText("Shiba")).toBeNull();
+    expect(screen.queryByText("Default session")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Jobs" })).toBeNull();
+    expect(screen.getByText("No employees yet")).toBeTruthy();
+  });
+
   it("renders panel navigation items for Tool policy, Swarm, and Tasks", () => {
     const onSelect = vi.fn();
     render(

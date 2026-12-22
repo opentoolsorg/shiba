@@ -56,6 +56,7 @@ vi.mock("agents", () => ({
     get state(): { startedAt: number } { return this.currentState ?? this.initialState; }
     setState(state: { startedAt: number }): void { this.currentState = state; }
     get sessionAffinity(): string { return "test-employee-runtime"; }
+    keepAliveWhile<T>(run: () => Promise<T>): Promise<T> { return run(); }
     async listSchedules(): Promise<[]> { return []; }
   },
 }));
@@ -186,6 +187,17 @@ describe("EmployeeRuntime agent delegation", () => {
       liveStatus: { state: "attention", running: 0 },
     });
     expect(listed.agents[0]).not.toHaveProperty("instructions");
+  });
+
+  it("hands a cut child answer to the parent and says that it was cut", async () => {
+    const { parent, databases } = fixture();
+    const tools = await turnAndTools(parent);
+    vi.mocked(generateText).mockResolvedValueOnce({ text: "half a table", finishReason: "length" } as never);
+    const result = await requiredTool(tools, "delegate_agent").execute({
+      description: "research specialist for vendor evidence", task: "Compare two vendors.",
+    } as never, options) as { status: string; reply: string };
+    expect(result).toMatchObject({ status: "completed", reply: "half a table\n\n[This answer was cut off.]" });
+    expect(requiredDb(databases, "emp-child").prepare("SELECT status,error_code FROM employee_runtime_executions").get()).toEqual({ status: "failed", error_code: "cut_off" });
   });
 
   it("delegates by description with server-derived lineage, isolated child conversation, and narrowed permissions", async () => {

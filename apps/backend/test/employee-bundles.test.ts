@@ -7,6 +7,8 @@ import {
   exportEmployeeBundle, importEmployeeBundle, previewEmployeeBundle, recordEmployeeBundleProfileOwner,
 } from "../src/employee-bundles-store.js";
 import { handleEmployeeBundles } from "../src/employee-bundles-routes.js";
+import { listEmployeeAccess } from "../src/governance/employee-access.js";
+import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import type { Env } from "../src/env.js";
 
 const auth = vi.hoisted(() => ({ owner: "owner@example.test", principal: false }));
@@ -42,6 +44,15 @@ describe("personal reviewed employee bundles", () => {
     expect(stored.slug).toMatch(/^import-[0-9a-f]{20}$/);
     expect(sanitizeCustomAgentSlug(stored.slug)).toBe(stored.slug);
     expect(() => validateEmployeeBundle({ ...recipe(), profile: { ...recipe().profile, slug: idShaped } })).toThrow();
+  });
+
+  it("gives the person who imports into a team workspace manage on that employee", async () => {
+    const { env } = bindings();
+    const { workspaceId } = await createTeamWorkspace(env, auth.owner, { name: "Team" });
+    const orgId = `team:${workspaceId}`;
+    const preview = await previewEmployeeBundle(env, orgId, auth.owner, recipe());
+    const { employeeId } = await importEmployeeBundle(env, orgId, auth.owner, { ...preview, expectedDigest: preview.digest, importId: "import-team-1" });
+    expect(await listEmployeeAccess(env, workspaceId, employeeId)).toEqual([{ principalKind: "user", principalId: auth.owner, name: auth.owner, level: "manage" }]);
   });
 
   it("atomically imports an archived profile and new draft skills without connections, grants or routines", async () => {

@@ -111,6 +111,8 @@ export async function createCustomAgent(
   slug: string,
   config: CustomAgentConfig,
   guard?: CustomAgentWriteGuard,
+  /** Extra writes that commit with the new profile, or not at all. */
+  alongside?: (employeeId: string) => D1PreparedStatement[],
 ): Promise<CustomAgentRecord> {
   const cleanSlug = sanitizeCustomAgentSlug(slug);
   if (!cleanSlug) throw new Error("Invalid slug.");
@@ -128,7 +130,8 @@ export async function createCustomAgent(
     `INSERT INTO org_custom_agent_versions (agent_id, org_id, version, config_json, saved_at)
      SELECT ?, ?, 1, ?, ? WHERE changes() = 1`,
   )
-    .bind(id, orgId, configJson, now)]);
+    .bind(id, orgId, configJson, now),
+  ...(alongside?.(id) ?? [])]);
   if (result[0]?.meta.changes !== 1) throw new CustomAgentWriteConflict();
   return {
     id,

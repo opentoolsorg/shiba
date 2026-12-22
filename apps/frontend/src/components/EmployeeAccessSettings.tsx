@@ -52,7 +52,7 @@ export function EmployeeAccessSettings({ workspaceId, employeeId, onAccessChange
   return <section aria-label="Employee access" className="mt-4 border-t border-(--line) pt-4">
     <h3 className="text-sm font-medium">Access</h3>
     <p className="mt-1 text-xs text-(--ink-2)">None hides this employee. View is read-only. Chat can talk and answer approvals. Manage can change settings, routines and skills. Workspace owners and admins always have manage access.</p>
-    <p className="mt-2 text-xs text-(--ink-2)">A member override takes priority, then the highest group level, then Everyone. Everyone starts at manage.</p>
+    <p className="mt-2 text-xs text-(--ink-2)">A member override takes priority, then the highest group level, then Everyone. Everyone starts at chat. The member who creates an employee gets manage on it.</p>
     {error ? <p role="alert" className="mt-2 text-xs">{error}</p> : null}
     {notice ? <p role="status" className="mt-2 text-xs">{notice}</p> : null}
     {!settings && !error ? <p role="status">Loading access…</p> : null}
@@ -61,7 +61,7 @@ export function EmployeeAccessSettings({ workspaceId, employeeId, onAccessChange
       const grant = settings.grants.find((row) => row.principalKind === principal.principalKind && row.principalId === principal.principalId);
       return <label key={`${principal.principalKind}:${principal.principalId}`} className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="break-all">{principal.name}{principal.principalKind === "group" ? " · Group" : ""}</span>
-        <select aria-label={`${principal.name} access`} className={field} disabled={busy} value={grant?.level ?? (principal.principalKind === "everyone" ? "manage" : "inherit")} onChange={(event) => void save(principal, event.target.value as EmployeeAccessLevel | "inherit")}>
+        <select aria-label={`${principal.name} access`} className={field} disabled={busy} value={grant?.level ?? (principal.principalKind === "everyone" ? "chat" : "inherit")} onChange={(event) => void save(principal, event.target.value as EmployeeAccessLevel | "inherit")}>
           {principal.principalKind !== "everyone" ? <option value="inherit">Inherit</option> : null}
           {levels.map((level) => <option key={level} value={level}>{level}</option>)}
         </select>

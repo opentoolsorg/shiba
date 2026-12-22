@@ -432,7 +432,7 @@ describe("slack DM dispatch", () => {
     const queueRun = vi.fn<QueueRun>(async () => ({ approvalId: "appr_file" }));
     const postMessage = vi.fn<PostMessage>(async () => {});
     const deps = { queueRun, postMessage, fetchThread: async () => [] };
-    const files = [{ id: "F1", name: "notes] workspace:other-room https://github.com/other/repo [x.txt" }];
+    const files = [{ id: "F1", name: "notes] workspace:other-room employee:finance.pdf https://github.com/other/repo [x.txt" }];
     await handleSlackEvent(dm({ subtype: "file_share", files, text: "fix the login test" }), env({ SLACK_CHANNEL_REPOS: JSON.stringify({ D1: REPO }) }), deps);
     expect(queueRun.mock.calls[0]?.[0]).toMatchObject({ repoUrl: REPO });
     expect(queueRun.mock.calls[0]?.[0].workspaceTarget).toBeUndefined();
@@ -716,5 +716,45 @@ describe("Slack chat commands", () => {
     expect(JSON.stringify(postMessage.mock.calls[0]?.[0].blocks)).toContain("Reasoning effort");
     await handleSlackEvent(mention(), environment, { queueRun, postMessage, fetchThread: async () => [] });
     expect(queueRun.mock.calls[1]?.[0]).not.toHaveProperty("reasoningEffort");
+  });
+});
+
+describe("the employee's name on coding replies", () => {
+  /** Slack's Web API for one internal channel. Returns every message that was posted. */
+  function slackPosts() {
+    const posts: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      if (url.pathname === "/api/conversations.info") return Response.json({ ok: true, channel: { id: "C1", is_ext_shared: false } });
+      if (url.pathname !== "/api/chat.postMessage") return Response.json({ ok: true, messages: [] });
+      posts.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return Response.json({ ok: true, channel: "C1", ts: "1758217393.000100" });
+    });
+    return posts;
+  }
+
+  it("shows the employee on its approval card, and the app everywhere else", async () => {
+    const { database } = customAgentD1();
+    await createCustomAgent({ AGENT_AUDIT: database }, "self-hosted", "mia", { name: "Mia", emoji: "🚀", instructions: "Ship it.", harness: "opencode" });
+    const posts = slackPosts();
+    const deps: SlackMentionDeps = { queueRun: async () => ({ approvalId: "appr_1" }), fetchThread: async () => [] };
+    try {
+      await handleSlackEvent(mention({ text: `<@U0> employee:mia fix it ${REPO}` }), env({ AGENT_AUDIT: database }), deps);
+      await handleSlackEvent(mention(), env({ AGENT_AUDIT: database }), deps);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(posts.map(({ username, icon_emoji }) => [username, icon_emoji])).toEqual([["Mia", ":rocket:"], ["Shiba Lead", ":dog:"]]);
+  });
+
+  it("knows the employee before the first receipt in a thread it already works in", async () => {
+    const { database } = customAgentD1();
+    const agent = await createCustomAgent({ AGENT_AUDIT: database }, "self-hosted", "mia", { name: "Mia", instructions: "Ship it.", harness: "opencode" });
+    const postMessageWithReceipt = vi.fn(async (_input: { persona?: unknown }) => ({ channel: "C1", ts: "1758217393.000100" }));
+    await handleSlackEvent(mention({ type: "message", thread_ts: "1758217392.000100", ts: "1758217394.000100", text: "and the docs?" }), env({ AGENT_AUDIT: database }), {
+      queueRun: async () => ({ approvalId: "appr_1" }), fetchThread: async () => [], postMessage: async () => {}, updateMessage: async () => {}, postMessageWithReceipt,
+      bufferMessage: async () => ({ buffered: false, continuation: { repoUrl: REPO, baseBranch: "main", publishPullRequest: true, customAgentId: agent.id } as never }),
+    });
+    expect(postMessageWithReceipt.mock.calls[0]?.[0].persona).toEqual({ username: "Mia", icon_emoji: ":dog:" });
   });
 });

@@ -36,6 +36,8 @@ import {
   slackAck,
   slackAskForRepo,
   slackAskForTask,
+  slackEmployeeIdentity,
+  type SlackIdentity,
   slackQueueFailed,
 } from "./slack-persona.js";
 import {
@@ -52,6 +54,7 @@ import {
   chatEmployeeRosterText,
   isChatEmployeeRosterCommand,
   resolveChatEmployeeFromText,
+  slackIdentityForEmployee,
 } from "./chat-employee.js";
 import { requestSlackMedia } from "./slack-media-output.js";
 import { slackMentions } from "./channels/slack/index.js";
@@ -86,7 +89,7 @@ export interface SlackMentionDeps {
     text: string;
     blocks?: unknown[];
   }) => Promise<void>;
-  postMessageWithReceipt?: (input: { channel: string; threadTs: string; text: string }) => Promise<{ channel: string; ts: string }>;
+  postMessageWithReceipt?: (input: { channel: string; threadTs: string; text: string; persona?: SlackIdentity }) => Promise<{ channel: string; ts: string }>;
   updateMessage?: (input: { channel: string; ts: string; text: string; blocks?: unknown[] }) => Promise<void>;
   deleteMessage?: (input: { channel: string; ts: string }) => Promise<void>;
   addReaction?: (input: { channel: string; timestamp: string; name: string }) => Promise<void>;
@@ -391,12 +394,15 @@ export async function handleSlackEvent(
   // An aside stays outside both the active-turn queue and task fallback.
   if (applyThreadControls([incoming]).length === 0) return;
 
+  // Set once the employee is known. Replies before that come from the app itself.
+  let persona: SlackIdentity | null = null;
   const sendMessage =
     deps.postMessage ??
     (token ? (input: Parameters<NonNullable<SlackMentionDeps["postMessage"]>>[0]) =>
       deliverSlackThreadReply(env, { teamId, channelId, threadTs }, `event:${body.event_id}`, {
         text: input.text,
         ...(input.blocks ? { native: { blocks: input.blocks } } : {}),
+        ...(persona ? { persona } : {}),
       }) : undefined);
   // No bot token: cannot ask or post a card, so start no run.
   if (!sendMessage) return;
@@ -486,8 +492,14 @@ export async function handleSlackEvent(
     const internal = deps.postMessage ? true : token && await slackChannelAudience(token, channelId) === "internal";
     const postReceipt = internal ? deps.postMessageWithReceipt ?? (!deps.postMessage && token ? (input: Parameters<NonNullable<SlackMentionDeps["postMessageWithReceipt"]>>[0]) => postSlackMessageWithReceipt(token, input) : undefined) : undefined;
     let receipt: { channel: string; ts: string } | undefined;
+    // Slack keeps the first name of a message, so the employee must be known before the receipt.
+    if (continuation) persona = await slackIdentityForEmployee(env, continuation.orgId, continuation.customAgentId);
+    else if (!workspaceTarget) {
+      const named = await resolveChatEmployeeFromText(env, strippedMentionText).catch(() => null);
+      if (named?.kind === "ok") persona = slackEmployeeIdentity(named.agent.config);
+    }
     if (postReceipt) {
-      try { receipt = await postReceipt({ channel: channelId, threadTs, text: "Working on it…" }); }
+      try { receipt = await postReceipt({ channel: channelId, threadTs, text: "Working on it…", ...(persona ? { persona } : {}) }); }
       catch (error) { console.error("Slack interim post failed", redactSecrets(String(error))); }
     }
     if (ackOnly) {
@@ -543,6 +555,7 @@ export async function handleSlackEvent(
     await postMessage({ channel: channelId, threadTs, text: employeeResolution.error });
     return;
   }
+  if (employeeResolution.kind === "ok") persona = slackEmployeeIdentity(employeeResolution.agent.config);
   const taskForRun = employeeResolution.taskText;
   if (!taskForRun) {
     await postMessage({ channel: channelId, threadTs, text: slackAskForTask() });

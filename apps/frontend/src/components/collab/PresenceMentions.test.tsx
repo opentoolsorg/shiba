@@ -46,9 +46,17 @@ describe("mention autocomplete", () => {
     expect(activeMention("hi @as", 6)).toEqual({ start: 3, query: "as" });
     expect(activeMention("mail a@b.c", 10)).toBeNull();
   });
-  it("offers active members except self, using server-parsed tokens", () => {
+  it("offers active members except self, with the token that the server parses", () => {
     expect(mentionOptions(members, "", "me@x.test").map((o) => o.token)).toEqual(["@user:asha@x.test", "@agent:writer"]);
     expect(mentionOptions(members, "wri", "me@x.test").map((o) => o.label)).toEqual(["Writer"]);
+  });
+  it("puts names that start with the query first, and follows a name with a space", () => {
+    const team: MentionMember[] = [...members, { actorId: "agent:cag-2", actorKind: "agent", displayName: "Sales Asha", userId: "agent:cag-2", status: "active" }];
+    expect(mentionOptions(team, "asha", "me@x.test").map((o) => o.label)).toEqual(["Asha", "Sales Asha"]);
+    expect(activeMention("@sales as", 9)).toEqual({ start: 0, query: "sales as" });
+    expect(mentionOptions(team, "sales as", "me@x.test").map((o) => o.label)).toEqual(["Sales Asha"]);
+    expect(mentionOptions(team, "asha can you", "me@x.test")).toEqual([]);
+    expect(activeMention("@asha ", 6)).toBeNull();
   });
   function Composer() {
     const [value, setValue] = useState("");
@@ -59,7 +67,7 @@ describe("mention autocomplete", () => {
       <textarea aria-label="Message" ref={input} value={value} onChange={(e) => m.onChange(e.target.value, e.target.selectionStart)} onSelect={(e) => m.onSelect(e.currentTarget.selectionStart)} onKeyDown={m.onKeyDown} />
     </div>;
   }
-  it("navigates with the keyboard and inserts the token", () => {
+  it("navigates with the keyboard and inserts the name", () => {
     render(<Composer />);
     const box = screen.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "ping @", selectionStart: 6 } });
@@ -67,7 +75,7 @@ describe("mention autocomplete", () => {
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(screen.getAllByRole("option")[1]!.getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(box.value).toBe("ping @agent:writer ");
+    expect(box.value).toBe("ping @Writer ");
     expect(screen.queryByRole("listbox")).toBeNull();
   });
   it("Escape closes the menu without inserting", () => {

@@ -27,6 +27,8 @@ const ownApi = [
   /^\/api\/observability$/,
   /^\/api\/memory\/(?:facts(?:\/[^/]+)?|sessions|sources(?:\/[^/]+)?|projects(?:\/[^/]+)?|recall|export|wipe)\/?$/,
 ];
+/** Every billing route except the Stripe webhook, which only Stripe calls. */
+const billingApi = /^\/api\/billing(?:\/(?:checkout|portal|plan\/(?:trial|checkout)))?$/;
 const workspaceApi = [
   /^\/api\/collaboration(?:\/|$)/,
   /^\/api\/personal-execution(?:\/|$)/,
@@ -61,6 +63,9 @@ const workspaceApi = [
   /^\/api\/workspace-behaviour(?:\/|$)/,
   // Each person reads and changes only their own notices; the check-in routes keep their own role checks.
   /^\/api\/workspace-notifications(?:\/|$)/,
+  // Company AI and billing: each route below checks membership and role itself.
+  /^\/api\/org\/model-keys(?:\/(?:settings|test|anthropic|openai|google|openrouter|xai))?$/,
+  billingApi,
 ];
 
 /**
@@ -100,6 +105,10 @@ export async function enforceTeamMemberApiPolicy(request: Request, env: Env): Pr
     const workspaceId = header ?? query;
     if (!workspaceId || !isTeamWorkspaceId(workspaceId)) {
       return deny("team_workspace_required", "Select an active team workspace to use this feature.");
+    }
+    // Billing also reads `?workspace=`. Without a match it could mean personal billing.
+    if (billingApi.test(path) && url.searchParams.getAll("workspace").some((named) => named !== workspaceId)) {
+      return deny("team_workspace_required", "Use one consistent workspace selector for this route.");
     }
     const account = await resolveBetterAuthSessionAccount(request, env, redactSecrets);
     if (!account?.emailVerified || !await getTeamWorkspaceMembership(env, workspaceId, account.policy.email)) {

@@ -5,7 +5,7 @@ import {
   type TeamWorkspaceSummary,
 } from "@shiba/shared";
 import { Camera, LoaderCircle, Mic, Paperclip, Square, X } from "lucide-react";
-import { type FormEvent, type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type JSX, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { screenshotFile } from "../desktop-provider";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { lastTeamWorkspace, teamWorkspaceHeaders, useTeamWorkspaceDirectory } from "../team-workspaces-client";
@@ -121,10 +121,16 @@ function initialWorkspace(workspaces: readonly TeamWorkspaceSummary[], selected:
  */
 export function QuickPanel(): JSX.Element {
   const { identity, session, checking } = useIdentity();
-  return <PanelForAccount key={session} identity={identity} checking={checking} />;
+  const heldScreenshot = useRef<File | null>(null);
+  return <PanelForAccount key={session} identity={identity} checking={checking} heldScreenshot={heldScreenshot} />;
 }
 
-function PanelForAccount({ identity, checking }: { identity: Identity; checking: boolean }): JSX.Element {
+function PanelForAccount({ identity, checking, heldScreenshot }: {
+  identity: Identity;
+  checking: boolean;
+  /** A screenshot that arrived during the account check. It outlives this component, so the checked account gets it. */
+  heldScreenshot: RefObject<File | null>;
+}): JSX.Element {
   const actorId = identity.state === "signed-in" ? identity.actorId : null;
   const directory = useTeamWorkspaceDirectory({ actorId, enabled: Boolean(actorId) });
   const [workspaceId, setWorkspaceId] = useState("");
@@ -149,6 +155,14 @@ function PanelForAccount({ identity, checking }: { identity: Identity; checking:
   toggleVoice.current = voice.toggle;
   const stopVoice = useRef<(() => void) | null>(null);
   stopVoice.current = voice.recording ? voice.stop : null;
+
+  const isChecking = useRef(checking);
+  isChecking.current = checking;
+  const attachScreenshot = useCallback((file: File) => {
+    setAttachment(file);
+    setNotice(null);
+    textarea.current?.focus();
+  }, []);
 
   const workspaces = directory.workspaces;
   useEffect(() => {
@@ -181,12 +195,20 @@ function PanelForAccount({ identity, checking }: { identity: Identity; checking:
     return bridge.onIntent((intent: QuickPanelIntent) => {
       if (intent.kind === "dictate") toggleVoice.current();
       else if (intent.kind === "attach") {
-        setAttachment(screenshotFile(intent.screenshot));
-        setNotice(null);
-        textarea.current?.focus();
+        const file = screenshotFile(intent.screenshot);
+        if (isChecking.current) heldScreenshot.current = file;
+        else attachScreenshot(file);
       }
     });
-  }, [bridge]);
+  }, [bridge, attachScreenshot, heldScreenshot]);
+
+  useEffect(() => {
+    if (checking) return;
+    const file = heldScreenshot.current;
+    heldScreenshot.current = null;
+    // With nobody signed in, the next account can be another person's.
+    if (file && identity.state !== "signed-out") attachScreenshot(file);
+  }, [checking, identity.state, attachScreenshot, heldScreenshot]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

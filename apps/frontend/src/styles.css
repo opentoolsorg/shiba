@@ -150,10 +150,11 @@
 
 /*
   Tailwind CSS v4 preflight changed four v3 defaults: the default border color
-  (now currentcolor; v3 used gray-200, #e5e7eb), the cursor on buttons (now
+  (now currentcolor), the cursor on buttons (now
   default), the placeholder color (now currentcolor at 50%) and padding, which
   v4 resets on every element (v3 kept the browser padding on option, td and
-  th). These rules restore the v3 values so the dashboard looks the same.
+  th). These rules use the theme border and hint colors, and restore the v3
+  values of the other two.
 */
 @layer base {
   *,
@@ -161,7 +162,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: #e5e7eb;
+    border-color: var(--border-1);
   }
 
   button:not(:disabled),
@@ -171,7 +172,7 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: #9ca3af;
+    color: var(--muted-foreground-3);
   }
 
   option,
@@ -184,7 +185,6 @@
 :root {
   color-scheme: light;
   --shader-ink: var(--navy);
-  --purple: oklch(60% .21 292);
   --pink: oklch(63% .2 355);
   --orange: oklch(65% .17 55);
   --lime: oklch(63% .18 128);
@@ -213,7 +213,6 @@
 .dark, html.dark {
   color-scheme: dark;
   --shader-ink: var(--navy);
-  --purple: oklch(60% .21 292);
   --pink: oklch(63% .2 355);
   --orange: oklch(65% .17 55);
   --lime: oklch(63% .18 128);
@@ -596,7 +595,7 @@ select:focus-visible,
   --shiba-status-backlog: var(--muted-light);
   --shiba-status-todo: var(--muted);
   --shiba-status-progress: var(--warning-fg);
-  --shiba-status-review: var(--accent);
+  --shiba-status-review: var(--link);
   --shiba-status-done: var(--success-fg);
   --shiba-today: var(--danger-fg);
   --shiba-hover: color-mix(in oklch, var(--fg) 4%, transparent);
@@ -1188,13 +1187,38 @@ select:focus-visible,
 }
 @keyframes shiba-mascot-gaze {
   0%, 100% { transform: translate(0, 0); }
-  35% { transform: translate(0.8px, 0.15px); }
-  70% { transform: translate(-0.7px, 0.2px); }
+  35% { transform: translate(4px, 0.5px); }
+  70% { transform: translate(-4px, 0.5px); }
 }
 @keyframes shiba-mascot-blink {
   0%, 46%, 52%, 100% { transform: scaleY(1); }
   49% { transform: scaleY(0.08); }
 }
+
+/* The full-body Shiba (ShibaFigure). These are the rules that it needs from apps/web/src/styles/crew.css. */
+.shiba-figure .crew { display: block; width: 100%; height: 100%; overflow: visible; }
+.shiba-figure .crew :is(g, circle, path) { transform-box: view-box; }
+.shiba-figure .crew :is(.eyes, .hold, .think, .love, .card, .hearts, .m-small, .m-open) { display: none; }
+.shiba-figure .crew[data-state="idle"] .e-idle,
+.shiba-figure .crew[data-state="thinking"] :is(.e-thinking, .think, .m-small),
+.shiba-figure .crew[data-state="asking"] :is(.e-asking, .hold, .ask),
+.shiba-figure .crew[data-state="done"] :is(.e-done, .hold, .ok, .m-open) { display: block; }
+.shiba-figure .crew:not([data-state="idle"]) .rest,
+.shiba-figure .crew:is([data-state="thinking"], [data-state="done"]) .m-soft { display: none; }
+.shiba-figure .crew .halo { fill: #fffaf0; opacity: 0.28; }
+.shiba-figure .crew .lamp { fill: #fffaf0; }
+.shiba-figure .crew[data-state="thinking"] :is(.lamp, .halo) { fill: #6cbcff; }
+.shiba-figure .crew[data-state="asking"] :is(.lamp, .halo) { fill: #ffb224; }
+.shiba-figure .crew[data-state="done"] :is(.lamp, .halo) { fill: #35d08f; }
+.shiba-figure .crew .go { fill: #2f6fed; }
+.shiba-figure .crew[data-state="thinking"] .head { transform-origin: 100px 130px; transform: rotate(6deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .shiba-figure .crew .body { transform-origin: 100px 210px; animation: shiba-figure-breathe 3.6s ease-in-out infinite; }
+  .shiba-figure .crew .tail { transform-origin: 138px 188px; animation: shiba-figure-sway 2.8s ease-in-out infinite; }
+  .shiba-figure .crew :is(.e-idle, .e-asking) { transform-origin: 100px 75px; animation: shiba-mascot-blink 5.6s linear infinite; }
+}
+@keyframes shiba-figure-breathe { 50% { transform: scale(1.018, 0.976); } }
+@keyframes shiba-figure-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
 
 /* One off-switch for every shiba-* animation and transition. */
 @media (prefers-reduced-motion: reduce) {

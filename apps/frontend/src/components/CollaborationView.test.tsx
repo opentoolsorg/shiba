@@ -277,7 +277,7 @@ describe("CollaborationView room access polling", () => {
     fireEvent.click(screen.getByRole("button", { name: "Room options" }));
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Show live cursors" }));
     const cursorLayer = screen.getByTestId("collaboration-cursors"); const marker = cursorLayer.querySelector<HTMLElement>("[data-room-cursor-viewer]");
-    expect(marker?.style.left).toBe("50%"); expect(marker?.style.top).toBe("25%"); expect(marker?.textContent).toContain("teammate@example.test"); expect(cursorLayer.className).toContain("pointer-events-none"); expect(cursorLayer.getAttribute("aria-hidden")).toBe("true");
+    expect(marker?.style.left).toBe("50%"); expect(marker?.style.top).toBe("25%"); expect(marker?.textContent).toBe("teammate"); expect(cursorLayer.className).toContain("pointer-events-none"); expect(cursorLayer.getAttribute("aria-hidden")).toBe("true");
     fireEvent.pointerLeave(pane); expect(JSON.parse(sockets[0]!.sent.at(-1)!)).toEqual({ type: "client_presence", cursor: null });
     act(() => sockets[0]!.close(1008)); expect(screen.queryByTestId("collaboration-cursors")).toBeNull();
   });
@@ -698,7 +698,7 @@ describe("CollaborationView room access polling", () => {
 
     render(<CollaborationView />);
     fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "New room title" }), { target: { value: "Release planning" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Group chat name" }), { target: { value: "Release planning" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await screen.findByRole("heading", { name: "Release planning" });
 
@@ -1731,7 +1731,7 @@ describe("coordination cards", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Please review" } });
     const incomingMention = { id: "mention-1", roomId: "room-1", agentId: "fixer" };
     rerender(<CollaborationView incomingMention={incomingMention} />);
-    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Please review @agent:fixer ");
+    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Please review @Fixer ");
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message" }));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(writes).toHaveBeenCalledWith("/api/collaboration/rooms/room-1/messages", {

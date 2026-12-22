@@ -118,6 +118,7 @@ A host can set `SHIBA_HOSTED_PROVIDER_KILL_SWITCH=1` to stop the model spend of 
 | Runs that use the gateway, before an approval is created | ChatGPT and Claude plans |
 | Team model replies | Paired computers |
 | The model that routes messages in rooms | Workers AI features |
+| AI employee chat in team workspaces | |
 
 > **Warning.** The switch does not stop Workers AI, which can still cost money. Chat replies, note chat, summaries, image generation, voice and search indexing keep working. To stop those too, stop the whole deployment.
 

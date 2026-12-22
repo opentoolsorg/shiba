@@ -6,6 +6,7 @@ import type {
   EmployeeRuntimeMode,
   EmployeeRuntimeProfile,
   EmployeeRuntimeDelegation,
+  EmployeeRuntimeErrorCode,
 } from "@shiba/shared";
 import { InputError } from "./security.js";
 
@@ -53,6 +54,10 @@ function memoryVisibilitySql(readerScope: EmployeeMemoryReaderScope, hasConversa
   return { sql: "(scope IN ('employee','team') OR (scope IN ('personal','thread') AND conversation_id=?))", params: ["__conversation__"] };
 }
 
+const MAX_MESSAGE_LENGTH = 16_000;
+/** An answer has its own limit, because one turn can write far more than a person types. */
+export const MAX_ANSWER_LENGTH = 100_000;
+export const MAX_STREAM_EVENT_LENGTH = 16_000;
 const MAX_MESSAGES = 500;
 const MAX_ROUTINE_MESSAGES = 100;
 const MAX_MEMORIES = 1000;
@@ -111,6 +116,7 @@ export const EMPLOYEE_RUNTIME_SCHEMA = [
     input_json TEXT NOT NULL,
     result_json TEXT,
     error TEXT,
+    error_code TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -267,6 +273,8 @@ export class EmployeeRuntimeStore {
     const columns = this.exec(`PRAGMA table_info(employee_runtime_messages)`).map((row) => String(row.name));
     if (!columns.includes("execution_id")) this.exec(`ALTER TABLE employee_runtime_messages ADD COLUMN execution_id TEXT`);
     if (!columns.includes("origin")) this.exec(`ALTER TABLE employee_runtime_messages ADD COLUMN origin TEXT NOT NULL DEFAULT 'interactive'`);
+    const executionColumns = this.exec(`PRAGMA table_info(employee_runtime_executions)`).map((row) => String(row.name));
+    if (!executionColumns.includes("error_code")) this.exec(`ALTER TABLE employee_runtime_executions ADD COLUMN error_code TEXT`);
     const memoryColumns = this.exec(`PRAGMA table_info(employee_runtime_memories)`).map((row) => String(row.name));
     if (!memoryColumns.includes("origin")) this.exec(`ALTER TABLE employee_runtime_memories ADD COLUMN origin TEXT NOT NULL DEFAULT 'manual'`);
     if (!memoryColumns.includes("topic")) this.exec(`ALTER TABLE employee_runtime_memories ADD COLUMN topic TEXT`);
@@ -377,7 +385,8 @@ export class EmployeeRuntimeStore {
 
   appendMessage(input: { conversationId: string; role: EmployeeRuntimeMessage["role"]; content: string; executionId?: string; now?: number; origin?: "interactive" | "routine" }): EmployeeRuntimeMessage {
     const content = input.content.trim();
-    if (!content || content.length > 16000) throw new InputError("Message content must be 1-16000 characters.");
+    const maxLength = input.role === "assistant" ? MAX_ANSWER_LENGTH : MAX_MESSAGE_LENGTH;
+    if (!content || content.length > maxLength) throw new InputError(`Message content must be 1-${maxLength} characters.`);
     const message: EmployeeRuntimeMessage = {
       id: id("msg"), conversationId: cleanId(input.conversationId, "conversationId"), role: input.role,
       content, createdAt: input.now ?? Date.now(),
@@ -398,6 +407,15 @@ export class EmployeeRuntimeStore {
       cleanId(conversationId, "conversationId"), Math.max(1, Math.min(500, Math.floor(limit))),
     );
     return rows.reverse().map(rowToMessage);
+  }
+
+  answerForExecution(executionId: string): EmployeeRuntimeMessage | null {
+    const row = this.exec(`SELECT * FROM employee_runtime_messages WHERE execution_id=? AND role='assistant' LIMIT 1`, cleanId(executionId, "executionId"))[0];
+    return row ? rowToMessage(row) : null;
+  }
+
+  deleteMessage(messageId: string): void {
+    this.exec(`DELETE FROM employee_runtime_messages WHERE id=?`, cleanId(messageId, "messageId"));
   }
 
   conversationSummary(conversationId: string): EmployeeRuntimeSummary | null {
@@ -445,6 +463,18 @@ export class EmployeeRuntimeStore {
       this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
       this.exec(`UPDATE employee_runtime_memory_journal SET retired_at=? WHERE memory_id=? AND retired_at IS NULL`, now, memoryId);
     }
+  }
+
+  /** Erases the words of a conversation that another place keeps. The turns stay, because the employee's status counts them. */
+  eraseConversationWords(conversationId: string): void {
+    const clean = cleanId(conversationId, "conversationId");
+    for (const table of ["messages", "summaries", "stream_events", "profiles"]) {
+      this.exec(`DELETE FROM employee_runtime_${table} WHERE conversation_id=?`, clean);
+    }
+    // Without its words an interrupted turn cannot be recovered, so it must not wait for that.
+    this.exec(
+      `UPDATE employee_runtime_executions SET input_json='{}',status=CASE status WHEN 'interrupted' THEN 'failed' ELSE status END WHERE conversation_id=?`, clean,
+    );
   }
 
   createMemory(input: EmployeeRuntimeMemoryWrite & { now?: number; origin?: "manual" | "automatic"; protectedMemoryIds?: string[] }): EmployeeRuntimeMemory {
@@ -868,7 +898,7 @@ export class EmployeeRuntimeStore {
   }
 
   updateExecution(executionId: string, patch: {
-    status?: EmployeeRuntimeExecution["status"]; checkpoint?: string; resultJson?: string; error?: string; now?: number;
+    status?: EmployeeRuntimeExecution["status"]; checkpoint?: string; resultJson?: string; error?: string; code?: EmployeeRuntimeErrorCode | null; now?: number;
   }): EmployeeRuntimeExecution | null {
     const current = this.getExecution(executionId);
     if (!current) return null;
@@ -878,11 +908,12 @@ export class EmployeeRuntimeStore {
       checkpoint: (patch.checkpoint ?? current.checkpoint).slice(0, 200),
       updatedAt: patch.now ?? Date.now(),
       ...(patch.error !== undefined ? { error: patch.error.slice(0, 2000) } : {}),
+      ...(patch.code !== undefined ? { code: patch.code ?? undefined } : {}),
     };
     this.exec(
-      `UPDATE employee_runtime_executions SET status=?,checkpoint=?,result_json=COALESCE(?,result_json),error=?,updated_at=? WHERE id=?`,
+      `UPDATE employee_runtime_executions SET status=?,checkpoint=?,result_json=COALESCE(?,result_json),error=?,error_code=?,updated_at=? WHERE id=?`,
       next.status, next.checkpoint, patch.resultJson?.slice(0, 16000) ?? null,
-      next.error ?? null, next.updatedAt, executionId,
+      next.error ?? null, next.code ?? null, next.updatedAt, executionId,
     );
     return next;
   }
@@ -925,23 +956,16 @@ export class EmployeeRuntimeStore {
     return this.getExecution(executionId)?.error === claimToken;
   }
 
-  markInterruptedRunning(now = Date.now(), excludeIds: ReadonlySet<string> = new Set(), conversationId?: string): number {
-    const rows = (conversationId
-      ? this.exec(`SELECT id FROM employee_runtime_executions WHERE status='running' AND conversation_id=?`, cleanId(conversationId, "conversationId"))
-      : this.exec(`SELECT id FROM employee_runtime_executions WHERE status='running'`))
-      .filter((row) => !excludeIds.has(String(row.id)));
-    for (const row of rows) {
-      this.updateExecution(String(row.id), { status: "interrupted", checkpoint: "recovery_required", error: "Execution was interrupted before completion.", now });
-    }
-    return rows.length;
-  }
-
   private pruneExecutions(): void {
-    this.exec(
-      `DELETE FROM employee_runtime_executions WHERE id NOT IN (
-        SELECT id FROM employee_runtime_executions ORDER BY created_at DESC, rowid DESC,id DESC LIMIT ?
-      )`, MAX_EXECUTIONS,
-    );
+    // A busy Slack channel or group chat must not push out the turns that people see in the dashboard.
+    const outside = "(conversation_id LIKE 'slack:%' OR conversation_id LIKE 'room:%')";
+    for (const group of [outside, `NOT ${outside}`]) {
+      this.exec(
+        `DELETE FROM employee_runtime_executions WHERE ${group} AND id NOT IN (
+          SELECT id FROM employee_runtime_executions WHERE ${group} ORDER BY created_at DESC, rowid DESC,id DESC LIMIT ?
+        )`, MAX_EXECUTIONS,
+      );
+    }
     this.exec(`DELETE FROM employee_runtime_stream_events WHERE execution_id NOT IN (SELECT id FROM employee_runtime_executions)`);
   }
 
@@ -949,12 +973,29 @@ export class EmployeeRuntimeStore {
     const cleanExecutionId = cleanId(executionId, "executionId");
     const seq = Number(this.exec(`SELECT COALESCE(MAX(seq),0)+1 AS seq FROM employee_runtime_stream_events WHERE execution_id=?`, cleanExecutionId)[0]?.seq ?? 1);
     const encoded = JSON.stringify(event);
-    if (!encoded || encoded.length > 16000) throw new InputError("Stream event is too large to persist.");
+    if (!encoded || encoded.length > MAX_STREAM_EVENT_LENGTH) throw new InputError("Stream event is too large to persist.");
     this.exec(
       `INSERT INTO employee_runtime_stream_events(execution_id,conversation_id,seq,event_json,created_at) VALUES(?,?,?,?,?)`,
       cleanExecutionId, cleanId(conversationId, "conversationId"), seq, encoded, now,
     );
     return seq;
+  }
+
+  /** The text a turn streamed before it stopped, and when the last event arrived. */
+  streamedText(executionId: string): { text: string; endedAt?: number } {
+    const rows = this.exec(
+      `SELECT event_json,created_at FROM employee_runtime_stream_events WHERE execution_id=? ORDER BY seq ASC`,
+      cleanId(executionId, "executionId"),
+    );
+    let text = "";
+    for (const row of rows) {
+      try {
+        const event = JSON.parse(String(row.event_json)) as { type?: unknown; text?: unknown };
+        if (event.type === "delta" && typeof event.text === "string") text += event.text;
+      } catch { /* A malformed row must not lose the rest of the text. */ }
+    }
+    const last = rows.at(-1);
+    return { text, ...(last ? { endedAt: Number(last.created_at) } : {}) };
   }
 
   listStreamEvents(executionId: string, afterSeq = 0, limit = 500): Array<{ seq: number; event: unknown }> {
@@ -1022,6 +1063,7 @@ function rowToExecution(row: SqlRow): EmployeeRuntimeExecution {
     status: row.status as EmployeeRuntimeExecution["status"], checkpoint: String(row.checkpoint),
     createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
     ...(row.error != null ? { error: String(row.error) } : {}),
+    ...(row.error_code != null ? { code: row.error_code as EmployeeRuntimeErrorCode } : {}),
   };
 }
 

@@ -676,6 +676,7 @@ const hasMcpRule = /isMcpPath\s*\(/.test(indexText);
 const hasV1Rule = /isV1ApiPath\s*\(/.test(indexText);
 const hasLocalRuntimeRule = /isLocalRuntimePath\s*\(/.test(indexText);
 const hasAgentHostRule = /startsWith\("\/api\/agent-host\/"\)/.test(indexText);
+const hasSlackEmployeeRule = /SLACK_EMPLOYEE_EVENTS_PATH\.test\(/.test(indexText);
 const hasAutomationRule = /parseAutomationWebhookPath\s*\(/.test(indexText);
 const hasPublicWaitlistRule = /isPublicRequest\s*\(/.test(indexText);
 const hasArtifactDownloadRule = /handleArtifactDownload\s*\(request,\s*env\)/.test(indexText);
@@ -685,6 +686,7 @@ for (const path of bypassPaths) {
   if ((path === "/api/v1" || path === "/api/v1/*") && hasV1Rule) continue;
   if ((path === "/api/local" || path === "/api/local/*") && hasLocalRuntimeRule) continue;
   if (path === "/api/agent-host/*" && hasAgentHostRule) continue;
+  if (path === "/api/slack/employees/*" && hasSlackEmployeeRule) continue;
   if (path === "/api/artifacts/download" && hasArtifactDownloadRule) continue;
   if (path === "/api/automations/*/trigger" && hasAutomationRule) continue;
   if (path === "/api/hooks/*" && /hooks/.test(indexText) && hasAutomationRule) continue;

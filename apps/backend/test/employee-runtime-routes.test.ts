@@ -4,6 +4,12 @@ import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { handleEmployeeRuntimeRequest } from "../src/employee-runtime-routes.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { EMPLOYEE_DELEGATION_MAX_HOPS } from "../src/employee-delegation.js";
+import { createApiKey } from "../src/agent-tokens.js";
+import { authorizeV1Request } from "../src/v1-auth.js";
+import type { V1Context } from "../src/v1/context.js";
+import { handleMobileV1 } from "../src/v1/mobile.js";
+import { handleOpenAiCompatible } from "../src/v1/openai-compatible.js";
+import { handleOrgAgents } from "../src/v1/org-agents.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const authState = vi.hoisted(() => ({ dashboard: false, userId: "owner@example.test" }));
@@ -143,23 +149,67 @@ describe("employee runtime routes", () => {
     const response = await handleCustomAgents(post(`/${agent.id}/runtime/unknown`, { message: "hello" }), env);
     expect(response?.status).toBe(404);
   });
-  it("fails closed for unfunded team workspace inference", async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = [];
-    const env = runtimeEnv(calls);
-    const workspaceId = "ws_aaaaaaaaaaaaaaaaaaaaaaaa";
-    await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspaces(tenant_id,workspace_id,name,version,created_at) VALUES('self-hosted',?,?,1,1)`).bind(workspaceId, "Team").run();
-    await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) VALUES('self-hosted',?,?,'member','active',1,1)`).bind(workspaceId, "owner@example.test").run();
-    const agent = await createCustomAgent(env, `team:${workspaceId}`, "scout", { name: "Scout", instructions: "Answer carefully." });
-    const response = await handleEmployeeRuntimeRequest(
-      post(`/${agent.id}/runtime/chat`, { message: "hello" }),
-      env,
-      { orgId: `team:${workspaceId}`, principal: null, workspace: { workspaceId, userId: "owner@example.test", role: "member", version: 1, joinedAt: 1 } },
-      agent.id,
-      "chat",
-    );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ error: "employee_runtime_funding_required" });
-    expect(calls).toEqual([]);
+  describe("in a team workspace", () => {
+    const workspaceId = `ws_${"a".repeat(24)}`, orgId = `team:${workspaceId}`, userId = "owner@example.test";
+    async function team(calls: Array<{ url: string; init?: RequestInit }> = []) {
+      const env = runtimeEnv(calls);
+      const records = new Map<string, string>();
+      env.AGENT_TOKENS = { get: async (key: string) => records.get(key) ?? null, put: async (key: string, value: string) => void records.set(key, value) } as unknown as KVNamespace;
+      await env.AGENT_AUDIT.prepare("INSERT INTO team_workspaces(tenant_id,workspace_id,name,version,created_at) VALUES('self-hosted',?,'Team',1,1)").bind(workspaceId).run();
+      await env.AGENT_AUDIT.prepare("INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) VALUES('self-hosted',?,?,'member','active',1,1)").bind(workspaceId, userId).run();
+      const agent = await createCustomAgent(env, orgId, "scout", { name: "Scout", instructions: "Answer carefully." });
+      const allow = (level: string) => env.AGENT_AUDIT.prepare("INSERT INTO employee_access(tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level) VALUES('self-hosted',?,?,'user',?,?,?)").bind(workspaceId, agent.id, userId, userId, level).run();
+      const act = (path: string, body: unknown) => handleCustomAgents(post(`/${agent.id}/runtime/${path}`, body), env,
+        { orgId, principal: null, workspace: { workspaceId, userId, role: "member", version: 1, joinedAt: 1 } });
+      return { env, agent, allow, act };
+    }
+
+    it("opens chat and stream for a signed-in member", async () => {
+      const calls: Array<{ url: string; init?: RequestInit }> = [];
+      const { act } = await team(calls);
+      for (const path of ["chat", "chat/stream"]) expect((await act(path, { message: "hello" }))?.status).toBe(200);
+      expect(calls.map((call) => call.url)).toEqual(["https://internal/internal/employee-runtime/chat", "https://internal/internal/employee-runtime/chat/stream"]);
+      expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({ profile: { orgId }, toolActorId: userId });
+    });
+
+    it("refuses a member who may only view the employee, and refuses routines in plain words", async () => {
+      const calls: Array<{ url: string; init?: RequestInit }> = [];
+      const viewer = await team(calls);
+      await viewer.allow("view");
+      expect((await viewer.act("chat", { message: "hello" }))?.status).toBe(403);
+      const manager = await team(calls);
+      await manager.allow("manage");
+      const routine = await manager.act("routines", { conversationId: "default", name: "Daily", prompt: "Report", intervalSeconds: 3600 });
+      expect(routine?.status).toBe(403);
+      expect(await routine?.json()).toMatchObject({ error: "Routines for AI employees are not available in team workspaces yet." });
+      expect(calls).toEqual([]);
+    });
+
+    it("refuses an API key of the team on every address of the chat", async () => {
+      const calls: Array<{ url: string; init?: RequestInit }> = [];
+      const { env, agent, allow } = await team(calls);
+      await allow("manage");
+      const { token } = await createApiKey(env, { label: "CI", principal: userId, orgId, scopes: ["api:read", "api:write"] });
+      const ask = async (path: string, body: unknown): Promise<Response | null> => {
+        const request = new Request(`https://x${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+        const principal = await authorizeV1Request(request, env);
+        expect(principal).toMatchObject({ orgId });
+        const context = { request, env, url: new URL(request.url), forward: vi.fn(), principal } as unknown as V1Context;
+        return await handleOpenAiCompatible(context) ?? await handleOrgAgents(context) ?? await handleMobileV1(context) ?? await handleCustomAgents(request, env);
+      };
+      const paths = ["/api/custom-agents", "/api/v1/org-agents", "/api/v1/employees"].flatMap((base) => ["chat", "chat/stream", "recover"].map((action) => `${base}/${agent.id}/runtime/${action}`));
+      for (const path of paths) {
+        const refused = await ask(path, { conversationId: "default", message: "hello" });
+        expect(refused?.status, path).toBe(403);
+        expect(JSON.stringify(await refused?.json()), path).toContain("API keys cannot chat");
+      }
+      for (const stream of [false, true]) {
+        const refused = await ask("/api/v1/chat/completions", { model: agent.id, stream, messages: [{ role: "user", content: "hello" }] });
+        expect(refused?.status).toBe(403);
+        expect(JSON.stringify(await refused?.json())).toContain("API keys cannot chat");
+      }
+      expect(calls).toEqual([]);
+    });
   });
   it("returns client conversation ids while storing actor-scoped ids internally", async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];

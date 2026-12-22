@@ -44,6 +44,8 @@ export interface Env {
   SHIBA_SHARED_COMPUTER?: string;
   /** Default-off company brain extraction and read tools (`brain/`). */
   SHIBA_COMPANY_BRAIN?: string;
+  /** One brain writer per workspace (`brain/brain-writer.ts`); absent means writes run inline. */
+  BRAIN_WRITER?: DurableObjectNamespace<import("./brain/brain-writer.js").BrainWriter>;
   /** Default-off delivery of completed routine reports outside the dashboard. */
   SHIBA_ROUTINE_DELIVERY?: string;
   /** Default-off one-off reminders posted back into a conversation. */

@@ -14,6 +14,9 @@ export const THREAD_MESSAGE_KINDS = [
 
 export type ThreadMessageKind = (typeof THREAD_MESSAGE_KINDS)[number];
 
+/** What an AI employee shows in a group chat until its answer replaces it. */
+export const ROOM_EMPLOYEE_WORKING_TEXT = "Working on it…";
+
 export interface ThreadMessagePayload {
   childThreadRootId?: string;
   approvalId?: string;

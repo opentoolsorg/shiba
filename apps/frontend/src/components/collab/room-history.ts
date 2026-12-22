@@ -26,3 +26,15 @@ export function addRoomMessages<T extends RoomOrdered>(window: readonly T[], liv
   const missing = live.filter((message) => !known.has(message.messageId));
   return missing.length ? [...window, ...missing].sort(compareRoomOrder) : [...window];
 }
+
+/** Puts a page that was read again over the same stretch of history. Messages the server no longer returns there go. */
+export function replaceRoomHistory<T extends RoomOrdered>(history: readonly T[], page: readonly T[]): T[] {
+  const first = page[0];
+  const last = page.at(-1);
+  if (!first || !last) return [...history];
+  return [
+    ...history.filter((message) => compareRoomOrder(message, first) < 0),
+    ...page,
+    ...history.filter((message) => compareRoomOrder(message, last) > 0),
+  ];
+}

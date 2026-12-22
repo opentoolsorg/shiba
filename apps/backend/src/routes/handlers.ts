@@ -1,5 +1,6 @@
 import { legacyDashboardTargetForPath, mergeDashboardRedirectTarget } from "@shiba/shared";
 import { getAgentByName, routeAgentRequest } from "agents/routing";
+import { handleAccessRequests } from "../access-requests-routes.js";
 import { handleActivity } from "../activity-routes.js";
 import { handleAgentHostAdmin, handleAgentHostDevice } from "../agent-host-routes.js";
 import { handleApiKeys } from "../api-keys-routes.js";
@@ -67,6 +68,7 @@ import { handleSharedComputers } from "../shared-computer-routes.js";
 import { handleSkills } from "../skills-routes.js";
 import { handleSlackInteract } from "../slack-approval.js";
 import { handleSlackCanvas } from "../slack-canvas-routes.js";
+import { handleSlackEmployeeEvents, routeSlackChannelEmployee } from "../slack-employee-events.js";
 import { handleSlackEvents } from "../slack-events.js";
 import { handleSlackInstallations } from "../slack-installations-routes.js";
 import { handleMultiInstallationSlackCallback } from "../slack-installations-routing.js";
@@ -195,6 +197,9 @@ export const handlers = {
           308,
         );
       }
+      // An employee's address holds its ID as a query. The browser knows which workspace is open.
+      const employeeId = /^\/custom-agents\/(cag-[a-f0-9]{24})\/?$/.exec(url.pathname)?.[1];
+      if (employeeId) return Response.redirect(new URL(`/custom-agents/?employee=${employeeId}&workspace=current`, url).toString(), 302);
       // The shell is static and shows sign-in itself; single segment so /agents/<do>/… still routes.
       if (isDashboardViewPath(section, url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
@@ -352,6 +357,10 @@ export const handlers = {
   async waitlistResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleWaitlist(request, env);
+  },
+  async accessRequestsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleAccessRequests(request, env);
   },
   async callbackMethod(context: RequestContext): Promise<Response | null> {
     const { request, url } = context;
@@ -741,6 +750,10 @@ export const handlers = {
     const { request, env, execution } = context;
     return handleMultiInstallationSlackCallback(request, env, execution);
   },
+  async slackEmployeeEventsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleSlackEmployeeEvents(request, env);
+  },
   async slackEventsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env, execution: ctx } = context;
     return handleSlackEvents(
@@ -751,7 +764,7 @@ export const handlers = {
         dedupe: (eventId) => seenDelivery(env, `slack-event:${eventId}`),
         onEvent: async (body, eventEnv) => {
           await handleSlackRoomEvent(body, eventEnv);
-          await handleSlackEvent(body, eventEnv);
+          if (!(await routeSlackChannelEmployee(body, eventEnv))) await handleSlackEvent(body, eventEnv);
           try {
             const response = await automationsStub(eventEnv).fetch(
               new Request("https://internal/internal/slack", {

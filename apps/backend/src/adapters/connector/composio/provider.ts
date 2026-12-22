@@ -204,7 +204,8 @@ export class ComposioConnectorProvider implements ConnectorProvider {
 
   constructor(options: { env: Env; fetchImpl?: FetchImpl }) {
     this.env = options.env;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    // Workers refuse the global fetch when it is called as a method of another object.
+    this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
   }
 
   get capabilities() {

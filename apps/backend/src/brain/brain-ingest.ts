@@ -28,6 +28,7 @@ import { pruneBrainVectors } from "./brain-confirm.js";
 import { resolveEntity } from "./brain-entities.js";
 import { BRAIN_EXTRACT_MAX_INPUT_CHARS, extractBrainClaims } from "./brain-extract.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
+import { autoAcceptTrustedClaims } from "./brain-trusted.js";
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
 /** Part size for room text. Below the extraction budget, so redaction never pushes a part over. */
 const BRAIN_ROOM_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
@@ -68,8 +69,58 @@ export function splitBrainText(text: string, size: number): string[] {
   return parts;
 }
 
+/** Deployment gate. One install serves many workspaces, so each one also opts in (`companyBrainOnFor`). */
 export function companyBrainEnabled(env: unknown): boolean {
   return flag(env, "SHIBA_COMPANY_BRAIN") === "1";
+}
+
+/** Brain workspace id for an org scope: the bare `ws_…` id, or "self-hosted" for the personal workspace. */
+export function brainWorkspaceForOrg(orgId: string | null | undefined): string {
+  return (orgId ?? "self-hosted").replace(/^team:/, "");
+}
+
+/**
+ * The brain runs for a workspace only when the deployment flag is on and the workspace's owner
+ * or admin turned it on. A missing row, or any read error, means off.
+ */
+export async function companyBrainOnFor(
+  env: Pick<Env, "AGENT_AUDIT">,
+  workspaceId: string,
+): Promise<boolean> {
+  try {
+    return await readCompanyBrainSwitch(env, workspaceId);
+  } catch {
+    return false;
+  }
+}
+
+/** Like companyBrainOnFor, but a read error throws, so the settings page never shows "off" by mistake. */
+export async function readCompanyBrainSwitch(
+  env: Pick<Env, "AGENT_AUDIT">,
+  workspaceId: string,
+): Promise<boolean> {
+  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return false;
+  const row = await env.AGENT_AUDIT.prepare(
+    "SELECT enabled FROM brain_workspace_settings WHERE workspace_id=?",
+  )
+    .bind(workspaceId)
+    .first<{ enabled: number }>();
+  return Number(row?.enabled) === 1;
+}
+
+export async function setCompanyBrainEnabled(
+  env: Pick<Env, "AGENT_AUDIT">,
+  workspaceId: string,
+  enabled: boolean,
+  userId: string,
+  now = Date.now(),
+): Promise<void> {
+  await env.AGENT_AUDIT.prepare(
+    `INSERT INTO brain_workspace_settings (workspace_id, enabled, updated_by, updated_at) VALUES (?,?,?,?)
+     ON CONFLICT(workspace_id) DO UPDATE SET enabled=excluded.enabled, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
+  )
+    .bind(workspaceId, enabled ? 1 : 0, userId, now)
+    .run();
 }
 
 interface SourceText {
@@ -96,11 +147,12 @@ export async function scheduleBrainExtraction(
   env: Env,
   message: BrainExtractMessage,
 ): Promise<void> {
-  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return;
+  if (!(await companyBrainOnFor(env, message.workspaceId))) return;
   try {
     if (env.INGEST_QUEUE)
       await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
-    else await runBrainExtraction(env, message);
+    // With no queue the job runs now, still through the workspace's writer.
+    else await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
   } catch (error) {
     console.error(
       "brain extraction could not be scheduled",
@@ -109,7 +161,7 @@ export async function scheduleBrainExtraction(
   }
 }
 
-async function knowledgeSourceText(
+export async function knowledgeSourceText(
   env: Env,
   message: BrainExtractMessage,
 ): Promise<SourceText | null> {
@@ -143,7 +195,7 @@ async function knowledgeSourceText(
   };
 }
 
-async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
+export async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
   const workspaceId = collaborationWorkspaceFor(message.workspaceId);
   const room = await env.AGENT_AUDIT.prepare(
     "SELECT title, created_by_user_id FROM collaboration_rooms WHERE tenant_id=? AND workspace_id=? AND room_id=?",
@@ -193,6 +245,8 @@ export interface BrainExtractionResult {
   pending: number;
   unresolved: number;
   known: number;
+  /** Of `pending`, how many a trusted source accepted at once. */
+  autoAccepted?: number;
   skipped?: "disabled" | "stale" | "empty";
 }
 
@@ -202,7 +256,8 @@ export async function runBrainExtraction(
   extract: typeof extractBrainClaims = extractBrainClaims,
 ): Promise<BrainExtractionResult> {
   const empty = { pending: 0, unresolved: 0, known: 0 };
-  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return { ...empty, skipped: "disabled" };
+  // Checked again when the job runs: the workspace can be switched off while a job is queued.
+  if (!(await companyBrainOnFor(env, message.workspaceId))) return { ...empty, skipped: "disabled" };
   const store = new BrainStore(env.AGENT_AUDIT);
   await pruneBrainVectors(env, store).catch(() => undefined);
   const source =
@@ -220,7 +275,9 @@ export async function runBrainExtraction(
     return { ...empty, skipped: "stale" };
   if (message.sourceKind !== "room")
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
-  const result = { ...empty };
+  const result: BrainExtractionResult = { ...empty };
+  /** New claims with a record; a trusted source accepts them after the fence below. */
+  const matched: string[] = [];
   for (const claim of claims) {
     const value = (
       claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
@@ -261,7 +318,7 @@ export async function runBrainExtraction(
         await resolveEntity(env, store, message.workspaceId, claim.object, claim.objectKind, [])
       ).entityId;
     }
-    await store.insertClaim({
+    const claimId = await store.insertClaim({
       workspaceId: message.workspaceId,
       entityId: subject.entityId,
       subject: claim.subject,
@@ -281,9 +338,12 @@ export async function runBrainExtraction(
       textHash: await claimTextHash(claimSearchText(claim.subject, claim.predicate, value)),
       confirmedBy: null,
       confirmedAt: null,
+      pendingAliases: subject.aliases,
     });
-    if (subject.entityId) result.pending += 1;
-    else result.unresolved += 1;
+    if (subject.entityId) {
+      result.pending += 1;
+      matched.push(claimId);
+    } else result.unresolved += 1;
   }
   // A newer version can land while this job inserts. Its claims win: drop this version's
   // unconfirmed rows, so nothing stale waits for review.
@@ -291,5 +351,13 @@ export async function runBrainExtraction(
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
     return { ...empty, skipped: "stale" };
   }
+  const autoAccepted = await autoAcceptTrustedClaims(
+    env,
+    store,
+    message.workspaceId,
+    { kind: message.sourceKind, id: message.sourceId },
+    matched,
+  );
+  if (autoAccepted) result.autoAccepted = autoAccepted;
   return result;
 }

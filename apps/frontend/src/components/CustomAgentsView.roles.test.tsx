@@ -199,7 +199,7 @@ describe("role drafts in the Bots directory", () => {
       },
     });
     expect(launch).toHaveBeenCalledWith(expect.objectContaining({ slug: template.slug, config: expect.objectContaining({ name: editedName }) }));
-    expect(server.request.mock.calls.every(([url]) => url === "/api/custom-agents")).toBe(true);
+    expect(server.request.mock.calls.every(([url]) => url === "/api/custom-agents" || url === "/api/custom-agents/surfaces")).toBe(true);
   });
 
   it("retains the chosen role when both its name and slug are customized and the draft is restored", async () => {

@@ -5,6 +5,15 @@ import { viewButtonClass } from "../ui/button-classes";
 
 const ICON = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-(--muted-foreground-1) transition-colors hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)";
 
+/** Goes back to the list on a narrow screen, also while a conversation loads or cannot load. */
+export function AllConversationsButton({ onClick, className = "" }: { onClick: () => void; className?: string }): JSX.Element {
+  return (
+    <button type="button" aria-label="All conversations" title="All conversations" onClick={onClick} className={`${ICON} ${className} @3xl/view:hidden`}>
+      <ArrowLeft aria-hidden="true" className="size-4" />
+    </button>
+  );
+}
+
 /** Room name, who is here now, and the way to everything that is not the chat itself. */
 export function RoomHeader({ title, visibility, memberCount, onlineCount, connected, presence, detailsOpen, detailsRef, cursorsShown, onShowRooms, onShowPeople, onRequestWork, onCopyLink, onCursorsShownChange, onDetailsOpenChange, onOpenNotes, onOpenSlack }: {
   title: string;
@@ -28,9 +37,7 @@ export function RoomHeader({ title, visibility, memberCount, onlineCount, connec
   const members = `${memberCount} ${memberCount === 1 ? "member" : "members"}`;
   return (
     <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-(--border-1) py-1 px-1 @3xl/view:pl-4 @3xl/view:pr-2">
-      <button type="button" aria-label="All conversations" title="All conversations" onClick={onShowRooms} className={`${ICON} @3xl/view:hidden`}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-      </button>
+      <AllConversationsButton onClick={onShowRooms} />
       <div className="min-w-0 flex-1 pr-2">
         <h2 title={title} className="truncate text-[15px] font-semibold leading-5 text-(--fg)">{title}</h2>
         <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] leading-4 text-(--muted-foreground-2)">

@@ -72,7 +72,7 @@ A template cannot send campaigns, update customer records or make payments by it
 
 ## Use the employee's page
 
-Select the employee's name or **Open** on its card. The page has five sections:
+Select the employee's name or **Open** on its card. The page has six sections. In a team workspace it has one more, **Chat**:
 
 | Section | What it shows |
 | --- | --- |
@@ -80,7 +80,9 @@ Select the employee's name or **Open** on its card. The page has five sections:
 | **Work** | Recent threads, recent work and runs. In a team workspace, also its task queue. |
 | **Goals** | Outcomes, plans and linked approvals. |
 | **Tools** | The tools it can use. |
+| **Slack** | Where people reach it in Slack. See [Put an employee in Slack](/docs/slack-employees/). |
 | **Access** | Who can use it, and whose authority it acts with. |
+| **Chat** | Your private chat with it, in a team workspace. See [Chat with an employee](/docs/team-workspaces/#chat-with-an-employee). |
 
 **Chat**, **Edit profile** and **Edit avatar** are at the top. To continue earlier work, open **Work** and choose a thread. Start a new conversation for unrelated work.
 

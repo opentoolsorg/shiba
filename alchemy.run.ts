@@ -120,6 +120,8 @@ export const ACCESS_BYPASS_PATHS = [
   "/api/slack/sync/events",
   "/api/slack/command",
   "/api/slack/interact",
+  // Each AI employee with its own Slack app has its own events address.
+  "/api/slack/employees/*",
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",
@@ -354,6 +356,10 @@ export const Worker = Cloudflare.Worker("Worker", {
     }),
     DataTable: Cloudflare.DurableObject("DataTable", {
       className: "DataTable",
+    }),
+    // One company-brain writer per workspace; it serializes writes and stores nothing.
+    BRAIN_WRITER: Cloudflare.DurableObject("BrainWriter", {
+      className: "BrainWriter",
     }),
 
     // Megaplan stores — wrangler keeps `__PENDING__` ids until the resources
