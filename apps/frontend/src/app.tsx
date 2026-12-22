@@ -57,6 +57,7 @@ import {
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
+import { AccessRequestsCard } from "./components/AccessRequestsCard";
 import { TeamStartCard } from "./components/TeamStartCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
@@ -6215,7 +6216,7 @@ export function App(): React.JSX.Element {
                     onOpenGroupChats={() => openView("collaboration")}
                     onChatWithEmployee={chatWithFirstEmployee}
                   />
-                ) : undefined}
+                ) : !teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
                 runs={retainedRuns}
                 pendingApprovals={pendingApprovals}
                 storedApprovals={visibleStoredApprovals}

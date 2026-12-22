@@ -19,6 +19,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     "Hosted page files are served only for an unguessable view or share token that is rechecked per request.",
   "oauth-public": "OAuth clients require anonymous discovery, registration and grant exchange.",
   "waitlist-signup": "Anonymous POST signup; other methods remain gated at ingress.",
+  "access-request":
+    "A person without an account asks for access by POST. It stores one request, answers every address the same and has IP and daily limits.",
   health: "Read-only GET/HEAD liveness; other methods remain gated at ingress.",
   "v1-schema": "Published GET API schema; other methods remain gated at ingress.",
   "public-static": "GET public site content and browser assets carry no private data.",
@@ -98,6 +100,8 @@ const PATHS = [
   "/.well-known/apple-app-site-association",
   "/.well-known/assetlinks.json",
   "/api/waitlist",
+  "/api/access-requests",
+  "/api/access-requests/acr_one/invite",
   "/api/admin/waitlist",
   "/api/health",
   "/internal/health",
@@ -219,6 +223,16 @@ const request = (path: string, method = "GET") =>
 // The broad workspace handler already consumes events; changing that is separate work.
 const INTENDED_SHADOWS = Object.fromEntries(
   [
+    [
+      "access-request",
+      "access-requests-owner agentResponse apiMiss assets sandboxResponse",
+      "The public POST comes first. The same handler asks for the owner's session on every other method and path.",
+    ],
+    [
+      "access-requests-owner",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
     [
       "acpProviderResponse",
       "agentResponse apiMiss assets sandboxResponse",

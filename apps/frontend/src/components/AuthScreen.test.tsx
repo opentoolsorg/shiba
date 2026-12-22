@@ -211,16 +211,34 @@ describe("AuthScreen", () => {
     expect(screen.queryByRole("button", { name: /Continue with Company/ })).toBeNull();
   });
 
-  it.each([true, false])("hides the setup token when an owner exists (locked: %s)", async (locked) => {
-    policies(true, false, { ownerExists: true, requiresToken: true, requiresOwnerEmail: false, locked });
+  it.each([true, false])("offers the request form, and no setup token, when an owner exists (locked: %s)", async (locked) => {
+    const fetcher = policies(true, false, { ownerExists: true, requiresToken: true, requiresOwnerEmail: false, locked });
     render(<AuthScreen onSignedIn={vi.fn()} />);
-    await screen.findByRole("button", { name: /Continue with Google/ });
-    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
+    expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
     expect(screen.queryByLabelText(/setup token/i)).toBeNull();
-    expect(screen.getByText("New members need a workspace invitation.")).toBeTruthy();
-    expect(screen.getByLabelText(/name/i)).toBeTruthy();
-    expect(screen.getByLabelText(/email/i)).toBeTruthy();
-    expect(screen.getByLabelText(/password/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "ana@acme.test" } });
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "Acme" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask for access" }));
+    expect((await screen.findByRole("status")).textContent).toContain("We have your request. If it is accepted, an invitation comes to ana@acme.test.");
+    expect(fetcher).toHaveBeenCalledWith("/api/access-requests", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ email: "ana@acme.test", company: "Acme", name: "", note: "", website: "" }),
+    }));
+    expect(signUp).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Have an account? Sign in" }));
+    expect(screen.getByLabelText(/^password/i)).toBeTruthy();
+  });
+
+  it("opens the request form from a link, keeps the answers and shows a refusal", async () => {
+    window.history.replaceState(null, "", "/app/?access=request");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Too many people asked today. Try again tomorrow." }, { status: 429 })));
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "ana@acme.test" } });
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "Acme" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask for access" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many people asked today. Try again tomorrow.");
+    expect((screen.getByLabelText("Company name") as HTMLInputElement).value).toBe("Acme");
   });
 
   it.each([

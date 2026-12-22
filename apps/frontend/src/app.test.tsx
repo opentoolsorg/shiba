@@ -229,6 +229,31 @@ describe("legacy shell URL preservation", () => {
   });
 });
 
+describe("requests for access", () => {
+  it("opens the request form for a signed-out person who follows its link", async () => {
+    window.history.replaceState(null, "", "/app/?access=request");
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url) === "/api/whoami"
+      ? Response.json({ code: "better_auth" }, { status: 401 }) : Response.json({ ownerExists: true, requiresToken: false, requiresOwnerEmail: false, locked: false })));
+    render(<App />);
+    await screen.findByRole("heading", { name: "Ask for access" });
+    expect(screen.getByLabelText("Company name")).toBeInTheDocument();
+  });
+
+  it("shows the waiting requests on the personal Home", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/dashboard/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "better-auth" });
+      if (String(url) === "/api/access-requests") return Response.json({ more: false, requests: [{ id: "acr_1", email: "ana@acme.test", name: null, company: "Acme", note: null, createdAt: 1, invitedAt: null }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { name: "Requests for access" });
+    expect(screen.getByRole("button", { name: "Invite ana@acme.test" })).toBeInTheDocument();
+  });
+});
+
 describe("app employee onboarding", () => {
   it("lets navigation leave an invalid room link without switching workspaces", async () => {
     const workspaceId = `ws_${"a".repeat(24)}`;

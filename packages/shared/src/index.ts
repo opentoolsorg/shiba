@@ -103,6 +103,7 @@ export * from "./research-ledger.js";
 export * from "./marketing-claims.js";
 export * from "./thread-messages.js";
 export * from "./team-workspaces.js";
+export * from "./access-requests.js";
 export * from "./workspace-behaviour.js";
 export * from "./workspace-app-requests.js";
 export * from "./workspace-integrations.js";

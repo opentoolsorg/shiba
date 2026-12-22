@@ -1,5 +1,6 @@
 import { legacyDashboardTargetForPath, mergeDashboardRedirectTarget } from "@shiba/shared";
 import { getAgentByName, routeAgentRequest } from "agents/routing";
+import { handleAccessRequests } from "../access-requests-routes.js";
 import { handleActivity } from "../activity-routes.js";
 import { handleAgentHostAdmin, handleAgentHostDevice } from "../agent-host-routes.js";
 import { handleApiKeys } from "../api-keys-routes.js";
@@ -352,6 +353,10 @@ export const handlers = {
   async waitlistResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleWaitlist(request, env);
+  },
+  async accessRequestsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleAccessRequests(request, env);
   },
   async callbackMethod(context: RequestContext): Promise<Response | null> {
     const { request, url } = context;

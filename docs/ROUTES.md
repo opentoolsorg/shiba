@@ -68,6 +68,8 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | oauth-consent | authenticated | `*` | `^/oauth/authorize$` | session | Browser consent requires session. |
 | waitlist-signup | authenticated | `*` | `^/api/waitlist$` | public | Anonymous signup; public ingress permits POST only. |
 | waitlist-admin | authenticated | `*` | `^/api/admin/waitlist$` | session |  |
+| access-request | authenticated | `POST` | `^/api/access-requests$` | public | Anonymous request for access; it only stores the request. |
+| access-requests-owner | authenticated | `*` | `^/api/access-requests(?:/\|$)` | session | The handler admits the first account of the deployment only. |
 | callbackMethod | authenticated | `*` | `^/api/(?:slack/(?:events\|command\|interact)\|telegram/webhook\|discord/interactions\|github/webhook\|linear/webhook\|sentry/webhook\|trigger)$` | signature |  |
 | health | authenticated | `*` | `^/(?:api\|internal)/health$` | public | Read-only health; ingress permits GET/HEAD only. |
 | metadata | authenticated | `*` | `^/api/(?:whoami$\|email/openapi\.json$\|setup/\|agents$\|model-config)` | session |  |

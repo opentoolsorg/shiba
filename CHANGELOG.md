@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- A person without an invitation can ask for access. **Ask for access** on the sign-in page takes a work email, a company name, an optional name and an optional note, and `/app/?access=request` opens it directly. The first account of the deployment sees the requests on its personal **Home**. **Invite** makes a workspace for the company and emails its first owner a link that works for 24 hours. When no email can go out, Home gives the link to copy. Sign-up stays by invitation only. Needs migration 0112.
 - A team workspace opens on **Home**, and Home is in the Work menu. While the workspace is new, Home asks an owner one question and lists five first steps, from the AI key to inviting the team. Members see where to begin. A step is done only when its record exists.
 - `COMMERCIAL_LICENSE.md` describes a paid license as a second option beside AGPL-3.0-only. Shiba stays open source, and use under the AGPL stays free at any company size. `NOTICE.md` lists the notices for code from other projects, and `CONTRIBUTING.md` has new terms for contributions.
 - The website has a Connectors page at `/connectors/` with search, filters and a page for each app. Each app shows its real state: built in, short setup, or ask for it. A form opens an app request on GitHub.
