@@ -85,7 +85,10 @@ const privacySchema = {
           In the app, only the account that was made first can see the requests. On <code>app.tryshiba.dev</code>, that is the maintainer of this project. Other members, workspace owners and API keys cannot see them. The form sends no email and opens no account. If the maintainer invites you, the app emails you a link that works for 24 hours.
         </p>
         <p>
-          The maintainer can delete a request at any time. An unanswered request leaves the list after 180 days, and an invited one 30 days after the last invitation. The app erases these old records when the next person sends the form, so a record can stay until then. Deleting a request does not cancel an invitation that was sent, and it does not delete a workspace.
+          The maintainer can delete a request at any time. The app also erases old requests by itself: an unanswered one after 180 days, and an invited one 30 days after the last invitation. Deleting a request does not cancel an invitation that was sent, and it does not delete a workspace.
+        </p>
+        <p>
+          If you are invited, your email address is also kept in two other places: the invitation record of your workspace, and the app's log of sent email. The log also keeps the name of the workspace. The clean-up of old requests does not erase these two records, and they have no end date yet.
         </p>
       </div>
     </section>
