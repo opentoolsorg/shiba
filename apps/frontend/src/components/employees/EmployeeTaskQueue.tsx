@@ -35,7 +35,7 @@ export function EmployeeTaskQueue({ employee, tasks, loading = false, reassignTa
         <h3 className="text-xs font-medium text-(--fg)">Assigned tasks</h3>
         <p className={`mt-0.5 text-[12px] ${MUTED}`}>{employee.config.name} does not start a saved task by itself. Open the task to ask.</p>
       </div>
-      <span className="border border-(--line) px-1.5 font-mono text-[12px] text-(--ink-2)">{queue.length} open</span>
+      {queue.length ? <span className={`text-[12px] tabular-nums ${MUTED}`}>{queue.length} open</span> : null}
     </div>
     {onCreate ? <form onSubmit={(event) => void submit(event)} className="mt-3 flex gap-2">
       <label className="sr-only" htmlFor="employee-queue-task">Add a task for {employee.config.name}</label>

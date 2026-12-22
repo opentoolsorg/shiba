@@ -7,13 +7,12 @@ import { SHIBA_BRAND_LOOK } from "./ShibaMark";
 
 export type { AgentAvatarStatus };
 
-const statusColor: Record<AgentAvatarStatus, string> = {
-  idle: "bg-slate-400",
+/** A dot says that something happens or waits. A quiet employee gets none, because a dot reads as "online". */
+const statusColor: Partial<Record<AgentAvatarStatus, string>> = {
   working: "bg-emerald-500",
   waiting: "bg-amber-500",
   "needs-approval": "bg-amber-500",
   failed: "bg-red-500",
-  asleep: "bg-slate-400",
 };
 
 const initialsClass = "inline-flex size-full items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100";
@@ -63,7 +62,7 @@ export function AgentAvatar({ id, name, size = 40, status, role, mascotPreset, l
       ) : (
         <AgentMascot look={resolved} expression={expression} live={live} small={size <= 24} label={decorative ? undefined : name} />
       )}
-      {status ? <span role="img" aria-label={status} className={`absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${statusColor[status]} ${status === "working" ? "motion-safe:animate-pulse" : ""}`} /> : null}
+      {status && statusColor[status] ? <span role="img" aria-label={status} className={`absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${statusColor[status]} ${status === "working" ? "motion-safe:animate-pulse" : ""}`} /> : null}
     </span>
   );
 }

@@ -80,6 +80,8 @@ describe("AgentAvatar", () => {
     expect(face("Zed").getAttribute("data-expression")).toBe("surprised");
     rerender(<AgentAvatar id="x" name="Zed" size={64} status="idle" live={false} />);
     expect(face("Zed").getAttribute("data-live")).toBe("false");
+    // A dot on a quiet employee reads as "online", so there is none.
+    expect(screen.queryByRole("img", { name: "idle" })).toBeNull();
   });
 
   it("is decorative when requested", () => {
