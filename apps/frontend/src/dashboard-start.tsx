@@ -16,7 +16,10 @@ async function needsSignIn(): Promise<boolean> {
   return body?.code === "better_auth";
 }
 
-const loadDashboard = async () => ({ App: (await import("./app")).App });
+const loadDashboard = async () => {
+  const { App, ThemedToaster } = await import("./app");
+  return { App, ThemedToaster };
+};
 
 const ConfirmHost = lazyView(() => import("./components/ui/ConfirmDialog").then((m) => ({ default: m.ConfirmHost })), { quiet: true });
 
@@ -58,8 +61,9 @@ export function DashboardStart(): JSX.Element {
   // The error boundary shows its "Try again" page.
   if (phase.name === "failed") throw phase.error;
   if (phase.name === "dashboard") {
-    const { App } = phase.dashboard;
-    return <><App invitationToken={invitationToken} signedInHere={signIns > 0} /><IdleConfirmHost /></>;
+    const { App, ThemedToaster } = phase.dashboard;
+    // The toaster is first, so it hears a message that the dashboard sends when it opens.
+    return <><ThemedToaster /><App invitationToken={invitationToken} signedInHere={signIns > 0} /><IdleConfirmHost /></>;
   }
   if (phase.name === "signed-out") {
     return <AuthScreen invitationToken={invitationToken} onSignedIn={() => {

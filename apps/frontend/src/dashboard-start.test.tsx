@@ -29,9 +29,14 @@ const signedOut = () => Response.json({ code: "better_auth" }, { status: 401 });
 async function start(load: Promise<unknown>) {
   vi.doMock("./app", async () => {
     await load;
+    const { useEffect } = await import("react");
+    const { toast } = await import("sonner");
+    const { ThemedToaster } = await import("./components/ThemedToaster");
     return {
+      ThemedToaster,
       App: ({ invitationToken, signedInHere }: { invitationToken?: string; signedInHere?: boolean }) => {
         seenByDashboard({ invitationToken, signedInHere, early: takeWhoamiBootstrap() });
+        useEffect(() => void toast("Welcome back"), []);
         return <main>Dashboard</main>;
       },
     };
@@ -93,6 +98,12 @@ describe("DashboardStart", () => {
     fireEvent.click(signIn);
     expect(await screen.findByText("Dashboard")).toBeTruthy();
     expect(seenByDashboard.mock.calls[0]?.[0]).toEqual({ invitationToken: invitation, signedInHere: true, early: null });
+  });
+
+  it("shows a message that the dashboard sends as it opens", async () => {
+    earlyAnswer(Promise.resolve(Response.json({ agent: "operator" })));
+    await start(Promise.resolve());
+    expect(await screen.findByText("Welcome back")).toBeTruthy();
   });
 
   it("shows the questions that a dashboard view asks before a destructive action", async () => {

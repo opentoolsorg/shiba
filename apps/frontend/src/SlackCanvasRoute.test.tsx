@@ -8,7 +8,7 @@ const canvas = vi.hoisted(() => vi.fn());
 const verification = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => vi.fn());
 const lazyControl = vi.hoisted(() => ({ canvas: false, quickPanel: false }));
-vi.mock("./app", () => ({ App: () => { dashboard(); return <main>Dashboard chat</main>; } }));
+vi.mock("./app", () => ({ App: () => { dashboard(); return <main>Dashboard chat</main>; }, ThemedToaster: () => null }));
 vi.mock("./components/SlackRunCanvas", () => ({
   SlackRunCanvas: (props: { search: string }) => {
     if (lazyControl.canvas) throw new Promise(() => {});

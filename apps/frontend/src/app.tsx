@@ -285,6 +285,9 @@ const RunProgressSummary = lazyView(() => import("./components/thread-page").the
 const RunUsageCard = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RunUsageCard })), { quiet: true });
 const ThreadTitleEditor = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ThreadTitleEditor })), { quiet: true });
 
+// The start screen shows it beside the dashboard, so both come in one file.
+export { ThemedToaster } from "./components/ThemedToaster";
+
 type Preloadable = { preload: () => Promise<unknown>; isLoaded: () => boolean };
 
 /** Loads view code ahead of its first render. A failure is left to that render, which loads again. */
