@@ -6743,6 +6743,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
                             key={chatAgentName}
                             runId={chatAgentName}
                             sessionId={selectedSessionId}
+                            shown={threadHasWork && !runtimeMainEmployee}
                           />
                         ) : null}
                         {chat.messages.length > 0 ? (
@@ -6807,7 +6808,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
                           id="chat-browser-panel"
                           className={runDetailsOpen ? "contents" : "hidden md:contents"}
                         >
-                          <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} />
+                          <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} quiet={!chatResponseActive} />
                         </div>
                       ) : null}
 
