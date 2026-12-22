@@ -270,7 +270,10 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/brain/")) return null;
   if (!env.AGENT_AUDIT || !companyBrainEnabled(env))
-    return json({ error: "The company brain is off on this deployment." }, 404);
+    return json(
+      { error: "The company brain is off on this deployment.", code: "brain_off_deployment" },
+      404,
+    );
   const { userId, authorized } = await resolveRequestIdentity(request, env);
   if (!authorized || !userId) return json({ error: "Authentication required." }, 401);
   // Members may send corrections; the role check below keeps guests out.
@@ -312,7 +315,11 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
 
   if (!(await companyBrainOnFor(env, workspaceId)))
     return json(
-      { error: "The company brain is off for this workspace. A workspace owner or admin can turn it on in workspace settings." },
+      {
+        error:
+          "The company brain is off for this workspace. A workspace owner or admin can turn it on in workspace settings.",
+        code: "brain_off_workspace",
+      },
       404,
     );
   const reader = new BrainReader(env, userId, workspaceId);

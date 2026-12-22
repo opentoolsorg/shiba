@@ -373,6 +373,7 @@ describe("company brain routes", () => {
       body: {
         error:
           "The company brain is off for this workspace. A workspace owner or admin can turn it on in workspace settings.",
+        code: "brain_off_workspace",
       },
     });
     const fact = { subject: "Falcon", subjectKind: "project", predicate: "status", value: "Paused" };

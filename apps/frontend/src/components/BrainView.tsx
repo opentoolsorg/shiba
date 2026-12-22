@@ -73,6 +73,8 @@ export class BrainRequestError extends Error {
   constructor(
     message: string,
     readonly status: number | null,
+    /** The server's error code, when it sent one (e.g. "brain_off_deployment"). */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -113,11 +115,12 @@ async function brainJson<T>(path: string, workspaceId?: string, init?: RequestIn
   } catch {
     throw new BrainRequestError(BRAIN_OFFLINE_TEXT, null);
   }
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string; code?: string };
   if (!response.ok)
     throw new BrainRequestError(
       brainErrorText(response.status, typeof body.error === "string" ? body.error : undefined),
       response.status,
+      typeof body.code === "string" ? body.code : undefined,
     );
   return body;
 }
@@ -543,7 +546,12 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
         brainJson<Partial<BrainOpenItems>>("/api/brain/open-items", workspaceId),
       ]);
       if (settings.status === "rejected") {
-        if (settings.reason instanceof BrainRequestError && settings.reason.status === 404)
+        // Only the deployment's own "off" answer means that; another 404 (a workspace you left,
+        // a membership read that failed) is an error with Try again.
+        if (
+          settings.reason instanceof BrainRequestError &&
+          settings.reason.code === "brain_off_deployment"
+        )
           setGate({ kind: "deployment-off" });
         else fail(settings.reason);
         return;

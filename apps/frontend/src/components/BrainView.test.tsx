@@ -45,7 +45,7 @@ function mockFetch(
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
         workspace: new Headers(init?.headers).get("X-Shiba-Workspace"),
       });
-      const off = { error: "The company brain is off on this deployment." };
+      const off = { error: "The company brain is off on this deployment.", code: "brain_off_deployment" };
       if (url === "/api/brain/settings") {
         if (settings === "missing") return Response.json(off, { status: 404 });
         if (init?.method === "PUT") settings = { ...settings, enabled: true };
@@ -267,6 +267,16 @@ describe("BrainView", () => {
     expect(await screen.findByText("Company brain is not available")).toBeTruthy();
     expect(screen.getByText(/does not have Company brain/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Turn on Company brain" })).toBeNull();
+  });
+
+  it("treats another 404 from the settings read as an error with Try again", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "Workspace not found." }, { status: 404 })),
+    );
+    render(<BrainView />);
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("Company brain is not available")).toBeNull();
   });
 
   it("lets an owner turn the brain on from the view, then shows the first-run guide", async () => {
