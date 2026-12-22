@@ -1,4 +1,3 @@
-import { getAgentByName } from "agents/routing";
 import { CUSTOM_AGENT_ROLE_TEMPLATE_IDS, deriveOnboardingStatus, onboardingTaskText, type AcpProviderCard, type OnboardingStatus } from "@shiba/shared";
 import { z } from "zod";
 import type { Env } from "./env.js";
@@ -6,6 +5,7 @@ import { readProviderSnapshot } from "./acp-providers.js";
 import { ensureBetterAuthSchema, isBetterAuthConfigured, resolveBetterAuthSessionAccount } from "./better-auth.js";
 import { getCustomAgentById, getCustomAgentVersion } from "./custom-agents-store.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest } from "./org-request-auth.js";
+import { orchestratorStub } from "./platform/do-resolver.js";
 import { withCurrentSkillAuthority } from "./team-skill-authority.js";
 import { teamMembershipWriteGuard } from "./team-skill-grant.js";
 import { ownerMemoryStub } from "./memory-do.js";
@@ -148,7 +148,7 @@ async function readProviders(env: Env, ownerEmail: string): Promise<readonly Acp
 export async function readSuccessfulRunEvidence(
   env: Env,
   ownerEmail: string,
-  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = (target, name) => getAgentByName(target.WorkOrchestrator, name),
+  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = async (target, name) => orchestratorStub(target.WorkOrchestrator, name),
 ): Promise<boolean | null> {
   try {
     const base = await getAgent(env, ownerEmail);
@@ -183,7 +183,7 @@ export async function readSuccessfulRunEvidence(
 export async function readAcceptedDeliverableEvidence(
   env: Env,
   ownerEmail: string,
-  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = (target, name) => getAgentByName(target.WorkOrchestrator, name),
+  getAgent: (env: Env, name: string) => Promise<RunAgentStub> = async (target, name) => orchestratorStub(target.WorkOrchestrator, name),
   draftTaskId?: string,
   draftTaskVersion?: number,
 ): Promise<boolean | null> {
@@ -243,10 +243,17 @@ export async function readAcceptedDeliverableEvidence(
   }
 }
 
-async function readEvidence(env: Env, identity: OnboardingIdentity, deps: OnboardingProgressDeps, progress: OnboardingProgress) {
-  const [providers, successfulRun, acceptedDeliverable] = await Promise.all([
+/** Evidence that the saved progress does not change. It never rejects: an outage reads as null. */
+function readAccountEvidence(env: Env, identity: OnboardingIdentity, deps: OnboardingProgressDeps) {
+  return Promise.all([
     (deps.readProviders ?? readProviders)(env, identity.ownerEmail).catch(() => null),
     (deps.readSuccessfulRun ?? ((target, email) => readSuccessfulRunEvidence(target, email, deps.getRunAgent)))(env, identity.ownerEmail).catch(() => null),
+  ]);
+}
+
+async function readEvidence(env: Env, identity: OnboardingIdentity, deps: OnboardingProgressDeps, progress: OnboardingProgress, account = readAccountEvidence(env, identity, deps)) {
+  const [[providers, successfulRun], acceptedDeliverable] = await Promise.all([
+    account,
     progress.draftTaskId && progress.draftTask?.preparedAt !== null && progress.draftTask
       ? (deps.readAcceptedDeliverable ?? ((target, email, id, version) => readAcceptedDeliverableEvidence(target, email, deps.getRunAgent, id, version)))(env, identity.ownerEmail, progress.draftTaskId, progress.draftTask.version).catch(() => null)
       : Promise.resolve(false),
@@ -439,6 +446,8 @@ export async function handleOnboardingProgress(request: Request, env: Env, deps:
     if (!env.AGENT_AUDIT) throw new Error("Progress storage unavailable.");
     const db = env.AGENT_AUDIT;
     const now = (deps.now ?? Date.now)();
+    // A read saves nothing first, so its evidence can start beside the saved progress.
+    const account = action || teamOrgId ? undefined : readAccountEvidence(env, identity, deps);
     const opened = await writeAndReadStored(db, storedIdentity.userId, db.prepare(`INSERT INTO user_onboarding_progress (user_id,current_step,revision,created_at,updated_at)
       SELECT ?,'channels',0,?,? WHERE 1=1${guard.sql} ON CONFLICT(user_id) DO NOTHING`).bind(storedIdentity.userId, now, now, ...guard.values));
     const update = action && (action.action === "save-draft" || action.action === "prepare-task")
@@ -460,7 +469,7 @@ export async function handleOnboardingProgress(request: Request, env: Env, deps:
     if (!snapshot) throw new Error("Progress row unavailable.");
     // withCurrentSkillAuthority reads the membership again before this leaves the Worker.
     if (teamOrgId) return progressResponse(toProgress(snapshot));
-    const evidence = await readEvidence(env, identity, deps, toProgress(snapshot));
+    const evidence = await readEvidence(env, identity, deps, toProgress(snapshot), account);
     let current: StoredProgress | null;
     try { current = await persistEvidence(db, identity.userId, evidence, now, snapshot.revision); }
     catch {
