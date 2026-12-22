@@ -19,7 +19,8 @@ import {
 } from "./app-state";
 
 export const appGridClass = "grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3";
-const cardClass = "flex min-h-42 min-w-0 flex-col rounded-(--radius-card-sm) border border-(--border-1) bg-(--card) p-4";
+/** As high as its content. The grid makes the cards of one row equal. */
+const cardClass = "flex min-w-0 flex-col rounded-(--radius-card-sm) border border-(--border-1) bg-(--card) p-4";
 
 export interface AppCardActions {
   /** Provider key of the app whose sign-in is open now. */
@@ -116,7 +117,7 @@ export function AppCard({ providerKey, item, connection, viewer, configured, req
   );
 }
 
-/** Same grid and card size as the real list, so nothing moves when it loads. */
+/** Same grid as the real list, with the size of a card that has a button. */
 export function AppGridSkeleton(): JSX.Element {
   return (
     <div role="status" aria-busy="true">
