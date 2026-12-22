@@ -18,13 +18,14 @@ import type { EmployeeStatus } from "../../agent-status";
 import { EmployeeAvatarEditor } from "./EmployeeAvatarEditor";
 import { EmployeeStatusChip } from "./EmployeeStatusChip";
 import { EmployeeAccessSection } from "./EmployeeAccessSection";
+import { EmployeeChatSection } from "./EmployeeChatSection";
 import { EmployeeProfileSection } from "./EmployeeProfileSection";
 import { EmployeeToolsSection } from "./EmployeeToolsSection";
 import { EmployeeWorkSection } from "./EmployeeWorkSection";
 import { useEmployeeAccessLevel } from "./useEmployeeAccessLevel";
 import { useEmployeeToolPolicy } from "./useEmployeeToolPolicy";
 
-const SECTION_LABEL: Record<EmployeeSection, string> = { profile: "Profile", work: "Work", goals: "Goals", tools: "Tools", access: "Access" };
+const SECTION_LABEL: Record<EmployeeSection, string> = { profile: "Profile", chat: "Chat", work: "Work", goals: "Goals", tools: "Tools", access: "Access" };
 
 export interface EmployeePageProps {
   employee: CustomAgentWire;
@@ -43,6 +44,10 @@ export interface EmployeePageProps {
   onOpenEmployee?: (employeeId: string) => void;
   /** Starts or resumes a conversation. Absent where the viewer cannot start one. */
   onChat?: (employee: CustomAgentWire) => Promise<unknown> | unknown;
+  /** Team only: makes a room that other members can join, with this employee in it. */
+  onStartRoom?: (employee: CustomAgentWire) => Promise<unknown> | unknown;
+  /** Team only: opens "AI for this workspace". */
+  onOpenAiSettings?: () => void;
   onEdit?: (employee: CustomAgentWire) => void;
   onRestored?: (employee: CustomAgentWire) => void;
   /** Receives the server's record after an avatar save, so the roster and this page show the same version. */
@@ -80,7 +85,7 @@ export function EmployeePage(props: EmployeePageProps): JSX.Element {
 
 /** The one page for an employee. Sections are addressable URLs; nothing here grants access, credentials or approval. */
 function EmployeePageBody({
-  employee, employees, section = "profile", status, actorId, workspaceId, workspaceName, workspaceMembers, onBack, onSelectSection, onOpenEmployee, onChat, onEdit, onRestored, onChanged,
+  employee, employees, section: requestedSection = "profile", status, actorId, workspaceId, workspaceName, workspaceMembers, onBack, onSelectSection, onOpenEmployee, onChat, onStartRoom, onOpenAiSettings, onEdit, onRestored, onChanged,
   onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, onOpenThread, threads, threadsLoading, threadsUnavailable,
   sharedTasks, sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, onOpenHandoff, runs,
 }: EmployeePageProps): JSX.Element {
@@ -93,17 +98,20 @@ function EmployeePageBody({
   const level = access.status === "ready" ? access.level : null;
   const canManage = !workspaceId || level === "manage";
   const canChat = !workspaceId || level === "chat" || level === "manage";
-  const [busy, setBusy] = useState<"chat" | "restore" | null>(null);
+  // A personal chat has its own page with threads, so only a team employee has the Chat section.
+  const sections = EMPLOYEE_SECTIONS.filter((id) => id !== "chat" || (workspaceId && !archived));
+  const section = sections.includes(requestedSection) ? requestedSection : "profile";
+  const [busy, setBusy] = useState<"chat" | "room" | "restore" | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement | null>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [employee.id]);
 
-  const chat = async () => {
-    if (!onChat || busy) return;
-    setBusy("chat");
+  const start = async (kind: "chat" | "room", open: typeof onChat) => {
+    if (!open || busy) return;
+    setBusy(kind);
     setNotice(null);
-    try { await onChat(employee); } catch (error) { setNotice({ tone: "err", text: error instanceof Error ? error.message : "Could not start a conversation." }); } finally { setBusy(null); }
+    try { await open(employee); } catch (error) { setNotice({ tone: "err", text: error instanceof Error ? error.message : "Could not start a conversation." }); } finally { setBusy(null); }
   };
   const restore = async () => {
     if (!onRestored || busy || !canManage) return;
@@ -136,14 +144,15 @@ function EmployeePageBody({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        {onChat && !archived ? <button type="button" className={PRIMARY} disabled={!canChat || busy !== null} onClick={() => void chat()}>{busy === "chat" ? "Opening chat…" : "Chat"}<span className="sr-only"> with {config.name}</span></button> : null}
+        {onChat && !archived && section !== "chat" ? <button type="button" className={PRIMARY} disabled={!canChat || busy !== null} onClick={() => void start("chat", onChat)}>{busy === "chat" ? "Opening chat…" : "Chat"}<span className="sr-only"> with {config.name}</span></button> : null}
+        {onStartRoom && !archived ? <button type="button" className={ACTION} disabled={!canChat || busy !== null} onClick={() => void start("room", onStartRoom)}>{busy === "room" ? "Opening room…" : "Start a room"}<span className="sr-only"> with {config.name}</span></button> : null}
         {onEdit && !archived ? <button type="button" className={ACTION} disabled={!canManage || busy !== null} onClick={() => onEdit(employee)}>Edit profile</button> : null}
         {archived && onRestored && canManage ? <button type="button" className={PRIMARY} disabled={busy !== null} onClick={() => void restore()}>{busy === "restore" ? "Restoring…" : "Restore employee"}</button> : null}
       </div>
     </header>
     {notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null}
     <nav aria-label={`${config.name} sections`} className="-mx-1 flex gap-1 overflow-x-auto border-b border-(--border-1) px-1">
-      {EMPLOYEE_SECTIONS.map((id) => {
+      {sections.map((id) => {
         const current = id === section;
         return <a
           key={id}
@@ -159,6 +168,9 @@ function EmployeePageBody({
         workspaceName={workspaceName} workspaceMembers={workspaceMembers} manageGrants={access.status === "ready" && access.level === "manage" ? access.grants : undefined}
         onOpenEmployee={onOpenEmployee} onOpenToolPolicy={onOpenToolPolicy}
         onEditInstructions={onEdit && !archived && canManage ? () => onEdit(employee) : undefined} /> : null}
+      {section === "chat" && workspaceId ? level === null ? <p role="status" className={`text-xs ${MUTED}`}>Loading chat…</p>
+        : canChat ? <EmployeeChatSection employee={employee} employees={employees} workspaceId={workspaceId} workspaceMembers={workspaceMembers} onOpenAiSettings={onOpenAiSettings} />
+          : <p className={`text-xs ${MUTED}`}>You can view {config.name}, but not chat. Ask a person with manage access to change this.</p> : null}
       {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} status={status} readOnly={archived || !canChat}
         threads={threads} threadsLoading={threadsLoading} threadsUnavailable={threadsUnavailable} onOpenThread={onOpenThread}
         sharedTasks={sharedTasks} sharedTasksLoading={sharedTasksLoading} onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask}

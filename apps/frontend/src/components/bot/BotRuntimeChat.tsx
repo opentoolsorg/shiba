@@ -18,7 +18,6 @@ function runtimeMessage(id: string, role: "user" | "assistant", content: string)
 }
 
 const ROUTE_ERROR_SENTENCES: Record<string, string> = {
-  employee_runtime_funding_required: "Employee chat is not open for team workspaces yet.",
   employee_archived: "This employee is archived. Restore it to chat.",
 };
 
@@ -86,7 +85,7 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
 }
 
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = CHAT_STARTERS, beforeComposer, onSent }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = CHAT_STARTERS, beforeComposer, onSent, onTurnEnd }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
@@ -106,6 +105,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   beforeComposer?: ReactNode;
   /** Called with the text of each message the person sends. */
   onSent?: (text: string) => void;
+  /** Called when a sent message was answered or refused. */
+  onTurnEnd?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pendingUser, setPendingUser] = useState<ChatMessage | null>(null);
@@ -333,6 +334,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       await finishTurn();
     } finally {
       setBusy(false);
+      onTurnEnd?.();
     }
   };
 

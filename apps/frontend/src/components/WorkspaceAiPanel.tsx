@@ -23,6 +23,8 @@ const FIELD =
 const LABEL = "flex min-w-0 flex-col gap-1.5 text-xs font-medium text-(--fg)";
 const HINT = "text-[12px] text-(--muted-foreground-1)";
 
+interface ActionResult { ok: boolean; message: string; saved?: true }
+
 interface Form {
   provider: OrgModelProvider;
   apiKey: string;
@@ -42,11 +44,13 @@ function formFor(status: WorkspaceAiStatus, provider: OrgModelProvider): Form {
   };
 }
 
-export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
+export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithEmployee }: {
   workspaceId: string;
   canManage: boolean;
   /** Owners and admins a member can ask. */
   managers: readonly string[];
+  /** Opens a chat, offered after a save. Absent while the workspace has no employee. */
+  onChatWithEmployee?: () => void;
 }): JSX.Element {
   const titleId = useId();
   const limitHintId = useId();
@@ -54,7 +58,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState<"test" | "save" | "remove" | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [result, setResult] = useState<ActionResult | null>(null);
 
   const request = useCallback(
     <T,>(path: string, init: RequestInit = {}) =>
@@ -83,7 +87,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
     return () => controller.abort();
   }, [load]);
 
-  const act = async (action: "test" | "save" | "remove", work: () => Promise<{ ok: boolean; message: string }>) => {
+  const act = async (action: "test" | "save" | "remove", work: () => Promise<ActionResult>) => {
     setBusy(action);
     setResult(null);
     try {
@@ -158,7 +162,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
           }),
         });
         show(settings);
-        return { ok: true, message: "Saved." };
+        return { ok: true, message: "Saved.", saved: true };
       });
     };
     const remove = async () => {
@@ -267,6 +271,9 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
           <p role={result.ok ? "status" : "alert"} className={`text-xs ${result.ok ? "text-(--fg)" : "text-red-600 dark:text-red-400"}`}>
             {result.message}
           </p>
+        ) : null}
+        {result?.saved && status.provider && onChatWithEmployee ? (
+          <button type="button" className={`${viewButtonClass} justify-self-start`} onClick={onChatWithEmployee}>Chat with an employee</button>
         ) : null}
       </form>
     );

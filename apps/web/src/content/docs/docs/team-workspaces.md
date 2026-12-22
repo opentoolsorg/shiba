@@ -46,6 +46,24 @@ If you do not choose one, Shiba uses the earliest saved employee. It does the sa
 
 Members can chat with every employee by default, but they cannot edit one. An owner or admin can give more or less access under **Access** on the employee page. The member who creates an employee can manage it.
 
+## Chat with an employee
+
+1. An owner or admin opens **Settings → Team → General**.
+2. Under **AI for this workspace**, they save a key from the company's AI provider.
+3. Any member opens an employee and chooses **Chat**.
+
+Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a room**. Employees do not answer in rooms yet.
+
+The company's AI key pays for every reply. Shiba never uses its own model or your personal key for a team. Each reply counts toward the workspace's daily limit, also when one employee asks another. The count restarts at midnight UTC.
+
+| Message | What to do |
+|---|---|
+| An owner or admin needs to connect an AI key first. | Ask an owner or admin to add the key. |
+| Your company reached its daily limit of AI replies. | Wait for the next day, or ask an owner or admin to raise the limit. |
+| This chat is full. Start a new one. | Choose **Clear chat**, then send your message again. |
+
+Team chat does not start routines or coding runs, and an API key cannot use it.
+
 ## Share the context a task needs
 
 Share work in a team room that has the right people in it. Check the member list before you add a note or a file.

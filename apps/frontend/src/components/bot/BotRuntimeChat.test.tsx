@@ -274,7 +274,7 @@ describe("BotRuntimeChat", () => {
   });
 
   it.each([
-    ["employee_runtime_funding_required", "Employee chat is not open for team workspaces yet."],
+    ["employee_archived", "This employee is archived. Restore it to chat."],
     ["some_new_code", "Runtime chat failed (403)."],
   ])("never shows the raw code %s", async (code, sentence) => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("/runtime/state")

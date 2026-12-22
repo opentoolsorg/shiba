@@ -1826,6 +1826,63 @@ describe("app Work and Threads routing", () => {
     expect(readChecklist(id).done).not.toContain("first-task");
   });
 
+  it("opens a private chat from Chat in a team, survives a reload and Back, and still makes a room on request", async () => {
+    const id = `ws_${"a".repeat(24)}`, employeeId = `cag-${"1".repeat(24)}`, roomId = `room_${"b".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/custom-agents/");
+    const membership = { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 };
+    const workspace = { workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership };
+    const posts: string[] = [];
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [workspace] });
+      if (path === `/api/workspaces/${id}`) return Response.json({ workspace: { ...workspace, members: [membership], invitations: [] } });
+      if (path === "/api/custom-agents") return Response.json({ agents: [{ id: employeeId, slug: "ledger", version: 1, config: { name: "Ledger", instructions: "Reconcile." } }] });
+      if (path.endsWith("/access")) return Response.json({ level: "manage", grants: [] });
+      if (path === "/api/org/model-keys/settings") return Response.json({ settings: { configured: false, provider: null, model: null, backgroundModel: null, dailyReplyLimit: 300, repliesToday: 0, keys: [] } });
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: "default", messages: [], memories: [], executions: [] });
+      if (options?.method === "POST" && path.startsWith("/api/collaboration/rooms")) {
+        posts.push(path);
+        return Response.json({ room: { roomId } });
+      }
+      return originalFetch(url, options);
+    }));
+    const chatAddress = `/custom-agents/?employee=${employeeId}&workspace=${id}&section=chat`;
+    const address = () => window.location.pathname + window.location.search;
+    const first = render(<App />);
+    const press = async (name: string) => {
+      const button = await screen.findByRole("button", { name });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+    };
+    await press("Chat with Ledger");
+    expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+    expect(address()).toBe(chatAddress);
+    expect(posts).toEqual([]);
+
+    first.unmount();
+    const reloaded = render(<App />);
+    expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+    expect(address()).toBe(chatAddress);
+    act(() => window.history.back());
+    expect(await screen.findByRole("button", { name: "Chat with Ledger" })).toBeTruthy();
+    expect(address()).toBe("/custom-agents/");
+    act(() => window.history.forward());
+
+    await press("Connect an AI key");
+    expect(await screen.findByRole("heading", { name: "AI for this workspace" })).toBeTruthy();
+    act(() => window.history.back());
+
+    await press("Start a room with Ledger");
+    await waitFor(() => expect(posts).toEqual(["/api/collaboration/rooms", `/api/collaboration/rooms/${roomId}/agents`]));
+    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
+    reloaded.unmount();
+  }, 20_000);
+
   it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
     const id = `ws_${"a".repeat(24)}`;
     const otherId = `ws_${"b".repeat(24)}`;

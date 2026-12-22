@@ -41,6 +41,8 @@ export interface TeamWorkspaceViewProps {
   onOpenApps?: () => void;
   onOpenAgents?: () => void;
   onOpenToolPolicy?: () => void;
+  /** Opens a private chat with an employee. Absent while the workspace has none. */
+  onChatWithEmployee?: () => void;
 }
 
 export type TeamWorkspaceTab = "people" | "invitations" | "roles" | "settings";
@@ -123,6 +125,7 @@ function TeamWorkspaceSurface({
   onOpenApps,
   onOpenAgents,
   onOpenToolPolicy,
+  onChatWithEmployee,
   isCurrent,
 }: TeamWorkspaceViewProps & { isCurrent: () => boolean }): JSX.Element {
   const [workspace, setWorkspace] = useState<TeamWorkspaceDetail | null>(null);
@@ -791,6 +794,7 @@ function TeamWorkspaceSurface({
                   workspaceId={workspaceId}
                   canManage={manager}
                   managers={workspace.members.filter((item) => item.role !== "member").map((item) => item.userId).slice(0, 3)}
+                  onChatWithEmployee={onChatWithEmployee}
                 />
                 <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={manager} />
               </>

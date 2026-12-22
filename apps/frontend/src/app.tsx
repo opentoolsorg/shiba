@@ -2073,8 +2073,9 @@ export function App(): React.JSX.Element {
       document.removeEventListener("visibilitychange", recheck);
     };
   }, [privateDataEnabled, refreshProviderReadiness]);
-  // Personal chat composers wait for a usable model. Team workspaces run on the
-  // team's funded model lane, so this account's providers never gate them.
+  // Personal chat composers wait for a usable model. A team's chat runs on the
+  // company's own AI key and gates itself (EmployeeChatSection), so this
+  // account's providers never gate it.
   // "Connect a model" opens the provider list in a dialog, so the person stays
   // in the thread they were writing in.
   const [connectModelOpen, setConnectModelOpen] = useState(false);
@@ -4415,34 +4416,46 @@ export function App(): React.JSX.Element {
     return `${base}${suffix}`;
   }
 
+  /** Team only: a private room with this employee, where the creator can add other members. */
+  const startEmployeeRoom = async (profile: CustomAgentWire) => {
+    const created = await teamWorkspaceRequest<{ room: { roomId: string } }>(
+      "/api/collaboration/rooms",
+      {
+        method: "POST",
+        headers: teamWorkspaceHeaders(teamWorkspaceId),
+        body: JSON.stringify({
+          title: employeeConversationRoomTitle(profile.config.name),
+          visibility: "private",
+        }),
+      },
+    );
+    await teamWorkspaceRequest(
+      `/api/collaboration/rooms/${encodeURIComponent(created.room.roomId)}/agents`,
+      {
+        method: "POST",
+        headers: teamWorkspaceHeaders(teamWorkspaceId),
+        body: JSON.stringify({ profileId: profile.id, profileVersion: profile.version }),
+      },
+    );
+    setSharedRoomId(created.room.roomId);
+    setSharedHandoffId(undefined);
+    setSharedEmployeeId(profile.id);
+    setMainView("threads");
+    roomRoute.onRoomChange(created.room.roomId, { push: true });
+  };
+
   const handleStartAgentThread = useCallback(
     async (profile: CustomAgentWire, signal?: AbortSignal) => {
+      // In a team, Chat is the member's own one-to-one chat on the employee's page.
       if (teamWorkspaceId) {
-        const created = await teamWorkspaceRequest<{ room: { roomId: string } }>(
-          "/api/collaboration/rooms",
-          {
-            method: "POST",
-            headers: teamWorkspaceHeaders(teamWorkspaceId),
-            body: JSON.stringify({
-              title: employeeConversationRoomTitle(profile.config.name),
-              visibility: "private",
-            }),
-          },
-        );
-        await teamWorkspaceRequest(
-          `/api/collaboration/rooms/${encodeURIComponent(created.room.roomId)}/agents`,
-          {
-            method: "POST",
-            headers: teamWorkspaceHeaders(teamWorkspaceId),
-            body: JSON.stringify({ profileId: profile.id, profileVersion: profile.version }),
-          },
-        );
-        setSharedRoomId(created.room.roomId);
-        setSharedHandoffId(undefined);
-        setSharedEmployeeId(profile.id);
-        setMainView("threads");
-        roomRoute.onRoomChange(created.room.roomId, { push: true });
-        return created.room.roomId;
+        if (linkedEmployeeId === profile.id) employeeRoute.selectSection("chat");
+        else {
+          // An employee created a moment ago is not in the loaded list yet.
+          if (!customAgentRecordsRef.current.some((item) => item.id === profile.id)) refreshCustomAgents();
+          openView("custom-agents");
+          employeeRoute.open(profile.id, "chat");
+        }
+        return null;
       }
       if (taskCreationBlocker) throw new Error(taskCreationBlocker);
       const creationScope = activeSurfaceScopeRef.current;
@@ -4477,7 +4490,10 @@ export function App(): React.JSX.Element {
       applyThreadProfile,
       orchestratorName,
       refreshCustomAgents,
-      roomRoute.onRoomChange,
+      linkedEmployeeId,
+      employeeRoute.open,
+      employeeRoute.selectSection,
+      openView,
       teamWorkspaceId,
       taskCreationBlocker,
       pushThreadUrl,
@@ -4485,6 +4501,13 @@ export function App(): React.JSX.Element {
     ],
   );
 
+  const firstTeamEmployee = teamWorkspaceId ? customAgentRecords[0] : undefined;
+  const chatWithFirstEmployee = firstTeamEmployee && (() => void handleStartAgentThread(firstTeamEmployee));
+  /** "AI for this workspace" is on the General tab of the team's settings. */
+  const openTeamAiSettings = useCallback(() => {
+    router.history.push(`${pathForView("team")}&teamTab=settings`);
+    openView("team");
+  }, [openView, router]);
   const startSidebarAgentThread = async (profile?: CustomAgentWire) => {
     const creationScope = activeSurfaceScopeRef.current;
     try {
@@ -7323,6 +7346,7 @@ export function App(): React.JSX.Element {
                 checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceCreateOpen ? undefined : teamWorkspaceId || undefined}
                 invitationToken={invitationToken}
+                onChatWithEmployee={chatWithFirstEmployee}
                 onOpenAgents={() => openView("custom-agents")}
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
@@ -7444,6 +7468,8 @@ export function App(): React.JSX.Element {
                       onChat={(employee) =>
                         teamWorkspaceId ? handleStartAgentThread(employee) : openBotPanel(employee.id)
                       }
+                      onStartRoom={teamWorkspaceId ? startEmployeeRoom : undefined}
+                      onOpenAiSettings={openTeamAiSettings}
                       onEdit={employeeRoute.startEdit}
                       onChanged={(saved) => {
                         applyCustomAgentRecord(saved);
@@ -7694,6 +7720,7 @@ export function App(): React.JSX.Element {
                 onOpenChat={() => openView("threads")}
                 onOpenWork={() => openView("work")}
                 onOpenApps={() => openView("integrations")}
+                onChatWithEmployee={chatWithFirstEmployee}
               />
             ) : null}
           </MainCard>

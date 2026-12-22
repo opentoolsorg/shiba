@@ -32,8 +32,8 @@ function api(status: WorkspaceAiStatus, answers: Record<string, () => Response> 
   }));
   return writes;
 }
-const panel = (canManage: boolean) =>
-  render(<><WorkspaceAiPanel workspaceId={WORKSPACE} canManage={canManage} managers={["owner@example.test"]} /><ConfirmHost /></>);
+const panel = (canManage: boolean, onChatWithEmployee?: () => void) =>
+  render(<><WorkspaceAiPanel workspaceId={WORKSPACE} canManage={canManage} managers={["owner@example.test"]} onChatWithEmployee={onChatWithEmployee} /><ConfirmHost /></>);
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 
 it("saves a new key first, then the choice, and clears the key field", async () => {
@@ -67,6 +67,25 @@ it("shows a stored key as saved when the choice after it is refused", async () =
   expect(screen.getByRole("button", { name: "Remove key" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await vi.waitFor(() => expect(writes.map((write) => write.path)).toEqual(["/anthropic", "/settings", "/settings"]));
+});
+
+it("offers a chat after a save, only when there is an employee to chat with", async () => {
+  api(anthropic);
+  const onChat = vi.fn();
+  const view = panel(true, onChat);
+  const chat = () => screen.queryByRole("button", { name: "Chat with an employee" });
+  await screen.findByLabelText("API key");
+  expect(chat()).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText("Saved.");
+  fireEvent.click(screen.getByRole("button", { name: "Chat with an employee" }));
+  expect(onChat).toHaveBeenCalledOnce();
+  view.unmount();
+  panel(true);
+  await screen.findByLabelText("API key");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText("Saved.");
+  expect(chat()).toBeNull();
 });
 
 it("tests the saved key and shows the answer", async () => {
