@@ -101,6 +101,7 @@ const schema = [
       <div class="bento">
         <article class="big"><h3>Ask from your team chat</h3><p>Shiba replies in the same thread. Slack works after a short setup.</p><Film spec={CHAT_FILM} tint="var(--tint-marketing)" /></article>
         <article class="big"><h3>Watch the browser, or take over</h3><p>Follow every click. Take over to sign in, then hand it back.</p><Film spec={WEB_FILM} tint="var(--tint-engineering)" /></article>
+        <div class="bsmall">
         <article>
           <h3>Set a regular day</h3><p>The Monday report is prepared, then waits for your yes.</p>
           <div class="demo"><div class="week"><span class="now">Mon<b>Ready</b><i></i></span>{['Tue', 'Wed', 'Thu', 'Fri'].map((day) => <span>{day}<i></i></span>)}</div></div>
@@ -113,6 +114,7 @@ const schema = [
           <h3>Teach it once</h3><p>Save good instructions as a skill, and use them again.</p>
           <div class="demo"><div class="peek"><button type="button" class="pet" aria-label="Pet Support" set:html={crew({ coat: 'support' })} /></div><div class="white"><b class="skill">Our report style</b><p class="fine">One page. Plain words. Mark every number with no source.</p></div></div>
         </article>
+        </div>
       </div>
     </div>
   </section>

@@ -372,7 +372,7 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 	.mp-feature-title { min-width: 0; }
 	.mp-feature-title h3 { font-size: clamp(1.35rem, 2.1vw, 1.7rem); line-height: 1.15; letter-spacing: -.035em; }
 	.mp-feature-title p { margin-top: .25rem; color: var(--tint-ink); font-size: .95rem; line-height: 1.4; }
-	.mp-feature-link { color: inherit; text-decoration: none; }
+	.mp-feature-title .mp-feature-link { color: inherit; text-decoration: none; }
 	.mp-feature-link::after { content: ''; position: absolute; inset: 0; border-radius: 28px; }
 	.mp-feature-link:focus-visible { outline: none; }
 	.mp-feature-link:focus-visible::after { outline: 3px solid var(--link); outline-offset: 3px; }
@@ -478,10 +478,26 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 	}
 	@media (max-width: 600px) {
 		.mp-grid { grid-template-columns: minmax(0, 1fr); }
-		.mp-filters { border-radius: 24px; }
-		.mp-filter-row { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
-		.mp-filter-label { padding-top: 0; }
-		.mp-sort { flex: 1; }
-		.mp-sort select { flex: 1; }
+		.mp-grid { gap: 8px; }
+		.mp-shelf-head { flex-wrap: nowrap; align-items: center; margin-bottom: .5rem; }
+		.mp-shelf-count { display: none; }
+		.mp-featured { padding-bottom: 28px; }
+		.mp-featured-grid { gap: 8px; }
+		.mp-feature { gap: .8rem; }
+		.mp-feature-head { gap: .8rem; }
+		.mp-feature .mp-feature-action { padding-inline: 1rem; font-size: .95rem; }
+		.mp-filters { gap: .9rem; border-radius: 24px; }
+		.mp-search { flex-basis: 100%; }
+		.mp-search input, .mp-sort select { min-height: 50px; }
+		.mp-search input { font-size: 1rem; }
+		.mp-sort { flex: 1; min-width: 0; }
+		.mp-sort select { flex: 1; min-width: 0; }
+		/* One line each, moved with a finger, so the listings start on the first screens. */
+		.mp-tabs, .mp-chips { flex-wrap: nowrap; margin-inline: -14px; padding: 3px 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+		:is(.mp-tabs, .mp-chips)::-webkit-scrollbar { display: none; }
+		.mp-tab { min-height: 44px; padding-inline: 1rem; }
+		.mp-filter-row { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+		.mp-filter-label { padding-top: 0; font-size: .9rem; }
+		.mp-honesty dl { gap: 1.1rem; }
 	}
 </style>

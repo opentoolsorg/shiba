@@ -65,6 +65,8 @@ section{padding-block:clamp(56px,7.5vw,108px)}
 .bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
 .bento article{grid-column:span 2;background:var(--panel);border-radius:28px;padding:clamp(18px,2.2vw,28px);display:flex;flex-direction:column;gap:.4rem;min-height:380px;overflow:hidden}
 .bento .big{grid-column:span 3}.bento article>p{color:var(--muted)}
+/* The three small cards sit in the grid on a wide screen, and in one row to swipe on a phone. */
+.bsmall{display:contents}
 .demo{margin-top:auto;padding-top:1.4rem;position:relative}
 .white{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:.9rem 1rem}
 .week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center;font-size:.88rem;color:var(--muted)}.week i{display:block;height:88px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-top:.35rem}.week .now i{background:var(--accent);border:0}
@@ -113,15 +115,28 @@ details p{color:var(--muted);max-width:44rem;padding-bottom:1.5rem}
  .board{min-height:0}.col{min-height:250px}
 }
 @media(max-width:640px){
-section{padding-block:52px}
+section{padding-block:48px}
  .wrap{width:calc(100% - 28px)}
- .show{border-radius:24px;padding:12px}.board{grid-template-columns:minmax(0,1fr);padding:10px}.col{min-height:0}
- .facts,.prices{grid-template-columns:minmax(0,1fr)}.prices .big{margin-top:1.2rem}
- .bento article,.bento .big{grid-column:span 6;min-height:0}
- .jobs{grid-template-columns:repeat(2,minmax(0,1fr))}.jobs button{grid-template-columns:44px minmax(0,1fr);font-size:1rem;gap:.5rem}.jobs small{display:none}
- .stage{grid-template-columns:minmax(0,1fr);min-height:0}.stage .who{width:150px;margin:0 0 -10px auto}
- .pose{min-height:340px}.lines div{grid-template-columns:minmax(0,1fr)}
- .night{border-radius:26px;min-height:640px}.night img{object-position:12% 100%}.team>:nth-child(n+4){display:none}
+ .lead{font-size:1.12rem;margin-top:.9rem}.top{margin-bottom:1.4rem}
+ /* The two main buttons share one line, or fill one line each. */
+ :is(.hello,.ptop,.night,.endcard) .row>.btn{flex:1 1 auto;padding-inline:1.1rem}:is(.ptop,.night) .row{width:100%;max-width:420px}
+ .show{border-radius:24px;padding:12px}
+ /* A row to swipe: it runs to the edge of the screen, and the next card shows. */
+ :is(.board,.jobs,.bsmall){display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+ :is(.board,.jobs,.bsmall)::-webkit-scrollbar{display:none}
+ .board{gap:10px;padding:10px;scroll-padding:10px;align-items:stretch}.col{flex:0 0 84%;min-height:0;scroll-snap-align:start}
+ .bsmall{grid-column:span 6;gap:12px;margin-inline:-14px;padding-inline:14px;scroll-padding:14px}.bsmall article{flex:0 0 min(86%,340px);scroll-snap-align:start}.bsmall .peek{width:104px}
+ .facts,.prices{grid-template-columns:minmax(0,1fr)}
+ .facts{gap:0;padding-block:28px 44px}.facts>div{border-top:1px solid var(--line);padding-block:.95rem}.facts>div:first-child{border:0}.facts b{font-size:1.45rem;letter-spacing:-.036em}.facts p{margin-top:.15rem}
+ .bento{gap:12px}.bento article,.bento .big{grid-column:span 6;min-height:0}
+ .jobs{margin-inline:-14px;padding-inline:14px;scroll-padding:14px}.jobs button{flex:none;display:flex;gap:.45rem;padding:.3rem 1rem .3rem .4rem;border-radius:99px;background:var(--panel);font-size:1rem;scroll-snap-align:start}.jobs button>span:first-child{width:40px}.jobs small{display:none}
+ .stage{grid-template-columns:minmax(0,1fr);min-height:0;padding:14px;border-radius:24px}.stage .who{width:124px;margin:-4px 0 -10px auto}.chat{gap:.6rem}
+ .panel{padding:18px;border-radius:24px}.pose{min-height:270px}.pose .who{width:min(64%,230px)}.lines div{grid-template-columns:minmax(0,1fr)}
+ /* Name and size at the left, price at the right. */
+ :is(.prices,.plans4){gap:10px}:is(.prices,.plans4) article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1rem;align-items:center;padding:1.15rem 1.25rem;border-radius:24px}
+ :is(.prices,.plans4) .big{grid-column:2;grid-row:1/4;margin:0;font-size:2.7rem;text-align:right}:is(.prices,.plans4) .big small{display:block;margin-top:.15rem;font-size:.92rem;line-height:1.3}
+ .faq{gap:1.4rem}summary{min-height:62px;font-size:1.12rem;line-height:1.3;padding-block:.6rem}details p{padding-bottom:1.2rem}
+ .night{border-radius:26px;min-height:590px;padding-inline:16px}.night img{object-position:12% 100%}.team>:nth-child(n+4){display:none}.team{padding-top:1.4rem}
 }
 @media(prefers-reduced-motion:no-preference){
   .pop1{animation:pop 8s cubic-bezier(.2,1.3,.4,1) infinite both}.pop2{animation:pop 8s cubic-bezier(.2,1.3,.4,1) 1.2s infinite both}.pop3{animation:pop 8s cubic-bezier(.2,1.3,.4,1) 2.5s infinite both}
@@ -172,16 +187,20 @@ section.tight{padding-top:0}.mb{margin-bottom:1.6rem}
  .cards3{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:640px){
- .split3,.cards3,.firsts{grid-template-columns:minmax(0,1fr)}
+ .split3,.cards3,.firsts,.plans4{grid-template-columns:minmax(0,1fr)}
+ .split3{gap:1.2rem}.split3 h2{font-size:1.5rem}.split3 p{margin-top:.35rem}.cards3{gap:1.3rem}.endcard{border-radius:28px}.endcrew{max-width:330px}.others{gap:10px}
+ /* The first column of a wide table stays in view. */
+ .cmp{min-width:560px}.cmp :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--page)}
  .stepsline{grid-template-columns:minmax(0,1fr)}
  .stepsline div{min-height:0;gap:.3rem}
- .roster article{grid-template-columns:minmax(0,1fr)}
- .roster .pet{width:150px}
+ .roster{gap:12px}.roster article{position:relative;grid-template-columns:minmax(0,1fr);border-radius:24px}
+ /* The crew member stands beside its name, not above it. */
+ .roster .pet{position:absolute;top:10px;right:10px;width:112px}.roster h2{min-height:2.2rem}.roster :is(h2,.lead){padding-right:112px}
  .rows a{grid-template-columns:52px minmax(0,1fr) auto}
- .rows p{grid-column:2/-1;margin-top:-.8rem}.rows i{grid-column:3;grid-row:1}
+ .rows a{row-gap:.15rem;column-gap:.9rem;padding-inline:0}.rows p{grid-column:2/4}.rows i{grid-column:3;grid-row:1}
  .logos{grid-template-columns:repeat(3,minmax(0,1fr))}
  .others{grid-template-columns:minmax(0,1fr)}
- .beats button{font-size:.84rem}
+
 }
 }
 @keyframes pop{0%{opacity:0;transform:translateY(14px)}7%,92%{opacity:1;transform:none}100%{opacity:0}}

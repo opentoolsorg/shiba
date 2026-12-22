@@ -21,8 +21,9 @@ function drawer(open: boolean): void {
 	head.classList.toggle('open', open);
 	head.querySelector('[data-burger]')?.setAttribute('aria-expanded', String(open));
 	document.documentElement.classList.toggle('lock', open);
-	document.querySelectorAll<HTMLElement>('main, footer, .skip-link').forEach((el) => { el.inert = open; });
-	if (!open) openMenu(null);
+	document.querySelectorAll<HTMLElement>('main, footer, .skip-link, .dbar, .drail, .brand2, .quick').forEach((el) => { el.inert = open; });
+	// The group of the page you are on is open already.
+	openMenu(open ? tops().find((b) => b.hasAttribute('data-on')) ?? null : null);
 }
 
 let bound = false;
@@ -39,13 +40,16 @@ export function initSiteShell(onMotion?: () => void): void {
 		if (menu) {
 			const mouse = e.detail > 0 && isDesk() && matchMedia('(hover: hover)').matches;
 			openMenu(menu.getAttribute('aria-expanded') === 'true' && !mouse ? null : menu);
+			// In the panel, show as much of the group as fits, and always its name.
+			if (!isDesk()) [menu.parentElement, menu].forEach((el) => el?.scrollIntoView({ block: 'nearest' }));
 		} else if (el.closest('[data-burger]')) drawer(!head?.classList.contains('open'));
 		else if (el.closest('[data-pause]')) {
 			const off = root.classList.toggle('still');
 			try { localStorage.setItem('shiba-motion', off ? 'off' : 'on'); } catch { /* It still works for this page. */ }
 			paintPause();
 			onMotion?.();
-		} else if (!head?.contains(el)) openMenu(null);
+		} else if (head?.classList.contains('open') && (el === head || !head.contains(el))) drawer(false);
+		else if (!head?.contains(el)) openMenu(null);
 		else if (el.closest('a')) drawer(false);
 	});
 	const hover = (e: PointerEvent, open: boolean) => {

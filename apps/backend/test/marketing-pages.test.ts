@@ -21,12 +21,12 @@ describe.skipIf(!built)("new marketing pages", () => {
 
   it("renders the shared menu with disclosure metadata", () => {
     const header = part(page("index.html"), "header");
-    for (const id of ["product", "employees", "use-cases"]) {
+    for (const id of ["product", "employees", "use-cases", "resources"]) {
       expect(header).toContain(`aria-controls="pane-${id}"`);
       expect(header).toContain(`id="pane-${id}"`);
     }
-    expect(header.match(/data-menu[^>]*aria-expanded="false"/g) ?? []).toHaveLength(3);
-    for (const href of ["/how-it-works/", "/marketplace/", "/pricing/", "/docs/", "/waitlist/"]) {
+    expect(header.match(/data-menu[^>]*aria-expanded="false"/g) ?? []).toHaveLength(4);
+    for (const href of ["/how-it-works/", "/marketplace/", "/pricing/", "/docs/", "/blog/", "/research/", "/waitlist/"]) {
       expect(header).toContain(`href="${href}"`);
     }
     expect(header).not.toContain('href="/integrations/"');

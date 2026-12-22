@@ -39,7 +39,7 @@ const facts = [
 	<div class="conn" data-connectors>
 		<section class="ptop chero">
 			<div class="drift" aria-hidden="true">
-				{lanes.map((lane) => <div class="lane">{[...lane, ...lane].map((app) => <AppMark name={app.name} logo={app.logo} size={38} />)}</div>)}
+				{lanes.map((lane) => <div class="lane">{[...lane, ...lane, ...lane, ...lane].map((app) => <AppMark name={app.name} logo={app.logo} size={38} />)}</div>)}
 			</div>
 			<div class="wrap">
 				<h1>Connect the tools you already use.</h1>
@@ -167,7 +167,7 @@ const facts = [
 	.drift { display: grid; gap: 12px; margin-bottom: clamp(20px, 3vw, 40px); overflow: hidden; -webkit-mask: linear-gradient(90deg, #0000, #000 12% 88%, #0000); mask: linear-gradient(90deg, #0000, #000 12% 88%, #0000); }
 	.lane { --tile: 84px; --round: 22px; display: flex; width: max-content; }
 	.lane:nth-child(2) { margin-left: -60px; }
-	/* A margin, not a gap: two equal halves keep the loop free of a jump. */
+	/* A margin, not a gap: four equal parts keep the loop free of a jump. */
 	.lane :global(.amark) { margin-right: 12px; }
 
 	.find { display: flex; align-items: center; gap: .7rem; width: min(100%, 560px); min-height: 62px; margin-top: 1.9rem; padding: 0 1.4rem; border: 1px solid var(--input-border); border-radius: 99px; background: var(--card); }
@@ -208,10 +208,19 @@ const facts = [
 		.ckinds [aria-pressed='true'], .ckinds [aria-pressed='true'] span { background: var(--ink); color: var(--page); }
 		.askcrew { width: 190px; }
 	}
-	@media (max-width: 640px) { .lane { --tile: 66px; --round: 18px; } }
+	@media (max-width: 640px) {
+		.lane { --tile: 60px; --round: 17px; }
+		.drift { gap: 10px; }
+		.lane :global(.amark) { margin-right: 10px; }
+		.find { min-height: 56px; margin-top: 1.3rem; }
+		.ckinds > div { margin-inline: -14px; padding-inline: 14px; }
+		.askcard { border-radius: 28px; }
+		.askcard form .btn { flex: 1 1 auto; }
+		.askcrew { width: 150px; }
+	}
 	@media (prefers-reduced-motion: no-preference) {
 		.lane { animation: lane 60s linear infinite; }
 		.lane:nth-child(2) { animation-direction: reverse; animation-duration: 74s; }
 	}
-	@keyframes lane { to { transform: translateX(-50%); } }
+	@keyframes lane { to { transform: translateX(-25%); } }
 </style>
