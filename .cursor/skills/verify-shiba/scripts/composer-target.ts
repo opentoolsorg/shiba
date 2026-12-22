@@ -45,10 +45,10 @@ export async function openAppView(page, view) {
     return;
   }
   if (view === "Roster") {
-    // The Employees rail opens the default employee's chat; the roster (and its create form) is
-    // "All employees" in the Employees side panel.
+    // The Employees rail opens the default employee's chat, or the roster while the account still
+    // loads. The Employees link in the area directory opens the roster (and its create form) from both.
     await rail.getByRole("button", { name: "Employees", exact: true }).click();
-    await page.getByRole("button", { name: "All employees", exact: true }).filter({ visible: true }).first().click();
+    await openDestination(page, "Employees", "Employees");
     await page.getByRole("heading", { level: 1, name: "Employees", exact: true }).waitFor();
     return;
   }
@@ -62,10 +62,15 @@ export async function openAppView(page, view) {
   // Approvals sits under Work, in the area directory (open unless the user closed it).
   // Both buttons append ", N pending approvals" to their names while approvals wait.
   await rail.getByRole("button", { name: /^Work(?: ?, \d+ pending approvals)?$/ }).click();
-  const destinations = page.getByRole("navigation", { name: "Work destinations", exact: true }).filter({ visible: true }).first();
-  const directory = destinations.getByRole("button", { name: "Work directory", exact: true });
+  await openDestination(page, "Work", /^Approvals(?: ?, \d+ pending approvals)?$/);
+}
+
+/** Click a link in an area's directory, which is open unless the user closed it. */
+async function openDestination(page, area, name) {
+  const destinations = page.getByRole("navigation", { name: `${area} destinations`, exact: true }).filter({ visible: true }).first();
+  const directory = destinations.getByRole("button", { name: `${area} directory`, exact: true });
   if (await directory.getAttribute("aria-expanded") !== "true") await directory.click();
-  await destinations.getByRole("button", { name: /^Approvals(?: ?, \d+ pending approvals)?$/ }).click();
+  await destinations.getByRole("button", { name, exact: true }).click();
 }
 
 /** Pull requests left navigation but stays routable: open the Work diff surface by URL, keeping the session. */
