@@ -1,0 +1,30 @@
+---
+import type { Question } from '../../lib/detail-page';
+
+/** Questions about one page, next to what a person needs before they start. */
+interface Props {
+	title: string;
+	questions: Question[];
+	needs?: string[];
+	docs: { label: string; href: string };
+}
+const { title, questions, needs, docs } = Astro.props;
+---
+
+<section class="tight" aria-labelledby="faq-title">
+	<div class="wrap faq">
+		<div>
+			<h2 id="faq-title">{title}</h2>
+			{needs && <><p class="need">What you need:</p><ul>{needs.map((need) => <li>{need}</li>)}</ul></>}
+			<a class="btn quiet small" href={docs.href}>{docs.label}</a>
+		</div>
+		<div>{questions.map(({ q, a }, i) => <details open={i === 0}><summary>{q}</summary><p>{a}</p></details>)}</div>
+	</div>
+</section>
+<style>
+	.need { margin-top: 1.4rem; font-weight: 560; }
+	ul { display: grid; gap: .45rem; margin: .6rem 0 0; padding-left: 1.1rem; color: var(--muted); list-style: disc; }
+	.btn { margin-top: 1.5rem; }
+	details { border-radius: 0; }
+	summary { padding-block: .9rem; line-height: 1.3; }
+</style>

@@ -5,7 +5,7 @@ import { TYPE_LABEL, TYPE_ORDER, type MarketplaceItem } from '../../lib/marketpl
 
 interface Props {
 	item: MarketplaceItem;
-	/** Label of the primary category, shown as the chip. */
+	/** Label of the primary category, shown beside the status. */
 	categoryLabel: string;
 	/** All category labels, used only for search text. */
 	categoryLabels?: string[];
@@ -41,8 +41,7 @@ const filterData = filterable
 		<p class="mp-card-desc">{item.description}</p>
 		<div class="mp-card-foot">
 			<StatusBadge status={item.status} />
-			<span class="mp-chip">{categoryLabel}</span>
-			<span class="mp-card-arrow" aria-hidden="true">→</span>
+			<span class="mp-card-category">{categoryLabel}</span>
 		</div>
 	</a>
 </li>
@@ -53,67 +52,33 @@ const filterData = filterable
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 12px;
+		gap: .9rem;
 		min-width: 0;
-		padding: 16px;
-		border-radius: 16px;
-		background: var(--surface-elevated);
-		border: 1px solid var(--border);
-		color: var(--foreground);
+		padding: 1.15rem 1.2rem 1.2rem;
+		border-radius: 22px;
+		background: var(--panel);
+		color: var(--ink);
 		text-decoration: none;
-		transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out);
+		transition: background-color .15s ease;
 	}
-	.mp-card-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+	.mp-card:focus-visible { border-radius: 22px; }
+	.mp-card-head { display: flex; align-items: center; gap: .85rem; min-width: 0; }
 	.mp-card-title { flex: 1; min-width: 0; }
-	.mp-card-name {
-		margin: 0;
-		overflow: hidden;
-		color: var(--foreground);
-		font: 600 15px/20px var(--font-sans, 'Geist', system-ui, sans-serif);
-		letter-spacing: -0.01em;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.mp-card-type { margin: 2px 0 0; color: var(--muted); font: 400 13px/18px var(--font-sans, 'Geist', system-ui, sans-serif); }
+	.mp-card-name { overflow: hidden; font-size: 1.08rem; font-weight: 560; line-height: 1.3; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; }
+	.mp-card-type { color: var(--muted); font-size: .9rem; line-height: 1.35; }
 	.mp-card-desc {
 		display: -webkit-box;
-		margin: 0;
 		overflow: hidden;
+		min-height: 2.9em;
 		color: var(--muted);
-		font-size: 14px;
-		line-height: 20px;
+		font-size: .98rem;
+		line-height: 1.45;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		text-wrap: pretty;
-		min-height: 40px;
 	}
-	.mp-card-foot { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: auto; }
-	.mp-card-foot .mp-chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-	.mp-chip {
-		display: inline-flex;
-		align-items: center;
-		min-height: 24px;
-		padding: 0 9px;
-		border-radius: var(--radius-full);
-		box-shadow: inset 0 0 0 1px var(--border);
-		color: var(--muted);
-		font-size: 12px;
-		line-height: 1;
-		white-space: nowrap;
-	}
-	.mp-card-arrow { margin-left: auto; color: var(--muted); transition: translate 150ms var(--ease-out), color 150ms var(--ease-out); }
-	.mp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-	@media (hover: hover) and (pointer: fine) {
-		.mp-card:hover {
-			transform: translateY(-1px);
-			border-color: var(--border-strong);
-			box-shadow: var(--shadow-card);
-		}
-		.mp-card:hover .mp-card-arrow { translate: 2px 0; color: var(--foreground); }
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.mp-card, .mp-card-arrow { transition: none; }
-		.mp-card:hover { transform: none; }
-	}
+	.mp-card-foot { display: flex; align-items: center; gap: .6rem; min-width: 0; margin-top: auto; }
+	.mp-card-category { min-width: 0; overflow: hidden; color: var(--muted); font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
+	@media (hover: hover) { .mp-card:hover { background: var(--line); } }
 </style>

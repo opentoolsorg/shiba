@@ -68,14 +68,14 @@ export function initSearch(config: SearchConfig): SearchInstance {
     const option = document.createElement("div");
     option.id = `search-result-${resultIdCounter++}`;
     option.setAttribute("role", "option");
-    option.className = "rounded-lg px-2 py-2 transition-colors cursor-pointer hover:bg-accent focus-within:bg-accent data-[highlighted]:bg-accent";
+    option.className = "rounded-[14px] px-4 py-2.5 transition-colors cursor-pointer hover:bg-accent focus-within:bg-selected data-[highlighted]:bg-selected";
 
-    const link = resultLink(result.title, result.url, "block truncate text-sm font-medium text-foreground no-underline focus-visible:outline-none");
+    const link = resultLink(result.title, result.url, "block truncate text-base font-medium text-foreground no-underline focus-visible:outline-none");
     option.appendChild(link);
 
     if (result.snippet) {
       const snippet = document.createElement("p");
-      snippet.className = "mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground";
+      snippet.className = "mt-1 line-clamp-2 text-sm leading-normal text-muted-foreground";
       snippet.innerHTML = result.snippet;
       option.appendChild(snippet);
     }
@@ -84,7 +84,7 @@ export function initSearch(config: SearchConfig): SearchInstance {
       const subList = document.createElement("div");
       subList.className = "mt-2 border-s border-border ps-3";
       for (const sub of result.subResults.slice(0, 3)) {
-        subList.appendChild(resultLink(sub.title, sub.url, "block truncate py-0.5 text-xs text-muted-foreground no-underline hover:text-foreground"));
+        subList.appendChild(resultLink(sub.title, sub.url, "block truncate py-1 text-sm text-muted-foreground no-underline hover:text-foreground"));
       }
       option.appendChild(subList);
     }

@@ -1,0 +1,137 @@
+---
+import type { BlogCategory } from '../../lib/blog-listing';
+import { formatPostDate, isoDay, type JournalPost, type TocItem } from '../../lib/journal';
+import PageEnd from '../site/PageEnd.astro';
+import PostCard from './PostCard.astro';
+import PostCover from './PostCover.astro';
+
+/** The shape of every article: title, facts, cover, contents, text, then what to read next. */
+interface Props {
+	id: string;
+	category: BlogCategory;
+	/** The kind of article, for the line of facts. */
+	kind: string;
+	/** The archive for this kind, where there is one. */
+	kindHref?: string;
+	dek: string;
+	pubDate: Date;
+	updatedDate?: Date;
+	minutes: number;
+	toc: TocItem[];
+	related: JournalPost[];
+	/** The older and the newer article. */
+	older?: JournalPost;
+	newer?: JournalPost;
+}
+
+const { id, category, kind, kindHref, dek, pubDate, updatedDate, minutes, toc, related, older, newer } = Astro.props;
+---
+
+<article class="article-shell" id="top">
+	<div class="wrap">
+		<header class="article-head">
+			<h1 class="article-title"><slot name="title" /></h1>
+			<p class="article-dek">{dek}</p>
+			<ul class="article-meta">
+				<li>By Prince Pal</li>
+				<li><time datetime={isoDay(pubDate)}>{formatPostDate(pubDate)}</time></li>
+				{updatedDate && <li>Updated <time datetime={isoDay(updatedDate)}>{formatPostDate(updatedDate)}</time></li>}
+				<li>{minutes} min read</li>
+				<li>{kindHref ? <a href={kindHref}>{kind}</a> : kind}</li>
+			</ul>
+			<PostCover id={id} category={category} />
+		</header>
+
+		<div class="article-layout">
+			{toc.length > 0 && (
+				<aside class="article-toc-col">
+					<nav class="article-toc" aria-label="On this page">
+						<details class="article-toc-details" open>
+							<summary>On this page</summary>
+							<ol>
+								{toc.map((item) => <li><a href={`#${item.slug}`} data-depth={item.depth}>{item.text}</a></li>)}
+							</ol>
+						</details>
+					</nav>
+				</aside>
+			)}
+			<div class="article-main">
+				<slot />
+			</div>
+		</div>
+	</div>
+</article>
+
+<section class="tight"><div class="wrap blog-page">
+	{related.length > 0 && (
+		<section aria-labelledby="article-related-title">
+			<h2 id="article-related-title" class="blog-section-title">Keep reading</h2>
+			<ul class="post-card-grid">{related.map((post) => <PostCard post={post} />)}</ul>
+		</section>
+	)}
+	{(older || newer) && (
+		<nav class="article-steps" aria-label="More articles">
+			{older && <a class="step-older" href={`/blog/${older.id}/`} rel="prev"><small><span aria-hidden="true">←</span> Previous article</small><b>{older.data.title}</b></a>}
+			{newer && <a class="step-newer" href={`/blog/${newer.id}/`} rel="next"><small>Next article <span aria-hidden="true">→</span></small><b>{newer.data.title}</b></a>}
+		</nav>
+	)}
+</div></section>
+
+<PageEnd title="Start with one small job." lead="Shiba shows you the plan first. You say yes or no." />
+
+<script>
+	// Extras on top of a page that already reads well: contents that follow the reader, and copy buttons.
+	const details = document.querySelector<HTMLDetailsElement>('.article-toc-details');
+	if (details && !matchMedia('(min-width: 62rem)').matches) details.open = false;
+
+	const marks = [...document.querySelectorAll<HTMLAnchorElement>('.article-toc ol a')].flatMap((link) => {
+		const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+		return heading ? [{ link, heading }] : [];
+	});
+	let current: HTMLAnchorElement | null = null;
+	let waiting = false;
+	function markSection(): void {
+		waiting = false;
+		// The section that you read is the last one whose title passed the top of the window.
+		const next = marks.findLast(({ heading }) => heading.getBoundingClientRect().top < 140) ?? marks[0];
+		if (!next || next.link === current) return;
+		current?.removeAttribute('aria-current');
+		current = next.link;
+		current.setAttribute('aria-current', 'location');
+		// Keep the mark in view when the contents list itself scrolls.
+		const list = current.closest<HTMLElement>('.article-toc-col');
+		if (!list || list.scrollHeight <= list.clientHeight) return;
+		const box = list.getBoundingClientRect(), row = current.getBoundingClientRect();
+		if (row.top < box.top || row.bottom > box.bottom) list.scrollTop += row.top - box.top - box.height / 3;
+	}
+	if (marks.length > 0) {
+		addEventListener('scroll', () => {
+			if (waiting) return;
+			waiting = true;
+			requestAnimationFrame(markSection);
+		}, { passive: true });
+		markSection();
+	}
+
+	for (const code of document.querySelectorAll<HTMLElement>('.prose pre')) {
+		if (code.scrollWidth > code.clientWidth) {
+			code.tabIndex = 0;
+			code.setAttribute('role', 'region');
+			code.setAttribute('aria-label', 'Code sample, scrolls sideways');
+		} else code.removeAttribute('tabindex');
+		if (!navigator.clipboard) continue;
+		const frame = document.createElement('div'), button = document.createElement('button');
+		frame.className = 'code-frame';
+		button.type = 'button';
+		button.textContent = 'Copy';
+		button.setAttribute('aria-live', 'polite');
+		button.addEventListener('click', async () => {
+			let said = 'Copied';
+			try { await navigator.clipboard.writeText(code.querySelector('code')?.innerText ?? ''); } catch { said = 'Not copied'; }
+			button.textContent = said;
+			setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+		});
+		code.replaceWith(frame);
+		frame.append(code, button);
+	}
+</script>

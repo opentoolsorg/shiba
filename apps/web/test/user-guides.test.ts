@@ -33,10 +33,12 @@ test('desktop guide states the unsigned GitHub release and what Gatekeeper does'
   assert.match(desktop, /Another daemon is running/);
 });
 
-test('header wordmark keeps the full title for wide screens and a short one for phones', async () => {
+test('docs pages use the shared site header and footer, and keep search, theme and the page list', async () => {
   const header = await readSource('src/components/Header.astro');
-  assert.match(header, /\{config\.title\}<\/span>/);
-  assert.match(header, /md:hidden[^>]*>\{config\.title\.split\(" "\)\[0\]\}/);
+  assert.match(header, /<SiteHeader [^>]*><ThemeToggle slot="actions"/);
+  assert.match(header, /<SearchTrigger \/>/);
+  assert.match(header, /data-menu-btn aria-label="Open the list of pages"/);
+  assert.match(await readSource('src/layouts/BaseLayout.astro'), /<SiteFooter \/>/);
 });
 
 test('desktop guide names the shortcuts the app actually registers', async () => {

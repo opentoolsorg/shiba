@@ -1,68 +1,81 @@
 ---
 title: Review and sign off work
-description: Assign a task owner, ask the right person to review it, and record an approve or send back decision.
+description: Give a team task an owner, ask the right person to review it, then approve the work or send it back with a clear reason.
 ---
 
-Shared tasks in a team workspace have an owner and, optionally, a reviewer. A decision by the reviewer is a record, not an execution: approving a task marks it done, and sending it back returns it to work. Neither action starts a run, creates an approval, or notifies anyone outside the task.
+A task in a team workspace has an owner and can have a reviewer. The reviewer approves the task or sends it back. This page is for teams that share work in **Work**.
 
-Open **Work** with a team workspace selected. The left panel groups tasks into **Needs you**, **Assigned to me**, and **Everything**; select a task to open its details on the right.
+A review decision is only a record. It starts no run, creates no approval, and publishes nothing.
 
-## Assign an owner
+To begin, open **Work** with a team workspace selected. Choose a task on the left to see its details.
 
-The **Owner** row lists active workspace members first, then the workspace's employees. People appear by email, employees by name and avatar. Selecting an owner records who is responsible. It starts no run, creates no approval, and sends no notification, and an employee owner does not pick the task up by itself.
+## Give the task an owner
 
-When you create a task from the quick-add form, the same choice is labelled **Assignee** and defaults to **Unassigned**.
+Choose a person or an employee in the **Owner** row. People show by email, and employees show by name.
 
-A human owner must be an active member of the workspace. If the saved owner is no longer a member, the row reads **Unavailable owner** and any active member can set a new one.
+The owner is responsible for the task. Shiba does not notify them or start a run. An employee owner does not start the task by itself.
+
+When you add a new task, the same choice is called **Assignee**. A new task is **Unassigned** until you choose someone.
+
+If the row shows **Unavailable owner**, that owner is no longer in the workspace. Any active member can choose a new one.
 
 ## Ask for a review
 
-Choose the person or employee in the **Reviewer** row, then move the task to **In review** in the **Status** row yourself. Nothing moves a task into review automatically.
+1. Choose a person in the **Reviewer** row.
+2. Set **Status** to **In review**. Shiba does not do this for you.
 
-The reviewer opens the task and sees **Waiting for your review** with two decisions:
+Choose a person, not an employee. Employees do not review work. If an employee is the reviewer, only a workspace owner or admin can close the task.
 
-- **Approve** marks the task done.
-- **Send back** returns the task to in progress and requires a reason of up to 2000 characters. The reason stays on the task for whoever picks the work up again.
+## Approve or send back
 
-Only the reviewer can use this panel. A workspace owner or admin who is not the named reviewer closes a reviewed task through **Status → Done** instead.
+When you are the reviewer, the task shows **Waiting for your review**:
 
-| Who | Can close a task that is in review |
+- **Approve** marks the task as done.
+- **Send back** moves the task to in progress. You must write a reason, up to 2,000 characters. The reason stays on the task.
+
+Only the named reviewer sees this panel.
+
+| Who | Can they close a task that has a reviewer? |
 | --- | --- |
-| The named reviewer | Yes, with **Approve**, or by marking it done. |
-| A workspace owner or admin | Yes, through **Status → Done**. |
-| Anyone else | No. The Done option is hidden and a disabled checkbox explains why. |
-| A task with no reviewer | Any member can mark it done. |
+| The named reviewer | Yes, with **Approve**, or with **Status** set to **Done**. |
+| A workspace owner or admin | Yes, with **Status** set to **Done**. |
+| Anyone else | No. The **Done** option is hidden. They also cannot change the reviewer. |
 
-An employee can be chosen as a reviewer, but employees do not review work. A task reviewed by an employee can only be closed by a workspace owner or admin.
+If a task has no reviewer, any member can mark it as done.
 
-## What Needs you shows
+## Find the work that waits for you
 
-**Needs you** collects the tasks and approvals that wait on you:
+The left panel has three lists: **Needs you**, **Assigned to me** and **Everything**. **Assigned to me** shows open tasks that you own or review.
 
-- A task in review where you are the reviewer, labelled **In review**.
-- A task flagged **Blocked** where you are the owner or the reviewer, labelled **Blocked**.
-- A room handoff approval waiting for your decision, which carries no label.
+**Needs you** shows why each task waits:
 
-Done, completed, and cancelled tasks never appear in the list. When nothing waits on you, the section reads **Nothing needs you**.
+| Label | Why it is in your list |
+| --- | --- |
+| **In review** | You are the reviewer. |
+| **Blocked** | The task is blocked, and you own or review it. |
+| **Proposal** | An employee suggested the task, and you are its reviewer. Approve it into the to-do list, or dismiss it. |
+| No label | A room handoff waits for your approval. |
 
-## Follow a task to the employee
+If a task has no reviewer, **Needs you** treats the person who created it as the reviewer. That person does not get the **Approve** and **Send back** buttons. They change **Status** instead.
 
-The task details include links that take you out of the task and back again.
+Done and cancelled tasks are not in these lists.
 
-**Open employee page** appears when the owner is an employee you can chat with. It opens that employee's page with a **Task brief** card on top:
+## Talk to the employee about the task
 
-- The card shows the task title, objective, and the **Done when**, **Context**, and **Waiting on** details, up to 4000 characters.
-- **Start conversation** creates a private room with the employee and copies the brief to your clipboard, so you can paste it. It does not send the brief for you.
-- **Copy brief** copies the same text, and **Dismiss** closes the card.
+If the owner is an employee that you can chat with, the task shows **Open employee page**. The employee's page opens with a **Task brief** card.
 
-Opening the page starts no run and sends no message. The brief lives only in the open page: dismissing the card, leaving the employee page, or switching workspace drops it.
+- **Start conversation** opens a private chat and copies the brief. Paste it to send it. Shiba does not send it for you.
+- **Copy brief** copies the same text.
+- **Dismiss** closes the card.
 
-To return to the task, open the employee's **Work** section and select the task from **Task queue**.
+The brief holds the title, the objective, and the **Done when**, **Context** and **Waiting on** details. It is cut at 4,000 characters. It goes away when you leave the employee's page.
 
-**Open linked conversation** appears on tasks that came from a room handoff. It opens the room with the handoff selected.
+To return, open the employee's **Work** section and choose the task in **Task queue**.
+
+If a task came from a room handoff, **Open linked conversation** opens that room.
 
 ## Related
 
-- [Work with your team](/docs/team-workspaces/) for membership and workspace roles.
-- [Approvals and control](/docs/approval-gates/) for run and publication approvals, which are separate from a review decision.
-- [Permissions and roles](/docs/permissions/) for what each role can do.
+- [Work with your team](/docs/team-workspaces/): members and workspace roles.
+- [Team rooms and messages](/docs/collaboration/): talk and hand off work in a room.
+- [Approvals and control](/docs/approval-gates/): approvals for runs and publishing, which are separate from a review.

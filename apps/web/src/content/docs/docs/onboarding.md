@@ -1,52 +1,119 @@
 ---
-title: Onboarding and setup
-description: Prepare a local checkout and understand what has—and has not—been verified for live use.
+title: Setup walkthrough
+description: Connect GitHub, a model, a sandbox, Slack and mail to a new Shiba installation, then run one small test task before your team uses it.
 ---
 
-This guide describes the current repository setup, not a completed cloud acceptance run. See the latest dated record in `docs/verification/verification.md`: local checks pass, but cloud deployment is pending. On 2026-09-19, OpenCode was exercised with local `wrangler dev` and OrbStack; the model request returned 401, so inference was not verified. No cloud live run is recorded. Treat all harnesses and deployment instructions below as implementation/setup guidance, not proof of production readiness. See [Readiness](/docs/readiness/).
+Use this page after you deploy Shiba. It helps the person who runs the installation connect what the first tasks need. Then it shows how to prove that one task works.
 
-## First value: receive mail with a cloud agent
+No deployment yet? Start with [Self-host Shiba](/docs/self-hosting/). To try Shiba on your own machine first, use [Local development](/docs/local-development/).
 
-If email is your immediate goal, choose **Setup Guide → deployment checklist → Open Inbox setup** instead of completing the coding-run checklist first. Register an address in Inbox settings and assign the exact principal that will be used by your `/mcp` token. Registration only creates a Mailbox record: you must separately configure Cloudflare Email Routing to send that address to the deployed Worker. In **Agents & MCP**, use the shown `mint-token.ts` command with `email:read` and the deployed KV namespace ID, then connect the resulting token to your MCP client. Never put the token in an email or a public log. The first successful outcome is a real test message visible in the Inbox and through the agent's `list_emails` tool. A registered address, stored token, or local build alone does not prove that outcome. See the [MCP pairing guide](/docs/mcp/#pair-a-cloud-agent-with-its-mailbox) and [email API guide](/docs/api/#email-api).
+## Open the setup checklist
 
-## Local prerequisites
+The app has the same list as this page. In the first-run setup, select **Operator? Open the deployment checklist**. The **Quick Setup & Onboarding** window opens.
 
-- Node.js 22.23.4 or newer and pnpm 12 or newer (see root `package.json`).
-- Docker-compatible engine for building/running the configured Sandbox image.
-- Cloudflare account and access to the Workers, Durable Objects, Workers AI, Containers/Sandbox and other configured resources for deployment. Eligibility, limits, and pricing vary; check current Cloudflare documentation.
+A step shows **configuration found** when Shiba finds a saved value. That label does not test the value. A step you mark as reviewed is only a note to yourself.
 
-From the repository root, install and run the local checks:
+You do not need every step. Choose what your first task needs:
 
-```sh
-pnpm install
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm docs:check
-pnpm build
-```
+| First task | What to connect |
+| --- | --- |
+| Draft a document or research file | A model, and a sandbox or a paired computer. |
+| Change code in a repository | The same, plus GitHub. |
+| Ask for work from chat | The same, plus Slack or another chat app. |
+| Let a cloud agent read mail | A mailbox and an agent token. |
 
-Passing these commands verifies local code/build behavior only. Unit tests use fakes; they do not prove a provider inference, Cloudflare deployment, or cloud container run.
+> **Keep secrets in one place.** If you deployed with `pnpm run bootstrap`, put secrets in the root `.env` file and run bootstrap again. The next deploy removes a secret that you set only with `wrangler secret put`. The checklist in the app shows the `wrangler` command, which fits an installation that you deploy only with Wrangler.
 
-## Account-owned deployment setup
+<span id="4-cloudflare-access--mandatory-webhook-bypasses-planmd-6--9"></span>
 
-The bootstrap command is `pnpm run bootstrap` (implemented by `scripts/setup.ts`). It requires Docker running and connects Alchemy to Cloudflare by browser OAuth, or accepts Cloudflare API credentials in `.env`. It collects Access owner emails and the Workers subdomain, never prompts for secret values (edit `.env` directly), writes `.env` with mode 0600, then builds and runs `alchemy deploy`. Re-running uses the saved answers. Inspect the script and `alchemy.run.ts` before use: deploy changes your Cloudflare account. Do not assume bootstrap skipped or incomplete credentials result in a usable service.
+## Protect the dashboard
 
-The deploy config creates hostname-scoped Access applications when `ACCESS_EMAILS` and `WORKERS_SUBDOMAIN` are supplied. Live stages set `REQUIRE_ACCESS`; missing Access configuration therefore fails closed unless an externally managed Access app protects the hostname. Machine callbacks have narrowly scoped bypasses and authenticate in the Worker. Verify the actual hostname and paths after deployment; do not expose an unprotected Worker origin.
+1. Open the dashboard address in a private browser window. You must see a sign-in page, not the dashboard.
+2. Sign in with an address from `ACCESS_EMAILS`.
+3. Open `/api/setup/status` on the same address. It returns JSON that lists what is configured.
 
-AI Gateway access must be configured for the selected account-owned gateway. Provider keys belong in its supported credential configuration, not in the container. `AI_GATEWAY_TOKEN` is an optional Worker secret used for authenticated gateway requests; a local test without valid gateway credentials returned 401. Do not infer successful model execution from setup status or a build.
+When `ACCESS_EMAILS` is set, the deploy creates two Cloudflare Access applications. One protects the dashboard. The other lets webhooks and other machine callers through on exact paths, and the Worker checks those callers itself.
 
-## First validation
+Keep the `ACCESS_EMAILS` list short. Shiba treats each person that Access admits as a deployment operator. See [Permissions](/docs/permissions/) and [Security](/docs/security/).
 
-Before using real repositories, complete the [readiness checklist](/docs/readiness/) and use an isolated public test repository. Start with a diff-only task and publishing disabled. Inspect the approved task, run result, and diff, then run the target repository's checks yourself. A completed cloud acceptance run exists only when a dated result is added to `docs/verification/verification.md`.
+<span id="5-github-token--scoped-permissions-planmd-6-t6"></span>
 
-### Evidence levels
+## Connect GitHub
 
-- **Implemented:** behavior exists in current source/configuration.
-- **Unit-tested:** tests exercise that behavior, generally with fakes.
-- **Locally exercised:** the dated 2026-09-19 record covers OpenCode container startup, repository clone, egress routing, and error cleanup under local `wrangler dev`; provider inference returned 401.
-- **Cloud-live:** no end-to-end cloud run is recorded as of the 2026-09-24 verification entry.
+You need this step for private repositories and for pull requests. A task that only returns a diff from a public repository can run without it.
 
-For Slack app setup (scopes, endpoints, approver allowlist) see [Slack Integration](/docs/slack/). For the full runtime environment variable reference see [Configuration](/docs/configuration/).
+1. In GitHub, create a fine-grained personal access token.
+2. Give it access only to the repositories that Shiba may use.
+3. Allow **Contents** and **Pull requests**, read and write.
+4. Save the token as `GITHUB_TOKEN` in your deployment secrets, then deploy again.
 
-Claude Code and Codex are implemented and have unit-tested harness/configuration paths. Devin is not present in the current registry or image. Their successful execution against live provider services is not established by the dated verification record. OpenCode is the only harness exercised in the recorded local end-to-end run, and that run did not complete model inference.
+The token stays in the Worker. Never put it in a task, a repository URL or a log. For webhooks and limits, see [GitHub setup](/docs/github-setup/).
+
+<span id="3-ai-gateway--byok-keys-planmd-5--8"></span>
+
+## Connect a model
+
+Choose one way:
+
+- **Provider key in the app.** In the checklist, open **Connect Model Keys**. Choose Anthropic, OpenAI, Google AI Studio or xAI, enter the key, select **Test Key**, then **Save Key**.
+- **Provider key in Cloudflare.** Add the key to your AI Gateway. Shiba uses the gateway named in `GATEWAY_ID`, which is `default` unless you change it. Set `AI_GATEWAY_TOKEN` only if your gateway needs a token.
+- **An account you already have.** Open **Settings → Providers** for the Claude Code and Codex options. Read [Model authentication](/docs/model-auth/) first, because vendor terms differ.
+
+A saved key does not prove that a model answers. The test task below does. Model use can cost money on your provider account.
+
+<span id="2-infrastructure-setup-planmd-5-t1t2"></span>
+
+## Choose where tasks run
+
+The deploy includes a Cloudflare sandbox, so most installations need nothing more. It needs the Workers Paid plan. Check the current [Containers limits](https://developers.cloudflare.com/containers/platform/limits/) for your account.
+
+You have two other options:
+
+- **Your own runner.** In the checklist, open **Connect Sandbox Runner**. Enter the HTTPS address and token of a runner that you operate, for E2B, Modal or Daytona. Select **Test Runner**, then **Save Runner**. See [Sandbox providers](/docs/sandbox-providers/).
+- **A paired computer.** A task can run on a computer that you connect. See [Your computers](/docs/remote-access/).
+
+<span id="6-slack-bot-integration-planmd-9-optional"></span>
+
+## Connect Slack
+
+This step is optional. With Slack, people can ask for work and approve it in a channel. An empty `SLACK_APPROVERS` list allows nobody to approve. Follow [Slack setup](/docs/slack-setup/), then send one real message to test it.
+
+## Receive mail with a cloud agent
+
+This step is optional. It gives an agent outside Shiba a mailbox that it can read through MCP.
+
+1. In the checklist, select **Open Inbox Setup**. Then open **Settings** in **Mailbox**.
+2. Register the address. In **Cloud agent token principal**, enter the name that you will give the token, such as `scout`.
+3. In Cloudflare Email Routing, send that address to your Worker. Registration does not change DNS or routing.
+4. Create a token for the same name. Start with read access only:
+
+   ```bash
+   node scripts/mint-token.ts --agent scout --scopes email:read \
+     --host <worker-host> --namespace-id <agentTokensNamespace> --write
+   ```
+
+   The deploy output shows the value for `agentTokensNamespace`.
+5. Connect the token to your MCP client. Do not put it in a message or a public log.
+6. Send a message from another address. Check that it appears in **Mailbox** and in the agent's `list_emails` result.
+
+See [Pair a cloud agent with its mailbox](/docs/mcp/#pair-a-cloud-agent-with-its-mailbox) and the [Email API](/docs/api/#email-api).
+
+## Run one test task
+
+Use a small public repository that you own and can delete. Keep **Create pull request** off.
+
+1. Queue a small task, such as a change to the README.
+2. Check that no work starts before you approve it.
+3. Read the exact request, then approve it.
+4. Compare the result with the returned changes. Run the repository's own checks yourself.
+5. Reject a second task and check that nothing runs.
+
+If the task fails, start with [Common questions](/docs/troubleshooting/). Before your team relies on Shiba, complete the [readiness checklist](/docs/readiness/).
+
+A successful build or a green setup status is not proof that tasks work. The project's own dated test records are in [Readiness](/docs/readiness/), with the gaps that remain.
+
+## Related
+
+- [Readiness and acceptance checklist](/docs/readiness/)
+- [Configuration](/docs/configuration/)
+- [Give your first task](/docs/getting-started/)

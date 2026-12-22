@@ -1,17 +1,15 @@
 ---
 import MarketingPage from '../../layouts/MarketingPage.astro';
+import PageTop from '../../components/site/PageTop.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
+import PostCover from '../../components/blog/PostCover.astro';
 import PostFilters from '../../components/blog/PostFilters.astro';
 import BlogListing from '../../components/blog/BlogListing.astro';
-import { BLOG_DESCRIPTION, PAGE_SIZE, pageCount, pageHref } from '../../lib/blog-listing';
+import { BLOG_DESCRIPTION, filterCategories, PAGE_SIZE, pageCount, pageHref } from '../../lib/blog-listing';
 import { getPublishedPosts } from '../../lib/journal';
 
 const posts = await getPublishedPosts();
 const totalPages = pageCount(posts.length);
-
-// Hide single-post topic filters because their archives are noindexed.
-const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
-	(c) => posts.filter((p) => p.data.category === c).length >= 2,
-);
 
 const collectionSchema = {
 	'@context': 'https://schema.org',
@@ -34,6 +32,7 @@ const collectionSchema = {
 ---
 
 <MarketingPage
+	fresh
 	title="Approvals, self-hosting and AI employee guides | Shiba Blog"
 	description={BLOG_DESCRIPTION}
 	path="/blog/"
@@ -44,17 +43,16 @@ const collectionSchema = {
 		{ name: 'Blog', path: '/blog/' },
 	]}
 >
-	<div class="shell blog-page">
-		<header class="blog-intro">
-			<h1>Blog</h1>
-			<p class="blog-intro-lede">
-				Guides, engineering notes and perspectives on approval gates, credential boundaries and
-				reviewable AI work.
-			</p>
-			<p class="blog-intro-rss"><a href="/blog/rss.xml">Subscribe via RSS</a></p>
-		</header>
-
-		<PostFilters categories={CATEGORIES} current={null} />
+	<PageTop
+		title="Blog"
+		lead="Guides and engineering notes on AI employees that ask before they act."
+		coat="research"
+		state="thinking"
+		more={{ label: 'Follow by RSS', href: '/blog/rss.xml' }}
+		cta={false}
+	/>
+	<section class="tight"><div class="wrap blog-page">
+		<PostFilters categories={filterCategories(posts)} current={null} />
 
 		{posts.length === 0 ? (
 			<div class="blog-empty">
@@ -63,10 +61,20 @@ const collectionSchema = {
 					The first entries are being written. In the meantime, the docs can help you start a task
 					and review its result.
 				</p>
-				<a class="blog-cta" href="/docs/overview/">Read the docs <span aria-hidden="true">→</span></a>
+				<a class="btn" href="/docs/overview/">Read the docs <span aria-hidden="true">→</span></a>
 			</div>
 		) : (
-			<BlogListing posts={posts} page={1} base="/blog" totalPages={totalPages} />
+			<BlogListing posts={posts} page={1} base="/blog" totalPages={totalPages}>
+				<li slot="last">
+					<article class="post-card">
+						<PostCover id="why-i-built-shiba" category="note" />
+						<p class="post-card-meta">A note from the founder</p>
+						<h3 class="post-card-title"><a class="post-card-link" href="/blog/why-i-built-shiba/">Why I built Shiba</a></h3>
+						<p class="post-card-summary">More help with company work, while the final say stays with you.</p>
+					</article>
+				</li>
+			</BlogListing>
 		)}
-	</div>
+	</div></section>
+	<PageEnd title="Read enough? Try one job." lead="Write it in your own words. Shiba shows you the plan first." />
 </MarketingPage>

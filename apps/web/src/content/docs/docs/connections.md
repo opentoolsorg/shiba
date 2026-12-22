@@ -1,59 +1,71 @@
 ---
 title: Connections and tools
-description: Give an AI employee the model and app access its job needs, without granting everything at once.
+description: Connect the apps your AI employee needs, choose what it may do in each one, and resume a task that stopped for a missing account.
 ---
 
-Connections let your AI employees work with the tools you already use. Start with the task you want done, then connect the accounts and grant only the access it needs.
+Use this page to let an AI employee work in the apps your team already uses. Start with one task. Then connect only the accounts that task needs.
 
-## Three separate choices
+## Know the three separate choices
 
-- **Model connection:** the AI service used to do the work. Check it under **Providers** and in the selected task route.
-- **App connection:** a signed-in account for a service such as a project tracker or messaging app. Manage available accounts under **Integrations**.
-- **Employee permissions:** which tools and resources a particular employee may use. Review these under **Tool policy**.
+| Choice | What it decides | Where to set it |
+| --- | --- | --- |
+| Model connection | Which AI service does the work. | **Providers** in **Settings** |
+| App connection | Which account Shiba may sign in to, such as a project tracker. | **Extensions → Connectors** |
+| Employee permissions | Which tools and resources one employee may use. | **Employees → Tool policy** |
 
-Connecting an account does not grant it to every employee. A personal account is not automatically shared with a team workspace, and a workspace connection still needs explicit grants.
+A connected account gives no employee access. You grant access to each employee yourself. A team workspace does not get your personal account. It needs its own account, which an owner or admin connects.
 
 ## Connect an app
 
-1. Open **Integrations** and find the service you need.
-2. Read its setup status. A catalog listing shows a possible integration, not an already connected account.
-3. Complete the supported sign-in flow for the account you intend to use.
-4. Review the employee's tool permissions and the resources it may access.
-5. Try a small task and inspect the result and any action approval before relying on it.
+1. Open **Extensions → Connectors** and find the app.
+2. Read its setup status. A listed app is an option, not a connected account.
+3. Sign in with the account you want the employee to use.
+4. Open **Employees → Tool policy**. Grant the employee the tools and resources it needs.
+5. Give the employee a small task. Check the result before you rely on it.
 
-Shiba uses **OpenConnector** for its app-account catalog. The person running your installation must configure that service and the relevant provider setup. A “ready” setup label means the sign-in route is configured; it does not prove that your account is connected or that every vendor action works.
+To see your accounts and their state, open **Settings → Connections**.
 
-Use **Reconnect** when an owned account is expired or unavailable and the supported setup is ready. An active account must be disconnected explicitly before replacement.
+If an account expires, choose **Reconnect** next to it. To replace an account that still works, choose **Disconnect** first.
 
-If setup is unavailable, ask your workspace operator. Do not paste API keys, passwords, or tokens into a task as a workaround. General API-key/custom-account execution in the OpenConnector operator path remains disabled; review-only enrollment is not permission to execute.
+### If an app shows "Needs setup"
 
-## Check permissions before the first action
+The person who runs your Shiba must set up the service behind app sign-ins. Send them to [Set up integrations](/docs/integrations-setup/). Never paste an API key, a password or a token into a task instead.
 
-Start with one account, one employee, and one resource. For example, a project-tracker connection should cover the project the employee needs, not every project merely because your account can see them. Check a small read before approving a write.
+New installations use Composio for app sign-ins. Older ones can still use OpenConnector. Both connect apps that offer OAuth sign-in. API-key/custom-account execution is off in both. In OpenConnector, review-only enrollment records an account for review. It does not let an employee use that account.
 
-The available tool set is limited by the workspace, signed-in person, access role, employee capabilities, and client-token scopes. The account and resource grants are checked again when the action runs. A stale tool list or an older approval cannot keep access that has since been removed. See [Permissions and roles](/docs/permissions/) for how these layers fit together.
+Some services offer only an API key. An owner or admin can add one as a [custom API](/docs/custom-apis/).
 
-If an action fails after approval, inspect its receipt or error before retrying. An approval records permission, not proof that the vendor accepted the operation. A connection test also does not verify every action the service offers.
+## Grant the smallest access
 
-## Resume a run that needs an app
+Start with one account, one employee and one resource. For a project tracker, grant the one project the employee needs. Test a read before you approve a write.
 
-When an AI employee's task needs an app account that is not connected, the run pauses and the conversation shows a connect card for that app. It does not fail and it does not start the action.
+Shiba checks access again each time an action runs. If you remove a grant, an older approval cannot bring it back. [Permissions and roles](/docs/permissions/) explains each layer.
 
-1. Open **Connect** on the card and finish the app sign-in.
-2. Give the employee current permissions for that account if the card asks for them.
+An approval lets Shiba send the action. It does not prove that the app accepted it. If an action fails after approval, read its receipt or error before you try again.
+
+## Resume a task that needs an app
+
+A task pauses when it needs an account that is not connected. The conversation shows a card for that app. Shiba does not start the action.
+
+1. Choose **Connect** on the card and sign in to the app.
+2. Check the employee's access. The card links to **Tool policy**.
 3. Choose **Resume run**.
 
-Resuming asks for approval of the exact action again, so a changed account or argument never inherits the earlier request. Nothing runs on its own after connecting, and a result that was already recorded is never repeated.
+Nothing runs by itself after you connect. A write asks for your approval again, with the exact action. A result that Shiba already recorded does not run twice.
+
+In Slack, Teams, Discord and Telegram, the task stops without this card. Your administrator can set `SHIBA_CONNECT_FROM_CHAT=1`. Shiba then posts a private link in the thread. The link works once, for one person, for 24 hours.
 
 ## Add tools through MCP
 
-**MCP** is a standard for connecting AI tools. Shiba supports configured remote MCP servers and curated presets in a separate setup area.
+**MCP** is a standard way to connect AI tools. You can add a remote MCP server or start from a preset.
 
-A preset is a starting configuration. It does not connect an account or approve its tools. Your operator must verify the server and authentication setup, and review and enable the tools before use. See the [MCP reference](/docs/mcp/) for setup details.
+A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Extensions → MCP** and check the server and its sign-in. Then review and enable each tool.
 
-## Work where your team already talks
+To connect the other way, from an MCP client to Shiba, see [MCP clients](/docs/mcp/).
 
-A chat connection is a way to request work; it is separate from giving an employee access to an app account. Channel setup and the supported task flow vary:
+## Send work from your chat app
+
+A chat connection lets people ask Shiba for work. It does not give an employee access to that app. Each guide lists what works there:
 
 - [Slack](/docs/slack/)
 - [Linear](/docs/linear-agent-session/)
@@ -61,10 +73,14 @@ A chat connection is a way to request work; it is separate from giving an employ
 - [Discord](/docs/discord/)
 - [Microsoft Teams setup](/docs/teams-setup/)
 
-For codebase work, see [GitHub](/docs/github/). To use a paired machine, see [Your computers](/docs/remote-access/).
+For code, see [GitHub](/docs/github/). To use your own machine, see [Your computers](/docs/remote-access/).
 
-## Check before you rely on a connection
+## Test before you rely on it
 
-A logo, template, preset, or successful local test is not proof of a live integration. Confirm the account, permissions, action result, and any service-specific limits in your own installation.
+A connection test checks the account. It does not test every action in the app. Run the real task once with test data. Check the account, the access and the result.
 
-Next: [Approve the right actions](/docs/approval-gates/) or [check product status](/docs/product-status/).
+## Related
+
+- [Approvals](/docs/approval-gates/)
+- [Custom APIs](/docs/custom-apis/)
+- [Product status](/docs/product-status/)

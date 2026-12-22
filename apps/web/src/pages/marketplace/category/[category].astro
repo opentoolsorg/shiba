@@ -1,8 +1,8 @@
 ---
-import '../../../styles/landing.css';
 import MarketingPage from '../../../layouts/MarketingPage.astro';
 import MarketplaceCard from '../../../components/marketplace/MarketplaceCard.astro';
 import StatusBadge from '../../../components/marketplace/StatusBadge.astro';
+import PageTop from '../../../components/site/PageTop.astro';
 import {
 	STATUS_ORDER,
 	TYPE_LABEL,
@@ -10,6 +10,7 @@ import {
 	byName,
 	categoriesByCount,
 	categoryLabel,
+	crewCoat,
 	itemsInCategory,
 	loadMarketplace,
 } from '../../../lib/marketplace';
@@ -91,15 +92,17 @@ const schema = noindex
 			},
 		};
 ---
-<MarketingPage noindex={noindex}
+<MarketingPage
+	fresh
+	noindex={noindex}
 	title={title}
 	description={description}
 	path={path}
 	breadcrumbs={breadcrumbs}
 	schema={schema}
 >
-	<div class="landing mpc">
-		<div class="lp-shell">
+	<div class="mpc">
+		<div class="wrap">
 			<nav class="mpc-crumbs" aria-label="Breadcrumb">
 				<ol>
 					{breadcrumbs.map((crumb, index) => (
@@ -110,17 +113,16 @@ const schema = noindex
 					))}
 				</ol>
 			</nav>
-			<header class="mpc-head">
-				<h1>{label}</h1>
-				<p class="mpc-meta"><span class="tabular">{items.length} {listingWord(items.length)}</span> <span aria-hidden="true">·</span> {typeSummary.join(' · ')}</p>
-				{groups.length > 1 && (
-					<nav class="mpc-jump" aria-label="Jump to status">
-						{groups.map((g) => (
-							<a href={`#status-${g.status.toLowerCase()}`}><StatusBadge status={g.status} /> <span class="tabular">{g.items.length}</span><span class="sr-only"> {listingWord(g.items.length)}</span></a>
-						))}
-					</nav>
-				)}
-			</header>
+		</div>
+		<PageTop title={label} lead={`${items.length} ${listingWord(items.length)}: ${joinList(typeSummary)}.`} coat={crewCoat(slug)} cta={false} />
+		<div class="wrap">
+			{groups.length > 1 && (
+				<nav class="mpc-jump" aria-label="Jump to status">
+					{groups.map((g) => (
+						<a href={`#status-${g.status.toLowerCase()}`}><StatusBadge status={g.status} /> <span class="tabular">{g.items.length}</span><span class="sr-only"> {listingWord(g.items.length)}</span></a>
+					))}
+				</nav>
+			)}
 
 			{groups.map((group) => (
 				<section class="mpc-group" id={`status-${group.status.toLowerCase()}`} aria-labelledby={`status-${group.status.toLowerCase()}-title`}>
@@ -147,33 +149,30 @@ const schema = noindex
 </MarketingPage>
 
 <style>
-	.mpc { padding-top: 32px; }
-	.mpc-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; font-weight: 500; }
-	.mpc-crumbs li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
+	.mpc { padding-block: 20px clamp(56px, 7.5vw, 108px); }
+	.mpc-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: .98rem; }
+	.mpc-crumbs li { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; min-height: 44px; }
 	.mpc-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
-	.mpc-crumbs a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
-	.mpc-crumbs [aria-current] { color: var(--foreground); overflow-wrap: anywhere; }
-	.mpc-head { padding: 24px 0 40px; }
-	.mpc-head h1 { max-width: none; margin: 0; color: var(--foreground); font: 600 clamp(36px, 4.6vw, 56px)/1.02 var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.04em; }
-	.mpc-meta { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 24px; }
-	.mpc-meta .tabular { color: var(--foreground); font-weight: 500; }
-	.mpc-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-	.mpc-jump a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; color: var(--muted); font-size: 13px; text-decoration: none; }
-	.mpc-jump a:hover { color: var(--foreground); }
-	.mpc-group + .mpc-group { margin-top: 48px; }
-	.mpc-group { scroll-margin-top: 96px; }
-	.mpc-group-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-	.mpc-group-head h2 { margin: 0; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
-	.mpc-group-head span { color: var(--muted); font-size: 14px; }
-	.mpc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-	.mpc-others { margin-top: 72px; padding-top: 32px; border-top: 1px solid var(--border); }
-	.mpc-others h2 { margin: 0 0 12px; font: 600 16px/24px var(--font-sans, 'Geist', system-ui, sans-serif); }
-	.mpc-others ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-	.mpc-others a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--border); color: var(--foreground); font-size: 13px; font-weight: 500; text-decoration: none; position: relative; }
-	.mpc-others a::before { content: ''; position: absolute; inset: -2px 0; }
-	.mpc-others a span { color: var(--muted); font-size: 12px; }
-	.mpc-others a:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+	.mpc-crumbs [aria-current] { color: var(--ink); overflow-wrap: anywhere; }
+	.mpc-jump { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.4rem; margin: -.6rem 0 clamp(28px, 3.6vw, 48px); }
+	.mpc-jump a { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; color: var(--muted); font-size: .98rem; text-decoration: none; }
+	.mpc-jump :global([data-status='planned']) { background: var(--panel); }
+	.mpc-group { padding: 0; scroll-margin-top: 100px; }
+	.mpc-group + .mpc-group { margin-top: clamp(40px, 4.6vw, 64px); }
+	.mpc-group-head { display: flex; align-items: baseline; gap: .9rem; margin-bottom: 1rem; }
+	.mpc-group-head h2, .mpc-others h2 { font-size: clamp(1.45rem, 2.2vw, 1.8rem); letter-spacing: -.035em; }
+	.mpc-group-head span { color: var(--muted); font-size: .98rem; }
+	.mpc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+	.mpc-others { margin-top: clamp(56px, 7vw, 96px); }
+	.mpc-others ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0 0; padding: 0; list-style: none; }
+	.mpc-others a { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: 0 1.1rem; border-radius: 99px; background: var(--panel); color: var(--ink); font-size: .98rem; text-decoration: none; transition: background-color .15s ease; }
+	.mpc-others a:focus-visible { border-radius: 99px; }
+	.mpc-others a span { color: var(--muted); font-size: .86em; }
+	@media (hover: hover) {
+		.mpc-crumbs a:hover, .mpc-jump a:hover { color: var(--ink); text-decoration: underline; }
+		.mpc-others a:hover { background: var(--line); }
+	}
 	@media (max-width: 1100px) { .mpc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 	@media (max-width: 860px) { .mpc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	@media (max-width: 600px) { .mpc { padding-top: 16px; } .mpc-head { padding: 16px 0 32px; } .mpc-grid { grid-template-columns: 1fr; } }
+	@media (max-width: 600px) { .mpc { padding-top: 8px; } .mpc-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

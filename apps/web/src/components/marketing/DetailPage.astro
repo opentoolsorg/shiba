@@ -1,632 +1,202 @@
 ---
-import '../../styles/landing.css';
+import '../../styles/crew.css';
 import MarketingPage from '../../layouts/MarketingPage.astro';
+import Film from '../film/Film.astro';
+import PageEnd from '../site/PageEnd.astro';
+import PageTop from '../site/PageTop.astro';
+import AppMarks from './AppMarks.astro';
+import DetailQuestions from './DetailQuestions.astro';
+import OtherPages from './OtherPages.astro';
+import { detailLook } from '../../data/detail-look';
+import { INDUSTRY_PLAYBOOKS, type IndustryPlaybookCard } from '../../data/industry-playbooks';
 import type { MarketingItem } from '../../data/marketing-catalogs';
-import { INDUSTRY_PLAYBOOKS } from '../../data/industry-playbooks';
+import type { Coat } from '../../lib/crew';
+import { detailMeta, relatedItems } from '../../lib/detail-page';
 
+/** The page of one feature, one industry or one research note. */
 interface Props {
-  item: MarketingItem;
-  items: MarketingItem[];
-  basePath: string;
-  sectionName: string;
-  breadcrumbs: Array<{ name: string; path: string }>;
+	item: MarketingItem;
+	items: MarketingItem[];
+	basePath: string;
+	sectionName: string;
+	breadcrumbs: Array<{ name: string; path: string }>;
 }
 const { item, items, basePath, sectionName, breadcrumbs } = Astro.props;
-const playbook = sectionName === 'industries' ? INDUSTRY_PLAYBOOKS[item.slug] : undefined;
-const related = (item.relatedSlugs?.map((slug) => items.find((entry) => entry.slug === slug)).filter((entry): entry is MarketingItem => Boolean(entry)) ?? items.filter((entry) => entry.slug !== item.slug)).slice(0, 3);
-const isFeature = sectionName === 'features';
-const isResearch = basePath === '/research';
-// Fallbacks are built from the item's own fields so generated pages never share a title or description.
-const pageTitle = item.seoTitle ?? (isFeature
-  ? `${item.name} — AI employee feature | Shiba`
-  : isResearch
-    ? `${item.name}: ${item.eyebrow.toLowerCase()} | Shiba`
-    : `AI employees for ${item.name} — Shiba`);
-const pageDescription = item.seoDescription ?? `${item.summary} ${item.points[0]}`;
-const pageUrl = `https://tryshiba.dev${basePath}/${item.slug}/`;
-const workflowLabels = ['Brief', 'Approve', 'Review'];
-const weekSlots = [
-  ['Monday', '7:30'],
-  ['Tuesday', '9:00'],
-  ['Wednesday', '18:00'],
-  ['Thursday', '10:00'],
-  ['Friday', '11:00'],
-] as const;
-const playbookApps = playbook
-  ? [...new Map(playbook.cards.flatMap((playbookCard) => playbookCard.logos).map((itemLogo) => [itemLogo.label, itemLogo])).values()]
-  : [];
-const industryFeatures = [
-  ['Approval before execution', 'Every run starts as a reviewable proposal, with external publishing, sending, deployment, and payment kept as separate decisions.'],
-  ['Evidence-linked artifacts', 'Outputs are prepared with the source context, checks, assumptions, and remaining uncertainty visible enough for a human to inspect.'],
-  ['Self-hosted control', 'The workspace stays inside infrastructure you control instead of turning the workflow into a black-box automation service.'],
-  ['Scoped access by design', 'The brief names the context the employee may use, and sensitive actions stay outside the prepared artifact.'],
-] as const;
-// Questions name the item so no two generated pages publish the same FAQ; the FAQPage schema below reuses these exact strings.
-const faqs = isResearch
-  ? [
-      {
-        q: `What does “${item.name}” cover?`,
-        a: `${item.summary} The first practical step is simple: ${item.points[0]}`,
-      },
-      {
-        q: `What are the limits of “${item.name}”?`,
-        a: item.boundary,
-      },
-      {
-        q: `What should a team do after reading “${item.name}”?`,
-        a: item.points.slice(1).join(' ') || item.points[0],
-      },
-    ]
-  : [
-      {
-        q: isFeature ? `What does “${item.name}” mean in Shiba?` : `What does Shiba prepare for ${item.name}?`,
-        a: `${item.summary} The first practical step is simple: ${item.points[0]}`,
-      },
-      {
-        q: isFeature ? `Does “${item.name}” let work run without a human decision?` : `For ${item.name}, does Shiba act without a human decision?`,
-        a: `No. Shiba prepares work for review, and the boundary stays explicit: ${item.boundary}`,
-      },
-      {
-        q: isFeature ? `What should a team review first when using “${item.name}”?` : `What should be reviewed first for ${item.name}?`,
-        a: `${item.points[1] ?? item.points[0]} Then compare the returned artifact, checks, and remaining uncertainty before using it.`,
-      },
-    ];
-const schemas = [
-  {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name: pageTitle,
-    description: pageDescription,
-    url: pageUrl,
-    isPartOf: { '@type': 'WebSite', name: 'Shiba', url: 'https://tryshiba.dev/' },
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqs.map((faq) => ({
-      '@type': 'Question',
-      name: faq.q,
-      acceptedAnswer: { '@type': 'Answer', text: faq.a },
-    })),
-  },
+const { path, title, description, questions, schema } = detailMeta({ item, basePath });
+const look = detailLook(path);
+const isResearch = basePath === '/research', isFeature = basePath === '/features';
+const playbook = basePath === '/industries' ? INDUSTRY_PLAYBOOKS[item.slug] : undefined;
+const apps = playbook ? [...new Map(playbook.cards.flatMap((card) => card.logos).map((logo) => [logo.label, logo])).values()] : [];
+
+const words = isResearch
+	? { points: 'What to take from it.', job: 'Try it on one task.', jobLead: 'A small way to use the idea in your team.', stays: 'What it does not claim.', staysLead: 'Read this before you use the note.', faq: 'About this note.', end: 'Put the idea to work.' }
+	: isFeature
+		? { points: 'What it does for you.', job: 'What you see.', jobLead: 'One example of a result, and what Shiba may use for it.', stays: 'What stays with you.', staysLead: 'Shiba prepares. A person decides.', faq: 'Before you use it.', end: 'See it on one small job.' }
+		: { points: 'Start with one clear job.', job: 'A good first job.', jobLead: 'Ask for one result. Say what Shiba may use, and what you will check.', stays: 'What stays with you.', staysLead: 'Shiba prepares. A person decides.', faq: 'Before you start.', end: 'Try it on one real job.' };
+// The limit of the page first, then the rules that hold for every job.
+const stays = [
+	...item.boundary.split(/(?<=\.)\s+/),
+	...(isResearch ? [] : ['A person approves each job before it runs.', 'You choose the workspace and the repository.', 'You check the result before it is published or sent.']),
 ];
+
+const WINDOW: Record<IndustryPlaybookCard['art'], { name: string; coat: Coat }> = {
+	briefing: { name: 'One-page brief', coat: 'support' },
+	project: { name: 'Plan', coat: 'operations' },
+	invoice: { name: 'Invoice draft', coat: 'sales' },
+	records: { name: 'Notes with sources', coat: 'research' },
+	finance: { name: 'Items to check', coat: 'main' },
+	growth: { name: 'Draft', coat: 'marketing' },
+};
+/** A plan that changes code shows a code change in place of the steps. */
+const isPatch = (card: IndustryPlaybookCard) => card.art === 'project' && /patch|pull request/.test(card.caption);
+const windowOf = (card: IndustryPlaybookCard) => isPatch(card) ? { name: 'Code change', coat: 'engineering' as const } : WINDOW[card.art];
 ---
-<MarketingPage title={pageTitle} description={pageDescription} path={`${basePath}/${item.slug}/`} breadcrumbs={breadcrumbs} schema={schemas}>
-  <div class="landing detail-page">
-    <section class="detail-hero" data-motion="hero">
-      <div class="lp-shell detail-hero-inner">
-        <h1>{item.headline ?? item.name}</h1>
-        <p class="detail-lead">{item.summary}</p>
-        <div class="detail-metrics"><span>{item.outcome}</span><span>{item.cadence}</span></div>
-        <ol class="detail-flow" aria-label="Approval-first workflow">
-          {workflowLabels.map((label, index) => (
-            <li class="detail-flow-step">
-              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              <strong>{label}</strong>
-              <small>{index === 0 ? 'Scope the output' : index === 1 ? 'Keep the decision' : 'Use the evidence'}</small>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
 
-    <section class="lp-shell detail-body" data-motion="reveal">
-      <div class="detail-copy">
-        <h2>Clear scope. Reviewable output. Human control.</h2>
-        <p class="detail-intro">
-          {item.useCase ?? (isResearch
-            ? `A Shiba research note for teams that run AI employees with approval before execution. It sets out ${item.points.length} points to apply and states the limit of what the note claims.`
-            : isFeature
-            ? `${item.name} is designed as a controlled Shiba workflow, not a background automation. Use it when you need ${item.outcome.toLowerCase()} with a visible approval boundary.`
-            : `For ${item.name}, Shiba turns repeated team work into reviewable briefs and artifacts. Use it when you need ${item.outcome.toLowerCase()} without giving up ownership or the final decision.`)}
-        </p>
-        <div class="detail-points">
-          {item.points.map((point, index) => (
-            <article>
-              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              <div>
-                <h3>{index === 0 ? 'Set the working boundary' : index === 1 ? 'Keep execution reviewable' : 'Return evidence, not just output'}</h3>
-                <p>{point}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
-      <aside class="boundary-card">
-        <span>Boundary</span>
-        <h2>What it does not do</h2>
-        <p>{item.boundary}</p>
-        <ul>
-          <li>Human approval before execution</li>
-          <li>Scoped workspace and repository access</li>
-          <li>Review before publishing or sending</li>
-        </ul>
-        {item.prerequisites && (
-          <div class="boundary-prereqs">
-            <span>Before starting</span>
-            <ul>{item.prerequisites.map((prerequisite) => <li>{prerequisite}</li>)}</ul>
-          </div>
-        )}
-        <a class="lp-btn lp-btn-primary" href={item.docsPath ?? '/docs/overview/'}>Read the docs</a>
-      </aside>
-    </section>
+<MarketingPage fresh title={title} description={description} path={path} breadcrumbs={breadcrumbs} schema={schema}>
+	<div class="detail">
+		<PageTop title={item.headline ?? item.name} lead={item.summary} coat={look.coat} state={look.state} more={{ label: item.ctaLabel ?? 'Read the docs', href: item.ctaHref ?? '/docs/overview/' }} />
+		{look.film && <div class="wrap filmbox"><Film class={look.film.kind === 'job' ? 'bigfilm' : 'midfilm'} spec={look.film} tint={`var(--tint-${look.coat})`} /><p class="fine filmnote">A made-up example. The screens are simplified.</p></div>}
 
-    {playbook && (
-      <section class="lp-shell playbook-section" aria-labelledby="playbook-title">
-        <div class="playbook-head" data-motion="reveal">
-          <h2 id="playbook-title">{playbook.title}</h2>
-          <p>{playbook.lead}</p>
-        </div>
-        <div class="playbook-grid">
-          {playbook.cards.map((card, index) => (
-            <article class="playbook-card" data-motion="reveal" style={`--lp-i:${index}`}>
-              <div class="playbook-visual" data-art={card.art}>
-                <div class="mock-window">
-                  <div class="mock-toolbar">
-                    <span class="mock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <strong>{card.art === 'briefing' ? 'Employee brief' : card.art === 'project' ? 'Workspace draft' : card.art === 'invoice' ? 'Invoice draft' : card.art === 'records' ? 'Evidence packet' : card.art === 'finance' ? 'Finance queue' : 'Campaign draft'}</strong>
-                    <span class="mock-sources" role="group" aria-label="Example context sources">
-                      {card.logos.map((itemLogo) => (
-                        <span class="mock-source" title={itemLogo.label}>
-                          <img src={itemLogo.src} alt={itemLogo.label} width="14" height="14" loading="lazy" decoding="async" />
-                        </span>
-                      ))}
-                    </span>
-                  </div>
-                  <div class="mock-body">
-                    {card.art === 'briefing' && (
-                      <div class="mock-stack">
-                        <p class="mock-kicker">Today</p>
-                        <p class="mock-title">Decisions to review</p>
-                        <ul class="mock-rows">
-                          <li><i class="mock-check"></i><span>Priorities for the week</span><em>Evidence linked</em></li>
-                          <li><i class="mock-check"></i><span>Customer follow-ups</span><em>Drafts ready</em></li>
-                          <li><i class="mock-check"></i><span>Supplier question</span><em class="warn">Needs you</em></li>
-                        </ul>
-                      </div>
-                    )}
-                    {card.art === 'project' && (
-                      <div class="mock-stack">
-                        <p class="mock-kicker">Brief</p>
-                        <p class="mock-title">Scoped implementation brief</p>
-                        <div class="mock-diff"><span class="mock-add">+42</span><span class="mock-del">−11</span><span class="mock-muted">4 files</span></div>
-                        <ul class="mock-rows">
-                          <li><i class="mock-ok"></i><span>Tests</span><em class="ok">Passed</em></li>
-                          <li><i class="mock-ok"></i><span>Lint and types</span><em class="ok">Passed</em></li>
-                        </ul>
-                      </div>
-                    )}
-                    {card.art === 'invoice' && (
-                      <div class="mock-stack">
-                        <p class="mock-kicker">Draft</p>
-                        <p class="mock-title">Invoice for approved work</p>
-                        <ul class="mock-rows">
-                          <li><span>Approved work</span><em>Itemised</em></li>
-                          <li><span>Expenses</span><em>Itemised</em></li>
-                          <li><span>Payment status</span><em class="ok">Supplied</em></li>
-                        </ul>
-                      </div>
-                    )}
-                    {card.art === 'records' && (
-                      <div class="mock-stack">
-                        <p class="mock-kicker">Research synthesis</p>
-                        <p class="mock-title">What customers said</p>
-                        <ul class="mock-rows">
-                          <li><span>Asks for exports</span><em class="ok">Verified</em></li>
-                          <li><span>Setup takes too long</span><em>Quote</em></li>
-                          <li><span>Pricing page unclear</span><em class="warn">Open question</em></li>
-                        </ul>
-                      </div>
-                    )}
-                    {card.art === 'finance' && (
-                      <div class="mock-stack">
-                        <p class="mock-kicker">This week</p>
-                        <p class="mock-title">Items to review</p>
-                        <ul class="mock-rows">
-                          <li><i class="mock-bar"></i><span>Current</span><em>Open</em></li>
-                          <li><i class="mock-bar"></i><span>Due soon</span><em>Scheduled</em></li>
-                          <li><i class="mock-bar warn"></i><span>Needs a decision</span><em class="warn">Decision</em></li>
-                        </ul>
-                      </div>
-                    )}
-                    {card.art === 'growth' && (
-                      <div class="mock-stack">
-                        <p class="mock-kicker">Campaign angle</p>
-                        <p class="mock-title">Proof-led launch note</p>
-                        <p class="mock-text">Lead with what changed for customers, link the evidence, and keep one clear next step.</p>
-                        <div class="mock-tabs"><span class="on">LinkedIn</span><span>X</span><span>Email</span></div>
-                      </div>
-                    )}
-                  </div>
-                  <div class="mock-footer">
-                    <span class="mock-status"><i></i>No external action</span>
-                    <span class="mock-actions" aria-hidden="true"><b class="primary">Approve</b></span>
-                  </div>
-                </div>
-                <span class="playbook-caption"><i></i>{card.caption}</span>
-              </div>
-              <div class="playbook-copy">
-                <h3>{card.title}</h3>
-                <p>{card.description}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-    )}
+		<section class="tight" aria-labelledby="points-title">
+			<div class="wrap">
+				<div class="top"><h2 id="points-title">{words.points}</h2>{item.useCase && <p class="lead">{item.useCase}</p>}</div>
+				<ul class="points" style={`--tone:var(--tint-${look.coat})`}>{item.points.map((point) => <li>{point}</li>)}</ul>
+			</div>
+		</section>
 
-    {playbook && (
-      <section class="lp-shell week-section" aria-labelledby="week-title">
-        <div class="section-head" data-motion="reveal">
-          <h2 id="week-title">What employee systems prepare while the team runs the business.</h2>
-          <p>Each day maps to one bounded workflow. Shiba returns the artifact and evidence for review before it is used.</p>
-        </div>
-        <div class="week-list">
-          {playbook.cards.slice(0, 5).map((card, index) => (
-            <article class="week-row" data-motion="reveal" style={`--lp-i:${index}`}>
-              <div class="week-time"><strong>{weekSlots[index][0]}</strong><span>{weekSlots[index][1]}</span></div>
-              <div>
-                <h3>{card.title}</h3>
-                <p>{card.caption}</p>
-              </div>
-              <span class="week-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-            </article>
-          ))}
-        </div>
-      </section>
-    )}
+		{playbook && <>
+			<section class="tight" aria-labelledby="pain-title">
+				<div class="wrap">
+					<h2 id="pain-title" class="mb">The work that keeps slipping.</h2>
+					<div class="cards3">{playbook.painPoints.map((pain) => <article><h3>{pain.title}</h3><p>{pain.description}</p></article>)}</div>
+				</div>
+			</section>
 
-    {playbook && (
-      <section class="lp-shell pain-section" aria-labelledby="pain-title">
-        <div class="section-head" data-motion="reveal">
-          <h2 id="pain-title">The work that keeps slipping.</h2>
-        </div>
-        <div class="pain-grid">
-          {playbook.painPoints.map((pain, index) => (
-            <article data-motion="reveal" style={`--lp-i:${index}`}>
-              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              <h3>{pain.title}</h3>
-              <p>{pain.description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-    )}
+			<section class="tight" aria-labelledby="playbook-title">
+				<div class="wrap">
+					<div class="top"><h2 id="playbook-title">{playbook.title}</h2><p class="lead">{playbook.lead}</p></div>
+					<div class="playbook">
+						{playbook.cards.map((card) => (
+							<article style={`--tone:var(--tint-${windowOf(card).coat})`}>
+								<div class="playbook-visual">
+									<div class="mock-window">
+										<div class="mock-toolbar">
+											<b>{windowOf(card).name}</b>
+											<span class="mock-sources" role="group" aria-label="Example apps">
+												{card.logos.map((itemLogo) => <span title={itemLogo.label}><img src={itemLogo.src} alt={itemLogo.label} width="16" height="16" loading="lazy" decoding="async" /></span>)}
+											</span>
+										</div>
+										<div class="mock-body" data-art={card.art} aria-hidden="true">
+											{card.art === 'briefing' && <><p><i class="ok"></i><u style="width:62%"></u></p><p><i class="ok"></i><u style="width:78%"></u></p><p><i></i><u style="width:44%"></u><em>Needs you</em></p></>}
+											{card.art === 'project' && !isPatch(card) && <><p><i class="ok"></i><u style="width:54%"></u><u class="end"></u></p><p><i></i><u style="width:66%"></u><u class="end"></u></p><p><i></i><u style="width:40%"></u><em>Set a date</em></p></>}
+											{isPatch(card) && <><p class="cut"><u style="width:58%"></u></p><p class="add"><u style="width:72%"></u></p><p class="add"><u style="width:46%"></u></p><p><em>Ready to read</em></p></>}
+											{card.art === 'invoice' && <><p><u style="width:52%"></u><u class="end"></u></p><p><u style="width:38%"></u><u class="end"></u></p><p class="sum"><u class="dark" style="width:24%"></u><em>Not sent</em></p></>}
+											{card.art === 'records' && <><p><u style="width:92%"></u></p><p><u style="width:74%"></u></p><p class="mark"><u style="width:56%"></u><em>Check this</em></p><p><u style="width:84%"></u></p></>}
+											{card.art === 'finance' && <><p><u class="bar" style="width:82%"></u></p><p><u class="bar" style="width:56%"></u></p><p><u class="bar late" style="width:34%"></u><em>Your decision</em></p></>}
+											{card.art === 'growth' && <><p class="pic"></p><p><u class="dark" style="width:64%"></u></p><p><u style="width:44%"></u><em>Not published</em></p></>}
+										</div>
+										<div class="mock-foot">No external action</div>
+									</div>
+									<span class="playbook-caption">{card.caption}</span>
+								</div>
+								<div class="playbook-copy"><h3>{card.title}</h3><p>{card.description}</p></div>
+							</article>
+						))}
+					</div>
+					<p class="fine note">Made-up examples. The screens are simplified.</p>
+				</div>
+			</section>
 
-    {playbook && (
-      <section class="lp-shell trade-section" aria-labelledby="trade-title">
-        <div class="trade-copy" data-motion="reveal">
-          <h2 id="trade-title">The controls that matter before delegation.</h2>
-          <div class="trade-features">
-            {industryFeatures.map(([title, description]) => (
-              <article>
-                <h3>{title}</h3>
-                <p>{description}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-        <aside class="trade-apps" data-motion="reveal" aria-label="Illustrative apps used in these workflows">
-          <span>The apps of the trade</span>
-          <div>
-            {playbookApps.map((itemLogo) => (
-              <span class="trade-app" title={itemLogo.label}>
-                <img src={itemLogo.src} alt={itemLogo.label} width="18" height="18" loading="lazy" decoding="async" />
-                <small>{itemLogo.label}</small>
-              </span>
-            ))}
-          </div>
-        </aside>
-      </section>
-    )}
+			<section class="tight" aria-labelledby="apps-title">
+				<div class="wrap beside">
+					<div><h2 id="apps-title">Apps in these examples.</h2><p class="lead">A listed app is not connected yet. A person sets up each one, and some are still planned.</p></div>
+					<div><AppMarks apps={apps} label="Apps in these examples" /><p class="fine note">Names and logos belong to their owners.</p></div>
+				</div>
+			</section>
+		</>}
 
-    <section class="lp-shell example-section" aria-labelledby="example-brief-title" data-motion="reveal">
-      <div class="example-copy">
-        <h2 id="example-brief-title">Start narrow enough to verify.</h2>
-        <p>A useful first run names one artifact, the exact context it may use, and the decision a human still owns. For {item.name}, that means asking for {item.outcome.toLowerCase()} while keeping the boundary explicit: {item.boundary}</p>
-      </div>
-      <div class="example-console" role="group" aria-label="Illustrative employee brief">
-        <div class="example-console-head"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><strong>Shiba task brief</strong></div>
-        <ol>
-          <li><b>Artifact</b><span>{item.example ?? item.outcome}</span></li>
-          <li><b>Context</b><span>{isFeature ? 'Approved workspace, repository, and instructions' : 'Supplied team context and one clearly named responsibility'}</span></li>
-          <li><b>Review</b><span>{item.points[1] ?? item.points[0]}</span></li>
-          <li><b>Boundary</b><span>{item.boundary}</span></li>
-        </ol>
-      </div>
-    </section>
+		<section class="tight" aria-labelledby="job-title">
+			<div class="wrap beside">
+				<div><h2 id="job-title">{words.job}</h2><p class="lead">{words.jobLead}</p></div>
+				<dl class="brief" style={`--tone:var(--tint-${look.coat})`}>
+					{item.example && <div><dt>Example</dt><dd>{item.example}</dd></div>}
+					<div><dt>You get</dt><dd>{item.outcome}</dd></div>
+					<div><dt>{isResearch ? 'Kind of note' : 'How often'}</dt><dd>{item.cadence}</dd></div>
+					<div><dt>Shiba may use</dt><dd>{isFeature ? 'The workspace, repository and instructions that you approve' : 'The notes and files that you give it, for one named job'}</dd></div>
+				</dl>
+			</div>
+		</section>
 
-    <section class="lp-shell proof-section" aria-labelledby="proof-title" data-motion="reveal">
-      <div class="section-head">
-        <h2 id="proof-title">Know what good output looks like before you approve it.</h2>
-      </div>
-      <div class="proof-grid">
-        <article>
-          <span>Example deliverable</span>
-          <h3>{item.outcome}</h3>
-          <p>Use the outcome as the acceptance shape for the brief, then inspect the returned artifact against it.</p>
-        </article>
-        <article>
-          <span>Example task rhythm</span>
-          <h3>{item.cadence}</h3>
-          <p>Repeat the workflow only where review cost stays lower than the value of the prepared work.</p>
-        </article>
-      </div>
-    </section>
+		<section class="tight" aria-labelledby="stays-title">
+			<div class="wrap honest">
+				<div><h2 id="stays-title">{words.stays}</h2><p class="lead">{words.staysLead}</p></div>
+				<ul>{stays.map((line) => <li>{line}</li>)}</ul>
+			</div>
+		</section>
 
-    <section class="lp-shell faq-section" aria-labelledby="faq-title" data-motion="reveal">
-      <div class="section-head">
-        <h2 id="faq-title">{isResearch ? `Questions about “${item.name}”` : isFeature ? `Before you use ${item.name}` : `Before you use Shiba for ${item.name}`}</h2>
-      </div>
-      <div class="faq-list">
-        {faqs.map((faq) => (
-          <details>
-            <summary>{faq.q}</summary>
-            <p>{faq.a}</p>
-          </details>
-        ))}
-      </div>
-    </section>
-
-    <section class="lp-shell detail-cta" data-motion="reveal">
-      <h2>{isResearch ? 'Put this research note to work in a workspace you own.' : isFeature ? `Put ${item.name} inside a workflow you own.` : `Shiba for ${item.name}, inside a workflow you own.`}</h2>
-      <p>Self-hosted AI employees for code, research, marketing, and operations — with approval before execution.</p>
-      <div class="detail-cta-actions">
-        <a class="lp-btn lp-btn-primary" href={item.ctaHref ?? 'https://app.tryshiba.dev/tasks/'}>{item.ctaLabel ?? 'Open the app'}</a>
-        <a class="lp-btn lp-btn-secondary" href={`${basePath}/`}>Back to {sectionName}</a>
-      </div>
-    </section>
-
-    <section class="lp-shell related-section" aria-labelledby="related-title">
-      <div class="related-head"><h2 id="related-title">Related {sectionName}</h2></div>
-      <div class="related-grid">
-        {related.map((entry) => <a href={`${basePath}/${entry.slug}/`} class="related-card lp-card-lift"><span>{entry.eyebrow}</span><h3>{entry.name}</h3><p>{entry.summary}</p></a>)}
-      </div>
-    </section>
-  </div>
+		<DetailQuestions title={words.faq} questions={questions} needs={item.prerequisites} docs={{ label: 'Read the docs', href: item.docsPath ?? '/docs/overview/' }} />
+		<OtherPages
+			title={`Related ${sectionName}`}
+			pages={relatedItems(item, items).map((entry) => ({ name: entry.name, text: entry.tagline ?? entry.summary, href: `${basePath}/${entry.slug}/`, coat: detailLook(`${basePath}/${entry.slug}/`).coat }))}
+			more={[{ label: `All ${sectionName}`, href: `${basePath}/` }]}
+		/>
+		<PageEnd title={words.end} lead="Pick one that you can check in five minutes." />
+	</div>
 </MarketingPage>
-<script>
-  import { initLandingMotion } from '../../lib/landing-motion';
-  initLandingMotion();
-</script>
 <style>
-  .detail-hero { padding: 68px 0 48px; border-bottom: 1px solid var(--lp-line); }
-  .detail-hero-inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(320px,.78fr); align-items: center; gap: 14px 56px; }
-  .detail-hero .lp-eyebrow { grid-column: 1 / -1; margin: 0; }
-  .detail-hero h1 { grid-column: 1; grid-row: 2; margin: 0; max-width: 660px; font-size: clamp(54px, 6.2vw, 82px); line-height: 1; letter-spacing: -.06em; font-weight: 500; text-wrap: balance; overflow-wrap: break-word; }
-  .detail-lead { grid-column: 1; grid-row: 3; max-width: 640px; margin: 0; color: var(--lp-ink2); font-size: 17px; line-height: 1.6; text-wrap: pretty; }
-  .detail-metrics { grid-column: 1; grid-row: 4; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-top: 8px; }
-  .detail-metrics span { color: var(--lp-ink2); font: 500 10px/1.5 var(--lp-font-mono); letter-spacing: .05em; text-transform: uppercase; }
-  .detail-metrics span + span::before { content: '·'; margin-right: 8px; color: var(--muted); }
-  .detail-flow { grid-column: 2; grid-row: 2 / 5; display: grid; grid-template-columns: 1fr; width: 100%; margin: 0; padding: 0; list-style: none; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); overflow: hidden; }
-  .detail-flow-step { position: relative; display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: start; gap: 2px 12px; min-height: 78px; padding: 15px 17px; text-align: left; }
-  .detail-flow-step + .detail-flow-step { border-top: 1px solid var(--lp-line); }
-  .detail-flow-step span { grid-row: 1 / span 2; }
-  .detail-flow-step span { color: var(--muted); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .12em; }
-  .detail-flow-step strong { color: var(--lp-ink); font-size: 18px; letter-spacing: -.02em; }
-  .detail-flow-step small { color: var(--lp-ink2); font-size: 12px; line-height: 1.4; }
-  .detail-body { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 24px; padding-block: 64px 48px; }
-  .detail-copy h2, .section-head h2, .related-head h2, .detail-cta h2 { margin: 0; max-width: 760px; font-size: clamp(34px, 5vw, 56px); line-height: 1.02; letter-spacing: -.048em; }
-  .detail-intro { max-width: 760px; margin: 20px 0 0; color: var(--lp-ink2); font-size: 17px; line-height: 1.65; }
-  .detail-points { display: grid; gap: 12px; margin-top: 34px; }
-  .detail-points article { display: grid; grid-template-columns: 62px 1fr; gap: 18px; padding: 22px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); }
-  .detail-points article > span { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--lp-line2); border-radius: 999px; color: var(--muted); font: 600 11px/1.5 var(--lp-font-mono); }
-  .detail-points h3 { margin: 0 0 7px; font-size: 18px; letter-spacing: -.02em; }
-  .detail-points p { margin: 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.62; }
-  .boundary-card { position: sticky; top: 96px; align-self: start; padding: 26px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-elevated); }
-  .boundary-card > span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
-  .boundary-card h2 { margin: 18px 0 10px; font-size: 28px; letter-spacing: -.03em; }
-  .boundary-card p { margin: 0 0 18px; color: var(--lp-ink2); font-size: 14px; line-height: 1.65; }
-  .boundary-card ul { display: grid; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; }
-  .boundary-prereqs { margin-top: -6px; margin-bottom: 24px; padding-top: 16px; border-top: 1px solid var(--lp-line); }
-  .boundary-prereqs > span { display: block; margin-bottom: 10px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .11em; text-transform: uppercase; }
-  .boundary-prereqs ul { margin-bottom: 0; }
-  .boundary-card li { position: relative; padding-left: 20px; color: var(--lp-ink); font-size: 13px; line-height: 1.45; }
-  .boundary-card li::before { content: '✓'; position: absolute; left: 0; color: var(--muted); font-weight: 600; }
-  .playbook-section { padding-block: 6px 66px; }
-  .playbook-head { max-width: 780px; margin-bottom: 30px; }
-  .playbook-head h2 { margin: 0; font-size: clamp(36px, 5vw, 58px); line-height: 1.02; letter-spacing: -.05em; text-wrap: balance; }
-  .playbook-head p:not(.lp-eyebrow) { max-width: 680px; margin: 16px 0 0; color: var(--lp-ink2); font-size: 16px; line-height: 1.65; }
-  .playbook-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-  .playbook-card {
-    position: relative;
-    overflow: hidden;
-    min-width: 0;
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    background: var(--lp-card);
-    box-shadow: none;
-    transition: transform 240ms cubic-bezier(.22,1,.36,1), border-color 240ms cubic-bezier(.22,1,.36,1), box-shadow 240ms cubic-bezier(.22,1,.36,1);
-  }
-  .playbook-visual {
-    position: relative;
-    height: 320px;
-    margin: 10px 10px 0;
-    overflow: hidden;
-    border-radius: 16px;
-    background: var(--lp-panel);
-    isolation: isolate;
-  }
-  .playbook-caption {
-    position: relative;
-    z-index: 2;
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    align-self: flex-start;
-    gap: 7px;
-    max-width: 100%;
-    min-height: 26px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface-elevated);
-    color: var(--lp-ink);
-    font: 500 12px/1 var(--lp-font-sans);
-    letter-spacing: -.005em;
-  }
-  .playbook-caption i { width: 6px; height: 6px; border-radius: 99px; background: var(--muted); flex: 0 0 auto; }
-  .playbook-visual { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 320px; padding: 12px; background: var(--surface-muted); }
-  .mock-window { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--lp-card); box-shadow: var(--shadow-card); }
-  .mock-toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--lp-ink) 7%, transparent); }
-  .mock-dots { display: inline-flex; gap: 4px; }
-  .mock-dots i { width: 7px; height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--lp-ink) 14%, transparent); }
-  .mock-toolbar strong { min-width: 0; overflow: hidden; color: var(--lp-ink); font: 600 12px/1 var(--lp-font-sans); letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
-  .mock-sources { display: flex; margin-left: auto; }
-  .mock-source { display: grid; place-items: center; width: 22px; height: 22px; margin-left: -4px; border: 1px solid color-mix(in srgb, var(--lp-ink) 9%, transparent); border-radius: 7px; background: #fff; box-shadow: 0 0 0 2px var(--lp-card); }
-  .mock-source:first-child { margin-left: 0; }
-  .mock-source img { width: 14px; height: 14px; object-fit: contain; display: block; }
-  .mock-body { flex: 1; min-height: 0; overflow: hidden; padding: 14px 14px 10px; }
-  .mock-stack { display: flex; flex-direction: column; height: 100%; }
-  .mock-kicker { margin: 0; color: var(--lp-ink2); font: 500 11px/1.3 var(--lp-font-sans); }
-  .mock-title { margin: 3px 0 12px; color: var(--lp-ink); font: 600 15px/1.25 var(--lp-font-sans); letter-spacing: -.02em; text-wrap: balance; }
-  .mock-text { margin: 0; color: var(--lp-ink2); font: 400 12px/1.5 var(--lp-font-sans); text-wrap: pretty; }
-  .mock-rows { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid color-mix(in srgb, var(--lp-ink) 8%, transparent); border-radius: 10px; overflow: hidden; }
-  .mock-rows li { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; font: 400 12px/1.2 var(--lp-font-sans); color: var(--lp-ink); }
-  .mock-rows li + li { border-top: 1px solid color-mix(in srgb, var(--lp-ink) 7%, transparent); }
-  .mock-rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mock-rows em { flex: none; margin-left: auto; padding: 3px 7px; border-radius: 999px; background: color-mix(in srgb, var(--lp-ink) 6%, transparent); color: var(--lp-ink2); font: 500 10.5px/1.2 var(--lp-font-sans); font-style: normal; }
-  .mock-rows em.ok { background: color-mix(in srgb, var(--success) 14%, var(--lp-card)); color: var(--success-fg); }
-  .mock-rows em.warn { background: color-mix(in srgb, var(--warning) 18%, var(--lp-card)); color: var(--warning-fg, var(--lp-ink)); }
-  .mock-check { flex: none; width: 12px; height: 12px; border: 1.5px solid color-mix(in srgb, var(--lp-ink) 26%, transparent); border-radius: 4px; }
-  .mock-ok { flex: none; width: 12px; height: 12px; border-radius: 999px; background: var(--success); box-shadow: inset 0 0 0 3px var(--lp-card); }
-  .mock-bar { flex: none; align-self: stretch; width: 3px; margin: 9px 0; border-radius: 99px; background: var(--muted); }
-  .mock-bar.warn { background: var(--warning); }
-  .mock-diff { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
-  .mock-diff span { padding: 3px 7px; border-radius: 999px; font: 600 11px/1.2 var(--lp-font-mono); }
-  .mock-add { background: color-mix(in srgb, var(--success) 14%, var(--lp-card)); color: var(--success-fg); }
-  .mock-del { background: color-mix(in srgb, var(--danger) 12%, var(--lp-card)); color: var(--danger-fg); }
-  .mock-diff .mock-muted { color: var(--lp-ink2); font-family: var(--lp-font-sans); font-weight: 500; }
-  .mock-tabs { display: flex; gap: 4px; margin-top: auto; padding: 3px; border-radius: 9px; background: color-mix(in srgb, var(--lp-ink) 5%, transparent); width: max-content; }
-  .mock-tabs span { padding: 5px 10px; border-radius: 6px; color: var(--lp-ink2); font: 500 11px/1 var(--lp-font-sans); }
-  .mock-tabs span.on { background: var(--lp-card); color: var(--lp-ink); }
-  .mock-footer { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 0 10px 0 12px; border-top: 1px solid color-mix(in srgb, var(--lp-ink) 7%, transparent); background: color-mix(in srgb, var(--lp-ink) 2%, var(--lp-card)); }
-  .mock-status { display: inline-flex; align-items: center; gap: 7px; color: var(--lp-ink2); font: 500 11.5px/1 var(--lp-font-sans); white-space: nowrap; }
-  .mock-status i { width: 7px; height: 7px; border-radius: 99px; background: var(--warning); }
-  .mock-actions { display: inline-flex; gap: 5px; }
-  .mock-actions b { padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--lp-ink) 12%, transparent); border-radius: 7px; background: var(--lp-card); color: var(--lp-ink); font: 500 11px/1 var(--lp-font-sans); }
-  .mock-actions b.primary { border-color: transparent; background: var(--lp-ink); color: var(--lp-card); }
-  .playbook-copy { padding: 20px 20px 22px; }
-  .playbook-copy h3 { margin: 0 0 8px; color: var(--lp-ink); font-size: 20px; line-height: 1.18; letter-spacing: -.03em; }
-  .playbook-copy p { margin: 0; color: var(--lp-ink2); font-size: 13.5px; line-height: 1.58; }
+	/* These titles name a feature or an industry, so they are longer than on other pages. */
+	.detail :global(.ptop h1) { max-width: 18ch; font-size: clamp(2.4rem, 5.2vw, 4.2rem); overflow-wrap: break-word; }
+	.filmbox { margin-bottom: clamp(56px, 7.5vw, 108px); }
+	.note { margin-top: 1.2rem; }
 
-  @media (hover: hover) {
-    .playbook-card:hover {
-      transform: translateY(-2px);
-      border-color: var(--border-strong);
-      box-shadow: none;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .playbook-card { transition: none; }
-  }
-  @media (max-width: 980px) { .playbook-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-  @media (max-width: 620px) {
-    .playbook-grid { grid-template-columns: 1fr; }
-    .playbook-copy h3 { font-size: 19px; }
-  }
+	.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	.points li { padding: clamp(20px, 2.4vw, 30px); border-radius: 28px; background: var(--tone); font-size: clamp(1.15rem, 1.7vw, 1.4rem); font-weight: 550; line-height: 1.3; letter-spacing: -.025em; text-wrap: pretty; }
 
-  .week-section, .pain-section, .trade-section { padding-block: 10px 58px; }
-  .week-section .section-head p:not(.lp-eyebrow) { max-width: 660px; margin: 14px 0 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.6; }
-  .week-list { display: grid; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); overflow: hidden; }
-  .week-row { position: relative; display: grid; grid-template-columns: 132px minmax(0,1fr) 48px; align-items: center; gap: 18px; min-height: 88px; padding: 18px 22px; }
-  .week-row + .week-row { border-top: 1px solid var(--lp-line); }
-  .week-time { display: flex; align-items: baseline; gap: 7px; color: var(--lp-ink2); }
-  .week-time strong { color: var(--lp-ink); font-size: 14px; }
-  .week-time span { font: 600 10px/1.3 var(--lp-font-mono); }
-  .week-row h3 { margin: 0 0 4px; font-size: 19px; letter-spacing: -.025em; }
-  .week-row p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.5; }
-  .week-index { color: var(--lp-ink2); font: 600 11px/1 var(--lp-font-mono); text-align: right; }
-  .pain-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
-  .pain-grid article { min-height: 220px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); }
-  .pain-grid article > span { color: var(--muted); font: 650 10px/1 var(--lp-font-mono); letter-spacing: .12em; }
-  .pain-grid h3 { margin: 42px 0 10px; font-size: 22px; line-height: 1.16; letter-spacing: -.035em; }
-  .pain-grid p { margin: 0; color: var(--lp-ink2); font-size: 13.5px; line-height: 1.6; }
-  .trade-section { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(300px,.85fr); gap: 22px; align-items: start; }
-  .trade-copy h2, .week-section h2, .pain-section h2 { margin: 0; max-width: 760px; font-size: clamp(34px, 4.8vw, 54px); line-height: 1.02; letter-spacing: -.048em; }
-  .trade-features { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 28px; }
-  .trade-features article { min-height: 154px; padding: 20px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); }
-  .trade-features h3 { margin: 0 0 9px; font-size: 17px; letter-spacing: -.02em; }
-  .trade-features p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.58; }
-  .trade-apps { position: sticky; top: 96px; padding: 22px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-elevated); }
-  .trade-apps > span { display: block; margin-bottom: 16px; color: var(--lp-ink2); font: 650 10px/1.3 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
-  .trade-apps > div { display: flex; flex-wrap: wrap; gap: 8px; }
-  .trade-app { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 10px 0 8px; border: 1px solid var(--lp-line); border-radius: 999px; background: var(--lp-card); }
-  .trade-app img { width: 18px; height: 18px; object-fit: contain; }
-  .trade-app small { color: var(--lp-ink); font-size: 11px; font-weight: 600; }
-  @media (max-width: 900px) {
-    .pain-grid { grid-template-columns: 1fr; }
-    .trade-section { grid-template-columns: 1fr; }
-    .trade-apps { position: static; }
-  }
-  @media (max-width: 620px) {
-    .week-row { grid-template-columns: 1fr; gap: 7px; padding: 18px; }
-    .week-index { position: absolute; right: 16px; top: 16px; }
-    .trade-features { grid-template-columns: 1fr; }
-  }
+	.playbook { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+	.playbook article { overflow: hidden; border-radius: 28px; background: var(--tone); }
+	.playbook-visual { display: flex; flex-direction: column; gap: 10px; height: 320px; padding: 20px 20px 0; }
+	.playbook-copy { padding: 18px 22px 26px; }
+	.playbook-copy p { margin-top: .45rem; color: var(--tint-ink); }
+	.playbook-caption { flex: none; align-self: flex-start; max-width: 100%; padding: .2rem .75rem; border-radius: 99px; background: color-mix(in srgb, var(--card) 72%, transparent); font-size: .9rem; line-height: 1.4; }
 
-  .example-section { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 28px; padding-block: 8px 56px; }
-  .example-copy h2 { margin: 0; font-size: clamp(32px, 4.8vw, 52px); line-height: 1.02; letter-spacing: -.048em; }
-  .example-copy p:not(.lp-eyebrow) { margin: 18px 0 0; color: var(--lp-ink2); font-size: 15px; line-height: 1.65; }
-  .example-console { align-self: center; overflow: hidden; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); }
-  .example-console-head { display: flex; align-items: center; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--lp-line); background: var(--lp-panel); }
-  .example-console-head span { width: 8px; height: 8px; border-radius: 999px; background: var(--lp-line2); }
-  .example-console-head strong { margin-left: 7px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
-  .example-console ol { display: grid; margin: 0; padding: 0; list-style: none; }
-  .example-console li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 15px 18px; }
-  .example-console li + li { border-top: 1px solid var(--lp-line); }
-  .example-console b { color: var(--muted); font: 600 10px/1.5 var(--lp-font-mono); letter-spacing: .09em; text-transform: uppercase; }
-  .example-console li span { color: var(--lp-ink2); font-size: 13px; line-height: 1.5; }
-  .proof-section, .faq-section { padding-block: 20px 64px; }
-  .section-head { margin-bottom: 28px; }
-  .proof-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .proof-grid article { min-height: 190px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); }
-  .proof-grid article > span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
-  .proof-grid h3 { margin: 34px 0 10px; font-size: 22px; letter-spacing: -.03em; }
-  .proof-grid p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.6; }
-  .faq-list { display: grid; gap: 10px; max-width: 900px; }
-  .faq-list details { border: 1px solid var(--lp-line); border-radius: 14px; background: var(--lp-card); transition: border-color 150ms var(--lp-motion-ease); }
-  .faq-list summary { cursor: pointer; padding: 18px 20px; color: var(--lp-ink); font-weight: 600; list-style-position: inside; }
-  .faq-list details p { margin: 0; padding: 0 20px 18px; color: var(--lp-ink2); font-size: 14px; line-height: 1.65; }
-  .detail-cta { margin-block: 8px 72px; padding: 44px; border: 1px solid var(--lp-line); border-radius: 20px; background: var(--lp-panel); text-align: center; }
-  .detail-cta h2 { margin-inline: auto; }
-  .detail-cta p:not(.lp-eyebrow) { max-width: 620px; margin: 18px auto 0; color: var(--lp-ink2); font-size: 16px; line-height: 1.6; }
-  .detail-cta-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
-  .related-section { padding-block: 0 88px; }
-  .related-head { margin-bottom: 28px; }
-  .related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .related-card { min-height: 180px; padding: 22px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); color: inherit; text-decoration: none; }
-  .related-card span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
-  .related-card h3 { margin: 32px 0 8px; font-size: 21px; letter-spacing: -.025em; }
-  .related-card p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.55; }
-  @media (max-width: 900px) {
-    .detail-hero-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
-    .detail-hero h1, .detail-lead, .detail-metrics { width: 100%; }
-    .detail-metrics { justify-content: center; }
-    .detail-flow { grid-template-columns: repeat(3,minmax(0,1fr)); width: min(720px,100%); margin-top: 14px; }
-    .detail-flow-step { display: flex; flex-direction: column; min-height: 96px; padding: 16px; }
-    .detail-flow-step + .detail-flow-step { border-top: 0; border-left: 1px solid var(--lp-line); }
-    .detail-flow-step span { grid-row: auto; }
-    .detail-body { grid-template-columns: 1fr; }
-    .boundary-card { position: static; }
-    .example-section { grid-template-columns: 1fr; }
-    .related-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 620px) {
-    .detail-hero { padding: 50px 0 34px; }
-    .detail-hero-inner { align-items: flex-start; text-align: left; gap: 14px; }
-    .detail-hero h1 { font-size: clamp(40px, 10.5vw, 50px); }
-    .detail-lead { font-size: 15px; }
-    .detail-metrics { justify-content: flex-start; gap: 6px; margin-top: 2px; }
-    .detail-metrics span + span::before { margin-right: 6px; }
-    .detail-flow { grid-template-columns: 1fr; margin-top: 8px; }
-    .detail-flow-step { display: grid; grid-template-columns: 24px 1fr; min-height: 66px; padding: 12px 14px; }
-    .detail-flow-step + .detail-flow-step { border-left: 0; border-top: 1px solid var(--lp-line); }
-    .detail-flow-step span { grid-row: 1 / span 2; }
-    .detail-flow-step strong { font-size: 15px; }
-    .detail-points article { grid-template-columns: 1fr; gap: 12px; }
-    .example-console li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .detail-cta { padding: 30px 20px; }
-    .proof-grid, .related-grid { grid-template-columns: 1fr; }
-  }
+	.mock-window { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+	.mock-toolbar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 9px 0 14px; border-bottom: 1px solid var(--line); font-size: .92rem; line-height: 1.2; }
+	.mock-toolbar b { font-weight: 560; }
+	.mock-sources { display: inline-flex; flex: none; gap: 4px; }
+	.mock-sources span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: white; }
+	.mock-sources img { width: 16px; height: 16px; object-fit: contain; }
+	.mock-body { display: grid; flex: 1; align-content: center; gap: 13px; min-height: 0; overflow: hidden; padding: 0 14px; }
+	.mock-body p { display: flex; align-items: center; gap: 9px; min-height: 22px; }
+	.mock-body u { display: block; height: 9px; border-radius: 5px; background: var(--line2); }
+	.mock-body .end { width: 12%; margin-left: auto; }
+	.mock-body .dark { background: var(--muted); }
+	.mock-body i { flex: none; width: 18px; height: 18px; border: 2px solid var(--line2); border-radius: 50%; }
+	.mock-body .ok { border: 5px solid var(--ok); }
+	.mock-body em { flex: none; margin-left: auto; padding: .1rem .6rem; border-radius: 99px; background: var(--waitsoft); color: var(--wait); font-size: .82rem; font-style: normal; font-weight: 560; line-height: 1.5; }
+	.mock-body .mark { margin-inline: -7px; padding: 5px 7px; border-radius: 9px; background: color-mix(in srgb, var(--waitsoft) 55%, transparent); }
+	.mock-body .sum { padding-top: 12px; border-top: 1px solid var(--line); }
+	.mock-body :is(.add, .cut) { margin: -5px 0; padding-inline: 9px; border-radius: 7px; background: var(--oksoft); }
+	.mock-body .cut { background: var(--badsoft); }
+	.mock-body .add u { background: var(--ok); }
+	.mock-body .cut u { background: var(--bad); }
+	.mock-body .bar { height: 20px; border-radius: 7px; }
+	.mock-body .late { background: color-mix(in srgb, var(--wait) 50%, var(--card)); }
+	.mock-body .pic { height: 62px; border-radius: 10px; background: var(--tone); }
+	.mock-foot { flex: none; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: .86rem; line-height: 1.4; }
+
+	.brief { display: grid; margin: 0; padding: clamp(10px, 1.6vw, 18px) clamp(18px, 2.6vw, 34px); border-radius: 28px; background: var(--tone); }
+	.brief div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .2rem 1.2rem; padding-block: 1rem; }
+	.brief div + div { border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+	.brief dt { color: var(--tint-ink); }
+	.brief dd { margin: 0; font-weight: 540; }
+
+	@media (max-width: 980px) {
+		.playbook { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 640px) {
+		.points, .playbook { grid-template-columns: minmax(0, 1fr); }
+		.playbook-visual { height: 290px; padding: 14px 14px 0; }
+		.playbook-copy { padding-inline: 18px; }
+		.brief div { grid-template-columns: minmax(0, 1fr); }
+	}
 </style>

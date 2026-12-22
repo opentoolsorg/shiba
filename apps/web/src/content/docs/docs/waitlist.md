@@ -1,12 +1,80 @@
 ---
-title: Waitlist and contributor signups
-description: How the public Shiba signup form stores entries and how the operator exports or removes them.
+title: Waitlist signups
+description: See how the public signup form stores an entry, and how the operator of the installation lists or deletes entries through the API.
 ---
 
-The public `/waitlist/` page invites launch-update subscribers and contributors. It does **not** gate access to the open-source code. The page POSTs to `/api/waitlist` on the same Worker; Astro's standalone `docs:dev` server does not implement that API, so test the form through the built Worker.
+The website has a signup form at `/waitlist/` for project updates and contributors. This page is for the person who operates the Worker behind that form. It explains what is stored, and how to list or delete entries.
 
-Entries are stored in the SQLite-backed `Waitlist` Durable Object, one row per normalized email: email, interest (`early-access`, `contribute`, `both`, `pro-plan`, or `team-plan`), optional GitHub username, and signup time. No signup data is returned to the public endpoint. Repeated signups return `alreadyJoined: true` without duplicating a row. The public endpoint requires a same-origin JSON POST, validates fields and consent, rejects a populated honeypot field, limits request bodies to 4 KiB, and allows at most five attempts per hashed-IP/hour bucket. This is basic abuse protection, **not** a substitute for Cloudflare WAF/Turnstile at scale.
+The form does **not** control access to Shiba. Anyone can read the code and host it without signing up.
 
-The owner can export the first 1,000 newest entries with `GET /api/admin/waitlist` or delete one with `DELETE /api/admin/waitlist` and JSON `{ "email": "person@example.com" }`. Both routes require the normal Cloudflare Access identity in a live deployment. Never publish the response, paste it into issues, or expose it to an agent/container. There is no automatic email sending or CSV export. A signup is only stored if the API responds successfully; failures remain errors.
+## What is stored
 
-The Access policy protects `/app`, `/api`, `/agents`, and `/mcp` paths. Its narrowly scoped `/api/waitlist` bypass permits only the public signup path at the edge; Worker routing permits unauthenticated **POST only**. Public pages and docs remain crawlable. After deployment, verify the Access policy on the actual custom domain as well as the Workers subdomain—do not assume the policy created for one hostname protects another.
+The `Waitlist` Durable Object keeps one row for each email address, in SQLite.
+
+| Field | Value |
+| --- | --- |
+| `email` | The address in lowercase. |
+| `interest` | `early-access`, `contribute`, `both`, `pro-plan` or `team-plan`. The form offers the first three. |
+| `github` | A GitHub username, or empty. |
+| `created_at` | The time of the signup, in milliseconds. |
+
+An entry is stored only if the API answers with success. Shiba sends no email to the people on the list.
+
+## Send a signup
+
+`POST /api/waitlist` is public. The website is static, and its `_redirects` file passes this address to the Worker at `app.tryshiba.dev`.
+
+The API accepts a request only if:
+
+- it comes from the Worker's own origin or from `https://tryshiba.dev`
+- it is JSON and no larger than 4 KiB
+- the email, the interest and the consent are valid
+- the hidden `company` field is empty
+
+The API allows five signups for each IP address in a clock hour. It stores a hash of the address, not the address itself. This is basic protection. For a busy site, add Cloudflare WAF or Turnstile.
+
+A new address and a repeated address get the same answer, `{ "ok": true }`. A repeated signup changes nothing. So the public API never shows who is on the list.
+
+If you use another domain for the website, change `PAGES_ORIGIN` in `apps/backend/src/waitlist.ts`.
+
+## List or delete entries
+
+Only the operator of the installation can use these routes. Members of a team workspace cannot.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/admin/waitlist` | The newest 1,000 entries. There are no more pages. |
+| `DELETE /api/admin/waitlist` | Deletes one entry. Send the address as JSON. |
+
+```json
+{ "email": "person@example.com" }
+```
+
+**Warning:** You cannot undo a delete. The answer is `{ "ok": true }` even if the address was not on the list.
+
+**Warning:** The list holds personal data. Do not publish it, paste it into an issue, or give it to an employee. There is no CSV export.
+
+## Test the form
+
+`pnpm docs:dev` serves the website only. It has no `/api/waitlist`, so test the form with a running Worker.
+
+After a deployment, check the public route while you are signed out. Use your own hostname:
+
+```sh
+curl -si -X POST https://shiba.example.com/api/waitlist \
+  -H 'Origin: https://shiba.example.com' \
+  -H 'Content-Type: application/json' \
+  -d '{}'
+```
+
+The correct answer is `400`, and nothing is stored. A `302` or `401` means that Cloudflare Access blocks the form.
+
+Then open `/api/admin/waitlist` while you are signed out. It must not show the list.
+
+When the deployment manages Cloudflare Access, Access protects the full hostname. A second policy lets a fixed list of paths through, and `/api/waitlist` is one of them. Test each hostname that you use. A policy for one hostname does not protect another.
+
+## Related
+
+- [Security](/docs/security/): see how sign-in and public routes work.
+- [Deployment](/docs/deployment/): set up Cloudflare Access for your hostname.
+- [Contributing](/docs/contributing/): help to build Shiba.

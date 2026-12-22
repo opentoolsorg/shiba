@@ -1,0 +1,9 @@
+---
+import '../../styles/crew.css';
+import { crew, type CrewOptions } from '../../lib/crew';
+
+/** One Shiba crew member. Change `data-state` on the svg to change the pose. */
+type Props = CrewOptions;
+---
+
+<Fragment set:html={crew(Astro.props)} />

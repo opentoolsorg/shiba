@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Shiba workspace
-description: Canonical neutral and indigo visual system for Shiba dashboard, docs, and marketing surfaces.
+description: Canonical neutral and indigo visual system for the Shiba dashboard, and the shared base for the website's own look.
 colors:
   light:
     background: "#f3f4f8"
@@ -177,6 +177,10 @@ rounded panels, soft depth, and little decoration. The product should feel fast
 and obvious. Visual structure comes from spacing, fill, hierarchy, and alignment
 rather than heavy borders or brand effects.
 
+The website (`apps/web`, marketing and docs) has its own look on top of these
+tokens. See [Website look](#website-look). Rules in the other sections are for
+the dashboard, and the website follows them only where that section is silent.
+
 This file follows the Google `DESIGN.md` format. The YAML tokens are the
 machine-readable contract. `packages/theme/tokens.css` is generated from these
 tokens and is the shared runtime delivery mechanism for `apps/web` and
@@ -189,7 +193,7 @@ status:
 | Surface | Status |
 | --- | --- |
 | `apps/frontend` | Uses the shared neutral workspace shell and consumes the shared accent, status, shape, elevation, and motion tokens. |
-| `apps/web` | Marketing and docs use the same neutral and indigo token foundation. Marketing adds stronger editorial composition, bento catalog structure, visible product or employee workspace in the first viewport, and finite entrance motion. |
+| `apps/web` | Marketing and docs use the shared tokens for shape and names, and `src/styles/site-tokens.css` for colour: sky blue, warm white and the crew's coats. One shared header and footer. |
 
 ## Colors
 
@@ -234,8 +238,8 @@ another script.
   do not replace surface, text, or status tokens.
 
 Do not reintroduce warm paper, navy, hard offset shadows, pixelated chrome, or
-dot grids as the default product language. The warm-paper/navy marketing scheme
-is superseded by this neutral and indigo contract.
+dot grids. The dashboard keeps this neutral and indigo contract. The website's
+warm white and sky blue live only in `apps/web`.
 
 ## Typography
 
@@ -248,15 +252,13 @@ heroes may use the system-serif `agentDisplay` face as a quiet conversational
 voice; body copy, controls, navigation, and metadata remain Geist.
 
 Use only weights 400, 500, and 600. Headings are compact and never heavier than
-600. Marketing may use stronger scale and spacing, but it must keep the same
-palette and restrained voice.
+600. The website uses a larger scale and its own weights.
 
 ## Layout
 
 Use a workspace shell with clear navigation, a focused content column, and
 contextual detail panels where the workflow needs them. Keep an 8px rhythm for
-controls and small gaps, with 16px and 24px for section spacing. Marketing may
-use a wider editorial grid and asymmetric bento composition.
+controls and small gaps, with 16px and 24px for section spacing.
 
 Headers use the same fill as the surface below them. Do not add divider lines
 or backdrop blur by default. Let the content hierarchy separate the header.
@@ -274,16 +276,16 @@ for keyboard focus.
 ## Shapes
 
 Dashboard controls use `radius-control` (`0.45rem`) for buttons and inputs.
-Cards use the `0.75rem` to `1.5rem` card radius range. Marketing primary calls
-to action, chips, status pills, and small selection pills use `radius-full`.
+Cards use the `0.75rem` to `1.5rem` card radius range. Chips, status pills, and
+small selection pills use `radius-full`.
 Do not mix sharp retro chrome with this system.
 
 ## Motion & Micro-interaction
 
 Motion is short, finite, and functional. Use about 150ms for hover and color
-changes, 220ms for panels and menus, and up to 420ms for one-shot marketing
-reveals. Respect reduced motion. Do not add decorative parallax, glows, or
-continuous animation. The single sanctioned continuous treatment is the shimmer
+changes, 220ms for panels and menus, and up to 420ms for one-shot
+reveals. Respect reduced motion. In the dashboard, do not add decorative
+parallax, glows, or continuous animation. The single sanctioned continuous treatment is the shimmer
 gradient for genuinely in-progress text or skeleton state, and it must stop or
 simplify under reduced motion.
 
@@ -304,38 +306,49 @@ Chat and run surfaces use one composer pattern: attachments and context controls
 on the left, model or execution controls near the submit action, and one clear
 submit or stop state. Tool and approval rows stay compact and text-first.
 
-## Marketing colour
+## Website look
 
-Marketing is near-monochrome: one continuous `background` canvas, hierarchy from
-`foreground`, `muted` and hairline `border`, and colour only inside product
-mock-ups. Primary calls to action on marketing pages are ink (`foreground` fill,
-`background` text), not the accent, with an opacity hover and no shadow. The
-accent stays on inline links, focus rings, the current navigation item and
-checked controls. Eyebrows, numerals, icons, check marks and badges are `muted`.
-Marketing surfaces carry no decorative gradients, glows, coloured shadows, halo
-rings or grid patterns, and only the sticky header blurs. This overrides the
-accent-for-primary-actions rule above on marketing surfaces only.
+Shiba sells employees that you talk to, so the website shows them as
+characters and shows the product at work. The dashboard stays quiet because
+people work in it all day.
 
-## Marketing composition
+**Colour.** `apps/web/src/styles/site-tokens.css` sets the values, light and
+dark, and maps the shared names to them. Do not write a hex colour in a page.
+The painted night scene on the home page and the film stage are the exceptions.
 
-Marketing pages use stronger editorial composition than the dashboard while
-sharing the same neutral and indigo tokens: confident typography, a floating
-pill navigation shell, compact provider indicators, a visible product or
-employee workspace in the first viewport, subtle structural motifs, rounded
-catalog and bento cards, proof rows with factual metrics, job cards written as
-verbs, coworker anatomy cards, outcome-status lines, and finite staggered
-entrance motion. Keep headlines clean and unboxed; avoid oversized filled
-keyword panels.
+- White page, warm grey panels, near-black text.
+- Sky blue `#2f6fed` is the one action colour (`#78a6ff` in dark theme).
+  Text links and focus rings use `--link`, which has more contrast.
+- All other colour comes from the crew's coats and their `--tint-*` panels.
+- `--accent` is not a text colour on panels or tints. Text on a tint is `--ink`
+  or `--tint-ink`. Each text and background pair in use is at least 4.5:1.
+- No gradients, glows, coloured shadows or grid patterns.
 
-Marketing catalogs use reusable data-driven index and detail pages for features,
-industries, research, and employee templates. Feature and industry navigation
-may use centered mega-dropdown panels with a featured catalog link and concise
-detail-page shortcuts. Detail pages pair editorial heroes with workflow proof,
-visible FAQs, internal links, and indexable metadata rather than thin landing
-copy. Docs use rounded, low-shadow reading surfaces while keeping long-form
-content quiet. Do not copy another product's code, text, images, logos, or brand
-assets. Robot mascots, approval boundaries, and self-hosting copy remain the
-Shiba identity.
+**Type and shape.** Geist, big titles at weight 550 to 560 with tight tracking,
+short lines and much space. Panels have a radius of 20px to 36px. Buttons are
+full pills, at least 44px high. No eyebrow labels and no 01, 02, 03 numbering.
+
+**The crew.** One character, seven coats, five states (`idle`, `thinking`,
+`asking`, `done`, `love`), drawn in `src/lib/crew.ts`. Each job has a coat and
+one thing to wear, so nobody has to read the colour. `/mascot-preview/` shows
+them all. The state must fit the words beside it.
+
+**Motion.** The crew may move in a loop. Interface motion stays under 300ms.
+Only transform and opacity move, and hover motion runs only on devices that
+hover. Everything stops, and stays complete, with `prefers-reduced-motion` and
+with the Pause motion button in the footer (`html.still`). No content waits for
+a script to become visible.
+
+**Films.** Short films in `src/data/films.ts` show one job on made-up screens.
+Say once that the job is an example. Each film has named steps to jump to, runs
+only on screen, and shows one finished picture with motion off. Approval steps
+stay visible: Shiba asks, then a person says yes.
+
+**Pages.** `MarketingPage.astro` with `fresh` gives the shared header, footer
+and `src/styles/site.css`. Start with `PageTop`, and end a marketing page with
+`PageEnd`. Styles for one page stay in that page. Catalog and detail pages stay
+data-driven, with visible FAQs, internal links and indexable metadata. Do not
+copy another product's code, text, images, logos or brand assets.
 
 ## Legacy token names
 
@@ -365,10 +378,22 @@ Do:
 
 Do not:
 
-- Invent page-specific colors or a second accent system.
+- Invent page-specific colors or another accent system. The dashboard has
+  indigo and the website has sky blue. Do not mix them on one surface.
 - Use heavy borders where a fill change is enough.
 - Add glassy color washes, decorative gradients, glows, paper texture, dot
   grids, hard offset shadows, or retro window chrome.
 - Copy external product code or assets wholesale; adopt the design principles
   and token discipline, not another product's brand or identity.
 - Treat the older `apps/web` paper-OS implementation as the target for new work.
+
+## Notes for AI
+
+- Website colours are in `apps/web/src/styles/site-tokens.css`. Dashboard colours are in `packages/theme/tokens.css`. Do not mix them.
+- All rules in `apps/web/src/styles/site.css` sit inside `.site`. Check for a class name clash before you add a class.
+- Films are drawn from one clock in `apps/web/src/lib/film.ts`. A new film needs a poster time, a slim size and a finished frame for reduced motion.
+- The state of an app on `/connectors/` comes from the shared integration catalog. Do not type a state by hand.
+- Keep the limits on `/company-brain/` true to `docs/architecture/company-brain.md`. Remove the early access mark only after the feature is on for customers.
+- Set `stage` in `apps/web/src/data/use-cases.ts` to `live` only after that agent passes its live test.
+- Edit API words in `apps/backend/src/v1/openapi-words.json`, then run `pnpm openapi:generate` and `pnpm -C packages/sdk generate:types`.
+- `.md` docs pages do not render `:::` boxes. Use a quote with a bold first word.

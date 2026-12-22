@@ -137,6 +137,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | notesResponse | model | `*` | `^/api/notes` | session |  |
 | hostedPagesResponse | model | `*` | `^/api/pages(?:/.*)?$` | session |  |
 | knowledgeResponse | model | `*` | `^/api/knowledge/search$` | session |  |
+| brainResponse | model | `*` | `^/api/brain/` | session |  |
 | projectsResponse | model | `*` | `^/api/projects(?:/.*)?$` | session |  |
 | outputsResponse | model | `*` | `^/api/outputs` | session |  |
 | auditResponse | model | `*` | `^/api/audit$` | session |  |

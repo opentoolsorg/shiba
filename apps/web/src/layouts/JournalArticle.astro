@@ -1,23 +1,24 @@
 ---
 import '../styles/blog.css';
 import MarketingPage from './MarketingPage.astro';
-import PostRow from '../components/blog/PostRow.astro';
+import ArticleFrame from '../components/blog/ArticleFrame.astro';
 import {
 	CATEGORY_LABEL,
-	formatPostDate,
-	isoDay,
 	type JournalPost,
 	type RenderedPost,
 } from '../lib/journal';
 
 interface Props {
 	post: RenderedPost;
-	/** Exactly three posts to read next, chosen by relatedPosts(). */
+	/** Three posts to read next, chosen by relatedPosts(). */
 	related: JournalPost[];
+	/** The posts before and after this one, by date. */
+	older?: JournalPost;
+	newer?: JournalPost;
 }
 
-const { post, related } = Astro.props;
-const { Content, toc, minutes } = post;
+const { post, related, older, newer } = Astro.props;
+const { html, toc, minutes } = post;
 const data = post.post.data;
 const { title, description, pubDate, updatedDate } = data;
 // Destructuring the union-narrowed literal fields directly widens to `any`
@@ -25,13 +26,11 @@ const { title, description, pubDate, updatedDate } = data;
 // keeps the index signature on CATEGORY_LABEL precise.
 const category: JournalPost['data']['category'] = data.category;
 const path = post.path;
-// Convention: every post's body opens with a hero image. Lift it into the
-// header (the inline copy in .prose is hidden in blog.css).
+// Every post's Markdown opens with a picture. The page draws its own cover instead
+// (PostCover.astro), and the picture's PNG stays the card for social previews.
 const heroMatch = (post.post.body ?? '').match(/!\[([^\]]*)\]\(([^)\s]+)\)/);
 const hero = heroMatch ? { alt: heroMatch[1] ?? '', src: heroMatch[2] ?? '' } : null;
-const darkHeroSrc = hero?.src.replace(/(\.[^./]+)$/, '-dark$1') ?? '';
-// The page shows the small WebP hero; share cards keep the PNG beside it,
-// because not every social preview reads WebP.
+// Not every social preview reads WebP.
 const shareImageSrc = hero?.src.replace(/\.webp$/, '.png');
 const articleImage = new URL(shareImageSrc || '/assets/og/shiba-og.png', 'https://tryshiba.dev' + path).href;
 const articleImageAlt = hero ? hero.alt.trim() || title : 'Shiba';
@@ -58,7 +57,7 @@ const articleSchema = {
 	dateModified: (updatedDate ?? pubDate).toISOString(),
 	mainEntityOfPage: { '@type': 'WebPage', '@id': new URL(path, 'https://tryshiba.dev').href },
 	isPartOf: { '@type': 'Blog', '@id': 'https://tryshiba.dev/blog/#blog', name: 'Shiba Blog' },
-	// Width and height are stated only for the post's own cover, which is rendered at this size below.
+	// Width and height are stated only for the post's own picture, which has this size.
 	image: { '@type': 'ImageObject', url: articleImage, caption: articleImageAlt, ...(hero ? { width: 1600, height: 840 } : {}) },
 	articleSection: CATEGORY_LABEL[category],
 	timeRequired: 'PT' + minutes + 'M',
@@ -67,6 +66,7 @@ const articleSchema = {
 ---
 
 <MarketingPage
+	fresh
 	title={title + ' | Shiba Blog'}
 	description={description}
 	path={path}
@@ -82,143 +82,27 @@ const articleSchema = {
 		{ name: title, path },
 	]}
 >
-	<div class="reading-progress" aria-hidden="true"></div>
-	<article class="article-shell" id="top">
-		<div class="shell">
-			<div class="article-layout">
-				{toc.length > 0 && (
-					<aside class="article-toc-col">
-						<nav class="article-toc" aria-label="On this page">
-							<details class="article-toc-details" open>
-								<summary>On this page</summary>
-								<ol>
-									{toc.map((item) => (
-										<li>
-											<a href={`#${item.slug}`} data-depth={item.depth}>
-												{item.text}
-											</a>
-										</li>
-									))}
-								</ol>
-							</details>
-						</nav>
-					</aside>
-				)}
-
-				<div class="article-main">
-					<header class="article-head">
-						<h1 class="article-title">{title}</h1>
-						<p class="article-dek">{description}</p>
-						<p class="article-meta">
-							<time datetime={isoDay(pubDate)}>{formatPostDate(pubDate)}</time>
-							<span class="article-meta-sep" aria-hidden="true">·</span>
-							<span>{CATEGORY_LABEL[category]}</span>
-							<span class="article-meta-sep" aria-hidden="true">·</span>
-							<span>{minutes} min read</span>
-							<span class="article-meta-sep" aria-hidden="true">·</span>
-							<span>By Prince Pal</span>
-							{updatedDate && (
-								<>
-									<span class="article-meta-sep" aria-hidden="true">·</span>
-									<span>
-										Updated <time datetime={isoDay(updatedDate)}>{formatPostDate(updatedDate)}</time>
-									</span>
-								</>
-							)}
-						</p>
-						{hero && (
-							<figure class="article-hero">
-								<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1600" height="840" loading="eager" fetchpriority="high" />
-								<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1600" height="840" loading="lazy" />
-							</figure>
-						)}
-					</header>
-
-					<div class="prose">
-						<Content />
-					</div>
-
-					<p class="article-note">
-						Product behavior and verification change over time. Check the dated <a href="/docs/readiness/">Readiness</a> records
-						before relying on a provider or deployment path. The <a href="/docs/architecture/">architecture guide</a> explains
-						how workspace runs are gated.
-					</p>
-
-					{related.length > 0 && (
-						<section class="article-related" aria-labelledby="article-related-title">
-							<h2 id="article-related-title">Keep reading</h2>
-							<ul class="post-list">
-								{related.map((next) => (
-									<PostRow post={next} level={3} />
-								))}
-							</ul>
-						</section>
-					)}
-
-					<p class="article-cta">
-						<a class="blog-cta" href="/waitlist/">Join the waitlist <span aria-hidden="true">→</span></a>
-					</p>
-				</div>
-			</div>
-		</div>
-	</article>
+	{html.includes('nb-shiki-') && <link rel="stylesheet" href="/_nimbus/shiki.css" />}
+	<ArticleFrame
+		id={post.post.id}
+		category={category}
+		kind={CATEGORY_LABEL[category]}
+		kindHref={`/blog/category/${category}/`}
+		dek={description}
+		pubDate={pubDate}
+		updatedDate={updatedDate}
+		minutes={minutes}
+		toc={toc}
+		related={related}
+		older={older}
+		newer={newer}
+	>
+		<Fragment slot="title">{title}</Fragment>
+		<div class="prose" set:html={html} />
+		<p class="article-note">
+			Product behavior and verification change over time. Check the dated <a href="/docs/readiness/">Readiness</a> records
+			before relying on a provider or deployment path. The <a href="/docs/architecture/">architecture guide</a> explains
+			how workspace runs are gated.
+		</p>
+	</ArticleFrame>
 </MarketingPage>
-
-<script>
-	// Progressive enhancement: reading progress bar, TOC scrollspy, and keyboard
-	// access to any code block or table that scrolls sideways.
-	const article = document.querySelector('.article-shell');
-	const bar = document.querySelector('.reading-progress');
-	if (article instanceof HTMLElement && bar instanceof HTMLElement) {
-		const updateProgress = () => {
-			const rect = article.getBoundingClientRect();
-			const total = rect.height - window.innerHeight;
-			const scrolled = -rect.top;
-			const progress = total > 0 ? Math.min(1, Math.max(0, scrolled / total)) : 0;
-			bar.style.transform = `scaleX(${progress})`;
-		};
-		window.addEventListener('scroll', updateProgress, { passive: true });
-		updateProgress();
-	}
-
-	for (const region of document.querySelectorAll<HTMLElement>('.prose pre, .prose .nb-table-scroll')) {
-		if (region.scrollWidth <= region.clientWidth) continue;
-		region.tabIndex = 0;
-		region.setAttribute('role', 'region');
-		region.setAttribute('aria-label', region.tagName === 'PRE' ? 'Code sample, scrolls sideways' : 'Table, scrolls sideways');
-	}
-
-	const tocDetails = document.querySelector<HTMLDetailsElement>('.article-toc-details');
-	if (tocDetails && !window.matchMedia('(min-width: 62rem)').matches) tocDetails.open = false;
-
-	const tocLinks = document.querySelectorAll('.article-toc ol a[href^="#"]');
-	if (tocLinks.length > 0) {
-		const linkByHeadingId = new Map();
-		const headings = [];
-		for (const link of tocLinks) {
-			const href = link.getAttribute('href');
-			const id = href?.slice(1);
-			if (!id) continue;
-			const heading = document.getElementById(id);
-			if (!heading) continue;
-			linkByHeadingId.set(id, link);
-			headings.push(heading);
-		}
-
-		if (headings.length > 0 && 'IntersectionObserver' in window) {
-			const observer = new IntersectionObserver(
-				(entries) => {
-					for (const entry of entries) {
-						if (!entry.isIntersecting) continue;
-						const link = linkByHeadingId.get(entry.target.id);
-						if (!link) continue;
-						for (const l of tocLinks) l.removeAttribute('aria-current');
-						link.setAttribute('aria-current', 'true');
-					}
-				},
-				{ rootMargin: '-80px 0px -70% 0px' },
-			);
-			for (const heading of headings) observer.observe(heading);
-		}
-	}
-</script>

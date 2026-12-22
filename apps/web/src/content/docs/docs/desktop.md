@@ -1,199 +1,226 @@
 ---
 title: Desktop app
-description: Install Shiba Desktop, connect it to your server, pair this computer, and run tasks that need local access.
+description: Install Shiba Desktop, connect it to your server, send messages and screenshots with shortcuts, and run approved tasks on your own computer.
 ---
 
-Shiba Desktop is the same dashboard in a desktop window, with three additions: a tray menu that reports what this computer is doing, notifications for approvals and local runs, and a supervised local daemon so a task can run on the machine in front of you.
+Shiba Desktop is the Shiba dashboard in its own window. It adds a tray menu, notifications, keyboard shortcuts and a small background program, the daemon, that runs local tasks. Use it if you work in Shiba every day or want tasks to run on your own computer.
 
-The app adds no authority. Signing in, approving work, and publishing results all work the same way they do in a browser. See [Your computers](/docs/remote-access/) for the pairing model and [Approvals and control](/docs/approval-gates/) for what each approval covers.
+The app gives you no extra rights. You sign in, approve work and publish results as you do in a browser.
 
-| What the app gives you | What it does not change |
+| What the app adds | What stays the same |
 | --- | --- |
-| A window that keeps the dashboard open, plus a tray that shows local run state. | Approvals. Every run still waits for the approval that mints it. |
-| Native notifications for pending approvals and finished local runs. | Permissions. The app signs in as you and holds no separate grant. |
-| A daemon that runs local tasks and restarts after a crash. | Credentials. Model tokens stay on the Worker, never on this machine. |
-| A local browser window for you to approve an exact origin in. | Agent control of your desktop. The app cannot drive other apps. |
+| A window that stays open, and a tray menu that shows local run status. | Every run still waits for its own approval. |
+| Notifications for new approvals and finished local runs. | The app signs in as you and holds no rights of its own. |
+| A daemon that runs local tasks and restarts after a crash. | Model keys saved in Shiba stay on the server. Local tasks use the tools you signed in to on this computer. |
+| A separate local browser window that you control. | An employee cannot control your desktop or other apps. |
 
-## Get the app
+## Install the app
 
-The macOS build ships as an unsigned GitHub release. Download `Shiba-<version>-arm64.dmg` or `Shiba-<version>-x64.dmg` from the [releases page](https://github.com/opentoolsorg/shiba/releases), or the matching `.zip`. The `-arm64` build is for Apple silicon and the `-x64` build is for Intel Macs. No Windows or Linux package is attached to a release yet; build those from source below.
+> **No download is published yet.** The releases page has no release yet. Until the first one, [build the app from source](#build-from-source). The macOS steps below apply when a release is there.
 
-Unsigned means this project has no Apple Developer ID and does not notarize the app. Apple has not reviewed this build, macOS cannot verify who made it, and the first launch is blocked. Expect this:
+### macOS
 
-| What you see on first launch | What to do |
+1. Open the [releases page](https://github.com/opentoolsorg/shiba/releases).
+2. Download `Shiba-<version>-arm64.dmg` for a Mac with Apple silicon, or `Shiba-<version>-x64.dmg` for an Intel Mac. The same builds are also there as `.zip` files.
+3. Open the file and move **Shiba** to **Applications**.
+4. Open Shiba. macOS blocks the first launch, so follow the table below.
+
+The macOS app ships as an unsigned GitHub release. The project has no Apple Developer ID and does not notarize the app. So Apple has not checked this build, and macOS cannot confirm who made it. Download it only from the official releases page.
+
+| What you see | What to do |
 | --- | --- |
-| On macOS 15 and later: "Apple could not verify 'Shiba' is free of malware that may harm your Mac or compromise your privacy", with **Done** and **Move to Trash** | Select **Done**, open **System Settings → Privacy & Security**, scroll to **Security**, select **Open Anyway** next to Shiba, authenticate, then select **Open**. macOS remembers the choice for this copy of the app. |
-| On macOS 14 and earlier: "'Shiba' cannot be opened because the developer cannot be verified" | In Finder, Control-click **Shiba** in Applications, select **Open**, then select **Open** again in the dialog. |
-| "'Shiba' is damaged and can't be opened. You should move it to the Trash" | Delete that copy and download it again from GitHub Releases. If a fresh copy from the official release shows the same warning and you choose to trust it, clear quarantine for that copy only: `xattr -dr com.apple.quarantine /Applications/shiba.app`, then open the app. |
+| macOS 15 or later: "Apple could not verify 'Shiba' is free of malware that may harm your Mac or compromise your privacy" | Select **Done**. Open **System Settings → Privacy & Security**, scroll to **Security**, and select **Open Anyway** next to Shiba. Enter your password, then select **Open**. |
+| macOS 14 or earlier: "'Shiba' cannot be opened because the developer cannot be verified" | In Finder, Control-click **Shiba** in **Applications** and select **Open**. Select **Open** again. |
+| "'Shiba' is damaged and can't be opened. You should move it to the Trash" | Delete that copy and download it again from the releases page. If a new copy shows the same message and you choose to trust it, run the command below. |
 
-macOS may repeat the block after you update macOS or move the app. The same steps clear it again. These steps allow one app on your machine; they do not add a signature, and nothing else about the app changes. The app itself is the same dashboard the hosted server serves, and every run still needs the same approval.
+This command removes the download block from this one app. Use it only for a copy from the official releases page:
 
-To build the app from source instead:
+```bash
+xattr -dr com.apple.quarantine /Applications/Shiba.app
+```
+
+macOS can block the app again after a macOS update or after you move the app. The same steps open it again. They allow one app and do not add a signature.
+
+### Windows and Linux
+
+Releases are set up to include the macOS app only. Build the app from source on Windows or Linux.
+
+| System | What you get |
+| --- | --- |
+| Windows (x64) | An `.exe` installer. You choose the folder. It adds a Start menu entry and a desktop shortcut named **Shiba**. |
+| Linux | An `AppImage` file. The tray icon depends on your desktop environment. |
+
+### Build from source
+
+You need Node.js 22.23.4 or later, pnpm 12 or later, and a copy of the repository.
 
 ```bash
 pnpm install
 pnpm --filter @shiba/desktop start
 ```
 
-`start` builds the app and opens it on the machine you run it from. To produce installers, run `pnpm --filter @shiba/desktop dist`. They land in `apps/desktop/release/`. Building needs Node 22.23.4 or later and the repository checkout. A locally built macOS app is ad-hoc signed the same way as the release, so it runs on Apple silicon, and Gatekeeper treats it as unidentified in the same way when it carries a quarantine flag.
+`start` builds the app and opens it. To make an installer for your system, run `pnpm --filter @shiba/desktop dist`. The files go to `apps/desktop/release/`.
 
-## Install by platform
+## Connect the app to your server
 
-| Platform | Package | Notes |
-| --- | --- | --- |
-| macOS (Apple silicon and Intel) | Unsigned `.dmg` and `.zip` from the GitHub release | Ad-hoc signed only: no Developer ID, no notarization. Gatekeeper blocks the first launch until you allow the app in **System Settings → Privacy & Security**. |
-| Windows x64 | NSIS `.exe` installer | Not one-click, so you can choose the install directory. Adds a Start menu entry and a desktop shortcut named **Shiba**. A per-user install lands under `%LOCALAPPDATA%\Programs\Shiba`. |
-| Linux | `AppImage` | Configured as the only Linux target. No Linux build runs in CI today, so a Linux package has to be built locally. |
+The first time you open an installed app, it shows **Connect to Shiba**.
 
-The app registers the `shiba://` URL scheme when it is packaged. Linux tray behaviour depends on your desktop environment's status notifier support.
+1. Choose **Shiba Cloud** for the hosted service at `app.tryshiba.dev`, or **Self-hosted server** for your own.
+2. For your own server, enter the **Server address**, such as `https://shiba.example.com`. If you type only the host name, the app adds `https://`.
+3. Select **Continue**.
 
-## First run
+An installed app accepts only `https://` addresses. A build that runs from source opens the hosted service at first, and it also accepts `http://localhost`.
 
-The first launch opens **Shiba Desktop setup**, a small window titled **Connect to Shiba**. Choose where your work runs:
-
-- **Shiba Cloud** for the hosted service at `app.tryshiba.dev`.
-- **Self-hosted server** for a deployment you run.
-
-Enter the **Server address**, such as `https://shiba.example.com`, and select **Continue**. A bare host name gets `https://` added. Only loopback addresses may use plain `http://`, and only in a build that runs from source; an installed app accepts `https://` only.
-
-The window stores one thing: the server address, in `config.json` in the app's data directory with owner-only permissions. On macOS that directory is `~/Library/Application Support/Shiba`. Your account, provider credentials, and approvals stay on the server.
-
-To point the app at a different server later, use **Change Shiba URL…** in the tray or **File → Change Shiba URL…** in the app menu. The window rebuilds and the local daemon probe restarts. A server that cannot be reached returns you to the setup window with its error code, and the tray reports **Offline · retrying**.
+To use a different server later, select **Change Shiba URL…** in the tray or the **File** menu. If the server does not load, the app returns to this page and shows the error code.
 
 ## Sign in
 
-Sign-in happens inside the app window. The window may load your Shiba origin, Cloudflare Access, and the identity providers Shiba supports: Google, GitHub, Microsoft, and Slack. Any other link opens in your system browser, and pop-ups always open in the browser.
+Sign in inside the app window. The window can open your Shiba server, Cloudflare Access, and the sign-in pages of Google, GitHub, Microsoft and Slack. Every other link opens in your normal browser.
 
-That matters for sign-in methods that open a pop-up: the pop-up completes in your browser, and the app window is not part of that session. A redirect-style sign-in, where the provider returns to the server and the server returns to the app, completes inside the window.
+A sign-in that opens a pop-up finishes in your browser, and the app window stays signed out. Use a sign-in method that stays in the same window.
 
-If your deployment issues a dashboard session to deployment operators only, a signed-in member who is not an operator sees the tray stay on **Sign in to Shiba**. The same session limitation turns off approval notifications, because the approval poll cannot read `/api/computers`.
+Local runs are for deployment operators, the people who run the Shiba installation. If you are not one, the tray keeps **Sign in to Shiba** even after you sign in. Approval notifications also stay off. The dashboard in the window still works.
 
 ## Pair this computer
 
-Pairing is the browser flow described in [Your computers](/docs/remote-access/), and the app does not shortcut it. Inside the app window, the Remote Access page says so: "To pair this machine, open this Shiba in your browser and use Add computer there." The app never mints a pairing token.
+Pair the computer in your browser. The app cannot pair itself.
 
-1. Open your Shiba server in a browser and select **Add computer**.
-2. Run the one-time command on this machine. It needs a Shiba repository checkout and Node 22.23.4 or later.
-3. Wait for the computer to appear in the list, then check the tray.
+1. Open your Shiba server in a browser. Go to **Remote Access** and select **Add computer**.
+2. Run the one-time command on this computer. It needs a copy of the Shiba repository and Node.js 22.23.4 or later.
+3. Wait until the computer appears in the list.
+4. Stop the command, for example with Ctrl+C. Only one daemon can run at a time.
+5. Restart Shiba Desktop, because it does not notice a new pairing while it is open. The tray then shows **Connected · idle**.
 
-If you leave that first daemon running, the app's own daemon cannot take over and the tray reports **Another daemon is running**. Stop the command-line daemon, then choose **Retry**.
+If the tray shows **Another daemon is running**, the command from step 2 is still active. Stop it, then select **Retry**.
 
-The app can miss a pairing made while it was running. Restart the app, or wake the machine from sleep, to pick it up.
+To stop work on this computer, select **Disconnect this computer** in the tray. For the full pairing guide, see [Your computers](/docs/remote-access/).
 
-To stop running work on this machine, select **Disconnect this computer** in the tray. The tray item **Connect this computer…** opens Remote Access; it does not pair anything by itself.
+## Read the tray status
 
-## The tray
-
-The tray icon carries one status line, then the menu. On macOS the icon follows the system menu bar theme; on Windows and Linux it is a colour image.
-
-| Status | Meaning |
+| Status | What it means |
 | --- | --- |
-| **Sign in to Shiba** | The window has no usable session. |
-| **Local runs disabled on this Shiba** | This deployment does not enable local runs. |
-| **Not connected** | No pairing for this computer yet. |
-| **Paired to another Shiba** | The pairing belongs to a different server. |
+| **Sign in to Shiba** | The app has no session that can use local runs. |
+| **Local runs disabled on this Shiba** | The server does not allow local runs. |
+| **Not connected** | This computer is not paired yet. |
+| **Paired to another Shiba** | This computer is paired with a different server. |
 | **Starting…** | The daemon is starting. |
 | **Connected · idle** | Paired and ready. |
 | **Running** | A local task is in progress. |
-| **Offline · retrying** | Heartbeats are failing; the daemon keeps retrying. |
-| **Revoked · reconnect** | The pairing was revoked on the server. Pair again. |
-| **Another daemon is running** | A second daemon holds the lock. Stop one of them. |
-| **Daemon crashed · View logs** | The daemon stopped after repeated failures. |
+| **Offline · retrying** | The daemon cannot reach the server, or it is restarting. |
+| **Revoked · reconnect** | Someone revoked the pairing on the server. Pair again. |
+| **Another daemon is running** | A second daemon is active. Stop one of them, then select **Retry**. |
+| **Daemon crashed · View logs** | The daemon failed too many times. Read the logs, then select **Retry**. |
 
-Below the status, the menu offers:
+The menu below the status has these items:
 
-- **Harnesses** when the daemon reports them. A harness listed as `agy (listed only)` is detected but cannot run locally.
-- **Open Shiba** and **Approvals**.
-- **Quick Panel**, **Dictate**, and **Take Screenshot…**, each with its keyboard shortcut shown beside it.
-- **Retry** after a conflict or a crash.
-- **Disconnect this computer** while connected, or **Connect this computer…** to open Remote Access.
-- **Notifications** and **Start at login**, both on by default.
-- **Change Shiba URL…**, **View logs**, **Check for updates**, and **Quit**.
+- **Harnesses** lists the coding tools the daemon found. A tool with `(listed only)` cannot run local tasks.
+- **Open Shiba** and **Approvals** open the dashboard.
+- **Quick Panel**, **Dictate** and **Take Screenshot…** start the actions described below.
+- **Connect this computer…** opens **Remote Access**. It does not pair the computer.
+- **Notifications** and **Start at login** are both on until you turn them off.
+- **Change Shiba URL…**, **View logs**, **Check for updates** and **Quit** manage the app.
 
-Starting at login applies to a packaged build and starts the app normally; there is no hidden start.
+On macOS, the app stays in the menu bar when you close the window. On Windows and Linux, closing the window quits the app.
 
-On macOS, closing the window hides it and the app keeps running in the tray. On Windows and Linux, closing the last window quits the app. Quitting during a local run asks for confirmation, because quitting stops the run and reports it failed.
+If you quit during a local run, the app asks you first. Quitting stops the run, and Shiba reports it as failed.
 
-## Notifications
+## Get notifications
 
-With **Notifications** on, the app tells you about two kinds of event.
+- **Approval needed** means a new request waits for a decision. Shiba checks every 30 seconds. It does not notify you about requests that waited before the app started.
+- **Local run finished** means a local task ended. **Local run couldn't report its result** means the server refused the result.
 
-An approval that needs you appears as **Approval needed**. The app checks for approvals every 30 seconds and stays silent for approvals that were already pending when it started. A click opens the approvals list. The app never approves or rejects anything.
+Select a notification to open the right page. Notifications never show repository names, and the app never approves or rejects anything.
 
-A finished local run appears as **Local run finished**, with a second message, **Local run couldn't report its result**, when the server rejects the result. A click opens Settings → Activity.
+## Use the shortcuts
 
-Notifications never include repository names.
+| Action | Windows and Linux | macOS |
+| --- | --- | --- |
+| Quick Panel | **Ctrl+Shift+Space** | **⌘⇧Space** |
+| Dictate | **Alt+Shift+D** | **⌥⇧D** |
+| Take Screenshot… | **Alt+Shift+S** | **⌥⇧S** |
 
-## Send a message with the quick panel
+The same actions are in the tray and in the **File** menu. If another app already uses a shortcut, that shortcut does nothing in Shiba. The menu items still work.
 
-The quick panel is a small window that stays on top of other windows and posts one message to a team workspace's group chat without opening the dashboard.
+### Send a message with the quick panel
 
-Press **Ctrl+Shift+Space** (**⌘⇧Space** on macOS), or select **Quick Panel** in the tray or in **File**. Choose the workspace and the group chat, type a message, then press **Enter** or select **Send**. Select **Attach file** to add a file and **Screenshot** to capture the screen. The panel remembers the last group chat you used in each workspace. **Esc** stops a recording in progress, and hides the panel when nothing is recording.
+The quick panel is a small window that stays on top of other windows. It sends one message to a group chat in a team workspace.
 
-The panel sends only to team workspace group chats. An account with no team workspace sees "The quick panel sends to a team chat" and an **Open Shiba** button instead of the composer. Until you type something, an attachment alone cannot be sent, and the panel shows "Write a message to send with the attachment." Sending a message starts no employee run and needs no approval.
+1. Open the panel.
+2. Choose the workspace and the group chat. The panel remembers the last group chat that you chose in each workspace.
+3. Type a message. Select **Attach file** or **Screenshot** to add one file.
+4. Press **Enter** or select **Send**.
 
-## Dictate a message
+You need a team workspace. A file needs a message with it. Press **Esc** to hide the panel.
 
-Press **Alt+Shift+D** (**⌥⇧D** on macOS), or select **Dictate** in the tray, in **File**, or in the quick panel. The panel opens and starts recording; a status line reads "Listening… press the dictation shortcut or Stop when you are done." Press the shortcut again, select the **Stop dictation** button, or press **Esc** to finish. The app uploads the recording to your Shiba server, which transcribes it and puts the text in the message box. Edit the transcript before you send it.
+### Dictate a message
 
-The recording goes to `/api/voice/transcribe` on your server, which uses a Workers AI speech-to-text model. A recording is limited to 25 MB and a failed transcription says why. Shiba records only while you have started dictation, and a recording stops when the panel is hidden. macOS asks once for microphone access.
+1. Start dictation. The panel opens and records at once.
+2. Speak, then press the shortcut again, press **Esc**, or select **Stop dictation**.
+3. Check the text in the message box, then send it.
 
-## Capture a screenshot
+The app sends the recording to your Shiba server. The server turns it into text with a Workers AI speech model. A recording can be up to 25 MB. Shiba records only while dictation is on, and it stops when the panel closes. macOS asks once for microphone access.
 
-Press **Alt+Shift+S** (**⌥⇧S** on macOS), select **Take Screenshot…** in the tray or in **File**, or select **Screenshot** in the quick panel or in a group chat's message box. A capture overlay covers the screen:
+### Take a screenshot
 
-- Drag to select an area.
-- Select **Window…** to pick another window, or **Whole screen**.
-- Press **Esc** or select **Cancel** to stop.
+1. Start the capture. The screen shows an overlay.
+2. Drag to select an area, or select **Window…** or **Whole screen**. Press **Esc** to cancel.
+3. The image goes into the quick panel. Nothing is sent until you select **Send**.
 
-The image is attached to your message in the quick panel or in the group chat, and nothing is sent until you select **Send**. A capture is saved as PNG, or as JPEG when the PNG would exceed 20 MiB; a capture larger than that is refused.
+In the app window, a group chat has its own **Screenshot** button. That image goes into the chat's message box. A page cannot take a screenshot on its own. It needs your click, and it can ask only once every ten seconds.
 
-On macOS the first capture asks for Screen Recording permission. If you turned it off, turn Shiba back on in **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen Shiba. A screenshot the dashboard asks for must follow your own click in the Shiba window: a page cannot take one on its own, only one capture runs at a time, and a second request within ten seconds is refused with "Wait a few seconds before taking another screenshot."
+An image can be up to 20 MiB. Shiba saves a PNG, or a JPEG when the PNG is too large.
 
-If another app already owns one of these three shortcuts, that shortcut does nothing in Shiba; the tray and **File** menu entries still work.
+On macOS, the first capture asks for Screen Recording access. If you refused it, open **System Settings → Privacy & Security → Screen & System Audio Recording**. Turn on Shiba there. Then quit and open Shiba again.
 
 ## Run a task on this computer
 
-Local runs use the same composer as any other task. Switch the thread to **Work** mode, open the run target, and choose **Local (Paired computer)**; if several computers qualify, choose one from the **Computer** list. Then send the task and approve the run card. The confirmation reads "Queued — approve the run card to execute on this computer."
+Before you start, pair the computer. Install OpenCode, Claude Code or Codex on it, and sign in to that tool. The daemon uses the tool and its account directly. For Claude Code, you can sign in from **Settings → Providers** with **Sign in with Claude Code**.
 
-A computer is eligible when its heartbeat is recent, it is not offline, and its harness is one the daemon can run: OpenCode, Claude Code, or Codex. Local runs cannot take environment variables, attachments, or repository setup.
+> **A local task runs as you.** A local task can use your files and your login environment on this computer. Read the exact request before you approve it.
 
-The harness CLIs must be installed and signed in on this machine, because the daemon uses them directly. For Claude Code, Settings → Providers offers **Sign in with Claude Code**, which runs `claude auth login` on this computer and reports back. The daemon inherits your login shell environment, minus the variables it needs for its own connection.
+1. Open a thread and prepare the task. In a chat, select **Turn into task**.
+2. Open the **Cloud** or **Local** selector and choose **Local (Paired computer)**. If you have more than one, choose the computer.
+3. Send the task.
+4. Read the approval card, then approve it. The task starts on your computer.
 
-See [Task settings](/docs/task-settings/) for the rest of the composer and [Your computers](/docs/remote-access/) for status and revocation.
+You can choose a computer that is online and has the coding tool that the task uses. A local task cannot use environment variables, attachments or repository setup. See [Task settings](/docs/task-settings/) for the other options.
 
-## The local browser window
+## Open a site in the local browser
 
-**File → Open Local Browser** opens a separate window named **Shiba Local Browser**. It is a window for you, not a tool for an agent: the dashboard has no control bridge to it, and no employee can open it.
+**File → Open Local Browser** opens a separate window named **Shiba Local Browser**. It is for you. An employee cannot open it, and the dashboard cannot control it.
 
-1. Enter the site address and select **Review site**.
-2. Read the consent text, then select **Approve and open**.
-3. Drive the page yourself, or hand one visible button to Shiba by entering its exact label and selecting **Click button**.
+1. Enter the address and select **Review site**.
+2. Read the text, then select **Approve and open**.
+3. Use the page yourself. Or enter the exact label of a visible button and select **Click button**.
 4. Select **Stop** when you finish.
 
-Approval covers one exact origin. Any request to another origin is cancelled, and navigating the main frame to another site stops the session and revokes the approval. Pop-ups, downloads, HTTP authentication prompts, browser permissions, and WebRTC are all denied. The window keeps its own temporary site data and is cleared when you stop; it never reads your normal browser cookies.
+Your approval covers one site address only. If the page goes to another site, the session stops. The window blocks pop-ups, downloads, permission requests and requests to other sites, so some sites do not work in it. It never uses your normal browser cookies, and it clears its own data when you stop.
 
-The window reports that native window control is unavailable. It cannot capture or control other applications, and it does not persist logins.
+## Update, find logs or uninstall
 
-## Logs, updates, and uninstall
+**Updates.** The app checks for an update at launch and every six hours. The release setup does not include the file that this check needs, so the app cannot update itself. Download the next version from the releases page and repeat the first-launch steps.
 
-**View logs** opens the app's log directory. `main.log` and `daemon.log` rotate at 5 MB each, keeping one previous file.
+**Logs.** Select **View logs** to open the folder. `main.log` and `daemon.log` keep up to 5 MB each, plus one older file.
 
-**Check for updates** runs the same check the app runs at launch and every six hours in a packaged build. This channel publishes no update feed. On failure, `main.log` records a JSON entry with `"event":"update-check"` and `"state":"failed"`. Download the next release manually and repeat the first-launch steps if macOS blocks it.
+**Uninstall.** Revoke the pairing in [Your computers](/docs/remote-access/) first, because removing the app does not revoke it. Then:
 
-To remove the app, delete the application and then delete its data directory:
+| System | Steps |
+| --- | --- |
+| macOS | Quit the app. Delete it from **Applications**, then delete `~/Library/Application Support/Shiba`. |
+| Windows | Uninstall Shiba from **Settings → Apps**, then delete `%APPDATA%\Shiba`. |
+| Linux | Delete the AppImage and the app's data folder. |
 
-- macOS: quit the app, then remove `~/Library/Application Support/Shiba`.
-- Windows: uninstall Shiba from Settings → Apps, then remove `%APPDATA%\Shiba`.
-- Linux: delete the AppImage and the data directory the app created for it.
+The data folder holds the server address, the window position, your tray settings, the logs and the sign-in session. Pairing data is separate, in `~/.shiba-local`. Delete that folder too if you no longer use this computer with Shiba.
 
-Deleting the data directory forgets the server address. It does not revoke a pairing; revoke that in [Your computers](/docs/remote-access/).
+## Open Shiba from a link
 
-## Links the app handles
+An installed app opens two kinds of link and ignores every other `shiba://` link:
 
-Packaged builds open two kinds of `shiba://` link:
+- `shiba://open/<view>` opens a dashboard page, such as `shiba://open/approvals`.
+- `shiba://pr?url=https://github.com/<owner>/<repo>/pull/<number>` opens that pull request in your browser.
 
-- `shiba://open/<view>` opens a dashboard view, using the same view names the dashboard uses.
-- `shiba://pr?url=https://github.com/<owner>/<repo>/pull/<number>` opens that pull request in your system browser.
+## Related
 
-Any other `shiba://` link is ignored.
+- [Your computers](/docs/remote-access/)
+- [Approvals and control](/docs/approval-gates/)
+- [Remote access setup](/docs/remote-access-setup/) for the person who runs the server

@@ -3,6 +3,7 @@
  * routes. Kept free of `astro:` imports so the logic can be read and tested
  * without a build; posts are passed in already sorted newest first.
  */
+import type { Coat } from './crew';
 import type { JournalPost } from './journal';
 
 export type BlogCategory = JournalPost['data']['category'];
@@ -14,32 +15,20 @@ export const BLOG_DESCRIPTION =
 /** Posts per listing page. Page 1 shows the latest post as a featured card plus 11 cards. */
 export const PAGE_SIZE = 12;
 
-/** Labels for the category tabs and card pills. URLs keep the internal category slugs. */
+/** Categories to offer as filters. One with a single post is left out, because its archive is noindexed. */
+export function filterCategories(posts: readonly JournalPost[]): BlogCategory[] {
+	return (['guide', 'journal', 'note'] as const).filter((c) => posts.filter((p) => p.data.category === c).length >= 2);
+}
+
+/** Labels for the category tabs and archive titles. URLs keep the internal category slugs. */
 export const CATEGORY_TAB_LABEL: Record<BlogCategory, string> = {
 	guide: 'Guides',
 	journal: 'Engineering notes',
 	note: 'Perspectives',
 };
 
-export interface PostCover {
-	/** Alt text from the Markdown image, falling back to the post title. */
-	alt: string;
-	/** Light-theme cover, as written in the Markdown. */
-	light: string;
-	/** Dark-theme cover, the same name with `-dark` before the extension. */
-	dark: string;
-}
-
-/**
- * Each post opens with its hero image. That first image is the cover used on
- * cards and in the article header; it returns null for a post without one.
- */
-export function coverFor(post: JournalPost): PostCover | null {
-	const match = (post.body ?? '').match(/!\[([^\]]*)\]\(([^)\s]+)\)/);
-	if (!match) return null;
-	const light = match[2]!;
-	return { alt: match[1]!.trim() || post.data.title, light, dark: light.replace(/(\.[^./]+)$/, '-dark$1') };
-}
+/** The crew member at the top of each category page. */
+export const CATEGORY_COAT: Record<BlogCategory, Coat> = { guide: 'support', journal: 'engineering', note: 'marketing' };
 
 export function pageCount(total: number): number {
 	return Math.max(1, Math.ceil(total / PAGE_SIZE));

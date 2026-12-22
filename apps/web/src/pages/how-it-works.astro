@@ -1,0 +1,64 @@
+---
+import Crew from '../components/crew/Crew.astro';
+import Film from '../components/film/Film.astro';
+import SalesPage from '../components/marketing/SalesPage.astro';
+import { JOB_FILMS, WEB_FILM } from '../data/films';
+
+const title = 'How Shiba works: ask, approve and check one job';
+const description = 'You ask in plain words. Shiba plans the job, waits for your yes, does the work in its own workspace, and shows you what to check.';
+const schema = {
+	'@context': 'https://schema.org',
+	'@type': 'WebPage',
+	name: title,
+	description,
+	url: 'https://tryshiba.dev/how-it-works/',
+};
+
+const steps = [
+	{ title: 'You ask', text: 'Write the outcome, the facts and the limits. A few sentences are enough.' },
+	{ title: 'You approve', text: 'The card shows the exact job, the place and the files. The job does not run before your yes.' },
+	{ title: 'You check', text: 'The result comes back with a record of the run. Read what was checked, and what was not.' },
+];
+const parts = [
+	{ title: 'Regular work', text: 'Set a day for a report or a check. Shiba prepares the job that day, then waits for your yes.', href: '/docs/automations/', coat: 'operations' },
+	{ title: 'Skills', text: 'Save good instructions once. Your employees can use them again.', href: '/docs/skills/', coat: 'research' },
+	{ title: 'Memory', text: 'Keep notes and facts in one place, so you do not repeat them.', href: '/docs/context-and-memory/', coat: 'main' },
+	{ title: 'Company brain', text: 'See your company facts with their sources. Early access.', href: '/company-brain/', coat: 'support' },
+	{ title: 'Files and changes', text: 'Ask for a change on a file, and approve the new version.', href: '/docs/artifacts/', coat: 'marketing' },
+	{ title: 'The full path', text: 'See who does what, and what is not ready yet.', href: '/network/', coat: 'engineering' },
+] as const;
+---
+
+<SalesPage
+	title={title}
+	description={description}
+	path="/how-it-works/"
+	crumb="How it works"
+	heading="One job, from ask to done."
+	lead="You ask in plain words. Shiba plans, waits for your yes, does the work, and shows you what to check."
+	state="asking"
+	more={{ label: 'Meet the crew', href: '/employees/' }}
+	end={{ title: 'Start with one small job.', lead: 'One you can check in five minutes.' }}
+	schema={schema}
+>
+	<div class="wrap"><Film spec={JOB_FILMS.marketing} class="bigfilm" /><p class="fine filmnote">A made-up example. The screens are simplified.</p></div>
+
+	<section aria-label="The three steps">
+		<div class="wrap split3">{steps.map((step) => <div><h2>{step.title}</h2><p>{step.text}</p></div>)}</div>
+	</section>
+
+	<section class="tight">
+		<div class="wrap beside">
+			<div>
+				<h2>Take the browser back at any time.</h2>
+				<p class="lead">Watch the page while Shiba works. Take over to sign in, then hand it back.</p>
+				<p class="after"><a href="/docs/browser/">How the live browser works</a></p>
+			</div>
+			<Film spec={WEB_FILM} tint="var(--tint-engineering)" />
+		</div>
+	</section>
+
+	<section class="tight" aria-label="More parts of Shiba">
+		<div class="wrap rows">{parts.map((part) => <a href={part.href}><span><Crew coat={part.coat} head /></span><b>{part.title}</b><p>{part.text}</p><i aria-hidden="true">&rarr;</i></a>)}</div>
+	</section>
+</SalesPage>

@@ -15,38 +15,36 @@ const built =
 describe.skipIf(!built)("new marketing pages", () => {
   const page = (path: string) => readFileSync(join(root, path), "utf8");
 
-  it("renders grouped mega navigation with disclosure metadata", () => {
-    const html = page("index.html");
-    const header = html.split("<header")[1]?.split("</header>")[0] ?? "";
-    for (const id of ["features", "employees", "industries", "resources"]) {
-      expect(header).toContain(`aria-controls="${id}-menu"`);
-      expect(header).toContain(`id="${id}-menu"`);
-      expect(header).toContain(`aria-labelledby="${id}-trigger"`);
+  // By class, because example screens on a page may hold their own header and footer elements.
+  const part = (html: string, tag: "header" | "footer") =>
+    html.split(`<${tag} class="site${tag.slice(0, 4)}"`)[1]?.split(`</${tag}>`)[0] ?? "";
+
+  it("renders the shared menu with disclosure metadata", () => {
+    const header = part(page("index.html"), "header");
+    for (const id of ["product", "employees", "use-cases"]) {
+      expect(header).toContain(`aria-controls="pane-${id}"`);
+      expect(header).toContain(`id="pane-${id}"`);
     }
-    expect(header).toContain("Approval gates");
-    expect(header).toContain('href="/marketplace/"');
+    expect(header.match(/data-menu[^>]*aria-expanded="false"/g) ?? []).toHaveLength(3);
+    for (const href of ["/how-it-works/", "/marketplace/", "/pricing/", "/docs/", "/waitlist/"]) {
+      expect(header).toContain(`href="${href}"`);
+    }
     expect(header).not.toContain('href="/integrations/"');
-    expect(header).not.toContain('href="/pricing/"');
-    expect(header.match(/data-nav-dropdown/g) ?? []).toHaveLength(4);
   });
 
-  it("resolves every mega-navigation destination and fragment", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "..", "web", "src", "data", "marketing-navigation.ts"), "utf8");
-    const hrefs = [...new Set([...source.matchAll(/href: '([^']+)'/g)].map((match) => match[1]).filter((href): href is string => Boolean(href)))];
+  it("resolves every header and footer destination and fragment", () => {
+    const html = page("index.html");
+    const hrefs = [...new Set([...(part(html, "header") + part(html, "footer")).matchAll(/href="(\/[^"]*)"/g)].map((match) => match[1] ?? ""))];
     expect(hrefs.length).toBeGreaterThan(20);
-    for (const href of hrefs) {
+    const missing = hrefs.filter((href) => {
       const [path = "", fragment] = href.split("#");
-      const route = path === "/" ? "index.html" : join(path.replace(/^\/+/, ""), "index.html");
-      const file = join(root, route);
-      if (!existsSync(file)) throw new Error("Missing mega-nav route " + href);
-      if (fragment) {
-        const html = readFileSync(file, "utf8");
-        if (!html.includes('id="' + fragment + '"')) throw new Error("Missing mega-nav fragment " + href);
-      }
-    }
+      const file = join(root, path, "index.html");
+      return !existsSync(file) || (fragment !== undefined && !readFileSync(file, "utf8").includes(`id="${fragment}"`));
+    });
+    expect(missing).toEqual([]);
   });
 
-  it("replaces the shared header self-host CTA with the canonical GitHub stars link", () => {
+  it("shows the canonical GitHub stars link in the shared footer", () => {
     for (const route of [
       "index.html",
       "why-shiba/index.html",
@@ -54,22 +52,23 @@ describe.skipIf(!built)("new marketing pages", () => {
       "waitlist/index.html",
       "blog/index.html",
     ]) {
-      const html = page(route);
-      const header = html.split("<header")[1]?.split("</header>")[0] ?? "";
-      expect(header).toContain("data-github-stars");
-      expect(header).toContain('href="https://github.com/opentoolsorg/shiba"');
-      expect(header).toContain('aria-label="Star Shiba on GitHub"');
-      expect(header).toMatch(/data-github-stars-count[^>]*>Star<\/span>/);
-      expect(header).not.toMatch(/>\s*Self-host\s*</);
+      const footer = part(page(route), "footer");
+      expect(footer).toContain("data-github-stars");
+      expect(footer).toContain('href="https://github.com/opentoolsorg/shiba"');
+      expect(footer).toContain('aria-label="Star Shiba on GitHub"');
+      expect(footer).toMatch(/data-github-stars-count[^>]*>Star<\/span>/);
       // No fabricated build-time star count: the client enhances this useful link.
-      expect(header).not.toMatch(/data-github-stars-count[^>]*>\d/);
-      expect(html).toContain('href="/docs/self-hosting/"');
+      expect(footer).not.toMatch(/data-github-stars-count[^>]*>\d/);
+      expect(footer).toContain('href="/docs/self-hosting/"');
     }
   });
 
-  it("redirects the retired integrations and pricing pages", () => {
+  it("redirects the retired integrations page and serves the planned prices", () => {
     expect(page("integrations/index.html")).toContain('url=/marketplace/?type=integration"');
-    expect(page("pricing/index.html")).toContain('url=/docs/costs/"');
+    const pricing = page("pricing/index.html");
+    expect(pricing).toContain('rel="canonical" href="https://tryshiba.dev/pricing/"');
+    expect(pricing).toContain("not on sale yet");
+    expect(pricing).not.toContain('http-equiv="refresh"');
   });
 
   it("publishes distinct, canonical and indexable story and signup pages with light and dark theme support", () => {
@@ -78,7 +77,7 @@ describe.skipIf(!built)("new marketing pages", () => {
     const waitlist = page("waitlist/index.html");
     expect(why).toContain('href="https://tryshiba.dev/why-shiba/"');
     expect(waitlist).toContain('href="https://tryshiba.dev/waitlist/"');
-    expect(why).toContain("AI employees without surrendering the company.");
+    expect(why).toContain("AI employees that stay yours.");
     expect(why).toContain("Three claims you can inspect");
     expect(essay).toContain("Choosing a tool");
     expect(essay).toContain("I wanted background execution");

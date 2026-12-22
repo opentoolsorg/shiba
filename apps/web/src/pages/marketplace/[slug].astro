@@ -1,8 +1,8 @@
 ---
-import '../../styles/landing.css';
 import { getEntry } from 'astro:content';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import MarketplaceCard from '../../components/marketplace/MarketplaceCard.astro';
+import Crew from '../../components/crew/Crew.astro';
 import MarketplaceIcon from '../../components/marketplace/MarketplaceIcon.astro';
 import StatusBadge from '../../components/marketplace/StatusBadge.astro';
 import CopyCode from '../../components/marketplace/CopyCode.astro';
@@ -11,6 +11,7 @@ import {
 	TYPE_LABEL,
 	byName,
 	categoryLabel,
+	crewCoat,
 	inlineMarkup,
 	itemsInCategory,
 	loadMarketplace,
@@ -115,6 +116,7 @@ const install = item.install;
 const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 ---
 <MarketingPage
+	fresh
 	title={title}
 	description={description}
 	path={path}
@@ -122,8 +124,8 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 	breadcrumbs={breadcrumbs}
 	schema={schema}
 >
-	<div class="landing mpd">
-		<div class="lp-shell">
+	<div class="mpd">
+		<div class="wrap">
 			<nav class="mpd-crumbs" aria-label="Breadcrumb">
 				<ol>
 					{breadcrumbs.map((crumb, index) => (
@@ -135,8 +137,7 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 				</ol>
 			</nav>
 
-			<header class="mpd-head">
-				<MarketplaceIcon item={item} size="lg" />
+			<header class="mpd-head" style={`--tone:var(${item.robot ? `--tint-${crewCoat(item.robot)}` : '--panel'})`}>
 				<div class="mpd-head-copy">
 					<h1>{item.name}</h1>
 					<div class="mpd-badges">
@@ -151,6 +152,13 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 							</>
 						))}
 					</p>
+				</div>
+				<div class:list={['mpd-head-art', item.robot && 'mpd-head-crew']}>
+					{item.robot ? (
+						<button type="button" class="pet" aria-label="Pet a Shiba"><Crew coat={crewCoat(item.robot)} state={item.status === 'Available' ? 'done' : 'thinking'} /></button>
+					) : (
+						<MarketplaceIcon item={item} size="lg" />
+					)}
 				</div>
 			</header>
 
@@ -184,7 +192,7 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 							) : (
 								<p class="mpd-muted">This pack recommends no skills or plugins.</p>
 							)}
-							<p class="mpd-muted">The pack lists these as recommendations. Hiring it does not install a skill body or plugin.</p>
+							<p class="mpd-muted">These are only recommendations. The template does not install a skill or a plugin.</p>
 						</section>
 					)}
 
@@ -225,7 +233,7 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 						<h2 id="install">{installHeading}</h2>
 						{install.primary && (
 							<a
-								class="lp-btn lp-btn-primary mpd-primary"
+								class="btn mpd-primary"
 								href={install.primary.href}
 								target={install.primary.external ? '_blank' : undefined}
 								rel={install.primary.external ? 'noopener noreferrer' : undefined}
@@ -287,144 +295,113 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 </MarketingPage>
 
 <style>
-	.mpd { padding-top: 32px; }
-	.mpd-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; font-weight: 500; }
-	.mpd-crumbs li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
+	.mpd { padding-block: 20px clamp(56px, 7.5vw, 108px); }
+	.mpd section { padding: 0; }
+	.mpd-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: .98rem; }
+	.mpd-crumbs li { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; min-height: 44px; }
 	.mpd-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
-	.mpd-crumbs a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
-	.mpd-crumbs [aria-current] { color: var(--foreground); overflow-wrap: anywhere; }
-	.mpd-head { display: flex; align-items: center; gap: 24px; padding: 24px 0 40px; }
-	.mpd-head-copy { min-width: 0; }
-	.mpd-head h1 {
-		max-width: none;
-		margin: 0;
-		color: var(--foreground);
-		font: 600 clamp(32px, 4.2vw, 48px)/1.05 var(--font-sans, 'Geist', system-ui, sans-serif);
-		letter-spacing: -0.035em;
-		overflow-wrap: anywhere;
-	}
-	.mpd-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-	.mpd-chip {
-		display: inline-flex;
-		align-items: center;
-		min-height: 24px;
-		padding: 0 9px;
-		border-radius: var(--radius-full);
-		box-shadow: inset 0 0 0 1px var(--border);
-		color: var(--muted);
-		font-size: 12px;
-		line-height: 1;
-		text-decoration: none;
-		position: relative;
-	}
-	.mpd-chip::before { content: ''; position: absolute; inset: -10px -2px; }
-	.mpd-chip:hover { color: var(--foreground); }
-	.mpd-meta { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
-	.mono { font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace); font-size: 0.92em; }
+	.mpd-crumbs [aria-current] { color: var(--ink); overflow-wrap: anywhere; }
+	@media (hover: hover) { .mpd-crumbs a:hover { color: var(--ink); text-decoration: underline; } }
 
-	.mpd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; gap: 48px; }
-	.mpd-main { display: grid; gap: 40px; min-width: 0; }
-	.mpd-section h2, .mpd-card h2, .mpd-related h2 { margin: 0 0 12px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
-	.mpd-desc { margin: 0; color: var(--foreground); font-size: 17px; line-height: 28px; text-wrap: pretty; max-width: 65ch; }
-	.mpd-status-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 22px; max-width: 65ch; }
-	.mpd-status-note strong { color: var(--foreground); font-weight: 600; }
-	.mpd-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-	.mpd-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 15px; }
-	.mpd-list a { color: var(--accent); font-weight: 500; text-underline-offset: 3px; }
-	.mpd-muted { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+	.mpd-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1rem clamp(1.2rem, 4vw, 4rem); margin: .6rem 0 clamp(36px, 4.6vw, 64px); padding: clamp(22px, 4vw, 56px); border-radius: 36px; background: var(--tone); }
+	.mpd-head h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.03; overflow-wrap: break-word; }
+	.mpd-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1.2rem; }
+	.mpd-chip { position: relative; display: inline-flex; align-items: center; min-height: 26px; padding: 0 .65rem; border-radius: 99px; background: var(--card); color: var(--ink); font-size: .85rem; font-weight: 560; line-height: 1; text-decoration: none; }
+	.mpd-chip::before { content: ''; position: absolute; inset: -9px -2px; }
+	@media (hover: hover) { .mpd-chip:hover { text-decoration: underline; } }
+	.mpd-meta { margin-top: .9rem; color: var(--tint-ink); }
+	.mono { font-family: var(--mono); font-size: .92em; }
+	.mpd-head-art { --mp-size: clamp(88px, 10vw, 132px); }
+	.mpd-head-art :global(.mp-icon-lg) { --mp-icon: var(--mp-size); border-radius: 32px; }
+	.mpd-head-crew { width: clamp(150px, 19vw, 260px); margin-block: -20px calc(-1 * clamp(22px, 4vw, 56px)); }
+
+	.mpd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: clamp(32px, 5vw, 72px); }
+	.mpd-main { display: grid; gap: 3rem; min-width: 0; }
+	.mpd-section h2, .mpd-card h2, .mpd-related h2 { margin-bottom: .8rem; font-size: clamp(1.45rem, 2.2vw, 1.8rem); letter-spacing: -.035em; }
+	.mpd-desc { max-width: 40rem; font-size: 1.2rem; line-height: 1.55; text-wrap: pretty; }
+	.mpd-status-note { max-width: 40rem; margin-top: .8rem; color: var(--muted); }
+	.mpd-status-note strong { color: var(--ink); font-weight: 560; }
+	.mpd-list { display: grid; margin: 0; padding: 0; list-style: none; }
+	.mpd-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; min-height: 48px; padding: .5rem 0; border-top: 1px solid var(--line); }
+	.mpd-list li:last-child { border-bottom: 1px solid var(--line); }
+	.mpd-list a { font-weight: 560; }
+	.mpd-muted { margin-top: .8rem; color: var(--muted); font-size: .95rem; }
 	.mpd-list .mpd-muted { margin: 0; }
-	.mpd-section h3 { margin: 18px 0 8px; color: var(--muted); font: 500 13px/18px var(--font-sans, 'Geist', system-ui, sans-serif); }
-	.mpd-prose-list li { display: block; font-size: 14px; line-height: 1.55; }
-	.mpd-main code, .mpd-steps :global(code) { padding: 1px 6px; border-radius: 6px; background: var(--surface-muted); font: 0.875em var(--font-mono, 'Geist Mono', monospace); }
-	/* Repository markdown. Own rules rather than the blog's .prose, which hides a lead paragraph. */
-	.mpd-prose { max-width: 68ch; color: var(--foreground); font-size: 15px; line-height: 24px; overflow-wrap: break-word; }
-	.mpd-prose :global(:is(p, ul, ol, pre, blockquote, .nb-table-scroll)) { margin: 0 0 12px; }
+	.mpd-section h3 { margin: 1.4rem 0 .6rem; font-size: 1.1rem; }
+	.mpd-prose-list li { display: block; line-height: 1.5; }
+	.mpd-main code, .mpd-steps :global(code) { padding: .1em .4em; border-radius: 7px; background: var(--panel); font: .88em var(--mono); overflow-wrap: anywhere; }
+
+	/* Repository markdown. */
+	.mpd-prose { max-width: 42rem; overflow-wrap: break-word; }
+	.mpd-prose :global(:is(p, ul, ol, pre, blockquote, .nb-table-scroll)) { margin: 0 0 .9rem; }
 	.mpd-prose :global(:is(p, ul, ol, pre, blockquote, .nb-table-scroll):last-child) { margin-bottom: 0; }
-	.mpd-prose :global(p) { color: var(--foreground); text-wrap: pretty; }
-	.mpd-prose :global(h3) { margin: 28px 0 0; font: 600 17px/24px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.01em; }
-	.mpd-prose :global(h4) { margin: 20px 0 0; font: 600 15px/22px var(--font-sans, 'Geist', system-ui, sans-serif); }
-	.mpd-prose :global(:is(h3, h4) + *) { margin-top: 8px; }
-	.mpd-prose :global(ol), .mpd-prose :global(ul) { margin: 0; padding-left: 1.4em; }
+	.mpd-prose :global(p) { text-wrap: pretty; }
+	.mpd-prose :global(h3) { margin: 2rem 0 0; font-size: 1.2rem; }
+	.mpd-prose :global(h4) { margin: 1.4rem 0 0; font-size: 1.05rem; font-weight: 560; }
+	.mpd-prose :global(:is(h3, h4) + *) { margin-top: .5rem; }
+	.mpd-prose :global(:is(ol, ul)) { margin-top: 0; padding-left: 1.4em; }
 	.mpd-prose :global(ol) { list-style: decimal; }
 	.mpd-prose :global(ul) { list-style: disc; }
-	.mpd-prose :global(li + li) { margin-top: 6px; }
+	.mpd-prose :global(li + li) { margin-top: .4rem; }
 	.mpd-prose :global(li::marker) { color: var(--muted); font-variant-numeric: tabular-nums; }
-	.mpd-prose :global(a) { color: var(--accent); text-underline-offset: 3px; }
 	.mpd-prose :global(strong) { font-weight: 600; }
-	.mpd-prose :global(:not(pre) > code) { padding: 1px 6px; border-radius: 6px; background: var(--surface-muted); font: 0.875em var(--font-mono, 'Geist Mono', monospace); overflow-wrap: anywhere; }
-	.mpd-prose :global(pre) { padding: 14px 16px; overflow-x: auto; border-radius: 12px; background: var(--surface-muted) !important; font: 13px/20px var(--font-mono, 'Geist Mono', monospace); }
-	.mpd-prose :global(pre code) { background: none; padding: 0; }
-	.mpd-prose :global(table) { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 20px; }
-	.mpd-prose :global(.nb-table-scroll) { overflow-x: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--border); }
+	.mpd-prose :global(:not(pre) > code) { padding: .1em .4em; border-radius: 7px; background: var(--panel); font: .88em var(--mono); overflow-wrap: anywhere; }
+	.mpd-prose :global(pre) { padding: 1rem 1.1rem; overflow-x: auto; border-radius: 18px; background: var(--panel) !important; font: .88rem/1.6 var(--mono); }
+	.mpd-prose :global(pre code) { padding: 0; background: none; }
+	.mpd-prose :global(table) { width: 100%; border-collapse: collapse; font-size: .95rem; line-height: 1.45; }
+	.mpd-prose :global(.nb-table-scroll) { overflow-x: auto; }
 	.mpd-prose :global(td code) { white-space: nowrap; overflow-wrap: normal; }
-	.mpd-prose :global(th), .mpd-prose :global(td) { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-	.mpd-prose :global(th) { background: var(--surface-muted); font-weight: 600; }
-	.mpd-prose :global(tr:last-child td) { border-bottom: 0; }
-	.mpd-doc-source { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+	.mpd-prose :global(:is(th, td)) { padding: .7rem .9rem .7rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+	.mpd-prose :global(th) { font-weight: 560; }
+	.mpd-doc-source { margin-top: 1rem; color: var(--muted); font-size: .92rem; }
 	.mpd-doc-source a { color: inherit; }
-	.mpd-doc-source code { background: transparent; padding: 0; }
+	.mpd-doc-source code { padding: 0; background: none; }
 
-	.mpd-aside { position: sticky; top: 88px; display: grid; gap: 16px; min-width: 0; }
-	.mpd-aside > * { min-width: 0; }
-	.mpd-card {
-		padding: 24px;
-		border-radius: 20px;
-		background: var(--surface-elevated);
-		border: 1px solid var(--border);
-	}
-	.mpd-primary { width: 100%; margin-bottom: 20px; }
-	.mpd-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
-	.mpd-steps li { position: relative; padding-left: 32px; color: var(--muted); font-size: 14px; line-height: 21px; counter-increment: step; text-wrap: pretty; }
-	.mpd-steps li::before {
-		content: counter(step);
-		position: absolute;
-		top: 0;
-		left: 0;
-		display: grid;
-		place-items: center;
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		background: var(--surface-muted);
-		color: var(--foreground);
-		font: 600 12px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
-		font-variant-numeric: tabular-nums;
-	}
-	.mpd-steps :global(strong) { color: var(--foreground); font-weight: 600; }
-	.mpd-note { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; line-height: 20px; }
-	.mpd-selfhost { margin-top: 16px; }
-	.mpd-selfhost p { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 20px; }
-	.mpd-secondary { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 8px; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: none; }
-	.mpd-secondary:hover { text-decoration: underline; text-underline-offset: 3px; }
+	.mpd-aside { position: sticky; top: 92px; display: grid; gap: 14px; min-width: 0; }
+	.mpd .mpd-card { padding: clamp(20px, 2.2vw, 28px); border-radius: 28px; background: var(--panel); }
+	.mpd .mpd-install { background: var(--soft); }
+	.mpd-primary { width: 100%; margin-bottom: 1.4rem; gap: .4rem; }
+	.mpd-steps { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+	.mpd-steps li { position: relative; padding-left: 2.4rem; font-size: .98rem; line-height: 1.5; counter-increment: step; text-wrap: pretty; }
+	.mpd-steps li::before { content: counter(step); position: absolute; top: -.05rem; left: 0; display: grid; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: var(--card); font-size: .88rem; font-weight: 560; line-height: 1; font-variant-numeric: tabular-nums; }
+	.mpd-steps :global(strong) { font-weight: 600; }
+	.mpd-steps :global(code) { background: var(--card); }
+	.mpd-note { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--line2); color: var(--tint-ink); font-size: .93rem; line-height: 1.5; }
+	.mpd-selfhost { margin-top: 1.1rem; }
+	.mpd-selfhost p { margin-bottom: .5rem; color: var(--tint-ink); font-size: .93rem; line-height: 1.5; }
+	.mpd-secondary { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; margin-top: .5rem; font-weight: 560; text-decoration: none; }
 
 	.mpd-dl { display: grid; margin: 0; }
-	.mpd-dl div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
-	.mpd-dl div:first-child { border-top: 0; padding-top: 0; }
-	.mpd-dl dt { color: var(--muted); font-size: 13px; line-height: 20px; }
-	.mpd-dl dd { margin: 0; min-width: 0; color: var(--foreground); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
-	.mpd-dl a { color: var(--accent); text-underline-offset: 3px; }
+	.mpd-dl div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .8rem; padding: .7rem 0; border-top: 1px solid var(--line2); font-size: .95rem; line-height: 1.45; }
+	.mpd-dl div:first-child { padding-top: 0; border-top: 0; }
+	.mpd-dl div:last-child { padding-bottom: 0; }
+	.mpd-dl dt { color: var(--muted); }
+	.mpd-dl dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 
-	.mpd-related { margin-top: 72px; }
-	.mpd-related-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-	.mpd-related-head a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: none; }
-	.mpd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	.mpd-related { margin-top: clamp(56px, 7vw, 96px); }
+	.mpd-related-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
+	.mpd-related-head a { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; font-weight: 560; text-decoration: none; white-space: nowrap; }
+	@media (hover: hover) { :is(.mpd-secondary, .mpd-related-head a):hover { text-decoration: underline; } }
+	.mpd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 
 	@media (max-width: 1100px) {
-		.mpd-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; }
+		.mpd-layout { grid-template-columns: minmax(0, 1fr) 330px; }
 		.mpd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
 	@media (max-width: 860px) {
-		.mpd-layout { grid-template-columns: 1fr; }
+		.mpd-layout { grid-template-columns: minmax(0, 1fr); }
 		.mpd-aside { display: contents; }
 		.mpd-install { order: -1; }
 		.mpd-aside > .mpd-card:not(.mpd-install) { order: 1; }
 	}
-	@media (max-width: 600px) {
-		.mpd { padding-top: 16px; }
-		.mpd-head { align-items: flex-start; gap: 16px; padding: 16px 0 32px; }
-		.mpd-head :global(.mp-icon-lg) { --mp-icon: 56px; border-radius: 14px; }
-		.mpd-card { padding: 20px; }
-		.mpd-grid { grid-template-columns: 1fr; }
-		.mpd-dl div { grid-template-columns: 96px minmax(0, 1fr); }
+	@media (max-width: 640px) {
+		.mpd { padding-top: 8px; }
+		.mpd-head { grid-template-columns: minmax(0, 1fr); border-radius: 26px; }
+		/* The picture comes first in a narrow column; the title still comes first for assistive technology. */
+		.mpd-head-art { --mp-size: 72px; order: -1; }
+		.mpd-head-art :global(.mp-icon-lg) { border-radius: 20px; }
+		.mpd-head-crew { width: 128px; margin: -8px 0 0 -10px; }
+		.mpd-grid { grid-template-columns: minmax(0, 1fr); }
+		.mpd-dl div { grid-template-columns: 6rem minmax(0, 1fr); }
 	}
 </style>

@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { INTEGRATION_CATALOG, type IntegrationCatalogEntry } from '@shiba/shared/integration-catalog';
 import { CURATED_MCP_VENDORS } from '@shiba/shared/curated-mcp-vendors';
 import { plannedTools } from '../data/planned-integrations.ts';
+import type { Coat } from './crew.ts';
 
 export const REPO_URL = 'https://github.com/opentoolsorg/shiba';
 const APP_URL = 'https://app.tryshiba.dev';
@@ -86,7 +87,7 @@ export interface MarketplaceItem {
 	featured: boolean;
 	/** Key for the shared integration logo map. */
 	logoKey?: string;
-	/** RobotAvatar character for employee templates. */
+	/** Role key of an employee template. `crewCoat` turns it into a crew member. */
 	robot?: string;
 	/** Plugin packages: what the importer translates and what it refuses. */
 	accepts?: { accepted: string[]; rejected: string[] };
@@ -149,6 +150,14 @@ const ROBOT_BY_CATEGORY: Record<string, string> = {
 	marketing: 'marketing',
 	community: 'shiba',
 };
+
+const CREW_ROLES = new Set<string>(['marketing', 'operations', 'research', 'engineering', 'sales', 'support']);
+
+/** The crew member that stands for a role or a category. Roles without their own one get the main Shiba. */
+export function crewCoat(role: string | undefined): Coat {
+	const id = role === 'ops' ? 'operations' : role;
+	return id && CREW_ROLES.has(id) ? (id as Coat) : 'main';
+}
 
 const REQUIRED_TEMPLATE_FIELDS = ['id', 'name', 'description', 'categories', 'skills', 'plugins', 'version'] as const;
 
@@ -268,8 +277,8 @@ function templateItems(packs: TemplatePack[], skillSlugs: Map<string, string>): 
 			categories,
 			status: preview ? 'Preview' : 'Available',
 			statusNote: preview
-				? `Ships in the template catalog and can be hired. The product contract lists ${CATEGORY_LABEL[primary] ?? primary} roles without role-specific acceptance yet, so treat results as a first draft.`
-				: 'Ships in the template catalog and can be hired. A template is a starting brief; it does not prove that a full role journey is verified.',
+				? `You can add it from the template catalog. We still test ${CATEGORY_LABEL[primary] ?? primary} roles, so treat each result as a first draft.`
+				: 'You can add it from the template catalog. It is a starting point, so check its first results.',
 			version: pack.version,
 			harness: pack.harness,
 			chatLanes: pack.chat_lanes,
@@ -285,7 +294,7 @@ function templateItems(packs: TemplatePack[], skillSlugs: Map<string, string>): 
 				primary: { label: 'Open the template catalog', href: `${APP_URL}/custom-agents/`, external: true },
 				secondary: { label: 'Template guide', href: '/docs/templates/' },
 				steps: [
-					'In your Shiba dashboard, open **Agents → Template catalog**.',
+					'In your Shiba dashboard, open **Employees → Template catalog**.',
 					`Find **${pack.name}** and choose **Review bundle** to read its instructions.`,
 					'Choose **Hire** to create the employee from the pack.',
 					'Check its model connection, required deliverables and permissions before you launch a task.',
@@ -335,8 +344,8 @@ function skillItems(root: string, packs: TemplatePack[]): MarketplaceItem[] {
 			categories,
 			status: anyAvailable ? 'Available' : 'Preview',
 			statusNote: anyAvailable
-				? 'Ships with an available template pack. Skills guide work; they do not connect accounts or approve actions.'
-				: 'Ships only with Preview template packs, so it shares their status.',
+				? 'It comes with a template that is available. A skill guides the work. It does not connect an account or approve an action.'
+				: 'It comes only with templates that are a preview, so it is a preview too.',
 			bundledBy: owners.map((o) => ({ slug: o.pack.id, name: o.pack.name })),
 			source: { path: `${path}/SKILL.md`, url: blobUrl(`${path}/SKILL.md`) },
 			readme: [{ title: 'Skill instructions', entryId: `${path}/SKILL` }],
@@ -344,7 +353,7 @@ function skillItems(root: string, packs: TemplatePack[]): MarketplaceItem[] {
 				primary: { label: 'Open Skills', href: `${APP_URL}/memory/?tab=skills`, external: true },
 				secondary: { label: 'Skills guide', href: '/docs/skills/' },
 				steps: [
-					'In your Shiba dashboard, open **Skills** and choose **New Skill**. In a team workspace, select **Team instruction skills** first; that needs an owner or admin role.',
+					'In your Shiba dashboard, open **Skills** and choose **New Skill**. In a team workspace, first select **Team instruction skills**. Only an owner or an admin can do this.',
 					`Name it **${id}** and paste the skill instructions shown below.`,
 					'Review the instructions before you enable the skill.',
 				],
@@ -379,7 +388,7 @@ const PLUGIN_FORMATS: Array<{ id: string; name: string; description: string; man
 	{
 		id: 'hermes',
 		name: 'Hermes-style package',
-		description: 'Static plugin.json with a Hermes extension block. Instructions and static skill markdown are translated for review; hooks and commands are reported as unsupported.',
+		description: 'Static plugin.json with a Hermes extension block. You review the translated instructions and skills. Hooks and commands are reported as unsupported.',
 		manifest: 'plugin.json with an extensions["com.nousresearch.hermes"] block',
 	},
 	{
@@ -397,7 +406,7 @@ const PLUGIN_FORMATS: Array<{ id: string; name: string; description: string; man
 	{
 		id: 'chatgpt',
 		name: 'ChatGPT-style package',
-		description: 'Static .codex-plugin/plugin.json manifest. Only declarative metadata and instructions are read; package code, scripts and installers never run.',
+		description: 'Static .codex-plugin/plugin.json manifest. It reads only the description and the instructions. Package code, scripts and installers never run.',
 		manifest: '.codex-plugin/plugin.json, or a plugin.json with a chatgpt block',
 	},
 ];
@@ -408,7 +417,7 @@ function pluginItems(): MarketplaceItem[] {
 		type: 'plugin' as const,
 		categories: ['plugins'],
 		status: 'Preview' as const,
-		statusNote: 'Declarative preview only. The import reads static JSON and skill markdown into a reviewable employee bundle; it does not run hooks, commands, scripts or installers.',
+		statusNote: 'A preview. The import reads the text files, and you review the new employee. It runs no hooks, commands, scripts or installers.',
 		source: { path, url: blobUrl(path) },
 		readme: [],
 		featured: false,
@@ -424,10 +433,10 @@ function pluginItems(): MarketplaceItem[] {
 			primary: { label: 'Open the template catalog', href: `${APP_URL}/custom-agents/`, external: true },
 			secondary: { label: 'Template guide', href: '/docs/templates/#static-agent-package-manifests' },
 			steps: [
-				'In your Shiba dashboard, open **Agents → Template catalog**.',
+				'In your Shiba dashboard, open **Employees**, then choose **Import**.',
 				'Choose **Import agent package manifest**.',
 				`Paste the static **plugin.json** (${format.manifest}). Optionally paste a separate **mcp.json** with remote Streamable HTTP entries.`,
-				'Choose **Review translated bundle** and read the translation report, the exact imported instructions, requirements, warnings and digest.',
+				'Choose **Review translated bundle**. Read the report, the exact instructions, the requirements and the warnings.',
 				'Check the review box and import. The employee is created archived, its skills stay drafts and nothing is connected.',
 			],
 			note: 'Uploading an archive is not supported. The paste-only flow sends manifest text to the reviewed preview endpoint; nothing runs.',
@@ -435,7 +444,7 @@ function pluginItems(): MarketplaceItem[] {
 		accepts: {
 			accepted: [
 				'Manifest files named plugin.json, openclaw.plugin.json, .codex-plugin/plugin.json, .claude-plugin/plugin.json, .cursor-plugin/plugin.json or .grok-plugin/plugin.json.',
-				'A name, title or display name, and instructions (or up to five static skill markdown files of 16,000 characters or fewer each).',
+				'A name and instructions. In place of instructions, up to five skill files of 16,000 characters each.',
 				'Remote MCP entries with type streamable-http and a public HTTPS URL, which become requirements only.',
 			],
 			rejected: [
@@ -460,7 +469,7 @@ function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string |
 				`In your Shiba dashboard, open **Integrations** and find **${entry.name}**.`,
 				'Complete the supported sign-in or setup flow for the account you intend to use.',
 				'Grant only the tools and resources the employee needs under **Tool policy**.',
-				'Try a small task and inspect the result before relying on it.',
+				'Try one small task, and check the result before you rely on it.',
 			],
 			note: 'Connecting an account does not grant it to every employee or approve any action.',
 		};
@@ -471,7 +480,7 @@ function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string |
 				primary: { label: 'See the MCP preset', href: `/marketplace/${presetSlug}/` },
 				secondary: { label: 'MCP reference', href: '/docs/mcp/' },
 				steps: [
-					`Shiba ships a curated MCP preset for ${entry.name}. Open **Integrations → MCP servers** and choose it.`,
+					`Shiba ships a curated MCP preset for ${entry.name}. Open **Extensions → Connectors → MCP servers** and choose it.`,
 					'Connect with one of the authentication methods the preset supports.',
 					'Choose **Discover / retry**, review each tool’s effect, then enable only what you need.',
 					'Grant each enabled tool to an employee under **Employee tools**.',
@@ -484,7 +493,7 @@ function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string |
 			secondary: { label: 'MCP reference', href: '/docs/mcp/' },
 			steps: [
 				'Ask your operator to add the server’s exact hostname to `MCP_TRUSTED_HOSTS`.',
-				'In your Shiba dashboard, open **MCP → External MCP servers** and create a draft with the server’s HTTPS Streamable HTTP endpoint.',
+				'In your Shiba dashboard, open **MCP → External MCP servers** and create a draft. Enter the HTTPS address of the server (Streamable HTTP).',
 				'Connect the account, then choose **Discover / retry** and review each tool’s effect.',
 				'Enable only the tools you need and grant them to an employee under **Employee tools**.',
 			],
@@ -495,14 +504,21 @@ function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string |
 		primary: open,
 		secondary: { label: 'Integration setup guide', href: '/docs/integrations-setup/' },
 		steps: [
-			'Your operator configures the OpenConnector service and the provider setup for your installation.',
-			`In your Shiba dashboard, open **Integrations**, find **${entry.name}** and read its setup status.`,
+			'The person who runs Shiba sets up the OpenConnector service and this app.',
+			`In your Shiba dashboard, open **Integrations**, and find **${entry.name}**. Read its setup status.`,
 			'Complete the supported sign-in flow for the account you intend to use.',
 			'Review the employee’s tool permissions and the resources it may access.',
-			'Try a small task and inspect the result and any action approval before relying on it.',
+			'Try one small task. Check the result, and each approval, before you rely on it.',
 		],
-		note: 'A “ready” setup label means the sign-in route is configured, not that your account is connected or every action works.',
+		note: 'A “ready” label means that the sign-in is set up. It does not mean that your account is connected, or that each action works.',
 	};
+}
+
+/** The catalog says how an app is wired. A visitor reads what it needs first. */
+function plainSummary(summary: string): string {
+	return summary
+		.replace(/^(.+) through the configured connector when the service is available and connected\.$/, 'Use $1 through a connector service that you set up first.')
+		.replace('Through the configured connector when the service is available and connected.', 'It needs a connector service that you set up first.');
 }
 
 function integrationItems(mcpSlugByCatalogId: Map<string, string>): MarketplaceItem[] {
@@ -514,12 +530,12 @@ function integrationItems(mcpSlugByCatalogId: Map<string, string>): MarketplaceI
 			slug: `integration-${entry.id}`,
 			type: 'integration' as const,
 			name: entry.name,
-			description: entry.summary,
+			description: plainSummary(entry.summary),
 			categories: [categorySlug(entry.domain)],
 			status: live ? 'Available' : 'Preview',
 			statusNote: live
-				? 'The product path is live in source. Confirm the account, permissions and action results in your own installation.'
-				: 'A catalog entry with a mapped setup path. It stays catalog-only until your deployment connects the service.',
+				? 'It is part of Shiba. Connect your account, and test it before you rely on it.'
+				: 'It is listed, but not connected. It works only after your installation connects the service.',
 			vendorDocs: entry.docsUrl,
 			source: { path, url: blobUrl(path) },
 			readme: [],
@@ -547,10 +563,10 @@ function plannedItems(): MarketplaceItem[] {
 				slug: `planned-${id}`,
 				type: 'integration' as const,
 				name: tool.name,
-				description: `On the planned list for ${tool.category}. Not an available integration or a connected account, and not a delivery commitment.`,
+				description: `${tool.name} is on our planned list. You cannot connect it yet, and we promise no date.`,
 				categories: [categorySlug(tool.category)],
 				status: 'Planned' as const,
-				statusNote: 'Planned only. Any future workflow still needs your configuration, verification and explicit approval.',
+				statusNote: 'When it comes, it will still need your setup and your approval.',
 				source: { path, url: blobUrl(path) },
 				readme: [],
 				install: {
@@ -592,7 +608,7 @@ function mcpItems(root: string): MarketplaceItem[] {
 				primary: { label: 'Open Integrations', href: `${APP_URL}/settings/?tab=integrations`, external: true },
 				secondary: { label: 'MCP reference', href: '/docs/mcp/#add-an-owner-reviewed-external-mcp-server' },
 				steps: [
-					`In your Shiba dashboard, open **Integrations → MCP servers** and choose **${vendor.name}**.`,
+					`In your Shiba dashboard, open **Extensions → Connectors → MCP servers** and choose **${vendor.name}**.`,
 					oauth
 						? 'Connect with OAuth, or use the encrypted bearer form when the preset offers it. Never paste a credential into chat.'
 						: 'Submit a restricted, read-only token through the encrypted bearer form. Never paste a credential into chat.',
@@ -602,7 +618,7 @@ function mcpItems(root: string): MarketplaceItem[] {
 				note: 'Calls that may change data wait for your approval of the exact arguments.',
 				selfHost: oauth
 					? {
-							lead: 'Self-hosting with OAuth? Set the encryption key, register a vendor client in this variable, and register this callback with the vendor:',
+							lead: 'Self-hosting with OAuth? Set the key and the client variable below. Then give the callback address to the vendor:',
 							code: `MODEL_CREDENTIAL_KEY\n${envName}\nhttps://<worker-host>/api/v1/mcp/oauth/callback`,
 						}
 					: undefined,

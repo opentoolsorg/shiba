@@ -1,9 +1,11 @@
 ---
 title: Local development
-description: Run the dashboard, Worker, docs, and tests without overstating local or cloud evidence.
+description: Run Shiba on your computer. Check a clean install, start the dashboard and API, run the tests, and back up your local data.
 ---
 
-Use Node.js 22.23.4+ and the repository-pinned pnpm version (Corepack reads it from `package.json`). From a terminal, clone the repository and install dependencies once:
+This page is for developers who change Shiba, or who want to try it before a deploy. You can start Shiba on your computer without a Cloudflare account. Real tasks need a model and, for private code, access to a repository.
+
+You need Node.js 22.23.4+ and pnpm 12+. Corepack reads the exact pnpm version from `package.json`.
 
 ```sh
 git clone https://github.com/opentoolsorg/shiba.git
@@ -11,61 +13,95 @@ cd shiba
 corepack pnpm install --frozen-lockfile
 ```
 
-Prove a clean local boot without credentials, Docker, model calls, or Cloudflare deployment:
+## Choose a command
+
+| You want to | Command | Address |
+| --- | --- | --- |
+| Check that a clean copy starts | `pnpm selfhost:smoke` | None. It stops by itself |
+| Use the built app and run tasks in Docker | `pnpm shiba dev` | `http://127.0.0.1:8788/app/` |
+| Change the dashboard or the API | `pnpm dev` | `http://localhost:5173/app/` |
+| Change the website or these docs | `pnpm docs:dev` | `http://localhost:4321/` |
+
+None of these commands deploys anything.
+
+## Check a clean copy
 
 ```sh
 corepack pnpm selfhost:smoke
 ```
 
-The smoke builds the dashboard/docs, applies every D1 migration into a fresh temporary Wrangler state directory, starts a local Worker with Containers disabled, checks `/api/setup/wizard` and `/app/`, then removes the temporary data. It does not change `.shiba/local-state`, call a model provider, or prove Cloudflare-hosted features. A successful result means the local app shell and API boot; it does not mean an AI employee can execute a task.
+This test builds the app, creates a temporary database, and starts a local Worker. It checks the setup API and the dashboard, and then deletes the temporary data. It needs no credentials, no Docker and no model.
+
+A pass means that the app starts. It does not mean that an employee can complete a task.
 
 ## Worker and sandbox quickstart
-
-**One command** (recommended): local dashboard + API + Sandbox on port **8788**. The first run opens a setup wizard (GitHub token or GitHub App, a model connection, a sandbox provider, and an optional test repository). Every step can be skipped. If Docker is not running, the wizard continues with containers disabled (`--enable-containers=false`) instead of stopping. A sandbox image build needs Docker, disk, and network.
 
 ```sh
 pnpm shiba dev
 ```
 
-Equivalent:
+`bash scripts/dev.sh` does the same. The first start opens a setup wizard. It asks for GitHub access, a model, a sandbox provider and a test repository. You can skip each question.
+
+The command then does these steps:
+
+1. Installs the packages, if `node_modules` does not exist.
+2. Builds the dashboard and the docs.
+3. Creates `apps/backend/.dev.vars` and adds local keys. It does not change values that you set.
+4. Applies the database migrations in `.shiba/local-state`.
+5. Builds the sandbox image, if Docker is running.
+6. Starts the Worker on port `8788`.
+
+Without Docker, Shiba starts with containers off. The dashboard and the API work, but sandbox tasks do not.
+
+The app is ready when this command returns JSON:
 
 ```sh
-bash scripts/dev.sh
+curl -sS http://127.0.0.1:8788/api/setup/status
 ```
 
-What it does:
+Then open `http://127.0.0.1:8788/app/`. Local requests need no sign-in if `REQUIRE_ACCESS`, `ACCESS_AUD` and `BETTER_AUTH_SECRET` are not set.
 
-1. **Setup wizard** — `pnpm shiba setup` writes a redacted `.shiba/setup.json` and merges non-secret choices into `.dev.vars`. Skip with `--skip-setup`. Non-interactive runs record skips and print the next command for each doctor warning.
-2. **Prerequisites** — Node 22.23.4+, pnpm 12+, `wrangler` (from the repo). Docker is optional: when it is down, local containers stay off.
-3. **`pnpm install`** — skipped when `node_modules` already exists (use `--skip-install` to force-skip).
-4. **`pnpm build`** — assembles `app-public/` for the Worker (use `--skip-build` only if you already built; an empty `app-public/` is created either way so Wrangler can start).
-5. **`apps/backend/.dev.vars`** — created from `.dev.vars.example` when missing; mints local-only secrets (`INTERNAL_SIGNING_KEY`, `PAIRING_SECRET`, …) **without overwriting** values you already set.
-6. **Local D1** — `CI=1 npx wrangler d1 migrations apply shiba-audit --local` with persistence under `.shiba/local-state/`.
-7. **Sandbox image** — `npx wrangler containers build` for `apps/backend` when local containers are on (no registry push).
-8. **`wrangler dev`** — same config as production bindings, `--local-upstream localhost`, and `--enable-containers=false` when containers are off.
+Useful options:
 
-Preview the plan without running anything:
+| Option | What it does |
+| --- | --- |
+| `--dry-run` | Shows the steps and runs nothing |
+| `--skip-setup` | Skips the wizard |
+| `--skip-build` | Uses the last build |
+| `--skip-image` | Does not build the sandbox image |
+| `--port=<n>` | Uses another port |
+| `--persist-to=<dir>` | Uses another data folder |
+
+To change your wizard answers, run `pnpm shiba setup`. To find setup problems while the Worker runs, use `pnpm shiba doctor`.
+
+### Prepare for real tasks
+
+Add these to `apps/backend/.dev.vars`, and then restart:
+
+- `GITHUB_TOKEN`: a fine-grained token with **Contents** and **Pull requests** permission. Limit it to your test repository.
+- Model access: add provider keys to the AI Gateway in your Cloudflare account. Add `AI_GATEWAY_TOKEN` if your gateway requires it.
+
+Run `npx wrangler login` one time, so that the local Worker can use your Cloudflare account. Model calls can cost money.
+
+After you approve the first sandbox task, `docker ps` shows its container.
+
+## Work on the dashboard and API
 
 ```sh
-pnpm shiba dev --dry-run
+pnpm dev
 ```
 
-Ready when:
+This command prepares `.dev.vars` and the local database. It then starts the Worker on port `8788` and the dashboard on port `5173`. It also starts the helper that completes provider sign-ins on ports `51121` and `56121`. You do not need to build first.
 
-- `curl -sS http://127.0.0.1:8788/api/setup/status` returns **JSON** (not the SPA HTML shell).
-- `curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8788/app/` returns **200**.
+Containers are off in this mode. Use `pnpm shiba dev` to run sandbox tasks.
 
-Open **http://127.0.0.1:8788/app/** in a browser. Loopback requests use identity `default` when Access is unset (`REQUIRE_ACCESS` / `ACCESS_AUD` / `BETTER_AUTH_SECRET` should stay unset for the simplest local gate).
+If the dashboard opens but shows no data, read the terminal. Check that the Worker listens on port `8788`.
 
-**After `pnpm shiba dev` starts**, configure what you need for real coding runs:
+Keep `.dev.vars` on your computer and never commit it. Put provider keys in AI Gateway, not in the sandbox. See [Configuration](/docs/configuration/) for each setting.
 
-- **`GITHUB_TOKEN`** in `apps/backend/.dev.vars` — fine-grained PAT (repo Contents + Pull requests).
-- **Model access** — AI Gateway BYOK on your Cloudflare account (`GATEWAY_ID` defaults to `default`), or `AI_GATEWAY_TOKEN` when the gateway is auth-gated.
-- **`npx wrangler login`** — once per machine if Wrangler must talk to Cloudflare for container registry/proxy.
+## Start each part by hand
 
-After the first approved sandbox run, `docker ps` should show a container for the configured image.
-
-**Manual steps** (same end state as the script):
+Use these commands when you need full control:
 
 ```sh
 pnpm install
@@ -76,109 +112,40 @@ npx wrangler containers build -t shiba-ai-coworker-sandbox:local apps/backend --
 npx wrangler dev --config apps/backend/wrangler.jsonc --port 8788 --local-upstream localhost
 ```
 
-**API/dashboard smoke without OAuth or Docker** (no sandbox containers):
+To start without Docker, skip the `containers build` command. Use this command to start the Worker:
 
 ```sh
-CI=1 npx wrangler d1 migrations apply shiba-audit --local --config apps/backend/wrangler.jsonc
 npx wrangler dev --local --config apps/backend/wrangler.jsonc --port 8788 \
   --enable-containers=false --local-upstream localhost
 ```
 
-Vectorize and some bindings warn in pure local mode; `/api/setup/status` and `/app/` still respond for UI wiring checks.
+These commands keep data in the default Wrangler folder, not in `.shiba/local-state`. To use the same data, add `--persist-to="$PWD/.shiba/local-state"` to the migration and `dev` commands.
 
-## What works locally
+## What works on your computer
 
-`pnpm shiba dev` uses Wrangler's local runtime. D1 migrations and local Durable Object state persist under `.shiba/local-state`; `.dev.vars` holds local-only generated secrets and any credentials you add. This supports dashboard/API development and deterministic tests with fake providers. Use Docker for local sandbox containers; without Docker, the local dev command deliberately disables containers.
-
-| Capability | Local status | Additional requirement |
+| Part | On your computer | What else it needs |
 | --- | --- | --- |
-| Dashboard, Worker routes, local D1 migrations and Durable Object state | Local development supported | Node, pnpm, dependencies |
-| Coding task execution in a local container | Optional | Docker-compatible engine and sandbox image build; a model connection and repository access are also required for real work |
-| AI inference | Not offline | Configure a supported provider or AI Gateway; model use may incur provider charges |
-| Cloudflare Containers, Workers AI, Vectorize, managed Access, email delivery and public webhooks | Cloud-hosted services | Cloudflare account, enabled products, deployed bindings and any required provider credentials |
-| Memory search | Not a local-only guarantee | The configured Vectorize binding and embedding/model path are required; local D1/DO persistence alone does not provide semantic search |
+| Dashboard, API and database | Yes | Nothing |
+| Coding tasks in a container | Yes | Docker, a model and repository access |
+| Model calls | No local model | A provider or AI Gateway |
+| Memory search | No | Vectorize and Workers AI in your Cloudflare account |
+| Cloudflare Access, email delivery and public webhooks | No | A deployed installation |
+| GitHub, Slack, Telegram, Discord and Gmail | Off | Their own credentials. Some also need a public address |
 
-The repository does not bundle model weights or a local inference engine. Do not describe a local install as offline AI. Optional integrations (GitHub, Slack, Telegram, Discord, Gmail, email) stay unavailable until separately configured; unset credentials leave those paths disabled or fail closed.
+Shiba does not include a model, so it cannot work offline.
 
-## Local data backup and restore
-
-The recovery CLI copies the complete **local Wrangler v3 persistence tree**, including SQLite databases, WAL files and object blobs. It never starts a Worker, resumes work, contacts Cloudflare, or copies configuration implicitly. Prerequisites: installed project dependencies, Node 22.23.4 or newer, and `lsof` (macOS/Linux). SQLite integrity checks use Node's built in API in a bounded subprocess. Restore requires the exact Wrangler version recorded by the backup; keep the matching lockfile and runtime available.
-
-Stop every local Worker, daemon, CLI, viewer and other process using the chosen persistence directory. Keep them stopped throughout backup or restore. `--offline` acknowledges this cooperative maintenance window. The tool rejects detected open files and rehashes the source before/after copying, but `lsof` is **not a lock** against a service starting after inspection. Do not use this as a live snapshot mechanism.
-
-Choose explicit paths; both output directories below must be absent. No default store is discovered or backed up automatically:
+## Work on the docs
 
 ```sh
-mkdir -p -m 700 "$HOME/shiba-backups"
-node scripts/local-state-recovery.ts backup --offline \
-  .shiba/local-state "$HOME/shiba-backups/local-snapshot-001"
-node scripts/local-state-recovery.ts verify \
-  "$HOME/shiba-backups/local-snapshot-001"
-node scripts/local-state-recovery.ts restore --offline \
-  "$HOME/shiba-backups/local-snapshot-001" .shiba/local-state-recovered
+pnpm docs:dev       # live preview at http://localhost:4321/
+pnpm docs:check     # check the pages
+pnpm docs:build     # build into apps/web/dist
+pnpm docs:preview   # open the built site
 ```
 
-The bundle contains `manifest.json` plus a raw `state/` tree. Directories have mode `0700`; files have mode `0600`. The manifest records SHA-256 and size for every file, directory inventory, file/byte/database counts and Wrangler version. SQLite `quick_check` runs read-only against disposable copies with their WAL/index sidecars, leaving the originals alone. No row values appear in the manifest or command output. Checksums detect corruption, not an attacker replacing both the data and manifest; there is no signature or built-in encryption. Keep bundles outside the repository and encrypt/protect them: stored account content and encrypted credentials can still be sensitive.
+`pnpm build` builds everything. It puts the website, docs and dashboard in `public/`. It puts the dashboard for the Worker in `app-public/`. It also checks the links in the docs.
 
-Restore verifies the entire bundle **before creating the destination**, copies only into a new isolated directory, then rechecks both copies. Existing destinations, overlapping paths, changed sources, unexpected files, links/special files, corrupt SQLite, bad hashes or unsupported versions fail. The original persistence remains in place. `.dev.vars`, `.env`, `.shiba/setup.json`, browser/desktop profiles and provider credentials are not included. Protect signing/encryption keys separately and retain the keys corresponding to the data; a raw state copy alone is not a complete installation backup.
-
-**Do not launch the real app against restored state until an operator has reviewed pending approvals, claimed runs, schedules, Durable Object alarms and effect outboxes.** An older snapshot can resurrect work or external effects already delivered. This tool has no runtime anti-replay gate, does not resolve unknown external outcomes, and grants no approval to resume anything. Production-safe coordinated recovery remains separate work.
-
-After that review, select the recovered root explicitly through `SHIBA_PERSIST_TO` when starting local development. Preserve the original root. To roll back this local selection, stop services again and select the original root instead; do not overwrite either tree. Changing application revisions or SQLite schemas requires a separate migration/compatibility plan.
-
-Run the isolated recovery drill:
-
-```sh
-pnpm -C apps/backend exec vitest run test/local-state-recovery.test.ts
-```
-
-The drill seeds an actual local Wrangler Worker with Durable Object, D1 and R2 bindings, stops it, backs up state, changes that state through the bindings, restores into another root, restarts and checks the original values and binary object hash. It also selects the preserved changed root again to demonstrate rollback, and rejects open stores, missing offline acknowledgement, corruption and source changes during copying. All state/configuration is temporary and contains fixture data only. This proves local persistence mechanics, not whole-application or remote production recovery. `pnpm selfhost:smoke` remains a separate clean-boot check.
-
-There is no coordinated remote backup/restore command for deployed D1, Durable Objects, KV, R2, Vectorize, Cloudflare configuration or external providers. User-level export/deletion, retention and orphan cleanup also remain separate operational work.
-
-Optional scripted harness: `.cursor/skills/verify-shiba/scripts/launch.sh` (uses `--persist-to .verify/state` and the same migrations command).
-
-Validate local secret documentation:
-
-```sh
-node scripts/check-dev-vars-example.ts
-node scripts/validate-credentials.ts --offline
-```
-
-For account deployment after local proof, see [Self-hosting on Cloudflare](/docs/self-hosting/).
-
-## First local run (all apps via turbo)
-
-Start the workspace from the repository root:
-
-```sh
-pnpm dev
-```
-
-This starts the dashboard (Vite, `http://localhost:5173/app/`), the local Worker (Wrangler, port `8788`), and the docs site (Astro, `http://localhost:4321/`). On a fresh clone `pnpm dev` creates an empty `app-public/` directory first, because Wrangler requires the Worker assets path to exist; the dashboard is served by Vite, so you do not need to run `pnpm build` before developing. Keep this terminal open and wait for each service's ready message. Open the dashboard URL to try the UI; use the Astro URL for the docs. The Vite dev server proxies API requests and the `/agents` WebSocket connection to the Worker.
-
-No `.dev.vars` file is needed just to start the UI. To configure optional local integrations, make a private local copy of the example and edit only the values you need:
-
-```sh
-cp apps/backend/.dev.vars.example apps/backend/.dev.vars
-```
-
-Keep `.dev.vars` local; never commit credentials. Provider keys belong in your AI Gateway BYOK configuration, not in the container. For coding tasks that launch a Sandbox container, start a compatible Docker engine first. Worker AI calls and integrations may also require account configuration and their optional credentials.
-
-If a service fails to start, check its output in the `pnpm dev` terminal. The dashboard can render without a working Worker, but API-backed features will not work; confirm Wrangler is listening on port `8788` and that the Vite proxy can reach it. `pnpm dev` is local development only—it does not deploy anything.
-
-## Docs
-
-```sh
-pnpm docs:dev       # docs only, at http://localhost:4321/
-pnpm docs:check
-pnpm docs:build
-pnpm docs:preview   # built site
-```
-
-`pnpm dev` already starts the docs site; use `pnpm docs:dev` when you want only Astro. `docs:build` writes `apps/web/dist`. `pnpm build` builds the dashboard into `public`, builds/copies docs into `public/docs`, and runs docs verification. Keep that order: the dashboard build empties its output directory.
-
-## Local verification versus live behavior
+## Check your changes
 
 ```sh
 pnpm typecheck
@@ -189,4 +156,86 @@ pnpm build
 npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc
 ```
 
-Unit tests primarily use fakes and do not prove provider inference or cloud behavior. The dated 2026-09-19 local end-to-end record covers OpenCode under local `wrangler dev` plus a real Docker container, but the provider returned 401 and no model inference succeeded. The latest 2026-09-24 `docs/verification/verification.md` records no cloud end-to-end run and deployment pending. Do not claim live model execution, browser interactions, or deployment success from static builds, mocked tests, or a dry run.
+The dry run needs Docker. It does not deploy.
+
+Most tests use fakes for models and other services. A pass does not prove that a real model, app or deployment works. Test that path yourself, and see the [Readiness checklist](/docs/readiness/).
+
+If you add a setting or a secret, run these checks too:
+
+```sh
+node scripts/check-dev-vars-example.ts
+node scripts/validate-credentials.ts --offline
+```
+
+## Local data backup and restore
+
+Your local data is in `.shiba/local-state`. The recovery tool copies the complete folder: databases and stored files. It works on macOS and Linux and needs `lsof`.
+
+> **A backup can contain private data.** A backup is not encrypted. It can contain messages, files and saved credentials. Keep it outside the repository and encrypt it.
+
+### Back up
+
+1. Stop Shiba and every other program that uses the folder. Keep them stopped until the copy is complete.
+2. Create a private folder for backups:
+
+   ```sh
+   mkdir -p -m 700 "$HOME/shiba-backups"
+   ```
+
+3. Make the backup. The target folder must not exist:
+
+   ```sh
+   node scripts/local-state-recovery.ts backup --offline \
+     .shiba/local-state "$HOME/shiba-backups/local-snapshot-001"
+   ```
+
+4. Check the backup:
+
+   ```sh
+   node scripts/local-state-recovery.ts verify \
+     "$HOME/shiba-backups/local-snapshot-001"
+   ```
+
+The tool stops if it finds an open file. It cannot stop a program that starts later, so do not use it on a running installation.
+
+The backup does **not** include `.dev.vars`, `.env`, `.shiba/setup.json` or your provider sign-ins. Keep the encryption and signing keys in another safe place. Without them, some restored data cannot be read.
+
+### Restore
+
+1. Install the same Wrangler version that made the backup. The `manifest.json` file in the backup names it.
+2. Restore into a new folder. The tool never replaces an existing folder:
+
+   ```sh
+   node scripts/local-state-recovery.ts restore --offline \
+     "$HOME/shiba-backups/local-snapshot-001" .shiba/local-state-recovered
+   ```
+
+3. Read the warning below.
+4. Start Shiba with the new folder:
+
+   ```sh
+   SHIBA_PERSIST_TO=.shiba/local-state-recovered pnpm dev
+   ```
+
+   For the other command, use `pnpm shiba dev --persist-to=.shiba/local-state-recovered`.
+
+> **Old data can repeat old work.** A backup can contain waiting approvals, active tasks, schedules and messages that are not sent. If you start Shiba on it, that work can run or send again. The tool does not prevent this. Decide what is safe before you start.
+
+To go back, stop Shiba and start it with the original folder. Do not copy one folder over the other.
+
+The tool checks the size and SHA-256 hash of each file, and it checks each database. This finds damage. It does not find a person who changed both the files and the manifest.
+
+To test the tool, run:
+
+```sh
+pnpm -C apps/backend exec vitest run test/local-state-recovery.test.ts
+```
+
+This tool is for local data only. There is no single command to back up a deployed installation. See [Self-host Shiba](/docs/self-hosting/#before-your-team-uses-it).
+
+## Related
+
+- [Self-host Shiba on Cloudflare](/docs/self-hosting/)
+- [Configuration](/docs/configuration/)
+- [Contributing](/docs/contributing/)
+- [Architecture](/docs/architecture/)

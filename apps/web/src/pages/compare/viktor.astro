@@ -1,106 +1,70 @@
 ---
+import FactTable from '../../components/marketing/FactTable.astro';
 import SalesPage from '../../components/marketing/SalesPage.astro';
 
-const description = 'Compare Shiba, the open-source self-hosted AI employee workspace, with Viktor by operating model: hosting, credentials, approval, audit, licence and upkeep.';
+const description = 'Compare Shiba, the open-source self-hosted AI employee workspace, with Viktor by operating model: hosting, credentials, approval, audit, license and upkeep.';
 const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'WebPage',
-  name: 'Shiba AI employee workspace compared with Viktor',
-  description,
-  url: 'https://tryshiba.dev/compare/viktor/',
+	'@context': 'https://schema.org',
+	'@type': 'WebPage',
+	name: 'Shiba AI employee workspace compared with Viktor',
+	description,
+	url: 'https://tryshiba.dev/compare/viktor/',
 };
+// We state facts about Shiba only. For Viktor the page says what to check and where.
+const rows = [
+	{ name: 'Hosting', cells: ['This page treats it as a product that its vendor hosts. Check the current options in the documentation of Viktor.', 'Open source, and you host it yourself today. A managed cloud plan is planned, but it is not live.'] },
+	{ name: 'Keys', cells: ['The platform of the vendor decides. Check the documentation and the terms.', 'Keys stay in your installation. On the default setup, the workspace does not get your model or GitHub keys.'] },
+	{ name: 'Approval', cells: ['Read the product documentation for its exact approval controls.', 'No workspace run starts before a person approves the exact job.'] },
+	{ name: 'Records', cells: ['It depends on what the hosted product shows you.', 'You can read the source. Runs are made to leave a receipt: approval, work, output and checks.'] },
+	{ name: 'License', cells: ['The terms of the vendor apply.', 'AGPL-3.0-only. A commercial license is planned, and its price is not set.'] },
+	{ name: 'Upkeep', cells: ['With a hosted service, the vendor does more of the work.', 'You take care of the setup, the access, the providers, the costs and the problems.'] },
+];
 ---
+
 <SalesPage
-  title="Shiba AI employee workspace compared with Viktor"
-  description={description}
-  path="/compare/viktor/"
-  eyebrow="Comparison"
-  heading="Shiba compared with Viktor."
-  lead="This page compares operating models, not claims about quality. Viktor and other hosted products can be the right choice when a managed service is the priority. Shiba is for teams that want ownership, inspectable source, and approval-first control."
-  schema={schema}
+	title="Shiba AI employee workspace compared with Viktor"
+	description={description}
+	path="/compare/viktor/"
+	crumb="Comparison"
+	heading="Shiba compared with Viktor."
+	lead="This page compares two ways to run AI help. It does not say which product is better."
+	coat="research"
+	state="thinking"
+	more={{ label: 'Read the self-hosting guide', href: '/docs/self-hosting/' }}
+	end={{ title: 'Try it on one real job.', lead: 'Your own result tells you more than a table.' }}
+	schema={schema}
 >
-  <section aria-labelledby="table-title">
-    <h2 id="table-title">Operating model comparison</h2>
-    <p class="table-hint" id="table-hint">Scroll sideways to see every column.</p>
-    <div class="sales-table-wrap" role="region" aria-labelledby="table-title" aria-describedby="table-hint" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Area</th><th scope="col">Viktor</th><th scope="col">Shiba AI employee workspace</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Hosting</th>
-            <td>Treated on this page as a vendor-hosted product. Confirm current deployment options in Viktor's own documentation.</td>
-            <td>Open-source self-hosting today. A managed Cloud Team plan is planned but not yet live.</td>
-          </tr>
-          <tr>
-            <th scope="row">Keys and credentials</th>
-            <td>Credential handling follows the vendor's platform. Check Viktor's documentation and terms.</td>
-            <td>Provider keys stay in configured operator lanes. Repository containers do not receive general provider or GitHub credentials.</td>
-          </tr>
-          <tr>
-            <th scope="row">Approval model</th>
-            <td>Review Viktor's product documentation for its exact approval and autonomy controls.</td>
-            <td>No sandbox or employee task starts before a human approves the exact frozen input.</td>
-          </tr>
-          <tr>
-            <th scope="row">Audit and evidence</th>
-            <td>Audit access depends on what the hosted product exposes.</td>
-            <td>Source is inspectable, and runs are designed to leave receipts for authority, execution, output, and verification.</td>
-          </tr>
-          <tr>
-            <th scope="row">Licence</th>
-            <td>Vendor terms apply.</td>
-            <td>AGPL-3.0-only for open source. A commercial licence is planned separately, and its price is not set yet.</td>
-          </tr>
-          <tr>
-            <th scope="row">Operational burden</th>
-            <td>With a vendor-hosted service, the vendor carries more of the service operation.</td>
-            <td>You carry deployment, access, provider, cost, and incident responsibility when self-hosting.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="sales-note">This comparison avoids feature-by-feature claims because vendor products change. Confirm current Viktor capabilities against its own documentation before making a buying decision.</p>
-  </section>
+	<section class="tight" aria-labelledby="table-title">
+		<div class="wrap">
+			<div class="top"><h2 id="table-title">Who does what.</h2><p class="lead">A hosted product can be right when you want the vendor to run it.</p></div>
+			<FactTable label="Shiba and Viktor, by operating model" corner="Area" columns={['Viktor', 'Shiba']} rows={rows} />
+			<p class="note">Products change, so this page does not compare features one by one. Check what Viktor can do today in its own documentation before you buy.</p>
+		</div>
+	</section>
 
-  <section aria-labelledby="fit-title">
-    <h2 id="fit-title">Where each can fit</h2>
-    <div class="sales-grid two">
-      <article class="sales-card">
-        <h3>Choose a hosted product when</h3>
-        <ul class="sales-list">
-          <li>You want the vendor to operate the service.</li>
-          <li>You accept the vendor's data, credential, and audit model.</li>
-          <li>You prefer convenience over infrastructure control.</li>
-        </ul>
-      </article>
-      <article class="sales-card">
-        <h3>Choose Shiba when</h3>
-        <ul class="sales-list">
-          <li>You need approval before execution.</li>
-          <li>You want source you can inspect and fork.</li>
-          <li>You want credentials, infrastructure, and evidence under your control.</li>
-          <li>You can take on deployment, access, provider cost, and incident response yourself.</li>
-        </ul>
-      </article>
-    </div>
-    <div class="sales-actions">
-      <a href="/security/">Review Shiba security</a>
-      <a href="/docs/costs/">See what Shiba costs to run</a>
-      <a href="/docs/self-hosting/">Read the self-hosting guide</a>
-      <a href="/licensing/">Read Shiba licensing terms</a>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="fit-title">
+		<div class="wrap">
+			<h2 id="fit-title" class="mb">Where each one can fit.</h2>
+			<div class="duo">
+				<div class="panel">
+					<h3>Choose a hosted product when</h3>
+					<ul class="plain">
+						<li>You want the vendor to run the service.</li>
+						<li>You accept how the vendor handles data, keys and records.</li>
+						<li>You prefer less work over more control.</li>
+					</ul>
+				</div>
+				<div class="panel">
+					<h3>Choose Shiba when</h3>
+					<ul class="plain">
+						<li>You need a yes from a person before a run.</li>
+						<li>You want source code that you can read and copy.</li>
+						<li>You want the keys, the servers and the evidence under your control.</li>
+						<li>You can take on the setup, the access, the costs and the problems.</li>
+					</ul>
+				</div>
+			</div>
+			<div class="row after"><a class="btn quiet" href="/security/">Review Shiba security</a><a class="btn quiet" href="/docs/costs/">See what Shiba costs to run</a><a class="btn quiet" href="/licensing/">Read the license terms</a></div>
+		</div>
+	</section>
 </SalesPage>
-
-<style>
-  /* The table keeps a 680px minimum so its columns stay readable; below that
-     width it scrolls inside its wrapper, so say so and let keyboards reach it. */
-  .table-hint { display: none; margin: 0 0 10px; font-size: .875rem; }
-  @media (max-width: 760px) { .table-hint { display: block; } }
-  .sales-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  tbody th { color: var(--ink); font-size: .95rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
-  tbody tr:last-child th { border-bottom: 0; }
-  thead th:last-child, tbody td:last-child { background: var(--surface-muted); }
-</style>

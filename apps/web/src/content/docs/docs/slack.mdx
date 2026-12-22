@@ -1,13 +1,13 @@
 ---
 title: Slack
-description: Ask Shiba for a task and review its approval request from Slack.
+description: Ask an AI employee for work from a Slack channel or direct message, approve it there, and get the result and files in the same thread.
 ---
 
-Start a task without leaving a Slack conversation. Shiba asks for approval before starting repository work and posts the outcome back to the conversation.
+Use Slack to give Shiba a task where your team already talks. Shiba asks for approval in the thread before it starts. It then posts the result there.
 
 ## Before you start
 
-Your administrator needs to connect the Shiba app and choose who can approve work. Invite the bot to the channel you want to use, or send it a direct message.
+Your administrator connects the Shiba app and chooses who can approve work. See [Slack setup](/docs/slack-setup/). Then invite the bot to your channel, or send it a direct message.
 
 ## Ask for a task
 
@@ -15,49 +15,103 @@ Mention the bot with a clear request and a GitHub repository URL:
 
 > @shiba update the README installation steps in https://github.com/owner/repo
 
+If the channel has a default repository, you can leave out the URL. If Shiba cannot find a repository, it asks you for one.
+
+To pick an employee, add its short name to the message, such as `employee:sales-report`. To see the names, mention the bot with the word `employees`.
+
 You can also use the slash command:
 
 ```text
 /shiba https://github.com/owner/repo update the README installation steps
 ```
 
-If the channel already has a default repository, a mention can use it. When Shiba needs a repository, it asks rather than choosing one for you.
+The slash command has three differences:
 
-## Review and approve
+- It always needs the repository URL. It does not use the channel's default repository.
+- It cannot pick an employee.
+- Only you can see its approval card and its result. Use it only if you can approve work. Otherwise, mention the bot.
 
-Read the proposed repository, task, and execution settings on the approval card. Choose **Approve** to allow that request or **Reject** to stop it. If the request is wrong, reject it and send a clearer brief.
+## Approve the task
 
-Only people on your installation's approver list can decide. Ask your administrator if the buttons refuse your decision.
+1. Read the repository, the task and the settings on the approval card.
+2. Choose **Approve** to start the work, or **Reject** to stop it.
 
-The first approval starts the run only. If approved repository work produces changes, Shiba asks for a separate publication approval before pushing those changes and opening a pull request. Rejecting publication leaves the completed work unpublished.
+If the request is wrong, reject it and send a clearer one. Only people on the approver list can decide. If a button refuses you, ask your administrator.
 
-## Follow the result
+This approval starts the work only. If the work changes code, Shiba asks for a second approval. That one lets Shiba push the changes and open a pull request. If you reject it, the finished work stays unpublished.
 
-Shiba posts progress and the outcome to Slack. A pull request link appears when publishing was requested and succeeded. Open the result and check the changes before using them.
+## Read the result
 
-In the legacy bot-token connection, replies in a thread with prior Shiba runs continue with that thread's latest employee and execution target; another mention is not required. New work still requires approval. Short acknowledgments such as “thanks” receive a check-mark reaction without queueing work. Threads Shiba has never worked in and ordinary top-level channel chatter are ignored. Follow-ups during active work still use next-turn buffering.
+Shiba posts progress and the result in the thread. If it opened a pull request, it adds the link. Check the changes before you use them.
+
+## Continue in the thread
+
+Reply in a thread where Shiba has worked. You do not need to mention it again. The same employee continues in the same place. New work still needs approval.
+
+- If work is still running, Shiba keeps your reply for the next turn.
+- A short "thanks" gets a check mark, not a new task.
+- Shiba ignores other threads and normal channel messages, unless someone mentions it.
+
+To stop work or mute a thread, see [Chat commands](/docs/chat-commands/).
+
+Replies without a mention need the bot-token connection from [Slack setup](/docs/slack-setup/#configure-access).
 
 ## Get files back in the thread
 
-With the bot-token connection, a completed approved run attaches its [named deliverables](/docs/artifacts/#named-formats-and-limits) to the original Slack thread. The bot needs `files:write` in addition to its existing message permissions. Without it, replies and the dashboard link still arrive, Shiba says once in that thread that an administrator must grant the permission, and it attempts no upload; see [Slack setup](/docs/slack-setup/#attach-result-files) for the admin steps and reinstall. The Slack slash command's private reply and managed coworker handoffs do not publish file copies to a channel.
+When an approved task completes, Shiba attaches its [named files](/docs/artifacts/#named-formats-and-limits) to the thread.
 
-Try hiring the **Sales report** template, then mention Shiba with `employee:sales-report` and provide dates, currency, and figures or approved read sources. Review and approve the work. When it completes, look for `report.pdf` and `sales.xlsx` in that thread. You can also use [image and video requests](/docs/media-generation/#generate-media-in-slack) without creating a sandbox run.
+To try it, hire the **Sales report** employee. Then mention Shiba with `employee:sales-report`, and give it dates, a currency and figures. Approve the work. Look for `report.pdf` and `sales.xlsx` in the thread. You can also ask for [an image or a video](/docs/media-generation/#generate-media-in-slack).
 
-An attachment is a copy that the people in that conversation can open. Shiba never falls back to a different channel or creates a public download link. Shiba caps attachments at 32 MiB for Slack and Telegram and 20 MiB for Discord. If a file is too large or the upload cannot be confirmed, Shiba tries to post a text notice in that same conversation. It does not resend an upload it cannot confirm, since the platform might already have received it.
+**Everyone in the conversation can open an attached file.** Check who is in the channel before you ask for sensitive work.
 
-Operators can set `SHIBA_CHANNEL_OUTPUT_DELIVERY=0` to turn off file delivery and Slack media requests without turning off ordinary status replies.
+| Case | What Shiba does |
+| --- | --- |
+| The bot lacks the `files:write` permission | It attaches nothing and says so once in the thread. An administrator can [add the permission](/docs/slack-setup/#attach-result-files). |
+| A file is larger than 32 MiB | It posts a notice with a link to Shiba. |
+| Slack does not confirm the upload | It posts a notice. It does not send the file again, because Slack may already have it. |
+| The channel is shared with another company | It attaches nothing. The file stays in Shiba. |
+| You used the slash command | It attaches nothing. |
+
+Shiba never sends a file to a different channel and never makes a public download link. To turn off files and Slack media requests, an operator sets `SHIBA_CHANNEL_OUTPUT_DELIVERY=0`. Text replies continue.
+
+## Work in a channel shared with another company
+
+Shiba does not post straight into a channel that you share through Slack Connect. It sends the exact reply to one approver in a direct message. Nothing reaches the other company until that person chooses send. See [Slack setup](/docs/slack-setup/#review-replies-to-shared-channels) for the permissions this needs.
 
 <span id="architecture"></span>
 <span id="setup-instructions"></span>
 
-For app permissions and installation, see [Slack setup](/docs/slack-setup/). For the decision itself, see [Approvals](/docs/approval-gates/).
+## Mirror a thread into a team room (operators)
 
-## Thread mirroring (operators)
+You can copy new messages from one Slack thread into a Shiba [room](/docs/collaboration/). The room's members can then read that thread, so check who is in the room first.
 
-Task rooms can mirror a specific thread after the Worker has observed a signed Slack event for it. A room owner maps the exact workspace/channel/thread from the Collaboration view; only later signed messages in that thread are copied into the room. Slack user IDs remain Slack identities and are not linked to Shiba accounts. Revoking the mapping stops new room writes.
+### Copy Slack messages into the room
 
-Outbound room delivery is disabled by default. An operator must set `SLACK_ROOM_OUTBOX_ENABLED=true`, configure `SLACK_BOT_TOKEN` and the exact target `SLACK_APPROVALS_CHANNEL`, and configure `DASHBOARD_APPROVERS`. Each intent needs approval from a user on that allowlist who is also an active human member of the room. The author must remain an active human room member through approval and the pre-send check. Before sending, the Worker calls Slack `auth.test` with the configured token and requires its workspace ID to match the signed, mapped thread; it then rechecks both memberships, the active link, and exact message content before using `chat.postMessage`. Removing the author or approver blocks an unsent intent. Revoking a link blocks future sends while preserving an already-started attempt's eventual receipt or unknown outcome. A successful Slack receipt is persisted. A network failure after the request begins is recorded as **unknown** and is never automatically retried.
+1. An operator allows the channel and its owner in `SLACK_CANVAS_OWNERS`. The default allows none.
+2. In Slack, mention the bot in the thread. Shiba then knows the thread.
+3. In the room, the room owner opens the **Slack** tab, selects the thread and chooses **Link**.
 
-In a channel shared outside your workspace, Shiba answers through a reviewed draft: the reply goes to one authorized approver's DM with an explicit send button, so nothing reaches the other organization unreviewed. See [Slack setup](/docs/slack-setup/#review-replies-to-shared-channels) for the scopes that decision needs.
+Shiba copies only later messages in that thread. A Slack user does not become a Shiba account. To stop the copy, choose **Revoke**.
 
-Adding `message.channels` / `message.groups` subscriptions or the required history scopes changes the Slack app installation. A Slack workspace admin must review and approve the app manifest and reinstall or update the app. No channel mapping, app installation, scope grant, or real Slack send is performed by the code tests.
+### Send a room message to Slack
+
+This is off by default. An operator turns it on with these settings:
+
+| Setting | Value |
+| --- | --- |
+| `SLACK_ROOM_OUTBOX_ENABLED` | `true` |
+| `SLACK_BOT_TOKEN` | A bot token from the same Slack workspace as the thread. |
+| `SLACK_APPROVALS_CHANNEL` | The channel that holds the thread. Messages go to this channel only. |
+| `DASHBOARD_APPROVERS` | The people who may approve a message. |
+
+Each message needs its own approval. The approver must be on the list and must be an active member of the room. The author must still be a member when Shiba sends it. Shiba checks both again, with the link and the exact text, just before it sends.
+
+If the network fails during a send, Shiba marks the message **unknown**. It never sends that message again by itself. Check Slack first. If you revoke the link, Shiba sends nothing more. A send that already started can still finish.
+
+A change to the Slack app's events or permissions needs a Slack admin. The admin reviews the change and reinstalls the app.
+
+## Related
+
+- [Slack setup](/docs/slack-setup/)
+- [Approvals](/docs/approval-gates/)
+- [Chat commands](/docs/chat-commands/)

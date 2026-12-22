@@ -66,19 +66,26 @@ describe("marketing landing page", () => {
     expect(markup).toContain('id="home-title"');
     const heading = markup.match(/<h1\b[^>]*id="home-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1]
       ?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-    expect(heading).toBe("Hire AI employees you own. Approve every move.");
-    expect(markup).toContain('id="dashboard"');
-    expect(markup).toContain('id="employees"');
-    expect(markup).toContain('aria-label="Interactive example product preview showing an approval-first Shiba workflow; no task starts before approval"');
+    expect(heading).toBe("Good help that asks first.");
+    expect(markup.match(/<h1\b/g)).toHaveLength(1);
+    expect(markup).not.toMatch(/approve every move/i);
+    expect(markup).toContain('id="jobs"');
+    expect(markup).toContain('id="work"');
+    // The sample board says that it is an example, and that no task starts before approval.
+    expect(markup).toContain("data-home-board");
+    expect(markup).toContain("An example task board");
+    expect(markup).toContain("Nothing starts before your yes.");
     expect(markup).not.toContain("manga-panel");
-    expect(markup).toContain('prefers-color-scheme: dark');
+    for (const scheme of ["light", "dark"]) {
+      expect(markup).toMatch(new RegExp(`<meta name="theme-color" content="#[0-9a-f]{6}" media="\\(prefers-color-scheme: ${scheme}\\)"`));
+    }
     expect(markup).toContain("theme-toggle-btn");
     expect(markup).toContain("AGPL-3.0");
   });
 
   test("every referenced asset exists in the build output", () => {
-    const refs = [...html().matchAll(/\/(?:assets|landing)\/[\w/.-]+\.(?:png|webp|svg|jpg)/g)].map((match) => match[0]);
-    expect(refs.length).toBeGreaterThan(0);
+    const refs = [...new Set([...html().matchAll(/\/(?:assets|landing|integration-logos)\/[\w/.-]+\.(?:png|webp|svg|jpg)/g)].map((match) => match[0]))];
+    expect(refs).toEqual(expect.arrayContaining(["/assets/street/town.jpg", "/assets/street/lights.webp"]));
     const missing = refs.filter((ref) => !existsSync(join(distRoot, ref.replace(/^\//, ""))));
     expect(missing).toEqual([]);
   });

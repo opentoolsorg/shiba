@@ -1,60 +1,38 @@
 ---
 title: Codex
-description: Run OpenAI's Codex CLI autonomously within approval-gated Cloudflare Sandboxes.
+description: Run OpenAI's Codex CLI on an approved task in an isolated sandbox, set it as your default coding agent, and add the model key it needs.
 ---
 
 import { Aside } from "../../../../components/ui/aside";
 
-Shiba packages OpenAI's [Codex CLI](https://github.com/openai/codex) inside the container image, providing fast, automated execution for tasks optimized for OpenAI coding models.
+Use this page to run OpenAI's [Codex CLI](https://github.com/openai/codex) as the coding agent for a task. Shiba starts it in a sandbox after you approve the task.
 
-## Agent Overview
+## At a glance
 
-| Attribute | Specification |
+| | |
 | --- | --- |
-| **Harness ID** | `codex` |
-| **CLI Binary** | `codex` |
-| **Pinned Version** | `0.157.1` (in Dockerfile) |
-| **Default Model** | `openai/gpt-5.3-codex` |
-| **Supported Models** | `openai/gpt-5.3-codex`, `openai/o3-mini`, `openai/gpt-4o`, `openai/gpt-4.5-preview` |
-| **Credential Model** | AI Gateway BYOK (dummy key inside sandbox; real key injected at egress) |
-| **Invocation** | `codex exec --json --dangerously-bypass-approvals-and-sandbox "<task>"` |
+| **ID** | `codex` |
+| **Version in the image** | `0.157.1` |
+| **Default model** | `openai/gpt-5.3-codex` |
+| **Models** | Any `openai/<model>` that your account can use with Codex |
+| **Runs on** | The cloud sandbox, or [your paired computer](/docs/remote-access/) |
+| **Key** | An OpenAI API key |
+| **Command** | `codex exec --json --model <model> --cd <folder> "<task>"` |
 
-## How It Works
+## Add your key
 
-```
-Developer Request
-  └── WorkOrchestrator generates delegate_coding_task({ harness: "codex" })
-      └── Human signs off on exact prompt & repository
-          └── Ephemeral Cloudflare Sandbox boots
-              ├── Clones repository via scoped git token
-              ├── Executes: codex exec --json "<task>"
-              ├── Streams structured JSON output to the Worker
-              └── Emits diff and pull request receipts
-```
+- **For your own tasks:** open **Settings → Providers** and save your OpenAI API key.
+- **For tasks with no signed-in person**, such as Slack or an automation: the operator stores the key in Cloudflare AI Gateway under `openai` and sets `AI_GATEWAY_TOKEN`.
 
-<Aside type="note" title="API Key Security">
-Just like Claude Code, Codex authenticates with an OpenAI API key managed in Cloudflare AI Gateway. The container holds dummy credentials, preventing any repository scripts from exfiltrating account credentials.
+<Aside type="note" title="Your key stays out of the sandbox">
+The sandbox gets only a placeholder key, so code in the repository cannot read the real one. The Worker adds the real key to requests for `api.openai.com`. [Which key a run uses](/docs/claude-code/#add-a-model-key) has the full rules.
 </Aside>
 
-## Configuration & Deployment
+**To use a ChatGPT plan** in place of an API key, choose the separate `codex-subscription` agent. Each person signs in with their own plan. Read [Model authentication](/docs/model-auth/) first.
 
-### 1. Configure the Provider Key in AI Gateway
-Store your OpenAI API key in your Cloudflare AI Gateway under the provider ID `openai`. Egress traffic to `api.openai.com` is intercepted and authorized at the Cloudflare edge.
+## Use it for one task
 
-### 2. Set Default Model
-In your environment or `wrangler.jsonc`:
-
-```bash
-# Set default harness to Codex
-pnpm wrangler secret put AGENT_HARNESS --config apps/backend/wrangler.jsonc # enter "codex"
-
-# Set default model for Codex
-pnpm wrangler secret put CODEX_MODEL --config apps/backend/wrangler.jsonc # enter "openai/gpt-5.3-codex"
-```
-
-## Selecting Codex in a Task
-
-Specify `harness: "codex"` in any task request:
+Pick **Codex** under **Agent harness** in the task composer. In the API, send `harness`:
 
 ```json
 {
@@ -66,15 +44,28 @@ Specify `harness: "codex"` in any task request:
 }
 ```
 
-## Event Parsing & Safety
+## Make it the default
 
-Codex runs non-interactively with `codex exec --json`. Each emitted line is parsed for:
-- Command and execution steps
-- Modified files and staged changes
-- Structured error envelopes (surfaced directly as honest failures)
+Set these where you keep your [deployment settings](/docs/configuration/#where-to-put-a-setting), then deploy again:
 
-## Related Documentation
+```bash
+AGENT_HARNESS=codex
+CODEX_MODEL=openai/gpt-5.3-codex
+```
 
-- [Coding Harnesses Overview](/docs/claude-code/)
-- [Approval Gates](/docs/approval-gates/)
-- [Security & Credential Boundaries](/docs/security/)
+Slack tasks use this default too, unless you set `SLACK_AGENT_HARNESS`.
+
+## What happens in a run
+
+1. You approve the exact task and repository.
+2. A new sandbox starts and clones that repository.
+3. Codex works on the task. You see its steps, commands and file changes in the run.
+4. Shiba collects the changes as a diff. A pull request needs its own approval.
+
+If Codex reports an error, the run fails and shows the provider's message.
+
+## Related
+
+- [Coding agents](/docs/claude-code/): compare the agents and see what has been tested.
+- [Approval gates](/docs/approval-gates/): what you approve before a run.
+- [Security](/docs/security/): where credentials stay.

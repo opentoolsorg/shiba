@@ -1,80 +1,83 @@
 ---
+import FactTable from '../components/marketing/FactTable.astro';
 import SalesPage from '../components/marketing/SalesPage.astro';
 
 const description = 'Shiba is open source under AGPL-3.0-only. See what the license permits and requires when you self-host, and what a planned commercial license would change.';
 const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'WebPage',
-  name: 'Shiba open source license: AGPL-3.0 and commercial terms',
-  description,
-  url: 'https://tryshiba.dev/licensing/',
+	'@context': 'https://schema.org',
+	'@type': 'WebPage',
+	name: 'Shiba open source license: AGPL-3.0 and commercial terms',
+	description,
+	url: 'https://tryshiba.dev/licensing/',
 };
+const rows = [
+	{ name: 'Code access', cells: ['Open source in the public repository.', 'The same code under separate terms.'] },
+	{ name: 'Copyleft duty', cells: ['Applies when the license requires it.', 'Replaced by the terms of the commercial agreement.'] },
+	{ name: 'Internal use', cells: ['Permitted.', 'Permitted.'] },
+	{ name: 'Modified hosted service', cells: ['Source duties can apply.', 'Handled by the commercial agreement.'] },
+	{ name: 'White-label use', cells: ['Not granted beyond AGPL rights.', 'Available only by agreement.'] },
+	{ name: 'Price', cells: ['No license fee. You pay your own hosting and model providers.', 'Not set. Contact the maintainer.'] },
+];
 ---
+
 <SalesPage
-  title="Shiba open source license: AGPL-3.0 and commercial terms"
-  description={description}
-  path="/licensing/"
-  eyebrow="Licensing"
-  heading="Open source license, clear boundaries."
-  lead="Shiba is AGPL-3.0-only. You can inspect, run, modify, and self-host it. A commercial license for organizations that need different terms is planned and not yet available. It would cover the same code, not a hidden edition."
-  schema={schema}
+	title="Shiba open source license: AGPL-3.0 and commercial terms"
+	description={description}
+	path="/licensing/"
+	crumb="Licensing"
+	heading="Open source, with clear limits."
+	lead="Shiba is AGPL-3.0-only. You can read it, run it, change it, and host it yourself."
+	coat="research"
+	more={{ label: 'Read the license text', href: 'https://github.com/opentoolsorg/shiba/blob/main/LICENSE' }}
+	end={{ title: 'Read the code first.', lead: 'Then run one small job, and check the result.' }}
+	schema={schema}
 >
-  <section aria-labelledby="agpl-title">
-    <h2 id="agpl-title">What AGPL-3.0-only permits</h2>
-    <div class="sales-grid two">
-      <article class="sales-card">
-        <h3>You can</h3>
-        <ul class="sales-list">
-          <li>Run Shiba for yourself or your company.</li>
-          <li>Inspect and modify the source code.</li>
-          <li><a href="/docs/self-hosting/">Self-host the workspace</a> on your own infrastructure.</li>
-          <li>Share modifications under the same license.</li>
-        </ul>
-      </article>
-      <article class="sales-card">
-        <h3>You must</h3>
-        <ul class="sales-list">
-          <li>Keep the AGPL-3.0-only license terms.</li>
-          <li>Offer the corresponding source to people who use your modified version over a network.</li>
-          <li>Preserve notices and license information.</li>
-          <li>Follow the license when offering a modified service.</li>
-        </ul>
-      </article>
-    </div>
-    <p>This page is a product summary, not legal advice. The license text in the repository controls. Third-party components keep their own licenses.</p>
-  </section>
+	<section class="tight" aria-labelledby="agpl-title">
+		<div class="wrap">
+			<h2 id="agpl-title" class="mb">What AGPL-3.0-only permits and asks.</h2>
+			<div class="duo">
+				<div class="panel">
+					<h3>You can</h3>
+					<ul class="plain">
+						<li>Run Shiba for yourself or your company.</li>
+						<li>Read and change the source code.</li>
+						<li><a href="/docs/self-hosting/">Host the workspace</a> in your own Cloudflare account.</li>
+						<li>Share your changes under the same license.</li>
+					</ul>
+				</div>
+				<div class="panel">
+					<h3>You must</h3>
+					<ul class="plain">
+						<li>Keep the AGPL-3.0-only license terms.</li>
+						<li>Offer the source to people who use your changed version over a network.</li>
+						<li>Keep the notices and the license information.</li>
+						<li>Give the license text to people who get a copy from you.</li>
+					</ul>
+				</div>
+			</div>
+			<p class="fine under">This page is a summary, not legal advice. The license text in the repository decides. Parts from other projects keep their own licenses.</p>
+		</div>
+	</section>
 
-  <section aria-labelledby="commercial-title">
-    <h2 id="commercial-title">What a commercial license would change</h2>
-    <div class="sales-table-wrap" role="region" aria-labelledby="commercial-title" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Question</th><th scope="col">AGPL-3.0-only</th><th scope="col">Commercial license (planned)</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Code access</td><td>Open source in the public repository.</td><td>The same codebase under separate terms.</td></tr>
-          <tr><td>Copyleft duty</td><td>Applies when the license requires it.</td><td>Replaced by the terms of the commercial agreement.</td></tr>
-          <tr><td>Internal use</td><td>Permitted.</td><td>Permitted.</td></tr>
-          <tr><td>Modified hosted service</td><td>Source obligations can apply.</td><td>Handled by the commercial agreement.</td></tr>
-          <tr><td>White-label use</td><td>Not granted beyond AGPL rights.</td><td>Available only by agreement.</td></tr>
-          <tr><td>Price</td><td>No license fee. You pay your own hosting and model providers.</td><td>Not set. Contact the maintainer.</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="commercial-title">
+		<div class="wrap">
+			<div class="top"><h2 id="commercial-title">What a commercial license would change.</h2><p class="lead">It is planned for organizations that need other terms. You cannot buy it yet.</p></div>
+			<FactTable label="AGPL-3.0-only and the planned commercial license" corner="Question" columns={['AGPL-3.0-only', 'Commercial license (planned)']} rows={rows} />
+		</div>
+	</section>
 
-  <section aria-labelledby="same-code-title">
-    <h2 id="same-code-title">The same code, no feature split</h2>
-    <p>A commercial license changes legal rights. It does not move approval controls, credential handling, sandbox isolation, or receipts behind a proprietary fork. Security behavior stays inspectable in the same public codebase. See <a href="/security/">how Shiba handles approvals and credentials</a>.</p>
-    <p class="sales-note">Commercial license and white-label pricing are open decisions. Contact the maintainer before relying on either path.</p>
-    <div class="sales-actions">
-      <a href="https://github.com/opentoolsorg/shiba/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Read the AGPL-3.0-only license text</a>
-      <a href="/docs/costs/">See what it costs to run</a>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="same-code-title">
+		<div class="wrap honest">
+			<h2 id="same-code-title">The same code, with no hidden edition.</h2>
+			<div class="prose">
+				<p>A commercial license changes legal rights only. Approvals, key handling, separate workspaces and receipts stay in the same public code. See <a href="/security/">how Shiba handles approvals and keys</a>.</p>
+				<p class="note">Prices for the commercial license and for white-label use are not decided. Contact the maintainer before you plan with either one.</p>
+				<p class="after"><a class="btn quiet" href="/docs/costs/">See what it costs to run</a></p>
+			</div>
+		</div>
+	</section>
 </SalesPage>
 
 <style>
-  p a, li a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-  .sales-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+	.under { margin-top: 1.2rem; }
 </style>

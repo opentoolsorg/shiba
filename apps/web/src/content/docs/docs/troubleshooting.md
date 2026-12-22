@@ -1,48 +1,82 @@
 ---
 title: Common questions
-description: Find the next step when an employee, task, connection, or result needs attention.
+description: Find the next step when you cannot sign in, a task waits or fails, a file is missing, or an AI employee cannot use an app.
 ---
+
+Find your question below. Each answer gives the first thing to check.
 
 ## Do I need GitHub?
 
-Only for a repository task. Choose **Artifact workspace** to create files without a repository, or **Employee tools and supplied context** for work using a linked brief or granted app resources. See [Your first task](/docs/getting-started/).
+Only for a repository task. For other work, choose one of these:
+
+- **Artifact workspace** makes files without a repository.
+- **Employee tools and supplied context** uses a linked brief or the app resources that you granted.
+
+See [Give your first task](/docs/getting-started/).
 
 ## Where are my AI employees?
 
-Open **Agents**. Some controls still say **Create bot**, **Edit bot**, or **Launch bot**; these manage your employee profiles. Check that you are in the right personal or team workspace.
+Open **Employees**. Then check that the right personal or team workspace is selected. An archived employee is under the **Archived** tab.
 
-## I can't sign in
+## I cannot sign in
 
-Check that you are using the right Shiba address and an account allowed into that workspace. If you still cannot get in, ask the person who manages the installation.
+1. Check that the Shiba address is correct.
+2. Check that you use an account that may enter that workspace.
+3. If it still fails, ask the person who runs your installation.
 
 ## My task is waiting
 
-Look in **Approvals** for a pending decision. Read the request before approving it. If it is not yours to approve, ask an authorized workspace member.
+1. Open **Work**, then **Approvals**, and look for a request that waits for a decision.
+2. Read the request, then approve or reject it.
+3. If you cannot decide it, ask a person who can.
+4. If the task runs on your own computer, check that the computer is connected.
 
-For local work, also check that the selected computer is connected and available. Do not start another copy of the task until you understand the current status.
+A request expires after 24 hours. Do not start a second copy of the task before you know the status of the first.
 
 ## My task failed
 
-Read the error in the thread. It may need a working model connection, an available runtime, repository access, or a smaller brief. Keep the error message when asking your workspace operator for help.
+Read the error in the thread. These are common causes:
 
-A failed task has not produced a verified result. Review any partial files and reported checks before using them.
+- The model connection does not work.
+- No runtime is available.
+- Shiba has no access to the repository.
+- The brief is too large for one task.
 
-## I don't see a pull request or file
+Keep the error message, because the person who helps you needs it. A failed task has no checked result. Read any partial files before you use them.
 
-A task can return changes without publishing. If publication was requested, check for the separate approval after the work finishes, then check any publishing error.
+## I cannot see a pull request
 
-For artifact work, look for **Deliverables** or **Download artifacts ZIP**. Read missing-file and size-limit notices; ZIP links expire after seven days. See [Threads and results](/docs/dashboard/).
+Publishing needs its own approval after the work is ready. Open **Approvals** and look under **Publication review**. If you already approved it, read the publishing error in the thread. See [Pull request review](/docs/review/).
 
-## An app is listed but my employee cannot use it
+## I cannot see a file
 
-Check the provider setup, signed-in account, and employee **Tool policy**. A catalog entry, logo, or template does not grant access. See [Connections and tools](/docs/connections/).
+Look for **Deliverables** or **Download artifacts ZIP** in the thread. Read any notice about a missing file or a size limit. ZIP links expire after seven days. See [Files and revisions](/docs/artifacts/).
+
+## My employee cannot use an app
+
+An app in the list, a logo or a template does not give access. Check these three points:
+
+1. The app is set up for your installation.
+2. You are signed in to the right account.
+3. The employee has permission in **Tool policy**.
+
+See [Connections and tools](/docs/connections/).
 
 ## My skills are missing
 
-Check the signed-in account, selected workspace, skill type, and disabled or archived views. Current skills are stored with the account or workspace. Older browser-local notes may need **Import legacy skills as drafts** from **Run-attached skills** in the browser where they were saved. See [Skills](/docs/skills/).
+1. Check your account, the selected workspace, and the type of skill.
+2. Check the disabled and archived skills.
+3. For old skills, open Shiba in the browser where you saved them. Go to **Run-attached skills** and choose **Import legacy skills as drafts**.
 
-## I need help with an installation
+Shiba now saves skills to your account or workspace. See [Skills](/docs/skills/).
 
-Use [Self-hosting](/docs/self-hosting/) and the [readiness checklist](/docs/readiness/). Developers can use [Local development](/docs/local-development/).
+## How do I report a problem?
 
-When reporting a problem, include what you tried, what you expected, and the error you saw. Remove passwords, tokens, and private conversation details before sharing.
+Say what you tried, what you expected, and the error that you saw. First remove passwords, tokens and private messages.
+
+## Related
+
+- [Permissions and roles](/docs/permissions/): what to check when access is denied.
+- [Product status](/docs/product-status/): what works today, and what does not.
+- [Self-hosting](/docs/self-hosting/): set up an installation.
+- [Local development](/docs/local-development/): run Shiba from source.
