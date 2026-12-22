@@ -2,7 +2,8 @@
 import { StrictMode, useState, type JSX } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ChatSuggestions, chatSuggestionsUrl, focusComposerDraft } from "./ChatSuggestions";
+import { focusComposerDraft } from "../composer-focus";
+import { ChatSuggestions, chatSuggestionsUrl } from "./ChatSuggestions";
 import { ChatMessageComposer } from "./ChatMessageComposer";
 
 const respond = (body: unknown, ok = true) => vi.fn(async () => ({ ok, json: async () => body }) as Response);

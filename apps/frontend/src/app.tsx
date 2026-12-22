@@ -45,38 +45,27 @@ import { authClient } from "./auth-client";
 import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-library";
 import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import { AgentChatEmptyState } from "./components/AgentChatEmptyState";
-import { AgentChatHeader } from "./components/AgentChatHeader";
-import { AgentComposerShell } from "./components/AgentComposerShell";
 import {
-  BotThreadlessState,
   createEmployeeAgent,
   employeeExamples,
   ONBOARDING_DISMISSED_KEY,
 } from "./components/AgentExperience";
-import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
-import { AccessRequestsCard } from "./components/AccessRequestsCard";
-import { TeamStartCard } from "./components/TeamStartCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
 import type { ChatCreateChoice } from "./components/ChatMessageComposer";
-import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import {
   ComposerModelGateProvider,
   isModelConnectionFailure,
   MODEL_SEND_FAILED_MESSAGE,
 } from "./components/ComposerModelGate";
-import { ChatsPanel } from "./components/ChatsPanel";
 import type { IncomingTaskDraft } from "./components/CollaborationView";
 import { teamWorkspaceChoice } from "./components/collaboration-workspace-choice";
-import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { useCustomAgentOptions } from "./custom-agent-options";
-import { EmployeeOnboarding } from "./components/EmployeeOnboarding";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
 import type {
@@ -85,15 +74,11 @@ import type {
 } from "./components/FirstRunWizard";
 import type { MailboxCounts, MailboxPanelItem } from "./components/MailboxPanel";
 import type { MemoryCounts } from "./components/MemoryPanel";
-import { RunProgressSummary } from "./components/RunProgressSummary";
-import { RunUsageCard } from "./components/RunUsageSummary";
-import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
+import type { SessionItem } from "./components/SessionsSidebar";
 import { ShibaFigure } from "./components/ShibaMark";
-import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
 import { isTeamScopeSection, normalizeSettingsSection, SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
 import type { TaskHistoryItem } from "./components/TaskHistory";
 import { useTheme } from "./components/ThemeProvider";
-import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
@@ -173,8 +158,9 @@ import {
   writeDraft,
   writeSubmittedDraft,
 } from "./saved";
+import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
-import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
 import { quoteForReply } from "./reply-quote";
 import {
   CHAT_ATTACHMENT_NOTICE,
@@ -283,6 +269,25 @@ const FirstRunThreadGuide = lazyView(() => import("./components/FirstRunFlow").t
 const InviteTeamCard = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.InviteTeamCard })), { quiet: true });
 const TaskHistory = lazyView(() => import("./components/TaskHistory").then((m) => ({ default: m.TaskHistory })), { quiet: true });
 
+const TeamStartCard = lazyView(() => import("./components/TeamStartCard").then((m) => ({ default: m.TeamStartCard })), { quiet: true });
+const AccessRequestsCard = lazyView(() => import("./components/AccessRequestsCard").then((m) => ({ default: m.AccessRequestsCard })), { quiet: true });
+const EmployeeOnboarding = lazyView(() => import("./components/EmployeeOnboarding").then((m) => ({ default: m.EmployeeOnboarding })), { quiet: true });
+const AgentsPanel = lazyView(() => import("./components/AgentsPanel").then((m) => ({ default: m.AgentsPanel })));
+const ChatsPanel = lazyView(() => import("./components/ChatsPanel").then((m) => ({ default: m.ChatsPanel })));
+const SessionsSidebar = lazyView(() => import("./components/SessionsSidebar").then((m) => ({ default: m.SessionsSidebar })));
+const ShortcutsDialog = lazyView(() => import("./components/ShortcutsDialog").then((m) => ({ default: m.ShortcutsDialog })), { quiet: true });
+// The parts of a conversation page are one file, so they show together.
+const AgentChatHeader = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentChatHeader })), { quiet: true });
+const AgentComposerShell = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentComposerShell })), { quiet: true });
+const AgentChatEmptyState = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentChatEmptyState })), { quiet: true });
+const BotThreadlessState = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.BotThreadlessState })));
+const ChatSuggestions = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ChatSuggestions })), { quiet: true });
+const ConversationRoomPresence = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ConversationRoomPresence })), { quiet: true });
+const RemoteAgentStream = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RemoteAgentStream })), { quiet: true });
+const RunProgressSummary = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RunProgressSummary })), { quiet: true });
+const RunUsageCard = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RunUsageCard })), { quiet: true });
+const ThreadTitleEditor = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ThreadTitleEditor })), { quiet: true });
+
 type Preloadable = { preload: () => Promise<unknown>; isLoaded: () => boolean };
 
 /** Loads view code ahead of its first render. A failure is left to that render, which loads again. */
@@ -297,27 +302,31 @@ function withViews(views: readonly Preloadable[], step: () => void): void {
 }
 
 /** A conversation, with either composer that can be on screen. */
-const THREAD_CODE = [BotRuntimeChat, StepTimeline, TaskComposer];
+const THREAD_PAGE = [
+  AgentChatEmptyState, AgentChatHeader, AgentComposerShell, BotThreadlessState, ChatSuggestions,
+  ConversationRoomPresence, RemoteAgentStream, RunProgressSummary, RunUsageCard, ThreadTitleEditor,
+];
+const THREAD_CODE = [BotRuntimeChat, StepTimeline, TaskComposer, ...THREAD_PAGE];
 
 /** The code behind each view a URL can open, so it loads beside the session check. */
 const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
   // A new account starts with the setup screen.
-  threads: [...THREAD_CODE, FirstRunSetup],
-  "custom-agents": [CustomAgentsView],
+  threads: [...THREAD_CODE, AgentsPanel, EmployeeOnboarding, FirstRunSetup],
+  "custom-agents": [CustomAgentsView, AgentsPanel],
   work: [WorkView],
-  home: [DashboardView],
+  home: [DashboardView, TeamStartCard],
   dashboard: [DashboardView],
-  tasks: [TasksHomeView],
+  tasks: [TasksHomeView, AgentsPanel],
   team: [TeamWorkspaceView],
   inbox: [InboxTab, MailboxPanel],
   operations: [OperationalInboxView],
-  collaboration: [CollaborationView],
+  collaboration: [CollaborationView, ChatsPanel],
   approvals: [ApprovalsView],
   analytics: [AnalyticsView],
   activity: [ActivityView],
   diff: [DiffView],
   automations: [AutomationsView],
-  jobs: [JobsView],
+  jobs: [JobsView, AgentsPanel],
   files: [FilesView],
   notes: [NotesEditor],
   pages: [PagesView],
@@ -337,10 +346,11 @@ const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
 /** Loads the pieces that people reach from any first view. */
 export function preloadAppViews(): Promise<void> {
   return preloadViews([
-    AgentDetailsPanel, BotRuntimeChat, ConnectModelDialog, CustomAgentsView,
-    FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel, MemoryPanel, PullRequestCard,
-    ReviewFindings, RunProgressCard, SettingsPage, SettingsPanel, StepTimeline, TaskComposer,
-    TaskConversationCard, TaskHistory, UiBlockQuestions, WorkView,
+    AccessRequestsCard, AgentDetailsPanel, AgentsPanel, BotRuntimeChat, ChatsPanel, ConnectModelDialog,
+    CustomAgentsView, EmployeeOnboarding, FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel,
+    MemoryPanel, PullRequestCard, ReviewFindings, RunProgressCard, SessionsSidebar, SettingsPage,
+    SettingsPanel, ShortcutsDialog, StepTimeline, TaskComposer, TaskConversationCard, TaskHistory,
+    TeamStartCard, UiBlockQuestions, WorkView, ...THREAD_PAGE,
   ]);
 }
 
@@ -865,6 +875,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const [clearing, setClearing] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [shortcutsMounted, setShortcutsMounted] = useState(false);
+  if (showShortcutsModal && !shortcutsMounted) setShortcutsMounted(true);
   const [commandMenuOpen, setCommandMenuOpen] = useState(false);
   const [commandPaletteMounted, setCommandPaletteMounted] = useState(false);
   if (commandMenuOpen && !commandPaletteMounted) setCommandPaletteMounted(true);
@@ -4473,11 +4485,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     const creationScope = activeSurfaceScopeRef.current;
     threadCreationPending.current = true;
     try {
-      const response = await fetch("/api/sessions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
+      // The composer takes the focus below, so its code loads beside the request.
+      const [response] = await Promise.all([
+        fetch("/api/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }),
+        preloadViews([AgentComposerShell]),
+      ]);
       if (activeSurfaceScopeRef.current !== creationScope) return null;
       if (response.status === 404 || response.status === 405) {
         setSessionApiAvailable(false);
@@ -7955,7 +7971,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             />
           ) : null}
 
-          <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
+          {shortcutsMounted ? <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} /> : null}
           {commandPaletteMounted ? (
             <CommandPalette
               open={commandMenuOpen}
