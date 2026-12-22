@@ -1,7 +1,7 @@
 import { isSlackCoworkerExecutionCurrent } from "./slack-coworker-store.js";
 import type { Env } from "./env.js";
 import {
-  CollaborationStoreError, type CollaborationScope, type CollaborationMessageRow, getActiveCollaborationMembership, getCollaborationHandoff, getCollaborationMembership, humanActorId,
+  CollaborationStoreError, type CollaborationScope, type CollaborationMessageRow, getActiveCollaborationMembership, getCollaborationHandoff, humanActorId, readCollaborationRoomAccess,
   isCollaborationHandoffDispatchable, isCollaborationSlackRoomAudienceAuthorized,
   listCollaborationMessages,
 } from "./collaboration-store.js";
@@ -54,9 +54,9 @@ async function messageSourceCurrent(env: Env, scope: CollaborationScope, roomId:
 }
 
 async function access(env: Env, scope: CollaborationScope, roomId: string): Promise<void> {
-  const member = await getCollaborationMembership(env, scope, roomId, humanActorId(scope.userId));
+  const { membership: member, audienceAuthorized } = await readCollaborationRoomAccess(env, scope, roomId, humanActorId(scope.userId));
   if (!member || member.status !== "active" || member.actorKind !== "human" || !member.capabilities.includes("room.read") ||
-      !await isCollaborationSlackRoomAudienceAuthorized(env, scope, roomId)) {
+      !audienceAuthorized) {
     throw new CollaborationStoreError("Shared room context is unavailable.", 403);
   }
 }

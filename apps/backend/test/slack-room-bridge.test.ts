@@ -238,6 +238,21 @@ describe("signed Slack continuity through persistent collaboration rooms", () =>
     expect(await filterSlackAudienceAuthorizedRooms(f.env, outsider, [room])).toEqual([]);
   });
 
+  it("checks room access in one D1 trip before and after a read, and refuses a revoked Slack audience", async () => {
+    const f = fixture();
+    const { room } = await json<{ room: { roomId: string } }>(await f.send("/rooms", "POST", { title: "Linked" }));
+    const trips = countD1Trips(f.env);
+    expect((await f.send(`/rooms/${room.roomId}/messages`))?.status).toBe(200);
+    expect(trips()).toBe(3);
+    await dispatchSignedEvent(f, event("EvAccessRoot"));
+    expect((await f.send(`/rooms/${room.roomId}/slack-links`, "POST", { teamId: "T123", channelId: "C123", threadTs: "1710000000.000100" }))?.status).toBe(201);
+    expect((await f.send(`/rooms/${room.roomId}`))?.status).toBe(200);
+    f.env.SLACK_CANVAS_OWNERS = "[]";
+    expect((await f.send(`/rooms/${room.roomId}`))?.status).toBe(403);
+    expect((await f.send(`/rooms/${room.roomId}/messages`))?.status).toBe(403);
+    expect((await f.send(`/rooms/room_${"0".repeat(24)}/messages`))?.status).toBe(404);
+  });
+
   it("fences both serial orders of a racing Slack link and room-reader addition inside SQL", async () => {
     const f = fixture();
     const scope = { tenantId: "self-hosted", workspaceId: "default", userId: "owner@example.test" };
