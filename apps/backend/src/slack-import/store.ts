@@ -1,4 +1,4 @@
-import { ensureCollabV2Migrated, finalizeMessageV2, nextMessageSeq } from "../collaboration-v2-store.js";
+import { ensureCollabV2Migrated, finalizeMessageV2 } from "../collaboration-v2-store.js";
 import { createCollaborationMessage, humanActorId } from "../collaboration-store.js";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
@@ -246,10 +246,8 @@ async function mirrorSlackMessageIntoRoom(
       .first<{ message_id: string }>();
     threadRoot = parent?.message_id ?? null;
   }
-  const seq = await nextMessageSeq(env, scope, job.roomId);
   await finalizeMessageV2(env, scope, messageId, {
     roomId: job.roomId,
-    messageSeq: seq,
     threadRootMessageId: threadRoot,
     messageKind: threadRoot ? "text" : "text",
   });

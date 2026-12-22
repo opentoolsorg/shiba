@@ -1,13 +1,14 @@
 import type { Env } from "./env.js";
 import { enqueueTransactionalEmail } from "./email/outbox.js";
 
-async function requireDelivered(env: Env, outboxId: string | null): Promise<void> {
+/** With a mail queue the row is still pending here. The queue owns the send and its retries. */
+async function requireAccepted(env: Env, outboxId: string | null): Promise<void> {
   if (env.SHIBA_EMAIL_DRY_RUN === "1") return;
   if (!outboxId || !env.AGENT_AUDIT) throw new Error("Transactional email delivery failed.");
   const row = await env.AGENT_AUDIT.prepare("SELECT status FROM email_outbox WHERE outbox_id = ?")
     .bind(outboxId)
     .first<{ status: string }>();
-  if (!row || row.status !== "sent") throw new Error("Transactional email delivery failed.");
+  if (row?.status !== "sent" && !(row?.status === "pending" && env.EMAIL_QUEUE)) throw new Error("Transactional email delivery failed.");
 }
 
 /** Dedicated transactional sender. Employee draft send authority is not reused. */
@@ -48,7 +49,7 @@ export async function sendNativeBootstrapVerification(env: Env, input: { email: 
     to: input.email,
     meta: { url: url.href },
   });
-  await requireDelivered(env, outboxId);
+  await requireAccepted(env, outboxId);
 }
 
 export async function sendNativePasswordReset(env: Env, input: { email: string; url: string }): Promise<void> {

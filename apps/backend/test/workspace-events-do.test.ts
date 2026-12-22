@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { VERIFIED_SUBSCRIBER_HEADER, WorkspaceEvents, workspaceEventsName } from "../src/platform/workspace-events-do.js";
+import { recheckWorkspaceSubscribers, VERIFIED_SUBSCRIBER_HEADER, WorkspaceEvents, workspaceEventsName } from "../src/platform/workspace-events-do.js";
 import { handleWorkspaceEvents } from "../src/platform/workspace-events-routes.js";
 
 const getCollaborationMembership = vi.hoisted(() => vi.fn());
@@ -35,7 +35,7 @@ class FakeSocket {
   send(value: string) { this.sent.push(value); }
   serializeAttachment(value: unknown) { this.attachment = structuredClone(value); }
   deserializeAttachment() { return this.attachment == null ? null : structuredClone(this.attachment); }
-  close() {}
+  close = vi.fn();
 }
 
 class FakeWebSocketPair {
@@ -217,6 +217,15 @@ describe("workspace events", () => {
     workspaceMember.mockRejectedValue(new Error("Storage unavailable"));
     await publish(hub, { id: "evt_fail_closed", kind: "note.created", entityId: "note_2" });
     expect(alice.sent).toEqual([]);
+  });
+
+  it("closes the sockets of a removed member at once and keeps the others", async () => {
+    const { hub, sockets } = harness();
+    const alice = await connect(hub, sockets, ALICE), bob = await connect(hub, sockets, BOB), bobTab = await connect(hub, sockets, BOB);
+    workspaceMember.mockImplementation((async (_env: unknown, _workspace: string, userId: string) => userId !== BOB) as never);
+    await recheckWorkspaceSubscribers({ WorkspaceEvents: { getByName: () => hub } } as never, WORKSPACE);
+    for (const socket of [bob, bobTab]) expect(socket.close).toHaveBeenCalledWith(1008, "Workspace access ended.");
+    expect(alice.close).not.toHaveBeenCalled();
   });
 
   it("never broadens an empty recipient list into a broadcast", async () => {
