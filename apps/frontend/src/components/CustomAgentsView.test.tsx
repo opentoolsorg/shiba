@@ -153,6 +153,18 @@ describe("CustomAgentsView", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it("keeps an edit typed the moment the editor appears", async () => {
+    const employee = pageEditorFixture();
+    render(<CustomAgentsView pageEditor={{ employeeId: employee.id, onCancel: vi.fn(), onSave: vi.fn(), onHire: vi.fn() }} />);
+    // waitFor retries on each page change, so this types before React has finished showing the form.
+    const name = await waitFor(() => {
+      const field = screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
+      fireEvent.change(field, { target: { value: "Unsaved name" } });
+      return field;
+    });
+    expect(name.value).toBe("Unsaved name");
+  });
+
   it("asks before discarding an unsaved draft and keeps editing when the reader declines", async () => {
     const employee = pageEditorFixture();
     const onHire = vi.fn();
@@ -180,7 +192,7 @@ describe("CustomAgentsView", () => {
     const confirm = await screen.findByRole("alertdialog");
     fireEvent.click(within(confirm).getByRole("button", { name: "Discard and open hire form" }));
     await waitFor(() => expect(onHire).toHaveBeenCalledTimes(1));
-  }, 10_000);
+  });
 
   it("does not stack a second prompt when the rail is pressed again while it is open", async () => {
     const employee = pageEditorFixture();
