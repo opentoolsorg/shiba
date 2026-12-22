@@ -130,7 +130,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     ],
   },
   startups: {
-    eyebrow: 'Lean company leverage',
+    eyebrow: 'Startup work',
     title: 'The weekly work that never gets finished.',
     lead: 'Give one employee one clear job at a time. Setup, publishing and the last review stay with your team.',
     painPoints: [
