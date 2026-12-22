@@ -1,4 +1,4 @@
-import { authorizeCollaborationAction, isTeamWorkspaceId, runApprovalInput, runInputHash, type DelegatedRun, type OnboardingStatus, type PendingApproval, type WorkspaceTaskPatch } from "@shiba/shared";
+import { authorizeCollaborationAction, isTeamWorkspaceId, runApprovalInput, runInputHash, sanitizeCustomAgentSlug, type DelegatedRun, type OnboardingStatus, type PendingApproval, type WorkspaceTaskPatch } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { z } from "zod";
 import { isCollaborationContextCurrent } from "./collaboration-context.js";
@@ -7,7 +7,7 @@ import { collaborationExecutorIdentity, type CollaborationExecutorIdentity } fro
 import { isCollaborationRunBound, isSameCollaborationHandoff } from "./collaboration-live-routes.js";
 import {
   COLLAB_TENANT_ID, getCollaborationHandoff, humanActorId, listCollaborationHandoffs,
-  listCollaborationMemberships, listCollaborationRooms, readCollaborationRoomAccess,
+  listCollaborationMemberships, listCollaborationRooms, listRoomIdsWithHandoffs, readCollaborationRoomAccess,
   type CollaborationHandoffRow, type CollaborationMembershipRow, type CollaborationRoomRow, type CollaborationScope,
 } from "./collaboration-store.js";
 import { readTogether } from "./d1-read-together.js";
@@ -18,7 +18,7 @@ import {
   archiveTeamWorkTask, assertTeamWorkCreateMove, assertTeamWorkDependencies, commentTeamWorkTask, createTeamWorkTask, decideTeamWorkTaskReview, getTeamWorkTask, listTeamWorkTasks, TeamWorkTaskError, teamWorkReviewAuthorityError, updateTeamWorkTask,
   type TeamWorkActivityEntry, type TeamWorkTask, type TeamWorkTaskPriority, type TeamWorkTaskStatus,
 } from "./team-work-tasks-store.js";
-import { resolveChatEmployeeId } from "./governance/employee-access.js";
+import { filterEmployeesByAccess, resolveChatEmployeeId } from "./governance/employee-access.js";
 import { getTeamWorkspace, getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
 import { upsertWorkspaceSearchDoc } from "./workspace-search-store.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
@@ -147,9 +147,12 @@ async function project(request: Request, env: Env, reads: Env, scope: Collaborat
     const response = await owner.fetch(request);
     const run = response.ok ? (await response.json() as { run?: DelegatedRun }).run : undefined;
     if (!isCollaborationRunBound(run, handoff)) return { ...item, resultAvailable: false };
-    if (!isSameCollaborationHandoff(handoff, await getCollaborationHandoff(reads, scope, handoff.handoffId)) ||
-      !await roomAccess(reads, scope, room.roomId)) return null;
-    if (!await isCollaborationContextCurrent(reads, handoff.handoffId, run.task, handoff.approvalId!)) {
+    const [fresh, readable, current] = await Promise.all([
+      getCollaborationHandoff(reads, scope, handoff.handoffId), roomAccess(reads, scope, room.roomId),
+      isCollaborationContextCurrent(reads, handoff.handoffId, run.task, handoff.approvalId!),
+    ]);
+    if (!isSameCollaborationHandoff(handoff, fresh) || !readable) return null;
+    if (!current) {
       return { ...item, status: "blocked", resultAvailable: false };
     }
     return { ...item, status: runStatus(run.status), runId: run.runId,
@@ -199,6 +202,29 @@ async function storedItems(env: Env, workspaceId: string, userId: string, tasks:
   const reads = { ...env, AGENT_AUDIT: readTogether(env.AGENT_AUDIT) };
   const resolved = new Map(await Promise.all(owners.map(async (owner) => [owner, await resolveChatEmployeeId(reads, workspaceId, userId, owner).catch(() => null)] as const)));
   return tasks.map((task) => storedItem(task, viewerIsAdmin, task.ownerId ? resolved.get(task.ownerId) ?? null : null));
+}
+
+interface EmployeeName { id: string; slug: string }
+
+/** An unreadable list hides only the chat links; the tasks still show. */
+async function activeEmployees(env: Env, workspaceId: string): Promise<EmployeeName[]> {
+  try {
+    return (await env.AGENT_AUDIT.prepare(
+      "SELECT id, slug FROM org_custom_agents WHERE org_id=? AND deleted_at IS NULL AND archived_at IS NULL AND json_valid(config_json)",
+    ).bind(`team:${workspaceId}`).all<EmployeeName>()).results;
+  } catch { return []; }
+}
+
+/** `resolveChatEmployeeId` for every owner on the board, in one call once the employees are known. A failed check hides only its own link. */
+async function chatOwners(env: Env, workspaceId: string, userId: string, tasks: readonly TeamWorkTask[], employees: readonly EmployeeName[]): Promise<Map<string, string>> {
+  const owners = [...new Set(tasks.flatMap((task) => task.ownerId?.startsWith("agent:") ? [task.ownerId] : []))];
+  const checked = await Promise.all(owners.map(async (owner) => {
+    const key = owner.slice("agent:".length), slug = sanitizeCustomAgentSlug(key);
+    const employee = employees.find(({ id }) => id === key) ?? employees.find((item) => item.slug === slug);
+    const allowed = employee ? await filterEmployeesByAccess(env, { workspaceId, userId }, [employee.id], "chat", (id) => id).catch(() => []) : [];
+    return allowed.map((id) => [owner, id] as const);
+  }));
+  return new Map(checked.flat());
 }
 
 /** Publish board metadata only after storage commits; HTTP remains authoritative. */
@@ -329,15 +355,24 @@ export async function handleTeamWork(request: Request, env: Env): Promise<Respon
     try { userId = normalizeTeamWorkspaceEmail(identity); }
     catch { return json({ error: "Authenticated email identity required." }, 403); }
     const scope = { tenantId: COLLAB_TENANT_ID, workspaceId, userId };
-    const [membership, rooms] = await Promise.all([getTeamWorkspaceMembership(env, workspaceId, userId), listCollaborationRooms(env, scope)]);
-    if (!membership) return missing();
     const reads = { ...env, AGENT_AUDIT: readTogether(env.AGENT_AUDIT) };
+    const readBoard = () => Promise.all([listTeamWorkTasks(reads, workspaceId), getTeamWorkspace(reads, workspaceId, userId), activeEmployees(reads, workspaceId)]);
+    const firstReads = Promise.all([listRoomIdsWithHandoffs(reads, scope), readBoard()]);
+    // Awaited after the membership check. Until then a failed read must not count as unhandled.
+    firstReads.catch(() => undefined);
+    const [membership, rooms] = await Promise.all([getTeamWorkspaceMembership(reads, workspaceId, userId), listCollaborationRooms(reads, scope)]);
+    if (!membership) return missing();
+    const [withHandoffs, firstBoard] = await firstReads;
     const considered = rooms.slice(0, TEAM_WORK_LIMITS.rooms);
     let truncated = rooms.length > TEAM_WORK_LIMITS.rooms;
-    const readable = await readableRooms(reads, scope, considered.map((room) => room.roomId));
-    const contents = await Promise.all(considered.map((room) => readable.has(room.roomId) ? Promise.all([
-      listCollaborationMemberships(reads, scope, room.roomId), listCollaborationHandoffs(reads, scope, room.roomId),
-    ]) : null));
+    const contentReads = considered.map((room) => {
+      if (!withHandoffs.has(room.roomId)) return null;
+      const read = Promise.all([listCollaborationMemberships(reads, scope, room.roomId), listCollaborationHandoffs(reads, scope, room.roomId)]);
+      read.catch(() => undefined);
+      return read;
+    });
+    const readable = await readableRooms(reads, scope, considered.flatMap((room) => withHandoffs.has(room.roomId) ? [room.roomId] : []));
+    const contents = await Promise.all(considered.map((room, index) => readable.has(room.roomId) ? contentReads[index] : null));
     const candidates: Candidate[] = [];
     for (const [roomIndex, room] of considered.entries()) {
       const content = contents[roomIndex];
@@ -362,26 +397,26 @@ export async function handleTeamWork(request: Request, env: Env): Promise<Respon
       const current = await Promise.all(candidates.map(async ({ handoff }, index) => {
         const task = projected[index];
         if (!task) return null;
-        const fresh = await getCollaborationHandoff(reads, scope, task.id);
+        const [fresh, contextCurrent] = await Promise.all([
+          getCollaborationHandoff(reads, scope, task.id), handoff.status !== "active" || isCollaborationContextCurrent(reads, task.id),
+        ]);
         if (!fresh || fresh.status !== handoff.status || (handoff.status === "active" && !isSameCollaborationHandoff(handoff, fresh))) return null;
-        return handoff.status !== "active" || await isCollaborationContextCurrent(reads, task.id) ? task : withheld(task, "blocked");
+        return contextCurrent ? task : withheld(task, "blocked");
       }));
       const approved = await boundedMap([...current.entries()], TEAM_WORK_LIMITS.concurrentReads, async ([index, task]) =>
         !task?.viewerCanApprove || await pendingApprovalForViewer(request, env, scope, candidates[index]!.handoff) ? task : withheld(task, "unknown"));
       return approved.filter((task) => task !== null);
     };
     const viewerIsAdmin = membership.role === "owner" || membership.role === "admin";
-    const [shared, stored, workspace] = await Promise.all([
-      recheck(),
-      listTeamWorkTasks(env, workspaceId).then(async (list) => ({ ...list, items: await storedItems(env, workspaceId, userId, list.tasks, viewerIsAdmin) })),
-      getTeamWorkspace(env, workspaceId, userId),
-    ]);
+    // Room work can wait for executors, so the board is read again beside its recheck.
+    const [shared, [stored, workspace, employees]] = await Promise.all([recheck(), candidates.length ? readBoard() : firstBoard]);
     truncated ||= stored.truncated;
     // Last of all, so a person who left the workspace or a room during the reads above gets nothing from it.
-    const [finalMembership, stillReadable] = await Promise.all([
-      getTeamWorkspaceMembership(env, workspaceId, userId), readableRooms(reads, scope, shared.map((task) => task.roomId)),
+    const [finalMembership, stillReadable, owners] = await Promise.all([
+      getTeamWorkspaceMembership(reads, workspaceId, userId), readableRooms(reads, scope, shared.map((task) => task.roomId)),
+      chatOwners(reads, workspaceId, userId, stored.tasks, employees),
     ]);
-    const tasks = [...shared.filter((task) => stillReadable.has(task.roomId)), ...stored.items];
+    const tasks = [...shared.filter((task) => stillReadable.has(task.roomId)), ...stored.tasks.map((task) => storedItem(task, viewerIsAdmin, task.ownerId ? owners.get(task.ownerId) : null))];
     if (!workspace || !finalMembership || finalMembership.version !== membership.version) return missing();
     const reviewerCandidates = workspace.members.map((member) => ({ id: humanActorId(member.userId), name: member.userId }));
     return json({ workspaceId, currentActorId: humanActorId(userId), reviewerCandidates, viewerIsAdmin, tasks: tasks.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)), truncated });

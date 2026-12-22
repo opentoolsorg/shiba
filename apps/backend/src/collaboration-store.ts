@@ -791,6 +791,20 @@ export async function listCollaborationHandoffs(
   }));
 }
 
+/** Room ids only, to skip rooms without work. The caller still checks each room before it shows anything. */
+export async function listRoomIdsWithHandoffs(
+  env: Pick<Env, "AGENT_AUDIT">,
+  scope: Pick<CollaborationScope, "tenantId" | "workspaceId">,
+): Promise<Set<string>> {
+  await ensureCollaborationSchema(env);
+  await ensureCollaborationScopeSchema(env, scope);
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT r.room_id FROM collaboration_rooms r WHERE r.tenant_id=? AND r.workspace_id=? AND EXISTS (
+       SELECT 1 FROM collaboration_handoffs h WHERE h.tenant_id=r.tenant_id AND h.workspace_id=r.workspace_id AND h.room_id=r.room_id)`,
+  ).bind(scope.tenantId, scope.workspaceId).all<{ room_id: string }>();
+  return new Set(rows.results.map((row) => row.room_id));
+}
+
 /** Fetch every record in one bounded handoff tree, independent of the UI's recent-history cap. */
 export async function listCollaborationHandoffsForRoot(
   env: Pick<Env, "AGENT_AUDIT">,

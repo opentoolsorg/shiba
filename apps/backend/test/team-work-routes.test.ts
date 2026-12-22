@@ -224,7 +224,19 @@ describe("authorized shared Work projection", () => {
     const before = trips();
     expect((await workBody(await f.send())).tasks).toHaveLength(TEAM_WORK_LIMITS.rooms + 1);
     expect(trips() - before).toBe(oneRoom);
-    expect(oneRoom).toBeLessThan(25);
+    expect(oneRoom).toBe(8);
+  });
+
+  it("reads a board without room work in two database calls", async () => {
+    const f = await fixture();
+    for (const [index, owner] of [`agent:${f.profile.id}`, "agent:writer", null].entries()) {
+      f.sqlite.prepare("INSERT INTO team_work_tasks (tenant_id,workspace_id,task_id,title,status,priority,owner_id,created_by,version,created_at,updated_at) VALUES ('self-hosted',?,?,'Stored','todo','low',?,'human:x',1,1,1)")
+        .run(f.workspace.workspaceId, `task_${String(index).padStart(24, "0")}`, owner);
+    }
+    const trips = countD1Trips(f.env);
+    const { tasks } = await workBody(await f.send());
+    expect(tasks.map((task) => task.ownerConversation?.employeeId)).toEqual([f.profile.id, f.profile.id, undefined]);
+    expect(trips()).toBe(2);
   });
 
   it("leaves out only the rooms this member may not read", async () => {
@@ -247,7 +259,7 @@ describe("authorized shared Work projection", () => {
     const f = await fixture(); await f.handoff("human", "human");
     const database = f.env.AGENT_AUDIT, prepare = database.prepare.bind(database);
     f.env.AGENT_AUDIT = { ...database, prepare: (sql: string) => {
-      if (sql.includes("FROM team_work_tasks")) f.sqlite.prepare("UPDATE collaboration_memberships SET status='removed' WHERE user_id=?").run(MEMBER);
+      if (sql.includes("duplicate WHERE duplicate.handoff_id") && sql.startsWith("SELECT *")) f.sqlite.prepare("UPDATE collaboration_memberships SET status='removed' WHERE user_id=?").run(MEMBER);
       return prepare(sql);
     } } as D1Database;
     expect((await workBody(await f.send())).tasks).toEqual([]);
