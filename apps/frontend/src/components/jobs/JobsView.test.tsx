@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { AgentJob } from "@shiba/shared";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { JobsView } from "./JobsView";
 
@@ -213,6 +213,68 @@ describe("JobsView", () => {
     expect(markdown).toContain("- How to remove a stain (see Stains: https://stains.test/)");
     expect(markdown).toContain("- Description: The page has no description.");
     expect(markdown).not.toContain("300 words");
+  });
+
+  it("prepares a meeting from an invite and an earlier call, and marks a point that has no proof", async () => {
+    const job: AgentJob = {
+      id: "job_gggggggggggggggggggggggg", kind: "meeting_prep", title: "Prep: Launch review", status: "ready", error: null, createdAt: 1, updatedAt: 1,
+      result: {
+        kind: "meeting_prep", purpose: "You review the launch.", people: [{ name: "Lee", about: "Owns the logo." }], history: [],
+        open: [
+          { text: "Send the logo files", owner: "Lee", due: "Friday", proof: { from: "call", quote: "Send the logo files, owner: Lee" } },
+          { text: "Agree the budget", owner: null, due: null, proof: null },
+        ],
+        company: [{ text: "It has 12 shops.", source: { title: "About", url: "https://harbour.test/about" } }], questions: ["Is the logo ready?"], toCheck: [], notes: [],
+      },
+    };
+    const posts: [string, unknown][] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ jobs: [ready, { ...ready, id: "job_h", title: "Failed call", status: "failed" }] });
+      posts.push([url, JSON.parse(String(init.body))]);
+      return Response.json({ job }, { status: 201 });
+    }));
+    render(<JobsView workspaceId={null} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Meeting prep" }));
+    const calls = await screen.findByLabelText("Earlier call (optional)");
+    expect(within(calls).queryByText(/Failed call/)).toBeNull();
+    fireEvent.change(calls, { target: { value: ready.id } });
+    fireEvent.change(screen.getByLabelText("Invite"), { target: { value: "Launch review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write the brief" }));
+
+    expect(await screen.findByText("You review the launch.")).toBeTruthy();
+    expect(within(screen.getByText("Send the logo files").closest("li")!).getByText("From the earlier call")).toBeTruthy();
+    expect(within(screen.getByText("Agree the budget").closest("li")!).getByText(/No matching line/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save as a note" }));
+    expect(await screen.findByRole("button", { name: "Saved in Notes" })).toBeTruthy();
+    expect(posts[0]).toEqual(["/api/jobs/meeting-prep", { invite: "Launch review", notes: "", callJobId: ready.id, company: "", website: "" }]);
+    const { title, markdown } = posts[1]![1] as { title: string; markdown: string };
+    expect(title).toBe("Prep: Launch review");
+    expect(markdown).toContain("- Send the logo files (Lee, Friday)\n- Agree the budget (check this one)");
+    expect(markdown).toContain("- It has 12 shops. (About: https://harbour.test/about)");
+  });
+
+  it("does not send an earlier call again after somebody deleted it", async () => {
+    let listed = [ready, { ...ready, id: "job_other", title: "Other call" }];
+    const posts: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method !== "POST") return Response.json({ jobs: listed });
+        posts.push(JSON.parse(String(init.body)).callJobId);
+        listed = listed.slice(1);
+        return Response.json({ error: "This earlier call is gone." }, { status: 404 });
+      }),
+    );
+    render(<JobsView workspaceId={null} initialKind="meeting_prep" />);
+    fireEvent.change(await screen.findByLabelText("Earlier call (optional)"), {
+      target: { value: ready.id },
+    });
+    fireEvent.change(screen.getByLabelText("Invite"), { target: { value: "Launch review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write the brief" }));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Launch call/ })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Write the brief" }));
+    await waitFor(() => expect(posts).toEqual([ready.id, ""]));
   });
 
   it("lists a job of a kind that this page does not know yet", async () => {

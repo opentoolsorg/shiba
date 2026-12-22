@@ -76,7 +76,7 @@ describe("call follow-up job", () => {
     expect(job?.result).toMatchObject({
       decisions: [{ quote: "We agreed to launch the new site on March 3." }],
       promises: [
-        { owner: "Lee", due: "Friday", quote: "I will send the final logo files by Friday." },
+        { owner: "Lee", due: "Friday", quote: "Lee: I will send the final logo files by Friday." },
         { owner: "Maya", due: null, quote: null },
       ],
       email: answer.email,
@@ -225,5 +225,49 @@ describe("SEO brief request", () => {
     expect((await call(env, "/api/jobs")).jobs).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("meeting prep request", () => {
+  beforeEach(() => {
+    state.userId = "alice@agency.test";
+    state.orgId = "self-hosted";
+  });
+  const prep = (env: Env, change: object = {}) =>
+    call(env, "/api/jobs/meeting-prep", "POST", { invite: "Launch review\nLee", notes: "", callJobId: "", company: "", website: "", ...change });
+
+  it("uses an earlier call of the same person, and refuses one of another person or workspace", async () => {
+    const { env, run } = setup();
+    const callJobId = (await start(env)).job!.id;
+    run.mockResolvedValue({
+      response: JSON.stringify({
+        purpose: "You review the launch.",
+        open: [{ text: "Send the logo files", quote: "Send the final logo files" }],
+      }),
+    });
+    const { status, job } = await prep(env, { callJobId });
+    expect(status).toBe(201);
+    expect(job).toMatchObject({
+      kind: "meeting_prep",
+      title: "Prep: Launch review",
+      result: {
+        open: [
+          { proof: { from: "call", quote: "Lee: I will send the final logo files by Friday." } },
+        ],
+      },
+    });
+    run.mockClear();
+    state.orgId = `team:${TEAM}`;
+    expect((await prep(env, { callJobId })).status).toBe(404);
+    state.orgId = "self-hosted";
+    state.userId = "bob@agency.test";
+    expect(await prep(env, { callJobId })).toMatchObject({
+      status: 404,
+      error: "This earlier call is gone. Choose another one.",
+    });
+    expect((await prep(env, { website: "https://10.0.0.1/" })).status).toBe(400);
+    expect((await prep(env, { invite: " " })).status).toBe(400);
+    expect(run).not.toHaveBeenCalled();
+    expect((await call(env, "/api/jobs")).jobs).toEqual([]);
   });
 });

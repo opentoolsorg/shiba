@@ -546,8 +546,8 @@ export const USE_CASES: UseCase[] = [
 		does: [
 			{ title: 'It reads your notes.', text: 'What you agreed last time, and what is late.' },
 			{
-				title: 'It looks up the people.',
-				text: 'Their work and their company, from public pages.',
+				title: 'It looks up the company.',
+				text: 'What it does and what is new, from public pages.',
 			},
 			{ title: 'It writes three questions.', text: 'Good ones to ask when the talk slows down.' },
 		],
@@ -558,7 +558,8 @@ export const USE_CASES: UseCase[] = [
 		],
 		limits: [
 			'You ask for each brief. A brief before every call is planned.',
-			NO_SEARCH,
+			'It looks up the company only after a short setup of web search.',
+			'It does not search the web for people.',
 			'It does not read HubSpot for this job. Paste the history yourself.',
 		],
 		apps: ['google-calendar', 'gmail', 'hubspot'],

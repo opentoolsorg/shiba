@@ -17,6 +17,7 @@ const FIRST_WORK: Record<FirstWork, { choice: string; result: string }> = {
   content_draft: { choice: "Write posts and newsletters", result: "Give a short brief. Get a draft in your voice." },
   ad_report: { choice: "Read ad results", result: "Give an ad export. See what changed for each campaign." },
   seo_brief: { choice: "Improve a web page", result: "Give a page and a search phrase. Get a brief for your writer." },
+  meeting_prep: { choice: "Prepare for a meeting", result: "Give an invite and your notes. Get one page before the call." },
   chat: { choice: "Something else", result: "Tell an AI employee what you need, in your own words." },
 };
 
