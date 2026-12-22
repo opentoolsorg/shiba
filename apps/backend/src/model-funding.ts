@@ -16,7 +16,7 @@
 import type { ApprovedRoute } from "@shiba/shared";
 import { teamWorkspaceFromOrgId } from "./billing-subject.js";
 import type { Env } from "./env.js";
-import { getOrgModelKeyStatus, isSupportedModelProvider } from "./org-model-keys-store.js";
+import { getOrgModelKeyStatus, isSandboxKeyProvider } from "./org-model-keys-store.js";
 import { readUserProviderSecret, type UserSecretKind } from "./user-provider-keys.js";
 import { userOAuthStatus, userProviderOAuthReady } from "./user-provider-oauth-store.js";
 
@@ -78,7 +78,7 @@ export async function teamModelKeyConfigured(
   if (
     !env.AGENT_AUDIT ||
     teamWorkspaceFromOrgId(team) === null ||
-    !isSupportedModelProvider(provider)
+    !isSandboxKeyProvider(provider)
   ) {
     return false;
   }

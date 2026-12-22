@@ -100,7 +100,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | founderEvidenceResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/reports` | session |  |
 | founderSkillsResponse | authenticated | `*` | `^/api/founder-skills` | session |  |
 | orgSandboxResponse | authenticated | `*` | `^/api/org/sandbox(?:/test)?$` | bearer | Session or scoped API bearer, verified by org resolver. |
-| orgModelKeysResponse | authenticated | `*` | `^/api/org/model-keys` | bearer | Session or scoped API bearer, verified by org resolver. |
+| orgModelKeysResponse | authenticated | `*` | `^/api/org/model-keys` | bearer | Session or scoped API bearer, verified by org resolver. Members of a team workspace read only. |
 | userOpenAiSubscriptionResponse | authenticated | `*` | `^/api/subscription/openai` | session |  |
 | subscriptionAuthResponse | authenticated | `*` | `^/api/(?:auth/(?:claude\|codex\|cursor\|antigravity)-subscription\|antigravity/callback)` | session |  |
 | mcpResponse | authenticated | `*` | `^/mcp(?:/\|$)` | bearer |  |

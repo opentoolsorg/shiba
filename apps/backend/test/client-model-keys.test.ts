@@ -140,6 +140,14 @@ describe("client-owned model keys", () => {
     expect(await resolveModelFunding(configured, { route: grok, orgId: "self-hosted" })).toBe(
       "deployment",
     );
+    // Egress does not attach a company OpenRouter key to a sandbox run, so it pays for none.
+    await setOrgModelKey(configured, TEAM_ORG, "openrouter", "sk-or-team-key");
+    expect(
+      await resolveModelFunding(configured, {
+        route: route("openrouter/anthropic/claude-sonnet-5.6"),
+        orgId: TEAM_ORG,
+      }),
+    ).toBe("deployment");
   });
 
   it("refuses a deployment-funded run at intake and keeps the client's own key working", async () => {

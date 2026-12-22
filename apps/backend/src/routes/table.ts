@@ -789,7 +789,7 @@ export const ROUTES: readonly RouteEntry[] = [
     "^/api/org/model-keys",
     "bearer",
     handlers.orgModelKeysResponse,
-    "Session or scoped API bearer, verified by org resolver.",
+    "Session or scoped API bearer, verified by org resolver. Members of a team workspace read only.",
   ),
   route(
     "userOpenAiSubscriptionResponse",

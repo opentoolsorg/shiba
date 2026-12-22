@@ -137,5 +137,6 @@ export * from "./ui-blocks.js";
 export * from "./usage-breakdown.js";
 export * from "./usage-budget.js";
 export * from "./v1-api.js";
+export * from "./workspace-ai.js";
 export * from "./workspace-billing.js";
 export * from "./workspace-events.js";

@@ -165,6 +165,33 @@ short-lived tokens must be replaced when they expire. TODO: add Copilot
 OAuth device sign-in and refresh in a follow-up. There is no browser sign-in
 button for this card yet.
 
+## Company AI key (team workspaces)
+
+A team workspace connects its own provider key in **Settings → Team → General →
+AI for this workspace**. The company pays its provider directly. Messages to
+AI employees go to that provider.
+
+| Topic | Rule |
+|---|---|
+| Providers | Anthropic, OpenAI, Google Gemini, OpenRouter, xAI |
+| Storage | Encrypted in `org_secrets` under `team:<workspaceId>`. No route returns the key |
+| Choices | `workspace_ai_settings`: provider, reply model, background model, daily reply limit |
+| Daily count | `workspace_ai_daily_usage`, one row for each UTC day |
+| Owner or admin | Saves, tests and removes the key, and changes the choices |
+| Member | Reads the provider, model, limit and count. Never the last four characters |
+| No key | Team chat has no model. It never uses Shiba's model or a member's key |
+
+`GET` and `PUT /api/org/model-keys/settings` read and save the choices.
+`POST /api/org/model-keys/test` checks a key and the chosen models. Its answers
+are fixed sentences, because provider text can hold parts of a key.
+
+Until someone saves a choice, Shiba uses the first provider that has a key. The
+order is Anthropic, OpenAI, Google, OpenRouter, xAI. xAI has no default model.
+If the key of the saved provider is removed, Shiba does not switch providers.
+
+A company OpenRouter key pays for chat only. The sandbox egress proxy does not
+attach it to coding runs.
+
 ## Kimi Code and Meta Muse plan keys
 
 Two more personal lanes cover assistants people already pay for. Both run

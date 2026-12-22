@@ -116,7 +116,7 @@ or `authorizeV1Request` directly. Unauthenticated → **401**
 | `/api/reason-network*` | `reason-network/routes.ts` | `isAuthorizedRequest` + `resolveUserId` |
 | `/api/custom-agents*` | `custom-agents-routes.ts` | `resolveOrgForApiRequest` |
 | `/api/org/sandbox`, `/api/org/sandbox/test` | `org-sandbox-routes.ts` | `resolveOrgForApiRequest` |
-| `/api/org/model-keys*` | `org-model-keys-routes.ts` | `resolveOrgForApiRequest` |
+| `/api/org/model-keys*` | `org-model-keys-routes.ts` | `resolveOrgForApiRequest`; in a team workspace a member only reads status |
 | `/api/v1/runs` | `api-keys-routes.ts` (v1Runs lane) | `authorizeV1Request`; non-apiKey principals fall through to `handleV1` |
 
 ### 4b. Public (`isPublicRequest`) API endpoints

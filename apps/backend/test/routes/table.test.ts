@@ -1036,6 +1036,13 @@ describe("reviewed route table", () => {
     }
   });
 
+  it("sends every billing action to the billing handler", () => {
+    const billing = ROUTES.find((entry) => entry.id === "billing")!;
+    for (const path of ["checkout", "portal", "plan/trial", "plan/checkout"]) {
+      expect(matchesRoute(billing, request(`/api/billing/${path}`, "POST")), path).toBe(true);
+    }
+  });
+
   it("allows public routes only after an explicit review with a reason", () => {
     expect(
       ROUTES.filter((entry) => entry.auth === "public")

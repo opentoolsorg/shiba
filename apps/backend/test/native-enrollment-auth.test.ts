@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 const emailOutboxMigration = readFileSync(new URL("../migrations/0040_email_outbox.sql", import.meta.url), "utf8");
 import { handleBetterAuth, resolveBetterAuthUserId } from "../src/better-auth.js";
 import type { Env } from "../src/env.js";
+import { handleOrgModelKeys } from "../src/org-model-keys-routes.js";
 import { sendNativeEnrollmentVerification } from "../src/native-enrollment-email.js";
 import { enforceTeamMemberApiPolicy, isRestrictedTeamMember, isTeamDeploymentOperator } from "../src/team-member-auth.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation, revokeTeamWorkspaceInvitation, validatePendingTeamInvitation } from "../src/team-workspaces-store.js";
@@ -193,5 +194,35 @@ describe("invitation-only verified native enrollment", () => {
     expect(await isTeamDeploymentOperator(req("/api/api-keys"), f.env)).toBe(false);
     f.sqlite.prepare("UPDATE team_workspace_memberships SET status='removed' WHERE user_id=?").run(member);
     expect((await enforceTeamMemberApiPolicy(req("/api/custom-agents", { "X-Shiba-Workspace": setup.workspace.workspaceId }), f.env))?.status).toBe(404);
+  });
+
+  it("opens company AI and billing to an invited person only inside their own workspace", async () => {
+    const f = fixture(), setup = await invited(f);
+    await verify(f, setup.verificationUrl);
+    await acceptTeamWorkspaceInvitation(f.env, member, setup.invitation.token);
+    const cookie = cookies((await native(request("/api/auth/sign-in/email", "POST", { email: member, password: "password-456" }), f.env))!);
+    const { workspaceId } = setup.workspace, other = await createTeamWorkspace(f.env, owner, { name: "Other" });
+    const policy = async (path: string, method = "POST", workspace: string | null = workspaceId) => (await enforceTeamMemberApiPolicy(
+      request(path, method, undefined, { cookie, ...(workspace ? { "X-Shiba-Workspace": workspace } : {}) }), f.env))?.status ?? "allowed";
+    const open = ["/api/org/model-keys", "/api/org/model-keys/settings", "/api/org/model-keys/test", "/api/org/model-keys/openrouter",
+      "/api/billing", "/api/billing/checkout", "/api/billing/portal", "/api/billing/plan/trial", "/api/billing/plan/checkout"];
+    for (const path of open) {
+      expect(await policy(path), path).toBe("allowed");
+      expect(await policy(path, "POST", null), path).toBe(403);
+      expect(await policy(path, "POST", other.workspaceId), path).toBe(404);
+    }
+    for (const path of ["/api/billing/stripe/webhook", "/api/billing/unknown", "/api/org/model-keys/unknown", "/api/org/model-keys-export", "/api/org/sandbox"])
+      expect(await policy(path), path).toBe(403);
+    // `?workspace=` may only repeat the checked workspace, never name personal or other billing.
+    expect(await policy(`/api/billing/plan/trial?workspace=${workspaceId}`)).toBe("allowed");
+    for (const named of ["workspace-1", other.workspaceId]) expect(await policy(`/api/billing/plan/trial?workspace=${named}`)).toBe(403);
+
+    // The key route refuses the deployment's own keys by itself too, also to an owner of a workspace.
+    f.sqlite.prepare("UPDATE team_workspace_memberships SET role='owner' WHERE user_id=?").run(member);
+    const env = { ...f.env, MODEL_CREDENTIAL_KEY: "ab".repeat(32) } as Env;
+    const save = (headers: Record<string, string>) => handleOrgModelKeys(request("/api/org/model-keys/openai", "PUT", { apiKey: "sk-company-key" }, { cookie, ...headers }), env);
+    expect((await save({}))?.status).toBe(403);
+    expect((await save({ "X-Shiba-Workspace": workspaceId }))?.status).toBe(200);
+    expect(f.sqlite.prepare("SELECT org_id FROM org_secrets").all()).toEqual([{ org_id: `team:${workspaceId}` }]);
   });
 });
