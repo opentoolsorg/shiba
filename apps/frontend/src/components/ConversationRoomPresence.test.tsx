@@ -21,10 +21,20 @@ describe("conversation room status", () => {
 
     expect(screen.getAllByRole("status")[0]?.textContent).toContain("2 viewers here");
     expect(screen.getAllByRole("status")[0]?.textContent).toContain("Another viewer is typing");
-    expect(screen.getByRole("list", { name: "Room viewers" }).textContent).toContain("owner@example.test (this tab)");
-    expect(screen.getByRole("list", { name: "Room viewers" }).textContent).toContain("owner@example.test (another tab)");
+    expect(screen.getAllByTitle("owner@example.test").map((item) => item.textContent)).toEqual(["owner (this tab)", "owner (another tab)"]);
     expect(screen.getByRole("status", { name: "Live agent response from another viewer" }).textContent)
       .toContain("Working through it");
+  });
+});
+
+describe("conversation viewer names", () => {
+  const viewer = (viewerId: string, label: string, typing = false) => ({ viewerId, joinedAt: 1, typing, label });
+  it("names another person who types, and gives the whole address when two would read the same", () => {
+    const { container } = render(<ConversationRoomPresence status="connected" viewerId="self" viewers={[
+      viewer("self", "asha@a.test"), viewer("v2", "ben@a.test", true), viewer("v3", "asha@b.test"),
+    ]} />);
+    expect(container.textContent).toContain("ben is typing");
+    expect([...container.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["asha@a.test (this tab)", "ben", "asha@b.test"]);
   });
 });
 

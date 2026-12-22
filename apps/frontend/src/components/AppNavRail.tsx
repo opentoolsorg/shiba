@@ -233,7 +233,7 @@ export function AppNavRail({
           aria-label="Shiba Home"
           className="shiba-shell-icon"
         >
-          <ShibaMark className="size-[22px]" decorative />
+          <ShibaMark className="size-[22px]" small decorative />
         </a>
         {sheet ? (
           <>
@@ -566,7 +566,7 @@ export function AppNavRail({
             className="shiba-shell-icon"
             aria-label={accountEmail ? `${accountEmail} · workspace` : "Workspace profile"}
           >
-            <ShibaMark className="size-5" decorative />
+            <ShibaMark className="size-5" small decorative />
           </MenuTrigger>
           <MenuContent flush side={sheet ? "top" : "right"} align="end" className="w-60">
             <div className="border-b border-(--border-1) px-3 py-2 text-xs">

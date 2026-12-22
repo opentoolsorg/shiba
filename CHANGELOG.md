@@ -15,6 +15,9 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- AI employees answer in a team's group chats. Mention one, and it answers in the thread for everyone. A follow-up in that thread needs no mention. At most three employees answer one message. The company's AI key pays, and each answer counts toward the daily limit. In a group chat, an employee has no connected apps and no private notes. Coding work still needs **Request employee work** and an approval.
+- A link can name only a team workspace, such as `/home/?workspace=<id>`. It opens the page in its path in that workspace. A link that cannot open says why: the address is wrong, or you are not a member.
+- **Home** shows a board of the AI employees: where each one works in Slack and when it last answered. People who manage an employee also see a problem with its connection, and **Put in Slack**. Employee cards have a Slack badge. **Employees → Slack** lists recent conversations in public channels and opens each one. Only people who manage the employee see them. Direct messages and private channels are never shown. Migration `0117_slack_employee_channels.sql`.
 - **Employees → Slack** gives an AI employee its own Slack app, with its own name, picture and @mention. People mention it in a channel or send it a direct message, and it answers in Slack without an approval card for each question. Shiba prepares the app, and a Slack admin creates it and pastes two keys. The keys are stored encrypted. The company's own AI key pays, and each answer counts toward its daily limit. The employee can use a person's connected apps from Slack only after that person allows it. It does not answer guests, or channels shared with another company. Migration `0113_slack_employee_connections.sql`.
 - The shared Slack app can answer one channel as one AI employee, under that employee's name and picture. This is for the workspace that runs Shiba.
 - A person without an invitation can ask for access. **Ask for access** on the sign-in page takes a work email, a company name, an optional name and an optional note, and `/app/?access=request` opens it directly. The first account of the deployment sees the requests on its personal **Home**. **Invite** makes a workspace for the company and emails its first owner a link that works for 24 hours. When no email can go out, Home gives the link to copy. Sign-up stays by invitation only. Needs migration 0112.
@@ -148,6 +151,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- **Home** and employee cards no longer show the name of a Slack channel that turned private. Shiba checks a name with Slack again after five minutes. Threads in private channels count only for people who manage the employee.
+- A name in code, or in a package such as `@shiba/shared`, is not a mention.
+- `/custom-agents/<id>/` opens the employee. Before, it was an empty page. In a team, the Employees panel no longer shows the personal Shiba session or a second Jobs and Employees link, and the page no longer asks for a primary employee, which changes nothing in a team.
 - On a phone, **All conversations** works while a conversation loads or cannot load. A notification opens its message when the list covers the chat.
 - A conversation counts as read only up to the messages on the screen. Before, a failed reload could hide a new message as read.
 - When a group chat has no owner left, a workspace owner or admin in that chat sees the controls to invite and remove people.
@@ -169,6 +175,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
+- Messages and the message box in group chats show mentions as names, such as `@Ava`. Two equal names also show an email address or a part of the employee's ID. A person appears with the name from their account in place of the email address. An AI employee's answer shows its formatting.
 - The website has a new tab icon, drawn from the Shiba character.
 - The website has a phone design on every page. Cards become short rows, demo films fit the screen, and tables keep their first column in view. The menu opens as a panel on the right, and a Resources menu holds the docs, blog, research and API reference.
 - Slack replies of a coding task for an AI employee show the employee's name and emoji, not "Shiba Lead" or "Shiba Fixer".

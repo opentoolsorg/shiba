@@ -465,6 +465,18 @@ export class EmployeeRuntimeStore {
     }
   }
 
+  /** Erases the words of a conversation that another place keeps. The turns stay, because the employee's status counts them. */
+  eraseConversationWords(conversationId: string): void {
+    const clean = cleanId(conversationId, "conversationId");
+    for (const table of ["messages", "summaries", "stream_events", "profiles"]) {
+      this.exec(`DELETE FROM employee_runtime_${table} WHERE conversation_id=?`, clean);
+    }
+    // Without its words an interrupted turn cannot be recovered, so it must not wait for that.
+    this.exec(
+      `UPDATE employee_runtime_executions SET input_json='{}',status=CASE status WHEN 'interrupted' THEN 'failed' ELSE status END WHERE conversation_id=?`, clean,
+    );
+  }
+
   createMemory(input: EmployeeRuntimeMemoryWrite & { now?: number; origin?: "manual" | "automatic"; protectedMemoryIds?: string[] }): EmployeeRuntimeMemory {
     const scope = canonicalMemoryScope(input.scope);
     if (scope === "personal" && !input.conversationId) throw new InputError("Personal memories require conversationId.");
@@ -945,11 +957,12 @@ export class EmployeeRuntimeStore {
   }
 
   private pruneExecutions(): void {
-    // A busy Slack channel must not push out the turns that people see in the dashboard.
-    for (const group of ["LIKE", "NOT LIKE"]) {
+    // A busy Slack channel or group chat must not push out the turns that people see in the dashboard.
+    const outside = "(conversation_id LIKE 'slack:%' OR conversation_id LIKE 'room:%')";
+    for (const group of [outside, `NOT ${outside}`]) {
       this.exec(
-        `DELETE FROM employee_runtime_executions WHERE conversation_id ${group} 'slack:%' AND id NOT IN (
-          SELECT id FROM employee_runtime_executions WHERE conversation_id ${group} 'slack:%' ORDER BY created_at DESC, rowid DESC,id DESC LIMIT ?
+        `DELETE FROM employee_runtime_executions WHERE ${group} AND id NOT IN (
+          SELECT id FROM employee_runtime_executions WHERE ${group} ORDER BY created_at DESC, rowid DESC,id DESC LIMIT ?
         )`, MAX_EXECUTIONS,
       );
     }

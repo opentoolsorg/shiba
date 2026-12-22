@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleCheck,
   Clock3,
+  MessageSquare,
   PanelLeft,
   Plus,
   ShieldCheck,
@@ -24,14 +25,15 @@ import {
   statusLabel,
 } from "../ui-helpers";
 import type { StoredApprovalDecisions } from "../state/approvals";
-import type { AgentPrincipal, RetainedRun, StoredApproval } from "../types";
+import type { RetainedRun, StoredApproval } from "../types";
 import type { PendingApproval } from "../ui-helpers";
 import type { AppNavView } from "./AppNavRail";
 import { MainCard, EmptyState, type Scope } from "./ui/ContextPanel";
 import { ApprovalCard } from "./ApprovalCard";
 import { StoredApprovalCard } from "./WorkspacePanel";
-import { AgentAvatar } from "./AgentAvatar";
 import { AppRequestsNotice } from "./apps/AppRequestsNotice";
+import { EmployeeBoard } from "./employees/EmployeeBoard";
+import { useEmployeeSurfaces } from "../employee-surfaces";
 import type { OrganizationEmployee } from "./WorkOrganizationView";
 import { teamWorkNeedsViewer, type TeamWorkItem } from "../team-work-items";
 
@@ -44,7 +46,6 @@ export interface DashboardViewProps {
   /** The approvals owner's decision state; stored cards decide through it. */
   storedApprovalDecisions?: StoredApprovalDecisions;
   orchestratorName?: string | null;
-  agents: AgentPrincipal[];
   connectionLabel: string;
   connectionTone: "ok" | "pending" | "error";
   launchBlocked?: boolean;
@@ -53,12 +54,19 @@ export interface DashboardViewProps {
   onNewTask: () => void;
   onInspectRun: (runId: string) => void;
   employees?: readonly OrganizationEmployee[];
+  employeesLoading?: boolean;
+  employeesError?: string | null;
+  onRetryEmployees?: () => void;
+  canCreateEmployees?: boolean;
   workspaceId?: string;
   workspaceName?: string;
   currentActorId?: string;
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
   onOpenEmployee?: (employeeId: string) => void;
+  onChatWithEmployee?: (employeeId: string) => void;
+  /** Opens the Slack section of one employee. */
+  onOpenEmployeeSlack?: (employeeId: string) => void;
   onOpenSharedTask?: (task: TeamWorkItem) => void;
   scope?: Scope;
   /** First steps, shown above the numbers while a workspace is new. */
@@ -82,7 +90,6 @@ export function DashboardView({
   onDecideApproval,
   storedApprovalDecisions,
   orchestratorName,
-  agents,
   connectionLabel,
   connectionTone,
   launchBlocked = false,
@@ -91,12 +98,18 @@ export function DashboardView({
   onNewTask,
   onInspectRun,
   employees = [],
+  employeesLoading = false,
+  employeesError = null,
+  onRetryEmployees,
+  canCreateEmployees = true,
   workspaceId,
   workspaceName,
   currentActorId,
   sharedTasks = [],
   sharedTasksLoading = false,
   onOpenEmployee,
+  onChatWithEmployee,
+  onOpenEmployeeSlack,
   onOpenSharedTask,
   scope = "personal",
   start,
@@ -131,7 +144,9 @@ export function DashboardView({
         .slice(0, 6),
     [runs],
   );
-  const liveAgents = agents.filter((agent) => agent.live).length;
+  const surfaces = useEmployeeSurfaces(workspaceId);
+  const slackThreads = surfaces.data?.employees.reduce((sum, { recentThreads }) => sum + recentThreads, 0) ?? null;
+  const usesSlack = surfaces.data?.employees.some(({ places }) => places.length > 0) ?? false;
   const openSharedTasks = useMemo(
     () => sharedTasks.filter((task) => !task.archived && !["done", "completed", "cancelled"].includes(task.status)),
     [sharedTasks],
@@ -143,7 +158,7 @@ export function DashboardView({
     const sharedWorking = assigned.filter((task) => ["in-progress", "running", "queued"].includes(task.status)).length;
     const activeRunWorking = workspaceScope ? 0 : runs.filter((run) => run.customAgentId === employee.id && ["running", "pending", "queued"].includes(run.status)).length;
     const working = sharedWorking + activeRunWorking;
-    return { employee, assigned, needsViewer, working, status: working ? "working" as const : needsViewer ? "needs-approval" as const : "idle" as const };
+    return { employee, open: assigned.length, needsViewer, working };
   }), [employees, openSharedTasks, runs, workspaceScope]);
   const visibleSharedTasks = openSharedTasks.slice(0, 6);
   const workspaceReviewTasks = openSharedTasks.filter(teamWorkNeedsViewer);
@@ -158,7 +173,6 @@ export function DashboardView({
         .filter((approval) => storedApprovalDecisions?.decisions[approval.approvalId] === undefined)
         .sort((a, b) => b.createdAt - a.createdAt);
   const needsYouCount = workspaceScope ? workspaceReviewTasks.length : homePendingApprovals.length + homeStoredApprovals.length;
-  const workingEmployees = employeeRows.filter((row) => row.working > 0).length;
   const workspaceActiveTasks = openSharedTasks.filter((task) => ["queued", "running", "in-progress", "needs-approval"].includes(task.status)).length;
   const workspaceCompletedTasks = sharedTasks.filter((task) => task.status === "done" || task.status === "completed").length;
   const workspaceTerminalTasks = sharedTasks.filter((task) => ["done", "completed", "blocked", "cancelled"].includes(task.status)).length;
@@ -321,6 +335,19 @@ export function DashboardView({
             </section>
           ) : null}
 
+          <EmployeeBoard
+            rows={employeeRows}
+            loading={employeesLoading}
+            failed={Boolean(employeesError)}
+            onRetry={onRetryEmployees}
+            canCreate={canCreateEmployees}
+            surfaces={surfaces}
+            onOpen={(id) => onOpenEmployee ? onOpenEmployee(id) : onNavigate("custom-agents")}
+            onOpenRoster={() => onNavigate("custom-agents")}
+            onChat={onChatWithEmployee}
+            onOpenSlack={onOpenEmployeeSlack}
+          />
+
           <section aria-label="Run summary" className="shiba-overview-stats">
             {(workspaceScope
               ? ([
@@ -332,10 +359,10 @@ export function DashboardView({
                   view: "work",
                 },
                 {
-                  label: "AI employees",
-                  value: employees.length,
-                  detail: `${workingEmployees} working on shared tasks`,
-                  icon: Terminal,
+                  label: "Slack threads",
+                  value: usesSlack ? slackThreads ?? "—" : "—",
+                  detail: usesSlack ? `With AI employees, last ${surfaces.data?.days ?? 7} days` : surfaces.data ? "No employee is in Slack yet" : "Not checked yet",
+                  icon: MessageSquare,
                   view: "custom-agents",
                 },
                 {
@@ -407,7 +434,8 @@ export function DashboardView({
             ))}
           </section>
 
-          <section className="shiba-overview-next" aria-labelledby="dashboard-next-title">
+          {/* A quiet team needs no suggestion here: the first steps and the employees above say what to do. */}
+          {workspaceScope && approvalCount === 0 && inMotion.count === 0 ? null : <section className="shiba-overview-next" aria-labelledby="dashboard-next-title">
             <span className="shiba-overview-next-icon">
               <NextIcon className="size-5" aria-hidden="true" />
             </span>
@@ -423,7 +451,7 @@ export function DashboardView({
               {nextStep.action}
               <ArrowRight className="size-4" aria-hidden="true" />
             </button>
-          </section>
+          </section>}
 
           {workspaceId ? (
             <section className="shiba-overview-panel" aria-labelledby="dashboard-work-title">
@@ -471,8 +499,8 @@ export function DashboardView({
             </section>
           ) : null}
 
-          <div className="shiba-overview-columns">
-            {workspaceScope ? null : (
+          {/* In a team, the shared work queue above already lists what waits for a review. */}
+          {workspaceScope ? null : <div className="shiba-overview-columns">
             <section className="shiba-overview-panel" aria-labelledby="dashboard-recent-title">
               <header className="shiba-overview-section-header">
                 <div>
@@ -550,119 +578,66 @@ export function DashboardView({
                 </span>
               </footer>
             </section>
-            )}
 
-            <div className="flex min-w-0 flex-col gap-4">
-              <section className="shiba-overview-panel" aria-labelledby="dashboard-approvals-title">
-                <header className="shiba-overview-section-header">
-                  <div>
-                    <h2 id="dashboard-approvals-title">Needs your review</h2>
-                    <p>Approval stays in your hands</p>
-                  </div>
-                  <ShieldCheck
-                    className="size-4 shrink-0 text-(--icon-muted)"
-                    aria-hidden="true"
-                  />
-                </header>
-                {approvalCount === 0 ? (
-                  <div className="flex items-center gap-3 p-5 text-sm">
-                    <span className="shiba-overview-clear-icon">
-                      <Check className="size-4" aria-hidden="true" />
+            <section className="shiba-overview-panel" aria-labelledby="dashboard-approvals-title">
+              <header className="shiba-overview-section-header">
+                <div>
+                  <h2 id="dashboard-approvals-title">Needs your review</h2>
+                  <p>Approval stays in your hands</p>
+                </div>
+                <ShieldCheck
+                  className="size-4 shrink-0 text-(--icon-muted)"
+                  aria-hidden="true"
+                />
+              </header>
+              {approvalCount === 0 ? (
+                <div className="flex items-center gap-3 p-5 text-sm">
+                  <span className="shiba-overview-clear-icon">
+                    <Check className="size-4" aria-hidden="true" />
+                  </span>
+                  <span>
+                    Nothing waiting on you.
+                    <span className="mt-1 block text-xs text-(--muted-foreground-2)">
+                      New requests will appear here.
                     </span>
-                    <span>
-                      Nothing waiting on you.
-                      <span className="mt-1 block text-xs text-(--muted-foreground-2)">
-                        New requests will appear here.
-                      </span>
-                    </span>
-                  </div>
-                ) : (
-                  <>
-                    <ul className="shiba-overview-approval-list">
-                      {workspaceScope ? workspaceReviewTasks.slice(0, 3).map((task) => (
-                        <li key={task.id}>
-                          <span className="block truncate font-medium">{task.title}</span>
-                          <span className="mt-1 block truncate text-xs text-(--muted-foreground-2)">
-                            {task.assigneeName ?? (task.assigneeKind === "agent" ? "Employee" : "Member")} · {task.roomTitle || "Workspace"}
-                          </span>
-                        </li>
-                      )) : null}
-                      {workspaceScope ? null : pendingApprovals.slice(0, 3).map((approval) => (
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <ul className="shiba-overview-approval-list">
+                    {pendingApprovals.slice(0, 3).map((approval) => (
+                      <li key={approval.approvalId}>
+                        <span className="block truncate font-medium">{approval.tool}</span>
+                        <span className="mt-1 block text-xs text-(--muted-foreground-2)">
+                          Chat session · pending review
+                        </span>
+                      </li>
+                    ))}
+                    {storedApprovals
+                      .slice(0, Math.max(0, 3 - pendingApprovals.length))
+                      .map((approval) => (
                         <li key={approval.approvalId}>
-                          <span className="block truncate font-medium">{approval.tool}</span>
-                          <span className="mt-1 block text-xs text-(--muted-foreground-2)">
-                            Chat session · pending review
+                          <span className="block truncate font-medium">{approval.task}</span>
+                          <span className="mt-1 block truncate text-xs text-(--muted-foreground-2)">
+                            {parseRepoName(approval.repoUrl)} · {approval.kind ?? "run"}
                           </span>
                         </li>
                       ))}
-                      {workspaceScope ? null : storedApprovals
-                        .slice(0, Math.max(0, 3 - pendingApprovals.length))
-                        .map((approval) => (
-                          <li key={approval.approvalId}>
-                            <span className="block truncate font-medium">{approval.task}</span>
-                            <span className="mt-1 block truncate text-xs text-(--muted-foreground-2)">
-                              {parseRepoName(approval.repoUrl)} · {approval.kind ?? "run"}
-                            </span>
-                          </li>
-                        ))}
-                    </ul>
-                    <div className="shiba-overview-panel-footer">
-                      <span>{approvalCount} pending</span>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(reviewView)}
-                        className="shiba-overview-link"
-                      >
-                        Review all <ArrowRight className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </>
-                )}
-              </section>
-              <section className="shiba-overview-panel" aria-labelledby="dashboard-agents-title">
-                <header className="shiba-overview-section-header">
-                  <div>
-                    <h2 id="dashboard-agents-title">AI employees</h2>
-                    <p>
-                      {employees.length ? `${workingEmployees}/${employees.length} working · your employee roster` : workspaceScope ? "Build your workspace roster" : `${liveAgents}/${agents.length} MCP principals live`}
-                    </p>
-                  </div>
-                </header>
-                {employees.length === 0 ? (
-                  <div className="flex items-center gap-3 p-5 text-sm">
-                    <span className="shiba-overview-clear-icon"><Plus className="size-4" aria-hidden="true" /></span>
-                    <span>No employees yet.<span className="mt-1 block text-xs text-(--muted-foreground-2)">Create one from a role, then assign work from the queue.</span></span>
-                  </div>
-                ) : (
-                  <ul className="shiba-overview-agent-list">
-                    {employeeRows.slice(0, 5).map(({ employee, assigned, needsViewer, working, status }) => (
-                      <li key={employee.id}>
-                        <button type="button" onClick={() => onOpenEmployee ? onOpenEmployee(employee.id) : onNavigate("custom-agents")} className="flex min-h-11 w-full min-w-0 items-center gap-2 text-left">
-                          <AgentAvatar id={employee.id} name={employee.name} size={30} status={status} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} avatar={employee.config ? null : undefined} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">{employee.name}</span>
-                            <span className="block truncate text-[12px] text-(--muted-foreground-2)">{employee.role}</span>
-                          </span>
-                          <span className="text-right text-[12px] text-(--muted-foreground-2)">
-                            {working ? `${working} working` : needsViewer ? `${needsViewer} review` : `${assigned.length} open`}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
                   </ul>
-                )}
-                <div className="shiba-overview-panel-footer">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate("custom-agents")}
-                    className="shiba-overview-link"
-                  >
-                    {employees.length ? "Open roster" : "Create employee"} <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </section>
-            </div>
-          </div>
+                  <div className="shiba-overview-panel-footer">
+                    <span>{approvalCount} pending</span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(reviewView)}
+                      className="shiba-overview-link"
+                    >
+                      Review all <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          </div>}
 
           <section aria-labelledby="dashboard-shortcuts-title">
             <div className="mb-3">
@@ -693,12 +668,12 @@ export function DashboardView({
                     detail: "Manage memory and source documents",
                     icon: BookOpen,
                   },
-                  {
-                    id: "custom-agents",
+                  ...(workspaceScope ? [] : [{
+                    id: "custom-agents" as const,
                     title: "Meet your agents",
                     detail: "Instructions, defaults, and tool access",
                     icon: Terminal,
-                  },
+                  }]),
                 ] as const
               ).map((shortcut) => (
                 <button

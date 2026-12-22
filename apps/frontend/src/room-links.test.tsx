@@ -25,9 +25,34 @@ describe("canonical workspace room links", () => {
     expect(readRoomLink(url.search)).toEqual(link);
     expect(() => roomLinkUrl({ ...link, workspaceId: "personal" }, url.origin)).toThrow();
   });
-  it.each(["?room=x", `?workspace=${workspaceId}`, `?workspace=personal&room=${roomId}`,
+  it.each(["?room=x", "?workspace=personal", "?workspace=", `?workspace=${workspaceId}&workspace=${workspaceId}`, `?workspace=${workspaceId}&room=`, `?workspace=personal&room=${roomId}`,
     `?workspace=${workspaceId}&room=${roomId}&room=${roomId}`, `?workspace=${workspaceId}&room=../private`])("blocks malformed selectors rather than treating them as personal: %s", (search) => {
     expect(readRoomLink(search)).toBe("invalid");
+  });
+  it("opens a workspace link without a room, only for a member", async () => {
+    window.history.replaceState(null, "", `/?workspace=${workspaceId}`);
+    const value = directory();
+    const { result, rerender } = renderHook(({ value }) => useRoomLinkRoute(actor, value), { initialProps: { value } });
+    await waitFor(() => expect(value.selectWorkspace).toHaveBeenCalledWith(workspaceId));
+    expect(result.current).toMatchObject({ ready: false, problem: null });
+    rerender({ value: { ...value, selectedWorkspaceId: workspaceId } });
+    expect(result.current).toMatchObject({ ready: true, problem: null, roomId: undefined });
+    act(() => result.current.onRoomChange(roomId));
+    expect(readRoomLink(window.location.search)).toEqual(link);
+    expect(result.current.roomId).toBe(roomId);
+  });
+  it("says why a link cannot open, only after the directory answered", () => {
+    window.history.replaceState(null, "", `/threads/?workspace=${workspaceId}`);
+    const waiting = { ...directory(), workspaces: [], verified: false, loading: true };
+    const { result, rerender } = renderHook(({ value }) => useRoomLinkRoute(actor, value), { initialProps: { value: waiting } });
+    expect(result.current.problem).toBeNull();
+    rerender({ value: { ...waiting, verified: true, loading: false } });
+    expect(result.current).toMatchObject({ ready: false, problem: "no-access" });
+    expect(waiting.selectWorkspace).not.toHaveBeenCalled();
+    act(() => { window.history.replaceState(null, "", "/threads/?room=broken"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(result.current.problem).toBe("invalid");
+    act(() => result.current.clear());
+    expect(result.current).toMatchObject({ ready: true, problem: null });
   });
   it("ignores unrelated view parameters", () => expect(readRoomLink("?view=work")).toBeNull());
   it("leaves a project deep link's workspace selector to the project route", () => {

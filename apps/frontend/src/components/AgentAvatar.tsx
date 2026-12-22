@@ -61,7 +61,7 @@ export function AgentAvatar({ id, name, size = 40, status, role, mascotPreset, l
         decorative ? <span aria-hidden="true" className={initialsClass} style={{ fontSize: Math.max(10, size * 0.38) }}>{initials(name)}</span>
         : <span role="img" aria-label={name} className={initialsClass} style={{ fontSize: Math.max(10, size * 0.38) }}>{initials(name)}</span>
       ) : (
-        <AgentMascot look={resolved} expression={expression} live={live} label={decorative ? undefined : name} />
+        <AgentMascot look={resolved} expression={expression} live={live} small={size <= 24} label={decorative ? undefined : name} />
       )}
       {status ? <span role="img" aria-label={status} className={`absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${statusColor[status]} ${status === "working" ? "motion-safe:animate-pulse" : ""}`} /> : null}
     </span>

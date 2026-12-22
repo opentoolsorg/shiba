@@ -36,9 +36,11 @@ export interface AgentsPanelProps {
   /** Opens this bot's page with its own panel, instead of leaving for the roster. */
   onOpenAgent?: (id?: string) => void;
   onNewAgent?: () => void;
-  /** Opens the roster page of every employee. */
+  /** Opens the roster page of every employee. Absent where the area links above already have Employees and Jobs. */
   onOpenRoster?: () => void;
   rosterActive?: boolean;
+  /** False in a team: the built-in Shiba and its default session belong to one person. */
+  showDefault?: boolean;
   ownerName?: string;
   workspaceName?: string;
   /** The bot registry is still loading; rows appear as placeholders rather than an empty Shiba row. */
@@ -85,6 +87,7 @@ export function AgentsPanel({
   onNewAgent,
   onOpenRoster,
   rosterActive = false,
+  showDefault = true,
   ownerName,
   workspaceName,
   loading = false,
@@ -157,7 +160,7 @@ export function AgentsPanel({
     subtitle: "This employee is archived, deleted, or not available to your account",
     threads: orphanThreads.filter((thread) => threadAgentId(thread) === id).sort(byRecent),
   }));
-  const matchingRows = [defaultRow, ...customRows, ...unavailableRows].filter((row) => matchesIdentity(row) || matchingThreads(row).length > 0);
+  const matchingRows = [...(showDefault ? [defaultRow] : []), ...customRows, ...unavailableRows].filter((row) => matchesIdentity(row) || matchingThreads(row).length > 0);
   const rows = [
     ...matchingRows.filter((row) => row.id === DEFAULT_AGENT_ID),
     ...matchingRows.filter((row) => row.id.startsWith("unavailable:")),
@@ -261,11 +264,13 @@ export function AgentsPanel({
         ) : null}
         {rows.length === 0 && !loading && !error ? (
           <p className="px-2 py-3 text-center text-[12px] text-(--muted-foreground-1)">
-            No matching employees
+            {query ? "No matching employees" : "No employees yet"}
           </p>
         ) : null}
-        <PanelNavItem icon={CheckSquare} label="Jobs" active={active === "jobs"} onClick={() => onSelect("jobs")} />
-        {onOpenRoster ? <PanelNavItem icon={Users} label="All employees" active={rosterActive} onClick={onOpenRoster} /> : null}
+        {onOpenRoster ? <>
+          <PanelNavItem icon={CheckSquare} label="Jobs" active={active === "jobs"} onClick={() => onSelect("jobs")} />
+          <PanelNavItem icon={Users} label="All employees" active={rosterActive} onClick={onOpenRoster} />
+        </> : null}
         <ul className="flex flex-col gap-0.5" aria-label="Employees">
           {rows.map((row) => {
             const isDefault = row.id === DEFAULT_AGENT_ID;

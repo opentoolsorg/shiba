@@ -134,7 +134,7 @@ function EmployeePageBody({
     </button>
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex min-w-0 items-center gap-4">
-        <AgentAvatar id={employee.slug} name={config.name} mascotPreset={config.mascotPreset} look={config.look} avatar={config.avatar} role={role} size={56} decorative />
+        <AgentAvatar id={employee.id} name={config.name} mascotPreset={config.mascotPreset} look={config.look} avatar={config.avatar} role={role} size={56} decorative />
         <div className="min-w-0">
           <h1 ref={heading} tabIndex={-1} className="wrap-break-word font-(family-name:--font-display) text-xl font-semibold text-(--fg) focus:outline-hidden">{config.name}</h1>
           <p className={`text-xs ${MUTED}`}>{[config.title, employeeRoleLabel(role)].filter(Boolean).join(" · ")}</p>

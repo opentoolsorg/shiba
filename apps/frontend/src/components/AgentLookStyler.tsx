@@ -16,11 +16,8 @@ import {
   type CustomAgentMascotPreset,
 } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
+import { MASCOT_EYE_LABELS, MASCOT_MARKS, MASCOT_WEAR } from "../agent-mascot-parts";
 import { AgentMascot } from "./AgentMascot";
-
-function titleCase(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
 
 function LookTile({ label, selected, onPick, children }: {
   label: string;
@@ -93,7 +90,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </button>
           </div>
           <p className="text-center text-[12px] text-(--muted-foreground-2)">
-            {custom ? "Custom avatar" : automatic ? "Default robot portrait" : "Matched to name and role"}
+            {custom ? "Custom avatar" : automatic ? "Automatic portrait" : "Matched to name and role"}
           </p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -117,12 +114,12 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Shape</span>
-            <div role="group" aria-label="Shape" className="flex flex-wrap gap-1.5">
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Extra</span>
+            <div role="group" aria-label="Extra" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_SHAPES.map((option) => (
                 <LookTile
                   key={option}
-                  label={titleCase(option)}
+                  label={MASCOT_MARKS[option].label}
                   selected={custom && preview.shape === option}
                   onPick={() => pick({ shape: option as AgentMascotShape })}
                 >
@@ -134,9 +131,9 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Color</span>
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Coat</span>
             <RadioGroupRoot
-              aria-label="Shell color"
+              aria-label="Coat color"
               value={preview.color}
               onValueChange={(next) => { if (next) pick({ color: next }); }}
               onKeyDown={(event) => {
@@ -149,15 +146,15 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
               }}
               className="gap-1.5"
             >
-              {AGENT_MASCOT_FURS.map((shell) => (
+              {AGENT_MASCOT_FURS.map((coat) => (
                 <RadioControl
-                  key={shell.id}
-                  value={shell.hex}
-                  aria-label={shell.label}
-                  title={shell.label}
-                  className={`size-11 rounded border ${custom && preview.color === shell.hex ? "border-(--accent-border)" : "border-(--border-1)"}`}
+                  key={coat.id}
+                  value={coat.hex}
+                  aria-label={coat.label}
+                  title={coat.label}
+                  className={`size-11 rounded border ${custom && preview.color === coat.hex ? "border-(--accent-border)" : "border-(--border-1)"}`}
                 >
-                  <span className="size-6 rounded-sm border border-black/10" style={{ background: shell.hex }} />
+                  <span className="size-6 rounded-sm border border-black/10" style={{ background: coat.hex }} />
                 </RadioControl>
               ))}
             </RadioGroupRoot>
@@ -168,7 +165,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
               {AGENT_MASCOT_EYES.map((option) => (
                 <LookTile
                   key={option}
-                  label={titleCase(option)}
+                  label={MASCOT_EYE_LABELS[option]}
                   selected={custom && preview.eyes === option}
                   onPick={() => pick({ eyes: option as AgentMascotEyes })}
                 >
@@ -180,12 +177,12 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Accessory</span>
-            <div role="group" aria-label="Accessory" className="flex flex-wrap gap-1.5">
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Headwear</span>
+            <div role="group" aria-label="Headwear" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_ACCS.map((option) => (
                 <LookTile
                   key={option}
-                  label={titleCase(option)}
+                  label={MASCOT_WEAR[option].label}
                   selected={custom && preview.acc === option}
                   onPick={() => pick({ acc: option as AgentMascotAcc })}
                 >

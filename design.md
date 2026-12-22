@@ -342,9 +342,10 @@ short lines and much space. Panels have a radius of 20px to 36px. Buttons are
 full pills, at least 44px high. No eyebrow labels and no 01, 02, 03 numbering.
 
 **The crew.** One character, seven coats, five states (`idle`, `thinking`,
-`asking`, `done`, `love`), drawn in `src/lib/crew.ts`. Each job has a coat and
-one thing to wear, so nobody has to read the colour. `/mascot-preview/` shows
-them all. The state must fit the words beside it.
+`asking`, `done`, `love`), drawn in `packages/shared/src/crew-art.ts`. Each job
+has a coat and one thing to wear, so nobody has to read the colour.
+`/mascot-preview/` shows them all. The dashboard draws the same heads for AI
+employees (`AgentMascot.tsx`), and a job has the same coat and headwear there. The state must fit the words beside it.
 
 **Motion.** The crew may move in a loop. Interface motion stays under 300ms.
 Only transform and opacity move, and hover motion runs only on devices that

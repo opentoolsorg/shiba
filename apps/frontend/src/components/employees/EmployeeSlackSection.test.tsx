@@ -18,6 +18,8 @@ const state = (connections: SlackEmployeeConnection[] = [], extra: Partial<Slack
 function serve(...replies: Array<unknown | Response>) {
   const calls: Array<{ path: string; method: string; workspace: string | null; body: unknown }> = [];
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
+    // The conversations of a connected employee have their own test.
+    if (path.endsWith("/surfaces/slack/conversations")) return Response.json({ conversations: [], hidden: { count: 0, lastAt: null } });
     calls.push({ path, method: init.method ?? "GET", workspace: new Headers(init.headers).get("X-Shiba-Workspace"), body: init.body ? JSON.parse(String(init.body)) : undefined });
     const reply = replies.shift();
     return reply instanceof Response ? reply : Response.json(reply);
@@ -43,6 +45,14 @@ describe("EmployeeSlackSection", () => {
     ]);
     expect(calls[2]).toMatchObject({ workspace: `ws_${"c".repeat(24)}`, body: { botToken: "xoxb-test-token-1", signingSecret: "a".repeat(32) } });
     expect(screen.queryByLabelText(/Signing Secret/)).toBeNull();
+  });
+
+  it("offers another Slack workspace when the employee has its own app", async () => {
+    serve(state([connected]));
+    show();
+    expect(await screen.findByRole("heading", { name: "Add Mia to another Slack workspace" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up another Slack app" })).toBeTruthy();
+    expect(screen.queryByText("Give Mia its own Slack app")).toBeNull();
   });
 
   it("keeps the typed keys and shows Slack's problem when the keys are wrong", async () => {

@@ -1,3 +1,4 @@
+import { teamDisplayNameSql } from "./team-display-name.js";
 import {
   isTeamWorkspaceId, isTeamWorkspaceRole, TEAM_WORKSPACE_INVITATION_TTL_MS,
   type CreatedTeamWorkspaceInvitation, type TeamWorkspaceDetail, type TeamWorkspaceInvitation,
@@ -116,8 +117,7 @@ export async function getTeamWorkspace(env: StoreEnv, workspaceId: string, userI
   const access = `EXISTS(SELECT 1 FROM team_workspace_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.user_id=? AND reader.status='active')`;
   const row = await env.AGENT_AUDIT.prepare(`SELECT * FROM team_workspaces WHERE tenant_id=? AND workspace_id=? AND ${access}`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user).first<WorkspaceRow>();
   if (!row) return null;
-  const displayNameColumn = displayNames ? `,(SELECT MIN(u.name) FROM shiba_auth_account_policy p JOIN "user" u ON u.id=p.account_id
-    WHERE p.email=m.user_id AND lower(u.email)=m.user_id AND u.emailVerified=1 HAVING COUNT(*)=1) AS display_name` : "";
+  const displayNameColumn = displayNames ? `,${teamDisplayNameSql("m.user_id")} AS display_name` : "";
   const members = await env.AGENT_AUDIT.prepare(`SELECT m.workspace_id,m.user_id,m.role,m.version,m.joined_at${displayNameColumn}
     FROM team_workspace_memberships m
     WHERE m.tenant_id=? AND m.workspace_id=? AND m.status='active' AND ${access}

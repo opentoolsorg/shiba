@@ -45,6 +45,7 @@ export interface SlackEmployeeConnectionRow {
   created_at: number;
   updated_at: number;
   last_message_at: number | null;
+  last_answer_at: number | null;
   last_problem: string | null;
 }
 
@@ -191,6 +192,7 @@ export async function addSlackChannel(
     actorId: string;
     teamId: string;
     botUserId: string;
+    teamName: string | null;
     channelId: string;
     channelName: string | null;
     iconUrl: string | null;
@@ -203,12 +205,12 @@ export async function addSlackChannel(
   try {
     await env.AGENT_AUDIT.prepare(
       `INSERT INTO slack_employee_connections
-         (id, org_id, employee_id, kind, state, team_id, bot_user_id, channel_id, channel_name, icon_url, reply_mode, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, 'channel', 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, org_id, employee_id, kind, state, team_id, team_name, bot_user_id, channel_id, channel_name, icon_url, reply_mode, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, 'channel', 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         `slc_${crypto.randomUUID().replaceAll("-", "")}`, input.orgId, input.employeeId, input.teamId,
-        input.botUserId, input.channelId, input.channelName, input.iconUrl, input.replyMode, input.actorId, now, now,
+        input.teamName, input.botUserId, input.channelId, input.channelName, input.iconUrl, input.replyMode, input.actorId, now, now,
       )
       .run();
   } catch (error) {
@@ -267,7 +269,7 @@ export async function slackAppSecret(
   return decryptSecret(cipher, env, PURPOSE, aad(row.id, row.org_id, field));
 }
 
-/** Records the outcome of the latest message, for the setup screen. */
+/** Records the outcome of the latest message. `null` means that the employee answered. */
 export async function noteSlackMessage(
   env: StoreEnv,
   id: string,
@@ -275,9 +277,10 @@ export async function noteSlackMessage(
   now = Date.now(),
 ): Promise<void> {
   await env.AGENT_AUDIT.prepare(
-    "UPDATE slack_employee_connections SET last_message_at = ?, last_problem = ? WHERE id = ? AND state = 'active'",
+    `UPDATE slack_employee_connections SET last_message_at = ?, last_problem = ?, last_answer_at = COALESCE(?, last_answer_at)
+     WHERE id = ? AND state = 'active'`,
   )
-    .bind(now, problem, id)
+    .bind(now, problem, problem === null ? now : null, id)
     .run();
 }
 
@@ -324,4 +327,121 @@ export async function releaseSlackThread(env: StoreEnv, thread: SlackThreadRef):
   )
     .bind(thread.orgId, thread.teamId, thread.channelId, thread.threadTs)
     .run();
+}
+
+export interface SlackChannelRef {
+  orgId: string;
+  teamId: string;
+  channelId: string;
+}
+
+/** Keeps the newest thing that Slack said about a channel. Only a public channel keeps its name. */
+export async function noteSlackChannel(
+  env: StoreEnv,
+  channel: SlackChannelRef & { isPublic: boolean; name: string | null },
+  /** The time before Slack was asked, so a slow older answer cannot replace a newer one. */
+  checkedAt: number,
+): Promise<void> {
+  await env.AGENT_AUDIT.prepare(
+    `INSERT INTO slack_employee_channels (org_id, team_id, channel_id, channel_name, is_public, checked_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (org_id, team_id, channel_id)
+     DO UPDATE SET channel_name = excluded.channel_name, is_public = excluded.is_public, checked_at = excluded.checked_at
+     WHERE excluded.checked_at >= slack_employee_channels.checked_at`,
+  )
+    .bind(
+      channel.orgId, channel.teamId, channel.channelId,
+      channel.isPublic ? (channel.name || channel.channelId).slice(0, 100) : null, channel.isPublic ? 1 : 0, checkedAt,
+    )
+    .run();
+}
+
+/** This name shows that a check runs now. After a check that failed, the name is NULL. */
+const CHECK_RUNS = "";
+
+/**
+ * Takes the next check of a public channel, so many open pages ask Slack once.
+ * The old name is erased first: when the check fails, no name is left to show.
+ * False means that another read was faster.
+ */
+export async function startSlackChannelCheck(env: StoreEnv, channel: SlackChannelRef, lastCheckedAt: number, now: number): Promise<boolean> {
+  const taken = await env.AGENT_AUDIT.prepare(
+    `UPDATE slack_employee_channels SET channel_name = ?, checked_at = ?
+     WHERE org_id = ? AND team_id = ? AND channel_id = ? AND is_public = 1 AND checked_at = ?`,
+  )
+    .bind(CHECK_RUNS, now, channel.orgId, channel.teamId, channel.channelId, lastCheckedAt)
+    .run();
+  return taken.meta.changes === 1;
+}
+
+/** Ends a check without an answer. The channel still counts as public, but has no name. */
+export async function endSlackChannelCheck(env: StoreEnv, channel: SlackChannelRef, startedAt: number): Promise<void> {
+  await env.AGENT_AUDIT.prepare(
+    `UPDATE slack_employee_channels SET channel_name = NULL
+     WHERE org_id = ? AND team_id = ? AND channel_id = ? AND checked_at = ? AND channel_name = ?`,
+  )
+    .bind(channel.orgId, channel.teamId, channel.channelId, startedAt, CHECK_RUNS)
+    .run();
+}
+
+/** A channel that Slack last called public. */
+export interface PublicSlackChannel {
+  /** Such as `#support`. Null while a check runs, and after one that Slack did not answer. */
+  name: string | null;
+  checkRuns: boolean;
+  /** The start of the last check, with or without an answer. */
+  checkedAt: number;
+}
+
+type PublicChannelRow = { team_id: string; channel_id: string; channel_name: string | null; checked_at: number };
+
+const publicSlackChannel = (row: PublicChannelRow): PublicSlackChannel => ({
+  name: row.channel_name ? `#${row.channel_name}` : null, checkRuns: row.channel_name === CHECK_RUNS, checkedAt: Number(row.checked_at),
+});
+
+const MAX_PUBLIC_CHANNELS = 1000;
+
+/** The channels that Slack last called public and where a company's employees worked. The key is `team:channel`. */
+export async function listPublicSlackChannels(env: StoreEnv, orgId: string): Promise<Map<string, PublicSlackChannel>> {
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT team_id, channel_id, channel_name, checked_at FROM slack_employee_channels WHERE org_id = ? AND is_public = 1
+     ORDER BY checked_at DESC LIMIT ?`,
+  )
+    .bind(orgId, MAX_PUBLIC_CHANNELS)
+    .all<PublicChannelRow>();
+  return new Map((rows.results ?? []).map((row) => [`${row.team_id}:${row.channel_id}`, publicSlackChannel(row)]));
+}
+
+export async function getPublicSlackChannel(env: StoreEnv, channel: SlackChannelRef): Promise<PublicSlackChannel | null> {
+  const row = await env.AGENT_AUDIT.prepare(
+    `SELECT team_id, channel_id, channel_name, checked_at FROM slack_employee_channels
+     WHERE org_id = ? AND team_id = ? AND channel_id = ? AND is_public = 1`,
+  )
+    .bind(channel.orgId, channel.teamId, channel.channelId)
+    .first<PublicChannelRow>();
+  return row ? publicSlackChannel(row) : null;
+}
+
+const MAX_PLACES = 500;
+
+/** Every place in Slack where a company's employees work. */
+export async function listSlackPlaces(env: StoreEnv, orgId: string): Promise<SlackEmployeeConnectionRow[]> {
+  const rows = await env.AGENT_AUDIT.prepare(
+    "SELECT * FROM slack_employee_connections WHERE org_id = ? AND state = 'active' ORDER BY created_at, id LIMIT ?",
+  )
+    .bind(orgId, MAX_PLACES)
+    .all<SlackEmployeeConnectionRow>();
+  return rows.results ?? [];
+}
+
+/** The threads of each connection since a time. `public` has only channels that Slack last called public. */
+export async function countSlackThreads(env: StoreEnv, orgId: string, since: number): Promise<Map<string, { all: number; public: number }>> {
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT t.connection_id, COUNT(*) AS all_threads, COUNT(CASE WHEN p.is_public = 1 THEN 1 END) AS public_threads
+     FROM slack_employee_threads t
+     LEFT JOIN slack_employee_channels p ON p.org_id = t.org_id AND p.team_id = t.team_id AND p.channel_id = t.channel_id
+     WHERE t.org_id = ? AND t.updated_at >= ? GROUP BY t.connection_id`,
+  )
+    .bind(orgId, since)
+    .all<{ connection_id: string; all_threads: number; public_threads: number }>();
+  return new Map((rows.results ?? []).map((row) => [row.connection_id, { all: Number(row.all_threads), public: Number(row.public_threads) }]));
 }

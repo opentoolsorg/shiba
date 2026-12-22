@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import type { SlackEmployeeAppSetup, SlackEmployeeState } from "@shiba/shared";
+import type { EmployeeSurfaceConversations, EmployeeSurfacesOverview, EmployeeSurfaceTranscript, SlackEmployeeAppSetup, SlackEmployeeState } from "@shiba/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("agents", () => ({
@@ -25,7 +25,8 @@ import type { ResolvedOrgAuth } from "../src/org-request-auth.js";
 import { isAuthenticated } from "../src/request-auth.js";
 import { handleSlackEmployeeEvents, routeSlackChannelEmployee } from "../src/slack-employee-events.js";
 import { slackChunks, slackText } from "../src/slack-employee-reply.js";
-import { getSlackConnection } from "../src/slack-employee-store.js";
+import { slackPlainText } from "../src/slack-employee-conversations.js";
+import { getSlackConnection, noteSlackChannel } from "../src/slack-employee-store.js";
 import type { SlackEventCallbackBody } from "../src/slack-events.js";
 import { slackEmployeeIdentity } from "../src/slack-persona.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
@@ -50,10 +51,15 @@ function slackApi() {
     scopes: REQUIRED,
     appId: "AOWN01",
     external: false,
+    /** What Slack says about each channel. A channel that is not here is public. */
+    channels: {} as Record<string, Record<string, unknown>>,
     guests: new Set<string>(),
     history: [] as Array<Record<string, unknown>>,
     failPosts: false,
     failLookups: false,
+    failChannels: false,
+    /** How many times a channel was looked up. */
+    channelLookups: 0,
   };
   let clock = 1_800_000_100;
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
@@ -77,8 +83,10 @@ function slackApi() {
           id, team_id: TEAM, deleted: false, is_bot: BOTS.has(id), is_restricted: settings.guests.has(id), profile: { display_name: "Asha" },
         } });
       }
-      case "conversations.info": if (url.searchParams.get("channel")!.startsWith("D")) return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), is_im: true, user: "UASHA" } });
-        return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), name: "support", is_ext_shared: settings.external } });
+      case "conversations.info": settings.channelLookups += 1;
+        if (settings.failChannels) return Response.json({ ok: false, error: "internal_error" });
+        if (url.searchParams.get("channel")!.startsWith("D")) return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), is_im: true, user: "UASHA" } });
+        return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), name: "support", is_ext_shared: settings.external, is_private: false, ...settings.channels[url.searchParams.get("channel")!] } });
       case "conversations.replies": return Response.json({ ok: true, messages: settings.history });
       case "chat.postMessage":
         if (settings.failPosts) return Response.json({ ok: false, error: "not_in_channel" });
@@ -167,6 +175,14 @@ async function connectOwnApp(f: Fixture): Promise<string> {
   return created.connection.id;
 }
 
+const dashboard = (f: Fixture, path: string, as = auth, method = "GET") =>
+  handleCustomAgents(new Request(`https://agents.example.com/api/custom-agents${path}`, {
+    method, headers: { origin: "https://agents.example.com", "content-type": "application/json" }, ...(method === "GET" ? {} : { body: "{}" }),
+  }), f.env, as) as Promise<Response>;
+const overview = async (f: Fixture, as = auth) => await (await dashboard(f, "/surfaces", as)).json() as EmployeeSurfacesOverview;
+const conversationsPath = (f: Fixture, id?: string) => `/${f.employee.id}/surfaces/slack/conversations${id ? `/${encodeURIComponent(id)}` : ""}`;
+const conversations = async (f: Fixture) => await (await dashboard(f, conversationsPath(f))).json() as EmployeeSurfaceConversations;
+
 let eventCount = 0;
 beforeEach(() => { eventCount = 0; });
 
@@ -254,6 +270,16 @@ describe("an employee's own Slack app", () => {
     expect(answer!.body).not.toHaveProperty("username");
     expect(f.prompts[0]!.messages.at(-1)!.content).toBe("Asha: how long is a refund?");
     expect(f.prompts[0]!.messages[0]!.content).toContain("You appear there as Mia from Acme.");
+  });
+
+  it("answers also when the dashboard's record of the channel is not saved", async () => {
+    const { answers, settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    await f.env.AGENT_AUDIT.prepare("DROP TABLE slack_employee_channels").run();
+    await deliver(f, id, event({ text: "<@UOWNBOT> how long is a refund?" }));
+    await settled(1);
+    expect(answers()).toEqual(["The refund takes *5 days*."]);
   });
 
   it("answers a direct message without a thread, and keeps one conversation", async () => {
@@ -372,13 +398,33 @@ describe("an employee's own Slack app", () => {
     const id = await connectOwnApp(f);
     const db = new DatabaseSync(":memory:");
     startRuntime(db, f.env);
-    db.prepare("INSERT INTO employee_slack_messages VALUES(?, ?, '1800000101.000100', 'open', 1)").run(`${id}:EV1`, JSON.stringify({
+    db.prepare("INSERT INTO employee_surface_messages VALUES(?, 'slack', ?, '1800000101.000100', 'open', 1)").run(`slack:${id}:EV1`, JSON.stringify({
       connectionId: id, eventId: "EV1", userId: "UASHA", text: "hi", ts: "1800000000.000001", threadTs: null, channelId: "CSUPPORT", direct: false, addressed: true,
     }));
     startRuntime(db, f.env);
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ method: "update", body: { ts: "1800000101.000100", text: expect.stringContaining("interrupted") } });
-    expect(db.prepare("SELECT state, payload_json FROM employee_slack_messages").get()).toEqual({ state: "done", payload_json: "{}" });
+    expect(db.prepare("SELECT state, payload_json FROM employee_surface_messages").get()).toEqual({ state: "done", payload_json: "{}" });
+  });
+
+  it("answers a message that waited during a restart", async () => {
+    const { sent, answers, settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    const db = new DatabaseSync(":memory:");
+    startRuntime(db, f.env);
+    const waiting = (eventId: string, sign: string | null, createdAt: number) => db.prepare("INSERT INTO employee_surface_messages VALUES(?, 'slack', ?, ?, 'open', ?)").run(`slack:${id}:${eventId}`, JSON.stringify({
+      connectionId: id, eventId, userId: "UASHA", text: "hi", ts: "1800000000.000001", threadTs: null, channelId: "CSUPPORT", direct: false, addressed: true,
+    }), sign, createdAt);
+    waiting("EV1", null, Date.now());
+    // Slack may show something of the second one already, and the third one is too old. Both stay without an answer, as before.
+    waiting("EV2", "", Date.now());
+    waiting("EV3", null, 1);
+    startRuntime(db, f.env);
+    await settled(1);
+    await vi.waitFor(() => expect(db.prepare("SELECT event_id FROM employee_surface_messages WHERE state='open'").all()).toEqual([]));
+    expect(answers()).toEqual(["The refund takes *5 days*."]);
+    expect(sent.filter(({ method }) => method === "update")).toEqual([]);
   });
 
   it("answers one thread in order, and another thread meanwhile", async () => {
@@ -651,5 +697,291 @@ describe("a company's own workspace", () => {
     expect((await row())?.reply_mode).toBe("mentions");
     await read({ replyMode: "all" });
     expect(await row()).toMatchObject({ reply_mode: "all", tool_actor_id: OWNER });
+  });
+});
+
+describe("Slack conversations in the dashboard", () => {
+  const thread = "1800000000.000500";
+
+  it("shows a public channel's conversation with names and plain words", async () => {
+    const { settings, settled } = slackApi();
+    settings.history = [{ ts: "1700000000.000001", user: "UBEN", text: "Order 12 is late" }];
+    const f = await fixture({ answer: async () => "Ask <@UBEN>. The key is xoxb-1234567890-abcdefghijkl" });
+    const id = await connectOwnApp(f);
+    await deliver(f, id, event({ text: "<@UOWNBOT> can <@UBEN> see &lt;this&gt; in <#CSALES|sales>?", thread_ts: "1700000000.000001" }));
+    await settled(1);
+    const { conversations: [listed, ...others], hidden } = await conversations(f);
+    expect(others).toEqual([]);
+    expect(hidden).toEqual({ count: 0, lastAt: null });
+    expect(listed).toMatchObject({ surface: "slack", placeName: "#support", startedBy: "Asha", opening: "can @someone see <this> in #sales?", messageCount: 2 });
+    const transcript = await (await dashboard(f, conversationsPath(f, listed!.id))).json() as EmployeeSurfaceTranscript;
+    expect(transcript).toMatchObject({ placeName: "#support", truncated: false });
+    expect(transcript.messages.map(({ from, name, text }) => [from, name, text])).toEqual([
+      ["person", "Asha", "can @someone see <this> in #sales?"],
+      ["employee", null, expect.stringMatching(/^Ask @someone\. The key is (?!xoxb-1234567890)/)],
+    ]);
+    expect(JSON.stringify([listed, transcript])).not.toMatch(/UBEN|UASHA|UOWNBOT|xoxb-1234567890|Order 12/);
+  });
+
+  it.each([
+    ["a private channel", { is_private: true, name: "layoffs" }],
+    ["a channel of unknown kind", { is_private: undefined, name: "layoffs" }],
+    ["a group direct message", { is_private: false, is_mpim: true, name: "layoffs" }],
+  ])("shows only a number and a time for %s", async (_name, channel) => {
+    const { settings, settled } = slackApi();
+    settings.channels.CSECRET = channel;
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    await deliver(f, id, event({ text: "<@UOWNBOT> who leaves?", channel: "CSECRET", ts: thread }));
+    await settled(1);
+    const response = await dashboard(f, conversationsPath(f));
+    const body = await response.text();
+    expect(JSON.parse(body)).toEqual({ conversations: [], hidden: { count: 1, lastAt: expect.any(Number) } });
+    expect(body).not.toMatch(/layoffs|leaves|CSECRET/);
+    expect((await dashboard(f, conversationsPath(f, `slack:${id}:CSECRET:${thread}`))).status).toBe(404);
+    const stored = await f.env.AGENT_AUDIT.prepare("SELECT channel_name, is_public FROM slack_employee_channels").all();
+    expect(stored.results).toEqual([{ channel_name: null, is_public: 0 }]);
+  });
+
+  it("never shows a direct message, and does not count it", async () => {
+    const { settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    const dm = { type: "message", channel: "DASHA01", text: "my salary" };
+    await deliver(f, id, event(dm));
+    await settled(1);
+    await deliver(f, id, event({ ...dm, thread_ts: thread }));
+    await settled(2);
+    expect(await conversations(f)).toEqual({ conversations: [], hidden: { count: 0, lastAt: null } });
+    // A wrong record must not open it either.
+    await noteSlackChannel(f.env, { orgId: ORG, teamId: TEAM, channelId: "DASHA01", isPublic: true, name: "asha" }, Date.now());
+    for (const last of ["direct", thread]) expect((await dashboard(f, conversationsPath(f, `slack:${id}:DASHA01:${last}`))).status).toBe(404);
+    expect((await overview(f)).employees[0]).toMatchObject({ recentThreads: 0, lastAnswerAt: expect.any(Number) });
+  });
+
+  it("hides a conversation when its channel turns private, and an old answer cannot open it again", async () => {
+    const { settings, settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    const asked = Date.now() - 1000;
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi", ts: thread }));
+    await settled(1);
+    const conversation = conversationsPath(f, `slack:${id}:CSUPPORT:${thread}`);
+    expect((await dashboard(f, conversation)).status).toBe(200);
+    settings.channels.CSUPPORT = { is_private: true };
+    await deliver(f, id, event({ text: "<@UOWNBOT> another thread" }));
+    await settled(2);
+    await noteSlackChannel(f.env, { orgId: ORG, teamId: TEAM, channelId: "CSUPPORT", isPublic: true, name: "support" }, asked);
+    expect((await dashboard(f, conversation)).status).toBe(404);
+    expect(await conversations(f)).toMatchObject({ conversations: [], hidden: { count: 2 } });
+  });
+
+  it("asks Slack again when its last answer is old, and shows nothing when Slack does not answer", async () => {
+    const { settings, settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi", ts: thread }));
+    await settled(1);
+    const conversation = conversationsPath(f, `slack:${id}:CSUPPORT:${thread}`);
+    const makeOld = () => f.env.AGENT_AUDIT.prepare("UPDATE slack_employee_channels SET is_public = 1, channel_name = 'support', checked_at = 1").run();
+    await makeOld();
+    settings.channels.CSUPPORT = { is_private: false, name: "help" };
+    expect((await conversations(f)).conversations).toMatchObject([{ placeName: "#help" }]);
+    // The answer is new again, so a change right after it waits for the next check.
+    settings.channels.CSUPPORT = { is_private: true };
+    expect((await dashboard(f, conversation)).status).toBe(200);
+    await makeOld();
+    expect((await dashboard(f, conversation)).status).toBe(404);
+    expect(await conversations(f)).toMatchObject({ conversations: [], hidden: { count: 1 } });
+    await makeOld();
+    vi.stubGlobal("fetch", async () => { throw new Error("Slack is down"); });
+    expect((await dashboard(f, conversation)).status).toBe(404);
+    expect(await conversations(f)).toMatchObject({ conversations: [], hidden: { count: 1 } });
+  });
+
+  it("keeps the conversations of one employee, one company and one connection apart", async () => {
+    const { settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi", ts: thread }));
+    await settled(1);
+    const conversation = `slack:${id}:CSUPPORT:${thread}`;
+    const other = { ...f, employee: await createCustomAgent(f.env, ORG, "leo", { name: "Leo", instructions: "" }) };
+    expect((await dashboard(f, conversationsPath(other, conversation))).status).toBe(404);
+    const elsewhere = { ...auth, orgId: "other-company" } as unknown as ResolvedOrgAuth;
+    expect((await dashboard(f, conversationsPath(f), elsewhere)).status).toBe(404);
+    // Another company's record of the same channel decides nothing here.
+    await f.env.AGENT_AUDIT.prepare("UPDATE slack_employee_channels SET org_id = 'other-company'").run();
+    expect((await dashboard(f, conversationsPath(f, conversation))).status).toBe(404);
+    await setup(f, `/${id}`, "DELETE");
+    expect(await conversations(f)).toEqual({ conversations: [], hidden: { count: 0, lastAt: null } });
+  });
+
+  it("refuses an API key, a write and an address that is not a conversation", async () => {
+    slackApi();
+    const f = await fixture();
+    await connectOwnApp(f);
+    const key = { ...auth, principal: { principal: "key", orgId: ORG, scopes: ["*"] } } as unknown as ResolvedOrgAuth;
+    for (const path of ["/surfaces", conversationsPath(f)]) {
+      expect((await dashboard(f, path, key)).status).toBe(403);
+      expect((await dashboard(f, path, auth, "POST")).status).toBe(405);
+    }
+    for (const id of ["default", "slack:x", "%"]) expect((await dashboard(f, conversationsPath(f, id))).status).toBe(404);
+    expect((await dashboard(f, `/${f.employee.id}/surfaces/slack/conversations/%E0%A4%A`)).status).toBe(404);
+    expect((await dashboard(f, `/${f.employee.id}/surfaces/teams/conversations`)).status).toBe(404);
+  });
+
+  it("says that the list is not available when the employee does not answer", async () => {
+    slackApi();
+    const f = await fixture();
+    await connectOwnApp(f);
+    Object.assign(f.env.EmployeeRuntime!, { get: () => ({ fetch: async () => { throw new Error("object reset"); } }) });
+    expect((await dashboard(f, conversationsPath(f))).status).toBe(503);
+    expect((await overview(f)).employees).toHaveLength(1);
+  });
+
+  it("turns Slack's markup into plain words", () => {
+    expect(slackPlainText("<!here> <!subteam^S01|@support> <@U01|Asha> <https://a.example/x|the order> <https://a.example/y> <mailto:a@b.example|a@b.example> &amp;lt;"))
+      .toBe("@here @support @Asha the order (https://a.example/x) https://a.example/y mailto:a@b.example &lt;");
+  });
+});
+
+describe("the overview of where employees work", () => {
+  const OWNER = "owner@acme.example";
+  const MEMBER = "member@acme.example";
+
+  async function company() {
+    const { sent, settings, settled } = slackApi();
+    const f = await fixture();
+    const workspace = await createTeamWorkspace(f.env, OWNER, { name: "Acme" });
+    const orgId = `team:${workspace.workspaceId}`;
+    await f.env.AGENT_AUDIT.prepare("INSERT INTO team_workspace_memberships (tenant_id,workspace_id,user_id,role,status,version,joined_at) VALUES ('self-hosted',?,?,'member','active',1,1)")
+      .bind(workspace.workspaceId, MEMBER).run();
+    const hire = (slug: string, name: string) => createCustomAgent(f.env, orgId, slug, { name, instructions: "" });
+    const as = (userId: string) => ({ ...auth, orgId, workspace: { workspaceId: workspace.workspaceId, userId } }) as unknown as ResolvedOrgAuth;
+    const allow = (employeeId: string, level: string) => f.env.AGENT_AUDIT.prepare("INSERT INTO employee_access (tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level) VALUES ('self-hosted',?,?,'user',?,?,?)")
+      .bind(workspace.workspaceId, employeeId, MEMBER, MEMBER, level).run();
+    const team = { ...f, employee: await hire("mia", "Mia") };
+    const { connection } = await (await setup(team, "/app", "POST", {}, as(OWNER))).json() as SlackEmployeeAppSetup;
+    await setup(team, `/${connection.id}/connect`, "POST", { botToken: OWN_TOKEN, signingSecret: SECRET }, as(OWNER));
+    return { f: team, as, hire, allow, sent, settings, settled, id: connection.id };
+  }
+
+  it("tells a member where an employee works, and only a manager what is wrong", async () => {
+    const { f, as, allow, settings, id } = await company();
+    settings.external = true;
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi" }));
+    await vi.waitFor(async () => expect(await lastProblem(f, id)).toContain("shared with another company"));
+    const place = { surface: "slack", kind: "app", workspaceName: "Acme", channelName: null };
+    expect(await overview(f, as(OWNER))).toEqual({ days: 7, incomplete: false, employees: [
+      { employeeId: f.employee.id, access: "manage", places: [{ ...place, problem: expect.stringContaining("another company") }], lastAnswerAt: null, recentThreads: 1 },
+    ] });
+    expect((await overview(f, as(MEMBER))).employees).toEqual([expect.objectContaining({ access: "chat", places: [{ ...place, problem: null }] })]);
+    expect((await overview(f, as("stranger@acme.example"))).employees).toEqual([]);
+    await allow(f.employee.id, "none");
+    expect((await overview(f, as(MEMBER))).employees).toEqual([]);
+  });
+
+  it.each([["none", 404], ["view", 403], ["chat", 403], ["manage", 200]] as const)("opens the conversations for %s access with status %i", async (level, status) => {
+    const { f, as, allow } = await company();
+    await allow(f.employee.id, level);
+    expect((await dashboard(f, conversationsPath(f), as(MEMBER))).status).toBe(status);
+    expect((await dashboard(f, conversationsPath(f), as("stranger@acme.example"))).status).toBe(404);
+  });
+
+  it("keeps the other employees when one of them cannot be checked", async () => {
+    const { f, as, hire } = await company();
+    const broken = await hire("leo", "Leo");
+    const { AGENT_AUDIT: database } = f.env;
+    const flaky = { ...f, env: { ...f.env, AGENT_AUDIT: {
+      ...database,
+      prepare: (sql: string) => {
+        const statement = database.prepare(sql);
+        return { ...statement, bind: (...values: unknown[]) => {
+          if (sql.includes("FROM employee_access") && values.includes(broken.id)) throw new Error("D1 is busy");
+          return statement.bind(...values);
+        } };
+      },
+    } } } as unknown as Fixture;
+    const answer = await overview(flaky, as(MEMBER));
+    expect(answer.incomplete).toBe(true);
+    expect(answer.employees.map(({ employeeId }) => employeeId)).toEqual([f.employee.id]);
+    expect((await overview(f, as(MEMBER))).employees).toHaveLength(2);
+  });
+
+  it("does not wait long for one slow check", async () => {
+    const { f, as } = await company();
+    vi.useFakeTimers();
+    const { AGENT_AUDIT: database } = f.env;
+    const slow = { ...f, env: { ...f.env, AGENT_AUDIT: {
+      ...database,
+      prepare: (sql: string) => sql.includes("FROM employee_access") ? { bind: () => ({ all: () => new Promise(() => undefined) }) } : database.prepare(sql),
+    } } } as unknown as Fixture;
+    const answer = overview(slow, as(MEMBER));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await answer).toMatchObject({ incomplete: true, employees: [] });
+  });
+
+  it("names a shared app's channel only while it is public", async () => {
+    const { settings } = slackApi();
+    const f = await fixture();
+    expect((await setup(f, "/channel", "POST", { channelId: "CSUPPORT" })).status).toBe(201);
+    const place = async () => (await overview(f)).employees[0]!.places[0];
+    expect(await place()).toMatchObject({ kind: "channel", workspaceName: "Acme", channelName: "#support" });
+    settings.channels.CSUPPORT = { is_private: true };
+    await routeSlackChannelEmployee(event({ text: "<@USHARED> hi" }, { api_app_id: "ASHARED", authorizations: [{ is_bot: true, user_id: "USHARED" }] }) as unknown as SlackEventCallbackBody, f.env);
+    await vi.waitFor(async () => expect((await place())!.channelName).toBeNull());
+  });
+
+  it("asks Slack again about an old channel name, once for all readers, and shows none without an answer", async () => {
+    const { settings } = slackApi();
+    const f = await fixture();
+    expect((await setup(f, "/channel", "POST", { channelId: "CSUPPORT" })).status).toBe(201);
+    const names = async (readers = 1) => (await Promise.all(Array.from({ length: readers }, () => overview(f))))
+      .map(({ employees }) => employees[0]!.places[0]!.channelName);
+    const makeOld = () => f.env.AGENT_AUDIT.prepare("UPDATE slack_employee_channels SET checked_at = 1").run();
+    settings.channelLookups = 0;
+    expect(await names()).toEqual(["#support"]);
+    expect(settings.channelLookups).toBe(0);
+    await makeOld();
+    settings.channels.CSUPPORT = { name: "help" };
+    expect(await names(3)).toEqual(["#help", "#help", "#help"]);
+    expect(settings.channelLookups).toBe(1);
+    await makeOld();
+    settings.failChannels = true;
+    expect([await names(), await names()]).toEqual([[null], [null]]);
+    expect(settings.channelLookups).toBe(2);
+    // Slack answers again at the next check.
+    await makeOld();
+    settings.failChannels = false;
+    expect(await names()).toEqual(["#help"]);
+    await makeOld();
+    settings.channels.CSUPPORT = { is_private: true, name: "layoffs" };
+    expect([await names(), await names()]).toEqual([[null], [null]]);
+    expect(settings.channelLookups).toBe(4);
+  });
+
+  it("counts threads of private channels only for a manager", async () => {
+    const { f, as, settings, settled, id } = await company();
+    settings.channels.CSECRET = { is_private: true };
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi" }));
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi", channel: "CSECRET" }));
+    await settled(2);
+    const recent = async (userId: string) => (await overview(f, as(userId))).employees[0]!.recentThreads;
+    expect([await recent(OWNER), await recent(MEMBER)]).toEqual([2, 1]);
+  });
+
+  it("remembers the last answer when a later message gets none", async () => {
+    const { settings, settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi" }));
+    await settled(1);
+    await vi.waitFor(async () => expect((await overview(f)).employees[0]!.lastAnswerAt).toEqual(expect.any(Number)));
+    const { lastAnswerAt } = (await overview(f)).employees[0]!;
+    settings.guests.add("UASHA");
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi again" }));
+    await vi.waitFor(async () => expect(await lastProblem(f, id)).toContain("guest"));
+    expect((await overview(f)).employees[0]).toMatchObject({ lastAnswerAt, recentThreads: 2 });
   });
 });

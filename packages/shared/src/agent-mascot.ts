@@ -1,7 +1,15 @@
 /**
- * Original Shiba visor-mascot look. Part choices travel with a custom agent.
- * Drawing lives in the dashboard; this module only names and normalizes the parts.
+ * The look of an AI employee: one member of the Shiba crew. Part choices travel
+ * with a custom agent, so the ids are frozen. They are older than the crew art,
+ * and some of them name an earlier drawing.
+ * - `color` is the coat.
+ * - `eyes` are the eyes on the visor.
+ * - `acc` is the thing to wear, for example `megaphone` is a red beret.
+ * - `shape` is a small mark, for example `round` is a collar with a bell.
+ * The dashboard draws the parts (`apps/frontend/src/components/AgentMascot.tsx`)
+ * and gives each one a label that says what a person sees.
  */
+import { COATS } from "./crew-art.js";
 
 export const AGENT_MASCOT_SHAPES = [
   "round", "bean", "pointed", "cloud", "hex", "squircle", "pebble", "egg", "capsule",
@@ -24,8 +32,15 @@ export const AGENT_MASCOT_ACCS = [
 ] as const;
 export type AgentMascotAcc = (typeof AGENT_MASCOT_ACCS)[number];
 
-/** Natural creams and browns, plus a few dyed coats. Stored as hex. */
+/** The coats of the crew on the website, then natural and dyed coats. Stored as hex. */
 export const AGENT_MASCOT_FURS = [
+  { id: "orange", label: "Orange", hex: COATS.main },
+  { id: "honey", label: "Honey", hex: COATS.marketing },
+  { id: "leaf", label: "Leaf", hex: COATS.operations },
+  { id: "lilac", label: "Lilac", hex: COATS.research },
+  { id: "blue", label: "Blue", hex: COATS.engineering },
+  { id: "rose", label: "Rose", hex: COATS.sales },
+  { id: "teal", label: "Teal", hex: COATS.support },
   { id: "cream", label: "Cream", hex: "#f4e2c4" },
   { id: "sesame", label: "Sesame", hex: "#c4a574" },
   { id: "red", label: "Red", hex: "#a65a3a" },
@@ -47,9 +62,10 @@ export const AGENT_MASCOT_FURS = [
 ] as const;
 export type AgentMascotFurId = (typeof AGENT_MASCOT_FURS)[number]["id"];
 
-/** Cream, brown, slate and navy coats: what an agent gets when nobody chose a look. */
+/** Coats for an agent when nobody chose a look. Orange is not here: it is the coat of Shiba itself. */
 export const AGENT_MASCOT_BRAND_FURS = [
-  "cream", "sesame", "sand", "red", "cocoa", "white", "gray", "moss", "dusk", "navy", "ink", "black",
+  "honey", "leaf", "lilac", "blue", "rose", "teal", "cream", "sesame", "sand", "gray", "sky", "pink",
+  "red", "cocoa", "moss", "dusk",
 ] as const satisfies readonly AgentMascotFurId[];
 
 export const CUSTOM_AGENT_MASCOT_PRESETS = ["hero", "climbing", "riding", "sleeping", "sunglasses"] as const;
@@ -57,66 +73,74 @@ export type CustomAgentMascotPreset = (typeof CUSTOM_AGENT_MASCOT_PRESETS)[numbe
 
 export interface AgentMascotLook {
   shape: AgentMascotShape;
-  /** Fur color as `#rrggbb`. */
+  /** Coat color as `#rrggbb`. */
   color: string;
   eyes: AgentMascotEyes;
   acc: AgentMascotAcc;
 }
 
+/** Shiba itself: the main character of the website, with the orange coat. */
+export const SHIBA_MASCOT_LOOK: AgentMascotLook = { shape: "pointed", color: COATS.main, eyes: "pill", acc: "none" };
+
 /** One-click avatar recipes in the agent editor (OpenBot-style starters). */
 export const AGENT_MASCOT_STARTER_LOOKS: ReadonlyArray<{ id: string; label: string; look: AgentMascotLook }> = [
-  { id: "classic", label: "Classic", look: { shape: "pointed", color: "#c4a574", eyes: "happy", acc: "none" } },
-  { id: "coder", label: "Coder", look: { shape: "hex", color: "#2a3138", eyes: "code", acc: "wrench" } },
-  { id: "cheer", label: "Cheerful", look: { shape: "round", color: "#e07a5f", eyes: "big", acc: "none" } },
-  { id: "researcher", label: "Scout", look: { shape: "cloud", color: "#6e7ca8", eyes: "surprised", acc: "loupe" } },
-  { id: "host", label: "Host", look: { shape: "bean", color: "#f4e2c4", eyes: "wink", acc: "coffee" } },
-  { id: "lead", label: "Lead", look: { shape: "squircle", color: "#6e8b6a", eyes: "star", acc: "clipboard" } },
-  { id: "pebble-sky", label: "Sky", look: { shape: "pebble", color: "#7ec8e3", eyes: "pill", acc: "none" } },
-  { id: "egg-lime", label: "Bright", look: { shape: "egg", color: "#b5d86a", eyes: "heart", acc: "pen" } },
+  { id: "classic", label: "Classic", look: { shape: "squircle", color: "#c4a574", eyes: "happy", acc: "none" } },
+  { id: "coder", label: "Coder", look: { shape: "hex", color: COATS.engineering, eyes: "code", acc: "wrench" } },
+  { id: "cheer", label: "Cheerful", look: { shape: "round", color: COATS.sales, eyes: "big", acc: "none" } },
+  { id: "researcher", label: "Scout", look: { shape: "cloud", color: COATS.research, eyes: "surprised", acc: "loupe" } },
+  { id: "host", label: "Host", look: { shape: "bean", color: "#f4e2c4", eyes: "wink", acc: "chart" } },
+  { id: "lead", label: "Lead", look: { shape: "squircle", color: COATS.support, eyes: "star", acc: "clipboard" } },
+  { id: "pebble-sky", label: "Sky", look: { shape: "pebble", color: "#7ec8e3", eyes: "pill", acc: "compass" } },
+  { id: "egg-lime", label: "Bright", look: { shape: "egg", color: COATS.operations, eyes: "heart", acc: "pen" } },
 ];
 
 const HEX = /^#[0-9a-f]{6}$/;
 
+/** The coats of the roles that the website does not show. */
+const APP_COATS = {
+  product: "#8fa0e8", design: "#f3a9cf", qa: "#c9ab7c", custom: "#cbbfb2", gtm: "#b8b47c", hr: "#f3dcbc", finance: "#a7b0b8",
+} as const;
+
+/** A template has the coat of its job, so it looks like that job on the website. */
 const TEMPLATE_LOOKS: Record<string, AgentMascotLook> = {
-  "coding-coworker": { shape: "pointed", color: "#c4a574", eyes: "happy", acc: "none" },
-  "slack-digester": { shape: "round", color: "#f7f1e6", eyes: "sleepy", acc: "coffee" },
-  "pr-reviewer": { shape: "hex", color: "#2a3138", eyes: "squint", acc: "loupe" },
-  "standup-summarizer": { shape: "bean", color: "#6b4a32", eyes: "sleepy", acc: "clipboard" },
-  "product-spec-writer": { shape: "squircle", color: "#a65a3a", eyes: "squint", acc: "none" },
-  "prototype-builder": { shape: "cloud", color: "#f4e2c4", eyes: "big", acc: "none" },
-  "competitor-watch": { shape: "hex", color: "#6e7ca8", eyes: "squint", acc: "megaphone" },
-  "support-triage": { shape: "pointed", color: "#6e8b6a", eyes: "happy", acc: "headset" },
-  "slack-coworker": { shape: "round", color: "#c4a574", eyes: "wink", acc: "megaphone" },
-  "roster-manager": { shape: "cloud", color: "#6b4a32", eyes: "pill", acc: "clipboard" },
-  "reason-engineering-lead": { shape: "hex", color: "#a65a3a", eyes: "code", acc: "compass" },
+  "coding-coworker": { shape: "pointed", color: COATS.engineering, eyes: "happy", acc: "wrench" },
+  "slack-digester": { shape: "round", color: COATS.operations, eyes: "sleepy", acc: "coffee" },
+  "pr-reviewer": { shape: "hex", color: COATS.engineering, eyes: "squint", acc: "loupe" },
+  "standup-summarizer": { shape: "bean", color: COATS.operations, eyes: "happy", acc: "clipboard" },
+  "product-spec-writer": { shape: "squircle", color: APP_COATS.product, eyes: "squint", acc: "list" },
+  "sales-report": { shape: "bean", color: COATS.sales, eyes: "happy", acc: "chart" },
+  "prototype-builder": { shape: "cloud", color: APP_COATS.design, eyes: "big", acc: "check" },
+  "competitor-watch": { shape: "hex", color: COATS.research, eyes: "surprised", acc: "loupe" },
+  "support-triage": { shape: "egg", color: COATS.support, eyes: "happy", acc: "headset" },
+  "slack-coworker": { shape: "squircle", color: "#f4e2c4", eyes: "wink", acc: "none" },
+  "roster-manager": { shape: "bean", color: APP_COATS.hr, eyes: "pill", acc: "clipboard" },
+  "reason-engineering-lead": { shape: "capsule", color: COATS.engineering, eyes: "code", acc: "compass" },
 };
 
 /**
- * Role marks: one pointed-ear silhouette, the visor every mark shares, and one
- * coat, face and muzzle glyph per role. Fur and inner-ear shades match the
- * public role marks on the marketing site; the inner ear is always the coat
- * darkened by 48 per channel. gtm, hr and finance are app-only additions built
- * the same way.
+ * One look for each role. The six roles that the website shows have the same
+ * coat, eyes and headwear there (`COATS` and `CREW_WEAR` in `crew-art.ts`), so
+ * one job looks the same in both places. The other roles are in the app only.
  */
 export const AGENT_MASCOT_ROLE_LOOKS: Record<string, AgentMascotLook> = {
-  engineering: { shape: "pointed", color: "#af886e", eyes: "code", acc: "wrench" },
-  marketing: { shape: "pointed", color: "#e07a5f", eyes: "big", acc: "megaphone" },
-  sales: { shape: "pointed", color: "#82a0bd", eyes: "happy", acc: "bag" },
-  research: { shape: "pointed", color: "#788c96", eyes: "surprised", acc: "loupe" },
-  product: { shape: "pointed", color: "#cf977e", eyes: "pill", acc: "list" },
-  design: { shape: "pointed", color: "#efcfac", eyes: "star", acc: "pen" },
-  qa: { shape: "pointed", color: "#d2ad79", eyes: "squint", acc: "check" },
-  operations: { shape: "pointed", color: "#89ad8d", eyes: "sleepy", acc: "coffee" },
-  custom: { shape: "pointed", color: "#cfb9d8", eyes: "wink", acc: "none" },
-  gtm: { shape: "pointed", color: "#b78fa8", eyes: "heart", acc: "compass" },
-  hr: { shape: "pointed", color: "#d9a8b4", eyes: "happy", acc: "headset" },
-  finance: { shape: "pointed", color: "#9490b0", eyes: "pill", acc: "chart" },
-  support: { shape: "pointed", color: "#7fa07b", eyes: "happy", acc: "headset" },
+  engineering: { shape: "pointed", color: COATS.engineering, eyes: "pill", acc: "wrench" },
+  marketing: { shape: "pointed", color: COATS.marketing, eyes: "pill", acc: "megaphone" },
+  sales: { shape: "pointed", color: COATS.sales, eyes: "pill", acc: "none" },
+  research: { shape: "pointed", color: COATS.research, eyes: "pill", acc: "loupe" },
+  operations: { shape: "pointed", color: COATS.operations, eyes: "pill", acc: "coffee" },
+  support: { shape: "pointed", color: COATS.support, eyes: "pill", acc: "headset" },
+  product: { shape: "pointed", color: APP_COATS.product, eyes: "pill", acc: "list" },
+  design: { shape: "pointed", color: APP_COATS.design, eyes: "star", acc: "pen" },
+  qa: { shape: "pointed", color: APP_COATS.qa, eyes: "pill", acc: "check" },
+  custom: { shape: "pointed", color: APP_COATS.custom, eyes: "wink", acc: "none" },
+  gtm: { shape: "pointed", color: APP_COATS.gtm, eyes: "happy", acc: "compass" },
+  hr: { shape: "pointed", color: APP_COATS.hr, eyes: "happy", acc: "bag" },
+  finance: { shape: "pointed", color: APP_COATS.finance, eyes: "pill", acc: "chart" },
 };
 
 const ROLE_LOOKS = AGENT_MASCOT_ROLE_LOOKS;
 
-/** Sticker presets stay recognizable as unique visor looks. */
+/** Each saved sticker preset has its own look. */
 export const MASCOT_PRESET_LOOKS: Record<CustomAgentMascotPreset, AgentMascotLook> = {
   hero: TEMPLATE_LOOKS["coding-coworker"]!,
   climbing: TEMPLATE_LOOKS["product-spec-writer"]!,
@@ -127,8 +151,8 @@ export const MASCOT_PRESET_LOOKS: Record<CustomAgentMascotPreset, AgentMascotLoo
 
 const NAMED_LOOKS: Record<string, AgentMascotLook> = {
   ...TEMPLATE_LOOKS,
-  shiba: MASCOT_PRESET_LOOKS.hero,
-  "workspace-chief": MASCOT_PRESET_LOOKS.hero,
+  shiba: SHIBA_MASCOT_LOOK,
+  "workspace-chief": SHIBA_MASCOT_LOOK,
 };
 
 function oneOf<T extends string>(values: readonly T[], input: unknown): T | undefined {
@@ -154,7 +178,7 @@ export function normalizeAgentMascotLook(input: unknown): AgentMascotLook | unde
   if (!shape && !eyes && !acc && !color) return undefined;
   return {
     shape: shape ?? "round",
-    color: color ?? AGENT_MASCOT_FURS[0].hex,
+    color: color ?? "#f4e2c4",
     eyes: eyes ?? "pill",
     acc: acc ?? "none",
   };

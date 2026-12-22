@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type JSX } from "react";
 import type { SlackEmployeeAppSetup, SlackEmployeeConnection, SlackEmployeeReplyMode, SlackEmployeeState } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { ACTION, FIELD, MUTED, PRIMARY } from "./employee-styles";
+import { EmployeeSlackConversations } from "./EmployeeSlackConversations";
 
 export interface EmployeeSlackSectionProps {
   employeeId: string;
@@ -119,6 +120,7 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, ar
   });
 
   const active = state?.connections.filter((connection) => connection.state === "active") ?? [];
+  const hasApp = active.some((connection) => connection.kind === "app");
   return <div className="flex max-w-3xl flex-col gap-5 text-sm">
     <div>
       <h2 className="text-sm font-semibold text-(--fg)">{employeeName} in Slack</h2>
@@ -155,13 +157,15 @@ export function EmployeeSlackSection({ employeeId, employeeName, workspaceId, ar
           <button type="button" className={ACTION} disabled={busy} onClick={() => setRemoving(connection.id)}>Remove<span className="sr-only"> {connectionTitle(connection)}</span></button></div>}
     </li>)}</ul> : null}
 
+    {active.length > 0 ? <EmployeeSlackConversations employeeId={employeeId} employeeName={employeeName} workspaceId={workspaceId} /> : null}
+
     {state && !archived ? <section aria-labelledby="slack-own-app" className={CARD}>
       <div>
-        <h3 id="slack-own-app" className="text-sm font-medium text-(--fg)">Give {employeeName} its own Slack app</h3>
-        <p className={`mt-1 text-xs ${MUTED}`}>It gets its own name, picture and @mention, and people can send it direct messages. A Slack admin needs about ten minutes.</p>
+        <h3 id="slack-own-app" className="text-sm font-medium text-(--fg)">{hasApp ? `Add ${employeeName} to another Slack workspace` : `Give ${employeeName} its own Slack app`}</h3>
+        <p className={`mt-1 text-xs ${MUTED}`}>{hasApp ? "Each Slack workspace needs its own app. The app that is connected now stays." : "It gets its own name, picture and @mention, and people can send it direct messages."} A Slack admin needs about ten minutes.</p>
       </div>
       {!state.storage.available ? <p className="text-xs text-(--warning-fg)">This installation cannot store Slack keys yet. Set MODEL_CREDENTIAL_KEY first.</p>
-        : !setup ? <div><button type="button" className={PRIMARY} disabled={busy} onClick={() => void run(async () => { setSetup(await call<SlackEmployeeAppSetup>("/app", "POST", {})); setReplacing(null); setKeys(NO_KEYS); })}>Set up its Slack app</button></div>
+        : !setup ? <div><button type="button" className={PRIMARY} disabled={busy} onClick={() => void run(async () => { setSetup(await call<SlackEmployeeAppSetup>("/app", "POST", {})); setReplacing(null); setKeys(NO_KEYS); })}>{hasApp ? "Set up another Slack app" : "Set up its Slack app"}</button></div>
           : <form className="flex flex-col gap-4" onSubmit={(event) => connect(event, setup.connection.id)}>
             <ol className="flex list-decimal flex-col gap-3 pl-5 text-xs">
               <li><a className="font-medium underline" href={setup.createUrl} target="_blank" rel="noreferrer">Open Slack with the app filled in</a>. Choose your workspace, then select <b>Create</b>.

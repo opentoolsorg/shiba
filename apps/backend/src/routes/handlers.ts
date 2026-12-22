@@ -197,6 +197,9 @@ export const handlers = {
           308,
         );
       }
+      // An employee's address holds its ID as a query. The browser knows which workspace is open.
+      const employeeId = /^\/custom-agents\/(cag-[a-f0-9]{24})\/?$/.exec(url.pathname)?.[1];
+      if (employeeId) return Response.redirect(new URL(`/custom-agents/?employee=${employeeId}&workspace=current`, url).toString(), 302);
       // The shell is static and shows sign-in itself; single segment so /agents/<do>/… still routes.
       if (isDashboardViewPath(section, url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));

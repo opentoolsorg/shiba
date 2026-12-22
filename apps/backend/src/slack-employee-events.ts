@@ -126,7 +126,7 @@ async function handToEmployee(
     addressed: message.direct || message.mentionEvent,
   };
   const response = await employeeRuntimeStub(env, row.org_id, row.employee_id).fetch(
-    "https://internal/internal/employee-runtime/slack",
+    "https://internal/internal/employee-runtime/surfaces/slack",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
   );
   if (!response.ok) throw new Error(`Employee runtime refused a Slack message (${response.status}).`);

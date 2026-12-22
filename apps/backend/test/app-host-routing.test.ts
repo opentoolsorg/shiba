@@ -130,6 +130,13 @@ describe("app host routing", () => {
     expect(new URL(res.headers.get("location")!).pathname + new URL(res.headers.get("location")!).search).toBe(target);
   });
 
+  it.each([`/custom-agents/cag-${"1".repeat(24)}`, `/custom-agents/cag-${"1".repeat(24)}/`])("opens the employee at %s", async (path) => {
+    const res = await get(path);
+    expect(res.status).toBe(302);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname + location.search).toBe(`/custom-agents/?employee=cag-${"1".repeat(24)}&workspace=current`);
+  });
+
   it("preserves deep-link query keys when redirecting a retired path", async () => {
     const res = await get("/employee-tools/?employee=agent-1&tab=should-not-win");
     expect(res.status).toBe(308);

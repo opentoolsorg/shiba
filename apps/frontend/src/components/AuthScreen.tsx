@@ -12,7 +12,7 @@ import { authClient } from "../auth-client";
 import { signInReturnPath } from "../auth-next";
 import { AUTH_CLIENT_TIMEOUT_MS, AuthTimeoutError, withAuthTimeout } from "../auth-timeout";
 import { AccessRequestForm } from "./AccessRequestForm";
-import { ShibaMark } from "./ShibaMark";
+import { ShibaFigure } from "./ShibaMark";
 
 const BOOTSTRAP_HEADER = "x-shiba-bootstrap-token";
 const INVITATION_HEADER = "x-shiba-workspace-invitation";
@@ -296,7 +296,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   return (
     <div className="h-dvh overflow-y-auto bg-(--bg) text-(--fg) font-sans flex p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="m-auto flex w-full max-w-104 flex-col items-center gap-4 rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) p-7 text-center shadow-sheet sm:p-8">
-        <ShibaMark />
+        <ShibaFigure state={passwordUpdated ? "done" : "idle"} className="size-28" />
         <h1 className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15]">
           {mode === "invite" ? "Join your team"
             : mode === "request" ? "Ask for access"

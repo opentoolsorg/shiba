@@ -29,6 +29,7 @@ import {
   ensurePendingSlackApp,
   getSlackConnection,
   listSlackConnections,
+  noteSlackChannel,
   publicSlackConnection,
   revokeSlackConnection,
   SlackEmployeeError,
@@ -83,8 +84,8 @@ async function slackAppId(token: string, botId: string): Promise<string> {
 async function forgetSlackConversations(env: Env, row: { id: string; org_id: string; employee_id: string }): Promise<void> {
   if (!env.EmployeeRuntime) return;
   await employeeRuntimeStub(env, row.org_id, row.employee_id)
-    .fetch("https://internal/internal/employee-runtime/slack/forget", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ connectionId: row.id }),
+    .fetch("https://internal/internal/employee-runtime/surfaces/forget", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: row.id }),
     })
     .catch((error: unknown) => log.error("Slack conversations not erased", redactSecrets(String(error))));
 }
@@ -147,17 +148,18 @@ export async function handleSlackEmployeeRoute(
       const shared = sharedApp(env, orgId);
       const token = env.SLACK_BOT_TOKEN?.trim();
       if (!shared.available || !token) throw new SlackEmployeeError(shared.reason ?? "The shared Slack app is not available.", 409);
-      const { teamId, userId: botUserId } = await verifySlackBotInstallation(token).catch((error: unknown) => { throw tokenProblem(error); });
+      const { teamId, teamName, userId: botUserId } = await verifySlackBotInstallation(token).catch((error: unknown) => { throw tokenProblem(error); });
       const adapter = createSlackAdapter({ token });
-      const audience = await adapter.audience(input.channelId).catch(() => "unknown" as const);
-      if (audience === "external") throw new SlackEmployeeError("This channel is shared with another company. An employee does not answer there.", 409);
-      if (audience === "unknown") throw new SlackEmployeeError("Shiba cannot read this channel. Check the ID and invite the Shiba app to the channel.", 422);
-      const placeName = await adapter.placeName(input.channelId).catch(() => null);
+      const checkedAt = Date.now();
+      const channel = await adapter.channelInfo(input.channelId).catch(() => null);
+      if (channel?.audience === "external") throw new SlackEmployeeError("This channel is shared with another company. An employee does not answer there.", 409);
+      if (channel?.audience !== "internal") throw new SlackEmployeeError("Shiba cannot read this channel. Check the ID and invite the Shiba app to the channel.", 422);
       await addSlackChannel(env, {
-        orgId, employeeId: agent.id, actorId: actor, teamId, botUserId, channelId: input.channelId,
-        channelName: placeName?.startsWith("#") ? placeName.slice(0, 100) : null,
+        orgId, employeeId: agent.id, actorId: actor, teamId, teamName: teamName?.slice(0, 100) ?? null, botUserId, channelId: input.channelId,
+        channelName: channel.name ? `#${channel.name}`.slice(0, 100) : null,
         iconUrl: input.iconUrl ?? null, replyMode: input.replyMode,
       });
+      await noteSlackChannel(env, { orgId, teamId, channelId: input.channelId, ...channel }, checkedAt);
       return await done(201);
     }
 

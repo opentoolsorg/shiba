@@ -54,11 +54,7 @@ A new member does not get:
 
 A workspace admin does not manage the installation. See [Permissions and roles](/docs/permissions/).
 
-## Choose the primary employee
-
-The primary employee sorts messages in [team rooms](/docs/collaboration/) that do not name an employee. An owner or admin sets it on the **Employees** page, under **Primary employee**.
-
-If you do not choose one, Shiba uses the earliest saved employee. It does the same when your choice is archived or deleted. It only uses an employee that the sender may chat with.
+## Choose who can use an employee
 
 Members can chat with every employee by default, but they cannot edit one. An owner or admin can give more or less access under **Access** on the employee page. The member who creates an employee can manage it.
 
@@ -68,7 +64,7 @@ Members can chat with every employee by default, but they cannot edit one. An ow
 2. Under **AI for this workspace**, they save a key from the company's AI provider.
 3. Any member opens an employee and chooses **Chat**.
 
-Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a group chat**. Employees do not answer in group chats yet.
+Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a group chat**. An employee answers there when you [mention it](/docs/collaboration/#ask-an-employee-a-question).
 
 The company's AI key pays for every reply. Shiba never uses its own model or your personal key for a team. Each reply counts toward the workspace's daily limit, also when one employee asks another. A message that the AI provider refuses because of the key or the credit does not count. The count restarts at midnight UTC.
 

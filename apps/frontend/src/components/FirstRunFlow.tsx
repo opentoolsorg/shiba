@@ -12,6 +12,7 @@ import { type FormEvent, type JSX, type ReactNode, type RefObject, useEffect, us
 import { EMPLOYEE_TEMPLATES, type EmployeeRole } from "../employee-templates";
 import { FIRST_RUN_STEPS, type FirstRunStep, firstRunStepNumber } from "../first-run-flow";
 import { AgentAvatar } from "./AgentAvatar";
+import { ShibaFigure } from "./ShibaMark";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
@@ -186,6 +187,7 @@ function EmployeeStep({ employees, onCreateEmployee, onUseEmployee, headingRef, 
 
   return (
     <form onSubmit={(event) => void submit(event)} aria-describedby={error ? errorId : undefined} noValidate>
+      <ShibaFigure state="asking" className="mb-3 size-24" />
       <h1 ref={headingRef} id={headingId} tabIndex={-1} aria-describedby={progressId} className={HEADING}>
         What should your first AI employee help with?
       </h1>

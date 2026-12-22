@@ -32,6 +32,8 @@ People can ask an AI employee for help in Slack, as they ask a colleague. The em
 6. Copy the **Bot User OAuth Token** and the **Signing Secret** into Shiba. Select **Connect**.
 7. Send the employee a direct message in Slack to test it.
 
+To add the employee to another Slack workspace later, select **Set up another Slack app**.
+
 If you use a Slack app that you made before, also change its **Request URL**. The setup screen shows the new address.
 
 The app belongs to your company. Its name and description come from the employee, and it does not show the name Shiba. To use it in a channel, invite it there.
@@ -72,6 +74,18 @@ It does not start coding tasks from these conversations, and it cannot ask anoth
 ## What it keeps
 
 The employee keeps each Slack conversation for 30 days after the last message. It does not save memories from Slack on its own. **Remove** erases the conversations of that connection.
+
+## Who can see it in Shiba
+
+**Home** and the employee cards show where an employee works in Slack, and when it last answered. Every person who can see the employee sees this. A channel name shows only while the channel is public. The number of recent threads includes private channels only for people with **manage** access.
+
+The **Slack** section also lists recent conversations. Only people with **manage** access to the employee can open them.
+
+- Only conversations in public channels are listed.
+- For other channels, you see only their number of conversations and the last time. These are private channels, and channels that Shiba could not check.
+- Direct messages are never shown.
+- Shiba checks a channel with Slack at each message to the employee. When the last check is more than five minutes old, it checks before it shows anything.
+- If a public channel becomes private, its name and conversations disappear at the next check. They also disappear while Slack does not answer.
 
 ## Who gets an answer
 

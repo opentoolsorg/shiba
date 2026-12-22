@@ -89,7 +89,7 @@ describe("employee link selector", () => {
 
   it("is not mistaken for a malformed room link", () => {
     expect(readRoomLink(`?employee=${employeeId}&workspace=${workspaceId}`)).toBeNull();
-    expect(readRoomLink(`?workspace=${workspaceId}`)).toBe("invalid");
+    expect(readRoomLink(`?workspace=${workspaceId}`)).toEqual({ workspaceId });
   });
 });
 
@@ -158,6 +158,18 @@ describe("employee link route", () => {
     const value = directory(workspaceId);
     renderHook(() => useEmployeeLinkRoute(actor, value));
     await waitFor(() => expect(value.selectWorkspace).toHaveBeenCalledWith(""));
+  });
+
+  it("opens an address without a workspace in the workspace that is open, and never switches it", async () => {
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=current`);
+    const value = directory(workspaceId);
+    const { result } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    await waitFor(() => expect(result.current.link).toEqual({ employeeId, workspaceId }));
+    expect(window.location.search).toBe(`?employee=${employeeId}&workspace=${workspaceId}`);
+    expect(value.selectWorkspace).not.toHaveBeenCalled();
+    const link = { employeeId, workspaceId: "current" };
+    expect(resolveEmployeeLink(link, context({}, workspaceId))).toEqual({ kind: "loading" });
+    expect(resolveEmployeeLink(link, context({ actorId: null }))).toEqual({ kind: "found", employee });
   });
 
   it("pushes on open so Back returns to the roster, and follows traversal", async () => {
