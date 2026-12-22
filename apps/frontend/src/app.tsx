@@ -2796,6 +2796,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
     firstRunProgress?.activatedAt,
     firstRunProgress?.dismissedAt,
   ]);
+  const threadOpening = botPage === "pending";
   useEffect(() => {
     if (!privateDataEnabled) {
       setTaskHistoryItems([]);
@@ -2803,7 +2804,8 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
       setTaskHistoryLoading(false);
       return;
     }
-    if (mainView !== "threads") return;
+    // The history does not show while a thread opens, and the thread that opens has its own.
+    if (mainView !== "threads" || threadOpening) return;
     let cancelled = false;
     setTaskHistoryLoading(true);
     const scopeQuery =
@@ -2842,7 +2844,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
       cancelled = true;
       poll.stop();
     };
-  }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
+  }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView, threadOpening]);
   const approvalsEnabled =
     privateDataEnabled &&
     (mainView === "approvals" ||
@@ -4310,6 +4312,8 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
       id: string,
       intent: "bot" | "thread" = "thread",
       signal?: AbortSignal,
+      /** The thread list answered a moment ago, so the thread shows while the resume still runs. */
+      justListed = false,
     ): Promise<"ok" | "failed" | "superseded"> => {
       if (!privateDataEnabled) return "failed";
       const selectionScope = activeSurfaceScopeRef.current;
@@ -4323,6 +4327,18 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
         openRunInAnalytics(id);
         return "ok";
       }
+      const show = () => {
+        pushThreadUrl();
+        setSelectedSessionId(id);
+        writeRememberedSessionId(id);
+        updateWorkDraft({ customAgentId: threadAgentId(session) });
+        setMobileSessionsOpen(false);
+        setSelectedRunId(null);
+        setBotPage("chat");
+        setBotPageMessage(null);
+        if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
+      };
+      if (justListed) show();
       if (session && id !== "default") {
         try {
           const response = await fetch(`/api/sessions/${encodeURIComponent(id)}/resume`, {
@@ -4375,15 +4391,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
       if (activeSurfaceScopeRef.current !== selectionScope) return "superseded";
       // A newer click already owns the surface; this reply is stale.
       if (selectionTicket !== sessionSelectionSeq.current) return "superseded";
-      pushThreadUrl();
-      setSelectedSessionId(id);
-      writeRememberedSessionId(id);
-      updateWorkDraft({ customAgentId: threadAgentId(session) });
-      setMobileSessionsOpen(false);
-      setSelectedRunId(null);
-      setBotPage("chat");
-      setBotPageMessage(null);
-      if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
+      if (!justListed) show();
       return "ok";
     },
     [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics, updateWorkDraft],
@@ -4612,7 +4620,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // its details; the Employees landing (bare `/`, the rail) passes showDetails: false
   // so the details panel stays closed by default.
   const openBotPanel = useCallback(
-    (agentId?: string, { showDetails = true }: { showDetails?: boolean } = {}) => {
+    (agentId?: string, { showDetails = true, justListed = false }: { showDetails?: boolean; justListed?: boolean } = {}) => {
       if (teamWorkspaceId) {
         openView("custom-agents");
         return;
@@ -4637,7 +4645,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
         // a failed or slow resume must not leave another bot's composer live here.
         setBotPage("pending");
         setBotPageMessage(null);
-        const opening = handleSelectSession(latest.id, "bot");
+        const opening = handleSelectSession(latest.id, "bot", undefined, justListed);
         const ticket = sessionSelectionSeq.current;
         void opening.then((result) => {
           // A newer selection owns the surface; it decides what shows.
@@ -4675,7 +4683,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
     if (!employeesLandingEligible) return;
     if (!threadsLoading) {
       employeesLandingPending.current = false;
-      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false });
+      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false, justListed: true });
       else setBotPage("empty");
     } else if (employeesLandingWaitOver) {
       employeesLandingPending.current = false;
@@ -5407,6 +5415,9 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
     );
   }
 
+  // The landing effect moves this same commit to Home, so the shared rooms must not start their reads.
+  const teamLanding =
+    mainView === "threads" && Boolean(teamWorkspaceId) && botPage !== "chat" && employeesLandingPending.current === true;
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   const checklistDerived: ChecklistItemId[] = [];
@@ -6362,7 +6373,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
                   setMainView("threads");
                 }}
               />
-            ) : mainView === "threads" && teamWorkspaceId ? (
+            ) : teamLanding ? null : mainView === "threads" && teamWorkspaceId ? (
               <CollaborationView
                 key={`${orchestratorName}:${teamWorkspaceId}`}
                 workspaceId={teamWorkspaceId}

@@ -381,6 +381,56 @@ describe("app Work and Threads routing", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
   });
 
+  /** One employee-less thread, newest first on the landing, with the answer to its resume. */
+  const stubLandingThread = (resume: () => Promise<Response>) => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [{ id: "thread-new", name: "Weekly plan", agentName: "web:test-operator:thread-new", updatedAt: 200 }] });
+      if (path === "/api/sessions/thread-new/resume") return resume();
+      return originalFetch(url, options);
+    }));
+  };
+
+  it("shows the landing thread and reads its history while the resume still runs", async () => {
+    stubLandingThread(() => new Promise<Response>(() => {}));
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Rename thread" })).toBeTruthy();
+    const taskReads = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((path) => path.startsWith("/api/tasks"));
+    await waitFor(() => expect(taskReads()).toEqual(["/api/tasks?session=thread-new&refresh=0"]));
+  });
+
+  it("replaces the landing thread with its own message when the resume says that it is gone", async () => {
+    stubLandingThread(async () => Response.json({ error: "Session not found." }, { status: 404 }));
+    render(<App />);
+    expect(await screen.findByText(/That thread was removed from this workspace/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rename thread" })).toBeNull();
+  });
+
+  it("lands a team member on Home without a read for the shared rooms", async () => {
+    const id = `ws_${"b".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect(window.location.pathname).toBe("/home/"));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/work"))).toBe(true));
+    const paths = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(paths.filter((path) => path.startsWith("/api/collaboration/"))).toEqual([]);
+    expect(paths.filter((path) => path === "/api/custom-agents")).toHaveLength(1);
+    expect(paths).not.toContain("/api/model-config");
+    expect(paths).not.toContain("/api/custom-endpoints");
+  });
+
   it("keeps the roster open when a landing thread resume finishes after navigation", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/");
