@@ -38,7 +38,6 @@ const { href, name, text, note, coat, state = 'idle' } = Astro.props;
 	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
 		.who { transition: transform .22s var(--out); }
 		.tile:hover .who { transform: translateY(-7px); }
-		:global(.still) .tile .who { transform: none; transition: none; }
 	}
 	@media (max-width: 640px) { .tile { min-height: 0; } }
 </style>

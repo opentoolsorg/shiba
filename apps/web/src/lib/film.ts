@@ -334,8 +334,7 @@ export function renderFilm(spec: FilmSpec): string {
 }
 
 const FILMS = new Set<Film>();
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("still");
-const held = () => document.hidden || document.documentElement.classList.contains("still");
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function startFilm(root: HTMLElement): void {
 	const spec = JSON.parse(root.dataset.film ?? "{}") as FilmSpec, kind = KINDS[spec.kind];
@@ -424,13 +423,13 @@ function tick(now: number): void {
 		if (!f.root.isConnected) FILMS.delete(f);
 		else if (f.seen) { any = true; f.run(dt); }
 	});
-	going = any && !held() && !calm();
+	going = any && !document.hidden && !calm();
 	if (going) requestAnimationFrame(tick);
 }
 
-/** Films run only on screen, in an open tab, and while motion is on. */
+/** Films run only on screen, in an open tab, and when the device does not ask for less motion. */
 export function wakeFilms(): void {
-	if (going || held() || calm()) return;
+	if (going || document.hidden || calm()) return;
 	going = true;
 	last = performance.now();
 	requestAnimationFrame(tick);

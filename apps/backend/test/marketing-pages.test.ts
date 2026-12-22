@@ -44,7 +44,7 @@ describe.skipIf(!built)("new marketing pages", () => {
     expect(missing).toEqual([]);
   });
 
-  it("shows the canonical GitHub stars link in the shared footer", () => {
+  it("shows the canonical GitHub stars link in the shared header", () => {
     for (const route of [
       "index.html",
       "why-shiba/index.html",
@@ -52,13 +52,15 @@ describe.skipIf(!built)("new marketing pages", () => {
       "waitlist/index.html",
       "blog/index.html",
     ]) {
+      const header = part(page(route), "header");
       const footer = part(page(route), "footer");
-      expect(footer).toContain("data-github-stars");
-      expect(footer).toContain('href="https://github.com/opentoolsorg/shiba"');
-      expect(footer).toContain('aria-label="Star Shiba on GitHub"');
-      expect(footer).toMatch(/data-github-stars-count[^>]*>Star<\/span>/);
+      expect(header).toContain("data-github-stars");
+      expect(header).toContain('href="https://github.com/opentoolsorg/shiba"');
+      expect(header).toContain('aria-label="Star Shiba on GitHub"');
+      expect(header).toMatch(/data-github-stars-count[^>]*>Star<\/span>/);
       // No fabricated build-time star count: the client enhances this useful link.
-      expect(footer).not.toMatch(/data-github-stars-count[^>]*>\d/);
+      expect(header).not.toMatch(/data-github-stars-count[^>]*>\d/);
+      expect(footer).not.toContain("data-github-stars");
       expect(footer).toContain('href="/docs/self-hosting/"');
     }
   });

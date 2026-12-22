@@ -8,7 +8,7 @@ import {
   type JSX,
 } from "react";
 import { ArrowUp } from "lucide-react";
-import { APP_AREAS, type AppArea } from "../app-navigation";
+import { APP_AREAS, areaViewsForScope, type AppArea } from "../app-navigation";
 import {
   ALWAYS_ON_RAIL,
   defaultRailLayout,
@@ -70,12 +70,14 @@ export function RailCustomizeDialog({
   layout,
   onLayoutChange,
   icons,
+  teamWorkspaceSelected = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   layout: RailLayout;
   onLayoutChange: (next: RailLayout) => void;
   icons: Record<AppArea, AreaIcon>;
+  teamWorkspaceSelected?: boolean;
 }): JSX.Element {
   const baseId = useId();
   const listRef = useRef<HTMLUListElement>(null);
@@ -87,6 +89,9 @@ export function RailCustomizeDialog({
     listRef.current?.querySelector<HTMLButtonElement>(`[data-move="${refocus}"]`)?.focus();
     setRefocus(null);
   }, [refocus]);
+  // The layout is shared by every workspace, so an area with no team page stays listed and says why.
+  const hiddenHere = (id: AppArea) =>
+    APP_AREAS.some((area) => area.id === id && areaViewsForScope(area, teamWorkspaceSelected).length === 0);
   const label = (id: AppArea) => APP_AREAS.find((area) => area.id === id)?.label ?? id;
 
   function move(id: AppArea, offset: -1 | 1) {
@@ -117,6 +122,11 @@ export function RailCustomizeDialog({
               const Icon = icons[entry.id];
               const name = label(entry.id);
               const locked = ALWAYS_ON_RAIL.has(entry.id);
+              const reason = locked
+                ? "Always shown: it holds Approvals."
+                : hiddenHere(entry.id)
+                  ? "Shows in your personal workspace only."
+                  : null;
               const nameId = `${baseId}-${entry.id}-name`;
               const reasonId = `${baseId}-${entry.id}-reason`;
               const first = index === 0;
@@ -135,12 +145,12 @@ export function RailCustomizeDialog({
                     <span id={nameId} className="block text-[13px] font-medium">
                       {name}
                     </span>
-                    {locked ? (
+                    {reason ? (
                       <span
                         id={reasonId}
                         className="block text-xs text-(--muted-foreground-2)"
                       >
-                        Always shown: it holds Approvals.
+                        {reason}
                       </span>
                     ) : null}
                   </div>
@@ -148,7 +158,7 @@ export function RailCustomizeDialog({
                     checked={entry.visible}
                     disabled={locked}
                     aria-labelledby={nameId}
-                    aria-describedby={locked ? reasonId : undefined}
+                    aria-describedby={reason ? reasonId : undefined}
                     onCheckedChange={(checked) => {
                       onLayoutChange(setRailAreaVisible(layout, entry.id, checked));
                       setAnnouncement(

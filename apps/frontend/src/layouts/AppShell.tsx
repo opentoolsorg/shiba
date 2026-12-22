@@ -24,6 +24,11 @@ const ShellNavigationContext = createContext<ShellNavigation | null>(null);
 export function useShellWorkspaceMenu(): ShellWorkspaceMenu | undefined {
   return useContext(ShellNavigationContext)?.workspaceMenu;
 }
+
+/** True while a team workspace is selected; side panels use it to list only pages that open there. */
+export function useTeamWorkspaceSelected(): boolean {
+  return Boolean(useShellWorkspaceMenu()?.selectedWorkspaceId);
+}
 const AREA_VIEW_ICONS: Partial<Record<AppNavView, typeof FileText>> = {
   home: Home,
   "custom-agents": Bot,
