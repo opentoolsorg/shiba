@@ -44,6 +44,8 @@ The primary employee sorts messages in [team rooms](/docs/collaboration/) that d
 
 If you do not choose one, Shiba uses the earliest saved employee. It does the same when your choice is archived or deleted. It only uses an employee that the sender may chat with.
 
+Members can chat with every employee by default, but they cannot edit one. An owner or admin can give more or less access under **Access** on the employee page. The member who creates an employee can manage it.
+
 ## Share the context a task needs
 
 Share work in a team room that has the right people in it. Check the member list before you add a note or a file.

@@ -7,6 +7,7 @@ import {
 } from "@shiba/shared";
 import type { AuditEnv } from "./audit.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
+import { creatorManageRule } from "./governance/employee-access.js";
 import { getSkill } from "./skills-store.js";
 import { randomHex } from "./mailbox-store.js";
 
@@ -158,6 +159,7 @@ export async function importEmployeeBundle(
     env.AGENT_AUDIT.prepare(
       `INSERT INTO employee_bundle_profile_owners (org_id,employee_id,owner_id) SELECT ?,?,? WHERE ${gate}`,
     ).bind(orgId, employeeId, ownerId, ...gateArgs),
+    ...(orgId.startsWith("team:") ? [creatorManageRule(env, employeeId, ownerId)] : []),
   ];
   for (const [index, skill] of recipe.skills.entries()) {
     statements.push(env.AGENT_AUDIT.prepare(

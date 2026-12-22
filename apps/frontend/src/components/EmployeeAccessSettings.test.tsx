@@ -40,7 +40,8 @@ describe("EmployeeAccessSettings", () => {
     }));
     render(<EmployeeAccessSettings workspaceId={workspaceId} employeeId="employee" />);
     const everyone = await screen.findByLabelText("Everyone access") as HTMLSelectElement;
-    expect(everyone.value).toBe("manage");
+    expect(everyone.value).toBe("chat");
+    expect(screen.getByText(/Everyone starts at chat\./)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("member@example.test access"), { target: { value: "view" } });
     await screen.findByText("Access updated and recorded in the audit log.");
     fireEvent.change(screen.getByLabelText("Finance team access"), { target: { value: "chat" } });

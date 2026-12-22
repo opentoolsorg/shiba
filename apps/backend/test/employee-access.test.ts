@@ -96,6 +96,34 @@ describe("employee access", () => {
   });
 
 
+  it("lets chat access resume a stream and undo a memory change on every runtime alias", async () => {
+    const { env, employee, workspaceId, set, auth } = await fixture(); auth();
+    await set("everyone", "*", "chat");
+    for (const alias of ["custom-agents", "v1/org-agents", "v1/employees"]) for (const action of ["chat/stream/resume", "memory/undo"]) {
+      const request = new Request(`https://app.test/api/${alias}/${employee.id}/runtime/${action}`, { method: "POST", headers: { "X-Shiba-Workspace": workspaceId }, body: "{}" });
+      expect(await enforceEmployeeRouteAccess(request, env)).toBeNull();
+    }
+  });
+
+  it("gives the member who creates an employee manage on it, and a creator outside the workspace nothing", async () => {
+    const { env, workspaceId } = await fixture();
+    const orgId = `team:${workspaceId}`;
+    const create = async (slug: string, principal: string) => {
+      const request = new Request("https://app.test/api/custom-agents", { method: "POST", headers: { "Content-Type": "application/json", authorization: "Bearer key" }, body: JSON.stringify({ slug, config: { name: slug, instructions: "Help" } }) });
+      const response = await handleCustomAgents(request, env, { orgId, principal: { principal, orgId, scopes: ["api:write"] } });
+      expect(response?.status).toBe(201);
+      return (await response!.json() as { agent: { id: string } }).agent.id;
+    };
+    const own = await create("own", "Bob@example.test");
+    expect(await resolveEmployeeAccess(env, workspaceId, own, member)).toBe("manage");
+    expect(await listEmployeeAccess(env, workspaceId, own)).toEqual([{ principalKind: "user", principalId: member, name: member, level: "manage" }]);
+    const outside = await create("outside", "api-integration");
+    expect(await listEmployeeAccess(env, workspaceId, outside)).toEqual([]);
+    expect(await resolveEmployeeAccess(env, workspaceId, outside, member)).toBe("chat");
+    await setEmployeeAccess(env, workspaceId, own, owner, { principalKind: "user", principalId: member, level: "inherit" });
+    expect(await resolveEmployeeAccess(env, workspaceId, own, member)).toBe("chat");
+  });
+
   it("applies employee governance to mobile v1 employee aliases", async () => {
     const { env, employee, workspaceId, set, auth } = await fixture(); auth();
     const request = () => new Request(`https://app.test/api/v1/employees/${employee.id}`, { headers: { "X-Shiba-Workspace": workspaceId } });
@@ -239,9 +267,9 @@ describe("employee access", () => {
     sqlite.exec("DROP TABLE employee_access");
     await expect(filterEmployeesByAccess(env, posting, [employee.id], "chat", (id) => id)).rejects.toThrow();
   });
-  it("defaults compatibly, denies nonmembers and preserves owner/admin authority", async () => {
+  it("defaults a member to chat, denies nonmembers and preserves owner/admin authority", async () => {
     const { resolve, set } = await fixture();
-    expect(await resolve()).toBe("manage");
+    expect(await resolve()).toBe("chat");
     expect(await resolve("other@example.test")).toBe("none");
     await set("everyone", "*", "none");
     expect(await resolve()).toBe("none");

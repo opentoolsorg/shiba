@@ -21,7 +21,7 @@ import {
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
 import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
 import type { Env } from "./env.js";
-import { resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
+import { creatorManageRule, resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
 import { resolveHarness } from "./harness/index.js";
 import { type ResolvedOrgAuth, resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
@@ -411,7 +411,11 @@ export async function handleCustomAgents(
     try {
       const reporting = await validateCustomAgentReporting(request, env, auth, parsed.config);
       if (reporting.error) return Response.json({ ok: false, error: reporting.error }, { status: 400 });
-      const created = await createCustomAgent(env, auth.orgId, parsed.slug, parsed.config, reporting.guard);
+      const creatorId = auth.orgId.startsWith("team:") ? auth.principal?.principal ?? auth.workspace?.userId : undefined;
+      const created = await createCustomAgent(
+        env, auth.orgId, parsed.slug, parsed.config, reporting.guard,
+        creatorId ? (id) => [creatorManageRule(env, id, creatorId)] : undefined,
+      );
       if (!auth.principal) {
         const ownerId = await resolveUserId(request, env);
         if (ownerId) await recordEmployeeBundleProfileOwner(env, auth.orgId, created.id, ownerId);

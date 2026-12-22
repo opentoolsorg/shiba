@@ -159,6 +159,7 @@ How to use this file:
 - The blog has covers drawn in code, a featured post, a contents list, related posts and a new share picture.
 - The website has a new look: white pages, sky blue buttons, a crew of seven Shiba characters and short films that show one example job from start to end. A Pause motion button in the footer stops all movement, and your device's reduced-motion setting does the same.
 - Every website and docs page now shares one header and one footer. The GitHub stars link moved from the header to the footer.
+- A workspace member with no access rule can now chat with an employee, but not edit it. Before, every member could edit every employee. Owners, admins and saved rules keep their level. The member who creates an employee can manage it. To let everyone edit one, set **Everyone** to manage under **Access** on its page.
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history
   with the same deployment credential; wrangler rollback installs use the new
   account-local migration helper rather than the checked-in upstream database id.
