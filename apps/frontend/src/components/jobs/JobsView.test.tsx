@@ -96,4 +96,31 @@ describe("JobsView", () => {
     await screen.findByRole("option", { name: /invoices.csv/ });
     expect((screen.getByLabelText("File") as HTMLSelectElement).value).toBe("file_a");
   });
+
+  it("writes a piece from a brief, shows the lines to check and saves the edited text as a note", async () => {
+    const job: AgentJob = {
+      id: "job_cccccccccccccccccccccccc", kind: "content_draft", title: "New site for Acme", status: "ready", error: null, createdAt: 1, updatedAt: 1,
+      result: { kind: "content_draft", format: "article", title: "A calm move", body: "Orders rose 12%.", toCheck: ["Orders rose 12%."] },
+    };
+    const posts: [string, unknown][] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ jobs: [] });
+      posts.push([url, JSON.parse(String(init.body))]);
+      return Response.json(url.startsWith("/api/notes") ? { note: {} } : { job }, { status: 201 });
+    }));
+    render(<JobsView workspaceId={null} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Content" }));
+    fireEvent.change(screen.getByLabelText("What to write"), { target: { value: "article" } });
+    fireEvent.change(screen.getByLabelText("Brief"), { target: { value: "New site for Acme" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write the draft" }));
+
+    expect(within((await screen.findByRole("heading", { name: "Check these lines" })).closest("section")!).getByText("Orders rose 12%.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Orders rose 9%." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a note" }));
+    expect(await screen.findByRole("button", { name: "Saved in Notes" })).toBeTruthy();
+    expect(posts).toEqual([
+      ["/api/jobs/content-draft", { format: "article", brief: "New site for Acme", examples: "" }],
+      ["/api/notes?scope=personal", { title: "A calm move", markdown: "Orders rose 9%." }],
+    ]);
+  });
 });

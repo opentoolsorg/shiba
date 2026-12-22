@@ -7,6 +7,7 @@ import {
   type AgentJobKind,
   type AgentJobResult,
   callFollowupInputSchema,
+  contentDraftInputSchema,
   dataQuestionInputSchema,
 } from "@shiba/shared";
 import type { Env } from "../env.js";
@@ -21,6 +22,7 @@ import {
 } from "../request-auth.js";
 import { loadWorkspaceBehaviourPrompt } from "../workspace-behaviour-store.js";
 import { callTranscript, runCallFollowup } from "./call-followup.js";
+import { runContentDraft } from "./content-draft.js";
 import { assertQuestionFile, runDataQuestion } from "./data/data-question.js";
 import { JobError, type JobModel, resolveJobModel } from "./job-model.js";
 import { JobsStore } from "./jobs-store.js";
@@ -120,6 +122,25 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
       return await runJob(store, "call_followup", input.data.title, () =>
         runCallFollowup(input.data, model, guidance),
       );
+    } catch (error) {
+      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      throw error;
+    }
+  }
+
+  if (pathname === "/api/jobs/content-draft") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    const notJson = requireApplicationJson(request);
+    if (notJson) return notJson;
+    const input = contentDraftInputSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success)
+      return json({ error: "Add a brief of up to 8,000 characters. Examples can have up to 20,000." }, 400);
+    const { data } = input;
+    try {
+      const model = await resolveJobModel(env, org.orgId);
+      const guidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
+      const title = data.brief.replace(/\s+/g, " ").slice(0, 80);
+      return await runJob(store, "content_draft", title, () => runContentDraft(data, model, guidance));
     } catch (error) {
       if (error instanceof JobError) return json({ error: error.message }, error.status);
       throw error;

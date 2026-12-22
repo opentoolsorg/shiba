@@ -5,8 +5,9 @@ import {
   CALL_TRANSCRIPT_MAX_BYTES,
 } from "@shiba/shared";
 import { z } from "zod";
-import { extractJsonObject, normalizeTranscriptText } from "../meeting-capture.js";
+import { normalizeTranscriptText } from "../meeting-capture.js";
 import { JobError, type JobModel } from "./job-model.js";
+import { parseAnswer } from "./json-answer.js";
 
 const MAX_OUTPUT_TOKENS = 4_000;
 /** A shorter quote matches almost any transcript, so it proves nothing. */
@@ -68,14 +69,8 @@ export async function runCallFollowup(
     user: `Call title: ${input.title}\n\nTranscript:\n${transcript}`,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
   });
-  let raw: unknown;
-  try {
-    raw = JSON.parse(extractJsonObject(text));
-  } catch {
-    raw = null;
-  }
-  const answer = answerSchema.safeParse(raw);
-  if (!answer.success)
+  const answer = parseAnswer(text, answerSchema);
+  if (!answer)
     throw new JobError("The AI answer could not be read. Start the job again.", 502);
 
   const searchable = comparable(transcript);
@@ -88,19 +83,19 @@ export async function runCallFollowup(
   };
   return {
     kind: "call_followup",
-    recap: answer.data.recap,
-    decisions: answer.data.decisions.map((item) => ({
+    recap: answer.recap,
+    decisions: answer.decisions.map((item) => ({
       text: item.text,
       quote: provenQuote(item.quote),
     })),
-    promises: answer.data.promises.map((item) => ({
+    promises: answer.promises.map((item) => ({
       text: item.text,
       owner: item.owner?.trim() || null,
       due: item.due?.trim() || null,
       quote: provenQuote(item.quote),
     })),
-    openQuestions: answer.data.openQuestions,
-    email: answer.data.email,
+    openQuestions: answer.openQuestions,
+    email: answer.email,
   };
 }
 
