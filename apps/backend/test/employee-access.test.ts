@@ -341,14 +341,16 @@ describe("employee access", () => {
     expect(trips()).toBe(3);
   });
 
-  it("leaves a session or run list to its own route, but still checks an explicit credential", async () => {
+  it("leaves a session, run or surfaces list to its own route, but still checks an explicit credential", async () => {
     const { env, workspaceId, auth } = await fixture(); auth();
     const headers = { "X-Shiba-Workspace": workspaceId };
     vi.mocked(resolveOrgForApiRequest).mockClear();
-    for (const path of ["sessions", "runs"]) expect(await enforceEmployeeRouteAccess(new Request(`https://app.test/api/${path}`, { headers }), env)).toBeNull();
+    for (const path of ["sessions", "runs", "custom-agents/surfaces", "custom-agents/surfaces/"]) expect(await enforceEmployeeRouteAccess(new Request(`https://app.test/api/${path}`, { headers }), env)).toBeNull();
     expect(resolveOrgForApiRequest).not.toHaveBeenCalled();
-    vi.mocked(resolveOrgForApiRequest).mockResolvedValueOnce(Response.json({ error: "Unauthorized." }, { status: 401 }));
-    expect((await enforceEmployeeRouteAccess(new Request("https://app.test/api/runs", { headers: { authorization: "Bearer unknown" } }), env))?.status).toBe(401);
+    for (const path of ["runs", "custom-agents/surfaces"]) {
+      vi.mocked(resolveOrgForApiRequest).mockResolvedValueOnce(Response.json({ error: "Unauthorized." }, { status: 401 }));
+      expect((await enforceEmployeeRouteAccess(new Request(`https://app.test/api/${path}`, { headers: { authorization: "Bearer unknown" } }), env))?.status).toBe(401);
+    }
   });
   it("filters hidden employees and gates reads, writes and approvals in the route table", async () => {
     const { env, workspaceId, employee, set, auth } = await fixture(); auth();
