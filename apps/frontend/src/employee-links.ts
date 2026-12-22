@@ -3,7 +3,7 @@ import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
 import { pathForView, readNavigationView } from "./app-navigation";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 
-export const EMPLOYEE_SECTIONS = ["profile", "chat", "work", "goals", "tools", "access"] as const;
+export const EMPLOYEE_SECTIONS = ["profile", "chat", "work", "goals", "tools", "slack", "access"] as const;
 export type EmployeeSection = (typeof EMPLOYEE_SECTIONS)[number];
 export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
   EMPLOYEE_SECTIONS.some((section) => section === value);

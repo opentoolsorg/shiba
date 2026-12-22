@@ -66,6 +66,7 @@ import { guardRunEnvLeak, openRunEnv, runEnvDiffLeakName, runEnvScrubber } from 
 import { openRunAttachment } from "../run-attachments.js";
 import { assertChildDispatchAuthorized } from "../child-dispatch.js";
 import { createSlackRunProgress } from "../slack.js";
+import { slackIdentityForEmployee } from "../chat-employee.js";
 import { slackChannelAudience } from "../slack-reply-review.js";
 import type { SlackProgressReporter } from "../slack-persona.js";
 import { messageText, renderRunTranscript } from "../transcript.js";
@@ -125,10 +126,13 @@ export async function pinSandboxEgress(
  * the task envelope, the bot token from env. No thread or no token means
  * no relay — the run itself is unaffected either way.
  */
-function createSlackProgress(env: Env, thread?: CodingTaskInput["slackThread"]): SlackProgressReporter | null {
+async function createSlackProgress(
+  env: Env, input: Pick<CodingTaskInput, "slackThread" | "orgId" | "customAgentId">,
+): Promise<SlackProgressReporter | null> {
+  const thread = input.slackThread;
   const token = env.SLACK_BOT_TOKEN?.trim();
   if (!thread || !token) return null;
-  return createSlackRunProgress(token, thread, "fixer", async () =>
+  return createSlackRunProgress(token, thread, await slackIdentityForEmployee(env, input.orgId, input.customAgentId) ?? "fixer", async () =>
     await slackChannelAudience(token, thread.channelId) === "internal");
 }
 
@@ -390,7 +394,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           }
           // The approval froze the harness (and model) for this run. The
           // deployment default is only the fallback for pre-harness inputs.
-          slackProgress = createSlackProgress(this.env, input.slackThread);
+          slackProgress = await createSlackProgress(this.env, input);
           let result: CodingTaskResult;
           let computerScreenshot: string | undefined;
           let computerRecording: string | undefined;

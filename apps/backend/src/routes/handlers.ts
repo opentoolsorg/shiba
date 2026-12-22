@@ -68,6 +68,7 @@ import { handleSharedComputers } from "../shared-computer-routes.js";
 import { handleSkills } from "../skills-routes.js";
 import { handleSlackInteract } from "../slack-approval.js";
 import { handleSlackCanvas } from "../slack-canvas-routes.js";
+import { handleSlackEmployeeEvents, routeSlackChannelEmployee } from "../slack-employee-events.js";
 import { handleSlackEvents } from "../slack-events.js";
 import { handleSlackInstallations } from "../slack-installations-routes.js";
 import { handleMultiInstallationSlackCallback } from "../slack-installations-routing.js";
@@ -746,6 +747,10 @@ export const handlers = {
     const { request, env, execution } = context;
     return handleMultiInstallationSlackCallback(request, env, execution);
   },
+  async slackEmployeeEventsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleSlackEmployeeEvents(request, env);
+  },
   async slackEventsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env, execution: ctx } = context;
     return handleSlackEvents(
@@ -756,7 +761,7 @@ export const handlers = {
         dedupe: (eventId) => seenDelivery(env, `slack-event:${eventId}`),
         onEvent: async (body, eventEnv) => {
           await handleSlackRoomEvent(body, eventEnv);
-          await handleSlackEvent(body, eventEnv);
+          if (!(await routeSlackChannelEmployee(body, eventEnv))) await handleSlackEvent(body, eventEnv);
           try {
             const response = await automationsStub(eventEnv).fetch(
               new Request("https://internal/internal/slack", {

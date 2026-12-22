@@ -1085,6 +1085,15 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.managedSlackResponse,
   ),
   route(
+    "slackEmployeeEventsResponse",
+    "model",
+    "*",
+    "^/api/slack/employees/[^/]+/events$",
+    "signature",
+    handlers.slackEmployeeEventsResponse,
+    "An AI employee's own Slack app. Its signature is verified inside handler.",
+  ),
+  route(
     "slackEventsResponse",
     "model",
     "*",

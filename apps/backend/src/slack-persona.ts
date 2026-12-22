@@ -36,8 +36,35 @@ export const SLACK_AGENT_PERSONAS = {
   reviewer: { username: "Shiba Reviewer", icon_emoji: ":eyes:" },
 } as const satisfies Record<SlackPersonaRole, { username: string; icon_emoji: string }>;
 
-export function slackAgentPersona(role: SlackPersonaRole = "lead"): { username: string; icon_emoji: string } {
-  return SLACK_AGENT_PERSONAS[role];
+/** The name and picture that one message shows. Slack always marks it as an app. */
+export interface SlackIdentity {
+  username: string;
+  icon_emoji?: string;
+  /** Slack shows `icon_emoji` when both are set, so an identity carries only one. */
+  icon_url?: string;
+}
+
+export function slackAgentPersona(persona: SlackPersonaRole | SlackIdentity = "lead"): SlackIdentity {
+  return typeof persona === "string" ? SLACK_AGENT_PERSONAS[persona] : persona;
+}
+
+/** Slack wants a short name for a picture, not the glyph that the employee form stores. */
+const EMOJI_NAMES: Readonly<Record<string, string>> = {
+  "🛠️": "hammer_and_wrench", "🔎": "mag_right", "🔍": "mag", "🧭": "compass", "🧪": "test_tube", "🚀": "rocket",
+  "📣": "mega", "📢": "loudspeaker", "📊": "bar_chart", "📈": "chart_with_upwards_trend", "💻": "computer",
+  "💬": "speech_balloon", "👥": "busts_in_silhouette", "🐕": "dog2", "🐶": "dog", "🎉": "tada", "📝": "memo",
+  "📅": "date", "📞": "telephone_receiver", "✉️": "envelope", "💰": "moneybag", "🎯": "dart", "🤖": "robot_face",
+  "💡": "bulb", "📚": "books", "🔧": "wrench", "🎨": "art", "⚡": "zap", "🔥": "fire", "✅": "white_check_mark",
+};
+
+/** An AI employee posts under its own name. The app's own persona stays for everything else. */
+export function slackEmployeeIdentity(config: { name: string; emoji?: string }, iconUrl?: string | null): SlackIdentity {
+  // A name with these marks could read as a mention or a link.
+  const username = config.name.replace(/[<>@|\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "AI employee";
+  if (iconUrl) return { username, icon_url: iconUrl };
+  const emoji = config.emoji?.trim() ?? "";
+  const name = EMOJI_NAMES[emoji] ?? /^:([a-z0-9_+-]{1,60}):$/.exec(emoji)?.[1] ?? "dog";
+  return { username, icon_emoji: `:${name}:` };
 }
 
 /** `owner/repo` short form for chat; falls back to the raw string. */

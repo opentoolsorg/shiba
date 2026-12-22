@@ -78,6 +78,7 @@ const nimbusConfig = defineNimbusConfig({
 				{ label: 'Computer setup', link: '/docs/remote-access-setup/' },
 				{ label: 'GitHub setup', link: '/docs/github-setup/' },
 				{ label: 'Slack setup', link: '/docs/slack-setup/' },
+				{ label: 'Put an employee in Slack', link: '/docs/slack-employees/' },
 				{ label: 'Linear setup', link: '/docs/linear-setup/' },
 				{ label: 'Telegram setup', link: '/docs/telegram-setup/' },
 				{ label: 'Discord setup', link: '/docs/discord-setup/' },

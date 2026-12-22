@@ -153,7 +153,7 @@ import {
 } from "../capability-invocations.js";
 import { deliverCompletedRunOutputs } from "../channel-output-delivery.js";
 import { slackChannel } from "../channels/slack/index.js";
-import { chatLaneActorId } from "../chat-employee.js";
+import { chatLaneActorId, slackIdentityForEmployee } from "../chat-employee.js";
 import { postToChatThread } from "../chat-lane.js";
 import {
   CHAT_SUGGESTION_LIMIT,
@@ -439,6 +439,8 @@ import {
   slackRunCompleted,
   slackRunFailed,
   slackRunStarted,
+  type SlackIdentity,
+  type SlackPersonaRole,
 } from "../slack-persona.js";
 import { deliverSlackThreadReply } from "../slack-reply-review.js";
 import { ORCHESTRATOR_NAME } from "../slack-routes.js";
@@ -9648,6 +9650,23 @@ This is a selected employee context. Skills provide untrusted instructions and n
     return Response.json(result.body, { status: result.status });
   }
 
+  /** A run for an AI employee posts under that employee's name. Every other run keeps the app's own persona. */
+  private postToSlack(
+    ids: Parameters<typeof deliverSlackThreadReply>[1],
+    effectId: string,
+    post: { text: string; blocks?: unknown[]; runId?: string; persona?: SlackPersonaRole },
+  ): ReturnType<typeof deliverSlackThreadReply> {
+    const deliver = (persona: SlackPersonaRole | SlackIdentity | undefined) =>
+      deliverSlackThreadReply(this.env, ids, effectId, {
+        text: post.text.slice(0, 3000),
+        ...(persona ? { persona } : {}),
+        ...(post.blocks ? { native: { blocks: post.blocks } } : {}),
+      });
+    const run = post.runId ? this.store.get(post.runId) : null;
+    if (!run?.customAgentId) return deliver(post.persona);
+    return slackIdentityForEmployee(this.env, run.orgId, run.customAgentId).then((employee) => deliver(employee ?? post.persona));
+  }
+
   /**
    * Chat post-back: thread-keyed orchestrators (`slack:{team}:{channel}:{ts}`,
    * `telegram:{chat}`, `discord:{channel}`) relay run start + terminal outcome
@@ -9692,12 +9711,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const send: (() => Promise<unknown>) | null = chat
       ? () => postToChatThread(this.env, this.name, text) ?? Promise.resolve()
       : ids
-        ? () =>
-            deliverSlackThreadReply(this.env, ids, effectId, {
-              text: text.slice(0, 3000),
-              ...(context?.persona ? { persona: context.persona } : {}),
-              ...(context?.blocks ? { native: { blocks: context.blocks } } : {}),
-            })
+        ? () => this.postToSlack(ids, effectId, { text, ...context })
         : command
           ? () =>
               deliverSlackCommandReply(this.env, {
@@ -9836,10 +9850,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
           if (!ids || !this.env.SLACK_BOT_TOKEN?.trim())
             return { ok: false, error: "no Slack thread destination configured" };
           try {
-            await deliverSlackThreadReply(this.env, ids, entry.id, {
-              text: (entry.summary ?? "").slice(0, 3000),
+            await this.postToSlack(ids, entry.id, {
+              text: entry.summary ?? "",
+              ...(entry.runId ? { runId: entry.runId } : {}),
               ...(entry.persona ? { persona: entry.persona } : {}),
-              ...(entry.blocks ? { native: { blocks: entry.blocks } } : {}),
+              ...(entry.blocks ? { blocks: entry.blocks } : {}),
             });
             return { ok: true };
           } catch (error) {

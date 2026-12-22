@@ -197,6 +197,7 @@ const PATHS = [
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",
+  `/api/slack/employees/sla_${"a".repeat(32)}/events`,
   "/api/slack/events",
   "/api/slack/command",
   "/api/trigger",
@@ -223,6 +224,16 @@ const request = (path: string, method = "GET") =>
 // The broad workspace handler already consumes events; changing that is separate work.
 const INTENDED_SHADOWS = Object.fromEntries(
   [
+    [
+      "slackEmployeeEventsResponse",
+      "agentResponse apiMiss assets",
+      "Slack signs these events with the employee's own secret. The handler checks it and never falls through.",
+    ],
+    [
+      "sandboxResponse",
+      "slackEmployeeEventsResponse",
+      "The sandbox proxy answers only its own preview hosts and falls through for every other host.",
+    ],
     [
       "access-request",
       "access-requests-owner agentResponse apiMiss assets sandboxResponse",

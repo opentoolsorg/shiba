@@ -120,6 +120,8 @@ export const ACCESS_BYPASS_PATHS = [
   "/api/slack/sync/events",
   "/api/slack/command",
   "/api/slack/interact",
+  // Each AI employee with its own Slack app has its own events address.
+  "/api/slack/employees/*",
   "/api/telegram/webhook",
   "/api/discord/interactions",
   "/api/teams/messages",

@@ -15,6 +15,8 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Employees → Slack** gives an AI employee its own Slack app, with its own name, picture and @mention. People mention it in a channel or send it a direct message, and it answers in Slack without an approval card for each question. Shiba prepares the app, and a Slack admin creates it and pastes two keys. The keys are stored encrypted. The company's own AI key pays, and each answer counts toward its daily limit. The employee can use a person's connected apps from Slack only after that person allows it. It does not answer guests, or channels shared with another company. Migration `0113_slack_employee_connections.sql`.
+- The shared Slack app can answer one channel as one AI employee, under that employee's name and picture. This is for the workspace that runs Shiba.
 - A person without an invitation can ask for access. **Ask for access** on the sign-in page takes a work email, a company name, an optional name and an optional note, and `/app/?access=request` opens it directly. The first account of the deployment sees the requests on its personal **Home**. **Invite** makes a workspace for the company and emails its first owner a link that works for 24 hours. When no email can go out, Home gives the link to copy. Sign-up stays by invitation only. Needs migration 0112.
 - A team workspace opens on **Home**, and Home is in the Work menu. While the workspace is new, Home asks an owner one question and lists five first steps, from the AI key to inviting the team. Members see where to begin. A step is done only when its record exists.
 - `COMMERCIAL_LICENSE.md` describes a paid license as a second option beside AGPL-3.0-only. Shiba stays open source, and use under the AGPL stays free at any company size. `NOTICE.md` lists the notices for code from other projects, and `CONTRIBUTING.md` has new terms for contributions.
@@ -169,6 +171,7 @@ How to use this file:
 ### Changed
 - The website has a new tab icon, drawn from the Shiba character.
 - The website has a phone design on every page. Cards become short rows, demo films fit the screen, and tables keep their first column in view. The menu opens as a panel on the right, and a Resources menu holds the docs, blog, research and API reference.
+- Slack replies of a coding task for an AI employee show the employee's name and emoji, not "Shiba Lead" or "Shiba Fixer".
 - Every docs page was checked against the code and rewritten in plain words. Many menu names, limits, defaults and setup steps were wrong and are now correct.
 - The API reference has the look of the other docs pages, with readable names, groups by subject and a sample panel. Twelve operations have new permanent addresses, and the old ones redirect.
 - The blog has covers drawn in code, a featured post, a contents list, related posts and a new share picture.

@@ -31,9 +31,9 @@ describe("EmployeePage", () => {
     expect(screen.queryByText("finance department")).toBeNull();
     const nav = screen.getByRole("navigation", { name: "Ledger sections" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Work", "Goals", "Tools", "Access"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Work", "Goals", "Tools", "Slack", "Access"]);
     const base = `/custom-agents/?employee=${linked.id}`;
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([base, `${base}&section=work`, `${base}&section=goals`, `${base}&section=tools`, `${base}&section=access`]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([base, `${base}&section=work`, `${base}&section=goals`, `${base}&section=tools`, `${base}&section=slack`, `${base}&section=access`]);
     expect(within(nav).getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
