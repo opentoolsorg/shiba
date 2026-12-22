@@ -969,6 +969,13 @@ export const handlers = {
   },
   async assets(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    if (response.status !== 404) return response;
+    // `_headers` lets a browser keep build files for a year, and that rule also covers the
+    // answer for a missing one. During a deploy a new page can ask for a file that is not
+    // there yet, so a kept 404 would stop the app in that browser until a hard reload.
+    const missing = new Response(response.body, response);
+    missing.headers.set("cache-control", "no-store");
+    return missing;
   },
 };
