@@ -18,12 +18,12 @@ function audit(d,w){const W=w.innerWidth,bad=[],tap=[],tiny=new Set;const doc=d.
  if(q.get('audit')){const ps=q.get('audit').split(','),wd=+(q.get('w')||360);v.style.height='300px';const f=document.createElement('iframe');f.style.width=wd+'px';v.append(f);f.style.height='800px';
   for(const p of ps){await Promise.race([load(f,p),wait(9000)]);await wait(500);try{out.textContent+=p+' '+audit(f.contentDocument,f.contentWindow)+'\n'}catch(e){out.textContent+=p+' ERR '+e.message+'\n'}}
   v.remove();document.body.style.overflow='auto';out.textContent+='DONE';return}
- const p=q.get('p')||'/',wd=+(q.get('w')||390),n=+(q.get('n')||4),y=+(q.get('y')||0),open=q.get('click');
+ const ps=(q.get('p')||'/').split(','),many=ps.length>1,p=ps[0],wd=+(q.get('w')||390),n=many?ps.length:+(q.get('n')||4),y=+(q.get('y')||0),open=q.get('click');
  const fs=[...Array(n)].map(()=>{const f=document.createElement('iframe');f.style.width=wd+'px';v.append(f);return f});
- await Promise.all(fs.map(f=>load(f,p)));await wait(700);
+ await Promise.all(fs.map((f,i)=>load(f,ps[i]||p)));await wait(700);
  for(const [i,f]of fs.entries()){const w=f.contentWindow,d=f.contentDocument;d.documentElement.style.scrollBehavior='auto';const st=d.createElement('style');st.textContent='::-webkit-scrollbar{display:none}html{scrollbar-width:none}';d.head.append(st);
   if(open){for(const s of open.split('~'))d.querySelector(s)?.click()}
-  const H=w.innerHeight-(i||y?70:0);const t=y+i*(w.innerHeight-70);
+  const H=w.innerHeight-(i||y?70:0);const t=many?y:y+i*(w.innerHeight-70);if(q.get('dark')){d.documentElement.dataset.theme='dark';d.documentElement.dataset.mode='dark'}
   for(let s=0;s<=t;s+=600)w.scrollTo(0,s);w.scrollTo(0,t)}
  out.textContent='READY '+fs[0].contentDocument.documentElement.scrollHeight;
 })();
