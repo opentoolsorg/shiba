@@ -1,7 +1,12 @@
 import type { DashboardObservation } from "@shiba/shared";
-import { z } from "zod";
 
-const statusSchema = z.strictObject({ errors: z.boolean(), analytics: z.boolean(), metrics: z.boolean(), traces: z.boolean() });
+const STATUS_KEYS = ["errors", "analytics", "metrics", "traces"] as const;
+type Status = Record<(typeof STATUS_KEYS)[number], boolean>;
+/** Checked by hand: the sign-in screen loads this file, and zod would be most of its code. */
+function isStatus(value: unknown): value is Status {
+  if (typeof value !== "object" || value === null || Object.keys(value).length !== STATUS_KEYS.length) return false;
+  return STATUS_KEYS.every((key) => typeof (value as Partial<Status>)[key] === "boolean");
+}
 let reportRenderError: (() => void) | undefined;
 
 export function reportDashboardRenderError(): void {
@@ -25,9 +30,8 @@ export function startDashboardObservability(): () => void {
     try {
       const response = await fetch("/api/observability", { credentials: "same-origin", signal: controller.signal });
       if (!response.ok || controller.signal.aborted) return;
-      const parsed = statusSchema.safeParse(await response.json());
-      if (!parsed.success || controller.signal.aborted) return;
-      const status = parsed.data;
+      const status: unknown = await response.json();
+      if (!isStatus(status) || controller.signal.aborted) return;
       if ((status.analytics || status.metrics) && navigator.doNotTrack !== "1") send("dashboard.opened");
       if (status.errors || status.metrics) {
         window.addEventListener("error", onError);

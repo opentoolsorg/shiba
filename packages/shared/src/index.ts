@@ -26,6 +26,7 @@ export * from "./collaboration-contract.js";
 export * from "./collaboration-v2.js";
 export * from "./command-receipts.js";
 export * from "./computer.js";
+export * from "./connect-link-token.js";
 export * from "./connect-links.js";
 export * from "./container-budget.js";
 export * from "./curated-mcp-vendors.js";

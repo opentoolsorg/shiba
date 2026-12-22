@@ -1,10 +1,11 @@
-import { type ComponentType, type JSX, useEffect, useState } from "react";
+import { type JSX, useEffect, useState } from "react";
 import { invitationFromHash } from "./auth-next";
 import { AuthScreen } from "./components/AuthScreen";
 import { SessionPending } from "./components/SessionPending";
 import { peekWhoamiBootstrap, takeWhoamiBootstrap } from "./whoami-bootstrap";
 
-type Phase = { name: "checking" } | { name: "signed-out" } | { name: "dashboard"; App: ComponentType<{ invitationToken?: string }> } | { name: "failed"; error: unknown };
+type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
+type Phase = { name: "checking" } | { name: "signed-out" } | { name: "dashboard"; dashboard: Dashboard } | { name: "failed"; error: unknown };
 
 /** True when the early session check says that this browser must sign in here. */
 async function needsSignIn(): Promise<boolean> {
@@ -14,7 +15,11 @@ async function needsSignIn(): Promise<boolean> {
   return body?.code === "better_auth";
 }
 
-const loadDashboard = () => import("./app").then((module) => module.App);
+// Only the dashboard asks for confirmation, so the dialog code loads with it.
+const loadDashboard = async () => {
+  const [{ App }, { ConfirmHost }] = await Promise.all([import("./app"), import("./components/ui/ConfirmDialog")]);
+  return { App, ConfirmHost };
+};
 
 /**
  * Keeps the dashboard code out of the sign-in screen. The dashboard and the
@@ -36,7 +41,7 @@ export function DashboardStart(): JSX.Element {
       setPhase(next);
     };
     void loadDashboard().then(
-      (App) => settle({ name: "dashboard", App }),
+      (dashboard) => settle({ name: "dashboard", dashboard }),
       (error: unknown) => settle({ name: "failed", error }),
     );
     // After a sign-in the early answer is out of date, so the dashboard asks again.
@@ -46,7 +51,10 @@ export function DashboardStart(): JSX.Element {
 
   // The error boundary shows its "Try again" page.
   if (phase.name === "failed") throw phase.error;
-  if (phase.name === "dashboard") return <phase.App invitationToken={invitationToken} />;
+  if (phase.name === "dashboard") {
+    const { App, ConfirmHost } = phase.dashboard;
+    return <><App invitationToken={invitationToken} /><ConfirmHost /></>;
+  }
   if (phase.name === "signed-out") {
     return <AuthScreen invitationToken={invitationToken} onSignedIn={() => {
       void takeWhoamiBootstrap();

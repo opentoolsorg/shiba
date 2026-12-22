@@ -6,7 +6,6 @@ import { DashboardStart } from "../dashboard-start";
 import { AuthScreen } from "../components/AuthScreen";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "../components/ThemeProvider";
-import { ConfirmHost } from "../components/ui/ConfirmDialog";
 import { BootstrapVerificationCallback } from "../components/BootstrapVerificationPanel";
 import { connectLinkTokenFromHash } from "@shiba/shared";
 
@@ -25,7 +24,6 @@ function DashboardRoute() {
       <ThemeProvider>
         <DashboardContent pathname={location.pathname} search={location.searchStr} />
         <ThemedToaster />
-        <ConfirmHost />
       </ThemeProvider>
     </ErrorBoundary>
   );
