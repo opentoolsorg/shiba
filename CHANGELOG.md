@@ -176,10 +176,10 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
-- The website shows the GitHub link and its star count in the header of every page. Before, they were in the footer. In a narrow desktop window the count goes first, then the link, which stays under **Resources** and in the footer list.
 - The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
 - Messages and the message box in group chats show mentions as names, such as `@Ava`. Two equal names also show an email address or a part of the employee's ID. A person appears with the name from their account in place of the email address. An AI employee's answer shows its formatting.
 - The website has a new tab icon, drawn from the Shiba character.
+- The website shows the GitHub link and its star count in the header of every page. Before, they were in the footer. In a narrow desktop window the count goes first, then the link, which stays under **Resources** and in the footer list.
 - The website has a phone design on every page. Cards become short rows, demo films fit the screen, and tables keep their first column in view. The menu opens as a panel on the right, and a Resources menu holds the docs, blog, research and API reference.
 - Slack replies of a coding task for an AI employee show the employee's name and emoji, not "Shiba Lead" or "Shiba Fixer".
 - Every docs page was checked against the code and rewritten in plain words. Many menu names, limits, defaults and setup steps were wrong and are now correct.
