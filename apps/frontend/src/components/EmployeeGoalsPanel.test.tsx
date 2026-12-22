@@ -3,6 +3,7 @@ import { storedApprovalInputHash } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { EmployeeGoalDetail } from "@shiba/shared";
+import { INVITED_RUN_NOTICE } from "../run-access";
 import { EmployeePage } from "./employees/EmployeePage";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
@@ -95,8 +96,8 @@ function stubGoals(detailBody = detail()) {
   return fetchMock;
 }
 
-async function openGoals(workspaceId?: string, options: { onOpenHandoff?: (roomId: string, handoffId: string) => void } = {}) {
-  render(<EmployeePage
+async function openGoals(workspaceId?: string, options: { canStartRuns?: boolean; onOpenHandoff?: (roomId: string, handoffId: string) => void } = {}) {
+  const view = render(<EmployeePage
     employee={employee}
     workspaceId={workspaceId}
     workspaceName={workspaceId ? "Team" : undefined}
@@ -104,9 +105,11 @@ async function openGoals(workspaceId?: string, options: { onOpenHandoff?: (roomI
     section="goals"
     onBack={() => undefined}
     onSelectSection={() => undefined}
+    canStartRuns={options.canStartRuns}
     {...(options.onOpenHandoff ? { onOpenHandoff: options.onOpenHandoff } : {})}
   />);
   await screen.findByText("Goals for Researcher");
+  return view;
 }
 
 describe("EmployeeGoalsPanel", () => {
@@ -257,6 +260,11 @@ describe("EmployeeGoalsPanel", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const openHandoff = vi.fn();
+    const { unmount } = await openGoals("ws_team", { canStartRuns: false });
+    expect((await screen.findByRole("note")).textContent).toContain(INVITED_RUN_NOTICE);
+    await screen.findByRole("region", { name: "Goal execution" });
+    expect(screen.queryByRole("button", { name: "Request approval to execute" })).toBeNull();
+    unmount();
     await openGoals("ws_team", { onOpenHandoff: openHandoff });
     expect(await screen.findByText(/Team execution creates a dedicated shared-room handoff/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Request approval to execute" }));

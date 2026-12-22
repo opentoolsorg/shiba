@@ -237,6 +237,12 @@ the same words, or the draft that the browser kept. The hire button, the `+` of 
 
 Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
 
+A person who joined by invitation cannot start a run, whatever their workspace role
+(`refuseRestrictedEmployeeRun`; the reason is in [security-model.md](security-model.md)).
+`/api/whoami` answers `teamMember`, and `app.tsx` passes `canStartRuns`. Without it, a
+room shows **Assign a task** for people only, Goals has no request button, and both say
+who can request the run (`run-access.ts`). Chat, mentions and Jobs stay open.
+
 Edit profile opens the form from the employee page without leaving its address: the
 page pushes a marked history entry with the same URL, and Save or Cancel pops it so
 the page, its section and its scroll come back with the saved version or the

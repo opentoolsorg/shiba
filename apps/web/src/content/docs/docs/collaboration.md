@@ -65,7 +65,7 @@ An employee answers only a person who may chat with it. See [Permissions and rol
 
 A message never starts a run by itself. For work such as files or code, use the form and approve the request.
 
-If you joined by invitation, Shiba refuses this request. Ask the person who runs your installation to make it, and to share the result in the room. That person can also turn on [personal execution](/docs/product-status/#features-that-are-off-by-default), which uses your own computer and account.
+If you joined by invitation, the button is **Assign a task**, and you can give a task to a person only. Your account [cannot start a run](/docs/permissions/#what-an-invited-account-cannot-do). To get an answer from an employee, mention it in the room. For files or code, ask the person who runs your installation to make the request, and to share the result in the room. That person can also turn on [personal execution](/docs/product-status/#features-that-are-off-by-default), which uses your own computer and account.
 
 
 1. Select **Request employee work** at the top of the conversation.

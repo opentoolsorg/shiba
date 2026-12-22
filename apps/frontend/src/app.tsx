@@ -6345,6 +6345,7 @@ export function App(): React.JSX.Element {
               <CollaborationView
                 key={`${orchestratorName}:${teamWorkspaceId}`}
                 workspaceId={teamWorkspaceId}
+                canStartRuns={!restrictedTeamMember}
                 initialRoomId={roomRoute.roomId ?? sharedRoomId}
                 initialHandoffId={sharedHandoffId}
                 initialEmployeeId={sharedEmployeeId}
@@ -7370,6 +7371,7 @@ export function App(): React.JSX.Element {
               <CollaborationView
                 key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`}
                 workspaceId={teamWorkspaceId || undefined}
+                canStartRuns={!restrictedTeamMember}
                 teamWorkspaceAction={teamWorkspaceChoice(teamDirectory.workspaces, selectWorkspaceFromMenu, () => openView("team"), openTeamWorkspaceCreate)}
                 initialRoomId={sharedRoomId}
                 initialHandoffId={sharedHandoffId}
@@ -7537,6 +7539,7 @@ export function App(): React.JSX.Element {
                       status={employeeStatusFor(employeeLinkTarget.employee)}
                       actorId={orchestratorName?.trim().toLowerCase() || undefined}
                       workspaceId={teamWorkspaceId || undefined}
+                      canStartRuns={!restrictedTeamMember}
                       workspaceName={teamWorkspace?.name}
                       workspaceMembers={employeeWorkspaceMembers}
                       onOpenEmployee={employeeRoute.open}

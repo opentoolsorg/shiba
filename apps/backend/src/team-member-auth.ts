@@ -23,6 +23,19 @@ export async function isTeamDeploymentOperator(request: Request, env: Env): Prom
   return !isAccessConfigured(env) && !isBetterAuthConfigured(env) && isLoopbackRequest(request);
 }
 
+/**
+ * An approved run spends the deployment owner's sandbox, GitHub token and model
+ * access, so a workspace role never opens it. Check before anything is saved:
+ * a refused request must leave no handoff or goal room behind.
+ */
+export async function refuseRestrictedEmployeeRun(request: Request, env: Env): Promise<Response | null> {
+  if (!env.BETTER_AUTH_SECRET || !await isRestrictedTeamMember(request, env)) return null;
+  return Response.json({
+    error: "Your account joined by invitation, so it cannot start a run. Ask the person who runs this Shiba installation to request the work and share the result here.",
+    code: "deployment_operator_required",
+  }, { status: 403, headers: { "Cache-Control": "no-store" } });
+}
+
 const ownApi = [
   /^\/api\/observability$/,
   /^\/api\/memory\/(?:facts(?:\/[^/]+)?|sessions|sources(?:\/[^/]+)?|projects(?:\/[^/]+)?|recall|export|wipe)\/?$/,

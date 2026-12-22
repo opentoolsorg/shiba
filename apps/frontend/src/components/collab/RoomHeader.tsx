@@ -15,7 +15,7 @@ export function AllConversationsButton({ onClick, className = "" }: { onClick: (
 }
 
 /** Room name, who is here now, and the way to everything that is not the chat itself. */
-export function RoomHeader({ title, visibility, memberCount, onlineCount, connected, presence, detailsOpen, detailsRef, cursorsShown, onShowRooms, onShowPeople, onRequestWork, onCopyLink, onCursorsShownChange, onDetailsOpenChange, onOpenNotes, onOpenSlack }: {
+export function RoomHeader({ title, visibility, memberCount, onlineCount, connected, presence, detailsOpen, detailsRef, cursorsShown, onShowRooms, onShowPeople, workLabel = "Request employee work", onRequestWork, onCopyLink, onCursorsShownChange, onDetailsOpenChange, onOpenNotes, onOpenSlack }: {
   title: string;
   visibility: "private" | "shared";
   memberCount: number;
@@ -27,6 +27,7 @@ export function RoomHeader({ title, visibility, memberCount, onlineCount, connec
   cursorsShown: boolean;
   onShowRooms: () => void;
   onShowPeople: () => void;
+  workLabel?: string;
   onRequestWork: () => void;
   onCopyLink?: () => void;
   onCursorsShownChange: (shown: boolean) => void;
@@ -61,7 +62,7 @@ export function RoomHeader({ title, visibility, memberCount, onlineCount, connec
       ) : null}
       <button type="button" onClick={onRequestWork} className={`${viewButtonClass} shrink-0 whitespace-nowrap @max-3xl/room:hidden`}>
         <ListTodo aria-hidden="true" className="size-4" />
-        Request employee work
+        {workLabel}
       </button>
       <Menu>
         <MenuTrigger aria-label="Room options" title="Room options" className={ICON}>
@@ -69,7 +70,7 @@ export function RoomHeader({ title, visibility, memberCount, onlineCount, connec
         </MenuTrigger>
         <MenuContent align="end" className="w-60 max-w-[calc(100vw-2rem)]">
           <MenuItem value="people" onSelect={onShowPeople}>People</MenuItem>
-          <MenuItem value="work" onSelect={onRequestWork}>Request employee work</MenuItem>
+          <MenuItem value="work" onSelect={onRequestWork}>{workLabel}</MenuItem>
           <MenuItem value="notes" onSelect={onOpenNotes}>Shared notes</MenuItem>
           <MenuItem value="slack" onSelect={onOpenSlack}>Linked Slack threads</MenuItem>
           <MenuSeparator />
