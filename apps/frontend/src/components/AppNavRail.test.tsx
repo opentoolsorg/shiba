@@ -2,20 +2,19 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
+import type { EmployeeStatus } from "../agent-status";
+import type { CustomAgentWire } from "./CustomAgentsView";
 import { AppNavRail, workspaceLabel, navStatusDotClass } from "./AppNavRail";
-import { APP_AREAS, APP_NAV_ITEMS, MORE_MENU_AREAS, PRIMARY_RAIL_AREAS, areaViewsForScope, navigationLabel, areaForView } from "../app-navigation";
+import { APP_AREAS, APP_NAV_ITEMS, areaForView, areaViewsForScope, navigationLabel } from "../app-navigation";
 import { AppShell } from "../layouts/AppShell";
-import { ContextPanel } from "./ui/ContextPanel";
-import { WorkLeftPanel } from "./WorkLeftPanel";
 
 afterEach(cleanup);
 
 // The rail button's name is its label plus the visually hidden pending count. The test DOM's
-// name computation may insert a space between the two spans; a browser reads "Work, 3 pending approvals".
-const WORK_WITH_COUNT = /^Work ?, 3 pending approvals$/;
-const APPROVALS_WITH_COUNT = /^Approvals ?, 3 pending approvals$/;
+// name computation may insert a space between the two spans; a browser reads "Needs you, 3 pending approvals".
+const NEEDS_YOU_WITH_COUNT = /^Needs you ?, 3 pending approvals$/;
 
 it("does not invent an operator identity", () => {
   expect(workspaceLabel(null)).toEqual({ name: "Signed in", detail: "This workspace" });
@@ -28,200 +27,125 @@ it("keeps stored unknown and cancelled thread statuses distinct", () => {
   expect(navStatusDotClass("completed")).toContain("success");
 });
 
-describe("six-area desktop shell", () => {
-  it.each(APP_NAV_ITEMS)("marks the area for $id and exposes its actual destinations", ({ id }) => {
+const employee = (id: string, name: string, archivedAt?: number) =>
+  ({ id, slug: id, version: 1, archivedAt, config: { name } }) as CustomAgentWire;
+const menu = () => screen.getByRole("navigation", { name: "Workspace areas" });
+/** The menu's rows in reading order, by visible text. */
+const rows = () => within(menu()).getAllByRole("button").map((button) => button.textContent);
+
+describe("the desktop menu", () => {
+  it("shows one list of words for a team: the five items, Employees, More and Settings", () => {
+    render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" />);
+    expect(rows()).toEqual(["Home", "Needs you", "Chats", "Work", "Apps", "Employees", "More", "Settings"]);
+  });
+  it("leaves Home out for a person, whose own chat is the first page", () => {
+    render(<AppNavRail activeView="threads" onNavigate={vi.fn()} />);
+    expect(rows()).toEqual(["Needs you", "Chats", "Activity", "Work", "Apps", "Employees", "More", "Settings"]);
+  });
+  it.each(APP_AREAS)("unfolds only the current area's pages for $id", ({ id, defaultView, views }) => {
     const onNavigate = vi.fn();
-    render(
-      <AppShell
-        activeView={id}
-        onNavigate={onNavigate}
-        pendingApprovalCount={3}
-        workspaceMenu={{ workspaces: [], selectedWorkspaceId: "", onSelect: vi.fn(), onCreate: vi.fn() }}
-      >
-        <AppNavRail activeView={id} onNavigate={onNavigate} />
-        <ContextPanel title="Surface controls">
-          <button type="button">Existing control</button>
-        </ContextPanel>
-      </AppShell>,
-    );
-    const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button")).toHaveLength(4);
-    const area = areaForView(id);
-    // Settings has no rail icon (it is opened from the account menu), so nothing is current there.
-    const owner = PRIMARY_RAIL_AREAS.includes(area.id) ? area.label : MORE_MENU_AREAS.includes(area.id) ? "More" : null;
-    // The rail here gets no pending count, so each button's accessible name is its area label.
-    expect(
-      within(rail)
-        .getAllByRole("button")
-        .filter((button) => button.getAttribute("aria-current") === "page"),
-    ).toEqual(owner ? [within(rail).getByRole("button", { name: owner })] : []);
-    const destinations = screen.getByRole("navigation", { name: `${area.label} destinations` });
-    // A one-view area (Automations) has no directory to expand; the rail icon is its only entry.
-    if (area.views.length === 1) return;
-    const directory = within(destinations).queryByRole("button", { name: `${area.label} directory` });
-    if (directory) {
-      // The directory starts open so its destinations and the pending count are visible.
-      expect(directory.getAttribute("aria-expanded")).toBe("true");
-    }
-    const destinationName = (view: typeof id) =>
-      view === "approvals" ? APPROVALS_WITH_COUNT : navigationLabel(view);
-    expect(
-      within(destinations)
-        .getByRole("button", { name: destinationName(id) })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-    for (const view of areaViewsForScope(area, false)) {
-      fireEvent.click(within(destinations).getByRole("button", { name: destinationName(view) }));
+    const listed = areaViewsForScope({ views }, false);
+    const page = listed.at(-1);
+    if (!page) return;
+    render(<AppNavRail activeView={page} onNavigate={onNavigate} />);
+    const current = within(menu()).getAllByRole("button").filter((button) => button.getAttribute("aria-current") === "page");
+    expect(current.map((button) => button.textContent)).toEqual([page === defaultView ? areaForView(page).label : navigationLabel(page)]);
+    const destinations = within(menu()).queryAllByRole("navigation");
+    expect(destinations).toHaveLength(listed.length > 1 ? 1 : 0);
+    for (const view of listed.filter((item) => item !== defaultView)) {
+      fireEvent.click(within(destinations[0]!).getByRole("button", { name: navigationLabel(view) }));
       expect(onNavigate).toHaveBeenLastCalledWith(view);
     }
-    expect(screen.getByRole("button", { name: "Existing control" })).toBeTruthy();
+    fireEvent.click(menu().querySelector(`[data-rail-area="${id}"]`)!);
+    expect(onNavigate).toHaveBeenLastCalledWith(defaultView);
   });
-  it("keeps the Work sidebar controls and adds area destinations", () => {
-    render(
-      <AppShell activeView="work" onNavigate={vi.fn()} pendingApprovalCount={0}>
-        <WorkLeftPanel
-          scope="personal"
-          onScopeChange={vi.fn()}
-          view="list"
-          onViewChange={vi.fn()}
-          needsYou={[]}
-          assignedToMe={[]}
-          everything={[]}
-          onOpenTask={vi.fn()}
-        />
-      </AppShell>,
-    );
-    expect(screen.getByRole("navigation", { name: "Work destinations" })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Work pages" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Needs you" })).toBeTruthy();
-  });
-  it("navigates each primary area and reports real pending approvals", () => {
+  it("counts pending approvals on Needs you, and nowhere else", () => {
     const onNavigate = vi.fn();
-    render(<AppNavRail activeView="approvals" onNavigate={onNavigate} pendingApprovalCount={3} />);
-    const work = screen.getByRole("button", { name: WORK_WITH_COUNT });
-    expect(within(work).getByText("3").getAttribute("aria-hidden")).toBe("true");
-    for (const area of APP_AREAS.filter((item) => PRIMARY_RAIL_AREAS.includes(item.id))) {
-      fireEvent.click(screen.getByRole("button", { name: area.id === "work" ? WORK_WITH_COUNT : area.label }));
-      expect(onNavigate).toHaveBeenLastCalledWith(area.defaultView);
-    }
+    render(<AppNavRail activeView="threads" onNavigate={onNavigate} pendingApprovalCount={3} />);
+    const needsYou = within(menu()).getByRole("button", { name: NEEDS_YOU_WITH_COUNT });
+    expect(within(needsYou).getByText("3").getAttribute("aria-hidden")).toBe("true");
+    expect(within(menu()).getAllByText(", 3 pending approvals")).toHaveLength(1);
+    fireEvent.click(needsYou);
+    expect(onNavigate).toHaveBeenLastCalledWith("approvals");
   });
-  it("opens More with Files, Extensions and Automations, marks the active one and navigates", async () => {
+  it("opens More in place, and keeps it open on one of its pages", () => {
     const onNavigate = vi.fn();
+    const { rerender } = render(<AppNavRail activeView="work" onNavigate={onNavigate} />);
+    const more = within(menu()).getByRole("button", { name: "More" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(rows().slice(rows().indexOf("More"))).toEqual(["More", "Files", "Skills", "Memory", "Automations", "Settings"]);
+    fireEvent.click(within(menu()).getByRole("button", { name: "Skills" }));
+    expect(onNavigate).toHaveBeenLastCalledWith("skills");
+    fireEvent.click(more);
+    rerender(<AppNavRail activeView="skills" onNavigate={onNavigate} />);
+    // The reader closed it, so it stays closed and More itself marks where they are.
+    expect(more.getAttribute("aria-current")).toBe("true");
+    cleanup();
     render(<AppNavRail activeView="skills" onNavigate={onNavigate} />);
-    const more = screen.getByRole("button", { name: "More" });
-    expect(more.getAttribute("aria-current")).toBe("page");
-    more.focus();
-    await act(async () => {
-      fireEvent.keyDown(more, { key: "ArrowDown" });
-    });
-    const items = screen.getAllByRole("menuitem");
-    // Each area is followed by its pin button; Customize rail closes the menu.
-    expect(items.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
-      "Files",
-      "Pin Files to rail",
-      "Extensions",
-      "Pin Extensions to rail",
-      "Automations",
-      "Pin Automations to rail",
-      "Customize rail…",
-    ]);
-    expect(screen.getByRole("menuitem", { name: "Extensions" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("menuitem", { name: "Files" }).getAttribute("aria-current")).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Files" }));
-    });
-    expect(onNavigate).toHaveBeenLastCalledWith("files");
+    expect(within(menu()).getByRole("button", { name: "Skills" }).getAttribute("aria-current")).toBe("page");
   });
-  it("opens Customize rail from More and keeps the dialog after it closes", async () => {
-    render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
-    const openCustomize = async () => {
-      const more = screen.getByRole("button", { name: "More" });
-      more.focus();
-      await act(async () => {
-        fireEvent.keyDown(more, { key: "ArrowDown" });
-      });
-      await act(async () => {
-        fireEvent.click(screen.getByRole("menuitem", { name: "Customize rail…" }));
-      });
+  it.each([
+    { companyBrainAvailable: true, listed: ["More", "Files", "Skills", "Company brain", "Settings"] },
+    { companyBrainAvailable: false, listed: ["More", "Files", "Skills", "Settings"] },
+  ])("offers a team Company brain only when the deployment has it: $companyBrainAvailable", ({ companyBrainAvailable, listed }) => {
+    render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" companyBrainAvailable={companyBrainAvailable} />);
+    fireEvent.click(within(menu()).getByRole("button", { name: "More" }));
+    expect(rows().slice(rows().indexOf("More"))).toEqual(listed);
+  });
+  it("lists the employees with their latest work, and a word only when there is something to say", () => {
+    const onOpenEmployee = vi.fn(), onHireEmployee = vi.fn();
+    const people = [employee("a", "Ada"), employee("b", "Ben"), employee("c", "Cleo"), employee("old", "Olga", 1)];
+    const status = { a: { kind: "needs-you", count: 1 }, b: { kind: "working", count: 2 }, c: { kind: "quiet", lastActiveAt: 1 } } as Record<string, EmployeeStatus>;
+    const props = {
+      activeView: "home" as const, onNavigate: vi.fn(), selectedWorkspaceId: "workspace-1", customAgentRecords: people,
+      employeeStatusFor: ({ id }: CustomAgentWire) => status[id]!, latestWorkFor: (id: string) => (id === "a" ? "Q4 outreach list" : null),
+      onOpenEmployee, onHireEmployee,
     };
-    await openCustomize();
-    const dialog = await screen.findByRole("dialog", { name: "Customize rail" });
-    fireEvent.click(within(dialog).getByRole("switch", { name: "Files" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Customize rail" })).toBeNull());
-    expect(screen.getByRole("button", { name: "Files" })).toBeTruthy();
-    await openCustomize();
-    expect(await screen.findByRole("dialog", { name: "Customize rail" })).toBeTruthy();
-    window.localStorage.clear();
+    const { rerender } = render(<AppNavRail {...props} showEmployees />);
+    const list = screen.getByRole("list", { name: "AI employees" });
+    expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual(["AdaNeeds you · Q4 outreach list", "BenWorking", "Cleo"]);
+    fireEvent.click(within(list).getByRole("button", { name: /Ben/ }));
+    expect(onOpenEmployee).toHaveBeenCalledWith("b");
+    fireEvent.click(screen.getByRole("button", { name: "Hire an employee" }));
+    expect(onHireEmployee).toHaveBeenCalledOnce();
+    // Beside the Employees side panel the same people are not listed twice.
+    rerender(<AppNavRail {...props} />);
+    expect(screen.queryByRole("list", { name: "AI employees" })).toBeNull();
   });
-  it("leaves Automations out of a team's rail and More menu, even when it is pinned", async () => {
-    const more = async () => {
-      const button = screen.getByRole("button", { name: "More" });
-      button.focus();
-      await act(async () => {
-        fireEvent.keyDown(button, { key: "ArrowDown" });
-      });
-    };
-    render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" />);
-    await more();
-    expect(screen.getAllByRole("menuitem").map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
-      "Files", "Pin Files to rail", "Extensions", "Pin Extensions to rail", "Customize rail…",
-    ]);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Customize rail…" }));
-    });
-    expect(await screen.findByText("Shows in your personal workspace only.")).toBeTruthy();
-    // Turning it on changes the personal rail; the team rail still leaves it out.
-    fireEvent.click(screen.getByRole("switch", { name: "Automations" }));
-    const rail = document.querySelector('[aria-label="Workspace areas"]');
-    expect(rail?.querySelector('[data-rail-area="work"]')).toBeTruthy();
-    expect(rail?.querySelector('[data-rail-area="automations"]')).toBeNull();
-    localStorage.clear();
-  });
-  it("lists only pages that open for a team beside the page", () => {
+  it("lists eight employees and links to the rest", () => {
+    const onOpenRoster = vi.fn();
     render(
-      <AppShell
-        activeView="work"
-        onNavigate={vi.fn()}
-        pendingApprovalCount={0}
-        workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}
-      >
-        <ContextPanel title="Surface controls">{null}</ContextPanel>
+      <AppNavRail activeView="home" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" showEmployees onOpenEmployee={vi.fn()} onOpenRoster={onOpenRoster}
+        customAgentRecords={Array.from({ length: 10 }, (_, index) => employee(`e${index}`, `Employee ${index}`))} />,
+    );
+    const list = screen.getByRole("list", { name: "AI employees" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(9);
+    fireEvent.click(within(list).getByRole("button", { name: "All 10 employees" }));
+    expect(onOpenRoster).toHaveBeenCalledOnce();
+  });
+  it("gives a person a link to all employees, because Employees opens the default employee's chat", () => {
+    const onOpenRoster = vi.fn();
+    render(<AppNavRail activeView="custom-agents" onNavigate={vi.fn()} onOpenRoster={onOpenRoster} rosterActive />);
+    const all = within(menu()).getByRole("button", { name: "All employees" });
+    expect(all.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(all);
+    expect(onOpenRoster).toHaveBeenCalledOnce();
+  });
+  it("opens the workspace list from the name at the top", () => {
+    const onSelect = vi.fn();
+    const id = `ws_${"a".repeat(24)}`;
+    render(
+      <AppShell workspaceMenu={{
+        workspaces: [{ workspaceId: id, name: "Acme team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: "o@example.com", role: "owner", version: 1, joinedAt: 1 } }],
+        selectedWorkspaceId: "", onSelect, onCreate: vi.fn(),
+      }}>
+        <AppNavRail activeView="work" onNavigate={vi.fn()} />
       </AppShell>,
     );
-    const destinations = screen.getByRole("navigation", { name: "Work destinations" });
-    expect(within(destinations).getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Work directory", "Home", "Board & timeline", "Inbox",
-    ]);
-  });
-  it("keeps Settings out of the rail and reachable from the account menu", async () => {
-    const onNavigate = vi.fn();
-    render(<AppNavRail activeView="work" onNavigate={onNavigate} accountEmail="ada@example.com" />);
-    const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).queryByRole("button", { name: "Settings" })).toBeNull();
-    const account = screen.getByRole("button", { name: "ada@example.com · workspace" });
-    account.focus();
-    await act(async () => {
-      fireEvent.keyDown(account, { key: "ArrowDown" });
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
-    });
-    expect(onNavigate).toHaveBeenLastCalledWith("settings");
-  });
-  it("shows the pending-approvals badge on the Work icon, not on Home or another area", () => {
-    render(<AppNavRail activeView="approvals" onNavigate={vi.fn()} pendingApprovalCount={3} />);
-    const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(within(rail).getByRole("button", { name: WORK_WITH_COUNT })).getByText(", 3 pending approvals")).toBeTruthy();
-    expect(within(rail).getAllByText(", 3 pending approvals")).toHaveLength(1);
-    expect(within(rail).queryByRole("button", { name: "Home" })).toBeNull();
-  });
-  it("lists Employees, Chats and Work first, in that order", () => {
-    render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
-    const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button")).toEqual(
-      ["Employees", "Chats", "Work", "More"].map((name) => within(rail).getByRole("button", { name })),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Switch workspace, current: Personal workspace" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Acme team" }));
+    expect(onSelect).toHaveBeenCalledWith(id);
   });
   it("preserves collapse focus across shortcuts without stealing main-stage focus", () => {
     function Navigation() {
@@ -304,7 +228,7 @@ describe("mobile navigation", () => {
     );
     const areas = screen.getByRole("navigation", { name: "Workspace areas" });
     for (const item of APP_NAV_ITEMS) {
-      fireEvent.click(within(areas).getAllByRole("button", { name: navigationLabel(item.id) })[0]!);
+      fireEvent.click(within(areas).getByRole("button", { name: item.label }));
       expect(onNavigate).toHaveBeenLastCalledWith(item.id);
     }
     expect(onClose).toHaveBeenCalledTimes(APP_NAV_ITEMS.length);
@@ -312,7 +236,7 @@ describe("mobile navigation", () => {
   it("leaves pages that do not open for a team out of the drawer", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} variant="sheet" selectedWorkspaceId="workspace-1" />);
     const drawer = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(drawer).getByRole("button", { name: "Memory" })).toBeTruthy();
+    expect(within(drawer).getByRole("button", { name: "Company brain" })).toBeTruthy();
     for (const name of ["Automations", "Approvals", "Tasks", "Outputs", "Mailbox", "Analytics"])
       expect(within(drawer).queryByRole("button", { name })).toBeNull();
   });

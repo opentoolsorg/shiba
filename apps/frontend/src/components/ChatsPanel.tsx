@@ -33,7 +33,6 @@ export interface ActivityItem {
 
 export interface ChatsPanelProps {
   scope: Scope;
-  onScopeChange: (scope: Scope) => void;
   active: string;
   onSelect: (id: string) => void;
   sessions?: SessionItem[];
@@ -73,7 +72,6 @@ export interface ChatsPanelProps {
  */
 export function ChatsPanel({
   scope,
-  onScopeChange,
   active,
   onSelect,
   sessions = [],
@@ -150,8 +148,6 @@ export function ChatsPanel({
     <ContextPanel
       title="Chats"
       actions={headerActions}
-      scope={scope}
-      onScopeChange={onScopeChange}
       className={className}
     >
       {/* Search Input Bar */}

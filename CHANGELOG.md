@@ -183,6 +183,7 @@ How to use this file:
 - The setup status keeps a passed check of the model gateway or GitHub for up to one minute. A failed check runs again each time.
 - Task history, **Live session**, **Remote access**, **Routines** and the Slack and Teams sync settings stop asking the server while their browser tab is hidden. They refresh when you return.
 - The dashboard asks the server for less while it is open. A closed browser panel in a quiet chat is checked about every 10 seconds. A tab without the Chrome extension no longer takes browser commands that wait for another tab.
+- The dashboard has one menu made of words in place of the icon rail and the second menu beside it. It holds Home (teams only), Needs you, Chats, Work and Apps, then the AI employees with their newest work, then More with Files, Skills, Memory and Automations, then Settings. The current area shows its pages under it. Extensions is now named **Apps**, and Memory is named **Company brain** in a team. A team does not see Company brain while the deployment has it off. The phone menu of a team no longer lists pages that do not open for a team.
 - The website has new words. The home page now opens with "AI employees that ask before they act." Each feature and industry page opens with what you get. The home, pricing, use case, employee and waitlist pages speak to any company, and no longer name small teams.
 - In a team workspace, the menus, side panels, search and shortcuts list only pages that open for a team. Automations, Approvals, Tasks, Swarm, Activity, Tool policy, Chief of staff, Outputs, Spaces, Mailbox and Analytics stay in the personal workspace. Their links still work. **Memory** opens the team's Company brain directly.
 - The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
@@ -202,6 +203,7 @@ How to use this file:
   account-local migration helper rather than the checked-in upstream database id.
 
 ### Removed
+- **Customize rail** and the pins in the More menu are gone, because the menu shows every area. Saved rail orders are no longer read.
 - **Pause motion** is gone from the website footer. The website stays still when the device asks for less motion, and a saved "off" from before has no effect.
 
 ## [0.1.0] - 2026-11-29

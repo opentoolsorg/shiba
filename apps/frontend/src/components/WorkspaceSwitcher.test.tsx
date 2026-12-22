@@ -99,9 +99,6 @@ it("uses distinct labels when desktop and mobile switches are both mounted", () 
 it("never labels an unchecked organization bootstrap as Personal", () => {
   render(
     <AppShell
-      activeView="work"
-      onNavigate={vi.fn()}
-      pendingApprovalCount={0}
       workspaceMenu={{
         workspaces: [],
         selectedWorkspaceId: "",

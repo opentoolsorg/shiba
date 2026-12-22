@@ -752,7 +752,7 @@ function PersonalIntegrationsView({
 
   return (
     <MainCard className="bg-(--card)">
-      <ViewHeader workspace={scopeCrumb} section="Extensions" view={sectionCrumb} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
+      <ViewHeader workspace={scopeCrumb} section="Apps" view={sectionCrumb} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
           {activeTab === "connectors" ? (
             <button
               type="button"
@@ -773,7 +773,7 @@ function PersonalIntegrationsView({
       <div ref={bodyRef} className="min-h-0 min-w-0 w-full flex-1 flex flex-col h-full overflow-hidden bg-(--bg) text-(--fg)">
         {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-(--border-1) bg-(--panel) px-4 pb-5 pt-7 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:items-end lg:gap-6">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-(--muted-foreground-1)">{scopeCrumb} · Extensions</p>
+            <p className="text-xs font-medium text-(--muted-foreground-1)">{scopeCrumb} · Apps</p>
             <h1 className="mt-1 text-2xl font-semibold text-(--fg) text-balance">
               {tabMeta[activeTab].title}
             </h1>

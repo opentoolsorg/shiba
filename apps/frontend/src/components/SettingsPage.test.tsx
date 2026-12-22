@@ -28,30 +28,12 @@ describe("SettingsPanel", () => {
         active="account"
         onSelect={onSelect}
         onBack={onBack}
-        onNavigate={onNavigate}
       />,
     );
 
     expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back to app" })).toBeTruthy();
     expect(screen.getByRole("searchbox", { name: "Search settings" })).toBeTruthy();
-
-    const directory = screen.getByRole("region", { name: "Settings directory" });
-    expect(within(directory).getAllByRole("button").slice(1).map((button) => button.textContent)).toEqual([
-      "General",
-      "Integrations",
-      "Mailbox",
-      "Activity",
-      "Analytics",
-      "Providers",
-      "MCP",
-      "Remote Access",
-    ]);
-
-    fireEvent.click(within(directory).getByRole("button", { name: "Providers" }));
-    expect(onNavigate).toHaveBeenCalledWith("providers");
-    fireEvent.click(within(directory).getByRole("button", { name: "General" }));
-    expect(onSelect).toHaveBeenCalledWith("overview");
 
     for (const heading of ["Settings", "Features", "Deployment", "Account & access", "Workspace administration"]) {
       expect(screen.getByRole("region", { name: heading })).toBeTruthy();
@@ -64,34 +46,17 @@ describe("SettingsPanel", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  it("filters directory destinations and settings sections via the search input", () => {
-    render(<SettingsPanel active="account" onSelect={vi.fn()} onNavigate={vi.fn()} />);
-
+  it("filters settings sections via the search input", () => {
+    render(<SettingsPanel active="account" onSelect={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Appearance" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remote Access" })).toBeTruthy();
 
     const searchInput = screen.getByRole("searchbox", { name: "Search settings" });
-    fireEvent.change(searchInput, { target: { value: "Remote" } });
-
-    expect(screen.getByRole("button", { name: "Remote Access" })).toBeTruthy();
+    fireEvent.change(searchInput, { target: { value: "account" } });
+    expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Appearance" })).toBeNull();
-
-    fireEvent.change(searchInput, { target: { value: "mailbox" } });
-    expect(screen.getAllByRole("button", { name: "Mailbox" }).length).toBeGreaterThan(1);
 
     fireEvent.change(searchInput, { target: { value: "no-such-setting" } });
     expect(screen.getByText(/No settings match/)).toBeTruthy();
-  });
-
-  it("lists only directory pages that open for a team", () => {
-    render(
-      <AppShell activeView="settings" onNavigate={vi.fn()} pendingApprovalCount={0} workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}>
-        <SettingsPanel active="team" onSelect={vi.fn()} onNavigate={vi.fn()} />
-      </AppShell>,
-    );
-    const directory = screen.getByRole("navigation", { name: "Settings directory" });
-    for (const name of ["Mailbox", "Activity", "Analytics"]) expect(within(directory).queryByRole("button", { name })).toBeNull();
-    expect(within(directory).getByRole("button", { name: "Providers" })).toBeTruthy();
   });
 });
 

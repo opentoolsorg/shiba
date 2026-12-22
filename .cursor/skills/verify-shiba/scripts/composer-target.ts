@@ -29,7 +29,7 @@ export async function selectRepositoryTask(page) {
 
 const setupNudgeHandled = new WeakSet();
 
-/** Follow the desktop rail and contextual panels used by the shared dashboard. */
+/** Follow the desktop menu used by the shared dashboard. */
 export async function openAppView(page, view) {
   const inspectorClose = page.getByRole("button", { name: "Close task", exact: true });
   if (await inspectorClose.isVisible()) await inspectorClose.click();
@@ -45,32 +45,23 @@ export async function openAppView(page, view) {
     return;
   }
   if (view === "Roster") {
-    // The Employees rail opens the default employee's chat, or the roster while the account still
-    // loads. The Employees link in the area directory opens the roster (and its create form) from both.
+    // Employees opens the default employee's chat, or the roster while the account still loads.
+    // All employees, under it, opens the roster (and its create form) from both. A team has no such
+    // link, because Employees opens the roster there.
     await rail.getByRole("button", { name: "Employees", exact: true }).click();
-    await openDestination(page, "Employees", "Employees");
+    const all = rail.getByRole("button", { name: "All employees", exact: true });
+    await all.or(page.getByRole("heading", { level: 1, name: "Employees", exact: true })).first().waitFor();
+    if (await all.isVisible()) await all.click();
     await page.getByRole("heading", { level: 1, name: "Employees", exact: true }).waitFor();
     return;
   }
   if (view === "Integrations") {
-    // Integrations is the Extensions area's default view; Extensions lives in the rail's More menu.
-    await rail.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Extensions", exact: true }).click();
+    await rail.getByRole("button", { name: "Apps", exact: true }).click();
     return;
   }
   if (view !== "Approvals") throw new Error(`Unsupported fixture destination: ${view}`);
-  // Approvals sits under Work, in the area directory (open unless the user closed it).
-  // Both buttons append ", N pending approvals" to their names while approvals wait.
-  await rail.getByRole("button", { name: /^Work(?: ?, \d+ pending approvals)?$/ }).click();
-  await openDestination(page, "Work", /^Approvals(?: ?, \d+ pending approvals)?$/);
-}
-
-/** Click a link in an area's directory, which is open unless the user closed it. */
-async function openDestination(page, area, name) {
-  const destinations = page.getByRole("navigation", { name: `${area} destinations`, exact: true }).filter({ visible: true }).first();
-  const directory = destinations.getByRole("button", { name: `${area} directory`, exact: true });
-  if (await directory.getAttribute("aria-expanded") !== "true") await directory.click();
-  await destinations.getByRole("button", { name, exact: true }).click();
+  // Needs you opens Approvals. Its name ends with ", N pending approvals" while approvals wait.
+  await rail.getByRole("button", { name: /^Needs you(?: ?, \d+ pending approvals)?$/ }).click();
 }
 
 /** Pull requests left navigation but stays routable: open the Work diff surface by URL, keeping the session. */

@@ -205,7 +205,6 @@ describe("ExtensionSkillsView", () => {
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav).toBeTruthy();
     expect(nav.textContent).toContain("Personal");
-    expect(nav.textContent).toContain("Extensions");
     expect(nav.textContent).toContain("Skills");
 
     await screen.findByText("No skills yet");

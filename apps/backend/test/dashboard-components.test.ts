@@ -188,23 +188,21 @@ describe("dashboard components SSR (T14 sweep)", () => {
     );
     expect(html).toContain("New thread");
     expect(html).toContain("Threads");
-    // The drawer lists all seven areas, in rail order.
-    const areaLabels = ["Employees", "Chats", "Work", "Files", "Extensions", "Automations", "Settings"];
+    // The drawer lists every area that opens for a person, in menu order.
+    const areaLabels = ["Needs you", "Chats", "Work", "Apps", "Employees", "Files", "Skills", "Memory", "Automations", "Settings"];
     // Area buttons are named by their visible label (no aria-label), so the pending count joins the name.
     const areaButton = (label: string, current = false) =>
-      new RegExp(`<button type="button"[^>]*class="shiba-area-heading"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="">${label}</span>`);
-    const areaPositions = areaLabels.map((area) => html.search(areaButton(area, area === "Work")));
+      new RegExp(`<button type="button"${current ? '(?=[^>]*aria-current="page")' : ""}[^>]*class="shiba-area-heading"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
+    const areaPositions = areaLabels.map((area) => html.search(areaButton(area)));
     for (const [index, position] of areaPositions.entries()) expect(position, areaLabels[index]).toBeGreaterThan(-1);
     expect(areaPositions).toEqual([...areaPositions].sort((a, b) => a - b));
-    // Home and coding-run pull requests stay routable but are not navigation destinations.
+    // Home is for teams, and coding-run pull requests stay routable but are not navigation destinations.
     expect(html).not.toContain("Pull requests");
     expect(html).not.toContain(">Home<");
     expect(html).not.toContain("Architecture");
-    // Real badge on the Work area: a hidden visual count plus screen-reader text inside the Work button.
-    expect(html).toMatch(new RegExp(`${areaButton("Work", true).source}<span class="shiba-app-rail-badge" aria-hidden="true">3</span><span class="sr-only">, 3 pending approvals</span></button>`));
+    // Real badge on Needs you: a hidden visual count plus screen-reader text inside the button.
+    expect(html).toMatch(new RegExp(`${areaButton("Needs you", true).source}<span class="shiba-app-rail-badge" aria-hidden="true">3</span><span class="sr-only">, 3 pending approvals</span></button>`));
     expect(html.match(/, 3 pending approvals/g)).toHaveLength(1);
-    expect(html).toMatch(areaButton("Work", true));
-    expect(html).toMatch(/aria-current="page"[^>]*>Approvals</);
   });
 
   it("DiffView renders diff inspection and run switcher", () => {

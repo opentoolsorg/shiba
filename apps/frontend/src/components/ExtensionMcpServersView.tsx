@@ -10,7 +10,7 @@ export interface ExtensionMcpServersViewProps {
 }
 
 /**
- * ExtensionMcpServersView — MCP hub under More > Extensions.
+ * ExtensionMcpServersView — MCP hub under Apps.
  * Curated connections and external MCP registry; the host view supplies the card.
  */
 export function ExtensionMcpServersView({ scope = "personal", workspaceId }: ExtensionMcpServersViewProps = {}): JSX.Element {
@@ -18,7 +18,7 @@ export function ExtensionMcpServersView({ scope = "personal", workspaceId }: Ext
   const addFormRef = useRef<HTMLDivElement>(null);
 
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
-  const crumbs = [scopeCrumb, "Extensions", "MCP Servers"];
+  const crumbs = [scopeCrumb, "Apps", "MCP Servers"];
 
   const handleAddServer = () => {
     const input = document.getElementById("external-mcp-name") || document.querySelector('input[aria-label="MCP server name"]');

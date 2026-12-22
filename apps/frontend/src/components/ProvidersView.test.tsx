@@ -333,7 +333,7 @@ describe("ProvidersView sign-in", () => {
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.textContent).toContain("Workspace");
     expect(nav.textContent).toContain("Settings");
-    expect(nav.textContent).not.toContain("Extensions");
+    expect(nav.textContent).not.toContain("Apps");
     expect(nav.textContent).toContain("Providers");
   });
 

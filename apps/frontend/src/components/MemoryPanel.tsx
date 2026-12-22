@@ -2,7 +2,6 @@
  * MemoryPanel — Secondary contextual panel (~265px) for Durable Agent Memory.
  *
  * Header: "Memory" (14px/600) + Search action + Sync action.
- * Scope switch: Personal | Workspace.
  * Nav:
  *   - Banked Facts (Memory DO facts count)
  *   - Sources (private uploaded/noted memory sources count)
@@ -33,8 +32,6 @@ export interface MemoryPanelProject {
 }
 
 export interface MemoryPanelProps {
-  scope: Scope;
-  onScopeChange: (s: Scope) => void;
   active: string;
   onSelect: (id: string) => void;
   counts?: Partial<MemoryCounts>;
@@ -44,13 +41,9 @@ export interface MemoryPanelProps {
   onSearch?: () => void;
   onSync?: () => void;
   className?: string;
-  /** In a team workspace only the company brain is shared; the personal views stay hidden. */
-  teamOnly?: boolean;
 }
 
 export function MemoryPanel({
-  scope,
-  onScopeChange,
   active,
   onSelect,
   counts: providedCounts,
@@ -60,7 +53,6 @@ export function MemoryPanel({
   onSearch,
   onSync,
   className = "",
-  teamOnly = false,
 }: MemoryPanelProps): JSX.Element {
   const counts: MemoryCounts = {
     facts: providedCounts?.facts ?? 0,
@@ -77,8 +69,6 @@ export function MemoryPanel({
   return (
     <ContextPanel
       title="Memory"
-      scope={scope}
-      onScopeChange={onScopeChange}
       className={className}
       actions={
         <>
@@ -97,37 +87,33 @@ export function MemoryPanel({
     >
       {/* Primary Nav Sections */}
       <div className="flex flex-col gap-0.5">
-        {teamOnly ? null : (
-          <>
-            <PanelNavItem
-              icon={Brain}
-              label="Banked Facts"
-              active={active === "facts"}
-              onClick={() => onSelect("facts")}
-              trailing={countBadge(counts.facts)}
-            />
-            <PanelNavItem
-              icon={Database}
-              label="Sources"
-              active={active === "sources"}
-              onClick={() => onSelect("sources")}
-              trailing={countBadge(counts.sources)}
-            />
-            <PanelNavItem
-              icon={History}
-              label="Recorded Sessions"
-              active={active === "sessions"}
-              onClick={() => onSelect("sessions")}
-              trailing={countBadge(counts.sessions)}
-            />
-            <PanelNavItem
-              icon={BookOpen}
-              label="Wiki"
-              active={active === "wiki"}
-              onClick={() => onSelect("wiki")}
-            />
-          </>
-        )}
+        <PanelNavItem
+          icon={Brain}
+          label="Banked Facts"
+          active={active === "facts"}
+          onClick={() => onSelect("facts")}
+          trailing={countBadge(counts.facts)}
+        />
+        <PanelNavItem
+          icon={Database}
+          label="Sources"
+          active={active === "sources"}
+          onClick={() => onSelect("sources")}
+          trailing={countBadge(counts.sources)}
+        />
+        <PanelNavItem
+          icon={History}
+          label="Recorded Sessions"
+          active={active === "sessions"}
+          onClick={() => onSelect("sessions")}
+          trailing={countBadge(counts.sessions)}
+        />
+        <PanelNavItem
+          icon={BookOpen}
+          label="Wiki"
+          active={active === "wiki"}
+          onClick={() => onSelect("wiki")}
+        />
         <PanelNavItem
           icon={Network}
           label="Company brain"
@@ -137,7 +123,7 @@ export function MemoryPanel({
       </div>
 
       {/* Projects / Collections */}
-      {!teamOnly && projects.length > 0 ? (
+      {projects.length > 0 ? (
         <PanelGroup label="Projects" emptyText="No projects saved" defaultOpen={true}>
           {projects.map((proj) => {
             const isSelected = selectedProject === proj.id;

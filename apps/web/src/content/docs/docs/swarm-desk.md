@@ -7,7 +7,7 @@ The Swarm desk shows your existing runs as cards in four lanes. Use it to see wh
 
 The Swarm desk works only in your personal workspace. Runs from a team room show in that room.
 
-To open it, go to **Work**, open the **Work directory** and choose **Swarm**. You can also open `/swarm/` on your Shiba address.
+To open it, open **Work** in the menu and choose **Swarm** under it. You can also open `/swarm/` on your Shiba address.
 
 ## Read the board
 

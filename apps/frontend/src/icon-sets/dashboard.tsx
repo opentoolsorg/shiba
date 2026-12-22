@@ -21,7 +21,6 @@ import {
   HashIcon,
   HelpCircleIcon,
   Home01Icon,
-  Image02Icon,
   KanbanIcon,
   LayoutGridIcon,
   LeftToRightListDashIcon,
@@ -73,7 +72,6 @@ export const Folder = defineIcon("Folder", Folder01Icon);
 export const FlaskConical = defineIcon("FlaskConical", FlaskConicalIcon);
 export const Globe2 = defineIcon("Globe2", Globe02Icon);
 export const Hash = defineIcon("Hash", HashIcon);
-export const Images = defineIcon("Images", Image02Icon);
 export const LayoutGrid = defineIcon("LayoutGrid", LayoutGridIcon);
 export const List = defineIcon("List", LeftToRightListDashIcon);
 export const ListChecks = defineIcon("ListChecks", ListChecksIcon);
@@ -94,7 +92,6 @@ export const Plus = defineIcon("Plus", PlusSignIcon);
 export const Search = defineIcon("Search", Search01Icon);
 export const Server = defineIcon("Server", ServerIcon);
 export const ShieldCheck = defineIcon("ShieldCheck", ShieldCheckIcon);
-export const Sliders = defineIcon("Sliders", SlidersHorizontalIcon);
 export const Sparkles = defineIcon("Sparkles", AiSparklesIcon);
 export const Square = defineIcon("Square", Square01Icon);
 export const Users = defineIcon("Users", UserMultiple02Icon);

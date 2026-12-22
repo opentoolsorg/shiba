@@ -32,8 +32,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { isViewListedForScope, pathForView, type AppNavView } from "../app-navigation";
-import { useTeamWorkspaceSelected } from "../layouts/AppShell";
+import { pathForView, type AppNavView } from "../app-navigation";
 import {
   ContextPanel,
   MainCard,
@@ -144,35 +143,12 @@ export const SETTINGS_PAGE_NAV_GROUPS: SettingsNavGroup[] = [
   },
 ];
 
-type SettingsDirectoryItem = {
-  view: AppNavView;
-  label: string;
-  blurb: string;
-  icon: SettingsNavGroup["items"][number]["icon"];
-};
-
-export const SETTINGS_DIRECTORY_ITEMS: SettingsDirectoryItem[] = [
-  { view: "settings", label: "General", blurb: "Settings home", icon: LayoutGrid },
-  { view: "integrations", label: "Integrations", blurb: "Connected apps and channels", icon: Plug },
-  { view: "inbox", label: "Mailbox", blurb: "Mailboxes and messages", icon: Inbox },
-  { view: "activity", label: "Activity", blurb: "Workspace activity", icon: Activity },
-  { view: "analytics", label: "Analytics", blurb: "Usage and run insights", icon: BarChart3 },
-  { view: "providers", label: "Providers", blurb: "AI accounts and model access", icon: Cpu },
-  { view: "agents", label: "MCP", blurb: "Clients, gateway and agent tokens", icon: Server },
-  { view: "remote", label: "Remote Access", blurb: "Paired computers and daemon", icon: Laptop },
-];
-
 export interface SettingsPanelProps {
   active?: string;
   activeSection?: string;
   onSelect?: (section: string) => void;
   onSelectSection?: (section: string) => void;
   onBack?: () => void;
-  onNavigate?: (view: AppNavView) => void;
-  /** The app view this panel sits beside; highlights its directory entry. Defaults to the Settings page. */
-  activeView?: AppNavView;
-  scope?: Scope;
-  onScopeChange?: (scope: Scope) => void;
   className?: string;
 }
 
@@ -187,13 +163,8 @@ export function SettingsPanel({
   onSelect,
   onSelectSection,
   onBack,
-  onNavigate,
-  activeView = "settings",
-  scope,
-  onScopeChange,
   className = "",
 }: SettingsPanelProps): JSX.Element {
-  const teamSelected = useTeamWorkspaceSelected();
   const currentActive = active ?? activeSection ?? "overview";
   const handleSelect = useCallback(
     (id: string) => {
@@ -219,45 +190,10 @@ export function SettingsPanel({
     })).filter((group) => group.items.length > 0);
   }, [q]);
 
-  const filteredDirectoryItems = useMemo(() => {
-    const listed = SETTINGS_DIRECTORY_ITEMS.filter((item) => isViewListedForScope(item.view, teamSelected));
-    if (!q) return listed;
-    return listed.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.blurb.toLowerCase().includes(q) ||
-        item.view.toLowerCase().includes(q),
-    );
-  }, [q, teamSelected]);
-
-  const directoryNavigation = (
-    <nav aria-label="Settings directory" className="shrink-0 px-3 pt-2">
-      <PanelGroup label="Settings directory">
-        {filteredDirectoryItems.map((item) => (
-          <PanelNavItem
-            key={item.view}
-            icon={item.icon}
-            label={item.label}
-            active={item.view === activeView}
-            disabled={item.view !== "settings" && !onNavigate}
-            onClick={() => {
-              if (item.view === "settings") handleSelect("overview");
-              else onNavigate?.(item.view);
-            }}
-          />
-        ))}
-      </PanelGroup>
-    </nav>
-  );
-
   return (
     <ContextPanel
       title="Settings"
-      scope={scope}
-      onScopeChange={onScopeChange}
       className={className}
-      showAreaNavigation={false}
-      beforeTitle={directoryNavigation}
     >
       {/* Back to app navigation */}
       <div className="shrink-0 mb-2 pt-1">
@@ -328,8 +264,6 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   onOpenSessions?: () => void;
   onFocusRestore?: () => void;
   onSignOut?: () => Promise<void>;
-  scope?: Scope;
-  onScopeChange?: (s: Scope) => void;
   /** When true, renders SettingsPanel + MainCard side by side. Defaults to false. */
   withPanel?: boolean;
   /** Show the section switcher at every width (the context panel is collapsed). Below lg it always shows. */
@@ -637,8 +571,6 @@ export function SettingsPage({
   onToggleSidebar,
   onNavigate,
   onSignOut,
-  scope,
-  onScopeChange,
   actorId,
   checklistScopes,
   workspaceId,
@@ -787,8 +719,6 @@ export function SettingsPage({
           active={activeSection}
           onSelect={handleSectionChange}
           onBack={onBack}
-          scope={scope}
-          onScopeChange={onScopeChange}
         />
         <MainCard className="h-full">{mainCardContent}</MainCard>
       </div>

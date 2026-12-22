@@ -3,11 +3,11 @@ title: Settings
 description: Find each account, workspace and installation setting in Shiba, and see which pages you can change and which only show a status.
 ---
 
-Use Settings to manage your account and your workspace, and to check how Shiba is set up. Open it from the account menu at the bottom of the icon rail.
+Use Settings to manage your account and your workspace, and to check how Shiba is set up. Open **Settings** in the menu.
 
 In a browser, you can also press `Alt+Shift+7` on Windows and Linux, or `Control+7` on a Mac.
 
-The search box at the top of the list finds a setting by name. The **Settings directory** opens nearby areas: Integrations, Mailbox, Activity, Analytics, Providers, MCP and Remote Access.
+The search box at the top of the list finds a setting by name. In the menu, Members, Providers, Remote Access and Analytics are under **Settings**. A team does not see Analytics.
 
 Some pages only show a status. The person who runs Shiba changes those values where Shiba is hosted. A setting never approves an action or gives an employee more access.
 
