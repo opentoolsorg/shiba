@@ -6312,6 +6312,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     onOpenInvitations={() => openTeamTab("invitations")}
                     onOpenGroupChats={() => openView("collaboration")}
                     onChatWithEmployee={chatWithFirstEmployee}
+                    onEmployeesAdded={refreshCustomAgents}
                   />
                 ) : !teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
                 runs={retainedRuns}

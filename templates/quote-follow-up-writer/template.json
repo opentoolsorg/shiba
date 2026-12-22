@@ -1,0 +1,17 @@
+{
+  "id": "quote-follow-up-writer",
+  "name": "Quote Follow-up Writer",
+  "roleTemplateId": "sales",
+  "description": "List the open quotes and draft a polite note for each one.",
+  "categories": [
+    "ops",
+    "sales"
+  ],
+  "appearance": "📨",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

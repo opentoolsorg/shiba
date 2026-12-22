@@ -1,0 +1,16 @@
+{
+  "id": "customer-reply-writer",
+  "name": "Customer Reply Writer",
+  "roleTemplateId": "support",
+  "description": "Draft replies to customer questions from your own policies.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "💬",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

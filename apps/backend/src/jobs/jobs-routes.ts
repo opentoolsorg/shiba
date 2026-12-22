@@ -34,14 +34,11 @@ import { runContentDraft } from "./content-draft.js";
 import { runAdReport } from "./data/ad-report.js";
 import { assertQuestionFile, hideContacts, runDataQuestion } from "./data/data-question.js";
 import { JobError, type JobModel, resolveJobModel } from "./job-model.js";
-import { JobsStore } from "./jobs-store.js";
+import { DAILY_CALL_LIMIT, JobsStore } from "./jobs-store.js";
 import { runMeetingPrep } from "./meeting-prep.js";
 import { publicPageUrl, readPage } from "./seo/page-reader.js";
 import { runSeoBrief } from "./seo/seo-brief.js";
 import { runSeoRefresh } from "./seo/seo-refresh.js";
-
-/** Model calls per organization over 24 hours. It limits what one company can spend by mistake. */
-const DAILY_CALL_LIMIT = 100;
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, {

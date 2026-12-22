@@ -1,0 +1,17 @@
+{
+  "id": "client-report-writer",
+  "name": "Client Report Writer",
+  "roleTemplateId": "marketing",
+  "description": "Turn campaign notes and numbers into a client report that a person checks.",
+  "categories": [
+    "ops",
+    "marketing"
+  ],
+  "appearance": "📈",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

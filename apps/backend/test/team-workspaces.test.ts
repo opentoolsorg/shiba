@@ -278,7 +278,7 @@ describe("workspace human-session routes", () => {
       const response = await handleTeamWorkspaces(request(`/${f.workspaceId}/start`), f.env);
       return response?.status === 200 ? (await response.json() as { start: TeamStartStatus }).start : response?.status;
     };
-    const empty = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: [alice] };
+    const empty = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: [alice], business: null, guidance: { instructions: false, voice: false }, starterEmployees: {} };
     expect(await start()).toEqual(empty);
 
     const org = `team:${f.workspaceId}`;
