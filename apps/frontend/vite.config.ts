@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { dashboardPreload, isDashboardRoot } from "./dashboard-preload.ts";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -46,7 +47,6 @@ type ModuleLookup = (id: string) => { isEntry: boolean; importers: readonly stri
 // a second start group: the sign-in screen does not need them.
 // The router loads each page component as its own module right after the entry.
 const isPageComponent = (id: string) => id.includes("?tsr-split=component");
-const isDashboardRoot = (id: string) => id.endsWith("/apps/frontend/src/app.tsx");
 const isSharedPackage = (id: string) => id.includes("/packages/shared/") || id.includes("/node_modules/zod/");
 
 const reachability = { start: new Map<string, boolean>(), dashboard: new Map<string, boolean>() };
@@ -84,12 +84,21 @@ function reachable(id: string, getModuleInfo: ModuleLookup, group: keyof typeof 
   return false;
 }
 
+// The entry and the Start client import Shiba's router, and a group takes the
+// imports of its files. In a library group they would pull in Shiba's own code.
+const importsOwnCode = (id: string) => /[\\/]@tanstack[\\/](?:react-start|react-start-client|start-client-core)[\\/]/.test(id);
+
+// Vite's import() helper: every start file with a lazy import needs it.
+const isBundlerHelper = (id: string) => id.endsWith("vite/preload-helper.js");
+
 /** Names the chunk for a file that a start group needs, or null to leave it to the bundler. */
 function startGroup(group: keyof typeof reachability, name: string, files: "library" | "own" = "library") {
   return (id: string, context: { getModuleInfo: ModuleLookup }) => {
     // Everything imports the @shiba/shared index, so its import graph says
     // nothing; the bundler places these files by real use.
-    if (isSharedPackage(id) || id.includes("node_modules") !== (files === "library")) return null;
+    if (isSharedPackage(id)) return null;
+    const isLibrary = isBundlerHelper(id) || (id.includes("node_modules") && !importsOwnCode(id));
+    if (isLibrary !== (files === "library")) return null;
     return reachable(id, (moduleId) => context.getModuleInfo(moduleId), group) ? name : null;
   };
 }
@@ -129,6 +138,7 @@ export default defineConfig({
                 { name: startGroup("dashboard", "app-lib"), debugName: "app-lib", priority: 3 },
                 { name: startGroup("start", "start", "own"), debugName: "start", priority: 2 },
                 { name: startGroup("dashboard", "app", "own"), debugName: "app", priority: 1 },
+                { name: "editor-lib", test: /node_modules[\\/](?:@tiptap|prosemirror-|linkifyjs|mdast-util-|micromark)/ },
               ],
             },
           },
@@ -152,6 +162,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     viteReact(),
+    dashboardPreload(),
     {
       name: "pwa-shell",
       applyToEnvironment: (env) => env.name === "client",
