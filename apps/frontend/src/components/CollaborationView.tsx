@@ -57,7 +57,7 @@ import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
 import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
 import { memberIdentityLabel } from "../team-workspaces-client";
-import { employeeRole } from "../employee-templates";
+import { employeeRole } from "../employee-roles";
 
 interface Room {
   roomId: string;

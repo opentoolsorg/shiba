@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import type { JSX } from "react";
-import { employeeRole, employeeRoleLabel } from "../employee-templates";
+import { employeeRole, employeeRoleLabel } from "../employee-roles";
 import type { OrganizationEmployee, OrganizationUser } from "./WorkOrganizationView";
 import { AgentAvatar } from "./AgentAvatar";
 import { SHIBA_BRAND_LOOK } from "./ShibaMark";

@@ -15,7 +15,7 @@ import {
   type AgentMascotShape,
   type CustomAgentMascotPreset,
 } from "@shiba/shared";
-import type { EmployeeRole } from "../employee-templates";
+import type { EmployeeRole } from "../employee-roles";
 import { MASCOT_EYE_LABELS, MASCOT_MARKS, MASCOT_WEAR } from "../agent-mascot-parts";
 import { AgentMascot } from "./AgentMascot";
 

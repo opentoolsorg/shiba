@@ -51,7 +51,6 @@ import { AgentComposerShell } from "./components/AgentComposerShell";
 import {
   BotThreadlessState,
   createEmployeeAgent,
-  EmployeeOnboarding,
   employeeExamples,
   ONBOARDING_DISMISSED_KEY,
 } from "./components/AgentExperience";
@@ -77,6 +76,7 @@ import { ConversationRoomPresence, RemoteAgentStream } from "./components/Conver
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { useCustomAgentOptions } from "./custom-agent-options";
+import { EmployeeOnboarding } from "./components/EmployeeOnboarding";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
 import type {
@@ -115,7 +115,7 @@ import {
 } from "./conversation-room-realtime";
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
-import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks } from "./employee-templates";
+import { employeeRole, employeeRoleLabel, starterTasks } from "./employee-roles";
 import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
@@ -5015,6 +5015,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     });
   };
   const createFirstRunEmployee = async (templateId: string): Promise<void> => {
+    const { EMPLOYEE_TEMPLATES } = await import("./employee-templates");
     const template = EMPLOYEE_TEMPLATES.find((item) => item.id === templateId);
     if (!template) return;
     const profile = await createEmployeeAgent(template);

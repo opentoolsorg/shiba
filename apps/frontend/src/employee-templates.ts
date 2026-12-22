@@ -1,27 +1,14 @@
 import type { CustomAgentConfig, CustomAgentRoleTemplateId } from "@shiba/shared";
 import { MARKETING_CLAIMS_INSTRUCTIONS, RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
+import { EMPLOYEE_ROLES, type EmployeeRoleInfo } from "./employee-roles";
 
-export type EmployeeRole = CustomAgentRoleTemplateId | "custom";
-
-export function employeeRole(slug?: string, roleTemplateId?: CustomAgentRoleTemplateId): EmployeeRole {
-  if (roleTemplateId && EMPLOYEE_TEMPLATES.some((template) => template.id === roleTemplateId)) return roleTemplateId;
-  if (slug === "employee-qa") return "qa";
-  return EMPLOYEE_TEMPLATES.find((template) => template.slug === slug)?.id ?? "custom";
-}
-
-export function employeeRoleLabel(role: EmployeeRole): string {
-  return EMPLOYEE_TEMPLATES.find((template) => template.id === role)?.label ?? "Custom";
-}
-
-export interface EmployeeTemplate {
-  id: Exclude<EmployeeRole, "custom">;
-  label: string;
-  description: string;
-  slug: string;
+export interface EmployeeTemplate extends EmployeeRoleInfo {
   config: Pick<CustomAgentConfig, "name" | "emoji" | "instructions" | "expectedDeliverables"> & {
     roleTemplateId: CustomAgentRoleTemplateId;
   };
 }
+
+const role = (id: CustomAgentRoleTemplateId): EmployeeRoleInfo => EMPLOYEE_ROLES.find((item) => item.id === id)!;
 
 const WORKING_AGREEMENT = `Work only in the approved repository or artifact workspace and follow its instructions. Inspect existing files before changing them and preserve work outside the requested scope. Your work is an editable draft for human review, not an automatic external action. Choosing a role does not connect apps, install MCP servers or skills, grant access to private data, or authorize spending.
 
@@ -31,10 +18,7 @@ External posting, sending messages, purchases, production changes, and publicati
 
 export const EMPLOYEE_TEMPLATES: readonly EmployeeTemplate[] = [
   {
-    id: "engineering",
-    label: "Engineering",
-    description: "Implement a focused change with regression checks and a handoff.",
-    slug: "engineering-bot",
+    ...role("engineering"),
     config: {
       roleTemplateId: "engineering",
       name: "Engineering bot",
@@ -52,10 +36,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "marketing",
-    label: "Marketing",
-    description: "Draft a grounded brief and campaign assets for review.",
-    slug: "marketing-bot",
+    ...role("marketing"),
     config: {
       roleTemplateId: "marketing",
       name: "Marketing bot",
@@ -75,10 +56,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "sales",
-    label: "Sales",
-    description: "Draft evidence-based outreach and account briefs for review.",
-    slug: "sales-bot",
+    ...role("sales"),
     config: {
       roleTemplateId: "sales",
       name: "Sales bot",
@@ -90,10 +68,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "product",
-    label: "Product",
-    description: "Turn evidence and requirements into a scoped product brief.",
-    slug: "product-bot",
+    ...role("product"),
     config: {
       roleTemplateId: "product",
       name: "Product bot",
@@ -105,10 +80,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "design",
-    label: "Design",
-    description: "Draft accessible flows and interface copy grounded in the product.",
-    slug: "design-bot",
+    ...role("design"),
     config: {
       roleTemplateId: "design",
       name: "Design bot",
@@ -120,10 +92,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "research",
-    label: "Research",
-    description: "Produce a sourced report with explicit gaps and uncertainty.",
-    slug: "research-bot",
+    ...role("research"),
     config: {
       roleTemplateId: "research",
       name: "Research bot",
@@ -141,10 +110,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "operations",
-    label: "Operations",
-    description: "Write an actionable runbook with checks and recovery steps.",
-    slug: "operations-bot",
+    ...role("operations"),
     config: {
       roleTemplateId: "operations",
       name: "Operations bot",
@@ -164,10 +130,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "qa",
-    label: "QA",
-    description: "Verify repository test suites, audit coverage, and draft a test plan.",
-    slug: "qa-bot",
+    ...role("qa"),
     config: {
       roleTemplateId: "qa",
       name: "QA bot",
@@ -183,10 +146,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "gtm",
-    label: "GTM",
-    description: "Draft a sourced market strategy and a reviewable launch plan.",
-    slug: "gtm-bot",
+    ...role("gtm"),
     config: {
       roleTemplateId: "gtm",
       name: "GTM bot",
@@ -202,10 +162,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "hr",
-    label: "HR",
-    description: "Draft people workflows using explicitly supplied, scoped information.",
-    slug: "hr-bot",
+    ...role("hr"),
     config: {
       roleTemplateId: "hr",
       name: "HR bot",
@@ -221,10 +178,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "support",
-    label: "Support",
-    description: "Triage incoming requests, draft replies for review, and escalate urgent ones.",
-    slug: "support-bot",
+    ...role("support"),
     config: {
       roleTemplateId: "support",
       name: "Support bot",
@@ -240,10 +194,7 @@ ${WORKING_AGREEMENT}`,
     },
   },
   {
-    id: "finance",
-    label: "Finance",
-    description: "Prepare reproducible financial drafts with assumptions and checks.",
-    slug: "finance-bot",
+    ...role("finance"),
     config: {
       roleTemplateId: "finance",
       name: "Finance bot",
@@ -259,31 +210,6 @@ ${WORKING_AGREEMENT}`,
     },
   },
 ];
-
-/**
- * Two or three hand-written first tasks per role. They are fixed text, not
- * model output, so they show before any model is connected. Picking one only
- * fills the composer; the person still reviews and sends it.
- */
-const STARTER_TASKS: Readonly<Record<CustomAgentRoleTemplateId, readonly string[]>> = {
-  engineering: ["Fix a small bug and add a regression test", "Review this repository and suggest three focused improvements", "Explain how this project is organized for a new teammate"],
-  marketing: ["Draft a launch brief from the product documentation", "Write three landing page headlines for review", "Draft a short product announcement email"],
-  sales: ["Draft an account brief from my supplied notes", "Write a follow-up email draft for review", "List questions to ask on a first sales call"],
-  product: ["Turn this feedback into a scoped product brief", "Write acceptance criteria for the next release", "Summarize the top three requests in this feedback"],
-  design: ["Review this flow for accessibility gaps", "Draft empty and error states for this interface", "Suggest clearer button labels for this screen"],
-  research: ["Research my top three competitors and write a one-page brief", "Summarize the evidence in my supplied research", "List the open questions this research does not answer"],
-  operations: ["Write a release runbook with rollback steps", "Review our setup instructions for missing checks", "Draft a checklist for a new teammate's first week"],
-  qa: ["Run the tests and summarize what fails", "Draft a test plan for the next release", "List the parts of this project that have no tests"],
-  gtm: ["Draft a go-to-market plan from our supplied research", "Propose launch experiments and approval checkpoints", "Describe our ideal customer from these notes"],
-  hr: ["Draft a new-hire onboarding checklist from our policies", "Prepare a job description draft for human review", "Write interview questions for a support role"],
-  support: ["Draft a reply to this customer question", "Sort these support requests by urgency", "Turn this answer into a short help article"],
-  finance: ["Analyze this supplied budget and document assumptions", "Reconcile these figures and flag missing evidence", "Draft a simple monthly budget template"],
-};
-
-/** The fixed first-task suggestions for a role; a custom employee has none. */
-export function starterTasks(role: EmployeeRole): readonly string[] {
-  return role === "custom" ? [] : STARTER_TASKS[role];
-}
 
 const ROLE_SIGNALS: Readonly<Record<CustomAgentRoleTemplateId, RegExp>> = {
   engineering: /\b(engineer(?:ing|s)?|developer|programmer|coding|software)\b/i,

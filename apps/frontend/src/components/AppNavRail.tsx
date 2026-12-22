@@ -26,7 +26,7 @@ import type { SessionItem } from "./SessionsSidebar";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import type { WebThread } from "../agent-threads";
 import type { EmployeeStatus } from "../agent-status";
-import { employeeRole } from "../employee-templates";
+import { employeeRole } from "../employee-roles";
 import { formatTimeAgo, statusLabel } from "../ui-helpers";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentSidebar } from "./AgentExperience";

@@ -1,7 +1,7 @@
 import { type JSX, type ReactNode, useState } from "react";
 import { ChevronRight, MoreHorizontal, PanelRight, Users } from "lucide-react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
-import type { EmployeeRole } from "../employee-templates";
+import type { EmployeeRole } from "../employee-roles";
 import { AgentAvatar } from "./AgentAvatar";
 import { SideQuestion } from "./SideQuestion";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/Dialog";

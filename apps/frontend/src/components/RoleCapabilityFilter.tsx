@@ -1,4 +1,4 @@
-import { EMPLOYEE_TEMPLATES } from "../employee-templates";
+import { EMPLOYEE_ROLES } from "../employee-roles";
 import type { CapabilityRoleFilter } from "../role-capability-recommendations";
 
 export function RoleCapabilityFilter({ value, onChange, label = "Recommendations for role" }: {
@@ -10,7 +10,7 @@ export function RoleCapabilityFilter({ value, onChange, label = "Recommendations
     {label}
     <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as CapabilityRoleFilter)} className="min-h-11 border border-(--border-1) bg-(--card) px-3 py-2 text-xs text-(--fg)">
       <option value="all">All roles</option>
-      {EMPLOYEE_TEMPLATES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+      {EMPLOYEE_ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
     </select>
   </label>;
 }

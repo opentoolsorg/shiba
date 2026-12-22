@@ -1,7 +1,7 @@
 import { type ComponentProps, type FormEvent, type JSX, useEffect, useRef, useState } from "react";
 import { createMenuController } from "@ui-sdk/react/menu";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
-import type { EmployeeRole } from "../employee-templates";
+import type { EmployeeRole } from "../employee-roles";
 import { AgentAvatar } from "./AgentAvatar";
 import { ChatMessageComposer, type ChatCreateChoice } from "./ChatMessageComposer";
 import { Menu, MenuContent, MenuItem } from "./ui/Menu";

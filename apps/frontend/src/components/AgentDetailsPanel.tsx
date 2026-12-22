@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { botLibraryFileIds, type BotConfigEdit } from "../bot-library";
 import { defaultAgentToolRows, botToolRows, type BotToolPolicy } from "../bot-tools";
 import type { CustomAgentWire } from "./CustomAgentsView";
-import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel } from "../employee-templates";
+import { EMPLOYEE_ROLES, employeeRole, employeeRoleLabel } from "../employee-roles";
 import { AgentAvatar } from "./AgentExperience";
 import { BotNotice, BotTabList, type BotNoticeTone, type BotPanelTab, type BotRunsScope } from "./bot/BotPanel";
 import { QUIET_BUTTON } from "./ui/button-classes";
@@ -172,7 +172,7 @@ export function AgentDetailsPanel({
   const canEdit = Boolean(agent && editing && onConfigSave);
   const name = agent?.config.name ?? "Shiba";
   const role = employeeRole(agent?.slug, agent?.config.roleTemplateId);
-  const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
+  const template = EMPLOYEE_ROLES.find((item) => item.id === role);
   const toolRows = useMemo(() => {
     if (!agent) return defaultAgentToolRows({ webSearchReady });
     const rows = botToolRows({ policy: toolPolicy.policy, policyError: toolPolicy.error, webSearchReady });

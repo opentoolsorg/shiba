@@ -5,7 +5,7 @@ import {
   type AgentMascotLook,
   type CustomAgentMascotPreset,
 } from "@shiba/shared";
-import type { EmployeeRole } from "./employee-templates";
+import type { EmployeeRole } from "./employee-roles";
 
 export type AgentAvatarStatus = "idle" | "working" | "waiting" | "needs-approval" | "failed" | "asleep";
 

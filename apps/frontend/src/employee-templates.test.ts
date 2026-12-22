@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
 import { CUSTOM_AGENT_ROLE_TEMPLATE_IDS, expectedDeliverablesSchema } from "@shiba/shared";
-import { EMPLOYEE_TEMPLATES, employeeRole, recommendEmployeeTemplate } from "./employee-templates";
+import { employeeRole } from "./employee-roles";
+import { EMPLOYEE_TEMPLATES, recommendEmployeeTemplate } from "./employee-templates";
 
 describe("employee role templates", () => {
   it("preserves existing roles and offers GTM, HR and finance as optional editable identities", () => {

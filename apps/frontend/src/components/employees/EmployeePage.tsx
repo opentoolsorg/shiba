@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { departmentForRoleTemplate, type TeamWorkspaceMember } from "@shiba/shared";
 import { employeeLinkHref, EMPLOYEE_SECTIONS, type EmployeeSection } from "../../employee-links";
 import { isPlainClick } from "../../employee-tool-policy-link";
-import { employeeRole, employeeRoleLabel } from "../../employee-templates";
+import { employeeRole, employeeRoleLabel } from "../../employee-roles";
 import type { WebThread } from "../../agent-threads";
 import type { TeamWorkItem } from "../../team-work-items";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
