@@ -29,12 +29,18 @@ GTM, HR and Support roles are also available. A role describes a responsibility.
 ## Create an employee
 
 1. Open **Employees** and select **Hire employee**. To start from a ready-made profile, open the **Templates** tab instead.
-2. Enter a **Name** and choose a **Role**. **Use a role template** fills in the instructions for you to edit.
-3. Write the **Instructions**: its responsibilities, the sources it must use, and what it must leave for your review.
-4. Open **Advanced settings** if you want to change the model, the files or the repository. You can leave them as they are.
-5. Check the summary and select **Create employee**.
+2. Answer **What takes your time every week?** in your own words. Shiba suggests a **Role** from your words. You can change it.
+3. Enter a **Name** and select **Create employee**.
 
-Shiba opens the first conversation. No task runs, and the employee has no tool access yet.
+Shiba puts your answer in the employee's instructions and opens the chat. No task runs, and the employee has no tool access yet. In a team workspace, only an owner or admin can hire.
+
+### Write the instructions yourself
+
+Select **More options** before you create the employee. The full form opens with your answer in it.
+
+1. Write the **Instructions**: its responsibilities, the sources it must use, and what it must leave for your review. **Use a role template** fills them in for you to edit.
+2. Open **Advanced settings** if you want to change the model, the files or the repository. You can leave them as they are.
+3. Check the summary and select **Create employee**.
 
 For example, instructions for a marketing employee:
 

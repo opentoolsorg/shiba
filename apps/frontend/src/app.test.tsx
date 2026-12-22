@@ -2277,6 +2277,7 @@ describe("app Work and Threads routing", () => {
     const builderNewThread = await screen.findByRole("button", { name: `New thread with ${builder.config.name}` }) as HTMLButtonElement;
     await waitFor(() => expect(builderNewThread.disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More options" }));
     const name = screen.getByLabelText("Name");
     expect(document.activeElement).toBe(name);
     fireEvent.change(name, { target: { value: scout.config.name } });
@@ -2505,12 +2506,25 @@ describe("app Work and Threads routing", () => {
       const write = stubEmployeeEdit();
       render(<App />);
       fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      fireEvent.click(await screen.findByRole("button", { name: "More options" }));
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Unsaved hire" } });
       expect(currentAddress()).toBe("/custom-agents/");
       fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
       fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      fireEvent.click(await screen.findByRole("button", { name: "More options" }));
       expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("");
       expect(write).not.toHaveBeenCalled();
+    });
+    it("opens the one hire question from the + in the menu, also from another page and from an open employee", async () => {
+      for (const address of ["/work/", workUrl]) {
+        window.history.replaceState(null, "", address);
+        stubEmployeeEdit();
+        const view = render(<App />);
+        fireEvent.click(await screen.findByRole("button", { name: "Hire an employee" }));
+        expect(await screen.findByLabelText("What takes your time every week?")).toBeTruthy();
+        expect(currentAddress()).toBe("/custom-agents/");
+        view.unmount();
+      }
     });
     it("opens an employee workspace from the directory and Back returns", async () => {
       window.history.replaceState(null, "", "/custom-agents/");

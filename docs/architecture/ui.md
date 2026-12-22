@@ -185,6 +185,15 @@ where the conversation and its run tools are. An archived team employee has no c
 profile, Edit avatar, Start a group chat (teams), Archive and Delete are in the header menu,
 and a department saves from its row with the same versioned PATCH.
 
+Hiring starts with one question, "What takes your time every week?", then a name
+(`HireForm.tsx`, `employee-hire.ts`). The answer picks a role by whole words, with no model, and
+the person can change it. The answer goes to the top of the instructions, before the rules of the
+role. Nothing else is saved: no tool, app, model or access, and no work starts. A name that is in
+use gets a free slug, because this form never shows one. **More options** opens the full form with
+the same words, or the draft that the browser kept. The hire button, the `+` of the menu and the
+`+` of the list open the same question. In a team only an owner or admin can create an employee
+(the server decides), so a member sees who to ask.
+
 Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
 
 Edit profile opens the form from the employee page without leaving its address: the

@@ -761,7 +761,7 @@ export function App(): React.JSX.Element {
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
   const [newAgentRequest, setNewAgentRequest] = useState(0);
   /** Set when the rail asked to hire from inside the page editor; the form opens once the editor is gone. */
-  const [hireAfterEdit, setHireAfterEdit] = useState(false);
+  const [hireRequested, setHireRequested] = useState(false);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
     scope: string;
     employeeId: string;
@@ -782,8 +782,8 @@ export function App(): React.JSX.Element {
   // A hire that waited on the page editor opening only makes sense on the roster;
   // leaving for another view drops it instead of surprising the reader later.
   useEffect(() => {
-    if (hireAfterEdit && mainView !== "custom-agents") setHireAfterEdit(false);
-  }, [hireAfterEdit, mainView]);
+    if (hireRequested && mainView !== "custom-agents") setHireRequested(false);
+  }, [hireRequested, mainView]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Queued chat follow-ups, scoped to the conversation they were typed in.
@@ -5145,8 +5145,12 @@ export function App(): React.JSX.Element {
   const hireEmployee = () => {
     // The page editor owns the address while it is open: it has to settle any
     // unsaved draft before the roster can show the hire form.
-    if (!pageEditorId) openView("custom-agents");
-    setNewAgentRequest((request) => request + 1);
+    if (pageEditorId) {
+      setNewAgentRequest((request) => request + 1);
+      return;
+    }
+    openView("custom-agents");
+    setHireRequested(true);
   };
   // The page's own list, beside the menu. Pages that have none use the full width.
   let destinationPanel: React.ReactNode = null;
@@ -7590,6 +7594,7 @@ export function App(): React.JSX.Element {
                     onToggleSidebar={togglePagePanel}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceMembers={employeeWorkspaceMembers}
+                    workspaceRole={teamWorkspace?.membership.role}
                     actorId={orchestratorName ?? undefined}
                     draftScope={
                       orchestratorName
@@ -7613,11 +7618,11 @@ export function App(): React.JSX.Element {
                         // Leave the page and its editor entry so the roster can show the
                         // hire form; Back still returns to the employee page underneath.
                         employeeRoute.close("replace");
-                        setHireAfterEdit(true);
+                        setHireRequested(true);
                       },
                     } : undefined}
-                    initialHire={hireAfterEdit}
-                    onInitialHireApplied={() => setHireAfterEdit(false)}
+                    initialHire={hireRequested}
+                    onInitialHireApplied={() => setHireRequested(false)}
                     newAgentRequest={newAgentRequest}
                     connections={modelConnections}
                     modelSuggestions={

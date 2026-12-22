@@ -12,8 +12,11 @@ import { CustomAgentsView, type CustomAgentWire, useCustomAgentOptions } from ".
 import { ConfirmHost } from "./ui/ConfirmDialog";
 import { createAgentThread } from "../agent-threads";
 
-/** The hire form is its own screen, opened from the roster header. */
-const hire = () => fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+/** The full hire form is one step behind the short one. */
+const hire = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+  fireEvent.click(screen.getByRole("button", { name: /^(More options|Continue your saved draft)$/ }));
+};
 /** Opens a card's ⋯ menu, where Edit, Archive/Restore and Delete live. */
 async function openCardMenu(employeeName: string) {
   const trigger = await screen.findByRole("button", { name: `More actions for ${employeeName}` });
@@ -219,15 +222,15 @@ describe("CustomAgentsView", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     const onInitialHireApplied = vi.fn();
     render(<CustomAgentsView initialHire onInitialHireApplied={onInitialHireApplied} />);
-    expect(await screen.findByRole("button", { name: "Create employee" })).toBeTruthy();
+    expect(await screen.findByLabelText("What takes your time every week?")).toBeTruthy();
     expect(onInitialHireApplied).toHaveBeenCalledTimes(1);
   });
 
-  it("brings the name field into focus for Hire employee and look starters", async () => {
+  it("brings the name field into focus for the full form and look starters", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
-    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    hire();
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
@@ -842,6 +845,122 @@ function formPreview(): Element | null {
   return heading.parentElement?.parentElement?.querySelector("svg.shiba-agent-mascot") ?? null;
 }
 
+describe("the short hire form", () => {
+  const memberOf = (userId: string, role: "owner" | "admin" | "member", displayName?: string) => ({ workspaceId: designWorkspace, userId, role, version: 1, joinedAt: 1, ...(displayName ? { displayName } : {}) });
+  const open = async () => {
+    await screen.findByText("No employees");
+    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+  };
+  const answer = (value: string) => fireEvent.change(screen.getByLabelText("What takes your time every week?"), { target: { value } });
+  const role = () => (screen.getByRole("combobox", { name: "Role" }) as HTMLSelectElement).value;
+  /** Answers a POST with the saved record, or with the errors given first. */
+  function stubHire(errors: string[] = []) {
+    const bodies: { slug: string; config: CustomAgentWire["config"] }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ agents: [] });
+      const body = JSON.parse(String(init.body));
+      bodies.push(body);
+      const error = errors.shift();
+      return error ? Response.json({ error }, { status: 400 }) : Response.json({ agent: { ...body, id: "new-1", version: 1 } }, { status: 201 });
+    }));
+    return bodies;
+  }
+
+  it("hires from one answer and a name, and opens the chat", async () => {
+    const bodies = stubHire();
+    const onStartThread = vi.fn(async () => undefined);
+    const onRosterChanged = vi.fn();
+    render(<CustomAgentsView workspaceId={designWorkspace} workspaceRole="owner" onStartThread={onStartThread} onRosterChanged={onRosterChanged} />);
+    await open();
+    expect(document.activeElement).toBe(screen.getByLabelText("What takes your time every week?"));
+    // Only the question and the name are there until the answer points to a role.
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    const create = screen.getByRole("button", { name: "Create employee" }) as HTMLButtonElement;
+    answer("I follow up with leads after each demo.");
+    expect(role()).toBe("sales");
+    expect(create.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pip" } });
+    fireEvent.click(create);
+    await waitFor(() => expect(onStartThread).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "new-1" })));
+    expect(onRosterChanged).toHaveBeenCalled();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.slug).toBe("pip");
+    expect(bodies[0]?.config).toMatchObject({ name: "Pip", roleTemplateId: "sales", department: "sales" });
+    expect(bodies[0]?.config.instructions).toMatch(/^Your main job is this work, which takes time every week:\nI follow up with leads after each demo\.\n/);
+    // A hire gives words and a label, never a tool, a model, an app or access.
+    for (const key of ["toolScopes", "connectionId", "model", "harness", "defaultRepoUrl", "approvalPolicy"]) expect(bodies[0]?.config).not.toHaveProperty(key);
+  });
+
+  it("keeps the role that a person picks, and saves none for General", async () => {
+    const bodies = stubHire();
+    render(<CustomAgentsView />);
+    await open();
+    answer("I send invoices.");
+    expect(role()).toBe("finance");
+    fireEvent.change(screen.getByRole("combobox", { name: "Role" }), { target: { value: "" } });
+    answer("I send invoices and check the budget.");
+    expect(role()).toBe("");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
+    expect(bodies[0]?.config).not.toHaveProperty("roleTemplateId");
+    expect(bodies[0]?.config).not.toHaveProperty("department");
+    expect(bodies[0]?.config.instructions).toContain("I send invoices and check the budget.");
+  });
+
+  it("takes a free short name when the name is in use, and keeps the words after another failure", async () => {
+    const bodies = stubHire(["An agent with this slug already exists.", "Try again later."]);
+    render(<CustomAgentsView />);
+    await open();
+    answer("Weekly report");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Try again later.");
+    expect(bodies.map((body) => body.slug)).toEqual(["pip", expect.stringMatching(/^pip-[0-9a-f]{8}$/)]);
+    expect((screen.getByLabelText("What takes your time every week?") as HTMLTextAreaElement).value).toBe("Weekly report");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
+  });
+
+  it("carries the answer, the role and the name to the full form", async () => {
+    stubHire();
+    render(<CustomAgentsView />);
+    await open();
+    answer("I answer customer tickets.");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Lou" } });
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Lou");
+    expect((screen.getByLabelText("Role") as HTMLSelectElement).value).toBe("support");
+    expect((screen.getByLabelText("Instructions") as HTMLTextAreaElement).value).toContain("I answer customer tickets.");
+  });
+
+  it("keeps a saved draft of the full form when a person leaves the short one", async () => {
+    const key = "shiba-role-draft-v1:owner-a";
+    localStorage.setItem(key, JSON.stringify({ name: "Half done", instructions: "Keep me." }));
+    try {
+      stubHire();
+      render(<CustomAgentsView draftScope="owner-a" />);
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue your saved draft" }));
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Half done");
+      expect((screen.getByLabelText("Instructions") as HTMLTextAreaElement).value).toBe("Keep me.");
+    } finally { localStorage.removeItem(key); }
+  });
+
+  it("tells a team member who can hire, and saves nothing", async () => {
+    const bodies = stubHire();
+    render(<CustomAgentsView workspaceId={designWorkspace} workspaceRole="member" workspaceMembers={[memberOf("m@example.test", "member", "Mia"), memberOf("a@example.test", "admin", "Ana"), memberOf("o@example.test", "owner", "Olu")]} />);
+    await open();
+    expect(screen.getByRole("status").textContent).toBe("Only an owner or admin of this workspace can hire an employee.Ask Olu or Ana.");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+    expect(bodies).toEqual([]);
+  });
+});
+
 describe("employee directory and hire design", () => {
   it("offers no tool-policy link inside a team workspace hire form", async () => {
     stubWorkspaceDirectory([{ id: "fin-1", slug: "auditor", version: 1, config: { name: "Auditor", instructions: "Audit.", harness: "opencode" } }]);
@@ -922,7 +1041,7 @@ describe("employee directory and hire design", () => {
     await screen.findByText("No employees");
     expect(screen.queryByRole("heading", { name: "Define the role" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    hire();
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     expect(screen.getByRole("heading", { name: "Define the role" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Set boundaries" })).toBeTruthy();

@@ -28,6 +28,7 @@ it("saves selected model and ready connection from the creation form", async () 
   await screen.findByText("No employees");
   expect(screen.queryByLabelText("Name", { exact: true })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+  fireEvent.click(screen.getByRole("button", { name: "More options" }));
   fireEvent.change(screen.getByLabelText("Slug", { exact: true }), { target: { value: "reviewer" } });
   fireEvent.change(screen.getByLabelText("Name", { exact: true }), { target: { value: "Reviewer" } });
   fireEvent.change(screen.getByLabelText("Instructions", { exact: true }), { target: { value: "Inspect changes" } });

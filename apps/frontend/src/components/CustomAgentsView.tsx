@@ -25,6 +25,8 @@ import { changeEmployeeLifecycle, deleteEmployee, deleteEmployeeQuestion } from 
 import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
+import { hireConfig, hireEmployee, type NewHire } from "../employee-hire";
+import { HireForm, HireNotAllowed } from "./employees/HireForm";
 import { EmployeeDepartments, EmployeeRowText } from "./employees/EmployeeDepartments";
 import { SlackBadge } from "./employees/SlackBadge";
 import { useEmployeeSurfaces } from "../employee-surfaces";
@@ -157,12 +159,14 @@ export interface CustomAgentsViewProps {
   };
   /** Increment to open the hire form from outside (the Agents panel's + button). */
   newAgentRequest?: number;
-  /** Opens the hire form on mount, for a hire that was waiting on the page editor closing. */
+  /** Opens the hire form when it turns true: a hire from another page, or one that waited for the page editor to close. */
   initialHire?: boolean;
   onInitialHireApplied?: () => void;
   draftScope?: string;
   workspaceId?: string;
   workspaceMembers?: readonly TeamWorkspaceMember[];
+  /** The viewer's role in the team. The server lets only an owner or admin create an employee. */
+  workspaceRole?: TeamWorkspaceMember["role"];
   actorId?: string;
   // Receives the employee to preselect after a hire; plain links pass nothing.
   onOpenToolPolicy?: (employeeId?: string) => void;
@@ -210,6 +214,7 @@ function ScopedCustomAgentsView({
   draftScope,
   workspaceId,
   workspaceMembers = [],
+  workspaceRole,
   actorId,
   isCurrent,
 }: CustomAgentsViewProps & { isCurrent: () => boolean }): JSX.Element {
@@ -260,6 +265,9 @@ function ScopedCustomAgentsView({
   const showArchived = tab === "archived";
   // The hire/edit form is its own screen; the roster, profile and catalog never share a page with it.
   const [formOpen, setFormOpen] = useState(false);
+  /** The short hire form. The full form opens from it. */
+  const [hireOpen, setHireOpen] = useState(false);
+  const canHire = !workspaceId || workspaceRole !== "member";
   const [importOpen, setImportOpen] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
   const [editingConfig, setEditingConfig] = useState<CustomAgentConfig | null>(null);
@@ -305,9 +313,10 @@ function ScopedCustomAgentsView({
   const wasFormOpen = useRef(false);
   // Leaving the form returns focus to where it was opened from (the profile, or Hire employee).
   useEffect(() => {
-    if (wasFormOpen.current && !formOpen) hireButton.current?.focus({ preventScroll: true });
-    wasFormOpen.current = formOpen;
-  }, [formOpen]);
+    const open = formOpen || hireOpen;
+    if (wasFormOpen.current && !open) hireButton.current?.focus({ preventScroll: true });
+    wasFormOpen.current = open;
+  }, [formOpen, hireOpen]);
   const [focusNameRequest, setFocusNameRequest] = useState(0);
   /** Opens the form screen at its top with Name focused; focus itself never scrolls. */
   const focusName = useCallback(() => setFocusNameRequest((request) => request + 1), []);
@@ -433,6 +442,7 @@ function ScopedCustomAgentsView({
     }
     setPendingTemplate(null);
     setFormOpen(false);
+    setHireOpen(false);
     setEditingId(null);
     setForm(discardDraft ? EMPTY_FORM : readRoleDraft(draftScope));
     setExpectedVersion(undefined);
@@ -448,7 +458,8 @@ function ScopedCustomAgentsView({
       return;
     }
     setNotice(null);
-    resetForm(!editingId);
+    // Leaving the short form keeps a longer draft that this browser saved.
+    resetForm(formOpen && !editingId);
   };
 
   const startEdit = (agent: CustomAgentWire) => {
@@ -489,10 +500,27 @@ function ScopedCustomAgentsView({
     openedForm.current = JSON.stringify(nextForm);
   };
 
-  /** Hire employee: the form opens on its own screen, at its top, with Name focused. */
+  /** Hire employee: the one question opens on its own screen, at its top. */
   const openHireForm = () => {
     resetForm();
+    setNotice(null);
     if (tab === "archived") { setAgents(null); setTab("active"); }
+    setHireOpen(true);
+    toTop();
+  };
+
+  /** The full form, with the words from the short one. A draft that this browser kept keeps its own words. */
+  const openFullForm = (hire: NewHire) => {
+    const config = hireConfig(hire);
+    setForm((current) => hasDraft(current) ? { ...current, name: current.name || config.name } : {
+      ...current,
+      name: config.name,
+      roleTemplateId: hire.role,
+      emoji: config.emoji ?? "",
+      instructions: hire.answer.trim() ? config.instructions : "",
+      expectedDeliverables: hire.answer.trim() ? config.expectedDeliverables?.join("\n") ?? "" : "",
+    });
+    setHireOpen(false);
     setFormOpen(true);
     focusName();
   };
@@ -521,11 +549,9 @@ function ScopedCustomAgentsView({
     if (!pageEditor) onInitialAgentApplied?.();
   }, [initialAgentId, agents, onInitialAgentApplied, callerLevels, workspaceId, pageEditor]);
 
-  const appliedInitialHire = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the request is read once on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page clears the request after it is read
   useEffect(() => {
-    if (!initialHire || appliedInitialHire.current) return;
-    appliedInitialHire.current = true;
+    if (!initialHire) return;
     openHireForm();
     onInitialHireApplied?.();
   }, [initialHire]);
@@ -556,6 +582,34 @@ function ScopedCustomAgentsView({
     })();
   }, [newAgentRequest]);
 
+
+  const keepRecord = (saved: CustomAgentWire) => setAgents((current) => [saved, ...(current ?? []).filter((agent) => agent.id !== saved.id)]);
+
+  /** A new employee is in the list, and its chat opens. Nothing runs, and it has no access. */
+  const welcome = async (saved: CustomAgentWire, discardDraft: boolean) => {
+    keepRecord(saved);
+    setNotice({ tone: "ok", text: "Employee created." });
+    setCreatedAgentForToolSetup(workspaceId ? null : saved);
+    resetForm(discardDraft);
+    refresh();
+    onRosterChanged?.();
+    if (onStartThread) await startThread(saved);
+  };
+
+  const hireFromAnswer = async (hire: NewHire) => {
+    if (!isActive() || savingAgent.current || busy || !canHire) return;
+    savingAgent.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const saved = await hireEmployee(hire, workspaceId);
+      if (isActive()) await welcome(saved, false);
+    } catch (error) {
+      if (isActive()) setNotice({ tone: "err", text: error instanceof Error && !(error instanceof TypeError) ? error.message : "The employee was not saved: the backend could not be reached." });
+    } finally {
+      if (isActive()) { savingAgent.current = false; setBusy(false); }
+    }
+  };
 
   const saveAgent = async () => {
     if (!isActive() || savingAgent.current || busy) return;
@@ -664,17 +718,13 @@ function ScopedCustomAgentsView({
           pageEditor.onSave(saved);
           return;
         }
-        setAgents((current) => {
-          const rest = (current ?? []).filter((agent) => agent.id !== saved.id);
-          return [saved, ...rest];
-        });
-        const created = !editingId;
-        setNotice({ tone: "ok", text: editingId ? "Employee updated." : "Employee created." });
-        setCreatedAgentForToolSetup(created && !workspaceId ? saved : null);
-        resetForm(created);
+        keepRecord(saved);
+        if (!editingId) { await welcome(saved, true); return; }
+        setNotice({ tone: "ok", text: "Employee updated." });
+        setCreatedAgentForToolSetup(null);
+        resetForm();
         refresh();
         onRosterChanged?.();
-        if (created && onStartThread) await startThread(saved);
       }
     } catch {
       if (isActive()) setNotice({ tone: "err", text: "Save failed: the backend could not be reached." });
@@ -746,7 +796,8 @@ function ScopedCustomAgentsView({
   };
 
   const canChat = (agent: CustomAgentWire) => startingAgentId === null && !busy && (!workspaceId || ["chat", "manage"].includes(callerLevels[agent.id] ?? "none"));
-  const screen = formOpen ? "form" : pageEditor ? "loading-editor" : "roster";
+  // A member may still edit an employee that they manage, but never create one.
+  const screen = formOpen && (editingId || canHire) ? "form" : formOpen || hireOpen ? "hire" : pageEditor ? "loading-editor" : "roster";
   const backButton = (label: string, onClick: () => void) => (
     <button type="button" onClick={onClick} aria-label={`Back to ${label}`} className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-(--radius-button) pr-2 text-[13px] text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:min-h-11">
       <ArrowLeft className="size-4" aria-hidden="true" />{label}
@@ -792,6 +843,11 @@ function ScopedCustomAgentsView({
           {screen === "loading-editor" ? <>
             {backButton("employee profile", cancelForm)}
             {loadError ? <LoadErrorState message={loadError} onRetry={refresh} /> : <p role="status">Loading employee editor…</p>}
+          </> : screen === "hire" ? <>
+            {backButton("Employees", cancelForm)}
+            <h1 className="font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">New employee</h1>
+            {noticeLine}
+            {canHire ? <HireForm busy={busy} hasSavedDraft={hasDraft(form)} onHire={(hire) => void hireFromAnswer(hire)} onMoreOptions={openFullForm} /> : <HireNotAllowed members={workspaceMembers} />}
           </> : screen === "form" ? (
             <>
               {backButton(pageEditor ? "employee profile" : "Employees", cancelForm)}
@@ -1196,9 +1252,9 @@ function ScopedCustomAgentsView({
                   <h1 className="min-w-0 font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">Employees</h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className={`${BTN} inline-flex items-center gap-1.5`} onClick={() => setImportOpen(true)}>
+                  {canHire ? <button type="button" className={`${BTN} inline-flex items-center gap-1.5`} onClick={() => setImportOpen(true)}>
                     <Upload className="size-4" aria-hidden="true" />Import
-                  </button>
+                  </button> : null}
                   <button ref={hireButton} type="button" disabled={busy} className={BTN_PRIMARY} onClick={openHireForm}>
                     <Plus className="size-4" aria-hidden="true" />Hire employee
                   </button>
