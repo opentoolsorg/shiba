@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>Shiba</title>
   <rect width="512" height="512" rx="112" fill="#dfeaff"/>
-  <svg x="56" y="56" width="400" height="400" viewBox="20 -13 160 160">
+  <g transform="translate(56 56) scale(2.5) translate(-20 13)">
   <defs><clipPath id="h"><path d="M100 19C127 19 149 30 158 51C164 64 166 77 165 88L174 97L163 101L165 112L152 112C141 126 121 132 100 132S59 126 48 112L35 112L37 101L26 97L35 88C34 77 36 64 42 51C51 30 73 19 100 19Z"/></clipPath></defs>
   <path d="M43 60C33 34 34 8 45 1C54-3 76 14 88 31Z" fill="#f58549" stroke="#2a1a1c" stroke-width="5" stroke-linejoin="round"/><path d="M52 42C46 26 47 13 51 12C57 12 68 22 74 31Z" fill="#fff3e2"/>
   <g transform="matrix(-1 0 0 1 200 0)"><path d="M43 60C33 34 34 8 45 1C54-3 76 14 88 31Z" fill="#f58549" stroke="#2a1a1c" stroke-width="5" stroke-linejoin="round"/><path d="M52 42C46 26 47 13 51 12C57 12 68 22 74 31Z" fill="#fff3e2"/></g>
@@ -12,5 +12,5 @@
   <path d="M60 53H140C155 53 161 62 159 76C157 92 146 99 132 97C120 95 113 90 100 90S80 95 68 97C54 99 43 92 41 76C39 62 45 53 60 53Z" fill="#17131a" stroke="#2a1a1c" stroke-width="3.6"/>
   <g fill="#fffaf0"><rect x="63" y="60" width="17" height="27" rx="8.5"/><rect x="120" y="60" width="17" height="27" rx="8.5"/></g>
   <path d="M89 97C89 93 94 91.500 100 91.500S111 93 111 97C111 102.500 104.500 106 100 106S89 102.500 89 97Z" fill="#2a1a1c"/><path d="M100 104V109.500C97 115 90 115 87 111M100 109.500C103 115 110 115 113 111" fill="none" stroke="#2a1a1c" stroke-width="3.6" stroke-linecap="round"/>
-</svg>
+</g>
 </svg>
