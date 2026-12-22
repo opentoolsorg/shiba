@@ -184,6 +184,11 @@ Work is one page (`WorkView`) with one title, a view switch (List, Board, Timeli
 page, not to the address, and hold in List, Board and Timeline. Work has no side panel. **New task** in a
 team, from any page, opens Work with the cursor in "Describe a task" (`handleNewTask`).
 
+Chats has one title and one **New chat** button. In a team, `CollaborationView` lists the rooms itself, and
+New chat (`RoomRail`) offers a group chat, the AI employees that the viewer may chat with (their own chat on
+the employee page) and the other members (a direct message). In the personal workspace the list is
+`AgentsPanel` under the title Chats: New chat starts a chat with Shiba, and each employee row has its own +.
+
 An AI employee that owns a saved team task does not start it: the owner is only a name on the row.
 `teamWorkWaitsForAsk` (`team-work-items.ts`) is the one rule for "nobody asked yet". The task says so and
 offers **Ask**, which opens the employee's chat with the task in the message box (`askEmployee`,

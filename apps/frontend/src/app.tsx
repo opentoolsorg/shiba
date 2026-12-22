@@ -4515,6 +4515,10 @@ export function App(): React.JSX.Element {
       if (sessionId) setTask(text);
     }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The chat did not open. Try again."));
   };
+  const chatWithEmployee = (employeeId: string) => {
+    const employee = customAgentRecords.find((record) => record.id === employeeId);
+    if (employee) void startSidebarAgentThread(employee);
+  };
   const openTeamTab = useCallback((tab: "invitations") => {
     router.history.push(`${pathForView("team")}&teamTab=${tab}`);
     openView("team");
@@ -5229,7 +5233,7 @@ export function App(): React.JSX.Element {
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
         showDefault={!teamWorkspaceId}
-        onNewAgent={hireEmployee}
+        onNewAgent={mainView === "threads" ? undefined : hireEmployee}
       />
     );
   } else if (!teamWorkspaceId && (mainView === "collaboration" || mainView === "threads")) {
@@ -6290,6 +6294,8 @@ export function App(): React.JSX.Element {
                 key={`${orchestratorName}:${teamWorkspaceId}`}
                 workspaceId={teamWorkspaceId}
                 canStartRuns={!restrictedTeamMember}
+                viewerUserId={orchestratorName?.trim().toLowerCase()}
+                onChatWithEmployee={chatWithEmployee}
                 initialRoomId={roomRoute.roomId ?? sharedRoomId}
                 initialHandoffId={sharedHandoffId}
                 initialEmployeeId={sharedEmployeeId}
@@ -7316,6 +7322,8 @@ export function App(): React.JSX.Element {
                 key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`}
                 workspaceId={teamWorkspaceId || undefined}
                 canStartRuns={!restrictedTeamMember}
+                viewerUserId={orchestratorName?.trim().toLowerCase()}
+                onChatWithEmployee={chatWithEmployee}
                 teamWorkspaceAction={teamWorkspaceChoice(teamDirectory.workspaces, selectWorkspaceFromMenu, () => openView("team"), openTeamWorkspaceCreate)}
                 initialRoomId={sharedRoomId}
                 initialHandoffId={sharedHandoffId}

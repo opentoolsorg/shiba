@@ -51,7 +51,7 @@ describe("CollaborationView room loading", () => {
     }));
     render(<CollaborationView initialRoomId="room-1" />);
     await screen.findByText("Loading conversation…");
-    expect(screen.queryByText("Choose a group chat or create one for your team.")).toBeNull();
+    expect(screen.queryByText("Choose a chat, or start one with New chat.")).toBeNull();
     resolveRoom(Response.json(roomDetail));
     await screen.findByText("Confidential room note");
   });
@@ -698,7 +698,7 @@ describe("CollaborationView room access polling", () => {
     }));
 
     render(<CollaborationView />);
-    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Group chat name" }), { target: { value: "Release planning" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await screen.findByRole("heading", { name: "Release planning" });

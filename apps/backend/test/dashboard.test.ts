@@ -357,11 +357,12 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Operator &amp; Self-Hosting Setup");
     expect(markup).toContain('role="checkbox"');
   });
-  it("renders the board sidebar toggle, task search, and chat control at its explicit route", () => {
+  it("renders the Work views, task filters, and chat control at its explicit route", () => {
     const markup = renderApp("work");
-    expect(markup).toContain('aria-label="Collapse sidebar"');
-    expect(markup).toContain('aria-expanded="true"');
-    expect(markup).toContain('aria-label="Search tasks"');
+    expect(markup).toContain('aria-label="Work views"');
+    expect(markup).toContain('aria-label="Show tasks"');
+    expect(markup).toContain('aria-label="Filter tasks"');
+    expect(markup).not.toContain('aria-label="Collapse sidebar"');
     expect(markup).toMatch(railArea("Work", true));
     expect(markup).toMatch(railArea("Chats"));
   });

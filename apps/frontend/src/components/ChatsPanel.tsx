@@ -188,13 +188,6 @@ export function ChatsPanel({
         <PanelGroup
           label="Recents"
           emptyText={normalizedQuery ? "No chats match your search" : loading ? "Loading threads…" : "No personal chats yet"}
-          action={
-            onNewChat ? (
-              <PanelIconButton label="New chat" onClick={onNewChat}>
-                <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
-              </PanelIconButton>
-            ) : undefined
-          }
         >
           {filteredSessions.map((session) => {
             const isSelected = session.id === active;

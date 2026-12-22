@@ -496,7 +496,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await waitFor(() => expect(document.querySelector('aside[aria-label="Employees"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('aside[aria-label="Chats"]')).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(screen.getByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -589,7 +589,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
 
-    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -632,7 +632,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -693,7 +693,7 @@ describe("app Work and Threads routing", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
-    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     const message = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Runtime message" });
