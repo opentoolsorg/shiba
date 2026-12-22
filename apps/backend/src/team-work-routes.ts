@@ -6,11 +6,11 @@ import { handleCollaborationApproval } from "./collaboration-approval-routes.js"
 import { collaborationExecutorIdentity, type CollaborationExecutorIdentity } from "./collaboration-executor.js";
 import { isCollaborationRunBound, isSameCollaborationHandoff } from "./collaboration-live-routes.js";
 import {
-  COLLAB_TENANT_ID, getCollaborationHandoff, getCollaborationMembership, getCollaborationRoom,
-  humanActorId, isCollaborationSlackRoomAudienceAuthorized, listCollaborationHandoffs,
-  listCollaborationMemberships, listCollaborationRooms,
+  COLLAB_TENANT_ID, getCollaborationHandoff, humanActorId, listCollaborationHandoffs,
+  listCollaborationMemberships, listCollaborationRooms, readCollaborationRoomAccess,
   type CollaborationHandoffRow, type CollaborationMembershipRow, type CollaborationRoomRow, type CollaborationScope,
 } from "./collaboration-store.js";
+import { readTogether } from "./d1-read-together.js";
 import { signInternalRequest } from "./edge-identity.js";
 import type { Env } from "./env.js";
 import { isAuthorizedRequest, requireJsonContentType, requireSameOriginBrowserMutation, resolveUserId } from "./request-auth.js";
@@ -80,12 +80,17 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 const missing = () => json({ error: "Workspace work is unavailable." }, 404);
 
 async function roomAccess(env: Env, scope: CollaborationScope, roomId: string): Promise<boolean> {
-  const room = await getCollaborationRoom(env, scope, roomId);
-  if (!room || room.tenantId !== scope.tenantId || room.workspaceId !== scope.workspaceId) return false;
   const actor = { ...scope, kind: "human" as const, actorId: humanActorId(scope.userId) };
-  const member = await getCollaborationMembership(env, scope, roomId, actor.actorId);
-  return authorizeCollaborationAction({ ...scope, actor }, room, member ?? undefined, "room.read").allowed &&
-    await isCollaborationSlackRoomAudienceAuthorized(env, scope, roomId);
+  const { room, membership, audienceAuthorized } = await readCollaborationRoomAccess(env, scope, roomId, actor.actorId);
+  if (!room || room.tenantId !== scope.tenantId || room.workspaceId !== scope.workspaceId) return false;
+  return authorizeCollaborationAction({ ...scope, actor }, room, membership ?? undefined, "room.read").allowed && audienceAuthorized;
+}
+
+/** Checks each room once, however many tasks it holds. */
+async function readableRooms(env: Env, scope: CollaborationScope, roomIds: readonly string[]): Promise<Set<string>> {
+  const unique = [...new Set(roomIds)];
+  const allowed = await Promise.all(unique.map((roomId) => roomAccess(env, scope, roomId)));
+  return new Set(unique.filter((_, index) => allowed[index]));
 }
 
 function pinnedExecutor(handoff: CollaborationHandoffRow): CollaborationExecutorIdentity | null {
@@ -119,7 +124,8 @@ async function pendingApprovalForViewer(request: Request, env: Env, scope: Colla
     /^[a-f0-9]{64}$/.test(proof.inputHash) && proof.inputHash === runInputHash(runApprovalInput(approval)));
 }
 
-async function project(request: Request, env: Env, scope: CollaborationScope, candidate: Candidate): Promise<TeamWorkItemDto | null> {
+/** `reads` is the same database as `env`; reads that start together on it share one call. */
+async function project(request: Request, env: Env, reads: Env, scope: CollaborationScope, candidate: Candidate, contextCurrent: boolean): Promise<TeamWorkItemDto | null> {
   const { handoff, room, recipient } = candidate;
   const item: TeamWorkItemDto = {
     id: handoff.handoffId, workspaceId: scope.workspaceId, roomId: room.roomId, roomTitle: room.title, title: handoff.taskId,
@@ -128,7 +134,7 @@ async function project(request: Request, env: Env, scope: CollaborationScope, ca
     updatedAt: handoff.cancelledAt ?? handoff.createdAt, createdAt: handoff.createdAt, viewerCanApprove: false,
   };
   if (handoff.status === "cancelled") return item;
-  if (!await isCollaborationContextCurrent(env, handoff.handoffId)) return { ...item, status: "blocked", resultAvailable: false };
+  if (!contextCurrent) return { ...item, status: "blocked", resultAvailable: false };
   if (recipient.actorKind === "agent" && await pendingApprovalForViewer(request, env, scope, handoff)) {
     return { ...item, status: "needs-approval", approvalRequired: true, viewerCanApprove: true };
   }
@@ -141,9 +147,9 @@ async function project(request: Request, env: Env, scope: CollaborationScope, ca
     const response = await owner.fetch(request);
     const run = response.ok ? (await response.json() as { run?: DelegatedRun }).run : undefined;
     if (!isCollaborationRunBound(run, handoff)) return { ...item, resultAvailable: false };
-    if (!isSameCollaborationHandoff(handoff, await getCollaborationHandoff(env, scope, handoff.handoffId)) ||
-      !await roomAccess(env, scope, room.roomId)) return null;
-    if (!await isCollaborationContextCurrent(env, handoff.handoffId, run.task, handoff.approvalId!)) {
+    if (!isSameCollaborationHandoff(handoff, await getCollaborationHandoff(reads, scope, handoff.handoffId)) ||
+      !await roomAccess(reads, scope, room.roomId)) return null;
+    if (!await isCollaborationContextCurrent(reads, handoff.handoffId, run.task, handoff.approvalId!)) {
       return { ...item, status: "blocked", resultAvailable: false };
     }
     return { ...item, status: runStatus(run.status), runId: run.runId,
@@ -156,6 +162,9 @@ async function project(request: Request, env: Env, scope: CollaborationScope, ca
     return { ...item, resultAvailable: false };
   }
 }
+
+const withheld = (task: TeamWorkItemDto, status: "blocked" | "unknown"): TeamWorkItemDto =>
+  ({ ...task, status, runId: undefined, resultAvailable: false, approvalRequired: false, viewerCanApprove: false });
 
 async function boundedMap<T, U>(items: readonly T[], limit: number, mapper: (item: T) => Promise<U>): Promise<U[]> {
   const results: U[] = [];
@@ -187,7 +196,8 @@ function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean, employeeId: stri
 
 async function storedItems(env: Env, workspaceId: string, userId: string, tasks: readonly TeamWorkTask[], viewerIsAdmin: boolean): Promise<TeamWorkItemDto[]> {
   const owners = [...new Set(tasks.flatMap((task) => task.ownerId?.startsWith("agent:") ? [task.ownerId] : []))];
-  const resolved = new Map(await boundedMap(owners, TEAM_WORK_LIMITS.concurrentReads, async (owner) => [owner, await resolveChatEmployeeId(env, workspaceId, userId, owner).catch(() => null)] as const));
+  const reads = { ...env, AGENT_AUDIT: readTogether(env.AGENT_AUDIT) };
+  const resolved = new Map(await Promise.all(owners.map(async (owner) => [owner, await resolveChatEmployeeId(reads, workspaceId, userId, owner).catch(() => null)] as const)));
   return tasks.map((task) => storedItem(task, viewerIsAdmin, task.ownerId ? resolved.get(task.ownerId) ?? null : null));
 }
 
@@ -318,17 +328,21 @@ export async function handleTeamWork(request: Request, env: Env): Promise<Respon
     let userId: string;
     try { userId = normalizeTeamWorkspaceEmail(identity); }
     catch { return json({ error: "Authenticated email identity required." }, 403); }
-    const membership = await getTeamWorkspaceMembership(env, workspaceId, userId);
-    if (!membership) return missing();
     const scope = { tenantId: COLLAB_TENANT_ID, workspaceId, userId };
-    const rooms = await listCollaborationRooms(env, scope);
+    const [membership, rooms] = await Promise.all([getTeamWorkspaceMembership(env, workspaceId, userId), listCollaborationRooms(env, scope)]);
+    if (!membership) return missing();
+    const reads = { ...env, AGENT_AUDIT: readTogether(env.AGENT_AUDIT) };
+    const considered = rooms.slice(0, TEAM_WORK_LIMITS.rooms);
     let truncated = rooms.length > TEAM_WORK_LIMITS.rooms;
+    const readable = await readableRooms(reads, scope, considered.map((room) => room.roomId));
+    const contents = await Promise.all(considered.map((room) => readable.has(room.roomId) ? Promise.all([
+      listCollaborationMemberships(reads, scope, room.roomId), listCollaborationHandoffs(reads, scope, room.roomId),
+    ]) : null));
     const candidates: Candidate[] = [];
-    for (const [roomIndex, room] of rooms.slice(0, TEAM_WORK_LIMITS.rooms).entries()) {
-      if (!await roomAccess(env, scope, room.roomId)) continue;
-      const [members, handoffs] = await Promise.all([
-        listCollaborationMemberships(env, scope, room.roomId), listCollaborationHandoffs(env, scope, room.roomId),
-      ]);
+    for (const [roomIndex, room] of considered.entries()) {
+      const content = contents[roomIndex];
+      if (!content) continue;
+      const [members, handoffs] = content;
       if (handoffs.length >= TEAM_WORK_LIMITS.tasks) truncated = true;
       for (const handoff of handoffs) {
         if (candidates.length >= TEAM_WORK_LIMITS.tasks) { truncated = true; break; }
@@ -340,26 +354,34 @@ export async function handleTeamWork(request: Request, env: Env): Promise<Respon
         break;
       }
     }
-    const projected = await boundedMap(candidates, TEAM_WORK_LIMITS.concurrentReads, (candidate) => project(request, env, scope, candidate));
-    const current = await getTeamWorkspaceMembership(env, workspaceId, userId);
-    if (!current || current.version !== membership.version) return missing();
-    const tasks: TeamWorkItemDto[] = [];
-    for (let index = 0; index < candidates.length; index++) {
-      const task = projected[index], handoff = candidates[index]!.handoff;
-      if (!task || !await roomAccess(env, scope, task.roomId)) continue;
-      const fresh = await getCollaborationHandoff(env, scope, task.id);
-      if (!fresh || fresh.status !== handoff.status || (handoff.status === "active" && !isSameCollaborationHandoff(handoff, fresh))) continue;
-      if (handoff.status === "active" && !await isCollaborationContextCurrent(env, task.id)) {
-        tasks.push({ ...task, status: "blocked", runId: undefined, resultAvailable: false, approvalRequired: false, viewerCanApprove: false });
-      } else if (task.viewerCanApprove && !await pendingApprovalForViewer(request, env, scope, handoff)) {
-        tasks.push({ ...task, status: "unknown", runId: undefined, resultAvailable: false, approvalRequired: false, viewerCanApprove: false });
-      } else tasks.push(task);
-    }
-    const [stored, workspace] = await Promise.all([listTeamWorkTasks(env, workspaceId), getTeamWorkspace(env, workspaceId, userId)]);
+    const contexts = await Promise.all(candidates.map(async ({ handoff }) => handoff.status === "active" && await isCollaborationContextCurrent(reads, handoff.handoffId)));
+    const projected = await boundedMap([...candidates.entries()], TEAM_WORK_LIMITS.concurrentReads,
+      ([index, candidate]) => project(request, env, reads, scope, candidate, contexts[index]!));
+    // Executor answers take time, so every handoff, source and approval is read again before anything leaves.
+    const recheck = async (): Promise<TeamWorkItemDto[]> => {
+      const current = await Promise.all(candidates.map(async ({ handoff }, index) => {
+        const task = projected[index];
+        if (!task) return null;
+        const fresh = await getCollaborationHandoff(reads, scope, task.id);
+        if (!fresh || fresh.status !== handoff.status || (handoff.status === "active" && !isSameCollaborationHandoff(handoff, fresh))) return null;
+        return handoff.status !== "active" || await isCollaborationContextCurrent(reads, task.id) ? task : withheld(task, "blocked");
+      }));
+      const approved = await boundedMap([...current.entries()], TEAM_WORK_LIMITS.concurrentReads, async ([index, task]) =>
+        !task?.viewerCanApprove || await pendingApprovalForViewer(request, env, scope, candidates[index]!.handoff) ? task : withheld(task, "unknown"));
+      return approved.filter((task) => task !== null);
+    };
     const viewerIsAdmin = membership.role === "owner" || membership.role === "admin";
-    tasks.push(...await storedItems(env, workspaceId, userId, stored.tasks, viewerIsAdmin));
+    const [shared, stored, workspace] = await Promise.all([
+      recheck(),
+      listTeamWorkTasks(env, workspaceId).then(async (list) => ({ ...list, items: await storedItems(env, workspaceId, userId, list.tasks, viewerIsAdmin) })),
+      getTeamWorkspace(env, workspaceId, userId),
+    ]);
     truncated ||= stored.truncated;
-    const finalMembership = await getTeamWorkspaceMembership(env, workspaceId, userId);
+    // Last of all, so a person who left the workspace or a room during the reads above gets nothing from it.
+    const [finalMembership, stillReadable] = await Promise.all([
+      getTeamWorkspaceMembership(env, workspaceId, userId), readableRooms(reads, scope, shared.map((task) => task.roomId)),
+    ]);
+    const tasks = [...shared.filter((task) => stillReadable.has(task.roomId)), ...stored.items];
     if (!workspace || !finalMembership || finalMembership.version !== membership.version) return missing();
     const reviewerCandidates = workspace.members.map((member) => ({ id: humanActorId(member.userId), name: member.userId }));
     return json({ workspaceId, currentActorId: humanActorId(userId), reviewerCandidates, viewerIsAdmin, tasks: tasks.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)), truncated });
