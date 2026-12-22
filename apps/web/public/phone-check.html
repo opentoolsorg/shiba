@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Phone check</title>
-<style>body{margin:0;background:#888;font:12px/1.4 monospace}#v{display:flex;gap:8px;height:100vh}iframe{border:0;background:#fff;height:100%;flex:none}pre{background:#fff;margin:0;padding:8px;white-space:pre-wrap}</style></head><body>
+<style>body{margin:0;overflow:hidden;background:#888;font:12px/1.4 monospace}#v{display:flex;gap:8px;height:100vh}iframe{border:0;background:#fff;height:100%;flex:none}pre{background:#fff;margin:0;padding:8px;white-space:pre-wrap}</style></head><body>
 <div id="v" aria-hidden="true"></div><pre id="out"></pre>
 <script>
 const q=new URLSearchParams(location.search),out=document.getElementById('out'),v=document.getElementById('v');
@@ -14,10 +14,10 @@ function audit(d,w){const W=w.innerWidth,bad=[],tap=[],tiny=new Set;const doc=d.
   if(e.matches('a,button,summary,input,select')&&!e.closest('p,li p,.film,[aria-hidden=true]')&&(r.height<36||r.width<30)&&!e.classList.contains('skip')&&r.top>0&&tap.length<8)tap.push(sel(e)+' "'+(e.textContent||'').trim().slice(0,18)+'" '+Math.round(r.width)+'x'+Math.round(r.height));
   if(e.children.length===0&&e.textContent.trim()&&parseFloat(w.getComputedStyle(e).fontSize)<12&&!e.closest('svg,.film'))tiny.add(sel(e)+' '+w.getComputedStyle(e).fontSize)}
  return `h=${doc.scrollHeight} over=${over}`+(bad.length?'\n   OUT '+bad.join(' | '):'')+(tap.length?'\n   TAP '+tap.join(' | '):'')+(tiny.size?'\n   TINY '+[...tiny].slice(0,6).join(' | '):'')}
-(async()=>{
+(async()=>{await wait(1500);
  if(q.get('audit')){const ps=q.get('audit').split(','),wd=+(q.get('w')||360);v.style.height='300px';const f=document.createElement('iframe');f.style.width=wd+'px';v.append(f);f.style.height='800px';
   for(const p of ps){await Promise.race([load(f,p),wait(9000)]);await wait(500);try{out.textContent+=p+' '+audit(f.contentDocument,f.contentWindow)+'\n'}catch(e){out.textContent+=p+' ERR '+e.message+'\n'}}
-  out.textContent+='DONE';return}
+  v.remove();document.body.style.overflow='auto';out.textContent+='DONE';return}
  const p=q.get('p')||'/',wd=+(q.get('w')||390),n=+(q.get('n')||4),y=+(q.get('y')||0),open=q.get('click');
  const fs=[...Array(n)].map(()=>{const f=document.createElement('iframe');f.style.width=wd+'px';v.append(f);return f});
  await Promise.all(fs.map(f=>load(f,p)));await wait(700);
