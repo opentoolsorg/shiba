@@ -6224,7 +6224,7 @@ export function App(): React.JSX.Element {
                         openView("settings");
                       }
                 }
-                renderApproval={(handoff) =>
+                renderApproval={(handoff, refreshRoom) =>
                   teamWorkspaceId &&
                   handoff.senderActorId === `human:${orchestratorName?.trim().toLowerCase()}` ? (
                     <RoomApprovalReview
@@ -6233,6 +6233,7 @@ export function App(): React.JSX.Element {
                       roomId={handoff.roomId}
                       handoffId={handoff.handoffId}
                       actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                      onSettled={refreshRoom}
                     />
                   ) : null
                 }
@@ -7289,7 +7290,7 @@ export function App(): React.JSX.Element {
                         openView("settings");
                       }
                 }
-                renderApproval={(handoff) =>
+                renderApproval={(handoff, refreshRoom) =>
                   teamWorkspaceId &&
                   handoff.senderActorId === `human:${orchestratorName?.trim().toLowerCase()}` ? (
                     <RoomApprovalReview
@@ -7298,6 +7299,7 @@ export function App(): React.JSX.Element {
                       roomId={handoff.roomId}
                       handoffId={handoff.handoffId}
                       actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                      onSettled={refreshRoom}
                     />
                   ) : null
                 }

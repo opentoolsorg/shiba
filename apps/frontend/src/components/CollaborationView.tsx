@@ -1,7 +1,7 @@
 import { Users } from "lucide-react";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
-import { useWorkspaceEvents } from "../state/workspace-events";
+import { useLiveRead, useWorkspaceEvents } from "../state/workspace-events";
 import { roomLinkUrl } from "../room-links";
 import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
@@ -25,7 +25,7 @@ import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCa
 import { MessageCards } from "./collab/MessageCards";
 import { MessageBody } from "./collab/MessageBody";
 import { MessageList } from "./collab/MessageList";
-import { foldRoomHistory } from "./collab/room-history";
+import { addRoomMessages, foldRoomHistory } from "./collab/room-history";
 import { MessageRow } from "./collab/MessageRow";
 import { AgentAvatar } from "./AgentAvatar";
 import { OwnMessageActions, useLongPress } from "./collab/OwnMessageActions";
@@ -97,6 +97,17 @@ function memberLabel(member: Member | undefined, fallback: string): string {
   return member.actorKind === "human" ? memberIdentityLabel(member.displayName, member.userId) : member.displayName;
 }
 
+function messageSender(message: Message, members: readonly Member[]): Member | undefined {
+  return message.senderKind === "agent"
+    ? members.find((member) => member.actorId === message.senderActorId)
+    : members.find((member) => member.userId === message.senderUserId && member.actorKind === "human");
+}
+
+function messageSenderLabel(message: Message, sender: Member | undefined): string {
+  if (message.sourceSlackUserId) return `Slack user ${message.sourceSlackUserId}`;
+  if (message.senderKind === "agent") return sender?.displayName ?? "Employee";
+  return memberLabel(sender, message.senderUserId);
+}
 
 const messageDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const messageTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -269,8 +280,17 @@ interface PairedComputer {
 const OLDER_MESSAGES_PAGE = 50;
 const OLDER_MESSAGES_SCROLL_EDGE = 80;
 
+/** A browser's own network error ("Failed to fetch") does not tell a person what to do. */
+async function reachServer(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init);
+  } catch (cause) {
+    throw new Error("Could not reach Shiba. Check your connection and try again.", { cause });
+  }
+}
+
 async function collaborationApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await reachServer(path, {
     ...init,
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", ...init?.headers },
@@ -360,7 +380,8 @@ export interface CollaborationViewProps {
   onMentionConsumed?: (id: string) => void;
   onTaskDraftConsumed?: (id: string) => void;
   renderExecution?: (handoff: CollaborationExecutionHandoff) => ReactNode;
-  renderApproval?: (handoff: CollaborationExecutionHandoff) => ReactNode;
+  /** `refreshRoom` reads the room again once the approval is decided here or elsewhere. */
+  renderApproval?: (handoff: CollaborationExecutionHandoff, refreshRoom: () => void) => ReactNode;
   /** Set by a host that can switch to or create a team workspace; shown instead of rooms when none is selected. */
   teamWorkspaceAction?: { label: string; onSelect: () => void };
 }
@@ -599,21 +620,33 @@ function ScopedCollaborationView({
   const messageListScrollTop = useRef(0);
   const olderScrollAnchor = useRef<number | null>(null);
   const positionedRoomId = useRef("");
-  const roomPatches = useRef(new Map<string, Room>());
-  const messagePatches = useRef(new Map<string, Map<string, Message>>());
-  const mergeRoomList = useCallback((loaded: Room[], current: Room[]) => {
+  // Live patches cover only reads that started before them. Any later read already holds
+  // the change, and may hold a newer edit, delete or removal, so it retires the patch.
+  const patchClock = useRef(0);
+  const roomPatches = useRef(new Map<string, { room: Room; at: number }>());
+  const messagePatches = useRef(new Map<string, Map<string, { message: Message; at: number }>>());
+  const patchMessage = useCallback((roomId: string, message: Message) => {
+    const patches = messagePatches.current.get(roomId) ?? new Map<string, { message: Message; at: number }>();
+    patches.set(message.messageId, { message, at: ++patchClock.current });
+    messagePatches.current.set(roomId, patches);
+    setDetail((current) => current?.room.roomId === roomId
+      ? { ...current, messages: addRoomMessages(current.messages, [message]) } : current);
+  }, []);
+  const mergeRoomList = useCallback((loaded: Room[], current: Room[], startedAt: number) => {
     const rows = new Map(loaded.map((room) => [room.roomId, room]));
-    for (const room of roomPatches.current.values()) {
-      if ((room.kind ?? "room") === roomListTab) rows.set(room.roomId, { ...rows.get(room.roomId), ...room });
+    for (const { room, at } of [...roomPatches.current.values()]) {
+      if ((room.kind ?? "room") !== roomListTab) continue;
+      if (at <= startedAt) roomPatches.current.delete(room.roomId);
+      else rows.set(room.roomId, { ...rows.get(room.roomId), ...room });
     }
     for (const room of current) if (room.roomId.startsWith("pending_")) rows.set(room.roomId, room);
     return [...rows.values()];
   }, [roomListTab]);
-  const mergeRoomDetail = useCallback((loaded: RoomDetail) => {
-    if (!messagePatches.current.has(loaded.room.roomId)) return loaded;
-    const messages = new Map(loaded.messages.map((message) => [message.messageId, message]));
-    for (const message of messagePatches.current.get(loaded.room.roomId)?.values() ?? []) messages.set(message.messageId, message);
-    return { ...loaded, messages: [...messages.values()] };
+  const mergeRoomDetail = useCallback((loaded: RoomDetail, startedAt: number) => {
+    const patches = messagePatches.current.get(loaded.room.roomId);
+    if (!patches) return loaded;
+    for (const [messageId, { at }] of [...patches]) if (at <= startedAt) patches.delete(messageId);
+    return { ...loaded, messages: addRoomMessages(loaded.messages, [...patches.values()].map(({ message }) => message)) };
   }, []);
   const [presence, setPresence] = useState<Array<{ actorId: string; label: string; state: PresenceState }>>([]);
   const [roomOwner, setRoomOwner] = useState("");
@@ -697,6 +730,8 @@ function ScopedCollaborationView({
   const [copyLinkStatus, setCopyLinkStatus] = useState("");
   const activeRoomRef = useRef(activeRoomId);
   const roomReadEpoch = useRef(0);
+  // Counted apart from room reads: a live refresh of the open room must not discard a list read.
+  const roomListEpoch = useRef(0);
   const revokedRooms = useRef(new Set<string>());
   // Rooms whose contents this mount has shown. Losing one of them is news; a remembered,
   // linked or auto-picked room that never opened is only a stale selection.
@@ -721,6 +756,8 @@ function ScopedCollaborationView({
 
   const clearRoomDrafts = useCallback(() => {
     setMessageDrafts(new Map());
+    setAttachmentFile(null);
+    if (attachmentInput.current) attachmentInput.current.value = "";
     setOpenThreadId("");
     setCopyLinkStatus("");
     setTask("");
@@ -792,11 +829,12 @@ function ScopedCollaborationView({
     onRefresh: (roomId) => {
       if (activeRoomRef.current !== roomId || revokedRooms.current.has(roomId)) return;
       const epoch = ++roomReadEpoch.current;
+      const startedAt = patchClock.current;
       setDetailFailureRoomId(null);
       void api<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`)
         .then((loaded) => {
           if (!isCurrentRoomRead(epoch, roomId)) return;
-          setDetail(mergeRoomDetail(loaded));
+          setDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
         })
         .catch((cause) => {
@@ -848,6 +886,8 @@ function ScopedCollaborationView({
   const refresh = useCallback(
     async (roomId = activeRoomRef.current) => {
       const epoch = ++roomReadEpoch.current;
+      const listEpoch = ++roomListEpoch.current;
+      const startedAt = patchClock.current;
       const previousRoomId = activeRoomRef.current;
       let selected = previousRoomId;
       try {
@@ -858,14 +898,15 @@ function ScopedCollaborationView({
           return;
         }
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
-        if (!isCurrentRoomRead(epoch, previousRoomId)) return;
+        if (roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        setRooms((current) => mergeRoomList(availableRooms, current));
+        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
+        if (!isCurrentRoomRead(epoch, previousRoomId)) return;
         selected = roomId || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
@@ -880,7 +921,7 @@ function ScopedCollaborationView({
           `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
         );
         if (!isCurrentRoomRead(epoch, selected)) return;
-        setDetail(mergeRoomDetail(loaded));
+        setDetail(mergeRoomDetail(loaded, startedAt));
         setDetailFailureRoomId(null);
         setError("");
         setRetryableError(false);
@@ -897,6 +938,60 @@ function ScopedCollaborationView({
     [api, isCurrentRoomRead, loseRoomAccess, roomListTab, mergeRoomList, mergeRoomDetail],
   );
 
+  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
+  useEffect(() => {
+    const update = () => setPageVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  const readableRoomId = useRef("");
+  readableRoomId.current = pageVisible && openedRoomId === activeRoomId ? openedRoomId ?? "" : "";
+  const unreadRead = useRef({ running: false, again: false, stopped: false });
+  useEffect(() => {
+    const read = unreadRead.current;
+    read.stopped = false;
+    return () => { read.stopped = true; };
+  }, []);
+  /** Reads unread counts for every tab, and marks the room on screen as read up to its last message. */
+  const refreshUnread = useCallback(async () => {
+    const read = unreadRead.current;
+    read.again = true;
+    if (read.running) return;
+    read.running = true;
+    while (read.again && !read.stopped) {
+      read.again = false;
+      const totals: Partial<Record<CollabRoomKind, number>> = {};
+      const counts = new Map<string, Pick<Room, "unreadCount" | "lastMessageSeq">>();
+      for (const kind of ["channel", "dm", "room"] as const) {
+        if (read.stopped) break;
+        try {
+          const listed = (await loadRoomsForTab<{ rooms: Room[] }>(api, kind)).filter((room) => !room.archivedAt);
+          for (const room of listed) {
+            const { lastMessageSeq } = room;
+            let unreadCount = room.unreadCount ?? 0;
+            if (unreadCount && lastMessageSeq && readableRoomId.current === room.roomId) {
+              await api("/api/collaboration/read-cursors", request("PUT", { roomId: room.roomId, lastReadSeq: lastMessageSeq }))
+                .then(() => { unreadCount = 0; }, () => {});
+            }
+            counts.set(room.roomId, { unreadCount, lastMessageSeq });
+            totals[kind] = (totals[kind] ?? 0) + unreadCount;
+          }
+          totals[kind] ??= 0;
+        } catch {
+          // Unread totals are ancillary: a failed read keeps the last count.
+        }
+      }
+      if (read.stopped) break;
+      setTabUnread((current) => ({ ...current, ...totals }));
+      setRooms((current) => current.map((room) => {
+        const latest = counts.get(room.roomId);
+        return latest && (latest.unreadCount !== (room.unreadCount ?? 0) || latest.lastMessageSeq !== room.lastMessageSeq) ? { ...room, ...latest } : room;
+      }));
+    }
+    read.running = false;
+  }, [api]);
+
+  const refreshUnreadLive = useLiveRead(() => void refreshUnread());
   const workspaceLive = useWorkspaceEvents({
     workspaceId: workspaceId ?? null,
     enabled: Boolean(workspaceId),
@@ -906,21 +1001,20 @@ function ScopedCollaborationView({
         const room = event.payload?.room as Room | undefined;
         if (!room || room.roomId !== event.entityId || typeof room.title !== "string" ||
           !["private", "shared"].includes(room.visibility) || revokedRooms.current.has(room.roomId)) return;
-        roomPatches.current.set(room.roomId, room);
+        roomPatches.current.set(room.roomId, { room, at: ++patchClock.current });
         if ((room.kind ?? "room") === roomListTab) {
           setRooms((current) => [...current.filter((item) => item.roomId !== room.roomId), { ...current.find((item) => item.roomId === room.roomId), ...room }]);
         }
-      } else if (event.kind === "message.created" && event.entityId === activeRoomRef.current) {
+      } else if (event.kind === "message.created") {
+        refreshUnreadLive();
+        if (event.entityId !== activeRoomRef.current) return;
         const message = event.payload?.message as Message | undefined;
         if (!message || typeof message.messageId !== "string" || typeof message.body !== "string" ||
           message.senderKind !== "human" || typeof message.createdAt !== "number") return;
-        const patches = messagePatches.current.get(event.entityId) ?? new Map<string, Message>();
-        patches.set(message.messageId, message);
-        messagePatches.current.set(event.entityId, patches);
-        setDetail((current) => current?.room.roomId === event.entityId && !current.messages.some((item) => item.messageId === message.messageId)
-          ? { ...current, messages: [...current.messages, message] } : current);
+        patchMessage(event.entityId, message);
       } else if (event.kind === "collaboration.change" || event.kind === "room.message") {
         void refresh();
+        if (event.kind === "room.message") refreshUnreadLive();
       }
     },
   });
@@ -929,6 +1023,8 @@ function ScopedCollaborationView({
     let cancelled = false;
     const load = async () => {
       const epoch = ++roomReadEpoch.current;
+      const listEpoch = ++roomListEpoch.current;
+      const startedAt = patchClock.current;
       // Read the live selection, like refresh does: a poll that started before
       // activeRoomId was set must not clear the room this surface is showing.
       let selected = activeRoomRef.current;
@@ -939,14 +1035,15 @@ function ScopedCollaborationView({
           return;
         }
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
-        if (cancelled || !isCurrentRoomRead(epoch, activeRoomRef.current)) return;
+        if (cancelled || roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        setRooms((current) => mergeRoomList(availableRooms, current));
+        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
+        if (!isCurrentRoomRead(epoch, activeRoomRef.current)) return;
         selected = activeRoomRef.current || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
@@ -957,7 +1054,7 @@ function ScopedCollaborationView({
             `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
           );
           if (cancelled || !isCurrentRoomRead(epoch, selected)) return;
-          setDetail(mergeRoomDetail(loaded));
+          setDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
           setError("");
           setRetryableError(false);
@@ -1017,26 +1114,14 @@ function ScopedCollaborationView({
     };
   }, [activeRoomId, api]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const kinds: CollabRoomKind[] = ["channel", "dm", "room"];
-      const totals = { channel: 0, dm: 0, room: 0 };
-      for (const kind of kinds) {
-        try {
-          const listed = await loadRoomsForTab<{ rooms: Room[] }>(api, kind);
-          if (cancelled) return;
-          totals[kind] = listed.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0);
-        } catch {
-          // Unread totals are ancillary.
-        }
-      }
-      if (!cancelled) setTabUnread(totals);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [api, workspaceId]);
+  useEffect(() => { void refreshUnread(); }, [refreshUnread]);
+  // Opening a room, returning to the page, or a poll can put unread messages on screen
+  // without a live event. A room from another tab has no row here, so it asks once.
+  const openRoom = rooms.find((room) => room.roomId === openedRoomId);
+  const openRoomUnread = openedRoomId && pageVisible
+    ? openRoom ? (openRoom.unreadCount ? `${openedRoomId}:${openRoom.lastMessageSeq ?? 0}` : "") : openedRoomId
+    : "";
+  useEffect(() => { if (openRoomUnread) void refreshUnread(); }, [refreshUnread, openRoomUnread]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1306,11 +1391,14 @@ function ScopedCollaborationView({
         setRetryableError(false);
       } else if (refused) {
         return;
-      } else if (isMembershipLost(cause)) {
-        loseRoomAccess(operationRoomId);
       } else {
+        const deniedAction = isMembershipLost(cause);
+        // A refused action is not lost access: roles change and targets go away while the
+        // room is open. Only a refused room read, which refresh makes, closes the room.
+        if (deniedAction) await refresh(operationRoomId);
+        if (activeRoomRef.current !== operationRoomId) return;
         setError(cause instanceof Error ? cause.message : String(cause));
-        setRetryableError(true);
+        setRetryableError(!deniedAction);
       }
     } finally {
       setBusy(false);
@@ -1580,31 +1668,52 @@ function ScopedCollaborationView({
     });
   };
 
+  const unconfirmedSend = useRef<{ key: string; messageId: string } | null>(null);
+  const shownDetail = useRef(detail);
+  shownDetail.current = detail;
   const sendMessage = (event: FormEvent) => {
     event.preventDefault();
     if (!activeRoomId || !message.trim() || !detail || busy) return;
     const roomId = activeRoomId;
     const text = message;
     const selectedAttachment = attachmentFile;
+    // One file belongs to one message: it leaves the composer with the text, and
+    // comes back only when the send or the upload fails.
+    const restoreAttachment = () => {
+      if (selectedAttachment && activeRoomRef.current === roomId) setAttachmentFile((current) => current ?? selectedAttachment);
+    };
     const threadRootId = openThreadId || null;
+    // A lost answer or a server error does not say whether the message was saved. The same
+    // text sent again keeps its id, so the server refuses a second copy.
+    const sendKey = JSON.stringify([roomId, threadRootId, text.trim()]);
+    const retriedId = unconfirmedSend.current?.key === sendKey ? unconfirmedSend.current.messageId : null;
     const optimistic: Message & { roomId: string } = {
-      roomId, messageId: `msg_${crypto.randomUUID().replaceAll("-", "")}`,
+      roomId, messageId: retriedId ?? `msg_${crypto.randomUUID().replaceAll("-", "")}`,
       senderUserId: detail.currentUserId, senderActorId: `human:${detail.currentUserId}`,
       senderKind: "human", body: text.trim(), createdAt: Date.now(), threadRootId,
     };
     setBusy(true);
     void optimisticMutation({
-      apply: () => { setPendingMessages((current) => [...current, optimistic]); updateMessageDraft(threadRootId ?? "", () => ""); },
+      apply: () => { setPendingMessages((current) => [...current, optimistic]); updateMessageDraft(threadRootId ?? "", () => "");
+        setAttachmentFile(null); if (attachmentInput.current) attachmentInput.current.value = ""; },
       commit: () => api<{ message: Message }>(
         `/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages`,
         request("POST", { body: text, messageId: optimistic.messageId,
           ...(threadRootId ? { threadRootMessageId: threadRootId } : {}) }),
-      ),
+      ).catch((cause: unknown) => {
+        const answered = cause instanceof CollaborationApiError;
+        const alreadySaved = answered && cause.status < 500 ? Boolean(retriedId) && cause.status === 409
+          : Boolean(shownDetail.current?.messages.some((item) => item.messageId === optimistic.messageId));
+        if (alreadySaved) return { message: optimistic };
+        if (!answered || cause.status >= 500) unconfirmedSend.current = { key: sendKey, messageId: optimistic.messageId };
+        throw cause;
+      }),
       reconcile: (result) => {
+        unconfirmedSend.current = null;
         if (selectedAttachment) {
           const form = new FormData();
           form.set("file", selectedAttachment);
-          void fetch(`/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(result.message.messageId)}/attachments`, {
+          void reachServer(`/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(result.message.messageId)}/attachments`, {
             method: "POST", credentials: "same-origin", body: form,
             headers: workspaceId ? { "X-Shiba-Workspace": workspaceId } : {},
           }).then(async (response) => {
@@ -1612,26 +1721,22 @@ function ScopedCollaborationView({
               const payload = await response.json().catch(() => ({})) as { error?: string };
               throw new Error(payload.error ?? "Attachment upload failed.");
             }
-            setAttachmentFile(null);
-            if (attachmentInput.current) attachmentInput.current.value = "";
-          }).catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Attachment upload failed."));
+          }).catch((cause: unknown) => {
+            restoreAttachment();
+            toast.error(cause instanceof Error ? cause.message : "Attachment upload failed.");
+          });
         }
-        const patches = messagePatches.current.get(roomId) ?? new Map<string, Message>();
-        patches.set(result.message.messageId, { ...result.message, threadRootId });
-        messagePatches.current.set(roomId, patches);
         setPendingMessages((current) => current.filter((item) => item.messageId !== optimistic.messageId));
-        setDetail((current) => current?.room.roomId === roomId ? { ...current,
-          messages: [...current.messages.filter((item) => item.messageId !== result.message.messageId),
-            { ...result.message, threadRootId }],
-        } : current);
+        patchMessage(roomId, { ...result.message, threadRootId });
       },
       rollback: () => {
         setPendingMessages((current) => current.filter((item) => item.messageId !== optimistic.messageId));
         if (activeRoomRef.current === roomId) updateMessageDraft(threadRootId ?? "", (current) => current || text);
+        restoreAttachment();
       },
       onError: (cause) => {
         toast.error(cause instanceof Error ? cause.message : "Message could not be sent.");
-        if (activeRoomRef.current === roomId && isMembershipLost(cause)) loseRoomAccess(roomId);
+        if (activeRoomRef.current === roomId && isMembershipLost(cause)) void refresh(roomId);
       },
     }).finally(() => setBusy(false));
   };
@@ -1932,14 +2037,8 @@ function ScopedCollaborationView({
                         </p>
                       ))}
                       {[...conversation, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !conversation.some((saved) => saved.messageId === item.messageId))].map((item, index, timeline) => {
-                        const senderMember = item.senderKind === "agent"
-                          ? members.find((member) => member.actorId === item.senderActorId)
-                          : members.find((member) => member.userId === item.senderUserId && member.actorKind === "human");
-                        const senderLabel = item.sourceSlackUserId
-                          ? `Slack user ${item.sourceSlackUserId}`
-                          : item.senderKind === "agent"
-                            ? senderMember?.displayName ?? "Employee"
-                            : memberLabel(senderMember, item.senderUserId);
+                        const senderMember = messageSender(item, members);
+                        const senderLabel = messageSenderLabel(item, senderMember);
                         const senderProfile = item.senderKind === "agent"
                           ? profiles.find((profile) => `agent:${profile.id}` === item.senderActorId)
                           : undefined;
@@ -2195,7 +2294,10 @@ function ScopedCollaborationView({
                       <ThreadPane title="Thread">
                         <button type="button" className="min-h-11 self-start text-xs underline" onClick={() => setOpenThreadId("")}>Close thread</button>
                         {conversation.filter((item) => item.threadRootId === openThreadId).map((item) => (
-                          <MessageBody key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} tabIndex={-1} body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} />
+                          <div key={item.messageId}>
+                            <p className="text-xs font-semibold text-(--fg)">{messageSenderLabel(item, messageSender(item, members))}</p>
+                            <MessageBody id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} tabIndex={-1} body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} />
+                          </div>
                         ))}
                         {conversation.every((item) => item.threadRootId !== openThreadId) ? (
                           <p className="text-xs text-(--ink-2)">No replies yet.</p>
@@ -2921,7 +3023,7 @@ function ScopedCollaborationView({
                                 Take it back
                               </button>
                             )}
-                            {handoff.status === "active" && handoff.approvalId && handoff.execution?.approvalStatus === "pending" && renderApproval?.({ ...handoff, roomId: activeRoomId })}
+                            {handoff.status === "active" && handoff.approvalId && handoff.execution?.approvalStatus === "pending" && renderApproval?.({ ...handoff, roomId: activeRoomId }, () => void refresh(activeRoomId))}
                           </li>
                         ))}
                         {detail.handoffs.length === 0 && (

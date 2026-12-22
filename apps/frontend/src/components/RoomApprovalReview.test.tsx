@@ -193,6 +193,25 @@ describe("requester-only shared run approval", () => {
     expect(screen.queryByText(/Prepare the reviewed launch brief/)).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
+  it("tells the room once when the approval is no longer open or is decided here", async () => {
+    const settled = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Approval changed.", code: "approval_unavailable" }, { status: 409 })));
+    const view = render(<RoomApprovalReview {...props} onSettled={settled} />);
+    await screen.findByText("Approval changed.");
+    fireEvent.click(screen.getByRole("button", { name: "Refresh approval" }));
+    await screen.findByRole("button", { name: "Refresh approval" });
+    expect(settled).toHaveBeenCalledTimes(1);
+    view.unmount();
+    settled.mockClear();
+    vi.stubGlobal("fetch", vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
+      Response.json(init?.method === "POST" ? { result: "rejected", approvalId: "approval-1", inputHash: hash } : card())));
+    render(<RoomApprovalReview {...props} onSettled={settled} />);
+    const reject = await screen.findByRole("button", { name: "Reject run" });
+    expect(settled).not.toHaveBeenCalled();
+    reviewed();
+    fireEvent.click(reject);
+    await waitFor(() => expect(settled).toHaveBeenCalledTimes(1));
+  });
   it("suppresses duplicate clicks and treats replay/conflict as no further authority", async () => {
     let resolve!: (response: Response) => void;
     const fetcher = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
