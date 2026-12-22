@@ -159,6 +159,8 @@ const PATHS = [
   "/api/usage/breakdown",
   "/api/billing",
   "/api/billing/checkout",
+  "/api/billing/plan/trial",
+  "/api/billing/plan/checkout",
   "/api/billing/stripe/webhook",
   "/api/voice/transcribe",
   "/api/voice/speak",
@@ -1048,6 +1050,22 @@ describe("reviewed route table", () => {
         [id, phase, method, pattern, auth, note].join(" | ").trimEnd(),
       ).join("\n"),
     ).toMatchSnapshot();
+  });
+
+  it("sends every billing path to the billing handler", () => {
+    const billing = ROUTES.find((candidate) => candidate.id === "billing");
+    for (const path of [
+      "/api/billing",
+      "/api/billing/checkout",
+      "/api/billing/portal",
+      "/api/billing/plan/trial",
+      "/api/billing/plan/checkout",
+    ]) {
+      expect(billing && matchesRoute(billing, request(path, "POST")), path).toBe(true);
+    }
+    expect(billing && matchesRoute(billing, request("/api/billing/plan/other", "POST"))).toBe(
+      false,
+    );
   });
 
   it("keeps grouped root and raw-prefix matchers", () => {
