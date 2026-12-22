@@ -160,6 +160,67 @@ describe("JobsView", () => {
     expect(posts).toEqual([{ fileId: "file_a", days: 14 }]);
   });
 
+  it("takes a page that lost clicks to a brief, and shows the brief with its sources", async () => {
+    const job = (id: string, rest: Pick<AgentJob, "kind" | "title" | "result">): AgentJob => ({ id: `job_${id.repeat(24)}`, status: "ready", error: null, createdAt: 1, updatedAt: 1, ...rest });
+    const lost = job("e", {
+      kind: "seo_refresh", title: "Pages to refresh, Pages.csv",
+      result: {
+        kind: "seo_refresh", file: { id: "file_a", name: "Pages.csv", rowCount: 3, uploadedAt: 1 }, periods: { now: "Last 28 days", before: "Previous 28 days" }, notes: [],
+        pages: [{ url: "https://shop.test/coat", now: { clicks: 40, impressions: 900, position: null }, before: { clicks: 100, impressions: 1000, position: 3.1 } }],
+      },
+    });
+    const brief = job("f", {
+      kind: "seo_brief", title: "Brief: clean a coat",
+      result: {
+        kind: "seo_brief", phrase: "clean a coat", question: "How do I clean a coat?", title: "Clean a coat", description: "Brush it.",
+        page: { url: "https://shop.test/coat", title: "Coats", description: null, words: 300, checks: [{ name: "Text", state: "fine", detail: "300 words." }, { name: "Description", state: "fix", detail: "The page has no description." }] },
+        results: [{ title: "Wool guide", url: "https://wool.test/" }], outline: [{ heading: "Brush first", points: ["Use a soft brush."] }],
+        missing: [{ text: "How to remove a stain", source: { title: "Stains", url: "https://stains.test/" } }],
+        links: [{ title: "Brushes", url: "https://shop.test/brushes", why: "It sells the brush." }], toCheck: ["Wash at 30 degrees."], notes: [],
+      },
+    });
+    const posts: [string, unknown][] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json(url.startsWith("/api/files") ? { files: url.includes("personal") ? [{ id: "file_a", name: "Pages.csv", mime: "text/csv", scope: "personal", updatedAt: 1 }] : [] } : { jobs: [] });
+      posts.push([url, JSON.parse(String(init.body))]);
+      return Response.json({ job: url.endsWith("seo-refresh") ? lost : brief }, { status: 201 });
+    }));
+    render(<JobsView workspaceId={null} />);
+    expect(screen.getAllByRole("tab", { name: "SEO" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("tab", { name: "SEO" }));
+    await screen.findByRole("option", { name: /Pages.csv/ });
+    fireEvent.change(screen.getByLabelText("File"), { target: { value: "file_a" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find the pages" }));
+
+    expect(await screen.findByText("Clicks 100 before, 40 now. Impressions 1,000 before, 900 now. Position 3.1 before, not given now.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Write a brief for https://shop.test/coat" }));
+    expect((screen.getByLabelText("Page address (optional)") as HTMLInputElement).value).toBe("https://shop.test/coat");
+    fireEvent.change(screen.getByLabelText("Search phrase"), { target: { value: "clean a coat" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write the brief" }));
+
+    expect(await screen.findByText("How do I clean a coat?")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Stains" }).getAttribute("href")).toBe("https://stains.test/");
+    // What needs work comes before what is fine.
+    const checks = within(screen.getByRole("heading", { name: "The page now" }).closest("section")!).getAllByRole("listitem");
+    expect(checks.map((item) => item.textContent)).toEqual(["FixDescription. The page has no description.", "FineText. 300 words."]);
+    fireEvent.click(screen.getByRole("button", { name: "Save as a note" }));
+    expect(await screen.findByRole("button", { name: "Saved in Notes" })).toBeTruthy();
+    expect(posts.slice(0, 2)).toEqual([
+      ["/api/jobs/seo-refresh", { fileId: "file_a" }],
+      ["/api/jobs/seo-brief", { url: "https://shop.test/coat", phrase: "clean a coat" }],
+    ]);
+    const { markdown } = posts[2]![1] as { markdown: string };
+    expect(markdown).toContain("- How to remove a stain (see Stains: https://stains.test/)");
+    expect(markdown).toContain("- Description: The page has no description.");
+    expect(markdown).not.toContain("300 words");
+  });
+
+  it("lists a job of a kind that this page does not know yet", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ jobs: [{ ...ready, kind: "from_the_future" }] })));
+    render(<JobsView workspaceId={null} />);
+    expect(await screen.findByText(/^Job · Ready/)).toBeTruthy();
+  });
+
   it("cannot ask the old file while a new one uploads", async () => {
     const file = { id: "file_a", name: "old.csv", mime: "text/csv", scope: "personal", updatedAt: 1 };
     let finish = (_: Response) => {};
