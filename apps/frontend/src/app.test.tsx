@@ -1850,7 +1850,7 @@ describe("app Work and Threads routing", () => {
     expect(readChecklist(id).done).not.toContain("first-task");
   });
 
-  it("opens a private chat from Chat in a team, survives a reload and Back, and still makes a room on request", async () => {
+  it("opens a private chat from the employee list of a team, survives a reload and Back, and still makes a room on request", async () => {
     const id = `ws_${"a".repeat(24)}`, employeeId = `cag-${"1".repeat(24)}`, roomId = `room_${"b".repeat(24)}`;
     const actor = "owner@example.com";
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
@@ -1875,7 +1875,7 @@ describe("app Work and Threads routing", () => {
       }
       return originalFetch(url, options);
     }));
-    const chatAddress = `/custom-agents/?employee=${employeeId}&workspace=${id}&section=chat`;
+    const chatAddress = `/custom-agents/?employee=${employeeId}&workspace=${id}`;
     const address = () => window.location.pathname + window.location.search;
     const first = render(<App />);
     const press = async (name: string) => {
@@ -1883,7 +1883,7 @@ describe("app Work and Threads routing", () => {
       await waitFor(() => expect(button).toBeEnabled());
       fireEvent.click(button);
     };
-    await press("Chat with Ledger");
+    fireEvent.click(await screen.findByRole("link", { name: /^Ledger/ }));
     expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
     expect(address()).toBe(chatAddress);
     expect(posts).toEqual([]);
@@ -1893,7 +1893,7 @@ describe("app Work and Threads routing", () => {
     expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
     expect(address()).toBe(chatAddress);
     act(() => window.history.back());
-    expect(await screen.findByRole("button", { name: "Chat with Ledger" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Ledger/ })).toBeTruthy();
     expect(address()).toBe("/custom-agents/");
     act(() => window.history.forward());
 
@@ -1901,7 +1901,12 @@ describe("app Work and Threads routing", () => {
     expect(await screen.findByRole("heading", { name: "AI for this workspace" })).toBeTruthy();
     act(() => window.history.back());
 
-    await press("Start a group chat with Ledger");
+    const more = await screen.findByRole("button", { name: "More actions for Ledger" });
+    more.focus();
+    await act(async () => { fireEvent.keyDown(more, { key: "ArrowDown" }); });
+    const room = await screen.findByRole("menuitem", { name: "Start a group chat" });
+    await waitFor(() => expect(room.hasAttribute("data-disabled")).toBe(false));
+    await act(async () => { fireEvent.click(room); });
     await waitFor(() => expect(posts).toEqual(["/api/collaboration/rooms", `/api/collaboration/rooms/${roomId}/agents`]));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     reloaded.unmount();
@@ -2272,6 +2277,7 @@ describe("app Work and Threads routing", () => {
     const builderNewThread = await screen.findByRole("button", { name: `New thread with ${builder.config.name}` }) as HTMLButtonElement;
     await waitFor(() => expect(builderNewThread.disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More options" }));
     const name = screen.getByLabelText("Name");
     expect(document.activeElement).toBe(name);
     fireEvent.change(name, { target: { value: scout.config.name } });
@@ -2428,7 +2434,10 @@ describe("app Work and Threads routing", () => {
       return write;
     };
     const openEmployeeEditor = async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
+      const trigger = await screen.findByRole("button", { name: "More actions for Finance Auditor" });
+      trigger.focus();
+      await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+      await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Edit profile" })); });
       return await screen.findByRole("textbox", { name: "Name" }) as HTMLInputElement;
     };
     const currentAddress = () => window.location.pathname + window.location.search;
@@ -2443,12 +2452,12 @@ describe("app Work and Threads routing", () => {
       await screen.findByRole("heading", { name: "Updated Auditor" });
       expect(write).toHaveBeenCalledOnce();
       expect(JSON.parse(String(write.mock.calls[0]?.[0].body)).expectedVersion).toBe(employee.version);
-      expect(screen.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
+      expect(screen.getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
       expect(currentAddress()).toBe(workUrl);
       view.unmount();
       render(<App />);
       await screen.findByRole("heading", { name: "Updated Auditor" });
-      expect(screen.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
+      expect(screen.getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
     });
     it("returns to the same section on Cancel and discards only the unsaved edit", async () => {
       window.history.replaceState(null, "", workUrl);
@@ -2459,7 +2468,7 @@ describe("app Work and Threads routing", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Cancel$/ }));
       await screen.findByRole("heading", { name: "Finance Auditor" });
       expect(currentAddress()).toBe(workUrl);
-      expect(screen.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
+      expect(screen.getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
       expect((await openEmployeeEditor()).value).toBe("Finance Auditor");
       expect(write).not.toHaveBeenCalled();
     });
@@ -2481,15 +2490,15 @@ describe("app Work and Threads routing", () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stubEmployeeEdit();
       render(<App />);
-      fireEvent.click(await screen.findByRole("link", { name: "Open Finance Auditor" }));
-      fireEvent.click(await screen.findByRole("link", { name: "Work" }));
+      fireEvent.click(await screen.findByRole("link", { name: /^Finance Auditor/ }));
+      fireEvent.click(await screen.findByRole("link", { name: "Tasks" }));
       await openEmployeeEditor();
       expect(currentAddress()).toBe(workUrl);
       await act(async () => { window.history.back(); });
       await screen.findByRole("heading", { name: "Finance Auditor" });
       expect(currentAddress()).toBe(workUrl);
       await act(async () => { window.history.back(); });
-      await screen.findByRole("link", { name: "Open Finance Auditor" });
+      await screen.findByRole("link", { name: /^Finance Auditor/ });
       expect(window.location.search).toBe("");
     });
     it("keeps the roster address during Hire and clears the cancelled hire draft", async () => {
@@ -2497,21 +2506,34 @@ describe("app Work and Threads routing", () => {
       const write = stubEmployeeEdit();
       render(<App />);
       fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      fireEvent.click(await screen.findByRole("button", { name: "More options" }));
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Unsaved hire" } });
       expect(currentAddress()).toBe("/custom-agents/");
       fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
       fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      fireEvent.click(await screen.findByRole("button", { name: "More options" }));
       expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("");
       expect(write).not.toHaveBeenCalled();
+    });
+    it("opens the one hire question from the + in the menu, also from another page and from an open employee", async () => {
+      for (const address of ["/work/", workUrl]) {
+        window.history.replaceState(null, "", address);
+        stubEmployeeEdit();
+        const view = render(<App />);
+        fireEvent.click(await screen.findByRole("button", { name: "Hire an employee" }));
+        expect(await screen.findByLabelText("What takes your time every week?")).toBeTruthy();
+        expect(currentAddress()).toBe("/custom-agents/");
+        view.unmount();
+      }
     });
     it("opens an employee workspace from the directory and Back returns", async () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stub();
       render(<App />);
-      fireEvent.click(await screen.findByRole("link", { name: "Open Finance Auditor" }));
+      fireEvent.click(await screen.findByRole("link", { name: /^Finance Auditor/ }));
       const back = await screen.findByRole("button", { name: "Back to employees" });
       fireEvent.click(back);
-      await screen.findByRole("link", { name: "Open Finance Auditor" });
+      await screen.findByRole("link", { name: /^Finance Auditor/ });
       expect(screen.queryByRole("button", { name: "Back to employees" })).toBeNull();
     });
     it("resolves a human manager using the selected team directory", async () => {
@@ -2519,7 +2541,7 @@ describe("app Work and Threads routing", () => {
       const membership = { workspaceId, userId: actor, role: "member", version: 1, joinedAt: 1 };
       const workspace = { workspaceId, name: "Reporting team", version: 1, createdAt: 1, membership };
       const profile = { ...employee, config: { ...employee.config, reportsTo: { kind: "user", userId: manager } } };
-      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${workspaceId}`);
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${workspaceId}&section=profile`);
       localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
       const originalFetch = fetch;
       const request = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
@@ -2533,6 +2555,7 @@ describe("app Work and Threads routing", () => {
       });
       vi.stubGlobal("fetch", request);
       render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Department/ }));
       const reporting = within(await screen.findByRole("region", { name: "Reporting" }));
       await reporting.findByText(`Sam Chen (${manager})`);
       expect(request.mock.calls.some(([url, options]) =>
@@ -2542,7 +2565,7 @@ describe("app Work and Threads routing", () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stub();
       const { unmount } = render(<App />);
-      const open = await screen.findByRole("link", { name: "Open Finance Auditor" });
+      const open = await screen.findByRole("link", { name: /^Finance Auditor/ });
       expect(open.getAttribute("href")).toBe(`/custom-agents/?employee=${employee.id}`);
       fireEvent.click(open);
       await screen.findByRole("region", { name: "Finance Auditor employee page" });
@@ -2554,23 +2577,24 @@ describe("app Work and Threads routing", () => {
         window.history.replaceState(null, "", "/custom-agents/");
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
-      await screen.findByRole("link", { name: "Open Finance Auditor" });
+      await screen.findByRole("link", { name: /^Finance Auditor/ });
       expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
     });
     it("keeps the section in the address, replaces the entry when it changes and restores it on reload", async () => {
       window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&section=work`);
       stub();
       const { unmount } = render(<App />);
-      const work = await screen.findByRole("link", { name: "Work" });
-      expect(work.getAttribute("aria-current")).toBe("page");
+      const tasks = await screen.findByRole("link", { name: "Tasks" });
+      expect(tasks.getAttribute("aria-current")).toBe("page");
       const before = window.history.length;
-      fireEvent.click(screen.getByRole("link", { name: "Access" }));
-      await waitFor(() => expect(screen.getByRole("link", { name: "Access" }).getAttribute("aria-current")).toBe("page"));
+      fireEvent.click(screen.getByRole("link", { name: "Setup" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Who can use it" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Who can use it" }).getAttribute("aria-expanded")).toBe("true"));
       expect(window.location.search).toBe(`?employee=${employee.id}&section=access`);
       expect(window.history.length).toBe(before);
       unmount();
       render(<App />);
-      expect((await screen.findByRole("link", { name: "Access" })).getAttribute("aria-current")).toBe("page");
+      expect((await screen.findByRole("button", { name: "Who can use it" })).getAttribute("aria-expanded")).toBe("true");
     });
     it("opens an archived employee read-only, with no chat or edit, and restores it for a manager", async () => {
       const archived = { ...employee, archivedAt: 5 };
@@ -2736,13 +2760,13 @@ describe("app Work and Threads routing", () => {
           return originalFetch(url, options);
         }));
       };
-      const card = async () => within(await screen.findByRole("list", { name: "Saved employees" })).getAllByRole("listitem")[0]!;
+      const card = async () => within(await screen.findByRole("list", { name: "Saved employees" })).getByRole("link", { name: /^Finance Auditor/ });
       it("reads a personal employee's threads for the card and the page, and shows no presence claim", async () => {
         window.history.replaceState(null, "", "/custom-agents/");
         stubStatus({ team: false, sessions: [{ id: "t1", name: "Audit", agentName: "web:x:t1", updatedAt: 5, metadata: { customAgentId: employee.id, status: "running" } }] });
         render(<App />);
-        await waitFor(async () => expect(within(await card()).getByText("Working · 1")).toBeTruthy());
-        fireEvent.click(await screen.findByRole("link", { name: "Open Finance Auditor" }));
+        await waitFor(async () => expect((await card()).textContent).toBe("Finance Auditor Working · Audit"));
+        fireEvent.click(await card());
         const page = await screen.findByRole("region", { name: "Finance Auditor employee page" });
         expect(within(page).getAllByText("Working · 1").length).toBeGreaterThan(0);
         expect(within(page).queryByText(/idle|online|available for/i)).toBeNull();
@@ -2751,28 +2775,32 @@ describe("app Work and Threads routing", () => {
         window.history.replaceState(null, "", "/custom-agents/");
         stubStatus({ team: false, sessions: [{ id: "t1", name: "Audit", agentName: "web:x:t1", updatedAt: 5, metadata: { customAgentId: employee.id, status: "completed" } }] });
         render(<App />);
-        await waitFor(async () => expect(within(await card()).getByText(/^No active work · last active/)).toBeTruthy());
+        // The row says when it was last active and what it did. It makes no claim about now.
+        await waitFor(async () => expect((await card()).textContent).toMatch(/^Finance Auditor.*ago Audit$/));
+        expect((await card()).textContent).not.toMatch(/idle|ready|working/i);
       });
       it("shows the status as unavailable, never quiet, when the thread list cannot be read", async () => {
         window.history.replaceState(null, "", "/custom-agents/");
         stubStatus({ team: false, sessions: "fail" });
         render(<App />);
-        await waitFor(async () => expect(within(await card()).getByText("Status unavailable")).toBeTruthy());
-        expect(within(await card()).queryByText(/No active work/)).toBeNull();
+        fireEvent.click(await card());
+        expect(await screen.findByText("Status unavailable")).toBeTruthy();
+        expect(screen.queryByText(/No active work|Working/)).toBeNull();
       });
       it("reads shared tasks in a team workspace and never reads personal threads there", async () => {
         window.history.replaceState(null, "", "/custom-agents/");
         const task = (id: string, status: string) => ({ workspaceId: teamId, id, roomId: `room_${"b".repeat(24)}`, roomTitle: "Room", title: id, assigneeKind: "agent", assigneeActorId: `agent:${employee.id}`, status, updatedAt: 9 });
         stubStatus({ team: true, tasks: [task("t-a", "needs-approval"), task("t-b", "running")], sessions: [{ id: "t1", name: "Personal", agentName: "x", updatedAt: 5, metadata: { customAgentId: employee.id, status: "running" } }] });
         render(<App />);
-        await waitFor(async () => expect(within(await card()).getByText("Needs you · 1")).toBeTruthy());
-        expect(within(await card()).queryByText(/Working/)).toBeNull();
+        await waitFor(async () => expect((await card()).textContent).toMatch(/^Finance Auditor Needs you · /));
+        expect((await card()).textContent).not.toContain("Working");
       });
-      it("shows a failed team task read as unavailable on the card", async () => {
+      it("shows a failed team task read as unavailable on the page", async () => {
         window.history.replaceState(null, "", "/custom-agents/");
         stubStatus({ team: true, tasks: "fail" });
         render(<App />);
-        await waitFor(async () => expect(within(await card()).getByText("Status unavailable")).toBeTruthy());
+        fireEvent.click(await card());
+        expect(await screen.findByText("Status unavailable")).toBeTruthy();
       });
     });
     it("shows one unavailable state for an unknown id and opens no other employee", async () => {
@@ -2782,7 +2810,7 @@ describe("app Work and Threads routing", () => {
       await screen.findByRole("region", { name: "Employee unavailable" });
       expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Back to employees" }));
-      await screen.findByRole("link", { name: "Open Finance Auditor" });
+      await screen.findByRole("link", { name: /^Finance Auditor/ });
       expect(window.location.search).toBe("");
     });
     it.each([["without", false], ["with", true]])("shows only the unavailable state for a personal link opened by a team-only member %s a selected workspace", async (_label, remembered) => {
@@ -2816,7 +2844,7 @@ describe("app Work and Threads routing", () => {
       expect(within(unavailable).queryByText(/Finance Auditor/)).toBeNull();
       expect(new URLSearchParams(window.location.search).get("workspace")).toBe(`ws_${"9".repeat(24)}`);
     });
-    it("opens a team employee on its Profile with Chat as a header action, never a dead-end tab", async () => {
+    it("opens a team employee on its chat, for a member who may chat", async () => {
       const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
       localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
       window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
@@ -2832,11 +2860,10 @@ describe("app Work and Threads routing", () => {
       }));
       render(<App />);
       await screen.findByRole("region", { name: "Finance Auditor employee page" });
-      expect(screen.getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBe("page");
-      expect(screen.queryByText("Conversations are not available from here.")).toBeNull();
-      const chat = screen.getByRole("button", { name: "Chat with Finance Auditor" }) as HTMLButtonElement;
-      await waitFor(() => expect(chat.disabled).toBe(false));
-      expect(screen.getByText("Review supplied records.")).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Chat" }).getAttribute("aria-current")).toBe("page");
+      expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("link", { name: "Setup" }));
+      expect(await screen.findByText("Review supplied records.")).toBeTruthy();
     });
     it("opens that employee's workspace from the Chief of Staff page", async () => {
       window.history.replaceState(null, "", "/chief-of-staff/");
@@ -3575,9 +3602,7 @@ describe("bot page without a thread", () => {
       window.history.pushState(null, "", "/custom-agents/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    fireEvent.click(await screen.findByRole("link", {
-      name: (accessible) => accessible.startsWith("Open ") && name.test(accessible),
-    }));
+    fireEvent.click(await screen.findByRole("link", { name }));
     fireEvent.click(await screen.findByRole("button", { name: /^Chat with / }));
   }
 
@@ -4207,7 +4232,7 @@ describe("bot run outputs across a thread switch", () => {
       window.history.pushState(null, "", "/custom-agents/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    fireEvent.click(await screen.findByRole("link", { name: "Open Research bot" }));
+    fireEvent.click(await screen.findByRole("link", { name: /^Research bot/ }));
     fireEvent.click(await screen.findByRole("button", { name: /^Chat with / }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
 

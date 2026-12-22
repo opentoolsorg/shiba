@@ -84,7 +84,8 @@ describe("employee link selector", () => {
       expect(readEmployeeLink(search)).toEqual({ employeeId, workspaceId: null });
     }
     expect(employeeLinkHref({ employeeId, workspaceId, section: "tools" })).toBe(`/custom-agents/?employee=${employeeId}&workspace=${workspaceId}&section=tools`);
-    expect(employeeLinkHref({ employeeId, workspaceId: null, section: "profile" })).toBe(`/custom-agents/?employee=${employeeId}`);
+    expect(employeeLinkHref({ employeeId, workspaceId: null, section: "profile" })).toBe(`/custom-agents/?employee=${employeeId}&section=profile`);
+    expect(employeeLinkHref({ employeeId, workspaceId: null })).toBe(`/custom-agents/?employee=${employeeId}`);
   });
 
   it("is not mistaken for a malformed room link", () => {

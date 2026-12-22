@@ -85,8 +85,16 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
+function StepsFold({ fold, children }: { fold: boolean; children: ReactNode }) {
+  if (!fold) return children;
+  return <details className="min-w-0">
+    <summary className="inline-flex min-h-9 cursor-pointer items-center px-1 text-[12px] text-(--muted-foreground-2) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:min-h-11">Steps and context</summary>
+    <div className="max-h-60 overflow-y-auto">{children}</div>
+  </details>;
+}
+
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = CHAT_STARTERS, beforeComposer, onSent, onTurnEnd }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = CHAT_STARTERS, beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
@@ -104,6 +112,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   starters?: readonly string[];
   /** Rendered just above the composer, such as the first-run guide. */
   beforeComposer?: ReactNode;
+  /** Keeps the context, the tools it used and the delegations closed under one line, for a page that has its own panel beside the chat. */
+  foldSteps?: boolean;
   /** Called with the text of each message the person sends. */
   onSent?: (text: string) => void;
   /** Called when a sent message was answered or refused. */
@@ -496,7 +506,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         </div>
       ) : null}
 
-      <div className={main ? `mt-1 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 ${showOperatingContext ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}` : "mt-1 flex flex-col gap-3"}>
+      <div className={main ? `mt-1 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 ${showOperatingContext && !foldSteps ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}` : "mt-1 flex flex-col gap-3"}>
         <div className="flex min-h-0 min-w-0 flex-col">
           <div
             ref={messageList}
@@ -637,7 +647,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           </div>
         </div>
 
-        {showOperatingContext ? <aside className={main ? "flex min-h-0 flex-col gap-3 overflow-y-auto xl:max-h-full" : "flex flex-col gap-3"} aria-label="Employee operating context">
+        {showOperatingContext ? <StepsFold fold={foldSteps}><aside className={main ? "flex min-h-0 flex-col gap-3 overflow-y-auto xl:max-h-full" : "flex flex-col gap-3"} aria-label="Employee operating context">
           <section className="rounded-(--radius-panel) border border-(--border-1) bg-(--card) px-3 py-2.5 text-[12px] text-(--fg) shadow-plate">
             <div className="flex items-center gap-2 text-[12px] text-(--muted-foreground-2)" role="group" aria-label="Runtime context monitor">
               <ShieldCheck className="size-3.5 shrink-0 text-(--text-link)" aria-hidden="true" />
@@ -712,7 +722,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
               </ol>
             </section>
           ) : null}
-        </aside> : null}
+        </aside></StepsFold> : null}
       </div>
     </div>
   );

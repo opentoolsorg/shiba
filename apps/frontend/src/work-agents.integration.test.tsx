@@ -357,7 +357,9 @@ describe("Agents page", () => {
       agent("a3", "Triage", "support-triage"),
     ]);
     const list = screen.getByRole("list", { name: "Employees" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    // Shiba, then one department with the three others.
+    expect(list.children).toHaveLength(2);
+    expect(within(within(list).getByRole("list", { name: "General" })).getAllByRole("listitem")).toHaveLength(3);
     for (const name of ["Shiba", "Coder", "Reviewer", "Triage"])
       expect(within(list).getByText(name)).toBeTruthy();
     const faces = [...list.querySelectorAll(".shiba-agent-mascot")];

@@ -26,7 +26,7 @@ People can ask an AI employee for help in Slack, as they ask a colleague. The em
 
 ## Give it its own Slack app
 
-1. Open **Employees**, select the employee, then open **Slack**.
+1. Open **Employees**, select the employee, then open **Setup → Slack**.
 2. Select **Set up its Slack app**.
 3. Select **Open Slack with the app filled in**. Choose your workspace, then select **Create**.
 4. In Slack, select **Install App** and allow it.

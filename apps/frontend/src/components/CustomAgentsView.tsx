@@ -6,27 +6,28 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Me
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { confirmAction } from "./ui/ConfirmDialog";
 import { EmployeeImportDialog } from "./EmployeeImportDialog";
-import { ViewHeader } from "./ui/ViewChrome";
+import { SidebarToggle } from "./ui/ViewChrome";
 import { pathForView } from "../app-navigation";
 import { LoadErrorState } from "./LoadErrorState";
 import { EmptyPersonalWorkspaceNotice } from "./employees/EmptyPersonalWorkspaceNotice";
 import { EmptyState, SkeletonLines, StatusNotice } from "./surface";
-import { agentThreads, type WebThread } from "../agent-threads";
-import { formatTimeAgo } from "../ui-helpers";
-import { AGENT_MASCOT_ACCS, AGENT_MASCOT_EYES, AGENT_MASCOT_SHAPES, CUSTOM_AGENT_MASCOT_PRESETS, defaultLookFor, departmentForRoleTemplate, formLook, isResponseStylePreset, normalizeMascotColor, RESPONSE_STYLE_GUIDANCE, RESPONSE_STYLE_PRESETS, sanitizeCustomAgentSlug, type CustomAgentConfig, type CustomAgentDepartment, type CustomAgentRoleTemplateId } from "@shiba/shared";
+import { AGENT_MASCOT_ACCS, AGENT_MASCOT_EYES, AGENT_MASCOT_SHAPES, CUSTOM_AGENT_MASCOT_PRESETS, defaultLookFor, departmentForRoleTemplate, formLook, isResponseStylePreset, normalizeMascotColor, RESPONSE_STYLE_GUIDANCE, RESPONSE_STYLE_PRESETS, sanitizeCustomAgentSlug, type CustomAgentConfig, type CustomAgentRoleTemplateId } from "@shiba/shared";
 import { AgentLookStyler } from "./AgentLookStyler";
 import { codingModelOptions, type ConnectionOption } from "../live-status";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, type EmployeeTemplate } from "../employee-templates";
 import { AgentAvatar as MascotAvatar } from "./AgentAvatar";
 import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
-import { AgentAvatar } from "./AgentExperience";
 import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceMember } from "@shiba/shared";
 import { teamMemberIdentity, teamWorkspaceHeaders } from "../team-workspaces-client";
 import type { EmployeeStatus } from "../agent-status";
+import { employeeMatches, groupByDepartment } from "../employee-departments";
+import { changeEmployeeLifecycle, deleteEmployee, deleteEmployeeQuestion } from "../employee-lifecycle";
 import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
-import { EmployeeStatusChip } from "./employees/EmployeeStatusChip";
+import { hireConfig, hireEmployee, type NewHire } from "../employee-hire";
+import { HireForm, HireNotAllowed } from "./employees/HireForm";
+import { EmployeeDepartments, EmployeeRowText } from "./employees/EmployeeDepartments";
 import { SlackBadge } from "./employees/SlackBadge";
 import { useEmployeeSurfaces } from "../employee-surfaces";
 
@@ -41,24 +42,10 @@ const BTN =
 const BTN_PRIMARY =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-(--radius-button) border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
 const STAGE = "flex flex-col gap-4 border-t border-(--border-1) pt-5";
-const QUIET_BTN =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-(--radius-button) border border-(--border-1) bg-(--card) px-3 text-[13px] font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:min-h-11";
 const ICON_BTN =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-button) text-(--muted-foreground-1) hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:size-11";
 type EmployeesTab = "active" | "archived" | "templates";
 const EMPLOYEE_TABS: readonly (readonly [EmployeesTab, string])[] = [["active", "Active"], ["archived", "Archived"], ["templates", "Templates"]];
-const ROLE_FILTER_ALL = "all";
-/**
- * One line a person can read on a roster card. Instructions are a system prompt,
- * so a leading "You are the …" sentence is skipped rather than shown raw.
- */
-export function employeeSummary(instructions: string, fallback?: string): string {
-  const sentences = instructions.replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]*/g) ?? [];
-  const sentence = sentences.map((value) => value.trim()).find((value) => value && !/^(you are|you're|act as)\b/i.test(value));
-  return sentence || fallback || "Custom employee";
-}
-
-
 /** The tool-policy page is a personal-scope view, so a team workspace gets an honest note instead of a link. */
 function ToolPolicyNote({ workspaceId, onOpenToolPolicy }: { workspaceId?: string; onOpenToolPolicy?: () => void }): JSX.Element {
   if (workspaceId) return <p>Employee tool policy is currently available for personal employee profiles only.</p>;
@@ -66,22 +53,21 @@ function ToolPolicyNote({ workspaceId, onOpenToolPolicy }: { workspaceId?: strin
   return <a href={pathForView("employee-tools")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Review employee tool policy (opens in a new tab)</a>;
 }
 
-interface EmployeeCardLinkProps {
+interface EmployeeRowLinkProps {
   employee: CustomAgentWire;
   href: string | null;
   busy: boolean;
   onOpen?: (employee: CustomAgentWire) => void;
-  className: string;
-  title?: string;
-  ariaLabel?: string;
   children: ReactNode;
 }
 
+const ROW_LINK = "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-(--radius-button) px-1.5 py-1.5 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)";
+
 /** A real link to the employee page; a plain click opens it in place, a modified click keeps the browser's own behaviour. */
-function EmployeeCardLink({ employee, href, busy, onOpen, className, title, ariaLabel, children }: EmployeeCardLinkProps): JSX.Element {
-  if (!onOpen) return <span title={title} className={className}>{children}</span>;
-  if (!href) return <button type="button" disabled={busy} onClick={() => onOpen(employee)} aria-label={ariaLabel} title={title} className={className}>{children}</button>;
-  return <a href={href} aria-disabled={busy || undefined} aria-label={ariaLabel} title={title} className={`${className} aria-disabled:opacity-50`}
+function EmployeeRowLink({ employee, href, busy, onOpen, children }: EmployeeRowLinkProps): JSX.Element {
+  if (!onOpen) return <span className={ROW_LINK}>{children}</span>;
+  if (!href) return <button type="button" disabled={busy} onClick={() => onOpen(employee)} className={ROW_LINK}>{children}</button>;
+  return <a href={href} aria-disabled={busy || undefined} className={`${ROW_LINK} aria-disabled:opacity-50`}
     onClick={(event) => {
       if (!isPlainClick(event)) return;
       event.preventDefault();
@@ -157,10 +143,6 @@ const hasDraft = (form: typeof EMPTY_FORM) => Object.entries(EMPTY_FORM).some(([
 
 export interface CustomAgentsViewProps {
   onStartThread?: (agent: CustomAgentWire) => Promise<void>;
-  threads?: WebThread[];
-  threadsLoading?: boolean;
-  threadsUnavailable?: boolean;
-  onOpenThread?: (id: string) => void;
   connections?: ConnectionOption[];
   modelSuggestions?: string[];
   initialTemplateId?: EmployeeTemplate["id"] | null;
@@ -177,19 +159,26 @@ export interface CustomAgentsViewProps {
   };
   /** Increment to open the hire form from outside (the Agents panel's + button). */
   newAgentRequest?: number;
-  /** Opens the hire form on mount, for a hire that was waiting on the page editor closing. */
+  /** Opens the hire form when it turns true: a hire from another page, or one that waited for the page editor to close. */
   initialHire?: boolean;
   onInitialHireApplied?: () => void;
   draftScope?: string;
   workspaceId?: string;
   workspaceMembers?: readonly TeamWorkspaceMember[];
+  /** The viewer's role in the team. The server lets only an owner or admin create an employee. */
+  workspaceRole?: TeamWorkspaceMember["role"];
   actorId?: string;
   // Receives the employee to preselect after a hire; plain links pass nothing.
   onOpenToolPolicy?: (employeeId?: string) => void;
-  /** Opens the employee page; the name and Open link to it. */
+  /** Opens the employee page; each row links to it. */
   onOpenEmployee?: (employee: CustomAgentWire) => void;
   /** Status read from the one owner; the roster only shows it. */
   statusFor?: (employee: CustomAgentWire) => EmployeeStatus;
+  /** Title of the employee's newest thread or task, when there is one. */
+  latestWorkFor?: (employeeId: string) => string | null;
+  /** After a hire, an archive, a restore or a delete, so the other lists of employees read again. */
+  onRosterChanged?: () => void;
+  /** True when the employee list beside this page is closed, so this page lists the people itself. */
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
 }
@@ -205,14 +194,12 @@ export function CustomAgentsView(props: CustomAgentsViewProps): JSX.Element {
 
 function ScopedCustomAgentsView({
   onStartThread,
-  threads = [],
-  threadsLoading = false,
-  threadsUnavailable = false,
-  onOpenThread,
   onOpenToolPolicy,
   onOpenEmployee,
   statusFor,
-  sidebarCollapsed,
+  latestWorkFor,
+  onRosterChanged,
+  sidebarCollapsed = false,
   onToggleSidebar,
   connections = [],
   modelSuggestions = [],
@@ -227,6 +214,7 @@ function ScopedCustomAgentsView({
   draftScope,
   workspaceId,
   workspaceMembers = [],
+  workspaceRole,
   actorId,
   isCurrent,
 }: CustomAgentsViewProps & { isCurrent: () => boolean }): JSX.Element {
@@ -266,24 +254,7 @@ function ScopedCustomAgentsView({
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [directoryQuery, setDirectoryQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState(ROLE_FILTER_ALL);
-  const [departmentFilter, setDepartmentFilter] = useState("");
-  const rosterQuery = directoryQuery.trim().toLocaleLowerCase();
-  // Only roles that saved employees actually carry are offered; a role is a label, not a department or reporting line.
-  const rosterRoles = [...new Set((agents ?? []).map((agent) => employeeRole(agent.slug, agent.config.roleTemplateId)))];
-  const rosterRolesKey = rosterRoles.join("\0");
-  useEffect(() => {
-    if (agents && roleFilter !== ROLE_FILTER_ALL && !rosterRolesKey.split("\0").includes(roleFilter)) {
-      setRoleFilter(ROLE_FILTER_ALL);
-    }
-  }, [agents, roleFilter, rosterRolesKey]);
-  const departmentOf = (agent: CustomAgentWire): CustomAgentDepartment => agent.config.department ?? departmentForRoleTemplate(agent.config.roleTemplateId);
-  const rosterDepartments = [...new Set((agents ?? []).map(departmentOf))].sort();
-  const visibleAgents = agents?.filter((agent) => (roleFilter === ROLE_FILTER_ALL || employeeRole(agent.slug, agent.config.roleTemplateId) === roleFilter)
-    && (!departmentFilter || departmentOf(agent) === departmentFilter)
-    && [agent.config.name, agent.slug, agent.config.title ?? "", agent.config.harness ?? "", departmentOf(agent),
-    agent.config.codingModel ?? "", employeeRoleLabel(employeeRole(agent.slug, agent.config.roleTemplateId))]
-    .some((value) => value.toLocaleLowerCase().includes(rosterQuery)));
+  const visibleAgents = agents?.filter((agent) => employeeMatches(agent, directoryQuery));
   const [form, setForm] = useState(() => readRoleDraft(draftScope));
   // Takes the typed value, not the event: React may run the updater after it has put the field's old value back.
   const editField = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }));
@@ -294,6 +265,9 @@ function ScopedCustomAgentsView({
   const showArchived = tab === "archived";
   // The hire/edit form is its own screen; the roster, profile and catalog never share a page with it.
   const [formOpen, setFormOpen] = useState(false);
+  /** The short hire form. The full form opens from it. */
+  const [hireOpen, setHireOpen] = useState(false);
+  const canHire = !workspaceId || workspaceRole !== "member";
   const [importOpen, setImportOpen] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
   const [editingConfig, setEditingConfig] = useState<CustomAgentConfig | null>(null);
@@ -339,9 +313,10 @@ function ScopedCustomAgentsView({
   const wasFormOpen = useRef(false);
   // Leaving the form returns focus to where it was opened from (the profile, or Hire employee).
   useEffect(() => {
-    if (wasFormOpen.current && !formOpen) hireButton.current?.focus({ preventScroll: true });
-    wasFormOpen.current = formOpen;
-  }, [formOpen]);
+    const open = formOpen || hireOpen;
+    if (wasFormOpen.current && !open) hireButton.current?.focus({ preventScroll: true });
+    wasFormOpen.current = open;
+  }, [formOpen, hireOpen]);
   const [focusNameRequest, setFocusNameRequest] = useState(0);
   /** Opens the form screen at its top with Name focused; focus itself never scrolls. */
   const focusName = useCallback(() => setFocusNameRequest((request) => request + 1), []);
@@ -467,6 +442,7 @@ function ScopedCustomAgentsView({
     }
     setPendingTemplate(null);
     setFormOpen(false);
+    setHireOpen(false);
     setEditingId(null);
     setForm(discardDraft ? EMPTY_FORM : readRoleDraft(draftScope));
     setExpectedVersion(undefined);
@@ -482,7 +458,8 @@ function ScopedCustomAgentsView({
       return;
     }
     setNotice(null);
-    resetForm(!editingId);
+    // Leaving the short form keeps a longer draft that this browser saved.
+    resetForm(formOpen && !editingId);
   };
 
   const startEdit = (agent: CustomAgentWire) => {
@@ -523,10 +500,27 @@ function ScopedCustomAgentsView({
     openedForm.current = JSON.stringify(nextForm);
   };
 
-  /** Hire employee: the form opens on its own screen, at its top, with Name focused. */
+  /** Hire employee: the one question opens on its own screen, at its top. */
   const openHireForm = () => {
     resetForm();
+    setNotice(null);
     if (tab === "archived") { setAgents(null); setTab("active"); }
+    setHireOpen(true);
+    toTop();
+  };
+
+  /** The full form, with the words from the short one. A draft that this browser kept keeps its own words. */
+  const openFullForm = (hire: NewHire) => {
+    const config = hireConfig(hire);
+    setForm((current) => hasDraft(current) ? { ...current, name: current.name || config.name } : {
+      ...current,
+      name: config.name,
+      roleTemplateId: hire.role,
+      emoji: config.emoji ?? "",
+      instructions: hire.answer.trim() ? config.instructions : "",
+      expectedDeliverables: hire.answer.trim() ? config.expectedDeliverables?.join("\n") ?? "" : "",
+    });
+    setHireOpen(false);
     setFormOpen(true);
     focusName();
   };
@@ -536,8 +530,6 @@ function ScopedCustomAgentsView({
     if (next === tab || busy) return;
     if ((next === "archived") !== showArchived) setAgents(null);
     setDirectoryQuery("");
-    setRoleFilter(ROLE_FILTER_ALL);
-    setDepartmentFilter("");
     resetForm();
     setTab(next);
     toTop();
@@ -557,11 +549,9 @@ function ScopedCustomAgentsView({
     if (!pageEditor) onInitialAgentApplied?.();
   }, [initialAgentId, agents, onInitialAgentApplied, callerLevels, workspaceId, pageEditor]);
 
-  const appliedInitialHire = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the request is read once on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page clears the request after it is read
   useEffect(() => {
-    if (!initialHire || appliedInitialHire.current) return;
-    appliedInitialHire.current = true;
+    if (!initialHire) return;
     openHireForm();
     onInitialHireApplied?.();
   }, [initialHire]);
@@ -592,6 +582,34 @@ function ScopedCustomAgentsView({
     })();
   }, [newAgentRequest]);
 
+
+  const keepRecord = (saved: CustomAgentWire) => setAgents((current) => [saved, ...(current ?? []).filter((agent) => agent.id !== saved.id)]);
+
+  /** A new employee is in the list, and its chat opens. Nothing runs, and it has no access. */
+  const welcome = async (saved: CustomAgentWire, discardDraft: boolean) => {
+    keepRecord(saved);
+    setNotice({ tone: "ok", text: "Employee created." });
+    setCreatedAgentForToolSetup(workspaceId ? null : saved);
+    resetForm(discardDraft);
+    refresh();
+    onRosterChanged?.();
+    if (onStartThread) await startThread(saved);
+  };
+
+  const hireFromAnswer = async (hire: NewHire) => {
+    if (!isActive() || savingAgent.current || busy || !canHire) return;
+    savingAgent.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const saved = await hireEmployee(hire, workspaceId);
+      if (isActive()) await welcome(saved, false);
+    } catch (error) {
+      if (isActive()) setNotice({ tone: "err", text: error instanceof Error && !(error instanceof TypeError) ? error.message : "The employee was not saved: the backend could not be reached." });
+    } finally {
+      if (isActive()) { savingAgent.current = false; setBusy(false); }
+    }
+  };
 
   const saveAgent = async () => {
     if (!isActive() || savingAgent.current || busy) return;
@@ -700,16 +718,13 @@ function ScopedCustomAgentsView({
           pageEditor.onSave(saved);
           return;
         }
-        setAgents((current) => {
-          const rest = (current ?? []).filter((agent) => agent.id !== saved.id);
-          return [saved, ...rest];
-        });
-        const created = !editingId;
-        setNotice({ tone: "ok", text: editingId ? "Employee updated." : "Employee created." });
-        setCreatedAgentForToolSetup(created && !workspaceId ? saved : null);
-        resetForm(created);
+        keepRecord(saved);
+        if (!editingId) { await welcome(saved, true); return; }
+        setNotice({ tone: "ok", text: "Employee updated." });
+        setCreatedAgentForToolSetup(null);
+        resetForm();
         refresh();
-        if (created && onStartThread) await startThread(saved);
+        onRosterChanged?.();
       }
     } catch {
       if (isActive()) setNotice({ tone: "err", text: "Save failed: the backend could not be reached." });
@@ -723,16 +738,13 @@ function ScopedCustomAgentsView({
     setBusy(true);
     setNotice(null);
     try {
-      const response = await fetch(`/api/custom-agents/${encodeURIComponent(agent.id)}/${action}`, {
-        method: "POST", headers: { "content-type": "application/json", ...teamWorkspaceHeaders(workspaceId) }, body: JSON.stringify({}),
-      });
-      const body = await response.json().catch(() => ({})) as { error?: string; agent?: CustomAgentWire };
+      await changeEmployeeLifecycle(agent.id, action, workspaceId);
       if (!isActive()) return;
-      if (!response.ok || !body.agent) throw new Error(body.error ?? `Could not ${action} employee (${response.status}).`);
       setAgents((current) => (current ?? []).filter((item) => item.id !== agent.id));
       if (editingId === agent.id) resetForm();
       setNotice({ tone: "ok", text: action === "archive" ? "Employee archived. Its conversation history is preserved." : "Employee restored." });
       refresh();
+      onRosterChanged?.();
     } catch (error) {
       if (isActive()) setNotice({ tone: "err", text: error instanceof Error ? error.message : "Employee could not be updated." });
     } finally { if (isActive()) setBusy(false); }
@@ -757,31 +769,22 @@ function ScopedCustomAgentsView({
     setBusy(true);
     setNotice(null);
     try {
-      const response = await fetch(`/api/custom-agents/${encodeURIComponent(id)}`, { method: "DELETE", headers: teamWorkspaceHeaders(workspaceId) });
+      await deleteEmployee(id, workspaceId);
       if (!isActive()) return;
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string };
-        if (!isActive()) return;
-        setNotice({ tone: "err", text: body.error ?? `Delete failed (${response.status}).` });
-      } else {
-        setAgents((current) => (current ?? []).filter((agent) => agent.id !== id));
-        if (editingId === id) resetForm();
-        setNotice({ tone: "ok", text: "Employee deleted." });
-        refresh();
-      }
-    } catch {
-      if (isActive()) setNotice({ tone: "err", text: "Delete failed: the backend could not be reached." });
+      setAgents((current) => (current ?? []).filter((agent) => agent.id !== id));
+      if (editingId === id) resetForm();
+      setNotice({ tone: "ok", text: "Employee deleted." });
+      refresh();
+      onRosterChanged?.();
+    } catch (error) {
+      if (isActive()) setNotice({ tone: "err", text: error instanceof Error && !(error instanceof TypeError) ? error.message : "Delete failed: the backend could not be reached." });
     } finally {
       if (isActive()) setBusy(false);
     }
   };
 
   const confirmDelete = async (agent: CustomAgentWire) => {
-    const confirmed = await confirmAction({
-      title: `Delete ${agent.config.name}?`,
-      description: "This permanently removes the employee. Archive it instead if you might need it again.",
-      confirmLabel: "Delete employee",
-    });
+    const confirmed = await confirmAction(deleteEmployeeQuestion(agent.config.name));
     if (confirmed) await deleteAgent(agent.id);
   };
 
@@ -793,25 +796,58 @@ function ScopedCustomAgentsView({
   };
 
   const canChat = (agent: CustomAgentWire) => startingAgentId === null && !busy && (!workspaceId || ["chat", "manage"].includes(callerLevels[agent.id] ?? "none"));
-  const screen = formOpen ? "form" : pageEditor ? "loading-editor" : "roster";
-  const viewLabel = pageEditor || editingId ? "Edit employee" : screen === "form" ? "New employee" : EMPLOYEE_TABS.find(([id]) => id === tab)?.[1];
+  // A member may still edit an employee that they manage, but never create one.
+  const screen = formOpen && (editingId || canHire) ? "form" : formOpen || hireOpen ? "hire" : pageEditor ? "loading-editor" : "roster";
   const backButton = (label: string, onClick: () => void) => (
     <button type="button" onClick={onClick} aria-label={`Back to ${label}`} className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-(--radius-button) pr-2 text-[13px] text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:min-h-11">
       <ArrowLeft className="size-4" aria-hidden="true" />{label}
     </button>
   );
+  // On a computer the list beside this page already shows the same people.
+  const listBeside = !showArchived && !sidebarCollapsed && Boolean(onToggleSidebar);
+  /** One person: the row opens the employee, and the menu holds the rest. */
+  const employeeRow = (agent: CustomAgentWire) => {
+    const manageable = canManage(agent.id);
+    return (
+      <li key={agent.id} className="flex min-w-0 items-center gap-1 rounded-lg px-1 hover:bg-(--card-hover)">
+        <EmployeeRowLink employee={agent} href={employeeLinkHref({ employeeId: agent.id, workspaceId: workspaceId ?? null })} busy={busy} onOpen={onOpenEmployee}>
+          <MascotAvatar id={agent.id} name={agent.config.name} mascotPreset={agent.config.mascotPreset} look={agent.config.look} avatar={agent.config.avatar} role={employeeRole(agent.slug, agent.config.roleTemplateId)} size={32} decorative />
+          <EmployeeRowText employee={agent} status={statusFor?.(agent)} work={latestWorkFor?.(agent.id)} />
+        </EmployeeRowLink>
+        {!showArchived ? <span className="max-w-36 shrink-0"><SlackBadge places={surfaces.data?.employees.find(({ employeeId }) => employeeId === agent.id)?.places} /></span> : null}
+        {showArchived ? (
+          <button type="button" disabled={busy || !manageable} onClick={() => void changeLifecycle(agent, "restore")} aria-label={`Restore employee ${agent.config.name}`} className={BTN}>Restore</button>
+        ) : null}
+        <Menu>
+          <MenuTrigger aria-label={`More actions for ${agent.config.name}`} disabled={busy} className={ICON_BTN}>
+            <MoreHorizontal className="size-4" aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent align="end" className="w-52">
+            {!showArchived && onStartThread ? <MenuItem value="chat" disabled={!canChat(agent)} onSelect={() => void startThread(agent)}>{workspaceId ? "Open chat" : "New chat"}</MenuItem> : null}
+            {!showArchived ? <MenuItem value="edit" disabled={!manageable} onSelect={() => startEdit(agent)}>Edit employee</MenuItem> : null}
+            <MenuItem value="lifecycle" disabled={!manageable} onSelect={() => void changeLifecycle(agent, showArchived ? "restore" : "archive")}>{showArchived ? "Restore employee" : "Archive employee"}</MenuItem>
+            <MenuSeparator />
+            <MenuItem value="delete" destructive disabled={!manageable} onSelect={() => void confirmDelete(agent)}>Delete employee</MenuItem>
+          </MenuContent>
+        </Menu>
+      </li>
+    );
+  };
   const noticeLine = notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null;
 
   return (
     <div className="employee-directory flex h-full min-w-0 flex-1 flex-col overflow-hidden border border-(--border-1) bg-(--bg) text-(--fg)">
-      <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Employees" view={viewLabel} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar} />
-
       {/* The only scroller on this page. `relative` keeps absolutely positioned descendants (sr-only text) inside it. */}
       <div ref={scroller} data-employees-scroll="" className="relative flex-1 overflow-y-auto overscroll-contain p-4 lg:p-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6">
           {screen === "loading-editor" ? <>
             {backButton("employee profile", cancelForm)}
             {loadError ? <LoadErrorState message={loadError} onRetry={refresh} /> : <p role="status">Loading employee editor…</p>}
+          </> : screen === "hire" ? <>
+            {backButton("Employees", cancelForm)}
+            <h1 className="font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">New employee</h1>
+            {noticeLine}
+            {canHire ? <HireForm busy={busy} hasSavedDraft={hasDraft(form)} onHire={(hire) => void hireFromAnswer(hire)} onMoreOptions={openFullForm} /> : <HireNotAllowed members={workspaceMembers} />}
           </> : screen === "form" ? (
             <>
               {backButton(pageEditor ? "employee profile" : "Employees", cancelForm)}
@@ -1004,7 +1040,7 @@ function ScopedCustomAgentsView({
                   </label>
 
                   {workspaceId ? (
-                    <p className="text-xs text-(--muted-foreground-2)">After you save this employee, manage who can use it under Access on its saved profile.</p>
+                    <p className="text-xs text-(--muted-foreground-2)">After you save this employee, choose who can use it in Setup on its page.</p>
                   ) : null}
 
                   {pendingTemplate ? (
@@ -1210,12 +1246,15 @@ function ScopedCustomAgentsView({
             </>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="min-w-0 font-(family-name:--font-display) text-2xl font-semibold tracking-tight text-(--fg)">Employees</h1>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
+                  <h1 className="min-w-0 font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">Employees</h1>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className={`${BTN} inline-flex items-center gap-1.5`} onClick={() => setImportOpen(true)}>
+                  {canHire ? <button type="button" className={`${BTN} inline-flex items-center gap-1.5`} onClick={() => setImportOpen(true)}>
                     <Upload className="size-4" aria-hidden="true" />Import
-                  </button>
+                  </button> : null}
                   <button ref={hireButton} type="button" disabled={busy} className={BTN_PRIMARY} onClick={openHireForm}>
                     <Plus className="size-4" aria-hidden="true" />Hire employee
                   </button>
@@ -1230,7 +1269,7 @@ function ScopedCustomAgentsView({
                   {createdAgentForToolSetup && !workspaceId && onOpenToolPolicy ? (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-card) border border-(--border-1) bg-(--panel) px-4 py-2 text-xs text-(--muted-foreground-2)">
                       <p>Tool access is a separate decision; this profile granted nothing.</p>
-                      <button type="button" className={BTN_PRIMARY} onClick={() => onOpenToolPolicy(createdAgentForToolSetup.id)}>Set up tool access</button>
+                      <button type="button" className={BTN} onClick={() => onOpenToolPolicy(createdAgentForToolSetup.id)}>Set up tool access</button>
                     </div>
                   ) : null}
                   {tab === "templates" ? (
@@ -1245,43 +1284,20 @@ function ScopedCustomAgentsView({
                       if (!isActive()) return;
                       if (!response.ok) throw new Error(body.error ?? `Could not add template (${response.status}).`);
                       refresh();
+                      onRosterChanged?.();
                       return body.agent;
                     }} onReviewToolPolicy={onOpenToolPolicy ? (employeeId) => onOpenToolPolicy(employeeId) : undefined} />
                   ) : (
                     <>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label className="relative flex min-w-0 flex-1 basis-64 items-center">
+                      {listBeside && agents && agents.length > 0 ? <p className="hidden text-sm text-(--muted-foreground-1) lg:block">Pick an employee in the list to open its chat, its work and its setup.</p> : null}
+                      {agents && agents.length > 0 ? (
+                        <label className={`relative flex min-w-0 max-w-xl items-center ${listBeside ? "lg:hidden" : ""}`}>
                           <span className="sr-only">Search employees</span>
                           <Search className="pointer-events-none absolute left-3 size-4 text-(--muted-foreground-3)" aria-hidden="true" />
                           <input type="search" value={directoryQuery} onChange={(event) => setDirectoryQuery(event.target.value)}
-                            placeholder="Search by name, role, harness or model" className={`${FIELD} min-h-10 w-full pl-9 text-sm touch:min-h-11`} />
+                            placeholder="Search by name, job or department" className={`${FIELD} min-h-10 w-full pl-9 text-sm touch:min-h-11`} />
                         </label>
-                        {rosterRoles.length > 1 || roleFilter !== ROLE_FILTER_ALL ? (
-                          <label className="flex items-center">
-                            <span className="sr-only">Filter by role</span>
-                            <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={`${FIELD} min-h-10 text-sm touch:min-h-11`}>
-                              <option value={ROLE_FILTER_ALL}>All roles</option>
-                              {rosterRoles.map((role) => <option key={role} value={role}>{employeeRoleLabel(role)}</option>)}
-                            </select>
-                          </label>
-                        ) : null}
-                        {rosterDepartments.length > 0 || departmentFilter ? (
-                          <label className="flex min-w-0 items-center">
-                            <span className="sr-only">Filter by department</span>
-                            <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className={`${FIELD} min-h-11 text-sm`}>
-                              <option value="">All departments</option>
-                              {rosterDepartments.map((department) => <option key={department} value={department}>{department[0]?.toUpperCase()}{department.slice(1)}</option>)}
-                              {departmentFilter && !rosterDepartments.some((department) => department === departmentFilter) ?
-                                <option value={departmentFilter} disabled>{departmentFilter}</option> : null}
-                            </select>
-                          </label>
-                        ) : null}
-                        {agents && agents.length > 0 ? (
-                          <p className="w-full text-[13px] tabular-nums text-(--muted-foreground-3) sm:w-auto">
-                            {visibleAgents?.length ?? 0} of {agents.length} {showArchived ? "archived" : "saved"}
-                          </p>
-                        ) : null}
-                      </div>
+                      ) : null}
                       {loadError ? <LoadErrorState message={loadError} onRetry={refresh} /> : null}
                       {agents === null && !loadError ? (
                         <div role="status" aria-busy="true" aria-label="Loading employees">
@@ -1300,60 +1316,14 @@ function ScopedCustomAgentsView({
                       {agents && agents.length > 0 && visibleAgents?.length === 0 ? (
                         <div className="rounded-(--radius-card) border border-dashed border-(--border-2) p-5 text-sm text-(--muted-foreground-2)">
                           <p>No employees match your search.</p>
-                          <button type="button" onClick={() => { setDirectoryQuery(""); setRoleFilter(ROLE_FILTER_ALL); setDepartmentFilter(""); }} className={`${BTN} mt-2`}>Clear employee search</button>
+                          <button type="button" onClick={() => setDirectoryQuery("")} className={`${BTN} mt-2`}>Clear employee search</button>
                         </div>
                       ) : null}
                       {visibleAgents && visibleAgents.length > 0 ? (
-                        <ul aria-label={showArchived ? "Archived employees" : "Saved employees"} className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                          {visibleAgents.map((agent) => {
-                            const roleId = employeeRole(agent.slug, agent.config.roleTemplateId);
-                            const summary = employeeSummary(agent.config.instructions, EMPLOYEE_TEMPLATES.find((item) => item.id === roleId)?.description);
-                            const lastThread = agentThreads(threads, agent.id)[0];
-                            const manageable = canManage(agent.id);
-                            const employeeHref = employeeLinkHref({ employeeId: agent.id, workspaceId: workspaceId ?? null });
-                            const roleLine = [agent.config.title, employeeRoleLabel(roleId)].filter(Boolean).join(" · ");
-                            return (
-                              <li key={agent.id} className="flex min-w-0 flex-col gap-3 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4 shadow-card">
-                                <div className="flex items-start gap-3">
-                                  <AgentAvatar agentId={agent.id} name={agent.config.name} mascotPreset={agent.config.mascotPreset} look={agent.config.look} avatar={agent.config.avatar} slug={agent.slug} role={roleId} />
-                                  <div className="min-w-0 flex-1">
-                                    {/* Names and titles are user-entered: clamp them so one long value can't stretch the card; the employee page shows the full name. */}
-                                    <EmployeeCardLink employee={agent} href={employeeHref} busy={busy} onOpen={onOpenEmployee} title={agent.config.name}
-                                      className="line-clamp-2 max-w-full wrap-break-word text-left text-base font-semibold leading-snug text-(--fg) hover:text-(--text-link) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:py-3">{agent.config.name}</EmployeeCardLink>
-                                    <p title={roleLine} className="line-clamp-2 wrap-break-word text-[13px] text-(--muted-foreground-1)">{roleLine}</p>
-                                  </div>
-                                  <Menu>
-                                    <MenuTrigger aria-label={`More actions for ${agent.config.name}`} disabled={busy} className={ICON_BTN}>
-                                      <MoreHorizontal className="size-4" aria-hidden="true" />
-                                    </MenuTrigger>
-                                    <MenuContent align="end" className="w-52">
-                                      {!showArchived ? <MenuItem value="edit" disabled={!manageable} onSelect={() => startEdit(agent)}>Edit employee</MenuItem> : null}
-                                      <MenuItem value="lifecycle" disabled={!manageable} onSelect={() => void changeLifecycle(agent, showArchived ? "restore" : "archive")}>{showArchived ? "Restore employee" : "Archive employee"}</MenuItem>
-                                      <MenuSeparator />
-                                      <MenuItem value="delete" destructive disabled={!manageable} onSelect={() => void confirmDelete(agent)}>Delete employee</MenuItem>
-                                    </MenuContent>
-                                  </Menu>
-                                </div>
-                                <p className="line-clamp-2 text-[13px] leading-relaxed text-(--muted-foreground-1)">{summary}</p>
-                                {!showArchived ? <SlackBadge places={surfaces.data?.employees.find(({ employeeId }) => employeeId === agent.id)?.places} /> : null}
-                                {statusFor ? (
-                                  <div><EmployeeStatusChip status={statusFor(agent)} /></div>
-                                ) : onOpenThread && !threadsLoading && !threadsUnavailable ? (
-                                  <p className="text-[12px] text-(--muted-foreground-3)">{lastThread ? `Last chat ${formatTimeAgo(lastThread.updatedAt)}` : "No chats yet"}</p>
-                                ) : null}
-                                <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                                  {showArchived ? (
-                                    <button type="button" disabled={busy || !manageable} onClick={() => void changeLifecycle(agent, "restore")} aria-label={`Restore employee ${agent.config.name}`} className={`${BTN_PRIMARY} min-h-9 px-3 text-[13px] touch:min-h-11`}>Restore</button>
-                                  ) : onStartThread ? (
-                                    <button type="button" disabled={!canChat(agent)} onClick={() => void startThread(agent)} aria-label={`Chat with ${agent.config.name}`} className={`${BTN_PRIMARY} min-h-9 px-3 text-[13px] touch:min-h-11`}>
-                                      {startingAgentId === agent.id ? "Opening chat…" : "Chat"}
-                                    </button>
-                                  ) : null}
-                                  <EmployeeCardLink employee={agent} href={employeeHref} busy={busy} onOpen={onOpenEmployee} ariaLabel={`Open ${agent.config.name}`} className={QUIET_BTN}>Open</EmployeeCardLink>
-                                </div>
-                              </li>
-                            );
-                          })}
+                        <ul aria-label={showArchived ? "Archived employees" : "Saved employees"} className={`flex max-w-xl flex-col gap-1 ${listBeside ? "lg:hidden" : ""}`}>
+                          {showArchived ? visibleAgents.map(employeeRow) : (
+                            <EmployeeDepartments groups={groupByDepartment(visibleAgents, statusFor)} openAll={Boolean(directoryQuery.trim())}>{employeeRow}</EmployeeDepartments>
+                          )}
                         </ul>
                       ) : null}
                     </>
@@ -1364,7 +1334,7 @@ function ScopedCustomAgentsView({
           )}
         </div>
       </div>
-      <EmployeeImportDialog open={importOpen} onOpenChange={setImportOpen} workspaceId={workspaceId} onImported={refresh} />
+      <EmployeeImportDialog open={importOpen} onOpenChange={setImportOpen} workspaceId={workspaceId} onImported={() => { refresh(); onRosterChanged?.(); }} />
     </div>
   );
 }

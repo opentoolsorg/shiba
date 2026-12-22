@@ -3,7 +3,8 @@ import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
 import { pathForView, readNavigationView } from "./app-navigation";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 
-export const EMPLOYEE_SECTIONS = ["profile", "chat", "work", "goals", "tools", "slack", "access"] as const;
+/** `chat` is the middle of the page. `result` is the Result tab, `work` and `goals` are in Tasks, and the others are the rows of Setup. */
+export const EMPLOYEE_SECTIONS = ["profile", "chat", "result", "work", "goals", "tools", "slack", "access"] as const;
 export type EmployeeSection = (typeof EMPLOYEE_SECTIONS)[number];
 export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
   EMPLOYEE_SECTIONS.some((section) => section === value);
@@ -15,7 +16,7 @@ export interface EmployeeLink {
   employeeId: string;
   /** Null is the personal workspace. `current` lasts until the open workspace is known. */
   workspaceId: string | null;
-  /** Absent means Profile. An unknown or repeated value is read as absent, never as a refusal. */
+  /** Absent means the chat. An unknown or repeated value is read as absent, never as a refusal. */
   section?: EmployeeSection;
 }
 export type EmployeeLinkIntent = EmployeeLink | "invalid" | null;
@@ -46,7 +47,7 @@ export function employeeLinkHref(link: EmployeeLink): string | null {
   if (!isEmployeeId(link.employeeId) || (link.workspaceId !== null && !isTeamWorkspaceId(link.workspaceId))) return null;
   const params = new URLSearchParams({ employee: link.employeeId });
   if (link.workspaceId) params.set("workspace", link.workspaceId);
-  if (link.section && link.section !== "profile") params.set("section", link.section);
+  if (link.section) params.set("section", link.section);
   return `${pathForView("custom-agents")}?${params.toString()}`;
 }
 
