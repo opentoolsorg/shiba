@@ -1,0 +1,8 @@
+---
+/** The icon in the browser tab and on a phone's home screen, for every page. */
+// Browsers keep these for a long time. Raise the number when the drawing changes.
+const v = '?v=2';
+---
+<link rel="icon" href={`/favicon.ico${v}`} sizes="32x32" />
+<link rel="icon" href={`/favicon.svg${v}`} type="image/svg+xml" />
+<link rel="apple-touch-icon" href={`/apple-touch-icon.png${v}`} sizes="180x180" />
