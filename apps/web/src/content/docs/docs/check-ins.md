@@ -1,22 +1,22 @@
 ---
 title: Check-ins and weekly digest
-description: Get a short summary of what waits on you at the times you choose. Owners and admins can also get a weekly summary of the workspace.
+description: Get a short summary of what waits on you at the times you choose. You can also get a weekly digest of your runs and decisions.
 ---
 
-A check-in is a short summary that Shiba sends at times you choose. For example, 9:00 and 15:00 on weekdays. It tells you what changed and what waits on you. Owners and admins can also get a weekly digest of the workspace.
+A check-in is a short summary that Shiba sends at times you choose. For example, 9:00 and 15:00 on weekdays. It tells you what changed and what waits on you. You can also get a weekly digest.
 
-Check-ins are off until you turn them on for yourself.
+Check-ins are off until you turn them on for yourself. In the app, you can set them only in your personal workspace.
 
 ## Turn on check-ins
 
-1. Open **Settings → Notifications**.
+1. Select **Personal workspace** in the workspace menu, then open **Settings → Notifications**.
 2. Under **Check-ins**, select **Send me check-ins**.
 3. Choose up to four times, in steps of five minutes.
 4. Choose the days.
 5. Check the time zone. It starts as UTC. Choose **Use** next to it to take your browser's time zone.
 6. Choose **Save check-ins**.
 
-These settings apply to the workspace you have selected. Your personal workspace and each team workspace have their own.
+These settings cover your personal workspace. The server can keep separate settings for each team workspace, but the app has no page for them yet. While a team is selected, Settings opens **Team** instead.
 
 If Settings says that check-ins are not turned on, Shiba saves your choices but sends nothing. Ask your administrator to turn them on.
 
@@ -25,9 +25,8 @@ If Settings says that check-ins are not turned on, Shiba saves your choices but 
 - **Approvals waiting on you.** Only requests that you can decide yourself.
 - **Finished runs since your last check-in,** with how many completed, failed or were cancelled.
 - **Runs that need a look.** Runs that failed, and runs that stopped making progress.
-- **Tasks waiting on you.** Team tasks that you must review, or that are blocked on you.
-- **Automations scheduled later today** in your time zone. Check-ins in a team workspace leave these out, unless your installation stores automations for each workspace.
-- **Workspace credits,** for owners and admins when billing is on. A balance of $5 or less is enough to send a check-in on its own.
+- **Automations scheduled later today** in your time zone.
+- **Workspace credits,** when billing is on. A balance of $5 or less is enough to send a check-in on its own.
 
 Each list shows up to three items and the total count. Your first check-in covers the last day. Later ones go back seven days at most.
 
@@ -43,7 +42,9 @@ Each check-in appears in the notification inbox in Shiba. Shiba also sends it by
 
 A check-in can arrive up to 30 minutes late. Shiba never sends the same one twice.
 
-## Weekly digest for owners and admins
+## Weekly digest
+
+The app offers the digest in your personal workspace, where you are the owner.
 
 1. Open **Settings → Notifications**.
 2. Under **Check-ins**, select **Send me the weekly digest**.
@@ -66,7 +67,7 @@ The estimate is the number of completed runs multiplied by a number of minutes. 
 
 This is an assumption. Shiba does not measure how long the work takes a person. The digest always calls the figure an estimate and shows the calculation.
 
-Owners and admins can change the minutes under **Time-saved estimate** in **Settings → Notifications**. In a team workspace, the number applies to everyone. In a personal workspace, it is yours.
+You can change the minutes under **Time-saved estimate** in **Settings → Notifications**.
 
 ## For administrators
 

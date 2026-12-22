@@ -1,89 +1,120 @@
 ---
-title: Human-in-the-loop patterns that don't slow the team down
-description: Where to put human checkpoints in AI employee work so review stays meaningful and the queue of approvals stays short.
+title: Human-in-the-loop patterns that do not slow the team down
+description: How an AI agent's loop works, where a person should step in, and how to keep each check short enough that people still read it.
 pubDate: 2026-11-27
+updatedDate: 2026-12-22
 category: note
-summary: Six checkpoint patterns for AI work, what each one costs the reviewer, and how Shiba implements them.
+summary: The agent loop in plain words, six checkpoint patterns for AI work, and how to tell when review has become a habit that checks nothing.
 ---
 
 ![Glass conveyor carrying work tiles through checkpoint arches of different sizes](/blog/human-in-the-loop-patterns.webp)
 
-This note collects the human-in-the-loop patterns we think hold up in practice, and the ones that quietly turn into rubber stamps. The short version: put a person at the points where intent becomes action and where work leaves your hands, make each decision small and specific, and remove checkpoints that only ask a human to confirm something a machine already checked.
+This note helps you decide where a person must check AI work, and where a check only wastes time. It starts with the loop inside each agent, because the loop shows where the risk is. Then it gives six patterns, with Shiba as the example.
 
-Shiba is built on the assumption that a person approves before a workspace run starts and again before work is published. That is a fixed cost. Everything below is about keeping that cost low and the decisions worth making.
+## The loop inside an agent
 
-## Why checkpoints fail
+An agent is a model that a program calls again and again. Each round has four steps:
 
-Human review fails in two familiar ways. The first is the obvious one: the checkpoint is missing, and an agent does something nobody would have approved. The second is slower. The checkpoint exists, but it asks too often, shows too little, or arrives at the wrong moment, so people approve without reading. A gate that everyone clicks through is worse than no gate, because it produces a record that says someone looked.
+1. **Plan.** The model reads the goal and picks a next step.
+2. **Act.** The program runs that step, such as a search, a test or a file change.
+3. **Observe.** The result goes back to the model.
+4. **Decide.** The model picks another step, or says that the work is done.
 
-So the design goal is not "more approvals". It is fewer, clearer decisions, each with enough context to decide in under a minute.
+Say that you ask for a fix to a login bug. The agent reads the code, changes one file, runs a test, sees it fail, and changes the file again. It stops when the test passes.
 
-## Pattern 1: approve the plan, not the keystrokes
+The risk is in step two. A loop that only reads can waste time and money. A loop that writes can change something that you care about.
 
-The highest-value checkpoint is the one before work starts. In Shiba, repository and artifact-workspace runs wait for an approval card that records the exact request: the outcome, the work target, the model and runtime, the output files, and whether a pull request is requested. The [approvals guide](/docs/approval-gates/) lists what to check.
+The loop goes wrong in three ways, and each needs a different check:
 
-This works because it asks one question at the right level of detail. The reviewer is not approving each command; they are approving the scope. If the scope is wrong, rejecting is cheap: no sandbox has started, though planning may already have used some model time. [Why the approval gate comes before the container](/blog/approval-gate/) goes deeper on why that ordering matters.
+| What goes wrong | Where to stop it |
+| --- | --- |
+| It works on the wrong thing | Before the loop starts |
+| It takes an action that nobody wanted | At the tool call |
+| It never stops | With a fixed limit, and no person |
 
-What makes it fast is the brief. A specific brief produces a specific card. A vague brief produces a card the reviewer has to interpret. [How to write a brief for an AI employee](/blog/write-a-brief-for-an-ai-employee/) has a template.
+## Why checks fail
 
-## Pattern 2: separate "do the work" from "ship the work"
+A missing check is the clear failure. The other one is slow. The check exists, but it asks too often or shows too little. People then approve without reading, and the record says that someone looked.
 
-The second checkpoint sits where work leaves your control. In Shiba, approving a coding run does not authorise the push or the pull request. When the changes are ready, a separate publication approval applies to the captured version of those changes. Merging follows your team's own process.
+So ask for fewer decisions, and make each one clear enough to decide in a minute.
 
-Splitting these two decisions makes each one cheaper. The first approval can be made quickly, because nothing irreversible follows from it. The second is made with the actual diff in front of the reviewer, not a prediction of it. People tend to review more carefully when they know the second gate is the last one.
+## Pattern 1: approve the request before work starts
 
-## Pattern 3: tier tool calls by consequence
+The cheapest place to stop wrong work is before it begins. In Shiba, a run that uses files or code waits for a yes to the exact request. The card shows the task, the place, the model, the output files and any pull request.
 
-Inside a run, not every tool call needs a person. Shiba's **Tool policy** gives each employee tool one of three levels: **Ask** (every call waits for approval of the exact payload), **Auto** (runs without a card), or **Off** (never runs and is hidden). Reads default to Auto; actions that change something default to Ask. Sending email, connected-app execution, and coding run requests can only be Ask or Off.
+You approve the scope, not each command. If the scope is wrong, reject it. No sandbox has started, though the planning may have used a model.
 
-The pattern is to spend human attention on writes and irreversible effects, and let reads flow. When the same tool is approved twice within 14 days, Shiba suggests promoting it to Auto, and **Approve and always allow** does that in one step for people who can manage the employee. [Tool calling in AI agents, and how to govern it](/blog/governing-tool-calls/) covers how to choose.
+A clear brief makes a card that you can read quickly. [How to write a brief](/blog/write-a-brief-for-an-ai-employee/) has a template.
 
-## Pattern 4: make approvals expire
+## Pattern 2: keep "do it" apart from "ship it"
 
-Stale approvals are a quiet risk. A request approved on Monday may not match what anyone wants on Thursday. Shiba ages pending task approvals visibly: after four hours the review copy says a reminder is due, and after 24 hours the request has expired and cannot be used as fresh consent. An expired request must be created again rather than revived.
+Your first yes lets the work happen. It does not let Shiba push code or open a pull request. When the changes are ready, a second approval covers exactly those changes. A merge has its own approval too.
 
-Expiry keeps the queue honest. It also gives teams a natural rhythm: if a request sat for a day, the right move is usually to re-brief it with current information.
+This makes both decisions easier. At the first one you judge a plan. At the second one you read the real result, so spend most of your time there.
 
-## Pattern 5: review where the team already is
+**One exception:** you can ask for a review of the pull request after it opens. When new commits reach that pull request, the follow-up review can start under your first approval. It only reads the code.
 
-A checkpoint that requires opening a separate tool gets skipped. Shiba lets an authorised teammate decide from a Slack approval card when the administrator has configured Slack approvals, and from **Approvals** in the dashboard. Email can request work, but email can never approve it, because email is easy to forge; the [email guide](/docs/email/) explains the reasoning. [Approvals in Slack, not another dashboard](/blog/approvals-in-slack-not-another-dashboard/) covers the Slack path.
+## Pattern 3: ask only for calls that matter
 
-The important detail is who can decide. Approver lists are explicit, and an empty Slack approver list means nobody can approve from Slack. A button that anyone in a channel can press is not a checkpoint.
+Some tool calls need a person, and most reads do not. In your personal workspace, **Tool policy** gives each tool of an employee one level:
 
-## Pattern 6: rehearse risky recurring work
+| Level | What happens |
+| --- | --- |
+| **Ask** | You approve the exact content of each call |
+| **Auto** | The call runs without a card |
+| **Off** | The tool never runs |
 
-Recurring work is where checkpoints get tiresome, because the same request comes back every week. Two Shiba features help without removing the approval.
+Most reads start on **Auto**. Actions that change something start on **Ask**. Three tools can only be **Ask** or **Off**: a request for a coding run, an action in a connected app, and sending email.
 
-**Test runs.** **Start test run** on a routine executes it once with every write refused: repository pushes, pull request publication, and connector writes are blocked and listed against the run. You see what it would have done before it can do anything.
+If you approve the same tool twice in 14 days, Shiba offers to switch it to **Auto**. Accept that for a read that you know is safe. Be slower with a tool that writes. [How to govern tool calls](/blog/governing-tool-calls/) goes deeper.
 
-**Stale-profile skips.** If the employee profile changed since the automation was saved, a dispatch can be skipped as stale rather than silently using new instructions. That turns "did someone change the instructions?" from a review question into a recorded event.
+## Pattern 4: let old requests expire
 
-Each scheduled request still needs approval. See [Scheduling recurring work for AI employees](/blog/scheduling-recurring-work/).
+A request from Monday can be wrong by Thursday. In Shiba, a task approval expires after 24 hours, and a tool request expires after 15 minutes. You cannot approve an expired request. Ask again with current facts.
 
-## Checkpoints worth removing
+## Pattern 5: check where the team already works
 
-Some human steps add delay without adding judgement. Common examples:
+People skip a check that needs one more tool. If your administrator sets it up, an approver can decide from a card in Slack. An email can ask for work, but it can never approve it, because email is easy to forge.
 
-- **Confirming a machine check.** If a test suite passed, a person clicking "tests passed" adds nothing. Spend the attention on whether the right tests exist.
-- **Approving reads one at a time** when the read is low-sensitivity and well scoped. Promote it to Auto.
-- **Re-approving identical scope across many small tasks.** Combine them into one well-scoped task with a clear output list.
-- **Reviewing intermediate drafts nobody will use.** Ask for the final deliverable and an open-questions list instead.
+Keep the list of approvers short. A button that everyone can press checks nothing. [Approvals in Slack](/blog/approvals-in-slack-not-another-dashboard/) shows the setup.
 
-## Checkpoints worth keeping, even when they hurt
+## Pattern 6: use limits where a person adds nothing
 
-- Anything that leaves your organisation: sends, posts, publications.
+A person should not have to notice a stuck loop. During one employee reply, Shiba tells the model to finish after three minutes. It turns the tools off after five. Five identical tool calls in a row also stop them. A coding tool has 15 minutes for one run.
+
+For work that repeats, use **Start test run** first. It does the task once, refuses every write, and lists what it tried. Each scheduled run still waits for your yes. [Scheduling recurring work](/blog/scheduling-recurring-work/) covers this.
+
+## Where there is no card
+
+Chat answers in Shiba need no approval card. This is true in three places:
+
+- in the app, when you chat with an employee
+- in a group chat, when someone mentions an employee
+- in Slack, for an employee that you placed there
+
+An answer starts no run. But people do read it, so prepare for that. An employee's instructions and its employee-wide memory can go into a Slack answer. Remove private facts from both before you place it in a channel. [Put an employee in Slack](/docs/slack-employees/) explains who gets an answer.
+
+## Checks to remove
+
+- **A person who confirms a machine check.** If the tests passed, ask if they are the right tests.
+- **A card for each safe read.** Set the tool to **Auto**.
+- **Five approvals for five parts of one small job.** Make one task with a clear list of files.
+
+## Checks to keep
+
+- Anything that leaves your company, such as a send or a publication.
 - Anything that spends money or changes access.
-- The first few runs of any new employee, tool, or automation.
-- Any request built from untrusted input, such as an inbound webhook or a watched URL.
+- The first runs of a new employee, tool or routine.
+- Any request that comes from outside, such as a webhook or a web page.
 
-## Signs your loop is broken
+## Signs that review has stopped working
 
-A few signals that review has become ceremony: approval time drops to seconds across the board; approvals cluster right before a deadline; rejections never happen; or nobody can say what they checked. When you see these, the fix is usually upstream. Make briefs smaller and more specific so cards are quick to read, or turn off tools the employee does not need so fewer cards appear.
+Look for these signs: approvals take two seconds, nobody rejects anything, or nobody can say what they checked. The cause is often a vague brief or too many cards. Make the tasks smaller, and turn off tools that the employee does not need.
 
-## Where this approach does not fit
+This approach is wrong for work that is useful only with no person in it, such as an instant reply to each customer message.
 
-If your goal is fully unattended operation, these patterns will feel like friction, and Shiba's defaults will not bend far: every automated run still requires a human approval, and some tools cannot be set to Auto. That is a deliberate product choice. Teams that need agents acting without any human decision should pick a narrower, lower-risk scope where mistakes are cheap, or a different tool.
+## Next step
 
-## Try it
+Choose one employee and walk through its loop. For each tool, ask what it can change, and set the level. [Approvals and control](/docs/approval-gates/) shows each setting.
 
-Open [the app](https://app.tryshiba.dev/tasks/), run one small artifact task, and time how long the approval card takes you to read. If it takes more than a minute, tighten the brief. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).
+Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) today. To run tasks, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/).

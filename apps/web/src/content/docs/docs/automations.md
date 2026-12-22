@@ -23,14 +23,20 @@ You can create each recipe once. To use the same recipe on a second repository, 
 
 ## Choose what starts the request
 
-| Recipe | When it asks |
-| --- | --- |
-| Review opened pull requests | A pull request opens in any repository that sends events to Shiba |
-| Nightly lint fixes | Each day at 03:00 UTC |
-| Weekly dependency and secret scan | Monday at 09:00 UTC |
-| Update documentation | Saturday at 04:00 UTC |
-| Slack incident triage | A Slack message that Shiba receives contains "incident", "error" or "down" |
-| Repository audit | You choose **Run now** |
+Each recipe changes code. It asks for a new pull request with its changes.
+
+| Recipe | When it asks | What it does |
+| --- | --- | --- |
+| Review opened pull requests | A pull request opens in any repository that sends events to Shiba | Reviews the newest pull request and fixes blocking problems |
+| Nightly lint fixes | Each day at 03:00 UTC | Runs the linter and fixes what it reports |
+| Weekly dependency and secret scan | Monday at 09:00 UTC | Updates risky dependencies with small version changes and removes leaked secrets from the code |
+| Update documentation | Saturday at 04:00 UTC | Compares the docs with the code changes of the last week and updates old parts |
+| Slack incident triage | A Slack message that Shiba receives contains "incident", "error" or "down" | Looks for the cause and writes a fix |
+| Repository audit | You choose **Run now** | Checks the whole repository and fixes the most important problems |
+
+Your first approval starts the work. Shiba asks again before it opens the pull request. Without [GitHub publishing](/docs/github-setup/), the run opens no pull request.
+
+**Review opened pull requests** listens to every repository that sends events, but it works in the repository that you entered. To listen to one repository only, your administrator sets `repos` through the [API](/docs/automation-reference/). For a review that changes nothing, you do not need this recipe. Shiba already [asks for a review](/docs/github-setup/#3-send-events-to-shiba) when a pull request opens.
 
 GitHub and Slack recipes need a connection first. Choose **Triggers** to see whether the credentials are set. That status does not prove that events arrive. See [GitHub setup](/docs/github-setup/) and [Slack setup](/docs/slack-setup/).
 

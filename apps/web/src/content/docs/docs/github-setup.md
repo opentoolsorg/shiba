@@ -74,6 +74,8 @@ When both are set, Shiba publishes with the App. A repository with no installati
 
 Then choose what each event does in [Automations](/docs/automations/). A pull request that opens or gets new commits also creates a review request. That review waits for approval too.
 
+**One exception:** Shiba can open a pull request for a task that includes a review after publishing. When new commits reach that pull request, the follow-up review can start under the task's first approval. It is read-only and does not change the code.
+
 ## Check that it works
 
 1. Open **Extensions**, choose the **Connectors** tab, then **Review app setup**.

@@ -2,6 +2,7 @@
 title: "AI employees for research: answers with sources and gaps"
 description: Set up a research AI employee that answers one question, ties each claim to a source, and says plainly what it could not find.
 pubDate: 2026-11-21
+updatedDate: 2026-12-22
 category: guide
 summary: How to brief a research employee, what output to ask for, where its sources come from, and how to check citations before you rely on the answer.
 ---
@@ -37,9 +38,9 @@ and who will read the answer.
 ## Ask for a report and a source list
 
 Ask for two files in an artifact workspace: a report and a structured source
-list. The product contract describes the research template this way: a report
-plus a source file in JSON. A separate source file makes citation checking
-mechanical instead of a reread.
+list. For example, ask for `out/report.md` and `out/sources.json`. With a
+separate source file, you can check each citation without a second read of the
+whole report.
 
 A useful report has this shape:
 
@@ -77,19 +78,21 @@ The employee can only cite what it can reach. Shiba gives it a few routes, and
 each has limits worth stating to the team.
 
 **Material you supply.** Paste source text into the brief, or save it as a
-memory source. Memory sources are private to your account by default and can
-be grouped into a project of up to eight sources. Recall uses keyword ranking,
+memory source. Memory sources are private to your account. You use them in your
+personal workspace, and you can group up to eight of them into a project. Recall uses keyword ranking,
 not semantic or web search, so use the specific terms that appear in the
 material. A saved reference URL is recorded but not fetched; include the text
 you need. See [context and memory](/docs/context-and-memory/).
 
-**Web lookups in Chat.** In Chat you can switch on **Web** for one message.
+**Web lookups in Chat.** In Chat you can switch on **Web**. It stays on until
+you turn it off, so turn it off when a question must use only your own material.
 Chat can also create a **Report**, which is Markdown saved with the sources it
 actually used, cited as [1], [2]. That is handy for a quick answer outside a
 workspace run.
 
 **A browser.** In Chat, **Browser** opens a separate cloud browser on a public
-site, which you can watch and take over. It is limited to the originally
+site, which you can watch and take over. It also stays on until you turn it
+off. It is limited to the originally
 opened hostname, so sites that redirect across hosts may not work. See
 [browser live view](/docs/browser/).
 
@@ -97,9 +100,8 @@ opened hostname, so sites that redirect across hosts may not work. See
 app, through a connection or an MCP server, it can search that source within
 its grants.
 
-A source the employee could not reach is a gap, not a finding. The product
-contract makes the point explicitly: a blocked URL is not a negative finding
-about the vendor. Ask the employee to list unreachable sources under gaps, and
+A source the employee could not reach is a gap. For example, a blocked page
+does not show that a vendor lacks a feature. Ask the employee to list unreachable sources under gaps, and
 read that section first.
 
 ## How to check a research answer
@@ -128,20 +130,18 @@ changes with citations. It works from the sources you give it, which keeps the
 scope reviewable. Read any template's instructions before hiring it and adjust
 the scope to your question.
 
-For recurring research, such as a weekly digest of changes on specific pages,
-[automations](/docs/automations/) can request work on a schedule. Each request
-still needs approval. Advanced routines can also watch one public HTTPS URL and
-request work only when the response changes.
+For recurring research, a [routine](/docs/routines-and-reminders/) in your
+personal workspace can request a report on a schedule. Each run still needs
+approval. A routine can also watch one public HTTPS page and request work only
+when the page changes.
 
 ## Current status
 
-Research is a partial journey. A research template requests a report and a
-source file, and file capture checks the parts described above. A research
-goal can enter the normal approval, run, and review flow. What has not been
-accepted end to end is the research-specific part: live inference, retrieval
-of permitted sources, citation accuracy, claim verification, and versioned
-updates. The [product status page](/docs/product-status/) explains how to read
-these levels.
+Shiba is in early access. You can ask a research employee for a report and a
+source file, approve the run, and review both files. Shiba checks the files as
+described above. It does not check that a citation is correct, and no complete
+live run is on record yet. The [product status page](/docs/product-status/)
+shows what to test in your own workspace.
 
 In practice, that means the employee's citations are a starting point for your
 check, not a substitute for it.
@@ -166,6 +166,10 @@ reference material current between questions.
 ## Try it
 
 Pick a question you answered recently, give a research employee the same
-sources, and compare its gaps list with yours, in [the
-app](https://app.tryshiba.dev/tasks/) or on an instance from the [self-hosting
-guide](/docs/self-hosting/).
+sources, and compare its gaps list with yours. [Give your first
+task](/docs/getting-started/) has the steps.
+
+Hosted access is by invitation. An invited account can chat with
+employees and use [Jobs](/docs/jobs/), but it [cannot run
+tasks](/docs/permissions/#what-an-invited-account-cannot-do) today. To run
+tasks, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/).

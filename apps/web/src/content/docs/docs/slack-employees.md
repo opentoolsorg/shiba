@@ -13,7 +13,7 @@ People can ask an AI employee for help in Slack, as they ask a colleague. The em
 | @mention | Its own, such as `@Mia` | The shared app, such as `@shiba` |
 | Direct messages | Yes | No |
 | Several employees in one channel | Yes | No, one employee for each channel |
-| Who can use it | Every workspace | Only the workspace that runs Shiba |
+| Who can use it | Every workspace | By default, only the personal workspace |
 | Setup | A Slack admin, about ten minutes | A channel ID |
 
 ## Before you start
@@ -21,6 +21,8 @@ People can ask an AI employee for help in Slack, as they ask a colleague. The em
 - You need **manage** access to the employee.
 - For its own app, you need permission to install an app in your Slack workspace.
 - In a team workspace, an owner or admin [connects an AI key](/docs/team-workspaces/) first. That key pays for each answer.
+
+**Remove private facts first.** The employee can use its instructions and its **Employee** memories in any Slack answer. Everyone in the channel can read an answer. Open the employee's profile and its [memory list](/docs/context-and-memory/#inspect-employee-working-memory). Delete what those people must not see.
 
 ## Give it its own Slack app
 
@@ -48,7 +50,7 @@ The person who runs Shiba connects the shared app first. See [Slack setup](/docs
 2. On the employee's **Slack** section, enter the ID and select **Add channel**.
 3. In that channel, mention the shared app and ask a question.
 
-Coding tasks still work there. Start the message with the short name of an employee, such as `employee:qa`, or use `/shiba`.
+Coding tasks still work there, but the message must say so. Add the short name of an employee, such as `employee:qa`, or `workspace:` and a name for a task with no repository. You can also use `/shiba`. A repository URL alone does not start a task in this channel. See [Slack](/docs/slack/#in-a-channel-where-an-employee-answers).
 
 ## When it answers
 
@@ -56,7 +58,6 @@ Coding tasks still work there. Start the message with the short name of an emplo
 - It answers later messages in its own thread without a mention.
 - If people mention another employee in that thread, the other employee takes over.
 - Choose **To every new message in the channel** if it must answer without a mention.
-
 - It stays quiet for a message that starts with `aside`.
 
 An employee that joins a thread reads up to 30 earlier messages there. It does not read files.

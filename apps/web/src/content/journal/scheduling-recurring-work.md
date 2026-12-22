@@ -2,6 +2,7 @@
 title: Scheduling recurring work for AI employees
 description: How to set up scheduled and event-driven work for AI employees, what to automate first, and the limits that keep it safe.
 pubDate: 2026-11-30
+updatedDate: 2026-12-22
 category: guide
 summary: Picking recurring work worth automating, setting up a schedule in Shiba, testing it, and keeping it under control.
 ---
@@ -11,6 +12,8 @@ summary: Picking recurring work worth automating, setting up a schedule in Shiba
 This guide shows how to set up recurring work for AI employees in Shiba: which jobs make good candidates, how schedules and event triggers work, how to rehearse an automation before it goes live, and how to stop one. The short version is that a schedule requests work on a timetable, and each request still waits for a person to approve it.
 
 That last point shapes everything else. Shiba's automations reduce the effort of asking. They do not remove the decision to run.
+
+Automations and routines are in your personal workspace. The app does not show them while a team workspace is selected.
 
 ## What makes a good recurring job
 
@@ -35,16 +38,29 @@ A schedule can also watch one public HTTPS URL. The first read only sets a basel
 
 ## Setting up a schedule
 
-The quickest path is a recipe.
+For work in a GitHub repository, the quickest path is a recipe. For a report without a repository, use a report routine instead, as shown further down.
 
-1. Open **Automations** and find **Recipes**.
+1. Open **More → Automations** and choose **Recipes**.
 2. Enter the GitHub repository where the work should happen.
 3. Optionally choose an AI employee to supply its standing instructions.
 4. Read the recipe's task and schedule, then choose **Use recipe**, and **Confirm and create**.
 
-The recipe appears under **Your automations**. For an automation with a single schedule, **Edit schedule** changes its cron expression and IANA time zone. The change applies to future requests only and never approves or starts anything.
+The recipe appears under **Your automations**. **It is on as soon as you create it.** If you want to rehearse it first, choose **Disable** now. Each request still waits for your approval.
 
-Two limits on the gallery are worth knowing. It currently starts from a GitHub repository, and its recipes have preset tasks and triggers. Operators can do more through the API, including scheduled artifact-workspace requests that produce files without a repository. Connected-app automation execution is not available yet, so a schedule cannot, for example, update records in a project tracker on its own. The [automations guide](/docs/automations/) lists what the gallery exposes.
+For an automation with a single schedule, **Edit schedule** changes its cron expression and IANA time zone. The change applies to future requests only and never approves or starts anything.
+
+Two limits on recipes are worth knowing. Every recipe works on a GitHub repository, and its task and trigger are preset. Operators can do more through the API. Automations cannot change data in a connected app, so a schedule cannot, for example, update records in a project tracker. The [automations guide](/docs/automations/) lists the recipes.
+
+### A report without a repository
+
+A report routine needs no repository. Use it for work such as a weekday summary.
+
+1. Open **Work → Routines** and choose **New report routine**.
+2. Enter a name and describe what the report must cover.
+3. Choose the cadence, the time, and the time zone.
+4. Choose **Create routine**.
+
+Each report run also waits for your approval. The [routines guide](/docs/routines-and-reminders/) covers where a report can be posted.
 
 ### Writing the cron expression
 
@@ -62,7 +78,9 @@ Shiba enforces at least five minutes between firings, and missed ticks coalesce 
 
 ## Rehearse before going live
 
-Choose **Start test run** on a routine to rehearse it once. The test run needs your approval, then executes with every write refused: repository pushes, pull request publication, and connector writes are blocked and listed against the run. Read those entries under the routine's **Test runs** to see exactly what it tried.
+The test button is in **Work → Routines**. That list shows report routines, and automations with a schedule or a webhook. A recipe that starts from a GitHub or Slack event, or from **Run now**, is not in it.
+
+Choose **Start test run** to rehearse a routine once. You can test a routine that is turned off. The test run needs your approval, then executes with every write refused: repository pushes, pull request publication, and connector writes are blocked and listed against the run. Read those entries under the routine's **Test runs** to see exactly what it tried.
 
 A test run does not count as a routine result, does not change the schedule, and never opens a pull request. It is the cheapest way to find out that a recipe does more than you expected.
 
@@ -72,7 +90,7 @@ When a schedule fires, Shiba checks a few things before it queues anything:
 
 - **Is the automation enabled?** Both the automation and the deployment-wide `AUTOMATIONS_ENABLED` switch must allow it.
 - **Is it within budget?** Each automation defaults to 20 requests per UTC day. Further requests are refused with a reason.
-- **Do conditions match?** A trigger can include a condition such as "only for issues labelled `bug`". Conditions fail closed: an error or unclear answer skips the request.
+- **Do conditions match?** A trigger can include a condition such as "only for issues labelled `bug`". Recipes have none, and your administrator can add one through the API. Conditions fail closed: an error or unclear answer skips the request.
 - **Is the employee profile unchanged?** Custom employee schedules pin a reviewed profile version. If the profile has changed, the dispatch is skipped as stale rather than silently using new instructions.
 - **Is there capacity?** Run concurrency is limited per orchestrator. Excess requests can be refused rather than guaranteed to wait.
 
@@ -100,4 +118,4 @@ For checkpoint patterns that keep recurring approvals quick, see [human-in-the-l
 
 ## Try it
 
-Open [the app](https://app.tryshiba.dev/tasks/), deploy one recipe against a test repository, and choose **Start test run** before enabling it for real. To run automations on your own infrastructure, start with the [self-hosting guide](/docs/self-hosting/).
+Open [the app](https://app.tryshiba.dev/tasks/), create one scheduled recipe against a test repository, and choose **Disable**. Then open **Work → Routines**, choose **Start test run**, and turn the recipe on when the result looks right. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. To run automations on your own infrastructure, start with the [self-hosting guide](/docs/self-hosting/).

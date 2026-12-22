@@ -5,7 +5,9 @@ description: Test your own Shiba installation before real work, step by step, an
 
 This page is for the person who runs Shiba. Use it to test an installation before your team relies on it.
 
-**Do not treat Shiba as production-ready yet.** No complete run on a live cloud installation is on record. That means approval, container, model, result and pull request in one dated test. Your own test is the evidence that counts.
+**Shiba is in early access. Do not treat it as production-ready yet.** No complete live run is on record yet. That means approval, container, model, result and pull request in one dated test on a cloud installation. Your own test is the evidence that counts.
+
+Run the tests in your personal workspace, because **Turn into task** and **Approvals** work only there.
 
 ## Check the source on your machine
 
@@ -60,18 +62,9 @@ Write down the date, version, settings, results and every open failure. The [rec
 
 The [verification directory](https://github.com/opentoolsorg/shiba/tree/main/docs/verification) holds the dated records, and its README explains them. The [verification log](https://github.com/opentoolsorg/shiba/blob/main/docs/verification/verification.md) lists them by date. Read the date and scope of each record. An old test count does not describe your installation.
 
-## Evidence status (2026-09-24)
-
-This is an old snapshot. It is here because other pages refer to it.
-
-- **Local checks:** type check, lint, 995 tests and the build passed on 2026-09-24. The deploy dry run also passed, with Docker. Nothing was deployed.
-- **Local run:** on 2026-09-19 a run went through `wrangler dev`. It covered the queue, a signed Slack approval, a Docker container, a GitHub clone and an OpenCode start. The model call then returned 401, because no gateway token or provider key was set. Shiba reported the error and cleaned up.
-- **Sign-in check:** a deployed Worker refused requests with forged Access identity headers.
-- **Cloud run:** none.
-
 ## Related
 
 - [Self-hosting](/docs/self-hosting/) to set up the installation.
 - [Security and privacy](/docs/security/) for the limits that protect your credentials.
 - [Product status](/docs/product-status/) for a short view of every feature.
-- [Implementation status](/docs/implementation-status/) for the code behind each part.
+- [Architecture](/docs/architecture/) for the code behind each part.

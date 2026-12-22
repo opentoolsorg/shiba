@@ -5,7 +5,9 @@ description: Create an AI employee for a job you repeat. Set its role, instructi
 
 An AI employee is a saved profile for a job you want help with. It brings its name, instructions, model and task settings to every conversation. Use this page to create one, give it work and control what it can use.
 
-Open **Employees** in the dashboard to manage your employees.
+Open **Employees** in the dashboard to manage your employees. Not sure which job to give one first? See [jobs you can start with](/docs/jobs/).
+
+**Personal and team workspaces differ.** **Turn into task** and **Tool policy** work only in your personal workspace today. In a team workspace, you ask for work in a [group chat](/docs/collaboration/#ask-an-employee-for-work), and an owner or admin gives access to apps.
 
 ## Choose a role
 
@@ -52,10 +54,11 @@ Workspace instructions apply to every employee. If they conflict with the employ
 
 ## Give it a task or a goal
 
-- **For a task,** select **Chat**, describe the outcome, and select **Turn into task**. [Give your first task](/docs/getting-started/) shows each step.
+- **For an answer,** select **Chat** and ask. An answer needs no approval card.
+- **For a task,** select **Chat** in your personal workspace, describe the outcome, and select **Turn into task**. [Give your first task](/docs/getting-started/) shows each step.
 - **For an outcome with a plan,** open the **Goals** section on the employee's page. Read [Employee goals](/docs/employee-goals/) first, because only some roles can run a goal.
 
-Read the exact request before you approve it. Instructions guide the work. They never replace your approval or give access to an app.
+Read the exact request before you approve a task or a goal. Instructions guide the work. They never replace your approval or give access to an app.
 
 ## Give it the right access
 
@@ -63,10 +66,10 @@ These are separate choices:
 
 - A **model connection** powers the employee.
 - An **app connection** links one account, such as a project tracker.
-- **Tool policy** sets which tools a personal employee can use. Open **Tools** on its page and select **Manage in Tool policy**.
+- **Tool policy** sets which tools an employee in your personal workspace can use. Open **Tools** on its page and select **Manage in Tool policy**.
 - **Access** sets who can use an employee in a team workspace. Open **Access** on its page.
 
-Connect only what the job needs. Check the account and the resources that you share. Tool policy is not available for team employees. For the team controls, see [Work with your team](/docs/team-workspaces/).
+Connect only what the job needs. Check the account and the resources that you share. In a team workspace, an owner or admin gives an employee access to a shared app account. [Connections and tools](/docs/connections/#connect-an-app-in-a-team-workspace) has the steps.
 
 A template cannot send campaigns, update customer records or make payments by itself. See [Connections](/docs/connections/).
 
@@ -117,9 +120,17 @@ Open the menu on the employee's card.
 
 In a team workspace, you need manage access to that employee for these actions.
 
-## Employees do not share by themselves
+## What employees share with each other
 
-Employees do not share your private conversations with each other. They do not work as a team without you. Before you share context, check who will see it.
+An employee can ask another employee in the same workspace a question. This is on by default. You can set it to **Ask** or **Off** for each employee in your personal workspace, in **Tool policy**.
+
+- The other employee gets the question and the context that the first employee writes. It does not get the rest of your private chat.
+- It gets no extra access. It can use only tools that the first employee already has.
+- A question never starts a run.
+
+[Let employees ask each other](/docs/team-workspaces/#let-employees-ask-each-other) explains the levels.
+
+To work with people and several employees in one conversation, use a [group chat](/docs/collaboration/). An employee answers there when you mention it. Everyone in the chat can read the answer.
 
 ## Related
 

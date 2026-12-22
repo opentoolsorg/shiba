@@ -5,6 +5,8 @@ description: Install Shiba Desktop, connect it to your server, send messages and
 
 Shiba Desktop is the Shiba dashboard in its own window. It adds a tray menu, notifications, keyboard shortcuts and a small background program, the daemon, that runs local tasks. Use it if you work in Shiba every day or want tasks to run on your own computer.
 
+> **There is no download yet.** The releases page has no release. Until the first one, [build the app from source](#build-from-source).
+
 The app gives you no extra rights. You sign in, approve work and publish results as you do in a browser.
 
 | What the app adds | What stays the same |
@@ -16,7 +18,7 @@ The app gives you no extra rights. You sign in, approve work and publish results
 
 ## Install the app
 
-> **No download is published yet.** The releases page has no release yet. Until the first one, [build the app from source](#build-from-source). The macOS steps below apply when a release is there.
+The macOS steps apply when the first release is there. To use the app now, go to [Build from source](#build-from-source).
 
 ### macOS
 
@@ -65,7 +67,7 @@ pnpm --filter @shiba/desktop start
 
 The first time you open an installed app, it shows **Connect to Shiba**.
 
-1. Choose **Shiba Cloud** for the hosted service at `app.tryshiba.dev`, or **Self-hosted server** for your own.
+1. Choose **Shiba Cloud** for the hosted service at `app.tryshiba.dev`, or **Self-hosted server** for your own. Access to the hosted service is by invitation.
 2. For your own server, enter the **Server address**, such as `https://shiba.example.com`. If you type only the host name, the app adds `https://`.
 3. Select **Continue**.
 
@@ -180,7 +182,7 @@ Before you start, pair the computer. Install OpenCode, Claude Code or Codex on i
 
 > **A local task runs as you.** A local task can use your files and your login environment on this computer. Read the exact request before you approve it.
 
-1. Open a thread and prepare the task. In a chat, select **Turn into task**.
+1. Open a thread in your personal workspace and prepare the task. In a chat, select **Turn into task**. It works only in your personal workspace.
 2. Open the **Cloud** or **Local** selector and choose **Local (Paired computer)**. If you have more than one, choose the computer.
 3. Send the task.
 4. Read the approval card, then approve it. The task starts on your computer.

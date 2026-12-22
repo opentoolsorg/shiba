@@ -2,6 +2,7 @@
 title: How to roll back a bad AI change, stage by stage
 description: A step-by-step guide to undoing AI employee work in Shiba, from an unpublished draft to a merged pull request or a sent message.
 pubDate: 2026-12-01
+updatedDate: 2026-12-22
 category: guide
 summary: What can be undone, what cannot, and the exact steps for each kind of AI change, from drafts and pull requests to memory and tool settings.
 ---
@@ -10,6 +11,8 @@ summary: What can be undone, what cannot, and the exact steps for each kind of A
 
 This guide covers how to undo work an AI employee produced in Shiba, depending on how far that work got before you noticed the problem. Most bad changes are easy to reverse if they are caught before publication, and some are not reversible at all once they leave your systems. Knowing which is which before something goes wrong is most of the work.
 
+The steps here use your personal workspace. Approvals, Tool policy, and automations are there only today.
+
 The general rule: the earlier the stage, the cheaper the rollback. Shiba's approval points exist partly to keep bad changes in the cheap stages.
 
 ## First, stop anything still running
@@ -17,7 +20,7 @@ The general rule: the earlier the stage, the cheaper the rollback. Shiba's appro
 Before undoing anything, make sure nothing new is happening.
 
 1. **Cancel active tasks.** Use the task's controls in the thread. Cancellation may take a moment, so check the status before starting replacement work. Clearing a conversation does not stop a running task; cancel first.
-2. **Reject pending approvals.** Open **Approvals** and reject any request related to the problem. A rejected request does not start.
+2. **Reject pending approvals.** Open **Work → Approvals** and reject any request related to the problem. A rejected request does not start.
 3. **Disable the automation, if one was involved.** Choose **Disable** in **Your automations**. Disabling stops future requests but does not cancel one already queued or running, and a trigger already being evaluated may queue an approval shortly afterwards. Check the approval queue again a little later.
 4. **Turn the tool off, if a tool call was the cause.** In **Tool policy**, set the tool to **Off** for that employee so it cannot be called while you investigate.
 
@@ -60,7 +63,7 @@ Where available, **Version history** on a file card lets you download earlier ca
 
 ### An open pull request
 
-If a pull request was published and you do not want it, close it on GitHub. Closing does not delete the branch; delete it separately if your team's process calls for that. Shiba does not merge pull requests on its own, so an open pull request is still a proposal.
+If a pull request was published and you do not want it, close it on GitHub. Closing does not delete the branch; delete it separately if your team's process calls for that. Publishing does not merge anything, and a merge in Shiba needs its own approval. So an open pull request is still a proposal.
 
 ### A merged pull request
 
@@ -86,7 +89,13 @@ This is why sends, posts, and connected-app writes default to **Ask** and some c
 
 ## For operators: rolling back Shiba itself
 
-Sometimes the problem is not a single change but a bad deployment of Shiba. Operators can return the Worker to its previous version with `npx wrangler rollback`, as described in the [launch guide](/docs/launch/). The [deployment guide](/docs/deployment/) is clear about the limits: rolling back code does not roll back Durable Object data, and it does not undo repository branches or pull requests. Preserve the prior revision and lockfile before updates so a rollback is possible.
+Sometimes the problem is not a single change but a bad deployment of Shiba. Operators can return the Worker to its previous version. Run this from the repository root:
+
+```sh
+npx wrangler rollback -c apps/backend/wrangler.jsonc
+```
+
+The [deployment guide](/docs/deployment/) is clear about the limits: rolling back code does not roll back Durable Object data, and it does not undo repository branches or pull requests. Preserve the prior revision and lockfile before updates so a rollback is possible.
 
 ## After the rollback
 
@@ -95,7 +104,7 @@ Once the immediate problem is fixed, look at why it got through.
 - **Was the brief too vague?** A tighter brief produces a tighter approval card. See [how to write a brief for an AI employee](/blog/write-a-brief-for-an-ai-employee/).
 - **Was a tool on Auto that should be on Ask?**
 - **Did someone approve without reading?** If approvals have become routine, make them smaller and more specific.
-- **Did the automation need a test run first?** **Start test run** executes a routine with every write refused.
+- **Did the automation need a test run first?** **Start test run**, in **Work → Routines**, runs a routine once with every write refused.
 
 Then turn the tool or automation back on, if you still want it.
 
@@ -105,4 +114,4 @@ Shiba keeps bad changes inside reversible stages for as long as it can, but it c
 
 ## Try it
 
-Open [the app](https://app.tryshiba.dev/tasks/), run a small repository task with **Create pull request** on, and practise declining the publication approval so you know where that step is before you need it. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).
+Open [the app](https://app.tryshiba.dev/tasks/), run a small repository task with **Create pull request** on, and practise declining the publication approval so you know where that step is before you need it. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).

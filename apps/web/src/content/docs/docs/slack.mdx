@@ -1,27 +1,57 @@
 ---
 title: Slack
-description: Ask an AI employee for work from a Slack channel or direct message, approve it there, and get the result and files in the same thread.
+description: Ask an AI employee a question in Slack, or give it a coding task, approve the work there, and get the result and files in the same thread.
 ---
 
-Use Slack to give Shiba a task where your team already talks. Shiba asks for approval in the thread before it starts. It then posts the result there.
+Use Slack to work with an AI employee where your team already talks. You can ask in two ways:
+
+| You want | Where you ask | Approval card |
+| --- | --- | --- |
+| **An answer.** "Which three points should our launch post make?" | Mention the employee, or ask in the channel where it answers | No. It answers in the thread. |
+| **Work in a repository, or files.** "Update the README installation steps." | Mention the shared Shiba app, such as `@shiba` | Yes. Work starts only after an approver says yes. |
 
 ## Before you start
 
-Your administrator connects the Shiba app and chooses who can approve work. See [Slack setup](/docs/slack-setup/). Then invite the bot to your channel, or send it a direct message.
+- **For answers,** put an employee in Slack first. It can have its own Slack app, or answer one channel of the shared app. See [Put an employee in Slack](/docs/slack-employees/).
+- **For tasks,** the person who runs Shiba connects the shared app and chooses who can approve. See [Slack setup](/docs/slack-setup/). Then invite the bot to your channel.
 
-## Ask for a task
+The shared app finds only employees of the personal workspace by default. Hire the employee in your personal workspace if you want to use it there. An employee in a team workspace needs its own Slack app.
 
-Mention the bot with a clear request and a GitHub repository URL:
+## Ask a question
+
+In a channel where an employee answers, mention the app and write your question:
+
+> @shiba what are the three main points in these notes? …
+
+If the employee has its own app, mention it by its own name, such as `@Mia`. You can also send that app a direct message.
+
+- The answer comes in the thread, with no approval card.
+- Reply in that thread to ask more. You do not need to mention it again.
+- Everyone in the channel can read the answer.
+- An answer never starts a coding task.
+
+The employee answers from its instructions, its memory and the conversation. It has no connected apps in Slack until someone turns them on. [Put an employee in Slack](/docs/slack-employees/#what-it-can-do) lists what it can and cannot do.
+
+## Ask for a coding task
+
+Mention the shared app with a clear request and a GitHub repository URL:
 
 > @shiba update the README installation steps in https://github.com/owner/repo
 
 If the channel has a default repository, you can leave out the URL. If Shiba cannot find a repository, it asks you for one.
 
-To talk to an AI employee without a coding task, see [Put an employee in Slack](/docs/slack-employees/).
-
 To pick an employee, add its short name to the message, such as `employee:sales-report`. To see the names, mention the bot with the word `employees`.
 
-You can also use the slash command:
+### In a channel where an employee answers
+
+There, the employee treats a new message as a question, even with a repository URL. To start a coding task, add one of these to the message:
+
+- `employee:` and a short name, such as `employee:qa`. That employee does the task.
+- `workspace:` and a name that you choose, such as `workspace:launch-notes`. The task then uses no repository and no employee.
+
+> @shiba employee:qa add a test for the login page in https://github.com/owner/repo
+
+### Use the slash command
 
 ```text
 /shiba https://github.com/owner/repo update the README installation steps
@@ -29,7 +59,7 @@ You can also use the slash command:
 
 The slash command has three differences:
 
-- It always needs the repository URL. It does not use the channel's default repository.
+- It does not use the channel's default repository. Add the URL, or `workspace:` and a name for a task with no repository.
 - It cannot pick an employee.
 - Only you can see its approval card and its result. Use it only if you can approve work. Otherwise, mention the bot.
 
@@ -42,11 +72,11 @@ If the request is wrong, reject it and send a clearer one. Only people on the ap
 
 This approval starts the work only. If the work changes code, Shiba asks for a second approval. That one lets Shiba push the changes and open a pull request. If you reject it, the finished work stays unpublished.
 
-An employee can also ask to use one tool, such as its browser. Your approval allows that exact action for 15 minutes. It does not start work by itself, so the employee must ask for the action again. An action on your connected app account is decided in **Tool policy**, by the person who owns that account.
+During a task, an employee can also ask to use one tool, such as its browser. Your approval allows that exact action for 15 minutes. It does not start work by itself, so the employee must ask for the action again. An action on your connected app account is decided in **Tool policy**, by the person who owns that account.
 
 ## Read the result
 
-Shiba posts progress and the result in the thread. If it opened a pull request, it adds the link. Check the changes before you use them. Slack shows the first 1,500 characters of a long answer. Open the task in Shiba to read all of it.
+Shiba posts progress and the result in the thread. If it opened a pull request, it adds the link. Check the changes before you use them. Slack shows the first 1,500 characters of a long result. Open the task in Shiba to read all of it.
 
 ## Continue in the thread
 
@@ -54,11 +84,9 @@ Reply in a thread where Shiba has worked. You do not need to mention it again. T
 
 - If work is still running, Shiba keeps your reply for the next turn.
 - A short "thanks" gets a check mark, not a new task.
-- Shiba ignores other threads and normal channel messages, unless someone mentions it.
+- Shiba ignores other threads and normal channel messages, unless someone mentions it. An employee can also be set to answer every new message in its channel.
 
 To stop work or mute a thread, see [Chat commands](/docs/chat-commands/).
-
-Replies without a mention need the bot-token connection from [Slack setup](/docs/slack-setup/#configure-access).
 
 ## Send a message with a file
 
@@ -68,7 +96,7 @@ Shiba reads the words of your Slack message, not the files. The approval card na
 
 When an approved task completes, Shiba attaches its [named files](/docs/artifacts/#named-formats-and-limits) to the thread.
 
-To try it, hire the **Sales report** employee. Then mention Shiba with `employee:sales-report`, and give it dates, a currency and figures. Approve the work. Look for `report.pdf` and `sales.xlsx` in the thread. You can also ask for [an image or a video](/docs/media-generation/#generate-media-in-slack).
+To try it, hire the **Sales report** employee in your personal workspace. Then mention Shiba with `employee:sales-report`, and give it dates, a currency and figures. Approve the work. Look for `report.pdf` and `sales.xlsx` in the thread. You can also ask for [an image or a video](/docs/media-generation/#generate-media-in-slack).
 
 **Everyone in the conversation can open an attached file.** Check who is in the channel before you ask for sensitive work.
 
@@ -80,47 +108,25 @@ To try it, hire the **Sales report** employee. Then mention Shiba with `employee
 | The channel is shared with another company | It attaches nothing. The file stays in Shiba. |
 | You used the slash command | It attaches nothing. |
 
-Shiba never sends a file to a different channel and never makes a public download link. To turn off files and Slack media requests, an operator sets `SHIBA_CHANNEL_OUTPUT_DELIVERY=0`. Text replies continue.
+Shiba never sends a file to a different channel and never makes a public download link.
 
 ## Work in a channel shared with another company
 
-Shiba does not post straight into a channel that you share through Slack Connect. It sends the exact reply to one approver in a direct message. Nothing reaches the other company until that person chooses send. See [Slack setup](/docs/slack-setup/#review-replies-to-shared-channels) for the permissions this needs.
+An employee does not answer in a channel that you share through Slack Connect.
+
+For a task there, Shiba does not post straight into the channel. It sends the exact reply to one approver in a direct message. Nothing reaches the other company until that person chooses send. See [Slack setup](/docs/slack-setup/#review-replies-to-shared-channels) for the permissions this needs.
 
 <span id="architecture"></span>
 <span id="setup-instructions"></span>
 
-## Mirror a thread into a team room (operators)
+## For the person who runs Shiba
 
-You can copy new messages from one Slack thread into a Shiba [room](/docs/collaboration/). The room's members can then read that thread, so check who is in the room first.
-
-### Copy Slack messages into the room
-
-1. An operator allows the channel and its owner in `SLACK_CANVAS_OWNERS`. The default allows none.
-2. In Slack, mention the bot in the thread. Shiba then knows the thread.
-3. In the room, the room owner opens the **Slack** tab, selects the thread and chooses **Link**.
-
-Shiba copies only later messages in that thread. A Slack user does not become a Shiba account. To stop the copy, choose **Revoke**.
-
-### Send a room message to Slack
-
-This is off by default. An operator turns it on with these settings:
-
-| Setting | Value |
-| --- | --- |
-| `SLACK_ROOM_OUTBOX_ENABLED` | `true` |
-| `SLACK_BOT_TOKEN` | A bot token from the same Slack workspace as the thread. |
-| `SLACK_APPROVALS_CHANNEL` | The channel that holds the thread. Messages go to this channel only. |
-| `DASHBOARD_APPROVERS` | The people who may approve a message. |
-
-Each message needs its own approval. The approver must be on the list and must be an active member of the room. The author must still be a member when Shiba sends it. Shiba checks both again, with the link and the exact text, just before it sends.
-
-If the network fails during a send, Shiba marks the message **unknown**. It never sends that message again by itself. Check Slack first. If you revoke the link, Shiba sends nothing more. A send that already started can still finish.
-
-A change to the Slack app's events or permissions needs a Slack admin. The admin reviews the change and reinstalls the app.
+- [Slack setup](/docs/slack-setup/): install the shared app and choose who can approve.
+- [Replies without a mention](/docs/slack-setup/#configure-access) need the bot token.
+- [Copy a Slack thread into a team room](/docs/slack-setup/#copy-a-slack-thread-into-a-team-room).
 
 ## Related
 
 - [Put an employee in Slack](/docs/slack-employees/)
-- [Slack setup](/docs/slack-setup/)
 - [Approvals](/docs/approval-gates/)
 - [Chat commands](/docs/chat-commands/)

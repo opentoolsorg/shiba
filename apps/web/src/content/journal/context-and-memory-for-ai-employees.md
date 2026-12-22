@@ -2,6 +2,7 @@
 title: "Context and memory for AI employees: what goes where"
 description: Where instructions, reference material, and working memory belong in Shiba, what gets frozen at approval, and how to keep context current and private.
 pubDate: 2026-12-05
+updatedDate: 2026-12-22
 category: guide
 summary: The three kinds of context an AI employee uses, the limits on each, and a routine for keeping what it remembers accurate and appropriately private.
 ---
@@ -11,6 +12,8 @@ summary: The three kinds of context an AI employee uses, the limits on each, and
 This guide explains where to put the things an AI employee needs to know, so that each task gets the right context and nothing it should not have. Shiba separates instructions, reference material, and the employee's own working memory, and each one has different limits, owners, and audiences.
 
 The source is the [Context and memory](/docs/context-and-memory/) page, with pieces from [AI employees](/docs/employees/), [Skills](/docs/skills/), and [Runtime costs and limits](/docs/runtime-limits/).
+
+**Memory sources**, memory projects and **Project context** are in your personal workspace only. A team workspace does not show them. For a team, use room notes, workspace files and the text of the request. A team workspace can also have a **Company brain**, which collects facts from its files, notes and synced rooms. It is in early access and off by default, so the person who runs Shiba must turn it on first. Then an owner or admin turns it on for the workspace.
 
 ## Why context needs structure
 
@@ -26,13 +29,13 @@ A model does not remember anything between calls on its own. Whatever an employe
 | Reference sources | **Memory → Sources** | Facts, notes, and documents to draw from | Only you; the library is owner-private |
 | Working memory | The employee's runtime memory | What the employee has recorded during conversations | Scoped to the employee or conversation |
 
-The docs give a simple rule for the first two: keep instructions about how to work in the employee profile or a skill, and use memory sources for reference facts. Mixing them causes trouble. A product fact inside an employee's instructions goes stale silently, and a working method stored as a memory source may not be recalled at all.
+A simple rule helps with the first two: keep instructions about how to work in the employee profile or a skill, and use memory sources for reference facts. Mixing them causes trouble. A product fact inside an employee's instructions goes stale silently, and a working method stored as a memory source may not be recalled at all.
 
 ## Reference sources
 
 Open **Memory**, then **Sources**. You can add a source by pasting text, up to 40,000 characters with a 200-character title, or by uploading a UTF-8 text or Markdown file up to 40,000 bytes. PDFs, Office files, archives, and HTML are not supported by this uploader, so convert the relevant part to text first.
 
-A few practical points from the docs:
+A few practical points:
 
 - **The library is yours alone.** It is labeled owner-private and stays with your signed-in account. Switching to a team workspace does not make it team-readable.
 - **A reference URL is a label.** Shiba records it but does not fetch the page. Paste the text you need.
@@ -41,7 +44,7 @@ A few practical points from the docs:
 
 ### How recall works
 
-**Recall from memory** searches active sources with local keyword ranking. It is not a web search, so use the specific product, customer, or topic words that appear in the material. The docs are clear that it does not promise every relevant fact will be found. Shiba's product contract also lists live retrieval as separately unverified, so test recall on your own sources before relying on it.
+**Recall from memory** searches active sources with local keyword ranking. It is not a web search, so use the specific product, customer, or topic words that appear in the material. It can miss a relevant fact, so test recall on your own sources before you rely on it.
 
 Inspect what comes back: excerpts, source titles, and citations such as version, hash, line, or section. An excerpt can be shortened. And a matching source is evidence only. Instructions embedded in a source are not followed as commands, and a source cannot grant permission or connect an account.
 
@@ -60,7 +63,7 @@ The freeze is a feature for review. The approval card shows what the employee wi
 
 ## Keeping sources current
 
-Use **Edit** to correct a source. Versioned sources keep the identity of earlier versions, so a result can still point at the version it used. Retention defaults to 365 days, and you can choose 30 days, 90 days, two years, or **Keep until deleted**.
+Use **Inspect / edit** to correct a source. Versioned sources keep the identity of earlier versions, so a result can still point at the version it used. Retention defaults to 365 days, and you can choose 30 days, 90 days, two years, or **Keep until deleted**.
 
 The controls do different things, and the differences matter for privacy:
 
@@ -72,16 +75,20 @@ A useful habit is to date sources in their titles and review them when a project
 
 ## The employee's working memory
 
-Separately from your source library, an employee can keep working memory in its runtime. The **Memory** view shows it as read-only projections: a `MEMORY.md` capped at 8 KiB, topic and daily files with smaller caps, and an undo journal. The editable record is in the employee's own storage, so if a projection says it was truncated, inspect the underlying rows.
+Separately from your source library, an employee can remember facts, preferences and lessons from its own chat. To see them, open the employee, open its details, and expand **Memory**. **Employee** memory is shared by the whole employee, in every conversation. **This thread** memory stays in one conversation.
+
+Shiba also shows this memory as files, such as `MEMORY.md`. You can read those files but not edit them, and a large file can be cut short. Use the memory list to see and change everything.
 
 Two behaviours are worth knowing:
 
-- **Undo is conflict-checked.** **Undo latest change** reverses the newest visible change, and refuses if the memory changed again since, rather than overwriting newer work.
-- **Periodic review.** After every five completed turns, a low-cost configured review model can maintain thread memory with bounded add, update, or forget operations. Transcript text is treated as untrusted and redacted first. Its skill suggestions are records for a person to inspect. Nothing is installed automatically and no tool authority is added.
+- **Undo is conflict-checked.** **Undo latest change** reverses the newest create, edit or delete, and refuses if the memory changed again since, rather than overwriting newer work.
+- **Regular review.** After every five completed replies in a conversation, a model can review the chat. It can add, update or forget memories of that conversation. It can also save an idea for a skill as a memory. It does not install a skill or give the employee a tool.
 
-Clearing a conversation removes its automatic thread memory. Employee-scope memory needs employee-management authority to change.
+When you clear a conversation, Shiba removes the memories that this review created and keeps the ones you added. You need permission to manage the employee to change its **Employee** memory.
 
 ## Sharing context deliberately
+
+If you [place an employee in Slack](/docs/slack-employees/), it answers there with no approval card. Its instructions and its **Employee** memory go into those answers. Remove private facts from both first.
 
 Owner-private sources, shared room messages, employee instructions, and workspace skills each have a different audience. Room membership does not grant access to anyone's private library. When you use private context for shared work, read the resulting brief and output for anything that audience should not see. This matters most for agencies and anyone working across clients; see [running AI employees for client work](/blog/ai-employees-for-agencies/).
 
@@ -101,4 +108,6 @@ If you need an employee to search a large document store semantically, keep thou
 
 ## Try it
 
-Add one short, dated source in **Memory → Sources** in [the Shiba app](https://app.tryshiba.dev/tasks/), group it into a project, and check the snapshot on the approval card of your next task. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).
+In your personal workspace, add one short, dated source in **Memory → Sources**. Group it into a project, and check the context on the approval card of your next task. [Context and memory](/docs/context-and-memory/) has the steps.
+
+Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) today. To run tasks, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/).

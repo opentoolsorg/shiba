@@ -7,6 +7,22 @@ An approval is your yes to one exact request. This page shows what to check, wha
 
 A role or a set of instructions does not approve any action.
 
+The **Approvals** page and **Tool policy** work only in your personal workspace. In a team, a request shows in the room or in the chat where it was made.
+
+## What needs a yes, and what does not
+
+| Needs a person's yes | Needs no approval card |
+| --- | --- |
+| Each run in a sandbox or on a computer, also from a schedule | An answer in chat, in the app |
+| A pull request, and separately a merge | An answer in a group chat, when you mention an employee |
+| Each tool call that is set to **Ask** | An answer in Slack from an employee that was placed there |
+| Sending an email, or an action in a connected app | A [job](/docs/jobs/), which starts when you press its button |
+| | A tool call that is set to **Auto** |
+
+Employees can ask each other a question without a card, unless you change that level. This gives no extra access and starts no run.
+
+**One exception.** You can approve a task that also asks for a review of its pull request. When new commits reach that pull request, Shiba can start a follow-up review under your first approval. The review reads the changes and does not edit them.
+
 ## Approve a task before it starts
 
 A task in a repository or an artifact workspace waits for a person to approve it.
@@ -50,7 +66,7 @@ The same is true for documents. A draft does not become a sent message without i
 
 ## Choose Ask, Auto or Off for each tool
 
-Open **Employees**, then **Tool policy**, and choose an employee. **Tool policy** works in your personal workspace.
+In your personal workspace, open **Employees**, then **Tool policy**, and choose an employee. The app cannot change these levels for a team employee.
 
 | Level | What happens |
 | --- | --- |
