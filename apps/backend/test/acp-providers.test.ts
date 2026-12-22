@@ -29,12 +29,11 @@ vi.mock("../../frontend/src/live-status", () => ({
 }));
 
 import { ProvidersBoard } from "../../frontend/src/components/ProvidersView";
+import { kvGet } from "./fixtures/kv-get.js";
 
 class FakeKV {
   readonly map = new Map<string, string>();
-  async get(key: string) {
-    return this.map.get(key) ?? null;
-  }
+  readonly get = kvGet((key) => this.map.get(key));
   async put(key: string, value: string) {
     this.map.set(key, value);
   }
@@ -116,6 +115,16 @@ describe("GET /api/providers", () => {
       },
     );
     expect(JSON.stringify(body)).not.toMatch(/sk-|secret-value|setup-token/);
+  });
+
+  it("reads every connection and the default provider in one KV call", async () => {
+    const kv = new FakeKV();
+    await kv.put("acp_provider:default:openai", JSON.stringify({ phase: "connected", authMode: "api-key", updatedAt: 1 }));
+    await kv.put("acp_provider_default:default", "openai");
+    const get = vi.spyOn(kv, "get");
+    const body = await snapshot(await handleAcpProviders(request("/api/providers"), env({}, kv)));
+    expect(body.providers.find((provider) => provider.id === "openai")).toMatchObject({ isDefault: true, connection: { phase: "connected" } });
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it("still lists providers when the connection store is missing", async () => {
@@ -663,7 +672,7 @@ describe("automatic provider defaults", () => {
     let raced = false;
     vi.spyOn(kv, "get").mockImplementation(async (requested) => {
       const value = await get(requested);
-      if (requested === key && !raced) {
+      if ([requested].flat().includes(key) && !raced) {
         raced = true;
         if (action === "disconnect") await kv.delete(key);
         else await kv.put(key, JSON.stringify({ phase: "connected", authMode: "oauth", updatedAt: 3 }));

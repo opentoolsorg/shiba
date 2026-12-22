@@ -3,6 +3,7 @@ import type { Env } from "../src/env.js";
 import { handleMeta } from "../src/meta-routes.js";
 import { readSetupStatus } from "../src/setup-status.js";
 import type { Connection } from "../src/model-connections.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 function setupStatusEnv(overrides: Partial<Env> = {}): Env {
   return {
@@ -300,7 +301,7 @@ describe("GET /api/setup/status subscription diagnostics", () => {
       INTERNAL_SIGNING_KEY: "fixture-internal-key-at-least-32-characters",
       MODEL_CREDENTIAL_KEY: "ab".repeat(32),
       AGENT_TOKENS: {
-        get: async () => null,
+        get: kvGet(() => null),
         put: async () => undefined,
         delete: async () => undefined,
         list: async () => ({ keys: [] }),

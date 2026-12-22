@@ -6,6 +6,7 @@ import { readSetupStatus } from "../src/setup-status.js";
 import { assertRunPreflight } from "../src/run-preflight.js";
 import { resolveCodingRoute } from "../src/model-policy.js";
 import type { Connection } from "../src/model-connections.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 function env(overrides: Partial<Env> = {}): Env {
   return {
@@ -15,7 +16,7 @@ function env(overrides: Partial<Env> = {}): Env {
     CODING_MODEL: "google/gemini-3.5-flash-lite",
     AI_GATEWAY_TOKEN: "gateway-token",
     AGENT_TOKENS: {
-      get: async () => null,
+      get: kvGet(() => null),
       put: async () => undefined,
       delete: async () => undefined,
       list: async () => ({ keys: [] }),
@@ -214,7 +215,7 @@ describe("personal API-key preflight", () => {
     const records = new Map<string, string>();
     const configured = env({ AI_GATEWAY_TOKEN: "", MODEL_CREDENTIAL_KEY: "ab".repeat(32),
       AGENT_TOKENS: {
-        get: async (key: string) => records.get(key) ?? null,
+        get: kvGet((key) => records.get(key)),
         put: async (key: string, value: string) => { records.set(key, value); },
       } as unknown as KVNamespace,
     });
@@ -234,7 +235,7 @@ describe("personal API-key preflight", () => {
     const records = new Map<string, string>();
     const configured = env({ AI_GATEWAY_TOKEN: "", MODEL_CREDENTIAL_KEY: "ab".repeat(32),
       AGENT_TOKENS: {
-        get: async (key: string) => records.get(key) ?? null,
+        get: kvGet((key) => records.get(key)),
         put: async (key: string, value: string) => { records.set(key, value); },
       } as unknown as KVNamespace,
     });

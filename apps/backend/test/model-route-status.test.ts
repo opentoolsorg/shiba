@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import { readModelRoute, readToolSetup } from "../src/model-route-status.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 function kv(records = new Map<string, string>()) {
   return {
-    get: async (key: string) => records.get(key) ?? null,
+    get: kvGet((key) => records.get(key)),
     put: async (key: string, value: string) => { records.set(key, value); },
     delete: async (key: string) => { records.delete(key); },
     list: async () => ({ keys: [] }),

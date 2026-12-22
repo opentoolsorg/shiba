@@ -6,12 +6,11 @@ import { describe, expect, it } from "vitest";
 import type { AcpProvidersSnapshot } from "@shiba/shared";
 import { handleAcpProviders } from "../src/acp-provider-routes.js";
 import type { Env } from "../src/env.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 class FakeKV {
   readonly map = new Map<string, string>();
-  async get(key: string) {
-    return this.map.get(key) ?? null;
-  }
+  readonly get = kvGet((key) => this.map.get(key));
   async put(key: string, value: string) {
     this.map.set(key, value);
   }
