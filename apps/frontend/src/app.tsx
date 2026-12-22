@@ -5281,7 +5281,6 @@ export function App(): React.JSX.Element {
           setSettingsSection(section);
           openView("settings");
         }}
-        onBack={() => openView(DEFAULT_VIEW)}
       />
     );
   } else if (mainView === "inbox") {
@@ -5319,7 +5318,6 @@ export function App(): React.JSX.Element {
         team={Boolean(teamWorkspaceId)}
         onSelect={setSettingsSection}
         onOpenView={openView}
-        onBack={closeSettings}
       />
     );
   }

@@ -1,7 +1,7 @@
 import type { TeamWorkspaceDetail, TeamWorkspaceSummary } from "@shiba/shared";
 import { useState, type FormEvent, type JSX } from "react";
 import { teamWorkspaceRequest } from "../../team-workspaces-client";
-import { SettingsCard, SettingsFacts, SettingsNote, SettingsPageFrame, ReadBoundary, settingsActionClass } from "./SettingsPageChrome";
+import { SettingsCard, SettingsFacts, SettingsPageFrame, ReadBoundary, settingsActionClass } from "./SettingsPageChrome";
 import { MemoryControls } from "./MemoryControls";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
 import { WorkspaceBehaviourSettings } from "./WorkspaceBehaviour";
@@ -79,13 +79,9 @@ function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceI
                   { label: "Members", value: workspace.members.length },
                   { label: "Pending invitations", value: pending === undefined ? "Visible to owners and admins" : pending },
                   { label: "Created", value: formatDay(workspace.createdAt) },
-                  { label: "Settings version", value: workspace.version },
                 ]}
               />
             </SettingsCard>
-            <SettingsNote>
-              A role is a human workspace grant. It does not give any employee, app or machine access. Invitations and role changes are made in Members.
-            </SettingsNote>
             <div>
               <button type="button" className={settingsActionClass} onClick={onOpenTeam}>Open Members<span aria-hidden="true">→</span></button>
             </div>

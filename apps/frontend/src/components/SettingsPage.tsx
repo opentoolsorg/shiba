@@ -7,7 +7,6 @@ import {
 } from "react";
 import {
   Archive,
-  ArrowLeft,
   BarChart3,
   Bell,
   Blocks,
@@ -126,20 +125,18 @@ export interface SettingsPanelProps {
   onSelectSection?: (section: string) => void;
   /** Opens the settings that are app views of their own: Remote access and Analytics. */
   onOpenView?: (view: AppNavView) => void;
-  onBack?: () => void;
   /** A team is selected: list only what works for a team. */
   team?: boolean;
   className?: string;
 }
 
-/** The settings list: back, search, seven links, and the rest behind Advanced. */
+/** The settings list: search, seven links, and the rest behind Advanced. */
 export function SettingsPanel({
   active,
   activeSection,
   onSelect,
   onSelectSection,
   onOpenView,
-  onBack,
   team = false,
   className = "",
 }: SettingsPanelProps): JSX.Element {
@@ -168,19 +165,6 @@ export function SettingsPanel({
       title="Settings"
       className={className}
     >
-      {/* Back to app navigation */}
-      <div className="shrink-0 mb-2 pt-1">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to app"
-          className="flex items-center gap-2 text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) py-1.5 px-2.5 rounded-lg hover:bg-(--secondary-hover) transition-colors w-full"
-        >
-          <ArrowLeft className="size-3.5" strokeWidth={2} aria-hidden="true" />
-          <span>Back to app</span>
-        </button>
-      </div>
-
       <div className="relative shrink-0 mb-3 px-1">
         <Search
           className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-(--muted-foreground-2) pointer-events-none"
@@ -430,7 +414,8 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onBack}
-            className="h-7 touch:min-h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
+            // The computer has the menu beside this page.
+            className="lg:hidden h-7 touch:min-h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
           >
             Back to app
           </button>
@@ -514,7 +499,6 @@ export function SettingsPage({
           active={activeSection}
           onSelect={handleSectionChange}
           onOpenView={onNavigate}
-          onBack={onBack}
           team={team}
         />
         <MainCard className="h-full">{mainCardContent}</MainCard>

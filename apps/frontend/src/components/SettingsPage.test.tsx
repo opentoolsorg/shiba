@@ -20,20 +20,17 @@ afterEach(() => {
 beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => Response.json({}))));
 
 const MAIN = ["General", "Members", "AI and spending", "Slack and Teams", "Account", "Notifications", "Appearance"];
-/** The links on screen, without Back to app and the headings that fold. */
-const links = () => screen.getAllByRole("button").filter((button) => !button.hasAttribute("aria-expanded") && button.getAttribute("aria-label") !== "Back to app").map((button) => button.textContent);
+/** The links on screen, without the headings that fold. */
+const links = () => screen.getAllByRole("button").filter((button) => !button.hasAttribute("aria-expanded")).map((button) => button.textContent);
 
 describe("SettingsPanel", () => {
   it("shows seven links, and the rest only behind Advanced, which this browser remembers", () => {
-    const onBack = vi.fn();
     const onSelect = vi.fn();
     const onOpenView = vi.fn();
-    const view = render(<SettingsPanel active="account" onSelect={onSelect} onOpenView={onOpenView} onBack={onBack} />);
+    const view = render(<SettingsPanel active="account" onSelect={onSelect} onOpenView={onOpenView} />);
     expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
     expect(links()).toEqual(MAIN);
     expect(screen.getByRole("button", { name: "Account" }).getAttribute("aria-current")).toBe("page");
-    fireEvent.click(screen.getByRole("button", { name: "Back to app" }));
-    expect(onBack).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
     for (const heading of ["Work", "Connections and access", "Records and deployment"]) expect(screen.getByRole("region", { name: heading })).toBeTruthy();

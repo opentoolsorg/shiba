@@ -224,7 +224,7 @@ describe("legacy shell URL preservation", () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/app/?tab=settings&oauth_return=keep&section=account#callback-state");
     render(<App />);
-    await screen.findAllByRole("button", { name: "Back to app" });
+    await screen.findByRole("button", { name: "Back to app" });
     await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     const params = new URLSearchParams(window.location.search);
     expect(params.get("oauth_return")).toBe("keep");
@@ -2297,11 +2297,11 @@ describe("app Work and Threads routing", () => {
   it("renders Settings as a page with the section in the URL and returns with Back to app", async () => {
     window.history.replaceState(null, "", "/settings/?section=account");
     render(<App />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Back to app" }))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Back to app" }));
     await screen.findByRole("heading", { level: 1, name: "Employees" });
     expect(window.location.pathname).toBe("/custom-agents/");
     await openSettingsFromAccountMenu();
-    await screen.findAllByRole("button", { name: "Back to app" });
+    await screen.findByRole("button", { name: "Back to app" });
     expect(window.location.pathname).toBe("/settings/");
     expect(window.location.search).toContain("section=");
   });
@@ -3391,7 +3391,7 @@ describe("personal provider task selection", () => {
     await waitFor(() => expect(screen.getByTestId("selected-harness").textContent).toBe("codex-subscription"));
     fireEvent.click(screen.getByRole("button", { name: "Choose Claude API" }));
     await openSettingsFromAccountMenu();
-    fireEvent.click((await screen.findAllByRole("button", { name: "Back to app" }))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Back to app" }));
     await waitFor(() => expect(screen.getByTestId("selected-harness").textContent).toBe("claude-code"));
   });
 });
