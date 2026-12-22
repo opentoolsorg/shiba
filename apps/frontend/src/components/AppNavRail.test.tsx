@@ -13,8 +13,8 @@ import { AppShell } from "../layouts/AppShell";
 afterEach(cleanup);
 
 // The rail button's name is its label plus the visually hidden pending count. The test DOM's
-// name computation may insert a space between the two spans; a browser reads "Needs you, 3 pending approvals".
-const NEEDS_YOU_WITH_COUNT = /^Needs you ?, 3 pending approvals$/;
+// name computation may insert a space between the two spans; a browser reads "Needs you, 3 waiting".
+const NEEDS_YOU_WITH_COUNT = /^Needs you ?, 3 waiting$/;
 
 it("does not invent an operator identity", () => {
   expect(workspaceLabel(null)).toEqual({ name: "Signed in", detail: "This workspace" });
@@ -59,14 +59,14 @@ describe("the desktop menu", () => {
     fireEvent.click(menu().querySelector(`[data-rail-area="${id}"]`)!);
     expect(onNavigate).toHaveBeenLastCalledWith(defaultView);
   });
-  it("counts pending approvals on Needs you, and nowhere else", () => {
+  it("counts what waits on Needs you, and nowhere else", () => {
     const onNavigate = vi.fn();
     render(<AppNavRail activeView="threads" onNavigate={onNavigate} pendingApprovalCount={3} />);
     const needsYou = within(menu()).getByRole("button", { name: NEEDS_YOU_WITH_COUNT });
     expect(within(needsYou).getByText("3").getAttribute("aria-hidden")).toBe("true");
-    expect(within(menu()).getAllByText(", 3 pending approvals")).toHaveLength(1);
+    expect(within(menu()).getAllByText(", 3 waiting")).toHaveLength(1);
     fireEvent.click(needsYou);
-    expect(onNavigate).toHaveBeenLastCalledWith("approvals");
+    expect(onNavigate).toHaveBeenLastCalledWith("operations");
   });
   it("opens More in place, and keeps it open on one of its pages", () => {
     const onNavigate = vi.fn();

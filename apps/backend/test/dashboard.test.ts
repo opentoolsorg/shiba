@@ -58,7 +58,7 @@ import { AnalyticsView } from "../../frontend/src/components/AnalyticsView";
 import { AutomationsView } from "../../frontend/src/components/AutomationsView";
 import { DashboardView } from "../../frontend/src/components/DashboardView";
 import { DiffView } from "../../frontend/src/components/DiffView";
-import { ApprovalsView } from "../../frontend/src/components/ApprovalsView";
+import { NeedsYouView } from "../../frontend/src/components/NeedsYouView";
 import { OnboardingModal, ONBOARDING_STEPS } from "../../frontend/src/components/OnboardingModal";
 import { TaskForm } from "../../web/src/components/TaskForm";
 import { Tooltip } from "../../frontend/src/components/Tooltip";
@@ -266,7 +266,7 @@ describe("dashboard rendering", () => {
     expect(markup).not.toContain("Usage, Costs &amp; Run Metrics");
   });
 
-  it("renders standalone DiffView and ApprovalsView with empty states", () => {
+  it("renders standalone DiffView and NeedsYouView with empty states", () => {
     const diffMarkup = renderToStaticMarkup(
       React.createElement(DiffView, {
         runs: [],
@@ -278,24 +278,28 @@ describe("dashboard rendering", () => {
     expect(diffMarkup).not.toContain('aria-label="Select run for diff inspection"');
 
     const approvalsMarkup = renderToStaticMarkup(
-      React.createElement(ApprovalsView, {
-        pendingApprovals: [],
-        decisions: {},
-        onDecideApproval: vi.fn(),
-        storedApprovals: [],
-        storedApprovalDecisions: {
+      React.createElement(NeedsYouView, {
+        items: [],
+        onRefresh: vi.fn(),
+        onOpenProblem: vi.fn(),
+        onOpenTask: vi.fn(),
+        onOpenRun: vi.fn(),
+        approvals: {
           decisions: {},
-          conflicts: {},
-          receipts: {},
-          decide: async () => ({ status: "ignored" as const }),
+          onDecide: vi.fn(),
+          stored: {
+            decisions: {},
+            conflicts: {},
+            receipts: {},
+            decide: async () => ({ status: "ignored" as const }),
+          },
+          decided: [],
         },
-        decidedStoredApprovals: [],
-        storedApprovalsError: null,
       })
     );
-    expect(approvalsMarkup).toContain("Approvals");
-    expect(approvalsMarkup).toContain("No approvals waiting");
-    expect(approvalsMarkup).toContain("0 open");
+    expect(approvalsMarkup).toContain("Needs you");
+    expect(approvalsMarkup).toContain("Nothing needs you");
+    expect(approvalsMarkup).not.toContain("0 open");
     expect(approvalsMarkup).toContain("Audit log");
     expect(approvalsMarkup).not.toContain("Zero-Trust");
   });

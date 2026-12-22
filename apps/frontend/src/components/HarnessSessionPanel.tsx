@@ -21,13 +21,16 @@ interface HarnessBoard {
 
 /**
  * Live Codex/Claude session: events, a tool approval, the checkpoint diff,
- * and interrupt. Mounted only when the caller asks — the Approvals page
+ * and interrupt. Mounted only when the caller asks — the Needs you page
  * tests stub fetch and must stay quiet when this is off.
  */
 export function HarnessSessionPanel({
   enabled = false,
+  onWaitingChange,
 }: {
   enabled?: boolean;
+  /** Tells the page whether a live session waits for a decision here. */
+  onWaitingChange?: (waiting: boolean) => void;
 }): JSX.Element | null {
   const [board, setBoard] = useState<HarnessBoard | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -52,6 +55,9 @@ export function HarnessSessionPanel({
     const timer = setInterval(() => void load(), 2000);
     return () => clearInterval(timer);
   }, [enabled, load]);
+
+  const waiting = !hidden && (board?.runs ?? []).some((run) => run.approvals.some((approval) => approval.decision === undefined));
+  useEffect(() => onWaitingChange?.(waiting), [onWaitingChange, waiting]);
 
   if (!enabled || hidden || board === null) return null;
   return <>{(board.runs ?? []).map((run) => <LiveHarnessRun key={run.sandboxId} run={run} load={load} />)}</>;

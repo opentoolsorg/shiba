@@ -1,5 +1,5 @@
 import { type JSX, useState } from "react";
-import { ChevronRight, Clock, Inbox, LayoutGrid, List, Network, Search } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, LayoutGrid, List, Network, Search } from "lucide-react";
 import { WorkStatusIcon, workListGroup } from "./WorkListView";
 import type { WorkHeaderViewMode } from "./WorkHeader";
 
@@ -24,8 +24,8 @@ export interface WorkLeftPanelProps {
   selectedId?: string | null;
   onOpenTask: (id: string) => void;
   onSearch?: () => void;
-  /** Stalled or orphaned work that is not a task; one row in Needs you when there is any. */
-  inbox?: { count: number; onOpen: () => void };
+  /** Problems that are not tasks; one row that opens the Needs you page when there is any. */
+  problems?: { count: number; onOpen: () => void };
   className?: string;
 }
 
@@ -53,7 +53,7 @@ export function WorkLeftPanel({
   selectedId,
   onOpenTask,
   onSearch,
-  inbox,
+  problems,
   className = "",
 }: WorkLeftPanelProps): JSX.Element {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -99,8 +99,8 @@ export function WorkLeftPanel({
       <div className="flex min-h-0 flex-col gap-1">
         {SECTIONS.map((section) => {
           const rows = lists[section.id];
-          const inboxRow = section.id === "needsYou" && inbox && inbox.count > 0 ? inbox : undefined;
-          const total = rows.length + (inboxRow?.count ?? 0);
+          const problemRow = section.id === "needsYou" && problems && problems.count > 0 ? problems : undefined;
+          const total = rows.length + (problemRow?.count ?? 0);
           const open = !collapsed.has(section.id);
           const listId = `work-left-${section.id}`;
           return (
@@ -137,12 +137,12 @@ export function WorkLeftPanel({
                           </button>
                         </li>
                       ))}
-                      {inboxRow ? (
+                      {problemRow ? (
                         <li>
-                          <button type="button" onClick={inboxRow.onOpen} className={`shiba-nav-item ${focusRing}`}>
-                            <Inbox className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                            <span className="min-w-0 flex-1 truncate">Inbox</span>
-                            <span className="tabular-nums text-[12px] text-(--muted-foreground-3)">{inboxRow.count}</span>
+                          <button type="button" onClick={problemRow.onOpen} className={`shiba-nav-item ${focusRing}`}>
+                            <AlertTriangle className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span className="min-w-0 flex-1 truncate">Problems</span>
+                            <span className="tabular-nums text-[12px] text-(--muted-foreground-3)">{problemRow.count}</span>
                           </button>
                         </li>
                       ) : null}

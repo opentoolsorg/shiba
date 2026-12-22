@@ -4,10 +4,12 @@ import type { JSX } from "react";
 export function LoadErrorState({
   message,
   onRetry,
+  retryLabel = "Retry",
   action,
 }: {
   message: string;
   onRetry: () => void;
+  retryLabel?: string;
   /** An optional fix the user can take besides retrying, such as signing in again. */
   action?: { label: string; onClick: () => void };
 }): JSX.Element {
@@ -32,7 +34,7 @@ export function LoadErrorState({
         onClick={onRetry}
         className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) hover:bg-(--primary-soft-hover) rounded-button px-3 py-1.5 touch:min-h-11 transition-colors"
       >
-        Retry
+        {retryLabel}
       </button>
       </div>
     </div>

@@ -41,7 +41,8 @@ import { TOKEN_PREFIX } from "../src/agent-tokens.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { SessionsSidebar } from "../../frontend/src/components/SessionsSidebar";
-import { ApprovalsView } from "../../frontend/src/components/ApprovalsView";
+import { NeedsYouView } from "../../frontend/src/components/NeedsYouView";
+import { buildNeedsYouItems } from "../../frontend/src/state/needs-you";
 
 /** In-memory KV standing in for AGENT_TOKENS — stores JSON strings like the real binding. */
 class FakeKV {
@@ -236,28 +237,42 @@ describe("SessionsSidebar agents group", () => {
   });
 });
 
-describe("ApprovalsView unified pending list", () => {
-  const baseProps = {
-    pendingApprovals: [] as never[],
-    decisions: {},
-    onDecideApproval: noop,
-    storedApprovals: [] as never[],
-    storedApprovalDecisions: {
-      decisions: {},
-      conflicts: {},
-      receipts: {},
-      decide: async () => ({ status: "ignored" as const }),
-    },
-    decidedStoredApprovals: [] as never[],
-    storedApprovalsError: null,
-    onRefresh: noop,
-  };
+describe("NeedsYouView unified pending list", () => {
+  const renderList = (input: Partial<Parameters<typeof buildNeedsYouItems>[0]>, orchestratorName?: string) =>
+    renderToStaticMarkup(
+      React.createElement(NeedsYouView, {
+        items: buildNeedsYouItems({
+          toolApprovals: [],
+          toolDecisions: {},
+          storedApprovals: [],
+          storedDecisions: {},
+          tasks: [],
+          sources: { requests: [], questions: [], problems: [] },
+          ...input,
+        }),
+        onRefresh: noop,
+        onOpenProblem: noop,
+        onOpenTask: noop,
+        onOpenRun: noop,
+        approvals: {
+          decisions: {},
+          onDecide: noop,
+          stored: {
+            decisions: {},
+            conflicts: {},
+            receipts: {},
+            decide: async () => ({ status: "ignored" as const }),
+          },
+          decided: [],
+          orchestratorName,
+        },
+      }),
+    );
 
   it("renders one pending list holding chat and stored approvals with agent names", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(ApprovalsView, {
-        ...baseProps,
-        pendingApprovals: [
+    const markup = renderList(
+      {
+        toolApprovals: [
           {
             messageId: "m1",
             toolCallId: "tc1",
@@ -294,8 +309,8 @@ describe("ApprovalsView unified pending list", () => {
             publishPullRequest: true,
           },
         ],
-        orchestratorName: "default",
-      }),
+      },
+      "default",
     );
     // One merged group — not two separate sections.
     expect(markup).toContain("Waiting");
@@ -315,23 +330,20 @@ describe("ApprovalsView unified pending list", () => {
   });
 
   it("falls back to the repoUrl mailbox when an email payload lacks mailbox", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(ApprovalsView, {
-        ...baseProps,
-        storedApprovals: [
-          {
-            threadKey: "default",
-            approvalId: "apv-del",
-            repoUrl: "agent-b@shiba.dev",
-            task: "Delete email eml-9",
-            status: "pending",
-            createdAt: Date.now(),
-            kind: "email_delete",
-            payload: { email_id: "eml-9" },
-          },
-        ],
-      }),
-    );
+    const markup = renderList({
+      storedApprovals: [
+        {
+          threadKey: "default",
+          approvalId: "apv-del",
+          repoUrl: "agent-b@shiba.dev",
+          task: "Delete email eml-9",
+          status: "pending",
+          createdAt: Date.now(),
+          kind: "email_delete",
+          payload: { email_id: "eml-9" },
+        },
+      ],
+    });
     expect(markup).toContain("Email delete");
     expect(markup).toContain("agent-b@shiba.dev");
   });

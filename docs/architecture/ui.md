@@ -130,13 +130,34 @@ team workspace polls it on every page.
 
 Menus list only pages that open in the selected workspace. `isViewListedForScope`
 (`apps/frontend/src/app-navigation.ts`) is the one rule, and the menu, the phone drawer, search and
-the Alt+number shortcuts all read it. A team does not see Approvals,
+the Alt+number shortcuts all read it. A team does not see
 Tasks, Swarm, Activity, Tool policy, Chief of staff, Automations, Outputs, Spaces,
 Mailbox or Analytics until each one works for a team: add the view to
 `TEAM_WORKSPACE_VIEWS` when it does. For a team, Memory is named Company brain. The menu shows it only
 after `GET /api/brain/settings` answers, and hides it on a 404, which means that the deployment has
 the brain off. An unlisted page keeps its address, and a direct link in a team shows the
 personal-workspace notice.
+
+Needs you is one page (`components/NeedsYouView.tsx`) in a personal and a team workspace. The menu
+opens it as `operations`; `approvals` is its older address and shows the same page. It is one list,
+newest first, built by `buildNeedsYouItems` (`state/needs-you.ts`), and the menu, search and the page
+count that same list. The sources are:
+
+| Entry | Source | Where it is decided |
+| --- | --- | --- |
+| Personal approval | chat tool calls and `GET /api/approvals` | On the card |
+| Team approval | shared tasks with `viewerCanApprove` | On the card (`RoomApprovalReview`), only by the requester |
+| Request of an AI employee | `GET /api/employee-tools/approvals` | On the card; an MCP request opens Tool policy |
+| Question | `questions` of `GET /api/needs-you` | On the card (`UiBlockQuestions`) |
+| Team task to approve, review or unblock | `teamWorkNeedsYouReason` | In Work |
+| Problem | `GET /api/operational-inbox`, without its approvals | On the page that owns it |
+
+A problem is listed only when its page opens in the selected workspace, so a team does not see failed
+automations. A source that fails is named above the list with Try again, and then the page never says
+"Nothing needs you". An answered card stays with its result until the page closes, but it is not
+counted. Stopped runs (`blocked` of `GET /api/needs-you`), mentions and suggestions are not listed:
+nothing marks a stopped run as seen, and the bell owns mentions. The sources are read every 15 seconds
+on the page and every minute elsewhere. Personal decisions and the audit log are under History.
 
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&workspace=ws_<id>` for a team workspace and `&section=profile|work|goals|tools|access`
