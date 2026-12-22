@@ -4,6 +4,7 @@ import { acceptBrainClaim, reconcileBrainGroup } from "../src/brain/brain-confir
 import { brainCompanyCardBlock, brainThreadContextBlock } from "../src/brain/brain-context.js";
 import { BrainReader } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
+import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { handleBrain } from "../src/brain/brain-routes.js";
 import { BrainStore } from "../src/brain/brain-store.js";
 import {
@@ -96,6 +97,8 @@ async function fixture() {
   );
   await acceptTeamWorkspaceInvitation(env, BEN, invite.token, 3);
   const workspaceId = workspace.workspaceId;
+  // The brain runs only for a workspace that turned it on; these tests cover a workspace that did.
+  await setCompanyBrainEnabled(env, workspaceId, true, ADA);
   const call = async (path: string, method = "GET", body?: unknown, user = ADA) => {
     state.userId = user;
     const response = await handleBrain(
@@ -347,6 +350,57 @@ describe("company brain routes", () => {
       SHIBA_COMPANY_BRAIN: "0",
     } as Env);
     expect(response!.status).toBe(404);
+  });
+
+  it("stays off for a workspace until an owner turns it on, and only owners and admins switch it", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    room.say("m1", "Falcon ships on Friday.", now - 5 * 60_000);
+    // Off: routes answer as when the deployment flag is off, and no room or context is read.
+    expect(await f.call("/api/brain/entities")).toEqual({
+      status: 404,
+      body: { error: "The company brain is off on this deployment." },
+    });
+    const fact = { subject: "Falcon", subjectKind: "project", predicate: "status", value: "Paused" };
+    expect((await f.call("/api/brain/corrections", "POST", { action: "state_fact", fact })).status).toBe(404);
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+    expect(await brainThreadContextBlock(f.env, "slack:T1:C1:1700000000.000100")).toBe("");
+    expect(await brainCompanyCardBlock(f.env, `team:${f.workspaceId}`)).toBe("");
+    // A member reads the switch but cannot change it; a cross-site write is refused.
+    expect(await f.call("/api/brain/settings", "GET", undefined, BEN)).toEqual({
+      status: 200,
+      body: { enabled: false, canEdit: false },
+    });
+    expect((await f.call("/api/brain/settings", "PUT", { enabled: true }, BEN)).status).toBe(403);
+    const crossSite = await handleBrain(
+      new Request("https://shiba.test/api/brain/settings", {
+        method: "PUT",
+        headers: { Origin: "https://evil.test", "Content-Type": "application/json", "X-Shiba-Workspace": f.workspaceId },
+        body: JSON.stringify({ enabled: true }),
+      }),
+      f.env,
+    );
+    expect(crossSite!.status).toBe(403);
+    expect((await f.call("/api/brain/settings", "PUT", { enabled: "yes" })).status).toBe(400);
+    expect(await f.call("/api/brain/settings")).toEqual({ status: 200, body: { enabled: false, canEdit: true } });
+    // The owner turns it on: routes and the room schedule work.
+    expect(await f.call("/api/brain/settings", "PUT", { enabled: true })).toEqual({
+      status: 200,
+      body: { enabled: true, canEdit: true },
+    });
+    expect((await f.call("/api/brain/corrections", "POST", { action: "state_fact", fact })).status).toBe(200);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    // The personal workspace's own dashboard user may switch it too.
+    const personal = await handleBrain(new Request("https://shiba.test/api/brain/settings"), f.env);
+    expect(await personal!.json()).toEqual({ enabled: false, canEdit: true });
+    // With the deployment flag off the settings route is gone too, so the dashboard hides the card.
+    const flagOff = await handleBrain(new Request("https://shiba.test/api/brain/settings"), {
+      ...f.env,
+      SHIBA_COMPANY_BRAIN: "0",
+    } as Env);
+    expect(flagOff!.status).toBe(404);
   });
 
   it("lets a member state a fact, read the record and its page, and blocks cross-site writes", async () => {

@@ -3,6 +3,9 @@
  * so a viewer sees only claims from sources they can read. Review actions (accept, dismiss,
  * resolve, edit, merge, alias, state a fact) need a same-origin browser request, a workspace
  * member role, and read access to every claim or record they touch.
+ *
+ * `/api/brain/settings` reads and sets the workspace switch. Every other route answers 404 until
+ * the workspace's owner or admin turns the brain on, the same as when the deployment flag is off.
  */
 
 import type { MeetingCaptureStatus } from "@shiba/shared";
@@ -17,8 +20,12 @@ import type { Env } from "../env.js";
 import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
 import { meetingKey } from "../meeting-capture.js";
 import { createNote } from "../notes/notes-store.js";
-import { resolveOrgForApiRequest } from "../org-request-auth.js";
-import { requireSameOriginBrowserMutation, resolveRequestIdentity } from "../request-auth.js";
+import { DASHBOARD_ORG_ID, resolveOrgForApiRequest } from "../org-request-auth.js";
+import {
+  requireApplicationJson,
+  requireSameOriginBrowserMutation,
+  resolveRequestIdentity,
+} from "../request-auth.js";
 import {
   acceptBrainClaim,
   BrainConfirmError,
@@ -27,7 +34,7 @@ import {
   reconcileBrainGroup,
   stateBrainFact,
 } from "./brain-confirm.js";
-import { companyBrainEnabled } from "./brain-ingest.js";
+import { companyBrainEnabled, companyBrainOnFor, setCompanyBrainEnabled } from "./brain-ingest.js";
 import { BrainReader } from "./brain-read.js";
 import { brainAliasOf } from "./brain-text.js";
 
@@ -239,8 +246,33 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
   if (org.principal)
     return json({ error: "The company brain is managed from a signed-in dashboard session." }, 403);
   const workspaceId = org.workspace?.workspaceId ?? org.orgId.replace(/^team:/, "");
-  const reader = new BrainReader(env, userId, workspaceId);
   const path = url.pathname;
+
+  // The workspace switch is read and set here, before the gate below, so an owner can turn it on.
+  if (path === "/api/brain/settings") {
+    // Owners and admins of a team workspace, or the personal dashboard user, decide; members read.
+    const canEdit = org.workspace
+      ? org.workspace.role === "owner" || org.workspace.role === "admin"
+      : org.orgId === DASHBOARD_ORG_ID;
+    if (request.method === "GET")
+      return json({ enabled: await companyBrainOnFor(env, workspaceId), canEdit });
+    if (request.method !== "PUT") return json({ error: "Method not allowed." }, 405);
+    const blocked = requireSameOriginBrowserMutation(request);
+    if (blocked) return blocked;
+    if (!canEdit)
+      return json({ error: "Workspace owner or admin permission is required." }, 403);
+    const contentError = requireApplicationJson(request);
+    if (contentError) return contentError;
+    const body = (await request.json().catch(() => null)) as { enabled?: unknown } | null;
+    if (typeof body?.enabled !== "boolean")
+      return json({ error: "enabled must be true or false." }, 400);
+    await setCompanyBrainEnabled(env, workspaceId, body.enabled, userId);
+    return json({ enabled: await companyBrainOnFor(env, workspaceId), canEdit });
+  }
+
+  if (!(await companyBrainOnFor(env, workspaceId)))
+    return json({ error: "The company brain is off on this deployment." }, 404);
+  const reader = new BrainReader(env, userId, workspaceId);
 
   if (path === "/api/brain/corrections") {
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);

@@ -1,12 +1,13 @@
 /**
  * Room context at the start of an employee turn: when an orchestrator thread belongs to a
  * synced Slack channel, list the people and projects that room has discussed (names and ids
- * only, from `brainRoomContextBlock`). Off unless SHIBA_COMPANY_BRAIN=1.
+ * only, from `brainRoomContextBlock`). Off unless SHIBA_COMPANY_BRAIN=1 and the workspace
+ * turned the brain on.
  */
 import type { Env } from "../env.js";
 import { workspaceFactsThread } from "../workspace-channel-facts.js";
 import { brainWorkspaceForCollaboration } from "./brain-access.js";
-import { companyBrainEnabled } from "./brain-ingest.js";
+import { brainWorkspaceForOrg, companyBrainEnabled, companyBrainOnFor } from "./brain-ingest.js";
 import { brainRoomContextBlock } from "./brain-read.js";
 import { brainPromptSafe } from "./brain-text.js";
 
@@ -27,11 +28,9 @@ export async function brainThreadContextBlock(
     // A channel linked into two workspaces is ambiguous: load nothing rather than guess.
     if (links.results.length !== 1) return "";
     const link = links.results[0]!;
-    return brainRoomContextBlock(
-      env,
-      brainWorkspaceForCollaboration(link.workspace_id),
-      link.room_id,
-    );
+    const workspaceId = brainWorkspaceForCollaboration(link.workspace_id);
+    if (!(await companyBrainOnFor(env, workspaceId))) return "";
+    return brainRoomContextBlock(env, workspaceId, link.room_id);
   } catch {
     return "";
   }
@@ -51,8 +50,8 @@ const CARD_INDEX_LIMIT = 60;
  * record's stored name can come from a source that is not listed here.
  */
 export async function brainCompanyCardBlock(env: Env, orgId: string): Promise<string> {
-  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return "";
-  const workspaceId = orgId.replace(/^team:/, "");
+  const workspaceId = brainWorkspaceForOrg(orgId);
+  if (!(await companyBrainOnFor(env, workspaceId))) return "";
   try {
     const rows = await env.AGENT_AUDIT.prepare(
       `SELECT e.id, c.subject AS name, e.kind, MAX(c.stated_at) AS last_stated

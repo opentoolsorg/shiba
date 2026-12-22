@@ -54,9 +54,14 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
   const store = new BrainStore(env.AGENT_AUDIT, () => now);
   // Only rooms whose backfill is done: backfill brings in a room's whole history, older than the
   // look-back, so a room that finishes backfill starts from its first message. The least
-  // recently visited rooms go first, so quiet rooms cannot fill every tick.
+  // recently visited rooms go first, so quiet rooms cannot fill every tick. Only workspaces that
+  // turned the brain on take part; the join filters them in SQL, so rooms of workspaces that are
+  // off cannot fill the tick. The CASE maps a room's workspace to the brain id the way
+  // `brainWorkspaceForCollaboration` does (team `ws_…` ids stay, the rest are "self-hosted").
   const links = await env.AGENT_AUDIT.prepare(
     `SELECT l.workspace_id, l.room_id FROM sync_channel_links l
+     JOIN brain_workspace_settings s ON s.enabled = 1
+       AND s.workspace_id = CASE WHEN substr(l.workspace_id, 1, 3) = 'ws_' THEN l.workspace_id ELSE 'self-hosted' END
      LEFT JOIN brain_source_cursors c ON c.room_id = l.room_id
      WHERE l.active=1 AND l.state='syncing'
      GROUP BY l.workspace_id, l.room_id

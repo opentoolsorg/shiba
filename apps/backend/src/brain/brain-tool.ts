@@ -6,7 +6,8 @@
  * One write: `brain_remember`, chat only. It saves a fact the person in the chat stated, and
  * it always asks that person to approve the exact fact first (`needsApproval`), so a model
  * cannot store something a document or another agent said in a person's name. MCP clients
- * get no write tool. All tools register only when SHIBA_COMPANY_BRAIN=1.
+ * get no write tool. All tools register only when SHIBA_COMPANY_BRAIN=1, and each call
+ * answers `BRAIN_UNAVAILABLE` unless the caller's workspace turned the brain on.
  */
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
@@ -27,7 +28,7 @@ import { KNOWLEDGE_SEARCH_SCOPE } from "../knowledge/knowledge-tool.js";
 import type { ToolRegistry } from "../mcp-gateway.js";
 import { InputError } from "../security.js";
 import { BrainConfirmError, stateBrainFact } from "./brain-confirm.js";
-import { companyBrainEnabled } from "./brain-ingest.js";
+import { brainWorkspaceForOrg, companyBrainEnabled, companyBrainOnFor } from "./brain-ingest.js";
 import { BRAIN_DATA_NOTE, BrainReader, renderBrainEntityPage } from "./brain-read.js";
 
 export const BRAIN_LOOKUP_DESCRIPTION =
@@ -46,6 +47,13 @@ export const BRAIN_SAME_ENTITY_DESCRIPTION =
 export function brainToolsConfigured(env: Pick<Env, "AGENT_AUDIT">): boolean {
   return companyBrainEnabled(env) && Boolean(env.AGENT_AUDIT);
 }
+
+/** Tools register for the whole deployment; each call answers this when its workspace is off. */
+export const BRAIN_UNAVAILABLE = {
+  ok: false,
+  unavailable: true,
+  message: "The company brain is off for this workspace. A workspace owner or admin can turn it on in settings.",
+} as const;
 
 export async function runBrainTool(
   env: Env,
@@ -122,7 +130,12 @@ export function registerBrainMcpTools(registry: ToolRegistry, env: Env): void {
         const parsed = definition.schema.safeParse(args);
         if (!parsed.success)
           throw new InputError(parsed.error.issues[0]?.message ?? "Invalid arguments.");
-        const workspaceId = (ctx.principal.orgId ?? "self-hosted").replace(/^team:/, "");
+        const workspaceId = brainWorkspaceForOrg(ctx.principal.orgId);
+        if (!(await companyBrainOnFor(env, workspaceId)))
+          return {
+            content: [{ type: "text", text: JSON.stringify(BRAIN_UNAVAILABLE, null, 2) }],
+            isError: true,
+          };
         const payload = await runBrainTool(
           env,
           ctx.principal.principal,
@@ -177,7 +190,9 @@ export async function rememberBrainFact(
 export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: string }): ToolSet {
   const userId = ctx.userId;
   if (!userId || !brainToolsConfigured(env)) return {};
-  const workspaceId = (ctx.orgId ?? "self-hosted").replace(/^team:/, "");
+  const workspaceId = brainWorkspaceForOrg(ctx.orgId);
+  // Tool creation is sync, so the workspace switch is read on each call.
+  const on = () => companyBrainOnFor(env, workspaceId);
   return {
     ...Object.fromEntries(
       TOOLS.map((definition) => [
@@ -186,7 +201,9 @@ export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: s
           description: definition.description,
           inputSchema: definition.schema,
           execute: async (input: unknown) =>
-            runBrainTool(env, userId, workspaceId, definition.name, input),
+            (await on())
+              ? runBrainTool(env, userId, workspaceId, definition.name, input)
+              : { ...BRAIN_UNAVAILABLE },
         }),
       ]),
     ),
@@ -194,7 +211,10 @@ export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: s
       description: BRAIN_REMEMBER_DESCRIPTION,
       inputSchema: brainRememberToolArgsSchema,
       needsApproval: async () => true,
-      execute: async (input) => rememberBrainFact(env, userId, workspaceId, input),
+      execute: async (input) =>
+        (await on())
+          ? rememberBrainFact(env, userId, workspaceId, input)
+          : { ...BRAIN_UNAVAILABLE },
     }),
   };
 }

@@ -86,7 +86,7 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
         },
       }),
     } : {}),
-    // Company brain read tools; empty unless SHIBA_COMPANY_BRAIN=1.
+    // Company brain read tools; empty unless SHIBA_COMPANY_BRAIN=1. Each call also needs the workspace switch on.
     ...createBrainChatTools(env, { userId, orgId }),
     ...(ctx.canUseChromeBrowser && userId ? {
       chrome_browser: tool({

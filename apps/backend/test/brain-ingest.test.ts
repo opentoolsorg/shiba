@@ -6,11 +6,16 @@ import {
   parseBrainExtractMessage,
   roomTextParts,
   runBrainExtraction,
+  setCompanyBrainEnabled,
 } from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
 import { BrainStore, brainVectorId } from "../src/brain/brain-store.js";
-import { registerBrainMcpTools, rememberBrainFact } from "../src/brain/brain-tool.js";
+import {
+  createBrainChatTools,
+  registerBrainMcpTools,
+  rememberBrainFact,
+} from "../src/brain/brain-tool.js";
 import type { Env } from "../src/env.js";
 import { insertFileRecord } from "../src/files/files-store.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
@@ -77,6 +82,8 @@ async function fixture(options: { brain?: boolean } = {}) {
   );
   await acceptTeamWorkspaceInvitation(env, BEN, invite.token, 3);
   const workspaceId = workspace.workspaceId;
+  // The brain runs only for a workspace that turned it on; these tests cover a workspace that did.
+  await setCompanyBrainEnabled(env, workspaceId, true, ADA);
   let fileCount = 0;
   async function ingest(
     scope: "personal" | "workspace",
@@ -326,6 +333,50 @@ describe("company brain extraction and reads", () => {
       found: false,
       matches: [],
     });
+  });
+
+  it("reads nothing and answers unavailable for a workspace that has not turned the brain on", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    const file = await f.ingest("workspace", [role("Head of engineering")]);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
+    // A job queued before the switch went off is skipped when it runs.
+    expect(
+      await runBrainExtraction(f.env, {
+        type: "brain-extract",
+        workspaceId: f.workspaceId,
+        sourceKind: "file",
+        sourceId: file.id,
+        version: 1,
+      }),
+    ).toMatchObject({ skipped: "disabled" });
+    const registry = createToolRegistry(f.env as never);
+    registerBrainMcpTools(registry, f.env);
+    const lookup = registry.tools().find((tool) => tool.name === "brain_lookup")!;
+    const result = await lookup.handler({ name: "Ada Lovelace" }, {
+      principal: { principal: ADA, orgId: `team:${f.workspaceId}` },
+    } as never);
+    expect(result.isError).toBe(true);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
+      ok: false,
+      unavailable: true,
+    });
+    const chatTools = createBrainChatTools(f.env, { userId: ADA, orgId: `team:${f.workspaceId}` });
+    const execute = (name: string, input: unknown) =>
+      (chatTools[name] as { execute: (input: unknown, options: unknown) => Promise<unknown> }).execute(
+        input,
+        { toolCallId: "t", messages: [] },
+      );
+    expect(await execute("brain_lookup", { name: "Ada Lovelace" })).toMatchObject({
+      ok: false,
+      unavailable: true,
+    });
+    const fact = { subject: "Falcon", subjectKind: "project", predicate: "status", value: "Paused" };
+    expect(await execute("brain_remember", fact)).toMatchObject({ ok: false, unavailable: true });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
+    // Turned on, the same chat tool answers from the brain.
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    expect(await execute("brain_lookup", { name: "Ada Lovelace" })).toMatchObject({ found: false });
   });
 
   it("never brings back a dismissed fact and never lets extraction change a confirmed one", async () => {

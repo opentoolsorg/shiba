@@ -1,4 +1,4 @@
--- Company brain review rules.
+-- Company brain: review rules and the per-workspace switch.
 -- Aliases the model proposes wait with their claim and join the alias index only when a person
 -- accepts the claim, so an unreviewed guess never decides which record a name or email means.
 CREATE TABLE IF NOT EXISTS brain_claim_aliases (
@@ -21,4 +21,15 @@ CREATE TABLE IF NOT EXISTS brain_dismissals (
   dismissed_by TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (workspace_id, fingerprint, source_kind, source_id)
+);
+-- Per-workspace switch for the company brain. One shared install serves many
+-- workspaces, so SHIBA_COMPANY_BRAIN alone would turn the brain on for all of
+-- them. The brain runs for a workspace only when the deployment flag is on AND
+-- its owner or admin set enabled=1 here. A missing row means off.
+-- workspace_id is the brain's own id: the bare `ws_…` id, or "self-hosted".
+CREATE TABLE IF NOT EXISTS brain_workspace_settings (
+  workspace_id TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+  updated_by TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
 );

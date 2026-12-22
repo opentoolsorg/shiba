@@ -68,8 +68,50 @@ export function splitBrainText(text: string, size: number): string[] {
   return parts;
 }
 
+/** Deployment gate. One install serves many workspaces, so each one also opts in (`companyBrainOnFor`). */
 export function companyBrainEnabled(env: unknown): boolean {
   return flag(env, "SHIBA_COMPANY_BRAIN") === "1";
+}
+
+/** Brain workspace id for an org scope: the bare `ws_…` id, or "self-hosted" for the personal workspace. */
+export function brainWorkspaceForOrg(orgId: string | null | undefined): string {
+  return (orgId ?? "self-hosted").replace(/^team:/, "");
+}
+
+/**
+ * The brain runs for a workspace only when the deployment flag is on and the workspace's owner
+ * or admin turned it on. A missing row, or any read error, means off.
+ */
+export async function companyBrainOnFor(
+  env: Pick<Env, "AGENT_AUDIT">,
+  workspaceId: string,
+): Promise<boolean> {
+  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return false;
+  try {
+    const row = await env.AGENT_AUDIT.prepare(
+      "SELECT enabled FROM brain_workspace_settings WHERE workspace_id=?",
+    )
+      .bind(workspaceId)
+      .first<{ enabled: number }>();
+    return Number(row?.enabled) === 1;
+  } catch {
+    return false;
+  }
+}
+
+export async function setCompanyBrainEnabled(
+  env: Pick<Env, "AGENT_AUDIT">,
+  workspaceId: string,
+  enabled: boolean,
+  userId: string,
+  now = Date.now(),
+): Promise<void> {
+  await env.AGENT_AUDIT.prepare(
+    `INSERT INTO brain_workspace_settings (workspace_id, enabled, updated_by, updated_at) VALUES (?,?,?,?)
+     ON CONFLICT(workspace_id) DO UPDATE SET enabled=excluded.enabled, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
+  )
+    .bind(workspaceId, enabled ? 1 : 0, userId, now)
+    .run();
 }
 
 interface SourceText {
@@ -96,7 +138,7 @@ export async function scheduleBrainExtraction(
   env: Env,
   message: BrainExtractMessage,
 ): Promise<void> {
-  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return;
+  if (!(await companyBrainOnFor(env, message.workspaceId))) return;
   try {
     if (env.INGEST_QUEUE)
       await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
@@ -202,7 +244,8 @@ export async function runBrainExtraction(
   extract: typeof extractBrainClaims = extractBrainClaims,
 ): Promise<BrainExtractionResult> {
   const empty = { pending: 0, unresolved: 0, known: 0 };
-  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return { ...empty, skipped: "disabled" };
+  // Checked again when the job runs: the workspace can be switched off while a job is queued.
+  if (!(await companyBrainOnFor(env, message.workspaceId))) return { ...empty, skipped: "disabled" };
   const store = new BrainStore(env.AGENT_AUDIT);
   await pruneBrainVectors(env, store).catch(() => undefined);
   const source =
