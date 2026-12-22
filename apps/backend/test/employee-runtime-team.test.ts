@@ -208,13 +208,16 @@ describe("EmployeeRuntime in a team workspace", () => {
 
   it.each(["chat", "chat/stream"])("says in plain words that the company's key was refused in %s, and stores no provider text", async (path) => {
     const { aiRun, company } = await fixture();
-    const employee = await (await company("acme", "sk-company-a")).hire("lead", "Team lead");
+    const acme = await company("acme", "sk-company-a");
+    const employee = await acme.hire("lead", "Team lead");
     const requests = provider(() => ({ refuse: { status: 401, message: "invalid x-api-key: sk-company-a" } }));
     const answered = await (await send(employee, "hello", path)).text();
     expect(answered).toContain('"code":"bad_key"');
     expect(answered).toContain("Your company's AI key was refused. An owner or admin can replace it.");
     const stored = ["executions", "stream_events", "messages"].map((table) => employee.db.prepare(`SELECT * FROM employee_runtime_${table}`).all());
     expect(JSON.stringify([answered, stored, vi.mocked(console.warn).mock.calls])).not.toContain("sk-company");
+    // No answer and no cost, so the company's day stays whole.
+    expect(await acme.replies()).toBe(0);
     expect(requests).toHaveLength(1);
     expect(aiRun).not.toHaveBeenCalled();
   });

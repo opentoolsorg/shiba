@@ -17,6 +17,20 @@ Switching does not move anything. Your private conversations, skills and app acc
 
 If something seems to be missing, check the workspace name first.
 
+## Take the first steps
+
+A team workspace opens on **Home**. While the workspace is new, Home shows its first steps.
+
+An owner or admin first says what Shiba should do first, such as follow up after calls. Home then lists five steps:
+
+1. Connect the company's AI key.
+2. Get a first result from the job you chose.
+3. Connect one app.
+4. Test an AI employee.
+5. Invite the team.
+
+Shiba marks a step as done when the work exists. A member sees a shorter list: chat with an employee, try a job, and open group chats. **Hide** removes the list for you in this browser.
+
 ## Invite a person
 
 Owners and admins can invite people. An owner can invite any role. An admin can invite members only.
@@ -56,7 +70,7 @@ Members can chat with every employee by default, but they cannot edit one. An ow
 
 Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a group chat**. Employees do not answer in group chats yet.
 
-The company's AI key pays for every reply. Shiba never uses its own model or your personal key for a team. Each reply counts toward the workspace's daily limit, also when one employee asks another. The count restarts at midnight UTC.
+The company's AI key pays for every reply. Shiba never uses its own model or your personal key for a team. Each reply counts toward the workspace's daily limit, also when one employee asks another. A message that the AI provider refuses because of the key or the credit does not count. The count restarts at midnight UTC.
 
 | Message | What to do |
 |---|---|

@@ -159,6 +159,19 @@ export async function reserveWorkspaceAiReply(
   return result.meta.changes === 1;
 }
 
+/** Gives one counted reply back, for a message that the AI provider refused before it did any work. */
+export async function releaseWorkspaceAiReply(
+  env: AuditEnv,
+  orgId: string,
+  now: number,
+): Promise<void> {
+  await env.AGENT_AUDIT.prepare(
+    "UPDATE workspace_ai_daily_usage SET replies = replies - 1 WHERE org_id = ? AND day = ? AND replies > 0",
+  )
+    .bind(orgId, utcDay(now))
+    .run();
+}
+
 export async function countWorkspaceAiReplies(
   env: AuditEnv,
   orgId: string,

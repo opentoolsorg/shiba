@@ -2988,7 +2988,7 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByText(/Employees couldn’t load/)).toBeNull();
   });
 
-  it("joins the workspace an invited account signed up for", async () => {
+  it("joins the workspace an invited account signed up for, and opens its Home", async () => {
     window.history.replaceState(null, "", "/app/?email_verified=1");
     const actor = "invitee@example.com", id = `ws_${"a".repeat(24)}`;
     const workspace = { workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } };
@@ -3002,7 +3002,23 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await waitFor(() => expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id));
+    await screen.findByRole("heading", { level: 1, name: "Design team" });
+    expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id);
+    expect(window.location.pathname).toBe("/home/");
+  });
+
+  it("keeps a team on Employees when the link names that view", async () => {
+    window.history.replaceState(null, "", "/app/?view=custom-agents");
+    const actor = "teammate@example.com", id = `ws_${"a".repeat(24)}`;
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Employees" });
   });
 
   it.each(["owner", "admin", "member"] as const)("checks primary employee picker visibility for the %s role", async (role) => {

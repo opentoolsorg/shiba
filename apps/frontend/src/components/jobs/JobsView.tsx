@@ -42,12 +42,12 @@ const JOBS: Record<AgentJobKind, { label: string; about: string }> = {
 
 const message = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
-export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.Element {
+export function JobsView({ workspaceId, initialKind = "call_followup" }: { workspaceId: string | null; initialKind?: AgentJobKind }): JSX.Element {
   const [jobs, setJobs] = useState<AgentJobSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [open, setOpen] = useState<AgentJob | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
-  const [kind, setKind] = useState<AgentJobKind>("call_followup");
+  const [kind, setKind] = useState<AgentJobKind>(initialKind);
   const [fileId, setFileId] = useState("");
   /** The newest click wins when two jobs load at once. */
   const wanted = useRef<string | null>(null);

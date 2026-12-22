@@ -1,5 +1,5 @@
 /** Workspace home. Review cards reuse the canonical approval components; secondary actions navigate to their owning surfaces. */
-import { useMemo, type JSX } from "react";
+import { useMemo, type JSX, type ReactNode } from "react";
 import {
   Activity,
   ArrowRight,
@@ -61,6 +61,8 @@ export interface DashboardViewProps {
   onOpenEmployee?: (employeeId: string) => void;
   onOpenSharedTask?: (task: TeamWorkItem) => void;
   scope?: Scope;
+  /** First steps, shown above the numbers while a workspace is new. */
+  start?: ReactNode;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   className?: string;
@@ -97,6 +99,7 @@ export function DashboardView({
   onOpenEmployee,
   onOpenSharedTask,
   scope = "personal",
+  start,
   sidebarCollapsed = false,
   onToggleSidebar,
   className = "",
@@ -174,7 +177,7 @@ export function DashboardView({
           view: reviewView,
           icon: ShieldCheck,
         }
-      : launchBlocked
+      : launchBlocked && !workspaceScope
         ? {
             label: "Connect a provider to get started",
             detail: "Choose your coding provider, then return here to delegate your first task.",
@@ -240,7 +243,7 @@ export function DashboardView({
           <section className="shiba-dashboard-heading" aria-labelledby="dashboard-title">
             <div className="min-w-0">
               <p className="shiba-overview-eyebrow">Home</p>
-              <h1 id="dashboard-title">{title}</h1>
+              <h1 id="dashboard-title" tabIndex={-1} className="outline-hidden">{title}</h1>
               <p className="shiba-overview-description">
                 Your work, decisions, and agents. One place to see what happens next.
               </p>
@@ -256,7 +259,9 @@ export function DashboardView({
             </button>
           </section>
 
-          {launchBlocked ? (
+          {start}
+          {/* Coding providers are personal: a team's AI key has its own step above. */}
+          {launchBlocked && !workspaceScope ? (
             <div data-testid="launch-blocked-banner" className="shiba-overview-notice">
               <Terminal className="size-4 shrink-0" aria-hidden="true" />
               <p className="min-w-0 flex-1">

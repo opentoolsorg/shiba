@@ -70,7 +70,7 @@ import { getEmployeeDelegationLevel, type EmployeeToolLevel } from "./employee-t
 import { capabilityId } from "./employee-tool-policy.js";
 import { takeOverEmployeeActionApprovals } from "./employee-tool-store.js";
 import { isTeamWorkspaceMember } from "./team-workspaces-store.js";
-import { getWorkspaceAiSettings, reserveWorkspaceAiReply } from "./workspace-ai-settings-store.js";
+import { getWorkspaceAiSettings, releaseWorkspaceAiReply, reserveWorkspaceAiReply } from "./workspace-ai-settings-store.js";
 
 type RuntimeState = { startedAt: number };
 
@@ -539,10 +539,19 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       const answer = await this.keepAliveWhile(() => Promise.race([infer(), stopped(controller.signal)]));
       return this.settleTurn(execution, { status: "completed", answer }, options);
     } catch (error) {
-      return this.settleTurn(execution, controller.signal.aborted && !expired ? { status: "cancelled" } : { status: "failed", error }, options);
+      const settled = this.settleTurn(execution, controller.signal.aborted && !expired ? { status: "cancelled" } : { status: "failed", error }, options);
+      await this.returnRefusedReply(settled);
+      return settled;
     } finally {
       clearTimeout(deadline);
     }
+  }
+
+  /** A refused key or an empty account gave no answer and cost nothing, so it does not use up the company's day. */
+  private async returnRefusedReply(settled: SettledTurn): Promise<void> {
+    const orgId = this.store.profile(settled.execution.conversationId)?.orgId;
+    if (settled.message || (settled.code !== "bad_key" && settled.code !== "no_credit") || !orgId || !isTeamOrg(orgId) || verifyStandinEnabled(this.env)) return;
+    await releaseWorkspaceAiReply(this.env, orgId, Date.now()).catch((error: unknown) => log.warn("workspace_ai_reply_release_failed", { error: error instanceof Error ? error.name : "unknown" }));
   }
 
   /** The one end of every turn: save the text, close the execution, send a small final event, free the chat last. */

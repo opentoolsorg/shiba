@@ -8,6 +8,7 @@ import {
   normalizeTeamWorkspaceEmail, renameTeamWorkspace, revokeTeamWorkspaceInvitation, TeamWorkspaceError,
 } from "./team-workspaces-store.js";
 import { endWorkspaceMemberConnections } from "./collaboration-room-access.js";
+import { readTeamStart } from "./team-start.js";
 import { sendWorkspaceInvitationEmail } from "./native-enrollment-email.js";
 
 const PREFIX = "/api/workspaces";
@@ -74,7 +75,7 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
       if (!policy?.invitationId || !policy.workspaceId) return json({ workspace: null });
       return json({ workspace: await acceptEnrolledTeamInvitation(env, { email: policy.email, invitationId: policy.invitationId, workspaceId: policy.workspaceId }) });
     }
-    const match = /^\/api\/workspaces\/(ws_[a-f0-9]{24})(?:\/(invitations|members)(?:\/([^/]+))?)?$/.exec(path);
+    const match = /^\/api\/workspaces\/(ws_[a-f0-9]{24})(?:\/(invitations|members|start)(?:\/([^/]+))?)?$/.exec(path);
     if (!match) return json({ error: "Workspace route not found." }, 404);
     const workspaceId = match[1]!;
     // Uniform 404 before mutation prevents managers learning about another workspace's members/invites.
@@ -87,6 +88,9 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
         await renameTeamWorkspace(env, workspaceId, user, { name: body.name, expectedVersion: body.expectedVersion });
         return json({ workspace: await getTeamWorkspace(env, workspaceId, user) });
       }
+    }
+    if (match[2] === "start" && !match[3] && request.method === "GET") {
+      return json({ start: await readTeamStart(env, workspaceId, user) });
     }
     if (match[2] === "invitations") {
       if (!match[3] && request.method === "POST") {

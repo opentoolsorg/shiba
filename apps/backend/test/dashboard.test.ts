@@ -118,7 +118,7 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Meet your agents");
     expect(markup).toContain("No runs yet");
     // Retain capability-surface coverage alongside the shared overview copy.
-    expect(markup).toContain('<h1 id="dashboard-title">Home</h1>');
+    expect(markup).toMatch(/<h1 id="dashboard-title"[^>]*>Home<\/h1>/);
     expect(markup).toContain("MCP principals");
     expect(markup).toContain("Connect your tools");
   });

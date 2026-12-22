@@ -1,6 +1,7 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import {
   type AcpProvidersSnapshot,
+  type AgentJobKind,
   COMPUTER_DISPLAYS,
   deriveOnboardingStatus,
   MAX_RUN_ATTACHMENT_BYTES,
@@ -56,6 +57,7 @@ import {
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
+import { TeamStartCard } from "./components/TeamStartCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
@@ -574,13 +576,11 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "settings",
 ];
 
-/** A bare /, /app or /app/ lands on the default employee's conversation, not the roster. */
+/** A bare /, /app or /app/ lands on the default employee's conversation, not the roster. A link that names a view is not bare. */
 function isBareLanding(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    ["/", "/app", "/app/"].includes(window.location.pathname) &&
-    viewFromUrl() === "custom-agents"
-  );
+  if (typeof window === "undefined" || !["/", "/app", "/app/"].includes(window.location.pathname)) return false;
+  const params = new URLSearchParams(window.location.search);
+  return !params.has("view") && !params.has("tab") && viewFromUrl() === "custom-agents";
 }
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
@@ -785,6 +785,8 @@ export function App(): React.JSX.Element {
     scope: string;
     employeeId: string;
   } | null>(null);
+  /** The job the Home checklist opens. The Jobs page itself starts with the first one. */
+  const [startJobKind, setStartJobKind] = useState<AgentJobKind>();
   const [initialEmployeeTemplateId, setInitialEmployeeTemplateId] = useState<
     EmployeeTemplate["id"] | null
   >(null);
@@ -1248,6 +1250,7 @@ export function App(): React.JSX.Element {
       setInvitationToken("");
       employeeRoute.clearForWorkspaceSelection(id);
       void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+      openView("home");
     },
   );
   useEffect(() => {
@@ -4514,11 +4517,12 @@ export function App(): React.JSX.Element {
 
   const firstTeamEmployee = teamWorkspaceId ? customAgentRecords[0] : undefined;
   const chatWithFirstEmployee = firstTeamEmployee && (() => void handleStartAgentThread(firstTeamEmployee));
-  /** "AI for this workspace" is on the General tab of the team's settings. */
-  const openTeamAiSettings = useCallback(() => {
-    router.history.push(`${pathForView("team")}&teamTab=settings`);
+  const openTeamTab = useCallback((tab: "settings" | "invitations") => {
+    router.history.push(`${pathForView("team")}&teamTab=${tab}`);
     openView("team");
   }, [openView, router]);
+  /** "AI for this workspace" is on the General tab of the team's settings. */
+  const openTeamAiSettings = useCallback(() => openTeamTab("settings"), [openTeamTab]);
   const startSidebarAgentThread = async (profile?: CustomAgentWire) => {
     const creationScope = activeSurfaceScopeRef.current;
     try {
@@ -4596,7 +4600,7 @@ export function App(): React.JSX.Element {
     }
     if (teamWorkspaceId || identityIssue !== null) {
       employeesLandingPending.current = false;
-      openView("custom-agents");
+      openView(teamWorkspaceId ? "home" : "custom-agents");
       return;
     }
     if (!employeesLandingEligible) return;
@@ -5814,6 +5818,7 @@ export function App(): React.JSX.Element {
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  openView("home");
                   employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
@@ -6192,6 +6197,25 @@ export function App(): React.JSX.Element {
               </div>
             ) : mainView === "dashboard" || mainView === "home" ? (
               <DashboardView
+                start={teamWorkspace && orchestratorName ? (
+                  <TeamStartCard
+                    key={`${teamWorkspace.workspaceId}:${orchestratorName}`}
+                    workspaceId={teamWorkspace.workspaceId}
+                    workspaceName={teamWorkspace.name}
+                    actorId={orchestratorName.trim().toLowerCase()}
+                    viewerRole={teamWorkspace.membership.role}
+                    onOpenAiSettings={openTeamAiSettings}
+                    onOpenJob={(kind) => {
+                      setStartJobKind(kind);
+                      openView("jobs");
+                    }}
+                    onOpenApps={() => openView("marketplace")}
+                    onOpenEmployees={() => openView("custom-agents")}
+                    onOpenInvitations={() => openTeamTab("invitations")}
+                    onOpenGroupChats={() => openView("collaboration")}
+                    onChatWithEmployee={chatWithFirstEmployee}
+                  />
+                ) : undefined}
                 runs={retainedRuns}
                 pendingApprovals={pendingApprovals}
                 storedApprovals={visibleStoredApprovals}
@@ -6207,9 +6231,10 @@ export function App(): React.JSX.Element {
                 sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
                 scope={teamWorkspaceId ? "workspace" : "personal"}
                 launchBlocked={launchBlocked}
-                connectionLabel={connectionState}
+                // A team has no personal agent connection, so it has nothing to wait for.
+                connectionLabel={teamWorkspaceId ? "Shared workspace" : connectionState}
                 connectionTone={
-                  identityError || agent.connectionError
+                  teamWorkspaceId && !identityError ? "ok" : identityError || agent.connectionError
                     ? "error"
                     : launchBlocked || !agent.identified
                       ? "pending"
@@ -7362,6 +7387,7 @@ export function App(): React.JSX.Element {
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  openView("home");
                   setTeamWorkspaceCreateOpen(false);
                   employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
@@ -7631,7 +7657,7 @@ export function App(): React.JSX.Element {
                 onOpenEmployee={teamWorkspaceId ? undefined : openEmployeePage}
               />
             ) : mainView === "jobs" ? (
-              <JobsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} />
+              <JobsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} initialKind={startJobKind} />
             ) : mainView === "employee-tools" ? (
               <EmployeeToolPolicyView
                 initialEmployeeId={
@@ -7717,6 +7743,7 @@ export function App(): React.JSX.Element {
                 invitationToken={invitationToken}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  openView("home");
                   employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
