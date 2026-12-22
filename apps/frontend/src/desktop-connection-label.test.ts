@@ -23,6 +23,13 @@ describe("formatDesktopConnectionLabel", () => {
     expect(formatDesktopConnectionLabel({ state: "offline" })).toBe("This computer · offline");
   });
 
+  it("tells a signed-in team member that local runs need an operator", () => {
+    expect(formatDesktopConnectionLabel({ state: "disabled", reason: "operator-only" })).toBe(
+      "Local runs need an operator account",
+    );
+    expect(formatDesktopConnectionLabel({ state: "disabled" })).toBe("Local runs disabled on this Shiba");
+  });
+
   it("shows a crash as an exit code, never daemon text", () => {
     expect(formatDesktopConnectionLabel({ state: "crashed", reason: "exit", exitCode: 78 })).toBe(
       "Daemon crashed · exit 78",

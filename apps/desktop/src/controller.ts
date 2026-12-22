@@ -179,9 +179,14 @@ export function createController(deps: ControllerDeps) {
     return probe();
   }
 
+  /** The next sign-in can change the answer, so these states are probed again. */
+  function dependsOnAccount(): boolean {
+    return status.state === "signed-out" || status.reason === "operator-only";
+  }
+
   function scheduleReprobe(): void {
     clearT(reprobeTimer);
-    if (status.state === "signed-out" || retry) reprobeTimer = setT(() => void probe(), REPROBE_MS);
+    if (dependsOnAccount() || retry) reprobeTimer = setT(() => void probe(), REPROBE_MS);
   }
 
   async function probe(): Promise<DesktopStatus> {
@@ -208,6 +213,10 @@ export function createController(deps: ControllerDeps) {
       if (code === 404) {
         await stop();
         set({ state: "disabled" });
+      } else if (code === 403) {
+        // Signed in, but only a deployment operator may use local runs. The
+        // daemon has its own credential, so a paired one keeps running.
+        set({ state: "disabled", reason: "operator-only" });
       } else if (code !== 200) {
         // 401, redirects (opaque/3xx) and network errors all mean "not signed in yet".
         set({ state: "signed-out" });
@@ -240,6 +249,7 @@ export function createController(deps: ControllerDeps) {
 
   return {
     status: () => status,
+    dependsOnAccount,
     probe,
     stop,
     retry: retryDaemon,
