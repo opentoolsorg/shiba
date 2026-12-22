@@ -21,7 +21,7 @@ const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const SAMPLE_ROWS = 20;
 /** A Durable Object statement takes at most 100 values. */
 const MAX_BOUND_VALUES = 100;
-const MAX_TEXT_CHARS = 500;
+export const MAX_TEXT_CHARS = 500;
 /** The answer is saved as one database row, and that row has a size limit. */
 const MAX_RESULT_CHARS = 400_000;
 
