@@ -1,7 +1,7 @@
 // The task board on the home page. Approve sends a job through Working to Done.
 // The markup already holds every plan and column, so this file only moves and shows things.
 import type { CrewState } from './crew.ts';
-import { act, burst, play, SPRING, walkIn } from './site-motion.ts';
+import { act, burst, play, quiet, SPRING, walkIn } from './site-motion.ts';
 
 const POSES: CrewState[] = ['asking', 'thinking', 'done'];
 const WORK_TIME = 2600;
@@ -43,6 +43,11 @@ export function initHomeBoard(root: ParentNode = document): void {
 		act(job.querySelector('.crew'), POSES[column]);
 		if (job instanceof HTMLButtonElement) job.disabled = column > 0;
 	};
+	/** On a phone the board is a row to swipe, so it moves to the column that changed. */
+	const follow = (column: number) => {
+		const board = columns[0].parentElement!;
+		if (board.scrollWidth > board.clientWidth + 1) board.scrollTo({ left: columns[column].offsetLeft - columns[0].offsetLeft, behavior: quiet() ? 'auto' : 'smooth' });
+	};
 	/** Show the plan of one job, or "All clear" when no plan waits. */
 	const open = (job: HTMLButtonElement | undefined, note = 'Nothing starts before your yes.') => {
 		const next = job ? plans[waiting.indexOf(job)] : clear;
@@ -71,12 +76,14 @@ export function initHomeBoard(root: ParentNode = document): void {
 			burst(e.currentTarget as Element);
 			act(hero(job.dataset.coat), 'thinking');
 			fly(() => put(job, 1));
+			follow(1);
 			sayClear();
 			open(waiting.find((other) => isIn(other, 0)), 'Next plan. The first job is now in Working.');
 			const timer = setTimeout(() => {
 				timers.delete(timer);
 				act(hero(job.dataset.coat), 'done');
 				fly(() => put(job, 2));
+				follow(waiting.some((other) => isIn(other, 0)) ? 0 : 2);
 				sayClear();
 				if (waiting.every((other) => isIn(other, 2))) act(hero(), 'done');
 			}, WORK_TIME);
@@ -87,6 +94,7 @@ export function initHomeBoard(root: ParentNode = document): void {
 		timers.forEach(clearTimeout);
 		timers.clear();
 		fly(() => { for (const job of waiting) put(job, 0); });
+		follow(0);
 		for (const job of [undefined, ...waiting]) act(hero(job?.dataset.coat), 'asking');
 		open(waiting[0]);
 	});

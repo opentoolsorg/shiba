@@ -30,7 +30,6 @@ export const SITE_MENU: SiteMenu[] = [
 			{ title: 'Security', text: 'What it can reach, and what it cannot', href: '/security/' },
 			{ title: 'Marketplace', text: 'Employees, skills and tools to start from', href: '/marketplace/' },
 			{ title: 'All features', text: 'Every part, in one list', href: '/features/' },
-			{ title: 'Run it yourself', text: 'Open source, in your own Cloudflare account', href: '/docs/self-hosting/' },
 		],
 		feature: { title: 'Watch one job', text: 'See Shiba plan, ask and finish.', href: '/how-it-works/', coat: 'main' },
 	},
@@ -49,7 +48,20 @@ export const SITE_MENU: SiteMenu[] = [
 	},
 	{ kind: 'link', label: 'Connectors', href: '/connectors/', active: ['/connectors/'] },
 	{ kind: 'link', label: 'Prices', href: '/pricing/', active: ['/pricing/'] },
-	{ kind: 'link', label: 'Docs', href: '/docs/', active: ['/docs/', '/reference/'] },
+	{
+		kind: 'menu', id: 'resources', label: 'Resources', active: ['/docs/', '/reference/', '/blog/', '/research/'],
+		links: [
+			{ title: 'Docs', text: 'A guide for every part', href: '/docs/' },
+			{ title: 'Blog', text: 'Guides and engineering notes', href: '/blog/' },
+			{ title: 'First steps', text: 'Give one job, and check it', href: '/docs/getting-started/' },
+			{ title: 'Research', text: 'Notes on approvals and self-hosting', href: '/research/' },
+			{ title: 'API reference', text: 'Every call, with an example', href: '/reference/api/' },
+			{ title: 'Product status', text: 'What works today, and what is planned', href: '/docs/product-status/' },
+			{ title: 'Run it yourself', text: 'Open source, in your own Cloudflare account', href: '/docs/self-hosting/' },
+			{ title: 'GitHub', text: 'The code, and where to report a problem', href: 'https://github.com/opentoolsorg/shiba' },
+		],
+		feature: { title: 'New to Shiba?', text: 'Read the first steps, then give one small job.', href: '/docs/getting-started/', coat: 'research' },
+	},
 ];
 
 export const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
@@ -59,7 +71,7 @@ export const FOOTER_COLUMNS: { title: string; links: { label: string; href: stri
 	] },
 	{ title: 'Employees', links: CREW.map((c) => ({ label: c.name, href: `/employees/#${c.id}` })) },
 	{ title: 'For your business', links: [...BUSINESSES.map((b) => ({ label: b.name, href: `/industries/${b.slug}/` })), { label: 'All industries', href: '/industries/' }] },
-	{ title: 'Learn', links: [
+	{ title: 'Resources', links: [
 		{ label: 'Docs', href: '/docs/' }, { label: 'First steps', href: '/docs/getting-started/' }, { label: 'Run it yourself', href: '/docs/self-hosting/' },
 		{ label: 'API guide', href: '/docs/api/' }, { label: 'Product status', href: '/docs/product-status/' }, { label: 'Blog', href: '/blog/' }, { label: 'Research', href: '/research/' },
 	] },

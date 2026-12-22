@@ -48,7 +48,7 @@ const filterData = filterable
 
 <style>
 	.mp-card-cell { display: flex; min-width: 0; list-style: none; }
-	.mp-card {
+	.mp-card-cell .mp-card {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
@@ -80,5 +80,14 @@ const filterData = filterable
 	}
 	.mp-card-foot { display: flex; align-items: center; gap: .6rem; min-width: 0; margin-top: auto; }
 	.mp-card-category { min-width: 0; overflow: hidden; color: var(--muted); font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
-	@media (hover: hover) { .mp-card:hover { background: var(--line); } }
+	@media (hover: hover) { .mp-card-cell .mp-card:hover { background: var(--line); } }
+	/* On a phone the category is the shelf title or a chip already chosen, so the status moves up beside the name. */
+	@media (max-width: 600px) {
+		.mp-card-cell .mp-card { position: relative; gap: .6rem; padding: .95rem 1rem 1rem; border-radius: 20px; }
+		.mp-card-head { padding-right: 5.6rem; }
+		.mp-card-name { display: -webkit-box; line-height: 1.22; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+		.mp-card-desc { min-height: 0; font-size: .95rem; line-height: 1.42; }
+		.mp-card-foot { position: absolute; top: 1.1rem; right: 1rem; margin: 0; }
+		.mp-card-category { display: none; }
+	}
 </style>
