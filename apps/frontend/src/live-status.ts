@@ -584,6 +584,7 @@ export interface ModelConfigWire {
 export function useModelConfig(enabled = true): {
   state: LoadState<ModelConfigWire>;
   reload: () => void;
+  revalidate: () => void;
   inFlight: boolean;
 } {
   return useApiJson<ModelConfigWire>("/api/model-config", enabled);

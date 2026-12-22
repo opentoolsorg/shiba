@@ -4802,6 +4802,41 @@ describe("boot reads shared between loaders", () => {
     }
   }, 20_000);
 
+  it("reads each list once when a hidden tab returns with both events", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      window.history.replaceState(null, "", "/threads/");
+      await settleBoot();
+      visibility.mockReturnValue("hidden");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(20_000); });
+      const paths = [isRuns, isTasks, isApprovals, isAgents, (path: string) => path === "/api/providers", (path: string) => path === "/api/setup/status"];
+      const before = paths.map(fetched);
+      visibility.mockReturnValue("visible");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(20); });
+      await act(async () => { window.dispatchEvent(new Event("focus")); await vi.advanceTimersByTimeAsync(200); });
+      expect(paths.map(fetched)).toEqual(before.map((count) => count + 1));
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  }, 20_000);
+
+  it("reads the model settings and projects when a thread first opens, not on Home", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/dashboard/");
+    render(<App />);
+    await waitFor(() => expect(fetched(isApprovals)).toBeGreaterThan(0));
+    const picker = (path: string) => ["/api/model-config", "/api/memory/projects", "/api/custom-endpoints"].includes(path);
+    expect(fetched(picker)).toBe(0);
+    await act(async () => {
+      window.history.pushState(null, "", "/threads/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await waitFor(() => expect(fetched(picker)).toBe(3));
+    expect(fetched((path) => path === "/api/model-config")).toBe(1);
+  }, 20_000);
+
   it("rechecks setup status and providers when the window regains focus right after boot", async () => {
     window.history.replaceState(null, "", "/threads/");
     await settleBoot();

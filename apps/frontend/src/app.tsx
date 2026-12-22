@@ -1722,7 +1722,10 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
     setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
   }, [teamWorkspaceId, orchestratorName]);
-  const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
+  // The composer of a personal thread is the only reader. Once read, the list stays for the next visit.
+  const projectsOpened = useRef(false);
+  if (mainView === "threads") projectsOpened.current = true;
+  const projectContexts = useProjectContexts(privateDataEnabled && projectsOpened.current ? orchestratorName : null);
   useEffect(() => updateWorkDraft({ projectContextId: "" }), [signedIn, orchestratorName, updateWorkDraft]);
   // Per-session composer draft: a scope change loads that scope's draft
   // instead of writing the old text into it; otherwise edits persist after 300 ms idle.
@@ -2014,6 +2017,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
       : harness,
     desktopStatus,
     enabled: privateDataEnabled,
+    live: mainView === "threads",
     identityKey: orchestratorName ?? "",
   });
   const [launchBlocked, setLaunchBlocked] = useState(false);
@@ -2128,8 +2132,14 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // own, so a returning window re-asks instead of trusting the first answer.
   useEffect(() => {
     if (!privateDataEnabled) return;
+    let lastReturn = 0;
     const recheck = () => {
-      if (document.visibilityState === "visible") refreshProviderReadiness();
+      if (document.visibilityState !== "visible") return;
+      // One return sends both events, a moment apart. The first one reads at once.
+      const now = Date.now();
+      if (now - lastReturn < 1_000) return;
+      lastReturn = now;
+      refreshProviderReadiness();
     };
     window.addEventListener("focus", recheck);
     document.addEventListener("visibilitychange", recheck);
@@ -2475,6 +2485,9 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   );
 
   const refreshRuns = useCallback(() => setRefreshToken((token) => token + 1), []);
+  // Counts returns to this tab for the lists without a poll. Tasks, approvals and agents
+  // poll, and a poll reads by itself when the tab shows again.
+  const [tabReturns, setTabReturns] = useState(0);
   // DO state broadcasts hint that runs/approvals changed: trailing 150 ms debounce,
   // at most one refetch per second, and a steady burst still fires within ~1 s.
   const invalidateTimer = useRef<number | undefined>(undefined);
@@ -2730,7 +2743,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
     listSettled,
     runsSession,
   } = useRetainedRuns(
-    refreshToken,
+    refreshToken + tabReturns,
     selectedSessionId,
     sessionApiAvailable,
     mainView === "diff" || mainView === "work",
@@ -2987,7 +3000,6 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   useEffect(() => {
     const revive = (force: boolean) => {
       if (privateDataEnabled && (force || agent.readyState !== WebSocket.OPEN)) agent.reconnect();
-      refreshRuns();
       retryIdentity();
     };
     const onVisibility = () => {
@@ -2999,10 +3011,12 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
       hiddenAt.current = null;
       // iOS freezes background sockets without closing them, so readyState can lie.
       revive(hiddenFor > 15_000);
+      setTabReturns((count) => count + 1);
     };
     const onOnline = () => {
       setOnline(true);
       revive(true);
+      refreshRuns();
     };
     const onOffline = () => setOnline(false);
     document.addEventListener("visibilitychange", onVisibility);
@@ -4107,12 +4121,14 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   const hasSignInApproval = pendingApprovals.some(
     (approval) => approval.tool === "browser_sign_in",
   );
+  const modelPickersOpened = useRef(false);
   // Model-by-purpose config: connections + the coding-purpose suggestion list.
-  const modelConfig = useModelConfig(signedIn && workspaceAuthorityReady && !restrictedTeamMember);
-  const agentsDirectory = useAgentsDirectory(
-    signedIn && workspaceAuthorityReady && !restrictedTeamMember,
-    teamWorkspaceId || undefined,
-  );
+  // Both feed the model pickers only, in a personal thread and on the Employees pages.
+  if (accessVerified && ((mainView === "threads" && !teamWorkspaceId) || mainView === "custom-agents"))
+    modelPickersOpened.current = true;
+  const modelPickersEnabled = accessVerified && !restrictedTeamMember && modelPickersOpened.current;
+  const modelConfig = useModelConfig(modelPickersEnabled);
+  const agentsDirectory = useAgentsDirectory(modelPickersEnabled, teamWorkspaceId || undefined);
   const modelConnections = useMemo(
     () =>
       modelConfig.state.kind === "data"
@@ -4137,12 +4153,12 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
 
   // Connections/agents can change in Settings — refetch each time the user
   // returns to the composer so the pickers never serve a stale snapshot.
-  // Depend on the stable reload callbacks: the hook results are new objects every render, which looped.
-  const reloadModelConfig = modelConfig.reload;
+  // Depend on the stable callbacks: the hook results are new objects every render, which looped.
+  const revalidateModelConfig = modelConfig.revalidate;
   const revalidateAgentsDirectory = agentsDirectory.revalidate;
   useEffect(() => {
-    if (mainView === "threads") reloadModelConfig();
-  }, [mainView, reloadModelConfig]);
+    if (mainView === "threads") revalidateModelConfig();
+  }, [mainView, revalidateModelConfig]);
   useEffect(() => {
     if (mainView === "threads") revalidateAgentsDirectory();
   }, [mainView, revalidateAgentsDirectory]);
@@ -4151,7 +4167,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // effect (not the one above, which also re-runs whenever refreshCustomAgents
   // changes identity) so the load fetches it once, after identity is known.
   useEffect(() => {
-    if (mainView !== "threads" || !signedIn) return;
+    if (mainView !== "threads" || !privateDataEnabled) return;
     let cancelled = false;
     void fetch("/api/custom-endpoints", { cache: "no-store" })
       .then(async (response) => {
@@ -4175,7 +4191,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
     return () => {
       cancelled = true;
     };
-  }, [mainView, signedIn]);
+  }, [mainView, privateDataEnabled]);
   useEffect(() => {
     if (
       mainView === "tasks" ||
@@ -5999,7 +6015,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
                     routinesEnabled={privateDataEnabled && !teamWorkspaceId}
                     questionsEnabled={privateDataEnabled && !teamWorkspaceId}
-                    routinesRefreshToken={refreshToken}
+                    routinesRefreshToken={refreshToken + tabReturns}
                     onRepeatTask={
                       !teamWorkspaceId
                         ? (run) => setRepeatSource(routineSourceFromRun(run))
