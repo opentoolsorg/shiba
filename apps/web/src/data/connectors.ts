@@ -20,9 +20,9 @@ export type ConnectorKind = keyof typeof KINDS;
 
 /** Label and `.tag` colour of each state. */
 export const STATES = {
-	built: { label: 'Built in', tag: 'g' },
-	setup: { label: 'Needs a short setup', tag: '' },
-	ask: { label: 'Ask for it', tag: 'w' },
+	built: { label: 'Built in', brief: 'Built in', tag: 'g' },
+	setup: { label: 'Needs a short setup', brief: 'Setup', tag: '' },
+	ask: { label: 'Ask for it', brief: 'Ask for it', tag: 'w' },
 } as const;
 export type ConnectorState = keyof typeof STATES;
 

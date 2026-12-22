@@ -153,6 +153,7 @@ How to use this file:
 - An invited person joins the workspace when they confirm their email address and sign in. Before, they had to find the invitation link and open it again.
 - Shiba waits for the invitation email and says if it went out. Before, the page always said that no email was sent. The link in the email now also works for a person who is already signed in.
 - A connected-app action that was sent but not confirmed, for example after a timeout, is now recorded as unknown instead of failed. The employee is told not to send it again and to check the app. A refused shared-account action, such as a rate limit, no longer blocks the account.
+- Composio works on the Worker runtime. Every Composio request failed there with "Could not reach Composio.", because the Worker refuses the global `fetch` when it is called as a method of another object.
 - A shared app account that ended in an unclear state after a disconnect or a failed first connect no longer blocks that app for ever. An owner or admin can disconnect it again; Shiba checks that no account remains before it allows a new sign-in. Switching back to Shiba during a shared sign-in no longer closes the sign-in window.
 - Employee chat says why a reply failed: a refused AI key, an account without credit, a busy provider, a full chat or a cut answer. Text that arrived before an error, a cancel or a restart is saved. A second message while a reply runs is refused and stays in the composer. Long answers no longer lose their end.
 - Employee chat says why a reply failed: a refused AI key, an account without credit, a busy provider, a full chat or a cut answer. Text that arrived before an error, a cancel or a restart is saved. A second message while a reply runs is refused and stays in the composer. Long answers no longer lose their end. A reply that is stuck for 14 minutes ends and frees the chat.
@@ -165,6 +166,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The website has a new tab icon, drawn from the Shiba character.
+- The website has a phone design on every page. Cards become short rows, demo films fit the screen, and tables keep their first column in view. The menu opens as a panel on the right, and a Resources menu holds the docs, blog, research and API reference.
 - Every docs page was checked against the code and rewritten in plain words. Many menu names, limits, defaults and setup steps were wrong and are now correct.
 - The API reference has the look of the other docs pages, with readable names, groups by subject and a sample panel. Twelve operations have new permanent addresses, and the old ones redirect.
 - The blog has covers drawn in code, a featured post, a contents list, related posts and a new share picture.
