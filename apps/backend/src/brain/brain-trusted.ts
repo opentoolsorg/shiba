@@ -200,7 +200,7 @@ async function trustedSourcesBody(
   context: { userId: string; workspaceId: string; canEdit: boolean },
 ): Promise<BrainTrustedSources> {
   const rows = await store.trustedSources(context.workspaceId);
-  const sources = await Promise.all(
+  const listed = await Promise.all(
     rows.map(async (row) => ({
       kind: row.source_kind,
       id: row.source_id,
@@ -216,6 +216,9 @@ async function trustedSourcesBody(
       addedAt: Number(row.added_at),
     })),
   );
+  // Members see only sources they can open. Owners and admins see every row, so they can remove
+  // one they cannot open any more.
+  const sources = context.canEdit ? listed : listed.filter((source) => source.name !== null);
   const trusted = new Set(rows.map((row) => `${row.source_kind}:${row.source_id}`));
   return {
     sources,

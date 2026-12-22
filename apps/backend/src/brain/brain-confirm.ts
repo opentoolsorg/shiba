@@ -162,7 +162,16 @@ async function settleBrainGroup(
   let groupId = entityId;
   for (let attempt = 0; attempt < GROUP_ATTEMPTS; attempt += 1) {
     const token = await store.groupToken(workspaceId, groupId, predicate);
-    const claims = (await store.liveClaims(workspaceId, groupId, predicate)).map(groupClaim);
+    const rows = await store.liveClaims(workspaceId, groupId, predicate);
+    // Facts a person accepted (not `auto:`): an automatic accept never moves them to history.
+    const byPerson = new Set(
+      rows
+        .filter(
+          (row) => row.confirmed_by && !row.confirmed_by.startsWith(BRAIN_AUTO_ACCEPT_ACTOR_PREFIX),
+        )
+        .map((row) => row.id),
+    );
+    const claims = rows.map(groupClaim);
     let incoming: GroupClaim | null = null;
     if (confirm) {
       const row = await store.claim(workspaceId, confirm.claimId);
@@ -190,7 +199,12 @@ async function settleBrainGroup(
       const status = own?.status ?? (incoming.status === "conflict" ? "conflict" : "current");
       if (
         confirm.unlessConflict &&
-        (status === "conflict" || others.some((change) => change.status === "conflict"))
+        (status === "conflict" ||
+          others.some(
+            (change) =>
+              change.status === "conflict" ||
+              (change.status === "history" && byPerson.has(change.id)),
+          ))
       )
         return "conflict";
       // The newest older value this claim replaces, if it ends up current.
@@ -306,7 +320,8 @@ export async function acceptBrainClaim(
  * Accept a pending claim from a trusted source without review. It takes the normal accept path
  * (freshness, group lock, proposed aliases, embedding), with the actor `auto:<user who trusted
  * the source>`. It writes nothing and answers null when the claim has no record, is no longer
- * pending, or when accepting it would put any fact in conflict: a person settles that.
+ * pending, or when accepting it would put any fact in conflict or move a fact a person accepted
+ * into history: a person settles that.
  */
 export async function autoAcceptBrainClaim(
   env: Env,
@@ -316,7 +331,9 @@ export async function autoAcceptBrainClaim(
   trustedBy: string,
 ): Promise<BrainClaimRow | null> {
   const claim = await store.claim(workspaceId, claimId);
-  if (!claim?.entity_id || claim.status !== "pending") return null;
+  // A claim read while its source was personal stays for a person, even if the source is shared now.
+  if (!claim?.entity_id || claim.status !== "pending" || claim.source_scope !== "workspace")
+    return null;
   const outcome = await settleBrainGroup(store, workspaceId, claim.entity_id, claim.predicate, {
     claimId,
     actorUserId: `${BRAIN_AUTO_ACCEPT_ACTOR_PREFIX}${trustedBy}`,

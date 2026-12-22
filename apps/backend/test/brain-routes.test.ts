@@ -1446,6 +1446,8 @@ describe("company brain routes", () => {
       expect.objectContaining({ id: claim.id, autoAccepted: true, sourceName: "#ops" }),
     ]);
     expect(await new BrainReader(f.env, BEN, f.workspaceId).detail(claim.entity_id)).toBeNull();
+    // Ben is not in the room, so the trusted list shows him no row for it.
+    expect((await f.call("/api/brain/settings/trusted", "GET", undefined, BEN)).body.sources).toEqual([]);
     // Removing the room stops future auto-accepts; the accepted fact stays.
     expect((await trust("room", room.roomId, false)).body.sources).toEqual([]);
     room.say("m2", "Falcon is on track again.", now - 4 * 60_000);
@@ -1490,21 +1492,30 @@ describe("company brain routes", () => {
       f.sqlite
         .prepare("SELECT status, invalid_at, confirmed_by FROM brain_claims WHERE id=?")
         .get(id);
+    const byHand = await insert("Planning", ADA, 8 * DAY_MS);
+    await acceptBrainClaim(f.env, store, f.workspaceId, byHand, ADA);
+    // A trusted source never moves a fact a person accepted into history: a person decides.
+    const later = await insert("Cancelled", BEN, 9 * DAY_MS);
+    expect(await autoAcceptBrainClaim(f.env, store, f.workspaceId, later, ADA)).toBeNull();
+    expect(row(later)).toEqual({ status: "pending", invalid_at: null, confirmed_by: null });
+    expect(row(byHand)).toEqual({ status: "current", invalid_at: null, confirmed_by: ADA });
+    // Ada dismisses both, so the rest of the test starts from facts accepted automatically.
+    f.sqlite.prepare("UPDATE brain_claims SET status='rejected' WHERE id IN (?, ?)").run(byHand, later);
     const older = await insert("On track", ADA, 10 * DAY_MS);
-    await acceptBrainClaim(f.env, store, f.workspaceId, older, ADA);
+    expect(await autoAcceptBrainClaim(f.env, store, f.workspaceId, older, ADA)).toMatchObject({ status: "current" });
     const newer = await insert("Blocked", BEN, 12 * DAY_MS);
     expect(await autoAcceptBrainClaim(f.env, store, f.workspaceId, newer, ADA)).toMatchObject({
       status: "current",
       confirmed_by: `auto:${ADA}`,
     });
-    expect(row(older)).toEqual({ status: "history", invalid_at: 12 * DAY_MS, confirmed_by: ADA });
+    expect(row(older)).toEqual({ status: "history", invalid_at: 12 * DAY_MS, confirmed_by: `auto:${ADA}` });
     const undo = (claimId: string) =>
       f.call("/api/brain/corrections", "POST", { action: "undo_auto_accept", claimId }, BEN);
     // A fact a person accepted is not undone this way.
-    expect((await undo(older)).status).toBe(409);
+    expect((await undo(byHand)).status).toBe(409);
     expect(await undo(newer)).toEqual({ status: 200, body: { ok: true } });
     expect(row(newer)).toEqual({ status: "pending", invalid_at: null, confirmed_by: null });
-    expect(row(older)).toEqual({ status: "current", invalid_at: null, confirmed_by: ADA });
+    expect(row(older)).toEqual({ status: "current", invalid_at: null, confirmed_by: `auto:${ADA}` });
     expect((await undo(newer)).status).toBe(409);
     expect(
       f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_corrections WHERE action='undo_auto_accept'").get(),
