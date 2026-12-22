@@ -37,3 +37,13 @@ export function lazyView<T extends ComponentType<any>>(
   }
   return Object.assign(LazyView, { preload, isLoaded: () => ready !== null });
 }
+
+/** Runs once the browser is idle. Safari has no requestIdleCallback. */
+export function whenIdle(run: () => void): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(run, { timeout: 5_000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const timer = window.setTimeout(run, 1_000);
+  return () => window.clearTimeout(timer);
+}

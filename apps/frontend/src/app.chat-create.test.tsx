@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { App, preloadAppViews } from "./app";
 import { writeConversationMode, writeRememberedSessionId } from "./conversation-mode";
-import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
+import { ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 
 vi.setConfig({ testTimeout: 15_000 });
 

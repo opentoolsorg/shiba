@@ -45,12 +45,8 @@ import { authClient } from "./auth-client";
 import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-library";
 import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import {
-  createEmployeeAgent,
-  employeeExamples,
-  ONBOARDING_DISMISSED_KEY,
-} from "./components/AgentExperience";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { RAIL_PARTS } from "./components/rail-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
@@ -99,6 +95,7 @@ import {
   useConversationRoomRealtime,
 } from "./conversation-room-realtime";
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
+import { createEmployeeAgent, employeeExamples, ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import type { EmployeeTemplate } from "./employee-templates";
 import { employeeRole, employeeRoleLabel, starterTasks } from "./employee-roles";
 import {
@@ -108,7 +105,7 @@ import {
 import { useEnrolledInvitation } from "./enrolled-invitation";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppShell } from "./layouts/AppShell";
-import { lazyView } from "./lazy-view";
+import { lazyView, whenIdle } from "./lazy-view";
 import {
   clearSharedGets,
   codingModelOptions,
@@ -350,18 +347,8 @@ export function preloadAppViews(): Promise<void> {
     CustomAgentsView, EmployeeOnboarding, FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel,
     MemoryPanel, PullRequestCard, ReviewFindings, RunProgressCard, SessionsSidebar, SettingsPage,
     SettingsPanel, ShortcutsDialog, StepTimeline, TaskComposer, TaskConversationCard, TaskHistory,
-    TeamStartCard, UiBlockQuestions, WorkView, ...THREAD_PAGE,
+    TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
   ]);
-}
-
-/** Runs once the browser is idle. Safari has no requestIdleCallback. */
-function whenIdle(run: () => void): () => void {
-  if (typeof window.requestIdleCallback === "function") {
-    const id = window.requestIdleCallback(run, { timeout: 5_000 });
-    return () => window.cancelIdleCallback(id);
-  }
-  const timer = window.setTimeout(run, 1_000);
-  return () => window.clearTimeout(timer);
 }
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";

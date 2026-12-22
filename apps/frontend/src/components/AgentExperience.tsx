@@ -13,11 +13,6 @@ import { ViewHeader, viewButtonClass } from "./ui/ViewChrome";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 
 const quietButton = QUIET_BUTTON;
-export const ONBOARDING_DISMISSED_KEY = "shiba.employee-onboarding.dismissed";
-
-export function employeeExamples(agent?: CustomAgentWire): readonly string[] {
-  return starterTasks(employeeRole(agent?.slug, agent?.config.roleTemplateId));
-}
 
 export function AgentAvatar({ name, slug, role, agentId, mascotPreset, look, avatar, large = false, size = large ? 112 : 40 }: { name: string; slug?: string; role?: EmployeeRole; agentId?: string; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice; large?: boolean; size?: number }) {
   if (slug === undefined) return <span className="inline-flex shrink-0" style={{ width: size, height: size }}><ShibaMark className="size-full" small={size <= 24} decorative /></span>;
@@ -91,13 +86,6 @@ export function AgentSidebar({ agents, threads, selectedId, onOpenThread, onNewT
       </div>;
     })}</div>
   </section>;
-}
-
-export async function createEmployeeAgent(template: EmployeeTemplate, workspaceId?: string): Promise<CustomAgentWire> {
-  const response = await fetch("/api/custom-agents", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", ...teamWorkspaceHeaders(workspaceId) }, body: JSON.stringify({ slug: template.slug, config: { ...template.config, approvalPolicy: "standard" } }) });
-  const body = await response.json().catch(() => ({})) as { agent?: CustomAgentWire; error?: string };
-  if (!response.ok || !body.agent) throw new Error(body.error ?? `Could not create agent (${response.status}).`);
-  return body.agent;
 }
 
 export function AgentPageHeader({ name, slug, role, agentId, mascotPreset, look, detailsOpen, onToggleDetails, onExpandSidebar, onShareWithTeam }: { name: string; slug?: string; role?: EmployeeRole; agentId?: string; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; detailsOpen: boolean; onToggleDetails: () => void; onExpandSidebar?: () => void; onShareWithTeam?: () => void }) {
