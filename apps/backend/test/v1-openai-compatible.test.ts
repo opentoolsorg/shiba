@@ -96,6 +96,18 @@ describe("OpenAI-compatible employee chat facade", () => {
     expect(state.runtimeCalls).toHaveLength(0);
   });
 
+  it("reports a cut answer as a length finish, not as an error", async () => {
+    const cut = { code: "cut_off", error: "The answer was cut off. The text so far is saved.", execution: { id: "exec-cut", status: "failed" } };
+    state.runtimeResponse = Response.json({ ...cut, answer: "half an answer" });
+    const buffered = await handleOpenAiCompatible(fixture("/api/v1/chat/completions", { model: "scout", messages: [{ role: "user", content: "hello" }] }));
+    expect(await buffered?.json()).toMatchObject({ choices: [{ message: { content: "half an answer" }, finish_reason: "length" }] });
+    state.runtimeResponse = new Response(`data: ${JSON.stringify({ type: "delta", text: "half" })}\n\ndata: ${JSON.stringify({ type: "error", ...cut })}\n\n`, { headers: { "content-type": "text/event-stream" } });
+    const streamed = await (await handleOpenAiCompatible(fixture("/api/v1/chat/completions", { model: "scout", stream: true, messages: [{ role: "user", content: "hello" }] })))?.text();
+    expect(streamed).toContain('"finish_reason":"length"');
+    expect(streamed).not.toContain('"error"');
+    expect(streamed).toContain("data: [DONE]");
+  });
+
   it("translates durable employee stream events into OpenAI chunks and a done sentinel", async () => {
     const internal = `id: 1\ndata: ${JSON.stringify({ type: "execution", execution: { id: "exec-stream" } })}\n\n` +
       `id: 2\ndata: ${JSON.stringify({ type: "delta", text: "streamed answer" })}\n\n` +

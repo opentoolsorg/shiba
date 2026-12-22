@@ -7,46 +7,46 @@
 <title>Shiba Desktop setup</title>
 <style>
   @font-face { font-family: Geist; src: url("fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-  body { font: 14px Geist, system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; background: #fafafa; color: #111; }
+  body { font: 14px Geist, system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; background: #fff; color: #1d1513; }
   main { width: min(460px, 90vw); padding: 24px 0; }
   .mark { display: block; width: 44px; height: 44px; margin: 0 0 14px; }
   h1 { font: 400 26px/1.1 "Geist", system-ui, sans-serif; margin: 0 0 6px; }
-  .lede { color: #555; margin: 0 0 20px; line-height: 1.5; }
+  .lede { color: #6a5f59; margin: 0 0 20px; line-height: 1.5; }
   fieldset { border: 0; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
-  legend { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #666; margin-bottom: 8px; padding: 0; }
-  .choice { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #ccc; padding: 12px; cursor: pointer; }
-  .choice:has(input:checked) { border-color: #111; box-shadow: 2px 2px 0 rgba(17, 17, 17, .15); }
-  .choice input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #111; flex: none; }
+  legend { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6a5f59; margin-bottom: 8px; padding: 0; }
+  .choice { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #8a7d74; border-radius: 12px; padding: 12px; cursor: pointer; }
+  .choice:has(input:checked) { border-color: #2f6fed; background: #e3ecff; }
+  .choice input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #2f6fed; flex: none; }
   .choice strong { display: block; font-size: 14px; }
-  .choice .sub { display: block; color: #666; font-size: 12px; margin-top: 2px; word-break: break-all; }
-  .choice:has(input:focus-visible) { outline: 2px solid #2563eb; outline-offset: 2px; }
+  .choice .sub { display: block; color: #6a5f59; font-size: 12px; margin-top: 2px; word-break: break-all; }
+  .choice:has(input:focus-visible) { outline: 2px solid #1d52bf; outline-offset: 2px; }
   label.field { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; }
-  input#url { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; font: inherit; border: 1px solid #888; border-radius: 0; }
-  button { margin-top: 16px; width: 100%; min-height: 44px; padding: 8px 14px; font: 600 14px Geist, system-ui, sans-serif; border: 1px solid #111; border-radius: 0; background: #111; color: #fff; cursor: pointer; }
+  input#url { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; font: inherit; border: 1px solid #8a7d74; border-radius: 8px; }
+  button { margin-top: 16px; width: 100%; min-height: 44px; padding: 8px 14px; font: 600 14px Geist, system-ui, sans-serif; border: 0; border-radius: 999px; background: #2f6fed; color: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { background: #1f5cd6; }
   button:disabled { opacity: .5; cursor: default; }
-  button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid #1d52bf; outline-offset: 2px; }
   input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   #error { color: #b00020; margin-top: 12px; min-height: 1em; line-height: 1.5; font-weight: 600; }
   #error:empty { margin-top: 0; }
-  .hint { color: #666; font-size: 12px; line-height: 1.5; margin: 6px 0 0; }
-  .next { margin-top: 18px; border-top: 1px solid #ddd; padding-top: 14px; }
-  .next h2 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #666; margin: 0 0 8px; }
-  .next ol { margin: 0; padding-left: 20px; color: #555; font-size: 12px; line-height: 1.6; }
-  .choice:hover { border-color: #888; }
+  .hint { color: #6a5f59; font-size: 12px; line-height: 1.5; margin: 6px 0 0; }
+  .next { margin-top: 18px; border-top: 1px solid #e8e3dd; padding-top: 14px; }
+  .next h2 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6a5f59; margin: 0 0 8px; }
+  .next ol { margin: 0; padding-left: 20px; color: #6a5f59; font-size: 12px; line-height: 1.6; }
+  .choice:hover { border-color: #2f6fed; }
   @media (prefers-reduced-motion: no-preference) {
     .choice, button { transition: border-color 150ms ease-out, background-color 150ms ease-out; }
   }
   @media (prefers-color-scheme: dark) {
-    body { background: #111; color: #eee; }
-    .lede, .hint, .choice .sub, legend, .next h2, .next ol { color: #aaa; }
-    .next { border-top-color: #444; }
-    .choice { border-color: #444; }
-    .choice:has(input:checked) { border-color: #eee; box-shadow: 2px 2px 0 rgba(255, 255, 255, .2); }
-    .choice input { accent-color: #eee; }
-    input#url { background: #222; color: #eee; border-color: #444; }
-    button { background: #eee; color: #111; border-color: #eee; }
-    button:focus-visible, .choice:has(input:focus-visible) { outline-color: #fbbf24; }
-    #error { color: #ff8a9b; }
+    body { background: #14100e; color: #f8eee4; }
+    .lede, .hint, .choice .sub, legend, .next h2, .next ol { color: #b9aca2; }
+    .next { border-top-color: #362d28; }
+    .choice { border-color: #82756c; }
+    .choice:has(input:checked) { border-color: #78a6ff; background: #1b2a4b; }
+    .choice input { accent-color: #78a6ff; }
+    input#url { background: #1a1512; color: #f8eee4; border-color: #82756c; }
+    button:focus-visible, .choice:has(input:focus-visible) { outline-color: #9dbfff; }
+    #error { color: #ffb3a6; }
   }
 </style>
 </head>

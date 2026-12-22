@@ -4,6 +4,7 @@ import { SettingsCard, SettingsFacts, SettingsNote, SettingsPageFrame, ReadBound
 import { MemoryControls } from "./MemoryControls";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
 import { WorkspaceBehaviourSettings } from "./WorkspaceBehaviour";
+import { CompanyBrainSettings } from "./CompanyBrainSettings";
 
 export const formatDay = (ms: number): string =>
   new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -95,6 +96,7 @@ export function WorkspaceSettings({ workspaceId, onOpenTeam, onSelectWorkspace }
     <SettingsPageFrame title="Workspace" description="The workspace this session is acting in, how its employees write, and your own memory.">
       {workspaceId ? <TeamWorkspaceFacts workspaceId={workspaceId} onOpenTeam={onOpenTeam} /> : <PersonalWorkspaceFacts onSelectWorkspace={onSelectWorkspace} />}
       <WorkspaceBehaviourSettings workspaceId={workspaceId} />
+      <CompanyBrainSettings workspaceId={workspaceId} />
       <MemoryControls />
     </SettingsPageFrame>
   );

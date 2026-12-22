@@ -102,6 +102,8 @@ it("starts a trial for a team workspace with no plan and reloads billing", async
   await vi.waitFor(() => expect(calls.some((call) => call.url.startsWith("/api/billing/plan/trial"))).toBe(true));
   const trial = calls.find((call) => call.url.startsWith("/api/billing/plan/trial"));
   expect(trial?.url).toBe("/api/billing/plan/trial?workspace=org%201");
+  // The Worker lets an invited owner through only when every request names the workspace in this header.
+  for (const call of calls) expect(new Headers(call.init?.headers).get("X-Shiba-Workspace")).toBe("org 1");
   expect(trial?.init?.method).toBe("POST");
   expect(JSON.parse(String(trial?.init?.body))).toEqual({});
   await vi.waitFor(() => expect(calls.filter((call) => call.url.startsWith("/api/billing?")).length).toBe(2));

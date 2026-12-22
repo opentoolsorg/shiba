@@ -36,7 +36,7 @@ import { MessageReactions, type MessageReaction } from "./collab/MessageReaction
 import { continuesGroup, firstUnreadId, messageDayKey, type UnreadMark } from "./collab/message-groups";
 import { AiEmployeeMark, PersonAvatar } from "./collab/PersonAvatar";
 import { RoomComposer } from "./collab/RoomComposer";
-import { RoomHeader } from "./collab/RoomHeader";
+import { AllConversationsButton, RoomHeader } from "./collab/RoomHeader";
 import { WorkCard } from "./collab/WorkCard";
 import { OwnerChip } from "./collab/OwnerChip";
 import { PresenceChip, type PresenceState } from "./collab/PresenceChip";
@@ -281,6 +281,10 @@ interface RoomDetail {
   members: Member[];
   messages: Message[];
   olderCursor?: string | null;
+  /** The newest message number this read covers. The list can already know a newer one. */
+  lastMessageSeq?: number;
+  /** False for most people. An admin also manages a room that lost its last owner. */
+  canManageMembers?: boolean;
   handoffs: Handoff[];
   slackLinks?: SlackLink[];
   slackSources?: SlackSource[];
@@ -1239,7 +1243,7 @@ function ScopedCollaborationView({
     read.stopped = false;
     return () => { read.stopped = true; };
   }, []);
-  /** Reads unread counts for every tab, and marks the room on screen as read up to its last message. */
+  /** Reads unread counts for every tab, and marks the room on screen as read up to the last message shown. */
   const refreshUnread = useCallback(async () => {
     const read = unreadRead.current;
     read.again = true;
@@ -1263,9 +1267,11 @@ function ScopedCollaborationView({
               const last = shownDetail.current?.room.roomId === room.roomId ? shownDetail.current.messages.at(-1) : undefined;
               if (unreadCount && last) setUnreadMark({ anchorId: last.messageId, count: unreadCount });
             }
-            if (unreadCount && lastMessageSeq && readableRoomId.current === room.roomId) {
-              await api("/api/collaboration/read-cursors", request("PUT", { roomId: room.roomId, lastReadSeq: lastMessageSeq }))
-                .then(() => { unreadCount = 0; }, () => {});
+            // Mark only what is on screen: the list can be ahead of a room that did not reload.
+            const shownSeq = readableRoomId.current === room.roomId ? Math.min(lastMessageSeq ?? 0, shownDetail.current?.lastMessageSeq ?? 0) : 0;
+            if (unreadCount && shownSeq) {
+              await api("/api/collaboration/read-cursors", request("PUT", { roomId: room.roomId, lastReadSeq: shownSeq }))
+                .then(() => { unreadCount = Math.min(unreadCount, (lastMessageSeq ?? 0) - shownSeq); }, () => {});
             }
             counts.set(room.roomId, { unreadCount, lastMessageSeq });
             totals[kind] = (totals[kind] ?? 0) + unreadCount;
@@ -1413,7 +1419,7 @@ function ScopedCollaborationView({
   // without a live event. A room from another tab has no row here, so it asks once.
   const openRoom = rooms.find((room) => room.roomId === openedRoomId);
   const openRoomUnread = openedRoomId && chatOnScreen
-    ? openRoom ? (openRoom.unreadCount ? `${openedRoomId}:${openRoom.lastMessageSeq ?? 0}` : "") : openedRoomId
+    ? openRoom && !openRoom.unreadCount ? "" : `${openedRoomId}:${openRoom?.lastMessageSeq ?? 0}:${detail?.lastMessageSeq ?? 0}`
     : "";
   const openRoomIsUnread = useRef(false);
   openRoomIsUnread.current = Boolean(openRoomUnread);
@@ -1734,9 +1740,10 @@ function ScopedCollaborationView({
       handoff.taskId === taskId.trim(),
   );
   const parentUnavailable = !!parentHandoffId && !parentHandoffs.some((handoff) => handoff.handoffId === parentHandoffId);
-  const canManageMembers = members.some(
+  const ownsRoom = members.some(
     (member) => member.role === "owner" && member.userId === detail?.currentUserId,
   );
+  const canManageMembers = detail?.canManageMembers ?? ownsRoom;
 
   const addableProfiles = profiles.filter((profile) => profile.access === undefined || profile.access === "chat" || profile.access === "manage");
 
@@ -2013,6 +2020,7 @@ function ScopedCollaborationView({
     if (revokedRooms.current.has(roomId)) return;
     setRoomListTab("room");
     setMessageSource({ roomId, messageId });
+    setShowRooms(false);
     if (activeRoomRef.current === roomId) return;
     roomReadEpoch.current++;
     activeRoomRef.current = roomId;
@@ -2291,7 +2299,7 @@ function ScopedCollaborationView({
       )}
 
       <div className="flex min-h-0 min-w-0 flex-1">
-        <div className={`flex min-h-0 w-full min-w-0 shrink-0 flex-col border-(--border-1) @3xl/view:w-66 @3xl/view:border-r ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
+        <div className={`flex min-h-0 w-full min-w-0 shrink-0 flex-col border-(--border-1) @3xl/view:w-72 @3xl/view:border-r ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
           <RoomRail
             roomListTab={roomListTab}
             tabUnread={tabUnread}
@@ -2331,6 +2339,7 @@ function ScopedCollaborationView({
         </div>
 
         <main className={`relative flex min-h-0 min-w-0 flex-1 bg-(--card) ${roomShown ? "" : "@max-3xl/view:hidden"}`}>
+          {detail ? null : <AllConversationsButton className="absolute left-1 top-1.5" onClick={() => setShowRooms(true)} />}
           {detail ? (
             <>
               <div className="@container/room flex min-h-0 min-w-0 flex-1 flex-col">
@@ -2757,7 +2766,7 @@ function ScopedCollaborationView({
                               <p className="mt-1 text-(--muted-foreground-2)">
                                 Shared by {note.createdByUserId}
                               </p>
-                              {(canManageMembers ||
+                              {(ownsRoom ||
                                 note.createdByUserId === detail.currentUserId) && (
                                 <button
                                   type="button"
@@ -2842,7 +2851,7 @@ function ScopedCollaborationView({
                         appear here. Linking shares that exact thread with authorized room members.
                         Sending a room message to Slack requires separate approval.
                       </p>
-                      {canManageMembers && (
+                      {ownsRoom && (
                         <div className="flex gap-2">
                           <select
                             aria-label="Verified Slack thread"
@@ -2879,7 +2888,7 @@ function ScopedCollaborationView({
                               <span className="break-all">
                                 {link.status}: {link.teamId}/{link.channelId}/{link.threadTs}
                               </span>
-                              {canManageMembers && link.status === "active" && (
+                              {ownsRoom && link.status === "active" && (
                                 <button
                                   type="button"
                                   disabled={busy}

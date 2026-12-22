@@ -17,16 +17,32 @@ Switching does not move anything. Your private conversations, skills and app acc
 
 If something seems to be missing, check the workspace name first.
 
+## Take the first steps
+
+A team workspace opens on **Home**. While the workspace is new, Home shows its first steps.
+
+An owner or admin first says what Shiba should do first, such as follow up after calls. Home then lists five steps:
+
+1. Connect the company's AI key.
+2. Get a first result from the job you chose.
+3. Connect one app.
+4. Test an AI employee.
+5. Invite the team.
+
+Shiba marks a step as done when the work exists. A member sees a shorter list: chat with an employee, try a job, and open group chats. **Hide** removes the list for you in this browser.
+
 ## Invite a person
 
 Owners and admins can invite people. An owner can invite any role. An admin can invite members only.
 
 1. Open **Settings → Team**, then select **Invitations**.
 2. Enter the person's email address and choose a role.
-3. Select **Create invitation link**.
-4. Copy the link and send it to that person. Shiba shows the link only in this session.
+3. Select **Invite**.
+4. Read the message. If Shiba sent the email, you are done. If not, copy the link and send it yourself.
 
-The link works for that exact email address and expires after 24 hours. The person signs in, verifies the email address and accepts. If your installation can send email, Shiba also tries to email the invitation.
+Shiba shows the link only in this session. It works for that exact email address and expires after 24 hours.
+
+A person with an account signs in and selects **Accept invitation**. A new person creates an account, confirms the email address and signs in. Then the workspace opens.
 
 The count on **Invitations** shows pending invitations. **Invitation activity** keeps the past ones, and you can revoke a pending invitation there.
 
@@ -43,6 +59,30 @@ A workspace admin does not manage the installation. See [Permissions and roles](
 The primary employee sorts messages in [team rooms](/docs/collaboration/) that do not name an employee. An owner or admin sets it on the **Employees** page, under **Primary employee**.
 
 If you do not choose one, Shiba uses the earliest saved employee. It does the same when your choice is archived or deleted. It only uses an employee that the sender may chat with.
+
+Members can chat with every employee by default, but they cannot edit one. An owner or admin can give more or less access under **Access** on the employee page. The member who creates an employee can manage it.
+
+## Chat with an employee
+
+1. An owner or admin opens **Settings → Team → General**.
+2. Under **AI for this workspace**, they save a key from the company's AI provider.
+3. Any member opens an employee and chooses **Chat**.
+
+Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a group chat**. Employees do not answer in group chats yet.
+
+The company's AI key pays for every reply. Shiba never uses its own model or your personal key for a team. Each reply counts toward the workspace's daily limit, also when one employee asks another. A message that the AI provider refuses because of the key or the credit does not count. The count restarts at midnight UTC.
+
+| Message | What to do |
+|---|---|
+| An owner or admin needs to connect an AI key first. | Ask an owner or admin to add the key. |
+| Your company reached its daily limit of AI replies. | Wait for the next day, or ask an owner or admin to raise the limit. |
+| This chat is full. Start a new one. | Choose **Clear chat**, then send your message again. |
+
+An employee can use an app tool that waits for a yes. Then the chat shows the exact request with **Approve** and **Decline**. You decide your own requests. A request that uses another person's connected account shows only to that person, in their chat with the same employee. After you approve, nothing runs until you send a message such as "Go on". The request then runs once. It expires 15 minutes after the employee asked.
+
+If a restart interrupts a reply, send your message again.
+
+Team chat does not start routines or coding runs, and an API key cannot use it.
 
 ## Share the context a task needs
 

@@ -134,9 +134,32 @@ describe("EmployeeRuntimeStore", () => {
     const store = makeStore();
     const execution = store.createExecution({ conversationId: "default", mode: "chat", inputJson: "{}", now: 20 });
     expect(store.updateExecution(execution.id, { checkpoint: "inference", now: 21 })).toMatchObject({ status: "running", checkpoint: "inference" });
-    expect(store.markInterruptedRunning(22)).toBe(1);
-    expect(store.getExecution(execution.id)).toMatchObject({ status: "interrupted", checkpoint: "recovery_required" });
-    expect(store.markInterruptedRunning(23)).toBe(0);
+    store.updateExecution(execution.id, { status: "interrupted", checkpoint: "recovery_required", code: "cut_off", now: 22 });
+    expect(store.getExecution(execution.id)).toMatchObject({ status: "interrupted", checkpoint: "recovery_required", code: "cut_off" });
+    store.updateExecution(execution.id, { status: "completed", code: null, now: 23 });
+    expect(store.getExecution(execution.id)?.code).toBeUndefined();
+  });
+
+  it("adds the error code column to an execution table from an older version", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec(`CREATE TABLE employee_runtime_executions(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL,mode TEXT NOT NULL,status TEXT NOT NULL,checkpoint TEXT NOT NULL,
+      input_json TEXT NOT NULL,result_json TEXT,error TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)`);
+    db.exec("INSERT INTO employee_runtime_executions VALUES('run_old','default','chat','failed','inference_failed','{}',NULL,'old',1,1)");
+    const store = new EmployeeRuntimeStore((sql, ...params) => {
+      const statement = db.prepare(sql);
+      const values = params.map((value) => typeof value === "boolean" ? Number(value) : value);
+      return statement.columns().length ? statement.all(...values) as SqlRow[] : (statement.run(...values), []);
+    });
+    store.init();
+    expect(store.getExecution("run_old")?.code).toBeUndefined();
+    expect(store.updateExecution("run_old", { code: "busy" })).toMatchObject({ code: "busy" });
+  });
+
+  it("stores an answer that is longer than a person may type", () => {
+    const store = makeStore();
+    const content = "a".repeat(40_000);
+    expect(store.appendMessage({ conversationId: "default", role: "assistant", content }).content).toHaveLength(40_000);
+    expect(() => store.appendMessage({ conversationId: "default", role: "user", content })).toThrow("1-16000");
   });
 
   it("does not mix execution history across conversations", () => {

@@ -18,6 +18,7 @@ export function isPublicRequest(request: Request): boolean {
     || (request.method === "GET" && (path === "/api/health" || path === "/internal/health"))
     || (request.method === "HEAD" && (path === "/api/health" || path === "/internal/health"))
     || (request.method === "POST" && path === "/api/waitlist")
+    || (request.method === "POST" && path === "/api/access-requests")
     // POST-only bypass so a Sentry alert reaches the handler even when the
     // edge Access gate is misconfigured; the handler still verifies the
     // shared secret before queueing anything.

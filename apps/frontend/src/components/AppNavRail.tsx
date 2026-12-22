@@ -33,6 +33,7 @@ import { pinRailArea, railPlacement } from "../rail-layout";
 import {
   APP_AREAS,
   areaForView,
+  areaViewsForScope,
   pathForView,
   navigationLabel,
   type AppNavView,
@@ -216,7 +217,7 @@ export function AppNavRail({
     >
       <div className="flex w-full shrink-0 items-center justify-center gap-2">
         <a
-          href={pathForView("work")}
+          href={pathForView(selectedWorkspaceId ? "home" : "work")}
           onClick={(event) => {
             if (
               event.button === 0 &&
@@ -226,7 +227,7 @@ export function AppNavRail({
               !event.altKey
             ) {
               event.preventDefault();
-              go("work");
+              go(selectedWorkspaceId ? "home" : "work");
             }
           }}
           aria-label="Shiba Home"
@@ -288,7 +289,7 @@ export function AppNavRail({
               </button>
               {sheet ? (
                 <div className="pl-4">
-                  {area.views.map((view) => (
+                  {areaViewsForScope(area, Boolean(selectedWorkspaceId)).map((view) => (
                     <button
                       type="button"
                       key={view}

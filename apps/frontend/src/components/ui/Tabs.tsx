@@ -40,8 +40,9 @@ export function SegmentedControlItem({ className, ...props }: WithClass<Componen
   return <SdkSegmentedControlItem className={join(SEGMENTED_ITEM, className)} {...props} />;
 }
 
+/** The app does not load the SDK stylesheet, so the pill reads its measured place from the variables here. */
 export function SegmentedControlSelection({ className, ...props }: WithClass<ComponentProps<typeof SegmentedControlIndicator>>): JSX.Element | null {
-  return <SegmentedControlIndicator className={join("absolute -z-10 rounded-full bg-(--card) shadow-card transition-[top,left,width,height] duration-200 data-[activation-direction=none]:transition-none", className)} {...props} />;
+  return <SegmentedControlIndicator className={join("absolute left-(--segmented-control-indicator-left) top-(--segmented-control-indicator-top) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-full bg-(--card) shadow-card dark:bg-(--border-strong) transition-[top,left,width,height] duration-200 data-[activation-direction=none]:transition-none", className)} {...props} />;
 }
 
 export { Tabs, SegmentedControl, SegmentedControlIndicator };

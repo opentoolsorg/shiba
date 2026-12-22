@@ -147,11 +147,12 @@ describe("collab v2 channels and dms", () => {
     const identity = { tenantId: COLLAB_TENANT_ID, workspaceId: COLLAB_WORKSPACE_ID, roomId: dm.roomId };
     expect((await f.send(`/rooms/${dm.roomId}/messages`, "POST", { body: "Private DM message" }))?.status).toBe(201);
     authState.userId = "member@example.test";
-    const detail = await (await f.send(`/rooms/${dm.roomId}`))!.json() as { messages: Array<{ body: string }> };
+    const detail = await (await f.send(`/rooms/${dm.roomId}`))!.json() as { messages: Array<{ body: string }>; lastMessageSeq: number };
     expect(detail.messages.some((message) => message.body === "Private DM message")).toBe(true);
     const listed = await (await f.send("/rooms?kind=dm"))!.json() as { rooms: Array<{ roomId: string; unreadCount: number; lastMessageSeq: number }> };
     const room = listed.rooms.find((item) => item.roomId === dm.roomId)!;
     expect(room.unreadCount).toBe(1);
+    expect(detail.lastMessageSeq).toBe(room.lastMessageSeq);
     expect((await f.send("/read-cursors", "PUT", { roomId: dm.roomId, lastReadSeq: room.lastMessageSeq }))?.status).toBe(200);
     const read = await (await f.send("/rooms?kind=dm"))!.json() as { rooms: Array<{ unreadCount: number }> };
     expect(read.rooms[0]?.unreadCount).toBe(0);

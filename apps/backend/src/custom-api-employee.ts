@@ -145,7 +145,7 @@ export async function callCustomApiAsEmployee(env: Env, context: CustomApiCallCo
         capability: { kind: "connector", id: operation.capabilityId }, action: operation.key, resourceId: operation.capabilityId,
         // The account binding keeps chat and Slack from deciding; only the dashboard route does.
         accountId: api.id, argumentDigest,
-        payload: { kind: CUSTOM_API_APPROVAL_KIND, apiId: api.id, apiName: api.name, operation: operation.key, tool: operation.toolName, request: built.preview },
+        payload: { kind: CUSTOM_API_APPROVAL_KIND, apiId: api.id, apiName: api.name, operation: operation.key, tool: operation.toolName, args, request: built.preview },
         policyVersion, expiresAt: Date.now() + APPROVAL_TTL_MS,
       })
       : saved;

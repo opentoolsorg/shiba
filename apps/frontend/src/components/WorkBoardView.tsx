@@ -227,7 +227,7 @@ function AssigneeSlot({ task, agents }: { task: NormalizedBoardTask; agents: rea
 function Tag({ children, tone }: { children: string; tone: "danger" | "attention" }) {
   const tones = {
     danger: "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400",
-    attention: "bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400",
+    attention: "bg-(--primary-soft) text-(--text-link)",
   } as const;
   return <span className={`inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-[5px] px-1.5 text-[11.5px] ${tones[tone]}`}>{children}</span>;
 }

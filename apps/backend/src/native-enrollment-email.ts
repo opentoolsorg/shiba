@@ -66,17 +66,21 @@ export async function sendNativePasswordReset(env: Env, input: { email: string; 
   });
 }
 
+/** True when the mail was sent or a queue owns it. False means the inviter has to share the link. */
 export async function sendWorkspaceInvitationEmail(
   env: Env,
   input: { email: string; token: string; workspaceName: string },
-): Promise<void> {
+): Promise<boolean> {
   const config = nativeEnrollmentEmailConfiguration(env);
-  if (!config) return;
-  const url = new URL("/app/", config.origin);
+  if (!config) return false;
+  // The team view shows the Join button, also to a person who is already signed in.
+  const url = new URL("/app/?view=team&invite=1", config.origin);
   url.hash = `invite=${input.token}`;
-  await enqueueTransactionalEmail(env, {
+  const outboxId = await enqueueTransactionalEmail(env, {
     kind: "workspace_invitation",
     to: input.email,
     meta: { url: url.href, workspaceName: input.workspaceName },
   });
+  await requireAccepted(env, outboxId);
+  return true;
 }

@@ -3,7 +3,7 @@ import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
 import { pathForView, readNavigationView } from "./app-navigation";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 
-export const EMPLOYEE_SECTIONS = ["profile", "work", "goals", "tools", "access"] as const;
+export const EMPLOYEE_SECTIONS = ["profile", "chat", "work", "goals", "tools", "slack", "access"] as const;
 export type EmployeeSection = (typeof EMPLOYEE_SECTIONS)[number];
 export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
   EMPLOYEE_SECTIONS.some((section) => section === value);
@@ -171,8 +171,8 @@ export function useEmployeeLinkRoute(
     return true;
   }, [editKey]);
 
-  const open = useCallback((employeeId: string) => {
-    const next = { employeeId, workspaceId: directory.selectedWorkspaceId || null };
+  const open = useCallback((employeeId: string, section?: EmployeeSection) => {
+    const next = { employeeId, workspaceId: directory.selectedWorkspaceId || null, ...(section ? { section } : {}) };
     const href = employeeLinkHref(next);
     if (!href) return;
     reset(next);

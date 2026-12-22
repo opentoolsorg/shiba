@@ -1,20 +1,20 @@
 ---
 title: Team rooms and messages
-description: Talk with your team and your AI employees in channels, direct messages and rooms, ask for work, and edit or delete what you posted.
+description: Talk with your team and your AI employees in channels, direct messages and group chats, ask for work, and edit or delete what you posted.
 ---
 
-Team rooms are where people and AI employees talk in one place. Use them to discuss work, share context and ask an employee for a result.
+Team chat is where people and AI employees talk in one place. Use them to discuss work, share context and ask an employee for a result.
 
 You need a team workspace. In your personal workspace the page says "Team chat lives in a team workspace".
 
 ## Open a conversation
 
-Open **Chats**, then choose **Collaboration**. The list on the left has four tabs:
+Open **Chats**, then choose **Group chats**. The list on the left has four tabs:
 
-- **Channels**, **DMs** and **Rooms** hold conversations. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
+- **Channels**, **DMs** and **Group chats** hold conversations. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
 - **Saved** holds the messages that you saved.
 
-To start a room, open **Rooms** and select **New group chat**. Type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
+To start a group chat, open **Group chats** and select **New group chat**. Type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
 
 To message one person, open **People** in a room that you share, then select **Message** next to their name.
 

@@ -4,14 +4,12 @@
  * A team without a key gets a clear refusal, never the deployment's model.
  */
 import { isTeamWorkspaceId } from "@shiba/shared";
+import { generateText } from "ai";
+import { type CompanyChatModel, CompanyChatModelError, resolveCompanyChatModel } from "../company-chat-model.js";
+import { classifyEmployeeRuntimeError } from "../employee-runtime-errors.js";
 import type { Env } from "../env.js";
 import { isHostedProviderAccessStopped } from "../hosted-provider-kill-switch.js";
 import { CLIENT_MODEL_KEYS_ONLY_MESSAGE, clientModelKeysOnly } from "../model-funding.js";
-import {
-  getDecryptedOrgModelKey,
-  SUPPORTED_MODEL_PROVIDERS,
-  type SupportedModelProvider,
-} from "../org-model-keys-store.js";
 import { DEFAULT_ORCHESTRATOR_MODEL } from "../session-distill.js";
 
 /** A failure whose message is safe to show to the person who started the job. */
@@ -41,132 +39,44 @@ const KEY_REFUSED = "Your company's AI key was refused. An owner or admin can re
 const NO_CREDIT = "Your company's AI account is out of credit.";
 const BUSY = "The AI provider is busy. Try again in a minute.";
 const CUT_OFF = "The answer was cut off, so nothing was saved. Try a shorter text.";
+const TOO_LONG = "The text is too long for this AI model. Try a shorter text.";
 const DECLINED = "The AI provider declined this text.";
 const UNAVAILABLE = "The AI provider could not answer. Try again in a minute.";
-
-interface ProviderCall {
-  url: string;
-  headers: (key: string) => Record<string, string>;
-  body: (prompt: JobPrompt) => unknown;
-  /** Returns the text, or throws a JobError when the answer is not complete. */
-  read: (response: unknown) => string;
-}
 
 type Dict = Record<string, unknown>;
 const dict = (value: unknown): Dict =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Dict) : {};
 const list = (value: unknown): Dict[] => (Array.isArray(value) ? value.map(dict) : []);
-const texts = (parts: Dict[], type?: string) =>
-  parts
-    .filter((part) => type === undefined || part.type === type)
-    .map((part) => (typeof part.text === "string" ? part.text : ""))
-    .join("");
 
 /** Reasoning counts toward these providers' output limits, so leave room for it. */
 const REASONING_HEADROOM_TOKENS = 8_000;
 
-const PROVIDER_CALLS: Record<SupportedModelProvider, ProviderCall> = {
-  anthropic: {
-    url: "https://api.anthropic.com/v1/messages",
-    headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }),
-    body: (prompt) => ({
-      model: "claude-sonnet-5-6",
-      max_tokens: prompt.maxOutputTokens + REASONING_HEADROOM_TOKENS,
-      system: prompt.system,
-      messages: [{ role: "user", content: prompt.user }],
-    }),
-    read: (response) => {
-      const body = dict(response);
-      if (body.stop_reason === "refusal") throw new JobError(DECLINED, 422);
-      if (body.stop_reason !== "end_turn") throw new JobError(CUT_OFF, 422);
-      return texts(list(body.content), "text");
-    },
-  },
-  openai: {
-    url: "https://api.openai.com/v1/responses",
-    headers: (key) => ({ Authorization: `Bearer ${key}` }),
-    body: (prompt) => ({
-      model: "gpt-6.2-sol",
-      max_output_tokens: prompt.maxOutputTokens + REASONING_HEADROOM_TOKENS,
-      instructions: prompt.system,
-      input: prompt.user,
-      store: false,
-    }),
-    read: (response) => {
-      const body = dict(response);
-      if (body.status !== "completed") throw new JobError(CUT_OFF, 422);
-      const content = list(body.output)
-        .filter((item) => item.type === "message")
-        .flatMap((item) => list(item.content));
-      if (content.some((part) => part.type === "refusal")) throw new JobError(DECLINED, 422);
-      return texts(content, "output_text");
-    },
-  },
-  google: {
-    url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
-    headers: (key) => ({ "x-goog-api-key": key }),
-    body: (prompt) => ({
-      systemInstruction: { parts: [{ text: prompt.system }] },
-      contents: [{ role: "user", parts: [{ text: prompt.user }] }],
-      generationConfig: { maxOutputTokens: prompt.maxOutputTokens + REASONING_HEADROOM_TOKENS },
-    }),
-    read: (response) => {
-      const candidate = list(dict(response).candidates)[0];
-      if (!candidate) throw new JobError(DECLINED, 422);
-      if (candidate.finishReason === "MAX_TOKENS") throw new JobError(CUT_OFF, 422);
-      if (candidate.finishReason !== "STOP") throw new JobError(DECLINED, 422);
-      return texts(list(dict(candidate.content).parts).filter((part) => part.thought !== true));
-    },
-  },
-  xai: {
-    url: "https://api.x.ai/v1/chat/completions",
-    headers: (key) => ({ Authorization: `Bearer ${key}` }),
-    body: (prompt) => ({
-      model: "grok-4.6",
-      max_completion_tokens: prompt.maxOutputTokens + REASONING_HEADROOM_TOKENS,
-      messages: [
-        { role: "system", content: prompt.system },
-        { role: "user", content: prompt.user },
-      ],
-    }),
-    read: (response) => {
-      const choice = list(dict(response).choices)[0] ?? {};
-      if (choice.finish_reason !== "stop") throw new JobError(CUT_OFF, 422);
-      const content = dict(choice.message).content;
-      return typeof content === "string" ? content : "";
-    },
-  },
-};
-
-/** Provider error bodies can repeat request details, so only the status decides the words. */
-function providerFailure(status: number): JobError {
-  if (status === 401 || status === 403) return new JobError(KEY_REFUSED, 409);
-  if (status === 402) return new JobError(NO_CREDIT, 409);
-  if (status === 429 || status === 503 || status === 529) return new JobError(BUSY, 503);
-  return new JobError(UNAVAILABLE, 502);
+/** Provider error text can repeat request details, so only its code decides the words. */
+function providerFailure(error: unknown): JobError {
+  switch (classifyEmployeeRuntimeError(error)) {
+    case "bad_key": return new JobError(KEY_REFUSED, 409);
+    case "no_credit": return new JobError(NO_CREDIT, 409);
+    case "busy": return new JobError(BUSY, 503);
+    case "too_long": return new JobError(TOO_LONG, 422);
+    default: return new JobError(UNAVAILABLE, 502);
+  }
 }
 
-function companyKeyModel(provider: SupportedModelProvider, key: string): JobModel {
-  const call = PROVIDER_CALLS[provider];
+/** The same key and reply model as employee chat, chosen under "AI for this workspace". */
+function companyKeyModel({ model }: CompanyChatModel): JobModel {
   return async (prompt) => {
-    let response: Response;
-    let body: unknown;
-    try {
-      response = await fetch(call.url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...call.headers(key) },
-        body: JSON.stringify(call.body(prompt)),
-        redirect: "manual",
-        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
-      });
-      body = await response.json().catch(() => null);
-    } catch {
-      throw new JobError(UNAVAILABLE, 502);
-    }
-    if (!response.ok) throw providerFailure(response.status);
-    const text = call.read(body);
-    if (!text.trim()) throw new JobError(UNAVAILABLE, 502);
-    return text;
+    const result = await generateText({
+      model,
+      system: prompt.system,
+      prompt: prompt.user,
+      maxOutputTokens: prompt.maxOutputTokens + REASONING_HEADROOM_TOKENS,
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    }).catch((error: unknown) => { throw providerFailure(error); });
+    if (result.finishReason === "content-filter") throw new JobError(DECLINED, 422);
+    if (result.finishReason !== "stop") throw new JobError(CUT_OFF, 422);
+    if (!result.text.trim()) throw new JobError(UNAVAILABLE, 502);
+    return result.text;
   };
 }
 
@@ -197,11 +107,12 @@ export async function resolveJobModel(env: Env, orgId: string): Promise<JobModel
   if (isHostedProviderAccessStopped(env))
     throw new JobError("AI access is paused on this deployment.", 503);
   if (isTeamWorkspaceId(orgId.replace(/^team:/, ""))) {
-    for (const provider of SUPPORTED_MODEL_PROVIDERS) {
-      const key = await getDecryptedOrgModelKey(env, orgId, provider);
-      if (key) return companyKeyModel(provider, key);
+    try {
+      return companyKeyModel(await resolveCompanyChatModel(env, orgId, "reply"));
+    } catch (error) {
+      if (error instanceof CompanyChatModelError) throw new JobError(NO_KEY, 409);
+      throw error;
     }
-    throw new JobError(NO_KEY, 409);
   }
   if (clientModelKeysOnly(env)) throw new JobError(CLIENT_MODEL_KEYS_ONLY_MESSAGE, 409);
   if (!env.AI) throw new JobError("AI is not set up on this deployment.", 503);

@@ -230,7 +230,7 @@ describe("SettingsPage", () => {
 
     await screen.findByRole("heading", { name: "Case team" });
     fireEvent.change(screen.getByLabelText("Teammate email"), { target: { value: "guest@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     await screen.findByRole("button", { name: "Copy invitation link" });
     expect(readChecklist("Owner@Example.com").done).toContain("invite");
     expect(readChecklist("owner@example.com").done).toContain("invite");

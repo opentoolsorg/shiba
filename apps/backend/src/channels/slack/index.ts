@@ -8,7 +8,7 @@
  */
 import type { Env } from "../../env.js";
 import { postSlackMessageWithReceipt, SLACK_POST_TIMEOUT_MS, updateSlackMessage, verifySlackRequest } from "../../slack.js";
-import type { SlackPersonaRole } from "../../slack-persona.js";
+import type { SlackIdentity, SlackPersonaRole } from "../../slack-persona.js";
 import { reactionName } from "../emoji.js";
 import { buildSlackThreadName } from "../../slack-thread.js";
 import {
@@ -55,12 +55,17 @@ function toHistory(messages: unknown, threadId?: string): ChannelHistoryMessage[
   return out;
 }
 
-interface SlackChannelAdapter extends ChannelAdapter {
-  post(input: ChannelPostInput & { persona?: SlackPersonaRole | false }): Promise<ChannelMessageRef>;
+export interface SlackChannelAdapter extends ChannelAdapter {
+  post(input: ChannelPostInput & { persona?: SlackPersonaRole | SlackIdentity | false }): Promise<ChannelMessageRef>;
   /** Whether the channel is inside this workspace or shared with another organization. */
   audience(placeId: string): Promise<"internal" | "external" | "unknown">;
   /** True only for a live, non-guest, non-bot member of this same workspace. */
   isInternalUser(teamId: string, userId: string): Promise<boolean>;
+  /** What Slack says about one user. `member` has the same meaning as `isInternalUser`. */
+  person(teamId: string, userId: string): Promise<{ member: boolean; bot: boolean; name: string }>;
+  /** The person on the other side of a direct conversation, or null when it is not one. */
+  directPartner(placeId: string): Promise<string | null>;
+  remove(ref: ChannelMessageRef): Promise<void>;
   openDirect(userId: string): Promise<string>;
   postPrivate(message: { placeId: string; threadId: string; userId: string; text: string; blocks: unknown[] }): Promise<void>;
 }
@@ -163,10 +168,25 @@ export function createSlackAdapter(input: { token: string; fetch?: typeof fetch 
       return channel.is_ext_shared === false ? "internal" : "unknown";
     },
     async isInternalUser(teamId, userId) {
+      return (await this.person(teamId, userId)).member;
+    },
+    async person(teamId, userId) {
       const user = (await get("users.info", { user: userId })).user as Record<string, unknown> | undefined;
-      return user?.id === userId && user.team_id === teamId && user.deleted === false &&
-        user.is_bot === false && user.is_app_user !== true &&
-        user.is_stranger !== true && user.is_restricted !== true && user.is_ultra_restricted !== true;
+      const profile = user?.profile as Record<string, unknown> | undefined;
+      return {
+        member: user?.id === userId && user.team_id === teamId && user.deleted === false &&
+          user.is_bot === false && user.is_app_user !== true &&
+          user.is_stranger !== true && user.is_restricted !== true && user.is_ultra_restricted !== true,
+        bot: user?.id === userId && user.is_bot === true,
+        name: asString(profile?.display_name) || asString(profile?.real_name) || asString(user?.name),
+      };
+    },
+    async directPartner(placeId) {
+      const channel = (await get("conversations.info", { channel: placeId })).channel as Record<string, unknown> | undefined;
+      return channel?.id === placeId && channel.is_im === true && typeof channel.user === "string" ? channel.user : null;
+    },
+    async remove(ref) {
+      await post("chat.delete", { channel: ref.placeId, ts: ref.messageId });
     },
     async openDirect(userId) {
       const channel = (await post("conversations.open", { users: userId })).channel as Record<string, unknown> | undefined;

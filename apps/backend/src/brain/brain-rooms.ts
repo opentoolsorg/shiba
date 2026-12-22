@@ -10,11 +10,7 @@ import type { Env } from "../env.js";
 import { enqueue } from "../platform/queues.js";
 import { brainWorkspaceForCollaboration } from "./brain-access.js";
 import { BRAIN_EXTRACT_MAX_INPUT_CHARS } from "./brain-extract.js";
-import {
-  BRAIN_ROOM_BATCH_MESSAGES,
-  companyBrainEnabled,
-  runBrainExtraction,
-} from "./brain-ingest.js";
+import { BRAIN_ROOM_BATCH_MESSAGES, companyBrainEnabled } from "./brain-ingest.js";
 import { BrainStore } from "./brain-store.js";
 
 export const BRAIN_ROOMS_PER_TICK = 25;
@@ -54,9 +50,14 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
   const store = new BrainStore(env.AGENT_AUDIT, () => now);
   // Only rooms whose backfill is done: backfill brings in a room's whole history, older than the
   // look-back, so a room that finishes backfill starts from its first message. The least
-  // recently visited rooms go first, so quiet rooms cannot fill every tick.
+  // recently visited rooms go first, so quiet rooms cannot fill every tick. Only workspaces that
+  // turned the brain on take part; the join filters them in SQL, so rooms of workspaces that are
+  // off cannot fill the tick. The CASE maps a room's workspace to the brain id the way
+  // `brainWorkspaceForCollaboration` does (team `ws_…` ids stay, the rest are "self-hosted").
   const links = await env.AGENT_AUDIT.prepare(
     `SELECT l.workspace_id, l.room_id FROM sync_channel_links l
+     JOIN brain_workspace_settings s ON s.enabled = 1
+       AND s.workspace_id = CASE WHEN substr(l.workspace_id, 1, 3) = 'ws_' THEN l.workspace_id ELSE 'self-hosted' END
      LEFT JOIN brain_source_cursors c ON c.room_id = l.room_id
      WHERE l.active=1 AND l.state='syncing'
      GROUP BY l.workspace_id, l.room_id
@@ -106,7 +107,8 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
     };
     try {
       if (env.INGEST_QUEUE) await enqueue("INGEST_QUEUE", message, env);
-      else await runBrainExtraction(env, message);
+      // With no queue the job runs now, still through the workspace's writer.
+      else await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
     } catch (error) {
       console.error(
         "brain room extraction could not be queued",

@@ -21,7 +21,7 @@ import {
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
 import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
 import type { Env } from "./env.js";
-import { resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
+import { creatorManageRule, resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
 import { resolveHarness } from "./harness/index.js";
 import { type ResolvedOrgAuth, resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
@@ -31,6 +31,8 @@ import {
   revokeBrowserProfileStates,
 } from "./tools/browser-profiles.js";
 import { assertPublicBrowserUrl } from "./tools/browser-url.js";
+import { handleSlackEmployeeRoute, SLACK_EMPLOYEE_ROUTE } from "./slack-employee-routes.js";
+import { revokeSlackConnectionsForEmployee } from "./slack-employee-store.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 
 function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number]) {
@@ -192,6 +194,14 @@ export async function handleCustomAgents(
                       ? "routine-delete"
                       : runtimeRoute[2]!;
     return handleEmployeeRuntimeRequest(request, env, auth, runtimeAgentId, action);
+  }
+
+  const slackRoute = url.pathname.match(SLACK_EMPLOYEE_ROUTE);
+  if (slackRoute) {
+    // An employee id is never percent-encoded, so an unusual one is simply not found.
+    const agent = await getCustomAgentById(env, auth.orgId, slackRoute[1]!, { includeArchived: true });
+    if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+    return handleSlackEmployeeRoute(request, env, auth, agent, slackRoute[2], slackRoute[3]);
   }
 
   const emailRoute = url.pathname.match(/^\/api\/custom-agents\/([^/]+)\/email\/?$/);
@@ -411,7 +421,11 @@ export async function handleCustomAgents(
     try {
       const reporting = await validateCustomAgentReporting(request, env, auth, parsed.config);
       if (reporting.error) return Response.json({ ok: false, error: reporting.error }, { status: 400 });
-      const created = await createCustomAgent(env, auth.orgId, parsed.slug, parsed.config, reporting.guard);
+      const creatorId = auth.orgId.startsWith("team:") ? auth.principal?.principal ?? auth.workspace?.userId : undefined;
+      const created = await createCustomAgent(
+        env, auth.orgId, parsed.slug, parsed.config, reporting.guard,
+        creatorId ? (id) => [creatorManageRule(env, id, creatorId)] : undefined,
+      );
       if (!auth.principal) {
         const ownerId = await resolveUserId(request, env);
         if (ownerId) await recordEmployeeBundleProfileOwner(env, auth.orgId, created.id, ownerId);
@@ -515,6 +529,7 @@ export async function handleCustomAgents(
         await revokeBrowserProfileStates(env, { orgId: auth.orgId, employeeId: agentId }).catch(
           () => 0,
         );
+        await revokeSlackConnectionsForEmployee(env, auth.orgId, agentId).catch(() => undefined);
       });
       return Response.json({ ok: true });
     } catch {

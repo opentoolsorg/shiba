@@ -103,6 +103,9 @@ const jobRunners = {
     if (auditDeleted > 0) console.log(`audit prune deleted ${auditDeleted} row(s) older than 90 days`);
     if (invocationDeleted > 0) console.log(`capability invocation prune deleted ${invocationDeleted} row(s) older than 90 days`);
   },
+  "access-requests.prune": async (env: Env, scheduledAt: number) => {
+    if (env.AGENT_AUDIT) await (await import("./access-requests-store.js")).pruneAccessRequests(env, scheduledAt);
+  },
 } satisfies Record<string, (env: Env, scheduledAt: number) => Promise<unknown>>;
 
 export const SCHEDULED_JOB_INTERVAL_MINUTES = 5;

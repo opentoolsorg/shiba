@@ -84,7 +84,7 @@ describe("org secrets and model keys", () => {
     expect(status.provider).toBe("openai");
 
     const all = await listOrgModelKeyStatuses(env, "org_2");
-    expect(all).toHaveLength(4);
+    expect(all.map((k) => k.provider)).toEqual(["anthropic", "openai", "google", "openrouter", "xai"]);
     const openaiKey = all.find((k) => k.provider === "openai");
     expect(openaiKey?.configured).toBe(true);
     const anthropicKey = all.find((k) => k.provider === "anthropic");

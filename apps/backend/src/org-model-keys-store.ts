@@ -1,3 +1,4 @@
+import { ORG_MODEL_PROVIDERS, type OrgModelProvider } from "@shiba/shared";
 import type { AuditEnv } from "./audit.js";
 import {
   deleteOrgSecret,
@@ -6,16 +7,22 @@ import {
   putOrgSecret,
 } from "./org-secrets-store.js";
 
-export const SUPPORTED_MODEL_PROVIDERS = ["anthropic", "openai", "google", "xai"] as const;
+export function isSupportedModelProvider(raw: string): raw is OrgModelProvider {
+  return (ORG_MODEL_PROVIDERS as readonly string[]).includes(raw);
+}
 
-export type SupportedModelProvider = (typeof SUPPORTED_MODEL_PROVIDERS)[number];
+/**
+ * Providers whose company key the sandbox egress proxy attaches to a run
+ * (egress.ts). A saved OpenRouter key pays for chat only.
+ */
+const SANDBOX_KEY_PROVIDERS: readonly OrgModelProvider[] = ["anthropic", "openai", "google", "xai"];
 
-export function isSupportedModelProvider(raw: string): raw is SupportedModelProvider {
-  return (SUPPORTED_MODEL_PROVIDERS as readonly string[]).includes(raw.toLowerCase());
+export function isSandboxKeyProvider(raw: string): raw is OrgModelProvider {
+  return (SANDBOX_KEY_PROVIDERS as readonly string[]).includes(raw);
 }
 
 export interface OrgModelKeyStatus {
-  provider: SupportedModelProvider;
+  provider: OrgModelProvider;
   configured: boolean;
   last4?: string;
   updatedAt?: number;
@@ -24,7 +31,7 @@ export interface OrgModelKeyStatus {
 export async function setOrgModelKey(
   env: AuditEnv & { MODEL_CREDENTIAL_KEY?: string; VAULT_KEYRING?: string; VAULT_WRITE_V2?: string },
   orgId: string,
-  provider: SupportedModelProvider,
+  provider: OrgModelProvider,
   apiKey: string,
 ): Promise<OrgModelKeyStatus> {
   const meta = await putOrgSecret(env, orgId, "model_key", provider, apiKey);
@@ -39,7 +46,7 @@ export async function setOrgModelKey(
 export async function getOrgModelKeyStatus(
   env: AuditEnv,
   orgId: string,
-  provider: SupportedModelProvider,
+  provider: OrgModelProvider,
 ): Promise<OrgModelKeyStatus> {
   const meta = await getOrgSecretMeta(env, orgId, "model_key", provider);
   return {
@@ -55,7 +62,7 @@ export async function listOrgModelKeyStatuses(
   orgId: string,
 ): Promise<OrgModelKeyStatus[]> {
   const results: OrgModelKeyStatus[] = [];
-  for (const provider of SUPPORTED_MODEL_PROVIDERS) {
+  for (const provider of ORG_MODEL_PROVIDERS) {
     results.push(await getOrgModelKeyStatus(env, orgId, provider));
   }
   return results;
@@ -64,7 +71,7 @@ export async function listOrgModelKeyStatuses(
 export async function getDecryptedOrgModelKey(
   env: AuditEnv & { MODEL_CREDENTIAL_KEY?: string; VAULT_KEYRING?: string; VAULT_WRITE_V2?: string },
   orgId: string,
-  provider: SupportedModelProvider,
+  provider: OrgModelProvider,
 ): Promise<string | null> {
   return getDecryptedOrgSecret(env, orgId, "model_key", provider);
 }
@@ -72,7 +79,7 @@ export async function getDecryptedOrgModelKey(
 export async function deleteOrgModelKey(
   env: AuditEnv,
   orgId: string,
-  provider: SupportedModelProvider,
+  provider: OrgModelProvider,
 ): Promise<void> {
   await deleteOrgSecret(env, orgId, "model_key", provider);
 }

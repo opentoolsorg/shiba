@@ -41,7 +41,19 @@ export async function resolveEmployeeAccess(env: AccessEnv, workspaceId: string,
     ? await listActiveGroupIdsForUser(env, workspaceId, membership.userId) : [];
   const matching = grants.filter((grant) => grant.principalKind === "group" && groups.includes(grant.principalId));
   if (matching.length) return matching.reduce((best, grant) => rank[grant.level] > rank[best] ? grant.level : best, "none" as EmployeeAccessLevel);
-  return grants.find((grant) => grant.principalKind === "everyone")?.level ?? "manage";
+  return grants.find((grant) => grant.principalKind === "everyone")?.level ?? "chat";
+}
+
+/**
+ * Members default to chat, so the member who creates an employee gets an explicit manage rule.
+ * Batch it after the profile insert; it writes nothing when that insert or an active membership is missing.
+ */
+export function creatorManageRule(env: { AGENT_AUDIT: D1Database }, employeeId: string, creatorId: string): D1PreparedStatement {
+  return env.AGENT_AUDIT.prepare(`INSERT INTO employee_access (tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level)
+    SELECT m.tenant_id,m.workspace_id,a.id,'user',m.user_id,m.user_id,'manage' FROM org_custom_agents a
+    JOIN team_workspace_memberships m ON a.org_id='team:'||m.workspace_id
+    WHERE a.id=? AND m.tenant_id=? AND m.user_id=? AND m.status='active'`)
+    .bind(employeeId, COLLAB_TENANT_ID, creatorId.trim().toLowerCase());
 }
 
 export async function visibleEmployees<T extends { id: string }>(env: AccessEnv, workspaceId: string, userId: string, employees: T[]): Promise<T[]> {

@@ -71,7 +71,7 @@ export const AssistantContextImport = forwardRef<HTMLFormElement, {
       </div>
       <RadioGroupRoot aria-label="Assistant you use" value={assistant} disabled={busy} onValueChange={(next) => { if (next) setAssistant(next as AssistantId); }}>
         {ASSISTANTS.map((item) => (
-          <RadioControl key={item.id} value={item.id} className={`${CONTROL} rounded-none data-checked:border-(--navy) data-checked:text-(--navy)`}>
+          <RadioControl key={item.id} value={item.id} className={`${CONTROL} rounded-none data-checked:border-(--navy) data-checked:text-(--text-link)`}>
             {item.label}
           </RadioControl>
         ))}

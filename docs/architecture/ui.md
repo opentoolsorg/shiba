@@ -134,7 +134,10 @@ and a link never switches into a workspace the reader may not use.
 There is one employee page (`components/employees/EmployeePage.tsx`). The roster
 name and **Open** are real links to it; the roster has no second detail screen.
 Chat, Edit profile and Edit avatar are header actions, so a team workspace never
-opens on a dead end. Sections: Profile (identity, instructions, boundaries), Work
+opens on a dead end. A team page also has Start a room, which makes a shared
+room, and a Chat section: the member's own chat, paid by the company's AI key. Its
+composer waits only when the server says that no key or no reply is left.
+Sections: Profile (identity, instructions, boundaries), Chat (teams only), Work
 (threads, team task queue, recent work, runs, routines, outputs and memory
 links), Goals, Tools (read-only grants, Manage link) and Access (acts-as line, tool
 authority, team access editor).

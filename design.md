@@ -1,38 +1,41 @@
 ---
 version: alpha
 name: Shiba workspace
-description: Canonical neutral and indigo visual system for the Shiba dashboard, and the shared base for the website's own look.
+description: Canonical warm neutral and sky blue visual system for the Shiba dashboard, and the shared base for the website's own look.
 colors:
   light:
-    background: "#f3f4f8"
-    canvas-deep: "#e7e9f0"
-    foreground: "#0a0a0a"
-    muted: "#4a4d60"
-    muted-light: "#585c6e"
-    muted-faint: "#636879"
-    border: "#dfe2ea"
-    border-strong: "#c7ccd9"
+    background: "#ffffff"
+    canvas-deep: "#efebe6"
+    foreground: "#1d1513"
+    muted: "#6a5f59"
+    muted-light: "#6f645d"
+    muted-faint: "#726760"
+    border: "#e8e3dd"
+    border-strong: "#d5cdc4"
     surface-elevated: "#ffffff"
-    surface-muted: "#eceef4"
-    surface-subtle: "#f7f8fb"
-    sidebar-surface: "#eceef4"
-    button-primary-bg: "#3b32e8"
-    button-primary-hover: "#2a1aa8"
+    surface-muted: "#f6f4f1"
+    surface-subtle: "#faf8f6"
+    sidebar-surface: "#f6f4f1"
+    button-primary-bg: "#2f6fed"
+    button-primary-hover: "#1f5cd6"
     button-primary-text: "#ffffff"
     input-background: "#ffffff"
-    input-border: "#767c8f"
-    accent: "#3b32e8"
-    accent-hover: "#2a1aa8"
+    input-border: "#8a7d74"
+    accent: "#2f6fed"
+    accent-hover: "#1f5cd6"
     accent-contrast: "#ffffff"
-    accent-deep: "#2a1aa8"
-    accent-tint: "#b1a6ff"
-    accent-tint-strong: "#cfc6ff"
-    accent-soft: "rgba(59, 50, 232, 0.1)"
+    accent-deep: "#1d52bf"
+    accent-tint: "#a9c6ff"
+    accent-tint-strong: "#cddfff"
+    accent-soft: "#e3ecff"
+    link: "#1d52bf"
     spot: "#f0127f"
     success: "#059669"
-    success-fg: "#047857"
+    success-fg: "#0f7a4f"
+    success-soft: "#dcf4e8"
     warning: "#f59e0b"
-    warning-fg: "#a1480a"
+    warning-fg: "#8a5200"
+    warning-soft: "#ffefcf"
     danger: "#ef4444"
     danger-fg: "#b91c1c"
     provider-claude: "#d97757"
@@ -40,35 +43,38 @@ colors:
     scrim-strong: "rgba(0, 0, 0, 0.92)"
     scrim-foreground: "#ffffff"
   dark:
-    background: "#09090b"
-    canvas-deep: "#060607"
-    foreground: "#f5f5f5"
-    muted: "#a1a1aa"
-    muted-light: "#93939d"
-    muted-faint: "#83838d"
-    border: "#27272a"
-    border-strong: "#3f3f46"
-    surface-elevated: "#111113"
-    surface-muted: "#151518"
-    surface-subtle: "#1c1c20"
-    sidebar-surface: "#111113"
-    button-primary-bg: "#4a41f0"
-    button-primary-hover: "#5a52f2"
+    background: "#14100e"
+    canvas-deep: "#0f0b0a"
+    foreground: "#f8eee4"
+    muted: "#b9aca2"
+    muted-light: "#a99c92"
+    muted-faint: "#9c8f85"
+    border: "#362d28"
+    border-strong: "#4c413a"
+    surface-elevated: "#1a1512"
+    surface-muted: "#211b18"
+    surface-subtle: "#29221e"
+    sidebar-surface: "#211b18"
+    button-primary-bg: "#2f6fed"
+    button-primary-hover: "#2865df"
     button-primary-text: "#ffffff"
-    input-background: "#111113"
-    input-border: "#62626d"
-    accent: "#b1a6ff"
-    accent-hover: "#cfc6ff"
-    accent-contrast: "#050507"
-    accent-deep: "#2a1aa8"
-    accent-tint: "#b1a6ff"
-    accent-tint-strong: "#cfc6ff"
-    accent-soft: "rgba(177, 166, 255, 0.14)"
+    input-background: "#1a1512"
+    input-border: "#82756c"
+    accent: "#78a6ff"
+    accent-hover: "#97bbff"
+    accent-contrast: "#0a1a3a"
+    accent-deep: "#1d52bf"
+    accent-tint: "#a9c6ff"
+    accent-tint-strong: "#cddfff"
+    accent-soft: "#1b2a4b"
+    link: "#9dbfff"
     spot: "#f0127f"
     success: "#10b981"
-    success-fg: "#34d399"
+    success-fg: "#6fdca8"
+    success-soft: "#123525"
     warning: "#f59e0b"
-    warning-fg: "#fbbf24"
+    warning-fg: "#ffc978"
+    warning-soft: "#3b2a0c"
     danger: "#ef4444"
     danger-fg: "#f87171"
     provider-claude: "#d97757"
@@ -77,8 +83,8 @@ colors:
     scrim-foreground: "#ffffff"
 elevation:
   light:
-    card: "0 1px 3px 0 rgba(5, 5, 7, 0.1), 0 1px 2px -1px rgba(5, 5, 7, 0.1)"
-    overlay: "0 10px 15px -3px rgba(5, 5, 7, 0.1), 0 4px 6px -4px rgba(5, 5, 7, 0.1)"
+    card: "0 1px 3px 0 rgba(29, 21, 19, 0.1), 0 1px 2px -1px rgba(29, 21, 19, 0.1)"
+    overlay: "0 10px 15px -3px rgba(29, 21, 19, 0.1), 0 4px 6px -4px rgba(29, 21, 19, 0.1)"
     overlayBlur: 6px
   dark:
     card: "0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.4)"
@@ -204,7 +210,8 @@ The dashboard applies the saved theme with a blocking document-head script
 before first paint. The mounted theme provider handles changes without adding
 another script.
 
-- `background` is the page fill. `canvas-deep` is the darkest recessed canvas
+- `background` is the page fill: white in light theme, warm near-black in dark
+  theme. Never use a blue-black. `canvas-deep` is the darkest recessed canvas
   used inside product frames and high-depth marketing moments.
 - `surface-elevated` is the main card, dialog, popover, and composer fill.
 - `surface-muted` and `surface-subtle` separate nested regions without heavy
@@ -218,13 +225,18 @@ another script.
   used for small readable text across the dashboard.
 - `border` is reserved for inputs, the composer, and rare separation that fill
   cannot communicate.
-- `accent` is the one brand accent: indigo `#3b32e8` in light theme and tint
-  `#b1a6ff` in dark theme for links, active states, key emphasis, and primary
-  calls to action (the dark-theme primary button keeps the indigo family: `#4a41f0` with white text). `accent-deep`, `accent-tint`, and `accent-tint-strong` are
-  the only accent family extensions.
+- `accent` is the one brand accent, sky blue: `#2f6fed` in light theme and
+  `#78a6ff` in dark theme, for borders, marks, and active states. It is not a
+  text color: on a panel it stays below 4.5:1. `link` (`#1d52bf`, dark
+  `#9dbfff`) is the accent for text, icons, and focus rings.
+- `button-primary-bg` is `#2f6fed` with white text in both themes. Hover uses
+  `button-primary-hover`, never a soft tint, so the white label stays readable.
+- `accent-soft` marks a selected row, a chip, and a soft notice. `accent-deep`,
+  `accent-tint`, and `accent-tint-strong` are the only other accent extensions.
 - `spot` is magenta reserved for rare emphasis moments, never chrome or large
   fills.
-- `success` is a cool emerald green that sits with the indigo accent. `success`, `warning`, and `danger` carry status only. Use the paired `-fg`
+- `success`, `warning`, and `danger` carry status only. `success-soft` and
+  `warning-soft` are the fills behind status text. Use the paired `-fg`
   tokens for status text because the raw status fills are not always accessible
   text colors. Status dots and borders use the base token only where it reaches
   3:1 on every surface; light `warning` does not, so its dots and borders use
@@ -237,9 +249,9 @@ another script.
 - `scrim`, `scrim-strong`, and `scrim-foreground` are overlay chrome only. They
   do not replace surface, text, or status tokens.
 
-Do not reintroduce warm paper, navy, hard offset shadows, pixelated chrome, or
-dot grids. The dashboard keeps this neutral and indigo contract. The website's
-warm white and sky blue live only in `apps/web`.
+Do not reintroduce indigo, violet, navy, paper texture, hard offset shadows,
+pixelated chrome, or dot grids. The colors match the website: white pages, warm
+grey panels, and one sky blue.
 
 ## Typography
 
@@ -275,7 +287,8 @@ for keyboard focus.
 
 ## Shapes
 
-Dashboard controls use `radius-control` (`0.45rem`) for buttons and inputs.
+Dashboard controls use `radius-control` (`0.45rem`) for inputs and compact
+buttons. The shared view buttons (`ui/button-classes.ts`) are full pills.
 Cards use the `0.75rem` to `1.5rem` card radius range. Chips, status pills, and
 small selection pills use `radius-full`.
 Do not mix sharp retro chrome with this system.
@@ -378,8 +391,8 @@ Do:
 
 Do not:
 
-- Invent page-specific colors or another accent system. The dashboard has
-  indigo and the website has sky blue. Do not mix them on one surface.
+- Invent page-specific colors or another accent system. The dashboard
+  and the website share one sky blue.
 - Use heavy borders where a fill change is enough.
 - Add glassy color washes, decorative gradients, glows, paper texture, dot
   grids, hard offset shadows, or retro window chrome.

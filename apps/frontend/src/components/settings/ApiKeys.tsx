@@ -104,7 +104,7 @@ export function ApiKeysSettingsPanel(): JSX.Element {
             aria-label="Mint API key"
             disabled={busy || !label.trim()}
             onClick={() => void mint()}
-            className="self-start border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-mono hover:bg-(--bg) disabled:opacity-50"
+            className="self-start border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-mono hover:bg-(--secondary) disabled:opacity-50"
           >
             Create key
           </button>

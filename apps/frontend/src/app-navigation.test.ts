@@ -4,6 +4,7 @@ import {
   APP_NAV_ITEMS,
   areaForView,
   areaShortcutTarget,
+  areaViewsForScope,
   isAppNavView,
   navigationLabel,
   pathForMemoryView,
@@ -76,9 +77,10 @@ describe("deployed navigation contracts", () => {
     ]);
     expect(areaShortcutTarget(8)).toBeNull();
   });
-  it("places Home inside Work but hides it from navigation, and keeps normalized targets resolvable", () => {
+  it("lists Home in Work for a team only, and keeps normalized targets resolvable", () => {
     expect(areaForView("home").id).toBe("work");
-    expect(APP_AREAS.flatMap((area) => area.views)).not.toContain("home");
+    expect(areaViewsForScope(areaForView("work"), true)[0]).toBe("home");
+    expect(areaViewsForScope(areaForView("work"), false)).not.toContain("home");
     expect(areaForView("dashboard").id).toBe("work");
     expect(areaForView("chief-of-staff").id).toBe("agents");
     expect(areaForView("approvals").id).toBe("work");

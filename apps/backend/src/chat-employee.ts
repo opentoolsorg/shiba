@@ -7,7 +7,7 @@
 import { isTeamWorkspaceId, parseChatThreadName, type ExecutionTarget } from "@shiba/shared";
 import type { CustomAgentRecord } from "@shiba/shared";
 import { overridesFromCustomAgent, resolveCustomAgentForRun } from "./custom-agents-resolve.js";
-import { listCustomAgents } from "./custom-agents-store.js";
+import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
 import type { Env } from "./env.js";
 import { DASHBOARD_ORG_ID } from "./org-request-auth.js";
 import { hasEmployeeRunToolGrants, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
@@ -16,6 +16,7 @@ import { deliverSlackThreadReply } from "./slack-reply-review.js";
 import {
   buildEmployeeToolApprovalBlocks,
 } from "./slack-approval.js";
+import { slackEmployeeIdentity, type SlackIdentity } from "./slack-persona.js";
 import { parseSlackThreadName } from "./slack-thread.js";
 import { postToChatThread, discordApi, NO_MENTIONS, telegramApi } from "./chat-lane.js";
 import { buildEmployeeDecisionData } from "@shiba/shared";
@@ -152,6 +153,18 @@ export async function chatEmployeeQueueExtras(
       publishPullRequest,
     },
   };
+}
+
+/** The name and picture of the employee behind a coding run in Slack. `null` keeps the app's own persona. */
+export async function slackIdentityForEmployee(
+  env: Pick<Env, "AGENT_AUDIT">,
+  orgId: string | undefined,
+  employeeId: string | undefined,
+): Promise<SlackIdentity | null> {
+  if (!env.AGENT_AUDIT || !employeeId) return null;
+  // A post must not fail because of its name.
+  const agent = await getCustomAgentById(env, orgId ?? DASHBOARD_ORG_ID, employeeId, { includeArchived: true }).catch(() => null);
+  return agent ? slackEmployeeIdentity(agent.config) : null;
 }
 
 export function chatLaneActorId(

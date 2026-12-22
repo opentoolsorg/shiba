@@ -18,7 +18,7 @@ const names = [
   "learning.sweep", "founder.stripe", "founder.meta", "founder.hubspot", "founder.reconcile", "founder.reads",
   "founder.slack", "founder.stripe-slack", "founder.reconcile-slack", "slack.private-status",
   "founder.reviews", "founder.connectors", "automations.tick", "drafts.sweep", "discord.gateway",
-  "usage.alerts", "checkins.tick", "notifications.fanout", "brain.rooms", "slack.sync-retry", "teams.sync-retry", "slack.dm-poll", "teams.dm-poll", "sync.operations", "audit.prune",
+  "usage.alerts", "checkins.tick", "notifications.fanout", "brain.rooms", "slack.sync-retry", "teams.sync-retry", "slack.dm-poll", "teams.dm-poll", "sync.operations", "audit.prune", "access-requests.prune",
 ] as const;
 const queuedNames = names;
 const scheduledAt = 1_800_000_000_000;
@@ -53,7 +53,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("scheduled jobs", () => {
-  it("covers every existing cron task, including both retention sweeps", () => {
+  it("covers every existing cron task, including the retention sweeps", () => {
     expect(Object.keys(scheduledJobs)).toEqual(names);
     expect(Object.keys(scheduledJobRegistry)).toEqual(names);
     expect(Object.values(scheduledJobRegistry).every(({ everyMinutes }) => everyMinutes === 5)).toBe(true);

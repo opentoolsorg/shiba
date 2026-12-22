@@ -412,7 +412,7 @@ export function OnboardingModal({
                             disabled={!connections.canSaveSandbox || connections.savingSandbox}
                             className={`text-xs font-semibold px-3 py-1 rounded-button border transition-colors ${
                               connections.canSaveSandbox
-                                ? "bg-(--primary) text-(--primary-text) hover:bg-(--primary-soft-hover) border-transparent"
+                                ? "bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) border-transparent"
                                 : "bg-(--card) text-(--muted-foreground-2) border-(--border-1) cursor-not-allowed opacity-60"
                             }`}
                           >
@@ -490,7 +490,7 @@ export function OnboardingModal({
                             disabled={!connections.canSaveModel || connections.savingModel}
                             className={`text-xs font-semibold px-3 py-1 rounded-button border transition-colors ${
                               connections.canSaveModel
-                                ? "bg-(--primary) text-(--primary-text) hover:bg-(--primary-soft-hover) border-transparent"
+                                ? "bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) border-transparent"
                                 : "bg-(--card) text-(--muted-foreground-2) border-(--border-1) cursor-not-allowed opacity-60"
                             }`}
                           >
@@ -573,7 +573,7 @@ export function OnboardingModal({
                   );
                   onClose();
                 }}
-                className="min-h-11 bg-(--primary) text-(--primary-text) font-semibold text-[12px] px-3.5 py-1.5 rounded-button hover:bg-(--primary-soft-hover) transition-colors shadow-card shrink-0 disabled:opacity-40"
+                className="min-h-11 bg-(--primary) text-(--primary-text) font-semibold text-[12px] px-3.5 py-1.5 rounded-button hover:bg-(--button-primary-hover) transition-colors shadow-card shrink-0 disabled:opacity-40"
               >
                 Draft Starter Task →
               </button>

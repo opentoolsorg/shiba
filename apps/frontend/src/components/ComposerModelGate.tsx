@@ -10,6 +10,9 @@ export interface ComposerModelGateValue {
   blocked: boolean;
   /** Opens the place to connect a model. */
   onConnect?: () => void;
+  /** What the notice and its button say, when that is not "connect a model". */
+  notice?: string;
+  action?: string;
 }
 
 const ComposerModelGateContext = createContext<ComposerModelGateValue>({ blocked: false });
@@ -35,14 +38,14 @@ export function isModelConnectionFailure(message: string): boolean {
  * `aria-describedby` points at; `className` spaces the notice when shown.
  */
 export function ComposerModelNotice({ id, className = "" }: { id: string; className?: string }): JSX.Element {
-  const { blocked, onConnect } = useComposerModelGate();
+  const { blocked, onConnect, notice = CONNECT_MODEL_NOTICE, action = "Connect a model" } = useComposerModelGate();
   return (
     <div
       data-testid="composer-model-notice"
       className={blocked ? `${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-(--radius-panel) border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle) px-3 py-2` : "contents"}
     >
       <p id={id} role="status" className={blocked ? "min-w-0 flex-1 text-[13px] leading-5 text-(--fg)" : "sr-only"}>
-        {blocked ? CONNECT_MODEL_NOTICE : ""}
+        {blocked ? notice : ""}
       </p>
       {blocked && onConnect ? (
         <button
@@ -50,7 +53,7 @@ export function ComposerModelNotice({ id, className = "" }: { id: string; classN
           onClick={onConnect}
           className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-(--primary) px-4 text-[13px] font-medium text-(--primary-text) transition hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
         >
-          Connect a model
+          {action}
         </button>
       ) : null}
     </div>

@@ -66,7 +66,7 @@ type TabId = (typeof TABS)[number]["id"];
 
 const FOCUS_RING = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const QUIET = `inline-flex min-h-11 items-center justify-center border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--secondary) disabled:opacity-40 ${FOCUS_RING}`;
-const PRIMARY = `inline-flex min-h-11 items-center justify-center bg-(--primary) px-3.5 text-xs font-semibold text-(--primary-text) hover:bg-(--primary-soft-hover) disabled:opacity-40 ${FOCUS_RING}`;
+const PRIMARY = `inline-flex min-h-11 items-center justify-center bg-(--primary) px-3.5 text-xs font-semibold text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-40 ${FOCUS_RING}`;
 
 export interface BotAvatarEditorProps {
   name: string;

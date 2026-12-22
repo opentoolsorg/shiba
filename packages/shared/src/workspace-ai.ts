@@ -1,0 +1,41 @@
+/** AI providers a team workspace can connect with its own key, in the order Shiba picks one. */
+export const ORG_MODEL_PROVIDERS = ["anthropic", "openai", "google", "openrouter", "xai"] as const;
+export type OrgModelProvider = (typeof ORG_MODEL_PROVIDERS)[number];
+
+export const ORG_MODEL_PROVIDER_LABELS: Readonly<Record<OrgModelProvider, string>> = {
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+  google: "Google Gemini",
+  openrouter: "OpenRouter",
+  xai: "xAI",
+};
+
+/** Reply and background models used until an owner picks others. xAI needs a typed model. */
+export const WORKSPACE_AI_DEFAULT_MODELS: Readonly<
+  Record<OrgModelProvider, { model: string; backgroundModel: string } | null>
+> = {
+  anthropic: { model: "claude-sonnet-5-6", backgroundModel: "claude-haiku-5-5" },
+  openai: { model: "gpt-6.2-sol", backgroundModel: "gpt-6-luna" },
+  google: { model: "gemini-3.5-flash", backgroundModel: "gemini-3.1-flash-lite" },
+  openrouter: { model: "anthropic/claude-sonnet-5.6", backgroundModel: "anthropic/claude-haiku-5.5" },
+  xai: null,
+};
+
+export const WORKSPACE_AI_DEFAULT_DAILY_REPLIES = 300;
+export const WORKSPACE_AI_MAX_DAILY_REPLIES = 10_000;
+
+export interface WorkspaceAiSettings {
+  /** Null when the workspace has no usable key. */
+  provider: OrgModelProvider | null;
+  model: string | null;
+  backgroundModel: string | null;
+  dailyReplyLimit: number;
+}
+
+/** `GET /api/org/model-keys/settings`. Never holds a key. */
+export interface WorkspaceAiStatus extends WorkspaceAiSettings {
+  configured: boolean;
+  repliesToday: number;
+  /** Owners and admins only: which providers have a saved key. */
+  keys?: { provider: OrgModelProvider; configured: boolean; last4?: string }[];
+}

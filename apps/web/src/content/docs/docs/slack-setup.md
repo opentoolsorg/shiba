@@ -3,7 +3,7 @@ title: Slack setup
 description: Install the Shiba app in your Slack workspace, choose who can approve work, and connect each channel to its own repository.
 ---
 
-This guide is for the person who runs Shiba. For everyday use, see [Slack](/docs/slack/).
+This guide is for the person who runs Shiba. For everyday use, see [Slack](/docs/slack/). To give one AI employee its own Slack app, see [Put an employee in Slack](/docs/slack-employees/).
 
 ## What you get
 
@@ -55,7 +55,7 @@ It subscribes to mentions, direct messages, and messages in the channels that th
 
 1. Copy the signing secret and the bot token from the Slack app.
 2. Save them with the approver list in your deployment. Never put them in a URL or a Slack message.
-3. If a login service protects your Shiba address, let the three paths above through. Shiba checks Slack's signature itself.
+3. If a login service protects your Shiba address, let the three paths above and `/api/slack/employees/*` through. Shiba checks Slack's signature itself.
 4. Deploy. With Alchemy, keep the values in the root `.env`. A secret set apart with Wrangler does not become part of that setup.
 5. If Slack says that the events address is not verified, open **Event Subscriptions** and try it again.
 

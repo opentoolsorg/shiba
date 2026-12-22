@@ -165,3 +165,47 @@ export function reconcileSingleValue(
   }
   return changes;
 }
+
+/**
+ * Who can read a claim's source. "workspace" is a source every member can read; a room or a
+ * personal source is read by fewer people: `room:<id>` or `person:<user id>`.
+ */
+export function brainAudience(claim: {
+  sourceKind: string;
+  sourceId: string;
+  sourceScope: string;
+  sourceCreatedBy: string;
+}): string {
+  if (claim.sourceKind === "room") return `room:${claim.sourceId}`;
+  if (claim.sourceScope === "personal") return `person:${claim.sourceCreatedBy}`;
+  return "workspace";
+}
+
+/** Every reader of `narrower` can also read `wider`. */
+export function audienceCovers(wider: string, narrower: string): boolean {
+  return wider === "workspace" || wider === narrower;
+}
+
+/**
+ * `reconcileSingleValue` for a group whose claims have different readers. Each claim is decided
+ * only against the claims every one of its readers can also read, so a fact from a narrower
+ * source (a private room, someone's personal note) can never move a fact that more people read
+ * into history or conflict. Those readers would lose their answer without being able to see why.
+ * A reader who sees facts from several audiences gets one view of them from `reconcileSingleValue`
+ * at read time.
+ */
+export function reconcileByAudience(
+  claims: Array<FreshnessClaim & { invalidAt: number | null; audience: string }>,
+): Array<{ id: string; status: "current" | "history" | "conflict"; invalidAt: number | null }> {
+  const changes: Array<{
+    id: string;
+    status: "current" | "history" | "conflict";
+    invalidAt: number | null;
+  }> = [];
+  for (const claim of claims) {
+    const peers = claims.filter((other) => audienceCovers(other.audience, claim.audience));
+    const own = reconcileSingleValue(peers).find((change) => change.id === claim.id);
+    if (own) changes.push(own);
+  }
+  return changes;
+}

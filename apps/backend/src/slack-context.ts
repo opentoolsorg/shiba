@@ -269,12 +269,15 @@ export function isSlackPersonSubtype(subtype: unknown): boolean {
   return subtype === undefined || subtype === null || subtype === "file_share" || subtype === "thread_broadcast";
 }
 
-/** Names the files that came with a message, because Shiba receives only its text. Empty without files. */
+/**
+ * Names the files that came with a message, because Shiba receives only its text. Empty without files.
+ * A space after each colon keeps a file name from reading as a command such as `employee:finance`.
+ */
 export function slackFileNote(files: unknown): string {
   if (!Array.isArray(files) || files.length === 0) return "";
   const names = files.slice(0, 5).map((file: unknown) => {
     const name = (file as { name?: unknown } | null)?.name;
-    return typeof name === "string" && name.trim() ? name.replace(/[\p{Cc}<>[\]]+/gu, " ").trim().slice(0, 80) : "unnamed file";
+    return typeof name === "string" && name.trim() ? name.replace(/[\p{Cc}<>[\]]+/gu, " ").replace(/:(?=\S)/g, ": ").trim().slice(0, 80) : "unnamed file";
   });
   const more = files.length > names.length ? ` and ${files.length - names.length} more` : "";
   return `[Slack files not available to Shiba: ${names.join(", ")}${more}]`;

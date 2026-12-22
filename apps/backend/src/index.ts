@@ -53,6 +53,7 @@ export { ExplorerAgent } from "./agents/specialists/explorer-agent.js";
 export { ReviewerAgent } from "./agents/specialists/reviewer-agent.js";
 export { BrowserSession } from "./tools/browser-session-do.js";
 export { DataTable } from "./jobs/data/data-table-do.js";
+export { BrainWriter } from "./brain/brain-writer.js";
 export {
   Automations,
   ChatGptAuth,

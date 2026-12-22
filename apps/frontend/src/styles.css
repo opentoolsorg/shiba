@@ -150,10 +150,11 @@
 
 /*
   Tailwind CSS v4 preflight changed four v3 defaults: the default border color
-  (now currentcolor; v3 used gray-200, #e5e7eb), the cursor on buttons (now
+  (now currentcolor), the cursor on buttons (now
   default), the placeholder color (now currentcolor at 50%) and padding, which
   v4 resets on every element (v3 kept the browser padding on option, td and
-  th). These rules restore the v3 values so the dashboard looks the same.
+  th). These rules use the theme border and hint colors, and restore the v3
+  values of the other two.
 */
 @layer base {
   *,
@@ -161,7 +162,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: #e5e7eb;
+    border-color: var(--border-1);
   }
 
   button:not(:disabled),
@@ -171,7 +172,7 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: #9ca3af;
+    color: var(--muted-foreground-3);
   }
 
   option,
@@ -184,7 +185,6 @@
 :root {
   color-scheme: light;
   --shader-ink: var(--navy);
-  --purple: oklch(60% .21 292);
   --pink: oklch(63% .2 355);
   --orange: oklch(65% .17 55);
   --lime: oklch(63% .18 128);
@@ -213,7 +213,6 @@
 .dark, html.dark {
   color-scheme: dark;
   --shader-ink: var(--navy);
-  --purple: oklch(60% .21 292);
   --pink: oklch(63% .2 355);
   --orange: oklch(65% .17 55);
   --lime: oklch(63% .18 128);
@@ -596,7 +595,7 @@ select:focus-visible,
   --shiba-status-backlog: var(--muted-light);
   --shiba-status-todo: var(--muted);
   --shiba-status-progress: var(--warning-fg);
-  --shiba-status-review: var(--accent);
+  --shiba-status-review: var(--link);
   --shiba-status-done: var(--success-fg);
   --shiba-today: var(--danger-fg);
   --shiba-hover: color-mix(in oklch, var(--fg) 4%, transparent);

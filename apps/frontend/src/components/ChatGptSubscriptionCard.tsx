@@ -144,7 +144,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
           <button
             type="button"
             data-testid="chatgpt-subscription-begin"
-            className="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
+            className="rounded bg-(--primary) px-3 py-1.5 text-[12px] font-semibold text-(--primary-text) disabled:opacity-50"
             disabled={busy}
             onClick={() => void beginSignIn()}
           >

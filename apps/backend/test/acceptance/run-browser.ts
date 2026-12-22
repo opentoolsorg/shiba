@@ -744,7 +744,7 @@ try {
 
   await nav(page, "collaboration");
   await page.getByRole("heading", { name: "Collaboration rooms" }).waitFor();
-  await page.getByLabel("New room title").fill("Acceptance room");
+  await page.getByLabel("Group chat name").fill("Acceptance room");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("heading", { name: "Acceptance room" }).waitFor();
   await page.getByLabel("Employee profile").selectOption(employee.id);

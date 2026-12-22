@@ -11,7 +11,7 @@
   root.classList.toggle('light', !dark);
   root.style.colorScheme = dark ? 'dark' : 'light';
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.setAttribute('content', dark ? '#09090b' : '#f3f4f8');
+  if (themeColor) themeColor.setAttribute('content', dark ? '#14100e' : '#ffffff');
   if (document.cookie.match(/(?:^|;\s*)shiba-theme=(light|dark|system)(?:;|$)/)) {
     try { localStorage.setItem('shiba-theme', preference); } catch {}
   }

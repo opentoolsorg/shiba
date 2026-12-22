@@ -1,9 +1,12 @@
 /** Pure runtime guard decisions for model tool loops, turn budgets, and approval aging. */
+import type { ModelMessage } from "ai";
 
 export const IDENTICAL_CALL_LOOP_THRESHOLD = 5;
 export const TURN_NUDGE_MS = 60_000;
 export const TURN_WRAP_UP_MS = 3 * 60_000;
 export const TURN_TOOLS_OFF_MS = 5 * 60_000;
+/** A turn that still runs now is stuck. It stays under the 15-minute limit of the alarm that runs a routine. */
+export const TURN_DEADLINE_MS = 14 * 60_000;
 
 export interface GuardedToolCall {
   toolName: string;
@@ -84,4 +87,22 @@ export function evaluateTurnBudget(startedAt: number, now: number): TurnBudgetDe
     };
   }
   return { elapsedMs, phase: "normal", toolsEnabled: true };
+}
+
+/**
+ * One turn's `prepareStep`. The system prompt and the tool list never change,
+ * so the prompt cache holds and past tool calls stay valid. Each warning is
+ * added once, after the tool results; the AI SDK carries it to later steps.
+ */
+export function turnBudgetStep(startedAt: number): (step: { messages: ModelMessage[] }) => { messages?: ModelMessage[]; toolChoice?: "none" } {
+  let warned: TurnBudgetPhase = "normal";
+  return ({ messages }) => {
+    const { phase, instruction, toolsEnabled } = evaluateTurnBudget(startedAt, Date.now());
+    const warn = instruction !== undefined && phase !== warned;
+    warned = phase;
+    return {
+      ...(warn ? { messages: [...messages, { role: "user", content: `Runtime guard: ${instruction}` }] } : {}),
+      ...(toolsEnabled ? {} : { toolChoice: "none" }),
+    };
+  };
 }

@@ -4,6 +4,7 @@
  * exemptions (/mcp, automation webhooks). Extracted from index.ts — the
  * split keeps each surface's own gate, per PLAN.md §18.0.
  */
+import { SLACK_EMPLOYEE_EVENTS_PATH } from "./slack-employee-manifest.js";
 import { parseAutomationWebhookPath } from "./automations.js";
 import {
   isBetterAuthConfigured,
@@ -110,6 +111,8 @@ export function isAuthenticated(
   const { pathname } = new URL(request.url);
   if (includeSurfaceExemptions && SIGNATURE_AUTHENTICATED.includes(pathname)) return true;
   if (includeSurfaceExemptions && isAutomationWebhookPath(pathname)) return true;
+  // An AI employee's own Slack app: the handler checks that app's signature.
+  if (includeSurfaceExemptions && SLACK_EMPLOYEE_EVENTS_PATH.test(pathname)) return true;
   // `/mcp` runs on bearer tokens, not Access identity — the handler itself
   // verifies before any MCP traffic is served.
   if (includeSurfaceExemptions && isMcpPath(pathname)) return true;

@@ -68,6 +68,8 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | oauth-consent | authenticated | `*` | `^/oauth/authorize$` | session | Browser consent requires session. |
 | waitlist-signup | authenticated | `*` | `^/api/waitlist$` | public | Anonymous signup; public ingress permits POST only. |
 | waitlist-admin | authenticated | `*` | `^/api/admin/waitlist$` | session |  |
+| access-request | authenticated | `POST` | `^/api/access-requests$` | public | Anonymous request for access; it only stores the request. |
+| access-requests-owner | authenticated | `*` | `^/api/access-requests(?:/\|$)` | session | The handler admits the first account of the deployment only. |
 | callbackMethod | authenticated | `*` | `^/api/(?:slack/(?:events\|command\|interact)\|telegram/webhook\|discord/interactions\|github/webhook\|linear/webhook\|sentry/webhook\|trigger)$` | signature |  |
 | health | authenticated | `*` | `^/(?:api\|internal)/health$` | public | Read-only health; ingress permits GET/HEAD only. |
 | metadata | authenticated | `*` | `^/api/(?:whoami$\|email/openapi\.json$\|setup/\|agents$\|model-config)` | session |  |
@@ -100,7 +102,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | founderEvidenceResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/reports` | session |  |
 | founderSkillsResponse | authenticated | `*` | `^/api/founder-skills` | session |  |
 | orgSandboxResponse | authenticated | `*` | `^/api/org/sandbox(?:/test)?$` | bearer | Session or scoped API bearer, verified by org resolver. |
-| orgModelKeysResponse | authenticated | `*` | `^/api/org/model-keys` | bearer | Session or scoped API bearer, verified by org resolver. |
+| orgModelKeysResponse | authenticated | `*` | `^/api/org/model-keys` | bearer | Session or scoped API bearer, verified by org resolver. Members of a team workspace read only. |
 | userOpenAiSubscriptionResponse | authenticated | `*` | `^/api/subscription/openai` | session |  |
 | subscriptionAuthResponse | authenticated | `*` | `^/api/(?:auth/(?:claude\|codex\|cursor\|antigravity)-subscription\|antigravity/callback)` | session |  |
 | mcpResponse | authenticated | `*` | `^/mcp(?:/\|$)` | bearer |  |
@@ -147,6 +149,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | discordResponse | model | `*` | `^/api/discord/interactions$` | signature |  |
 | teamsResponse | model | `*` | `^/api/teams/messages$` | signature | Bot Framework JWT verified inside handler. |
 | managedSlackResponse | model | `*` | `^/api/slack/(?:events\|command\|interact)$` | signature |  |
+| slackEmployeeEventsResponse | model | `*` | `^/api/slack/employees/[^/]+/events$` | signature | An AI employee's own Slack app. Its signature is verified inside handler. |
 | slackEventsResponse | model | `*` | `^/api/slack/events$` | signature |  |
 | slackResponse | model | `*` | `^/api/slack/command$` | signature |  |
 | triggerResponse | model | `*` | `^/api/trigger$` | bearer |  |

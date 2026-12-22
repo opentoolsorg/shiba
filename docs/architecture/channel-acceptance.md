@@ -68,7 +68,7 @@ Locked by `apps/backend/test/collab-channels-dms.test.ts`, `apps/frontend/src/co
 
 ## Unread counts
 
-`unreadCount` in `GET /api/collaboration/rooms?kind=...` counts messages after the member's read mark that the member did not write. An employee's message counts for everyone, the person who runs that employee included. Writing a message does not move a read mark.
+`unreadCount` in `GET /api/collaboration/rooms?kind=...` counts messages after the member's read mark that the member did not write. An employee's message counts for everyone, the person who runs that employee included. Writing a message does not move a read mark. `lastMessageSeq` in `GET /api/collaboration/rooms/:roomId` is the newest message that the answer covers. The dashboard moves the read mark only that far.
 
 Locked by `apps/backend/test/read-cursors.test.ts`.
 

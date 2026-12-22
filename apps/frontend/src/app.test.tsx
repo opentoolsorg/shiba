@@ -229,6 +229,31 @@ describe("legacy shell URL preservation", () => {
   });
 });
 
+describe("requests for access", () => {
+  it("opens the request form for a signed-out person who follows its link", async () => {
+    window.history.replaceState(null, "", "/app/?access=request");
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => String(url) === "/api/whoami"
+      ? Response.json({ code: "better_auth" }, { status: 401 }) : Response.json({ ownerExists: true, requiresToken: false, requiresOwnerEmail: false, locked: false })));
+    render(<App />);
+    await screen.findByRole("heading", { name: "Ask for access" });
+    expect(screen.getByLabelText("Company name")).toBeInTheDocument();
+  });
+
+  it("shows the waiting requests on the personal Home", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/dashboard/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "better-auth" });
+      if (String(url) === "/api/access-requests") return Response.json({ more: false, requests: [{ id: "acr_1", email: "ana@acme.test", name: null, company: "Acme", note: null, createdAt: 1, invitedAt: null }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { name: "Requests for access" });
+    expect(screen.getByRole("button", { name: "Invite ana@acme.test" })).toBeInTheDocument();
+  });
+});
+
 describe("app employee onboarding", () => {
   it("lets navigation leave an invalid room link without switching workspaces", async () => {
     const workspaceId = `ws_${"a".repeat(24)}`;
@@ -1826,6 +1851,63 @@ describe("app Work and Threads routing", () => {
     expect(readChecklist(id).done).not.toContain("first-task");
   });
 
+  it("opens a private chat from Chat in a team, survives a reload and Back, and still makes a room on request", async () => {
+    const id = `ws_${"a".repeat(24)}`, employeeId = `cag-${"1".repeat(24)}`, roomId = `room_${"b".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/custom-agents/");
+    const membership = { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 };
+    const workspace = { workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership };
+    const posts: string[] = [];
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [workspace] });
+      if (path === `/api/workspaces/${id}`) return Response.json({ workspace: { ...workspace, members: [membership], invitations: [] } });
+      if (path === "/api/custom-agents") return Response.json({ agents: [{ id: employeeId, slug: "ledger", version: 1, config: { name: "Ledger", instructions: "Reconcile." } }] });
+      if (path.endsWith("/access")) return Response.json({ level: "manage", grants: [] });
+      if (path === "/api/org/model-keys/settings") return Response.json({ settings: { configured: false, provider: null, model: null, backgroundModel: null, dailyReplyLimit: 300, repliesToday: 0, keys: [] } });
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: "default", messages: [], memories: [], executions: [] });
+      if (options?.method === "POST" && path.startsWith("/api/collaboration/rooms")) {
+        posts.push(path);
+        return Response.json({ room: { roomId } });
+      }
+      return originalFetch(url, options);
+    }));
+    const chatAddress = `/custom-agents/?employee=${employeeId}&workspace=${id}&section=chat`;
+    const address = () => window.location.pathname + window.location.search;
+    const first = render(<App />);
+    const press = async (name: string) => {
+      const button = await screen.findByRole("button", { name });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+    };
+    await press("Chat with Ledger");
+    expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+    expect(address()).toBe(chatAddress);
+    expect(posts).toEqual([]);
+
+    first.unmount();
+    const reloaded = render(<App />);
+    expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+    expect(address()).toBe(chatAddress);
+    act(() => window.history.back());
+    expect(await screen.findByRole("button", { name: "Chat with Ledger" })).toBeTruthy();
+    expect(address()).toBe("/custom-agents/");
+    act(() => window.history.forward());
+
+    await press("Connect an AI key");
+    expect(await screen.findByRole("heading", { name: "AI for this workspace" })).toBeTruthy();
+    act(() => window.history.back());
+
+    await press("Start a group chat with Ledger");
+    await waitFor(() => expect(posts).toEqual(["/api/collaboration/rooms", `/api/collaboration/rooms/${roomId}/agents`]));
+    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
+    reloaded.unmount();
+  }, 20_000);
+
   it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
     const id = `ws_${"a".repeat(24)}`;
     const otherId = `ws_${"b".repeat(24)}`;
@@ -1995,7 +2077,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Room A" });
     // The area directory starts open, so Rooms is already listed.
     expect(screen.getByRole("button", { name: "Chats directory" }).getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Rooms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Group chats" }));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect(window.location.search).toBe("?tab=collaboration");
     fireEvent.click(screen.getByRole("button", { name: /Room B private/ }));
@@ -2787,6 +2869,7 @@ describe("app Work and Threads routing", () => {
       if (requested.startsWith("/api/brain/")) {
         const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
         if (headers.get("X-Shiba-Workspace") !== id) return Response.json({ error: "Select an active team workspace to use this feature." }, { status: 403 });
+        if (requested === "/api/brain/settings") return Response.json({ enabled: true, canEdit: false });
         return Response.json(requested.startsWith("/api/brain/open") ? { pending: [], unresolved: [], conflicts: [] } : { entities: [] });
       }
       if (requested.startsWith("/api/memory/")) return Response.json({ facts: [{ id: "f1" }], sessions: [], sources: [] });
@@ -2929,6 +3012,39 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Your team workspace" });
     expect(fetcher.mock.calls.some(([url]) => String(url) === "/api/custom-agents")).toBe(false);
     expect(screen.queryByText(/Employees couldn’t load/)).toBeNull();
+  });
+
+  it("joins the workspace an invited account signed up for, and opens its Home", async () => {
+    window.history.replaceState(null, "", "/app/?email_verified=1");
+    const actor = "invitee@example.com", id = `ws_${"a".repeat(24)}`;
+    const workspace = { workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } };
+    let joined = false;
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: joined ? [workspace] : [] });
+      if (path === "/api/workspaces/invitations/enrolled") { joined = true; return Response.json({ workspace }); }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Design team" });
+    expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id);
+    expect(window.location.pathname).toBe("/home/");
+  });
+
+  it("keeps a team on Employees when the link names that view", async () => {
+    window.history.replaceState(null, "", "/app/?view=custom-agents");
+    const actor = "teammate@example.com", id = `ws_${"a".repeat(24)}`;
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Employees" });
   });
 
   it.each(["owner", "admin", "member"] as const)("checks primary employee picker visibility for the %s role", async (role) => {

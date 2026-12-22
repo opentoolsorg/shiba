@@ -88,6 +88,7 @@ import {
   createChannel,
   ensureCollabV2Migrated,
   joinChannel,
+  latestCollaborationMessageSeq,
   leaveChannel,
   listPublicChannels,
   listRoomPresence,
@@ -876,6 +877,8 @@ export async function handleCollaboration(
           }
         }),
       );
+      // Read before the messages, so this number never covers a message that the page misses.
+      const lastMessageSeq = await latestCollaborationMessageSeq(env, scope, roomId);
       const retained = await listCollaborationMessagePage(env, scope, roomId, { limit: COLLAB_MESSAGE_LIMIT });
       const memory = await listCollaborationMemory(env, scope, roomId);
       // Recheck after every output/body read, including previously cached replies.
@@ -894,6 +897,7 @@ export async function handleCollaboration(
         members,
         messages,
         olderCursor: retained.olderCursor,
+        lastMessageSeq,
         memory,
         handoffs: currentHandoffs,
         slackLinks: slackLinks.map((link) => ({

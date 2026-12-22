@@ -43,7 +43,7 @@ four distinct layers:
 - No auth configured at all → loopback hosts only.
 - `isPublicRequest` — GET/HEAD public static paths, GET `/api/v1/openapi.json`,
   GET `/api/integrations/provider/callback`, GET/HEAD `/api/health`,
-  POST `/api/waitlist`, POST `/api/sentry/webhook`, GET `/share/[cf]/{token}`,
+  POST `/api/waitlist`, POST `/api/access-requests`, POST `/api/sentry/webhook`, GET `/share/[cf]/{token}`,
   GET `/api/share/file/{token}`.
 - `isOrgApiPath` — 10 prefixes that skip the Access gate and self-authenticate
   inside their handlers (see §4).
@@ -58,6 +58,7 @@ noted).
 | Path(s) | Handler (file) | Auth mechanism | Notes / exemptions |
 |---|---|---|---|
 | `POST /api/slack/events` | `slack-events.ts` `handleSlackEvents` | Slack signing-secret HMAC (`verifySlackRequest`) | Two layers: `handleMultiInstallationSlackCallback` (`slack-installations-routing.ts`) intercepts first and verifies the same signature when `SLACK_INSTALLATIONS_ENABLED`/history applies; falls through to legacy handler otherwise. GET → 405. |
+| `POST /api/slack/employees/{id}/events` | `slack-employee-events.ts` `handleSlackEmployeeEvents` | The signing secret of that employee's own Slack app | The secret is stored encrypted per connection. App ID and Slack workspace must match too. `url_verification` is answered before the secret is known. A valid signature reaches only that connection's own employee. GET → 405. |
 | `POST /api/slack/command` | `slack-routes.ts` `handleSlackCommand` | Slack signing-secret HMAC | Same dual-layer as events. GET → 405. |
 | `POST /api/slack/interact` | `slack-approval.ts` `handleSlackInteract` | Slack signing-secret HMAC, then `SLACK_APPROVERS` allowlist | Approver check happens **after** signature; bad signature → 401. GET → 405. |
 | `GET /api/slack/installations/callback` | `slack-installations-routes.ts` `handleSlackInstallations` | OAuth `state` → pending-installation → native workspace owner (`resolveOrgForApiRequest` + `resolveWorkspaceNativeMember`) | **Pre-gate** (`index.ts:321`). Not session-gated by design; 503 `slack_installation_operator_setup_required` when OAuth env unset. Sibling paths `/api/slack/installations*`, `/begin`, `/{id}/(activate|revoke|refresh)` are post-gate + owner-only. |
@@ -116,7 +117,7 @@ or `authorizeV1Request` directly. Unauthenticated → **401**
 | `/api/reason-network*` | `reason-network/routes.ts` | `isAuthorizedRequest` + `resolveUserId` |
 | `/api/custom-agents*` | `custom-agents-routes.ts` | `resolveOrgForApiRequest` |
 | `/api/org/sandbox`, `/api/org/sandbox/test` | `org-sandbox-routes.ts` | `resolveOrgForApiRequest` |
-| `/api/org/model-keys*` | `org-model-keys-routes.ts` | `resolveOrgForApiRequest` |
+| `/api/org/model-keys*` | `org-model-keys-routes.ts` | `resolveOrgForApiRequest`; in a team workspace a member only reads status |
 | `/api/v1/runs` | `api-keys-routes.ts` (v1Runs lane) | `authorizeV1Request`; non-apiKey principals fall through to `handleV1` |
 
 ### 4b. Public (`isPublicRequest`) API endpoints
@@ -127,6 +128,7 @@ or `authorizeV1Request` directly. Unauthenticated → **401**
 | `GET /api/v1/openapi.json` | `v1-routes.ts`/`v1/openapi.ts` | none — public spec |
 | `GET /api/integrations/provider/callback` | `integrations-provider-routes.ts` | none — static OAuth-return HTML page |
 | `POST /api/waitlist` | `waitlist.ts` | none — Origin allowlist (worker origin or Pages origin) + JSON + DO; `/api/admin/waitlist` stays gated |
+| `POST /api/access-requests` | `access-requests-routes.ts` | none — same origin + JSON + `AUTH_RATE_LIMIT` for each IP + 200 new requests a day. It stores the request only, and every address gets the same answer. Reading, inviting and deleting need the browser session of the first account (`bootstrap` policy) |
 | `POST /api/sentry/webhook` | (see §2) | exempt here *and* signature-verified inside |
 | `GET /share/[cf]/{token}`, `GET /api/share/file/{token}` | `share-routes.ts` | none — share-link token is the credential; unknown token → 404 |
 

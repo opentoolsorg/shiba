@@ -43,7 +43,7 @@ export function renderEmailTemplate(kind: EmailTemplateKind, meta: EmailTemplate
       const workspace = meta.workspaceName ?? "a workspace";
       return {
         subject: `Invitation to join ${workspace} on Shiba`,
-        text: `You were invited to join ${workspace} on Shiba.\n\nAccept the invitation:\n\n${url}\n\nThe link expires in seven days. You must sign in or create an account with this exact email address before accepting.`,
+        text: `You were invited to join ${workspace} on Shiba.\n\nAccept the invitation:\n\n${url}\n\nThe link works for 24 hours. You must sign in or create an account with this exact email address before accepting.`,
         html: wrapHtml(
           `<p>You were invited to join <strong>${escapeHtml(workspace)}</strong>.</p><p><a href="${escapeHtml(url)}">Accept invitation</a></p>`,
         ),

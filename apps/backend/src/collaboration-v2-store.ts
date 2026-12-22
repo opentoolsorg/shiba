@@ -512,4 +512,13 @@ export async function touchRoomPresence(
   ).bind(scope.tenantId, scope.workspaceId, scope.userId, actorId, state, now).run();
 }
 
+/** The newest message number in a room. The caller checks room access. */
+export async function latestCollaborationMessageSeq(env: Pick<Env, "AGENT_AUDIT">, scope: CollaborationScope, roomId: string): Promise<number> {
+  await ensureCollabV2Migrated(env);
+  const row = await env.AGENT_AUDIT.prepare("SELECT COALESCE(MAX(seq),0) AS seq FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=?")
+    .bind(scope.tenantId, scope.workspaceId, roomId)
+    .first<{ seq: number }>();
+  return Number(row?.seq ?? 0);
+}
+
 export { COLLAB_TENANT_ID };

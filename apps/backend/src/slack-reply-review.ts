@@ -13,7 +13,7 @@ import type { Env } from "./env.js";
 import { log } from "./obs/log.js";
 import { redactSecrets } from "./security.js";
 import { parseApproverAllowlist } from "./slack-approvers.js";
-import type { SlackPersonaRole } from "./slack-persona.js";
+import type { SlackIdentity, SlackPersonaRole } from "./slack-persona.js";
 import { SLACK_POST_TIMEOUT_MS, SlackPostRejectedError, verifySlackBotInstallation } from "./slack.js";
 import type { SlackThreadIds } from "./slack-thread.js";
 
@@ -24,7 +24,7 @@ const DRAFT_TTL_MS = 60 * 60 * 1000;
 const UNAVAILABLE = "This draft is unavailable or was already handled. No new message was sent.";
 
 type ReplyEnv = Pick<Env, "AGENT_AUDIT" | "SLACK_BOT_TOKEN" | "SLACK_APPROVERS">;
-type ReplyInput = { text: string; native?: Record<string, unknown>; persona?: SlackPersonaRole };
+type ReplyInput = { text: string; native?: Record<string, unknown>; persona?: SlackPersonaRole | SlackIdentity };
 
 /**
  * Longest total Retry-After worth holding one delivery open for. A delivery makes
@@ -33,7 +33,7 @@ type ReplyInput = { text: string; native?: Record<string, unknown>; persona?: Sl
 const MAX_RATE_LIMIT_WAIT_SECONDS = 10;
 
 /** Slack did nothing with a 429, so one repeat after its own Retry-After cannot post twice. */
-function fetchOnceMoreWhenRateLimited(): typeof fetch {
+export function fetchOnceMoreWhenRateLimited(): typeof fetch {
   let secondsLeft = MAX_RATE_LIMIT_WAIT_SECONDS;
   return async (input, init) => {
     const response = await fetch(input, init);

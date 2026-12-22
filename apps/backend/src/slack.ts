@@ -1,4 +1,4 @@
-import { slackAgentPersona, slackProgressBlocks, SlackProgressReporter, type SlackPersonaRole } from "./slack-persona.js";
+import { slackAgentPersona, slackProgressBlocks, SlackProgressReporter, type SlackIdentity, type SlackPersonaRole } from "./slack-persona.js";
 
 /**
  * Slack request verification. HMAC-SHA256 over `v0:{timestamp}:{body}`
@@ -84,7 +84,7 @@ export async function postSlackMessageWithReceipt(
     blocks?: unknown[];
     clientMsgId?: string;
     /** False leaves the Slack app's own username and icon in place. */
-    persona?: SlackPersonaRole | false;
+    persona?: SlackPersonaRole | SlackIdentity | false;
     native?: Record<string, unknown>;
   },
   fetchImpl: typeof fetch = fetch,
@@ -137,13 +137,13 @@ export async function postSlackMessageWithReceipt(
 /** Backwards-compatible Slack post for best-effort callers that do not need a receipt. */
 export async function postSlackMessage(
   token: string,
-  input: { channel: string; threadTs?: string; text: string; blocks?: unknown[]; persona?: SlackPersonaRole },
+  input: { channel: string; threadTs?: string; text: string; blocks?: unknown[]; persona?: SlackPersonaRole | SlackIdentity },
 ): Promise<void> {
   await postSlackMessageWithReceipt(token, input);
 }
 
 /** Ask Slack which workspace the configured token belongs to; caller must compare team_id to the linked thread. */
-export async function verifySlackBotInstallation(token: string): Promise<{ teamId: string; userId: string; botId: string; scopes?: string[] }> {
+export async function verifySlackBotInstallation(token: string): Promise<{ teamId: string; teamName?: string; userId: string; botId: string; scopes?: string[] }> {
   const response = await fetch(SLACK_AUTH_TEST, {
     method: "POST",
     redirect: "manual",
@@ -151,7 +151,7 @@ export async function verifySlackBotInstallation(token: string): Promise<{ teamI
     signal: AbortSignal.timeout(SLACK_POST_TIMEOUT_MS),
   });
   const json = (await response.json().catch(() => ({}))) as {
-    ok?: boolean; team_id?: string; user_id?: string; bot_id?: string; error?: string;
+    ok?: boolean; team_id?: string; team?: string; user_id?: string; bot_id?: string; error?: string;
   };
   if (!response.ok || json.ok !== true || typeof json.team_id !== "string" || typeof json.user_id !== "string" || typeof json.bot_id !== "string") {
     throw new SlackPostRejectedError(typeof json.error === "string" ? json.error : `Slack auth.test ${response.status}`, true);
@@ -159,6 +159,7 @@ export async function verifySlackBotInstallation(token: string): Promise<{ teamI
   const scopes = response.headers.get("x-oauth-scopes");
   return {
     teamId: json.team_id, userId: json.user_id, botId: json.bot_id,
+    ...(typeof json.team === "string" ? { teamName: json.team } : {}),
     ...(scopes !== null ? { scopes: scopes.split(",").map((scope) => scope.trim()).filter(Boolean) } : {}),
   };
 }
@@ -236,7 +237,7 @@ export async function updateSlackMessage(
 export function createSlackRunProgress(
   token: string,
   thread: { channelId: string; threadTs: string },
-  persona: SlackPersonaRole = "fixer",
+  persona: SlackPersonaRole | SlackIdentity = "fixer",
   canPost?: () => Promise<boolean>,
 ): SlackProgressReporter {
   let receipt: { channel: string; ts: string } | null = null;

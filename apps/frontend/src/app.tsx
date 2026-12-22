@@ -1,6 +1,7 @@
 import { useAgentChat } from "@cloudflare/ai-chat/react";
 import {
   type AcpProvidersSnapshot,
+  type AgentJobKind,
   COMPUTER_DISPLAYS,
   deriveOnboardingStatus,
   MAX_RUN_ATTACHMENT_BYTES,
@@ -56,6 +57,8 @@ import {
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
+import { AccessRequestsCard } from "./components/AccessRequestsCard";
+import { TeamStartCard } from "./components/TeamStartCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
@@ -133,6 +136,7 @@ import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
 } from "./execution-target-input";
+import { useEnrolledInvitation } from "./enrolled-invitation";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
 import { lazyView } from "./lazy-view";
@@ -573,13 +577,11 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "settings",
 ];
 
-/** A bare /, /app or /app/ lands on the default employee's conversation, not the roster. */
+/** A bare /, /app or /app/ lands on the default employee's conversation, not the roster. A link that names a view is not bare. */
 function isBareLanding(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    ["/", "/app", "/app/"].includes(window.location.pathname) &&
-    viewFromUrl() === "custom-agents"
-  );
+  if (typeof window === "undefined" || !["/", "/app", "/app/"].includes(window.location.pathname)) return false;
+  const params = new URLSearchParams(window.location.search);
+  return !params.has("view") && !params.has("tab") && viewFromUrl() === "custom-agents";
 }
 
 // Room/run links retain precedence over a view selector, including legacy /app links.
@@ -784,6 +786,8 @@ export function App(): React.JSX.Element {
     scope: string;
     employeeId: string;
   } | null>(null);
+  /** The job the Home checklist opens. The Jobs page itself starts with the first one. */
+  const [startJobKind, setStartJobKind] = useState<AgentJobKind>();
   const [initialEmployeeTemplateId, setInitialEmployeeTemplateId] = useState<
     EmployeeTemplate["id"] | null
   >(null);
@@ -1239,6 +1243,17 @@ export function App(): React.JSX.Element {
     enabled: signedIn && teamIdentityAvailable && !restrictedTeamMember,
   });
   const hasTeamWorkspaces = teamDirectory.workspaces.length > 0;
+  useEnrolledInvitation(
+    restrictedTeamMember && signedIn && teamDirectory.verified && !hasTeamWorkspaces
+      ? orchestratorName
+      : null,
+    (id) => {
+      setInvitationToken("");
+      employeeRoute.clearForWorkspaceSelection(id);
+      void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
+      openView("home");
+    },
+  );
   useEffect(() => {
     if (hasTeamWorkspaces) void CollaborationView.preload();
   }, [hasTeamWorkspaces]);
@@ -2073,8 +2088,9 @@ export function App(): React.JSX.Element {
       document.removeEventListener("visibilitychange", recheck);
     };
   }, [privateDataEnabled, refreshProviderReadiness]);
-  // Personal chat composers wait for a usable model. Team workspaces run on the
-  // team's funded model lane, so this account's providers never gate them.
+  // Personal chat composers wait for a usable model. A team's chat runs on the
+  // company's own AI key and gates itself (EmployeeChatSection), so this
+  // account's providers never gate it.
   // "Connect a model" opens the provider list in a dialog, so the person stays
   // in the thread they were writing in.
   const [connectModelOpen, setConnectModelOpen] = useState(false);
@@ -4415,34 +4431,46 @@ export function App(): React.JSX.Element {
     return `${base}${suffix}`;
   }
 
+  /** Team only: a private room with this employee, where the creator can add other members. */
+  const startEmployeeRoom = async (profile: CustomAgentWire) => {
+    const created = await teamWorkspaceRequest<{ room: { roomId: string } }>(
+      "/api/collaboration/rooms",
+      {
+        method: "POST",
+        headers: teamWorkspaceHeaders(teamWorkspaceId),
+        body: JSON.stringify({
+          title: employeeConversationRoomTitle(profile.config.name),
+          visibility: "private",
+        }),
+      },
+    );
+    await teamWorkspaceRequest(
+      `/api/collaboration/rooms/${encodeURIComponent(created.room.roomId)}/agents`,
+      {
+        method: "POST",
+        headers: teamWorkspaceHeaders(teamWorkspaceId),
+        body: JSON.stringify({ profileId: profile.id, profileVersion: profile.version }),
+      },
+    );
+    setSharedRoomId(created.room.roomId);
+    setSharedHandoffId(undefined);
+    setSharedEmployeeId(profile.id);
+    setMainView("threads");
+    roomRoute.onRoomChange(created.room.roomId, { push: true });
+  };
+
   const handleStartAgentThread = useCallback(
     async (profile: CustomAgentWire, signal?: AbortSignal) => {
+      // In a team, Chat is the member's own one-to-one chat on the employee's page.
       if (teamWorkspaceId) {
-        const created = await teamWorkspaceRequest<{ room: { roomId: string } }>(
-          "/api/collaboration/rooms",
-          {
-            method: "POST",
-            headers: teamWorkspaceHeaders(teamWorkspaceId),
-            body: JSON.stringify({
-              title: employeeConversationRoomTitle(profile.config.name),
-              visibility: "private",
-            }),
-          },
-        );
-        await teamWorkspaceRequest(
-          `/api/collaboration/rooms/${encodeURIComponent(created.room.roomId)}/agents`,
-          {
-            method: "POST",
-            headers: teamWorkspaceHeaders(teamWorkspaceId),
-            body: JSON.stringify({ profileId: profile.id, profileVersion: profile.version }),
-          },
-        );
-        setSharedRoomId(created.room.roomId);
-        setSharedHandoffId(undefined);
-        setSharedEmployeeId(profile.id);
-        setMainView("threads");
-        roomRoute.onRoomChange(created.room.roomId, { push: true });
-        return created.room.roomId;
+        if (linkedEmployeeId === profile.id) employeeRoute.selectSection("chat");
+        else {
+          // An employee created a moment ago is not in the loaded list yet.
+          if (!customAgentRecordsRef.current.some((item) => item.id === profile.id)) refreshCustomAgents();
+          openView("custom-agents");
+          employeeRoute.open(profile.id, "chat");
+        }
+        return null;
       }
       if (taskCreationBlocker) throw new Error(taskCreationBlocker);
       const creationScope = activeSurfaceScopeRef.current;
@@ -4477,7 +4505,10 @@ export function App(): React.JSX.Element {
       applyThreadProfile,
       orchestratorName,
       refreshCustomAgents,
-      roomRoute.onRoomChange,
+      linkedEmployeeId,
+      employeeRoute.open,
+      employeeRoute.selectSection,
+      openView,
       teamWorkspaceId,
       taskCreationBlocker,
       pushThreadUrl,
@@ -4485,6 +4516,14 @@ export function App(): React.JSX.Element {
     ],
   );
 
+  const firstTeamEmployee = teamWorkspaceId ? customAgentRecords[0] : undefined;
+  const chatWithFirstEmployee = firstTeamEmployee && (() => void handleStartAgentThread(firstTeamEmployee));
+  const openTeamTab = useCallback((tab: "settings" | "invitations") => {
+    router.history.push(`${pathForView("team")}&teamTab=${tab}`);
+    openView("team");
+  }, [openView, router]);
+  /** "AI for this workspace" is on the General tab of the team's settings. */
+  const openTeamAiSettings = useCallback(() => openTeamTab("settings"), [openTeamTab]);
   const startSidebarAgentThread = async (profile?: CustomAgentWire) => {
     const creationScope = activeSurfaceScopeRef.current;
     try {
@@ -4562,7 +4601,7 @@ export function App(): React.JSX.Element {
     }
     if (teamWorkspaceId || identityIssue !== null) {
       employeesLandingPending.current = false;
-      openView("custom-agents");
+      openView(teamWorkspaceId ? "home" : "custom-agents");
       return;
     }
     if (!employeesLandingEligible) return;
@@ -5042,7 +5081,7 @@ export function App(): React.JSX.Element {
           {accessUnconfigured ? (
             <a
               href="/docs/deployment/"
-              className="mt-1 w-full min-h-11 flex items-center justify-center rounded-(--radius-button) bg-(--primary) hover:bg-(--primary-soft-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card"
+              className="mt-1 w-full min-h-11 flex items-center justify-center rounded-(--radius-button) bg-(--primary) hover:bg-(--button-primary-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card"
             >
               Deployment documentation
             </a>
@@ -5050,7 +5089,7 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-1 w-full min-h-11 rounded-(--radius-button) bg-(--primary) hover:bg-(--primary-soft-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card active:scale-[0.98]"
+              className="mt-1 w-full min-h-11 rounded-(--radius-button) bg-(--primary) hover:bg-(--button-primary-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card active:scale-[0.98]"
             >
               Sign in
             </button>
@@ -5780,6 +5819,7 @@ export function App(): React.JSX.Element {
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  openView("home");
                   employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
@@ -6158,6 +6198,25 @@ export function App(): React.JSX.Element {
               </div>
             ) : mainView === "dashboard" || mainView === "home" ? (
               <DashboardView
+                start={teamWorkspace && orchestratorName ? (
+                  <TeamStartCard
+                    key={`${teamWorkspace.workspaceId}:${orchestratorName}`}
+                    workspaceId={teamWorkspace.workspaceId}
+                    workspaceName={teamWorkspace.name}
+                    actorId={orchestratorName.trim().toLowerCase()}
+                    viewerRole={teamWorkspace.membership.role}
+                    onOpenAiSettings={openTeamAiSettings}
+                    onOpenJob={(kind) => {
+                      setStartJobKind(kind);
+                      openView("jobs");
+                    }}
+                    onOpenApps={() => openView("marketplace")}
+                    onOpenEmployees={() => openView("custom-agents")}
+                    onOpenInvitations={() => openTeamTab("invitations")}
+                    onOpenGroupChats={() => openView("collaboration")}
+                    onChatWithEmployee={chatWithFirstEmployee}
+                  />
+                ) : !teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
                 runs={retainedRuns}
                 pendingApprovals={pendingApprovals}
                 storedApprovals={visibleStoredApprovals}
@@ -6173,9 +6232,10 @@ export function App(): React.JSX.Element {
                 sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
                 scope={teamWorkspaceId ? "workspace" : "personal"}
                 launchBlocked={launchBlocked}
-                connectionLabel={connectionState}
+                // A team has no personal agent connection, so it has nothing to wait for.
+                connectionLabel={teamWorkspaceId ? "Shared workspace" : connectionState}
                 connectionTone={
-                  identityError || agent.connectionError
+                  teamWorkspaceId && !identityError ? "ok" : identityError || agent.connectionError
                     ? "error"
                     : launchBlocked || !agent.identified
                       ? "pending"
@@ -7323,10 +7383,12 @@ export function App(): React.JSX.Element {
                 checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceCreateOpen ? undefined : teamWorkspaceId || undefined}
                 invitationToken={invitationToken}
+                onChatWithEmployee={chatWithFirstEmployee}
                 onOpenAgents={() => openView("custom-agents")}
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  openView("home");
                   setTeamWorkspaceCreateOpen(false);
                   employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
@@ -7444,6 +7506,8 @@ export function App(): React.JSX.Element {
                       onChat={(employee) =>
                         teamWorkspaceId ? handleStartAgentThread(employee) : openBotPanel(employee.id)
                       }
+                      onStartRoom={teamWorkspaceId ? startEmployeeRoom : undefined}
+                      onOpenAiSettings={openTeamAiSettings}
                       onEdit={employeeRoute.startEdit}
                       onChanged={(saved) => {
                         applyCustomAgentRecord(saved);
@@ -7594,7 +7658,7 @@ export function App(): React.JSX.Element {
                 onOpenEmployee={teamWorkspaceId ? undefined : openEmployeePage}
               />
             ) : mainView === "jobs" ? (
-              <JobsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} />
+              <JobsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} initialKind={startJobKind} />
             ) : mainView === "employee-tools" ? (
               <EmployeeToolPolicyView
                 initialEmployeeId={
@@ -7680,6 +7744,7 @@ export function App(): React.JSX.Element {
                 invitationToken={invitationToken}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  openView("home");
                   employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
@@ -7694,6 +7759,7 @@ export function App(): React.JSX.Element {
                 onOpenChat={() => openView("threads")}
                 onOpenWork={() => openView("work")}
                 onOpenApps={() => openView("integrations")}
+                onChatWithEmployee={chatWithFirstEmployee}
               />
             ) : null}
           </MainCard>

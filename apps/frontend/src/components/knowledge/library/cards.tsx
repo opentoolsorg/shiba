@@ -5,7 +5,7 @@ import { saveResource, useResourceUrl } from "../library-resource";
 import { badgeLabel, badgeTone, imagePreview, type BadgeTone, type LibraryView } from "./model";
 
 const TONE_CLASS: Record<BadgeTone, string> = {
-  accent: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-(--accent)",
+  accent: "bg-(--accent-soft) text-(--text-link)",
   danger: "bg-[color-mix(in_srgb,var(--danger)_20%,transparent)] text-(--danger-fg)",
   success: "bg-[color-mix(in_srgb,var(--success)_18%,transparent)] text-(--success-fg)",
   spot: "bg-[color-mix(in_srgb,var(--spot)_18%,transparent)] text-(--spot)",

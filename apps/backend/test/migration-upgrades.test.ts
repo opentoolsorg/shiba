@@ -80,3 +80,27 @@ it.each(["queued", "claimed"])("preserves legacy %s operation dispatch during re
       .toEqual({ state: "approved", dispatch_state: state, first_attempt_at: state === "claimed" ? 123 : null });
   } finally { sqlite.close(); }
 });
+
+it("keeps taught names and dismissed facts when the company brain gets its review columns", () => {
+  const { sqlite } = customAgentD1({ bare: true });
+  try {
+    applyAllMigrations(sqlite, 113);
+    sqlite.exec(`INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,merged_into,created_at,updated_at)
+      VALUES ('e1','ws','project','Falcon','falcon','active',NULL,1,1), ('e0','ws','project','Old Falcon','old falcon','merged','e1',1,1);
+      INSERT INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at)
+      VALUES ('ws','name','project hawk','e1',1), ('ws','name','kite','e1',1), ('ws','name','falcon','e1',1);
+      INSERT INTO brain_corrections (id,workspace_id,actor_user_id,action,payload_json,created_at)
+      VALUES ('k1','ws','ada','add_alias','{"action":"add_alias","entityId":"e1","alias":"Project Hawk"}',2),
+        ('k2','ws','ben','add_alias','{"action":"add_alias","entityId":"e0","alias":"Kite"}',2);
+      INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,created_at)
+      VALUES ('c1','ws','e1','Falcon','status','Paused','file','f1',1,'workspace','ada',1,'rejected','fp','th',1),
+        ('c2','ws','e1','Falcon','status','Paused','file','f2',1,'workspace','ada',1,'pending','fp','th',1);
+      INSERT INTO brain_dismissed (workspace_id,fingerprint,dismissed_by,created_at) VALUES ('ws','fp','ada',3);`);
+    applyAllMigrations(sqlite);
+    expect(sqlite.prepare("SELECT value, added_by FROM brain_aliases ORDER BY value").all()).toEqual([
+      { value: "falcon", added_by: null }, { value: "kite", added_by: "ben" }, { value: "project hawk", added_by: "ada" },
+    ]);
+    expect(sqlite.prepare("SELECT source_id, dismissed_by, created_at FROM brain_dismissals").all())
+      .toEqual([{ source_id: "f1", dismissed_by: "ada", created_at: 3 }]);
+  } finally { sqlite.close(); }
+});
