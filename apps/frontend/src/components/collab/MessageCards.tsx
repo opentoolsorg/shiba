@@ -1,8 +1,15 @@
 import type { JSX } from "react";
+import { HelpCircle } from "lucide-react";
 import type { PendingApproval } from "../../ui-helpers";
 import { ApprovalCard } from "../ApprovalCard";
 import { HandoffCard, HandoffReport, handoffReason, type HandoffCardStatus } from "./HandoffCard";
 import { RouterChip, type RouterCandidate } from "./RouterChip";
+import { WorkCard } from "./WorkCard";
+
+/** These kinds show their text inside a card, so the row does not print it a second time. */
+export function isCardMessage(messageKind: string | undefined): boolean {
+  return messageKind === "handoff" || messageKind === "handoff_report" || messageKind === "question_card";
+}
 
 export interface ThreadCardMessage {
   messageKind?: string;
@@ -23,12 +30,15 @@ export function MessageCards({
   message,
   onDecideApproval,
   onOpenThread,
+  review,
   onReassign,
   reassignDisabled,
 }: {
   message: ThreadCardMessage;
   onDecideApproval?: (approvalId: string, approved: boolean) => void;
   onOpenThread?: () => void;
+  /** Opens the place where this task is approved. */
+  review?: { label: string; onOpen: () => void };
   reassignDisabled?: boolean;
   onReassign?: (actorId: string) => void;
 }): JSX.Element | null {
@@ -43,22 +53,22 @@ export function MessageCards({
   }
   if (message.messageKind === "question_card") {
     return (
-      <div role="status" aria-label="Question" className="mt-2 border border-(--line) p-3 text-sm">
-        <p className="font-mono text-[12px] text-(--ink-2)">Question</p>
-        <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
+      <div role="status" className="w-full">
+        <WorkCard icon={HelpCircle} label="Question" title={message.body} meta={message.fromLabel ? `Asked by ${message.fromLabel}` : undefined} />
       </div>
     );
   }
   if (message.messageKind === "handoff") {
     const reason = handoffReason(message.body);
     return (
-      <div>
+      <div className="w-full">
         <HandoffCard
           body={message.body}
           fromLabel={message.fromLabel}
           toLabel={message.toLabel}
           status={message.handoffStatus ?? "pending approval"}
           onOpenThread={onOpenThread}
+          review={review}
         />
         {reason && onReassign ? (
           <RouterChip
@@ -73,7 +83,7 @@ export function MessageCards({
     );
   }
   if (message.messageKind === "handoff_report") {
-    return <HandoffReport body={message.body} onOpenThread={onOpenThread} />;
+    return <HandoffReport body={message.body} fromLabel={message.fromLabel} onOpenThread={onOpenThread} />;
   }
   return null;
 }

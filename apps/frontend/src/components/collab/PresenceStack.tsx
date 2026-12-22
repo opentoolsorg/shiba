@@ -1,19 +1,27 @@
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import type { CollaborationRoomViewer } from "../../collaboration-room-realtime";
 
 const MAX_AVATARS = 4;
 const initial = (label: string) => (label.replace(/^(human|agent):/, "").trim()[0] ?? "?").toUpperCase();
+const DOT: Record<CollaborationRoomViewer["status"], string> = {
+  online: "border-(--card) bg-(--success)",
+  working: "border-(--card) bg-(--success)",
+  "waiting-on-approval": "border-(--card) bg-(--warning-fg)",
+  // Hollow, so idle does not depend on color alone.
+  away: "border-(--muted-foreground-2) bg-(--card)",
+  idle: "border-(--muted-foreground-2) bg-(--card)",
+};
 const name = (label: string) => label.replace(/^(human|agent):/, "").split("@")[0] ?? label;
 
 /** "Asha is typing…", "Asha and Ben are typing…", "3 people are typing…". */
-export function typingSummary(viewers: CollaborationRoomViewer[], selfViewerId: string | null, legacyWorking: string[] = []): string {
+export function typingSummary(viewers: CollaborationRoomViewer[], selfViewerId: string | null, legacyWorking: string[] = [], nameOf: (label: string) => string = name): string {
   const selfLabel = viewers.find((viewer) => viewer.viewerId === selfViewerId)?.label;
   const serverAgentPresence = viewers.some((viewer) => viewer.actorKind === "agent");
   const working = serverAgentPresence
     ? viewers.filter((viewer) => viewer.actorKind === "agent" && viewer.status === "working").map((viewer) => viewer.label)
     : legacyWorking;
-  const names = [...[...new Set(viewers.filter((viewer) => viewer.typing && viewer.viewerId !== selfViewerId && viewer.label !== selfLabel).map((viewer) => viewer.label))].map(name),
-    ...[...new Set(working)].map((label) => `${name(label)} is working`)];
+  const names = [...[...new Set(viewers.filter((viewer) => viewer.typing && viewer.viewerId !== selfViewerId && viewer.label !== selfLabel).map((viewer) => viewer.label))].map(nameOf),
+    ...[...new Set(working)].map((label) => `${nameOf(label)} is working`)];
   const typers = names.filter((item) => !item.endsWith(" is working"));
   const workers = names.filter((item) => item.endsWith(" is working"));
   const parts: string[] = [];
@@ -25,7 +33,13 @@ export function typingSummary(viewers: CollaborationRoomViewer[], selfViewerId: 
 }
 
 /** Stacked avatars of who is in the room, with a status dot per person. */
-export function PresenceStack({ viewers, selfViewerId }: { viewers: CollaborationRoomViewer[]; selfViewerId: string | null }): JSX.Element | null {
+export function PresenceStack({ viewers, selfViewerId, nameOf = name, renderAgent }: {
+  viewers: CollaborationRoomViewer[];
+  selfViewerId: string | null;
+  nameOf?: (label: string) => string;
+  /** Draws an employee's own mascot; without it the employee shows an initial. */
+  renderAgent?: (viewer: CollaborationRoomViewer) => ReactNode;
+}): JSX.Element | null {
   if (viewers.length === 0) return null;
   const people = new Map<string, CollaborationRoomViewer>();
   for (const viewer of viewers) {
@@ -44,19 +58,19 @@ export function PresenceStack({ viewers, selfViewerId }: { viewers: Collaboratio
   const shown = [...people.values()].slice(0, MAX_AVATARS);
   const extra = people.size - shown.length;
   return (
-    <ul aria-label="Room members and employee status" className="flex items-center -space-x-1.5">
+    <ul aria-label="Room members and employee status" className="flex shrink-0 items-center -space-x-1.5">
       {shown.map((viewer) => (
         <li
           key={viewer.viewerId}
-          title={`${name(viewer.label)}${viewer.viewerId === selfViewerId ? " (you)" : ""} · ${viewer.status}`}
-          className="relative grid size-6 place-items-center rounded-full border border-(--paper) bg-(--panel-2) text-[12px] font-semibold text-(--ink-2)"
+          title={`${nameOf(viewer.label)}${viewer.viewerId === selfViewerId ? " (you)" : ""} · ${viewer.status}`}
+          className="relative grid size-7 place-items-center rounded-full bg-(--secondary) text-[12px] font-semibold text-(--muted-foreground-1) ring-2 ring-(--card)"
         >
-          <span aria-hidden="true">{initial(viewer.label)}</span>
-          <span className="sr-only">{name(viewer.label)}, {viewer.status}{viewer.typing ? ", typing" : ""}</span>
-          <span aria-hidden="true" className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-(--paper) ${viewer.status === "online" || viewer.status === "working" ? "bg-(--success)" : viewer.status === "waiting-on-approval" ? "bg-(--warning-fg)" : "bg-(--ink-2)"}`} />
+          {viewer.actorKind === "agent" && renderAgent ? renderAgent(viewer) : <span aria-hidden="true">{initial(nameOf(viewer.label))}</span>}
+          <span className="sr-only">{nameOf(viewer.label)}, {viewer.status}{viewer.typing ? ", typing" : ""}</span>
+          <span aria-hidden="true" className={`absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 ${DOT[viewer.status]}`} />
         </li>
       ))}
-      {extra > 0 ? <li className="grid size-6 place-items-center rounded-full border border-(--paper) bg-(--panel-2) text-[12px] text-(--ink-2)">+{extra}</li> : null}
+      {extra > 0 ? <li className="relative grid size-7 place-items-center rounded-full bg-(--secondary) text-[12px] font-medium text-(--muted-foreground-1) ring-2 ring-(--card)">+{extra}</li> : null}
     </ul>
   );
 }

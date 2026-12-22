@@ -135,10 +135,11 @@ describe("loading earlier room messages", () => {
   });
 
   it("groups the timeline by day and keeps sender identity compact", async () => {
-    mount({ messages: [message("a", Date.UTC(2026, 0, 1, 10)), message("b", Date.UTC(2026, 0, 2, 10))] });
+    const peer = { senderUserId: "peer@example.test", senderActorId: "human:peer@example.test" };
+    mount({ messages: [message("a", Date.UTC(2026, 0, 1, 10), peer), message("b", Date.UTC(2026, 0, 2, 10), peer)] });
     const first = await screen.findByText("text a");
     const article = first.closest("article") as HTMLElement;
-    expect(within(article).getByText("O")).toBeTruthy();
+    expect(within(article).getByText("P")).toBeTruthy();
     expect(within(article).queryByText("Person")).toBeNull();
     const separators = [...document.querySelectorAll("p > time")].map((node) => node.textContent);
     expect(separators).toHaveLength(2);

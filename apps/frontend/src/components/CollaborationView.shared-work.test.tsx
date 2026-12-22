@@ -347,7 +347,7 @@ describe("two people in one room", () => {
   it("drops Ben from presence and typing when he leaves", async () => {
     const { team } = await open();
     act(() => team.presence(LAUNCH, [{ label: ASHA }, { label: BEN, typing: true }]));
-    expect(screen.getByRole("status", { name: "Typing" }).textContent).toBe("ben is typing…");
+    expect(screen.getByRole("status", { name: "Typing" }).textContent).toBe("Ben is typing…");
     const people = () => within(screen.getByRole("list", { name: "Room members and employee status" })).getAllByRole("listitem");
     expect(people()).toHaveLength(2);
     act(() => team.presence(LAUNCH, [{ label: ASHA }]));
@@ -502,18 +502,51 @@ describe("an approval that was already decided", () => {
   });
 });
 
+describe("the card of a task", () => {
+  const task = { handoffId: "ho_1", taskId: "price-check", senderActorId: `human:${ASHA}`, senderUserId: ASHA, recipientActorId: `human:${BEN}`, parentHandoffId: null, depth: 0, status: "active", grantedCapabilities: [], createdAt: 1, remainingBudget: 1, currentRootBudget: 1, approvalId: "approval-1" };
+  const card = (server: Team) => server.commit(ASHA, LAUNCH, "Asha → Mira: Check the prices", { messageKind: "handoff", payloadJson: JSON.stringify({ handoffId: "ho_1" }) } as Partial<Row>);
+
+  it("takes the requester from the card to the approval in the Work panel", async () => {
+    await open((server) => { server.handoffs = [{ ...task, execution: { approvalStatus: "pending" } }]; card(server); });
+    expect(within(log()).getByText("Waiting for approval")).toBeTruthy();
+    fireEvent.click(within(log()).getByRole("button", { name: "Review request" }));
+    expect(screen.getByRole("complementary", { name: "Conversation details" }).classList.contains("hidden")).toBe(false);
+    expect(document.activeElement).toBe(screen.getByText("price-check").closest("li"));
+  });
+
+  it("says the task is done when its result is in the room", async () => {
+    await open((server) => {
+      server.handoffs = [{ ...task, runId: "run-1", execution: { approvalStatus: "approved", runStatus: "running" } }];
+      card(server);
+    });
+    expect(within(log()).getByText("Working")).toBeTruthy();
+    cleanup();
+    await open((server) => {
+      server.handoffs = [{ ...task, runId: "run-1", execution: { approvalStatus: "approved", runStatus: "completed" } }];
+      card(server);
+      server.commit(BEN, LAUNCH, "Two prices differ", { sourceRunId: "run-1", sourceHandoffId: "ho_1" } as Partial<Row>);
+    });
+    expect(within(log()).queryByText("Working")).toBeNull();
+    expect(within(log()).getAllByText("Done")).toHaveLength(2);
+  });
+});
+
 describe("words and names a person meets", () => {
   it("says what to do when the connection drops, not the browser's error", async () => {
     const { team } = await open();
     team.intercept = () => Promise.reject(new TypeError("Failed to fetch"));
+    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
     fireEvent.change(screen.getByLabelText("New room title"), { target: { value: "Pricing" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Could not reach Shiba. Check your connection and try again.")).toBeTruthy();
+    expect(screen.getByLabelText("New room title")).toHaveProperty("value", "Pricing");
     expect(screen.queryByText(/Failed to fetch/)).toBeNull();
   });
 
   it("names the main controls and keeps them in the tab order", async () => {
     await open((server) => server.commit(BEN, LAUNCH, "Hi"));
+    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show room details" }));
     const controls = [
       screen.getByRole("button", { name: "Notifications" }), screen.getByRole("radio", { name: "Rooms" }),
       screen.getByRole("textbox", { name: "New room title" }), screen.getByRole("combobox", { name: "Room visibility" }),
@@ -535,6 +568,176 @@ describe("words and names a person meets", () => {
     expect(await screen.findByText("Create a group chat, then choose who can join.")).toBeTruthy();
     expect(await screen.findByText("Choose a group chat or create one for your team.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("the chat reads like one conversation", () => {
+  const MINUTE = 60_000;
+  const at = (minutes: number) => new Date(2027, 0, 15, 10, minutes).getTime();
+
+  it("groups messages by author for a few minutes, with one name and time per group", async () => {
+    await open((server) => {
+      for (const [body, minutes] of [["First", 0], ["Second", 2], ["Third", 6], ["Much later", 20]] as const) server.commit(BEN, LAUNCH, body, { createdAt: at(minutes) });
+      server.commit(ASHA, LAUNCH, "My answer", { createdAt: at(21) });
+      server.commit(BEN, LAUNCH, "Next day", { createdAt: at(21) + 24 * 60 * MINUTE });
+    });
+    const named = (text: string) => within(article(text)).queryByText("Ben") !== null;
+    expect(["First", "Second", "Third", "Much later", "Next day"].map(named)).toEqual([true, false, false, true, true]);
+    expect(within(article("My answer")).getByText("You")).toBeTruthy();
+    // A screen reader still hears the author and time of a message inside a group.
+    expect(article("Second").getAttribute("aria-label")).toMatch(/^Ben .*10:02/);
+  });
+
+  it("keeps the text in the composer when a send fails", async () => {
+    const { team } = await open();
+    team.intercept = (method) => method === "POST" ? Response.json({ error: "Try again." }, { status: 500 }) : undefined;
+    fireEvent.change(composer(), { target: { value: "Keep me" } });
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    await settle();
+    expect(composer().value).toBe("Keep me");
+  });
+
+  it("sends with Enter and makes a new line with Shift+Enter", async () => {
+    const { team } = await open();
+    fireEvent.change(composer(), { target: { value: "Ship it" } });
+    fireEvent.keyDown(composer(), { key: "Enter", shiftKey: true });
+    await settle();
+    expect(team.sentBodies()).toEqual([]);
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    await settle();
+    expect(team.sentBodies()).toEqual(["Ship it"]);
+    fireEvent.change(composer(), { target: { value: "   " } });
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    await settle();
+    expect(team.sentBodies()).toEqual(["Ship it"]);
+  });
+
+  it.each([["is composing", { isComposing: true }], ["commits in Safari", { keyCode: 229 }]])("does not send or pick a mention while an input method %s", async (_name, extra) => {
+    const { team } = await open();
+    fireEvent.change(composer(), { target: { value: "@b", selectionStart: 2 } });
+    expect(screen.getByRole("listbox", { name: "Mention suggestions" })).toBeTruthy();
+    fireEvent.keyDown(composer(), { key: "Enter", ...extra });
+    await settle();
+    expect(composer().value).toBe("@b");
+    expect(team.sentBodies()).toEqual([]);
+  });
+
+  it("picks the mention on the first Enter and sends on the second", async () => {
+    const { team } = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Mention" }));
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    expect(composer().value).toBe(`@user:${BEN} `);
+    expect(team.sentBodies()).toEqual([]);
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    await settle();
+    expect(team.sentBodies()).toEqual([`@user:${BEN} `]);
+  });
+
+  it("drops a chosen file again before it is sent", async () => {
+    const { team } = await open();
+    attach("plan.md");
+    fireEvent.click(screen.getByRole("button", { name: "Remove plan.md" }));
+    say("No file");
+    await settle();
+    expect(team.calls.filter((call) => call.path.endsWith("/attachments"))).toHaveLength(0);
+  });
+
+  it("shows reactions only on a message that has some", async () => {
+    await open((server) => {
+      server.commit(BEN, LAUNCH, "Shipped", { reactions: [{ emoji: "🎉", count: 2, mine: true }] } as Partial<Row>);
+      server.commit(BEN, LAUNCH, "Plain");
+    });
+    expect(within(article("Shipped")).getByRole("list", { name: "Reactions" }).textContent).toBe("🎉2, including you");
+    expect(within(article("Plain")).queryByRole("list", { name: "Reactions" })).toBeNull();
+  });
+
+  it("opens the people panel from an empty room, at the field that does the job", async () => {
+    await open();
+    const panel = screen.getByRole("complementary", { name: "Conversation details" });
+    expect(panel.classList.contains("hidden")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Invite people" }));
+    expect(panel.classList.contains("hidden")).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Workspace member" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close room details" }));
+    expect(panel.classList.contains("hidden")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Add an AI employee" }));
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Employee profile" }));
+  });
+
+  it("does not offer an invite to a person who cannot invite", async () => {
+    await open((server) => { server.rooms.get(LAUNCH)!.members.set(ASHA, "member"); });
+    expect(screen.getByText("No messages yet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Invite people" })).toBeNull();
+  });
+});
+
+describe("new messages while Asha reads", () => {
+  /** happy-dom has no layout: every message is 100px tall in a 200px window. */
+  const layout = () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) { return this.getAttribute("role") === "log" ? this.querySelectorAll("article").length * 100 : 0; });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) { return this.getAttribute("role") === "log" ? 200 : 0; });
+  };
+  const divider = () => within(log()).queryByRole("separator", { name: "New messages" });
+  const afterDivider = () => { let next = divider()?.nextElementSibling; while (next && next.tagName !== "ARTICLE") next = next.nextElementSibling; return next; };
+  const jump = () => screen.queryByRole("button", { name: /^Jump to latest/ });
+  const fill = (server: Team, count: number) => { for (let index = 1; index <= count; index++) server.commit(BEN, LAUNCH, `Note ${index}`); };
+
+  it("marks the first unread message when she opens the room, and drops the mark when she answers", async () => {
+    await open((server) => { fill(server, 5); server.readCursor.set(LAUNCH, 3); });
+    await waitFor(() => expect(divider()).toBeTruthy());
+    expect(afterDivider()).toBe(article("Note 4"));
+    say("Thanks");
+    await settle();
+    expect(divider()).toBeNull();
+  });
+
+  it("does not mark her own message as new to her", async () => {
+    await open((server) => { fill(server, 2); server.readCursor.set(LAUNCH, 2); server.commit(ASHA, LAUNCH, "From my phone"); server.commit(BEN, LAUNCH, "Reply"); });
+    await waitFor(() => expect(divider()).toBeTruthy());
+    expect(afterDivider()).toBe(article("Reply"));
+  });
+
+  it("follows the end while she is at the end, without a mark", async () => {
+    layout();
+    const { team } = await open((server) => fill(server, 5));
+    await waitFor(() => expect(team.readCursor.get(LAUNCH)).toBe(5));
+    say("Read them all");
+    await settle();
+    const shown = log().scrollTop;
+    team.post(BEN, LAUNCH, "Live one");
+    await settle();
+    expect(log().scrollTop).toBe(shown + 100);
+    expect(divider()).toBeNull();
+    expect(jump()).toBeNull();
+  });
+
+  it("leaves her place alone when she reads older messages, counts what came, and jumps on request", async () => {
+    layout();
+    const { team } = await open((server) => { fill(server, 9); server.readCursor.set(LAUNCH, 9); });
+    log().scrollTop = 300;
+    fireEvent.scroll(log());
+    expect(jump()?.textContent).toBe("Jump to latest");
+    team.post(BEN, LAUNCH, "Live one");
+    team.post(BEN, LAUNCH, "Live two");
+    await settle();
+    expect(log().scrollTop).toBe(300);
+    expect(jump()?.textContent).toBe("Jump to latest2 new");
+    expect(afterDivider()).toBe(article("Live one"));
+    fireEvent.click(jump()!);
+    expect(log().scrollTop).toBe(1100);
+    expect(jump()).toBeNull();
+    expect(document.activeElement).toBe(log());
+  });
+
+  it("brings her own message into view even when she had scrolled up", async () => {
+    layout();
+    await open((server) => { fill(server, 9); server.readCursor.set(LAUNCH, 9); });
+    log().scrollTop = 300;
+    fireEvent.scroll(log());
+    say("Here is mine");
+    await settle();
+    expect(log().scrollTop).toBe(1000);
+    expect(jump()).toBeNull();
   });
 });
 
@@ -577,6 +780,16 @@ describe("unread", () => {
     await screen.findByRole("heading", { name: "Support" });
     await settle();
     expect(badge("Launch")).toBe("");
+  });
+
+  it("does not mark the open room read while the conversation list covers it on a phone", async () => {
+    const { team } = await open();
+    fireEvent.click(screen.getByRole("button", { name: "All conversations" }));
+    team.post(BEN, LAUNCH, "Still unread");
+    await waitFor(() => expect(badge("Launch")).toBe("1"));
+    fireEvent.click(rail("Launch"));
+    await waitFor(() => expect(badge("Launch")).toBe(""));
+    expect(within(log()).getByRole("separator", { name: "New messages" })).toBeTruthy();
   });
 
   it("does not mark messages read while the page is hidden", async () => {
