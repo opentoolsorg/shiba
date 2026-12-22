@@ -9,6 +9,7 @@ import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspace
 import { handleWorkspaceIntegrations } from "../src/workspace-integrations-routes.js";
 import { createWorkspaceAppRequest } from "../src/workspace-app-requests-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 const actor = vi.hoisted(() => ({ email: "", accounts: {} as Record<string, string> }));
 vi.mock("@shiba/auth/better-auth", async (original) => ({ ...await original<typeof import("@shiba/auth/better-auth")>(),
@@ -113,6 +114,35 @@ describe("workspace app requests with real routes and SQLite", { timeout: 20_000
     const manager = await f.call(ADMIN, "/requests");
     expect(manager.body).toMatchObject({ canManage: true });
     expect(manager.body.requests[0]!.requesters).toEqual([MEMBER, PEER]);
+  });
+  it("reads the list and its own access check in one database call, beside the membership check", async () => {
+    const f = await fixture();
+    await f.ask(MEMBER);
+    const trips = countD1Trips(f.env);
+    for (const [email, requesters] of [[OWNER, [MEMBER]], [MEMBER, null]] as const) {
+      const before = trips();
+      expect((await f.call(email, "/requests")).body.requests).toMatchObject([{ voteCount: 1, requesters }]);
+      expect(trips() - before).toBe(2);
+    }
+  });
+  it.each([["removed", "status='removed'"], ["demoted", "role='member'"]])("returns no list to a manager %s while the list is read", async (_what, change) => {
+    const f = await fixture();
+    await f.ask(MEMBER);
+    const batch = f.env.AGENT_AUDIT.batch.bind(f.env.AGENT_AUDIT);
+    vi.spyOn(f.env.AGENT_AUDIT, "batch").mockImplementationOnce((statements) => {
+      f.sqlite.exec(`UPDATE team_workspace_memberships SET ${change},version=version+1 WHERE user_id='${ADMIN}'`);
+      return batch(statements);
+    });
+    const refused = await f.call(ADMIN, "/requests");
+    expect([refused.status, refused.body.error, refused.body.requests]).toEqual([403, "workspace_authority_changed", undefined]);
+  });
+  it("answers from the ordinary checks when the early read fails", async () => {
+    const f = await fixture();
+    await f.ask(MEMBER);
+    vi.spyOn(f.env.AGENT_AUDIT, "batch").mockRejectedValueOnce(new Error("D1 is busy"));
+    expect((await f.call(OWNER, "/requests")).body.requests).toMatchObject([{ requesters: [MEMBER] }]);
+    f.sqlite.prepare(`UPDATE "user" SET emailVerified=0 WHERE email=?`).run(MEMBER);
+    expect((await f.call(MEMBER, "/requests")).body.error).toBe("workspace_native_session_required");
   });
   it("keeps the request until the last vote is withdrawn, then lets the app be asked for again", async () => {
     const f = await fixture(), { id } = (await f.ask(MEMBER)).body.request;
