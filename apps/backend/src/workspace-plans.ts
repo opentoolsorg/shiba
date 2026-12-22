@@ -147,28 +147,47 @@ export async function startWorkspaceTrial(
   if (!subject.startsWith(TEAM_BILLING_PREFIX))
     throw new WorkspacePlanError("Plans are for team workspaces.", 400);
   const trial = WORKSPACE_PLANS.trial;
-  const inserted = await db
-    .prepare(
-      "INSERT OR IGNORE INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, trial_used, updated_at) VALUES (?, 'trial', 'trialing', ?, NULL, ?, 1, ?)",
-    )
-    .bind(subject, trial.maxPeople, now + WORKSPACE_TRIAL_DAYS * DAY_MS, now)
-    .run();
-  if (inserted.meta.changes !== 1) {
+  // One batch, so the trial and its credits commit together. A retry after a
+  // lost answer still adds credits that a started trial is missing, once.
+  const [inserted] = await db.batch([
+    db
+      .prepare(
+        "INSERT OR IGNORE INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, trial_used, updated_at) VALUES (?, 'trial', 'trialing', ?, NULL, ?, 1, ?)",
+      )
+      .bind(subject, trial.maxPeople, now + WORKSPACE_TRIAL_DAYS * DAY_MS, now),
+    db
+      .prepare(
+        "INSERT OR IGNORE INTO workspace_billing_grants (entry_id, subject, period_key, plan_id, amount_micro_usd, recorded_at) SELECT ?, ?, 'trial', 'trial', ?, ? WHERE EXISTS (SELECT 1 FROM workspace_plans WHERE owner=? AND trial_used=1)",
+      )
+      .bind(
+        `grant_${crypto.randomUUID().replaceAll("-", "")}`,
+        subject,
+        trial.creditUsd * MICRO,
+        now,
+        subject,
+      ),
+  ]);
+  if (inserted?.meta.changes !== 1) {
     throw new WorkspacePlanError("This workspace already had a trial or has a plan.", 409);
   }
-  await grantPlanCredits(db, {
-    subject,
-    periodKey: "trial",
-    planId: "trial",
-    amountMicroUsd: trial.creditUsd * MICRO,
-    now,
-  });
   const plan = await readWorkspacePlan(db, subject, now);
   if (plan === null) throw new WorkspacePlanError("The trial could not be read back.", 500);
   return plan;
 }
 
-/** Records a paid plan from a signed Stripe event. A trial row becomes the paid plan. */
+/**
+ * Records a paid plan from a signed Stripe event. A trial row becomes the paid plan.
+ *
+ * Stripe can deliver events late, twice or out of order, so an event never
+ * moves the plan back. It is skipped when its subscription is already
+ * canceled here, when an event that Stripe created later is already stored,
+ * or when it names another subscription while the stored one is still live.
+ * An event for another subscription that is older than the stored canceled
+ * one is skipped too, so a replaced subscription never comes back.
+ * A cancellation always applies to a live subscription, because it is final.
+ * The billing period is not used as a version: a cancellation can shorten it.
+ * Returns false when the event was skipped.
+ */
 export async function applyPaidPlan(
   db: D1Database,
   input: {
@@ -177,17 +196,29 @@ export async function applyPaidPlan(
     subscriptionId: string;
     status: StoredStatus;
     periodEnd: number | null;
+    /** When Stripe created the event, in milliseconds. */
+    eventAt?: number | null;
     now?: number;
   },
-): Promise<void> {
+): Promise<boolean> {
   const now = input.now ?? Date.now();
-  await db
+  const result = await db
     .prepare(
-      `INSERT INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, trial_used, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+      `INSERT INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, stripe_event_at, trial_used, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
       ON CONFLICT(owner) DO UPDATE SET plan_id=excluded.plan_id, status=excluded.status, max_people=excluded.max_people,
-        stripe_subscription_id=excluded.stripe_subscription_id, period_end=COALESCE(excluded.period_end, workspace_plans.period_end),
-        updated_at=excluded.updated_at`,
+        stripe_subscription_id=excluded.stripe_subscription_id,
+        period_end=CASE WHEN workspace_plans.stripe_subscription_id IS excluded.stripe_subscription_id
+          THEN COALESCE(excluded.period_end, workspace_plans.period_end) ELSE excluded.period_end END,
+        stripe_event_at=COALESCE(excluded.stripe_event_at, workspace_plans.stripe_event_at), updated_at=excluded.updated_at
+      WHERE workspace_plans.stripe_subscription_id IS NULL
+        OR (workspace_plans.stripe_subscription_id = excluded.stripe_subscription_id
+          AND workspace_plans.status <> 'canceled'
+          AND (excluded.status = 'canceled' OR workspace_plans.stripe_event_at IS NULL OR excluded.stripe_event_at IS NULL
+            OR excluded.stripe_event_at >= workspace_plans.stripe_event_at))
+        OR (workspace_plans.stripe_subscription_id <> excluded.stripe_subscription_id AND workspace_plans.status = 'canceled'
+          AND (workspace_plans.stripe_event_at IS NULL OR excluded.stripe_event_at IS NULL
+            OR excluded.stripe_event_at >= workspace_plans.stripe_event_at))`,
     )
     .bind(
       input.subject,
@@ -196,8 +227,123 @@ export async function applyPaidPlan(
       WORKSPACE_PLANS[input.plan].maxPeople,
       input.subscriptionId,
       input.periodEnd,
+      input.eventAt ?? null,
       now,
     )
+    .run();
+  return result.meta.changes === 1;
+}
+
+/**
+ * Sets the first paid period of a subscription that has none yet. The first
+ * invoice can lose the event-time order to its own Checkout event; this fills
+ * only an empty period, so it never moves a stored period.
+ */
+export async function fillFirstPaidPeriod(
+  db: D1Database,
+  input: { subject: string; subscriptionId: string; periodEnd: number },
+): Promise<void> {
+  await db
+    .prepare(
+      "UPDATE workspace_plans SET period_end=? WHERE owner=? AND stripe_subscription_id=? AND status<>'canceled' AND period_end IS NULL",
+    )
+    .bind(input.periodEnd, input.subject, input.subscriptionId)
+    .run();
+}
+
+/** How long one request may hold the claim while it asks Stripe for a session. */
+const PLAN_CHECKOUT_CLAIM_MS = 60_000;
+/** A plan Checkout lives 31 minutes: Stripe refuses less than 30. */
+export const PLAN_CHECKOUT_TTL_MS = 31 * 60_000;
+
+export type PlanCheckoutClaim =
+  | { kind: "open"; plan: PaidWorkspacePlanId; url: string; sessionId: string }
+  | { kind: "busy" }
+  | { kind: "claimed"; claimId: string; expiresAt: number };
+
+/**
+ * Claims the organization's one plan Checkout. An open session comes back for
+ * reuse; a claim that another request holds comes back busy. Only one request
+ * at a time wins the atomic claim, so two clicks cannot open two subscriptions.
+ */
+export async function claimPlanCheckout(
+  db: D1Database,
+  subject: string,
+  plan: PaidWorkspacePlanId,
+  now = Date.now(),
+): Promise<PlanCheckoutClaim> {
+  const row = await db
+    .prepare(
+      "SELECT plan_id, session_id, url, expires_at FROM workspace_plan_checkouts WHERE owner=?",
+    )
+    .bind(subject)
+    .first<{
+      plan_id: PaidWorkspacePlanId;
+      session_id: string | null;
+      url: string | null;
+      expires_at: number;
+    }>();
+  if (row !== null && row.expires_at > now) {
+    return row.url !== null && row.session_id !== null
+      ? { kind: "open", plan: row.plan_id, url: row.url, sessionId: row.session_id }
+      : { kind: "busy" };
+  }
+  const claimId = crypto.randomUUID();
+  const result = await db
+    .prepare(
+      `INSERT INTO workspace_plan_checkouts (owner, plan_id, session_id, url, claim_id, expires_at, created_at)
+      VALUES (?, ?, NULL, NULL, ?, ?, ?)
+      ON CONFLICT(owner) DO UPDATE SET plan_id=excluded.plan_id, session_id=NULL, url=NULL, claim_id=excluded.claim_id,
+        expires_at=excluded.expires_at, created_at=excluded.created_at
+      WHERE workspace_plan_checkouts.expires_at <= ?`,
+    )
+    .bind(subject, plan, claimId, now + PLAN_CHECKOUT_CLAIM_MS, now, now)
+    .run();
+  return result.meta.changes === 1
+    ? { kind: "claimed", claimId, expiresAt: now + PLAN_CHECKOUT_TTL_MS }
+    : { kind: "busy" };
+}
+
+/**
+ * Stores the session that a claim created, so the next click reuses it.
+ * Returns false when the claim no longer belongs to this request.
+ */
+export async function savePlanCheckout(
+  db: D1Database,
+  subject: string,
+  claimId: string,
+  session: { id: string; url: string; expiresAt: number },
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE workspace_plan_checkouts SET session_id=?, url=?, expires_at=? WHERE owner=? AND claim_id=?",
+    )
+    .bind(session.id, session.url, session.expiresAt, subject, claimId)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/** Frees a claim whose Stripe call failed. */
+export async function releasePlanCheckout(
+  db: D1Database,
+  subject: string,
+  claimId: string,
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM workspace_plan_checkouts WHERE owner=? AND claim_id=?")
+    .bind(subject, claimId)
+    .run();
+}
+
+/** Forgets a session once Stripe completed or expired it. */
+export async function closePlanCheckout(
+  db: D1Database,
+  subject: string,
+  sessionId: string,
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM workspace_plan_checkouts WHERE owner=? AND session_id=?")
+    .bind(subject, sessionId)
     .run();
 }
 

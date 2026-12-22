@@ -123,7 +123,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | usageResponse | model | `*` | `^/api/usage$` | session |  |
 | usageBreakdown | model | `*` | `^/api/usage/breakdown$` | session | Team scope checks membership; members read only their own labelled debits. |
 | billingWebhook | model | `*` | `^/api/billing/stripe/webhook$` | signature | Stripe-Signature HMAC verified inside handler. |
-| billing | model | `*` | `^/api/billing(?:$\|/(?:checkout\|portal)$)` | session |  |
+| billing | model | `*` | `^/api/billing(?:$\|/(?:checkout\|portal\|plan/(?:trial\|checkout))$)` | session |  |
 | meetingResponse | model | `*` | `^/api/meetings(?:/.*)?$` | session | Manual transcript intake creates a workflow-owned draft; any channel post is a separate exact-payload approval. |
 | voiceResponse | model | `*` | `^/api/voice/(?:transcribe\|speak)$` | session | Speech synthesis is bounded, explicit-provider inference; cached MP3s use opaque text/voice hashes and publication remains separately approved. |
 | activityResponse | model | `*` | `^/api/activity$` | session |  |
