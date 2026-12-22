@@ -28,6 +28,7 @@ import {
   slackEventToAutomation,
   type FireAutomationDeps,
   type QueueAutomationRunInput,
+  webhookPayloads,
 } from "./automation-runner.js";
 import { isGitHubPublishConfigured } from "./github-auth.js";
 import {
@@ -579,7 +580,7 @@ export class Automations {
               const { prompt, ...fields } = intent;
               const queued = await deps.queueRun({
                 ...fields,
-                task: `${prompt}\n\n---\nWebhook payloads (${batch.bodies.length}):\n${batch.bodies.join("\n---\n")}`,
+                task: `${prompt}${webhookPayloads(automationId, batch.bodies)}`,
               });
               const committedBatch = await this.ctx.storage.transaction(async (transaction) => {
                 const current = await transaction.get<WebhookBatch>(key);

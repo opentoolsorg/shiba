@@ -12,6 +12,7 @@ import type { Env } from "../src/env.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { handleEmployeeTools } from "../src/employee-tool-routes.js";
+import { replaceEmployeeToolGrants, requestEmployeeActionApproval } from "../src/employee-tool-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const capabilityId = "mcp:shiba:delegate_agent";
@@ -122,6 +123,28 @@ describe("delegation level and exchange access boundary", () => {
       }), f.env);
       expect([403, 404]).toContain(undo?.status);
       expect(f.storedLevels()).toEqual([]);
+    });
+
+    it("lets only a manager use Always approve on a tool with no stored level", async () => {
+      const f = await fixture();
+      f.env.DASHBOARD_APPROVERS = "admin@example.test,owner@example.test";
+      f.d1.sqlite.prepare("INSERT INTO employee_access(tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level) VALUES('self-hosted',?,?,'user','owner@example.test','Owner','chat')").run(workspaceA, f.lead.id);
+      const browserOpen = "mcp:shiba:browser_open", connectionId = `shiba:${f.lead.id}:${browserOpen}`;
+      await replaceEmployeeToolGrants(f.env, { orgId: f.orgA, employeeId: f.lead.id, employeeVersion: f.lead.version, actorId: "agent-a", role: "member",
+        capabilityIds: [browserOpen], resourcesByCapability: { [browserOpen]: [f.lead.id] },
+        resourceConnectionsByCapability: { [browserOpen]: { [f.lead.id]: connectionId } }, resourcePolicyVersionsByCapability: { [browserOpen]: { [f.lead.id]: "v1" } } });
+      const { approvalId } = await requestEmployeeActionApproval(f.env, { orgId: f.orgA, employeeId: f.lead.id, employeeVersion: f.lead.version, actorId: "agent-a",
+        connectionId, connectionGeneration: 1, capability: { kind: "mcp", id: browserOpen }, action: "browser_open", resourceId: f.lead.id,
+        argumentDigest: "a".repeat(64), payload: { url: "https://example.com/" }, policyVersion: "v1", expiresAt: Date.now() + 60_000 });
+      const alwaysApprove = (userId: string) => handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json", ...f.as(userId, workspaceA) },
+        body: JSON.stringify({ employeeId: f.lead.id, approved: true, alwaysApprove: true }),
+      }), f.env);
+      const saved = () => f.d1.sqlite.prepare("SELECT (SELECT status FROM employee_tool_approvals) AS status, (SELECT level FROM employee_tool_levels) AS level").get();
+      expect((await alwaysApprove("owner@example.test"))?.status).toBe(403);
+      expect(saved()).toEqual({ status: "pending", level: null });
+      expect((await alwaysApprove("admin@example.test"))?.status).toBe(200);
+      expect(saved()).toEqual({ status: "approved", level: "auto" });
     });
 
     it("refuses an admin of another workspace, whether or not they name the employee's workspace", async () => {
