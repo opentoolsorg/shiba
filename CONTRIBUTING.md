@@ -116,4 +116,12 @@ Extended contributor guide: [https://tryshiba.dev/docs/contributing/](https://tr
 
 ## License
 
-Contributions are accepted under **AGPL-3.0-only** (see `LICENSE`). By submitting a PR, you agree your contribution is licensed the same way.
+Shiba is open source under **AGPL-3.0-only** (see `LICENSE`). The same code is also offered under a paid commercial license (see `COMMERCIAL_LICENSE.md`).
+
+When you send a pull request, you agree to these points:
+
+- You wrote the work, or you have the right to send it. If your employer or a client owns it, you have their written permission.
+- You keep the copyright in your work.
+- Your work is published under AGPL-3.0-only.
+- You also give the owner of the Shiba project a permanent, worldwide, free and non-exclusive right to use, change, publish and license your work under other terms, commercial licenses included.
+- You name every part that comes from another project, with its license.
