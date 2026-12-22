@@ -31,15 +31,24 @@ export function ChromeBrowserBridge({ sessionId = "default" }: { sessionId?: str
     const bridgeUrl = (path: string) => `${path}${sessionQuery}`;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // A read claims the waiting commands, so only a page whose extension answers may read.
+    let extensionAnswers = false;
     const poll = async () => {
       let delay = 1000;
       try {
+        extensionAnswers ||= (await sendChromeMessage({ version: 1, type: "shiba.connect", backendStopped: false }))?.ok === true;
+        if (cancelled) return;
+        if (!extensionAnswers) {
+          timer = setTimeout(poll, delay);
+          return;
+        }
         const pending = await fetch(bridgeUrl("/api/chrome-browser/pending"), { cache: "no-store" });
         if (pending.ok) {
           const parsed = chromeBrowserPendingResponseSchema.safeParse(await pending.json().catch(() => null));
           if (parsed.success) {
             if (parsed.data.state === "stopped") await fetch(bridgeUrl("/api/chrome-browser/stop"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
             const connected = await sendChromeMessage({ version: 1, type: "shiba.connect", backendStopped: parsed.data.state === "stopped" });
+            extensionAnswers = connected?.ok === true;
             if (connected?.reconnectNonce) {
               const resumed = await fetch(bridgeUrl("/api/chrome-browser/start"), {
                 method: "POST",

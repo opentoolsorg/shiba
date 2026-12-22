@@ -1748,7 +1748,10 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
   }, [teamWorkspaceId, orchestratorName]);
-  const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
+  // The composer of a personal thread is the only reader. Once read, the list stays for the next visit.
+  const projectsOpened = useRef(false);
+  if (mainView === "threads") projectsOpened.current = true;
+  const projectContexts = useProjectContexts(privateDataEnabled && projectsOpened.current ? orchestratorName : null);
   useEffect(() => updateWorkDraft({ projectContextId: "" }), [signedIn, orchestratorName, updateWorkDraft]);
   // Per-session composer draft: a scope change loads that scope's draft
   // instead of writing the old text into it; otherwise edits persist after 300 ms idle.
@@ -2040,6 +2043,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       : harness,
     desktopStatus,
     enabled: privateDataEnabled,
+    live: mainView === "threads",
     identityKey: orchestratorName ?? "",
   });
   const [launchBlocked, setLaunchBlocked] = useState(false);
@@ -2154,8 +2158,14 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // own, so a returning window re-asks instead of trusting the first answer.
   useEffect(() => {
     if (!privateDataEnabled) return;
+    let lastReturn = 0;
     const recheck = () => {
-      if (document.visibilityState === "visible") refreshProviderReadiness();
+      if (document.visibilityState !== "visible") return;
+      // One return sends both events, a moment apart. The first one reads at once.
+      const now = Date.now();
+      if (now - lastReturn < 1_000) return;
+      lastReturn = now;
+      refreshProviderReadiness();
     };
     window.addEventListener("focus", recheck);
     document.addEventListener("visibilitychange", recheck);
@@ -2504,6 +2514,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   );
 
   const refreshRuns = useCallback(() => setRefreshToken((token) => token + 1), []);
+  // Counts returns to this tab for the lists without a poll. Tasks, approvals and agents
+  // poll, and a poll reads by itself when the tab shows again.
+  const [tabReturns, setTabReturns] = useState(0);
   // DO state broadcasts hint that runs/approvals changed: trailing 150 ms debounce,
   // at most one refetch per second, and a steady burst still fires within ~1 s.
   const invalidateTimer = useRef<number | undefined>(undefined);
@@ -2759,7 +2772,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     listSettled,
     runsSession,
   } = useRetainedRuns(
-    refreshToken,
+    refreshToken + tabReturns,
     selectedSessionId,
     sessionApiAvailable,
     mainView === "diff" || mainView === "work",
@@ -2812,6 +2825,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     firstRunProgress?.activatedAt,
     firstRunProgress?.dismissedAt,
   ]);
+  const threadOpening = botPage === "pending";
   useEffect(() => {
     if (!privateDataEnabled) {
       setTaskHistoryItems([]);
@@ -2819,7 +2833,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       setTaskHistoryLoading(false);
       return;
     }
-    if (mainView !== "threads") return;
+    // The history does not show while a thread opens, and the thread that opens has its own.
+    if (mainView !== "threads" || threadOpening) return;
     let cancelled = false;
     setTaskHistoryLoading(true);
     const scopeQuery =
@@ -2858,7 +2873,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       cancelled = true;
       poll.stop();
     };
-  }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
+  }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView, threadOpening]);
   const approvalsEnabled =
     privateDataEnabled &&
     (mainView === "approvals" ||
@@ -3016,7 +3031,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   useEffect(() => {
     const revive = (force: boolean) => {
       if (privateDataEnabled && (force || agent.readyState !== WebSocket.OPEN)) agent.reconnect();
-      refreshRuns();
       retryIdentity();
     };
     const onVisibility = () => {
@@ -3028,10 +3042,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       hiddenAt.current = null;
       // iOS freezes background sockets without closing them, so readyState can lie.
       revive(hiddenFor > 15_000);
+      setTabReturns((count) => count + 1);
     };
     const onOnline = () => {
       setOnline(true);
       revive(true);
+      refreshRuns();
     };
     const onOffline = () => setOnline(false);
     document.addEventListener("visibilitychange", onVisibility);
@@ -4136,12 +4152,14 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const hasSignInApproval = pendingApprovals.some(
     (approval) => approval.tool === "browser_sign_in",
   );
+  const modelPickersOpened = useRef(false);
   // Model-by-purpose config: connections + the coding-purpose suggestion list.
-  const modelConfig = useModelConfig(signedIn && workspaceAuthorityReady && !restrictedTeamMember);
-  const agentsDirectory = useAgentsDirectory(
-    signedIn && workspaceAuthorityReady && !restrictedTeamMember,
-    teamWorkspaceId || undefined,
-  );
+  // Both feed the model pickers only, in a personal thread and on the Employees pages.
+  if (accessVerified && ((mainView === "threads" && !teamWorkspaceId) || mainView === "custom-agents"))
+    modelPickersOpened.current = true;
+  const modelPickersEnabled = accessVerified && !restrictedTeamMember && modelPickersOpened.current;
+  const modelConfig = useModelConfig(modelPickersEnabled);
+  const agentsDirectory = useAgentsDirectory(modelPickersEnabled, teamWorkspaceId || undefined);
   const modelConnections = useMemo(
     () =>
       modelConfig.state.kind === "data"
@@ -4166,12 +4184,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
 
   // Connections/agents can change in Settings — refetch each time the user
   // returns to the composer so the pickers never serve a stale snapshot.
-  // Depend on the stable reload callbacks: the hook results are new objects every render, which looped.
-  const reloadModelConfig = modelConfig.reload;
+  // Depend on the stable callbacks: the hook results are new objects every render, which looped.
+  const revalidateModelConfig = modelConfig.revalidate;
   const revalidateAgentsDirectory = agentsDirectory.revalidate;
   useEffect(() => {
-    if (mainView === "threads") reloadModelConfig();
-  }, [mainView, reloadModelConfig]);
+    if (mainView === "threads") revalidateModelConfig();
+  }, [mainView, revalidateModelConfig]);
   useEffect(() => {
     if (mainView === "threads") revalidateAgentsDirectory();
   }, [mainView, revalidateAgentsDirectory]);
@@ -4180,7 +4198,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // effect (not the one above, which also re-runs whenever refreshCustomAgents
   // changes identity) so the load fetches it once, after identity is known.
   useEffect(() => {
-    if (mainView !== "threads" || !signedIn) return;
+    if (mainView !== "threads" || !privateDataEnabled) return;
     let cancelled = false;
     void fetch("/api/custom-endpoints", { cache: "no-store" })
       .then(async (response) => {
@@ -4204,7 +4222,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     return () => {
       cancelled = true;
     };
-  }, [mainView, signedIn]);
+  }, [mainView, privateDataEnabled]);
   useEffect(() => {
     if (
       mainView === "tasks" ||
@@ -4323,6 +4341,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       id: string,
       intent: "bot" | "thread" = "thread",
       signal?: AbortSignal,
+      /** The thread list answered a moment ago, so the thread shows while the resume still runs. */
+      justListed = false,
     ): Promise<"ok" | "failed" | "superseded"> => {
       if (!privateDataEnabled) return "failed";
       const selectionScope = activeSurfaceScopeRef.current;
@@ -4336,6 +4356,18 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         openRunInAnalytics(id);
         return "ok";
       }
+      const show = () => {
+        pushThreadUrl();
+        setSelectedSessionId(id);
+        writeRememberedSessionId(id);
+        updateWorkDraft({ customAgentId: threadAgentId(session) });
+        setMobileSessionsOpen(false);
+        setSelectedRunId(null);
+        setBotPage("chat");
+        setBotPageMessage(null);
+        if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
+      };
+      if (justListed) show();
       if (session && id !== "default") {
         try {
           const response = await fetch(`/api/sessions/${encodeURIComponent(id)}/resume`, {
@@ -4388,15 +4420,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       if (activeSurfaceScopeRef.current !== selectionScope) return "superseded";
       // A newer click already owns the surface; this reply is stale.
       if (selectionTicket !== sessionSelectionSeq.current) return "superseded";
-      pushThreadUrl();
-      setSelectedSessionId(id);
-      writeRememberedSessionId(id);
-      updateWorkDraft({ customAgentId: threadAgentId(session) });
-      setMobileSessionsOpen(false);
-      setSelectedRunId(null);
-      setBotPage("chat");
-      setBotPageMessage(null);
-      if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
+      if (!justListed) show();
       return "ok";
     },
     [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics, updateWorkDraft],
@@ -4625,7 +4649,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // its details; the Employees landing (bare `/`, the rail) passes showDetails: false
   // so the details panel stays closed by default.
   const openBotPanel = useCallback(
-    (agentId?: string, { showDetails = true }: { showDetails?: boolean } = {}) => {
+    (agentId?: string, { showDetails = true, justListed = false }: { showDetails?: boolean; justListed?: boolean } = {}) => {
       if (teamWorkspaceId) {
         openView("custom-agents");
         return;
@@ -4650,7 +4674,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         // a failed or slow resume must not leave another bot's composer live here.
         setBotPage("pending");
         setBotPageMessage(null);
-        const opening = handleSelectSession(latest.id, "bot");
+        const opening = handleSelectSession(latest.id, "bot", undefined, justListed);
         const ticket = sessionSelectionSeq.current;
         void opening.then((result) => {
           // A newer selection owns the surface; it decides what shows.
@@ -4688,7 +4712,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     if (!employeesLandingEligible) return;
     if (!threadsLoading) {
       employeesLandingPending.current = false;
-      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false });
+      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false, justListed: true });
       else setBotPage("empty");
     } else if (employeesLandingWaitOver) {
       employeesLandingPending.current = false;
@@ -5432,6 +5456,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     );
   }
 
+  // The landing effect moves this same commit to Home, so the shared rooms must not start their reads.
+  const teamLanding =
+    mainView === "threads" && Boolean(teamWorkspaceId) && botPage !== "chat" && employeesLandingPending.current === true;
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   const checklistDerived: ChecklistItemId[] = [];
@@ -6040,7 +6067,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
                     routinesEnabled={privateDataEnabled && !teamWorkspaceId}
                     questionsEnabled={privateDataEnabled && !teamWorkspaceId}
-                    routinesRefreshToken={refreshToken}
+                    routinesRefreshToken={refreshToken + tabReturns}
                     onRepeatTask={
                       !teamWorkspaceId
                         ? (run) => setRepeatSource(routineSourceFromRun(run))
@@ -6387,7 +6414,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   setMainView("threads");
                 }}
               />
-            ) : mainView === "threads" && teamWorkspaceId ? (
+            ) : teamLanding ? null : mainView === "threads" && teamWorkspaceId ? (
               <CollaborationView
                 key={`${orchestratorName}:${teamWorkspaceId}`}
                 workspaceId={teamWorkspaceId}
@@ -6784,6 +6811,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                             key={chatAgentName}
                             runId={chatAgentName}
                             sessionId={selectedSessionId}
+                            shown={threadHasWork && !runtimeMainEmployee}
                           />
                         ) : null}
                         {chat.messages.length > 0 ? (
@@ -6848,7 +6876,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                           id="chat-browser-panel"
                           className={runDetailsOpen ? "contents" : "hidden md:contents"}
                         >
-                          <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} />
+                          <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} quiet={!chatResponseActive} />
                         </div>
                       ) : null}
 

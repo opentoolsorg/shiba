@@ -5,7 +5,8 @@ import { UiBlockCard } from "./UiBlockCard";
 
 interface Question { runId?: string; blockId: string; block: unknown; fallbackText: string; status: "pending" | "answered" | "cancelled"; answer?: UiAnswer }
 
-export function UiBlockQuestions({ runId, sessionId }: { runId: string; sessionId?: string }) {
+/** `shown` is false while the thread hides this part: it reads once, and polls only after it shows. */
+export function UiBlockQuestions({ runId, sessionId, shown = true }: { runId: string; sessionId?: string; shown?: boolean }) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -21,10 +22,10 @@ export function UiBlockQuestions({ runId, sessionId }: { runId: string; sessionI
         if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Questions could not be loaded.");
       }
     };
-    const poll = createCompletionDrivenPoll({ intervalMs: 3000, load, pause: documentVisibilityPause() });
-    void load();
-    return () => { controller.abort(); poll.stop(); };
-  }, [runId, sessionId]);
+    const poll = shown ? createCompletionDrivenPoll({ intervalMs: 3000, load, pause: documentVisibilityPause() }) : undefined;
+    if (!shown) void load();
+    return () => { controller.abort(); poll?.stop(); };
+  }, [runId, sessionId, shown]);
   return <section aria-label="Interactive questions">
     {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
     {questions.map((question) => <UiBlockCard key={`${question.runId ?? runId}:${question.blockId}`} {...question} runId={question.runId ?? runId} sessionId={sessionId} />)}

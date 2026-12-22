@@ -161,6 +161,38 @@ describe("web and desktop local target selection", () => {
     expect(result.current.targetMachineId).toBe("user-b-machine");
   });
 
+  it("polls only while a screen offers computers and the tab shows", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      const fetchMock = vi.fn(async () => Response.json({ computers: [] }));
+      vi.stubGlobal("fetch", fetchMock);
+      const { rerender } = renderHook(({ live }) => useLocalRunTarget({ harness: "opencode", desktopStatus: null, live }), { initialProps: { live: false } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      rerender({ live: true });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      visibility.mockReturnValue("hidden");
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
+  it("does not render again each second when no computer is listed", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ computers: [] })));
+    let renders = 0;
+    renderHook(() => { renders += 1; return useLocalRunTarget({ harness: "opencode", desktopStatus: null, live: false }); });
+    await act(async () => {});
+    const settled = renders;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(renders).toBe(settled);
+  });
+
   it("expires a heartbeat between network polls", async () => {
     vi.useFakeTimers();
     const now = Date.now();

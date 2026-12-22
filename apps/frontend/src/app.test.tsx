@@ -389,6 +389,56 @@ describe("app Work and Threads routing", () => {
     expect(window.location.pathname + window.location.search).toBe("/custom-agents/");
   });
 
+  /** One employee-less thread, newest first on the landing, with the answer to its resume. */
+  const stubLandingThread = (resume: () => Promise<Response>) => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [{ id: "thread-new", name: "Weekly plan", agentName: "web:test-operator:thread-new", updatedAt: 200 }] });
+      if (path === "/api/sessions/thread-new/resume") return resume();
+      return originalFetch(url, options);
+    }));
+  };
+
+  it("shows the landing thread and reads its history while the resume still runs", async () => {
+    stubLandingThread(() => new Promise<Response>(() => {}));
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Rename thread" })).toBeTruthy();
+    const taskReads = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((path) => path.startsWith("/api/tasks"));
+    await waitFor(() => expect(taskReads()).toEqual(["/api/tasks?session=thread-new&refresh=0"]));
+  });
+
+  it("replaces the landing thread with its own message when the resume says that it is gone", async () => {
+    stubLandingThread(async () => Response.json({ error: "Session not found." }, { status: 404 }));
+    render(<App />);
+    expect(await screen.findByText(/That thread was removed from this workspace/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rename thread" })).toBeNull();
+  });
+
+  it("lands a team member on Home without a read for the shared rooms", async () => {
+    const id = `ws_${"b".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect(window.location.pathname).toBe("/home/"));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/work"))).toBe(true));
+    const paths = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(paths.filter((path) => path.startsWith("/api/collaboration/"))).toEqual([]);
+    expect(paths.filter((path) => path === "/api/custom-agents")).toHaveLength(1);
+    expect(paths).not.toContain("/api/model-config");
+    expect(paths).not.toContain("/api/custom-endpoints");
+  });
+
   it("keeps the roster open when a landing thread resume finishes after navigation", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/");
@@ -4808,6 +4858,41 @@ describe("boot reads shared between loaders", () => {
       visibility.mockRestore();
       vi.useRealTimers();
     }
+  }, 20_000);
+
+  it("reads each list once when a hidden tab returns with both events", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      window.history.replaceState(null, "", "/threads/");
+      await settleBoot();
+      visibility.mockReturnValue("hidden");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(20_000); });
+      const paths = [isRuns, isTasks, isApprovals, isAgents, (path: string) => path === "/api/providers", (path: string) => path === "/api/setup/status"];
+      const before = paths.map(fetched);
+      visibility.mockReturnValue("visible");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(20); });
+      await act(async () => { window.dispatchEvent(new Event("focus")); await vi.advanceTimersByTimeAsync(200); });
+      expect(paths.map(fetched)).toEqual(before.map((count) => count + 1));
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  }, 20_000);
+
+  it("reads the model settings and projects when a thread first opens, not on Home", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/dashboard/");
+    render(<App />);
+    await waitFor(() => expect(fetched(isApprovals)).toBeGreaterThan(0));
+    const picker = (path: string) => ["/api/model-config", "/api/memory/projects", "/api/custom-endpoints"].includes(path);
+    expect(fetched(picker)).toBe(0);
+    await act(async () => {
+      window.history.pushState(null, "", "/threads/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await waitFor(() => expect(fetched(picker)).toBe(3));
+    expect(fetched((path) => path === "/api/model-config")).toBe(1);
   }, 20_000);
 
   it("rechecks setup status and providers when the window regains focus right after boot", async () => {
