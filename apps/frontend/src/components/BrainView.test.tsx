@@ -20,12 +20,14 @@ const claim = {
   statedAt,
   invalidAt: null,
   confirmedAt: null,
+  checkedAt: null,
+  dueForCheck: false,
   createdAt: statedAt,
 };
 
 function mockFetch(
   calls: Array<{ url: string; body?: unknown; workspace?: string | null }>,
-  options: { pageFails?: boolean; conflict?: boolean } = {},
+  options: { pageFails?: boolean; conflict?: boolean; due?: boolean } = {},
 ) {
   vi.stubGlobal(
     "fetch",
@@ -61,13 +63,36 @@ function mockFetch(
                 conflicts: [
                   { ...claim, status: "conflict", confirmedAt: statedAt, entityName: "Ada Lovelace" },
                 ],
+                dueForCheck: [],
               }
-            : { pending: [{ ...claim, subject: "Ada Lovelace" }], unresolved: [], conflicts: [] },
+            : options.due
+              ? {
+                  pending: [],
+                  unresolved: [],
+                  conflicts: [],
+                  dueForCheck: [
+                    {
+                      ...claim,
+                      status: "current",
+                      confirmedAt: statedAt,
+                      checkedAt: statedAt,
+                      dueForCheck: true,
+                      entityName: "Ada Lovelace",
+                    },
+                  ],
+                }
+              : {
+                  pending: [{ ...claim, subject: "Ada Lovelace" }],
+                  unresolved: [],
+                  conflicts: [],
+                  dueForCheck: [],
+                },
         );
       if (url === "/api/brain/entities/bent_1/page")
         return Response.json({
-          markdown:
-            "# Ada Lovelace\n\nPerson.\n\n## Current facts\n\n- **Team:** Platform (team.md, 2026-06-01)\n",
+          markdown: options.due
+            ? "# Ada Lovelace\n\nPerson.\n\n## Current facts\n\n- **Role:** Head of engineering (team.md, 2026-06-01) · due for a check, last checked 2026-06-01\n"
+            : "# Ada Lovelace\n\nPerson.\n\n## Current facts\n\n- **Team:** Platform (team.md, 2026-06-01)\n",
         });
       if (url === "/api/brain/corrections") return Response.json({ ok: true });
       return Response.json({ error: "not found" }, { status: 404 });
@@ -110,6 +135,25 @@ describe("BrainView", () => {
     await waitFor(() =>
       expect(calls.find((call) => call.url === "/api/brain/corrections")?.body).toEqual({
         action: "dismiss_claim",
+        claimId: "bclm_1",
+      }),
+    );
+  });
+
+  it("marks a fact due for a check and sends Still true for it", async () => {
+    const calls: Array<{ url: string; body?: unknown }> = [];
+    mockFetch(calls, { due: true });
+    render(<BrainView />);
+    expect(await screen.findByText("Still true? (1)")).toBeTruthy();
+    expect(screen.getByText("Needs your review (0)")).toBeTruthy();
+    // One marker in the due list and one on the record page line.
+    await waitFor(() => expect(screen.getAllByText("Due for a check")).toHaveLength(2));
+    expect(screen.getByText("Head of engineering (team.md, 2026-06-01)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Still true" }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.url === "/api/brain/corrections")?.body).toEqual({
+        action: "verify_claim",
         claimId: "bclm_1",
       }),
     );

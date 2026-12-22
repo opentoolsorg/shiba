@@ -2,6 +2,7 @@
  * BrainView — the company brain: a review queue for facts the extraction job found
  * (accept, dismiss, pick the right record), the list of people, projects and customers,
  * and a readable page per record built from its facts. Every fact names its source.
+ * Old current facts are marked "Due for a check" and listed with a "Still true" button.
  */
 import type {
   BrainClaim,
@@ -10,7 +11,7 @@ import type {
   BrainOpenItems,
   BrainPredicate,
 } from "@shiba/shared";
-import { Check, Network, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { Check, Clock, Network, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { EmptyState } from "./ui/ContextPanel";
@@ -21,6 +22,19 @@ const PRIMARY =
   "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-(--fg) px-3 py-1.5 text-xs font-medium text-(--bg) transition-colors disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const FIELD =
   "w-full rounded-lg border border-(--border-1) bg-(--card) px-2.5 py-1.5 text-xs text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring)";
+const DUE_MARKER =
+  "inline-flex items-center gap-1 rounded-full border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_12%,transparent)] px-2 py-0.5 text-[12px] font-medium text-(--warning-fg)";
+/** The server ends a page line with this for a fact due for a check (`BRAIN_DUE_MARK`). */
+const PAGE_DUE_LINE = /^(.*) · due for a check, last checked (\d{4}-\d{2}-\d{2})$/;
+
+function DueMarker({ checkedAt }: { checkedAt?: string }): JSX.Element {
+  return (
+    <span className={DUE_MARKER} title={checkedAt ? `Last checked ${checkedAt}` : undefined}>
+      <Clock className="size-3" aria-hidden="true" />
+      Due for a check
+    </span>
+  );
+}
 
 const PREDICATES: BrainPredicate[] = [
   "role",
@@ -102,7 +116,11 @@ export function BrainPage({ markdown }: { markdown: string }): JSX.Element {
             </h4>
           );
         if (line.startsWith("- ")) {
-          const match = /^- \*\*(.+?):\*\* (.*)$/.exec(line);
+          // Anchored at the end: a value is always followed by its source, so it cannot fake this.
+          const due = PAGE_DUE_LINE.exec(line);
+          const checkedAt = due?.[2];
+          const text = due?.[1] ?? line;
+          const match = /^- \*\*(.+?):\*\* (.*)$/.exec(text);
           return (
             <p
               key={key}
@@ -114,8 +132,14 @@ export function BrainPage({ markdown }: { markdown: string }): JSX.Element {
                   {unescape(match[2]!)}
                 </>
               ) : (
-                unescape(line.slice(2))
+                unescape(text.slice(2))
               )}
+              {checkedAt ? (
+                <>
+                  {" "}
+                  <DueMarker checkedAt={checkedAt} />
+                </>
+              ) : null}
             </p>
           );
         }
@@ -136,6 +160,7 @@ function ReviewItem({
   busy,
   candidates,
   conflict = false,
+  due = false,
 }: {
   claim: BrainClaim;
   subject: string;
@@ -143,10 +168,14 @@ function ReviewItem({
   candidates?: Array<{ entityId: string; name: string }>;
   /** A confirmed value that disagrees with another; it is settled by dismissing or editing. */
   conflict?: boolean;
+  /** A current fact not checked for a while; it is kept with "Still true" or fixed with Edit. */
+  due?: boolean;
   onAction: (body: Record<string, unknown>) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(claim.value);
+  // A confirmed fact (in conflict or due for a check) is fixed in place, not accepted.
+  const confirmed = conflict || due;
   return (
     <li
       className="rounded-xl border border-(--border-1) bg-(--card) p-3"
@@ -155,9 +184,16 @@ function ReviewItem({
       <p className="text-sm text-(--fg)">
         <span className="font-semibold">{subject}</span> · {PREDICATE_LABELS[claim.predicate]}:{" "}
         {claim.value}
+        {due ? (
+          <>
+            {" "}
+            <DueMarker checkedAt={claim.checkedAt ? day(claim.checkedAt) : undefined} />
+          </>
+        ) : null}
       </p>
       <p className="mt-1 font-mono text-[12px] text-(--muted-foreground-2)">
         {claimSourceLabel(claim)}
+        {due && claim.checkedAt ? ` · last checked ${day(claim.checkedAt)}` : ""}
       </p>
       {conflict ? (
         <p className="mt-1 text-xs text-(--muted-foreground-2)">
@@ -165,7 +201,17 @@ function ReviewItem({
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
-        {conflict ? null : candidates ? (
+        {due ? (
+          <button
+            type="button"
+            className={PRIMARY}
+            disabled={busy}
+            onClick={() => onAction({ action: "verify_claim", claimId: claim.id })}
+          >
+            <Check className="size-3.5" aria-hidden="true" />
+            Still true
+          </button>
+        ) : conflict ? null : candidates ? (
           candidates.map((candidate) => (
             <button
               key={candidate.entityId}
@@ -195,15 +241,17 @@ function ReviewItem({
             Accept
           </button>
         )}
-        <button
-          type="button"
-          className={BUTTON}
-          disabled={busy}
-          onClick={() => onAction({ action: "dismiss_claim", claimId: claim.id })}
-        >
-          <X className="size-3.5" aria-hidden="true" />
-          Dismiss
-        </button>
+        {due ? null : (
+          <button
+            type="button"
+            className={BUTTON}
+            disabled={busy}
+            onClick={() => onAction({ action: "dismiss_claim", claimId: claim.id })}
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            Dismiss
+          </button>
+        )}
         {candidates ? null : (
           <button
             type="button"
@@ -242,7 +290,7 @@ function ReviewItem({
             maxLength={400}
           />
           <button type="submit" className={PRIMARY} disabled={busy || !draft.trim()}>
-            {conflict ? "Save" : "Save and accept"}
+            {confirmed ? "Save" : "Save and accept"}
           </button>
         </form>
       ) : null}
@@ -348,7 +396,12 @@ function AddFactForm({ onSaved, workspaceId }: { onSaved: () => void; workspaceI
 
 export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.Element {
   const [entities, setEntities] = useState<BrainEntity[]>([]);
-  const [open, setOpen] = useState<BrainOpenItems>({ pending: [], unresolved: [], conflicts: [] });
+  const [open, setOpen] = useState<BrainOpenItems>({
+    pending: [],
+    unresolved: [],
+    conflicts: [],
+    dueForCheck: [],
+  });
   const [selected, setSelected] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -431,7 +484,7 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
 
   const reviewCount = open.pending.length + open.unresolved.length + open.conflicts.length;
 
-  if (error && !entities.length && !reviewCount) {
+  if (error && !entities.length && !reviewCount && !open.dueForCheck.length) {
     return <EmptyState icon={Network} title="Company brain is not available" description={error} />;
   }
 
@@ -523,6 +576,29 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
             </p>
           )}
         </section>
+        {open.dueForCheck.length ? (
+          <section className="flex flex-col gap-2" aria-label="Due for a check">
+            <p className="text-xs font-semibold text-(--fg)">
+              Still true? ({open.dueForCheck.length})
+            </p>
+            <p className="text-xs text-(--muted-foreground-2)">
+              No one has checked these facts for a while. Keep the ones that are still true and
+              edit the rest.
+            </p>
+            <ul className="flex flex-col gap-2">
+              {open.dueForCheck.map((claim) => (
+                <ReviewItem
+                  key={claim.id}
+                  claim={claim}
+                  subject={claim.entityName}
+                  due
+                  busy={busy}
+                  onAction={act}
+                />
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {page ? <BrainPage markdown={page} /> : null}
         {pageError ? (
           <div role="alert" className="flex items-center gap-2 text-xs text-rose-600">

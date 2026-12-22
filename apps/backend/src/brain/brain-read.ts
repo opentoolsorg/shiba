@@ -3,13 +3,16 @@
  * the dashboard routes. Every claim passes `BrainAccess` before it is returned; an entity is
  * visible only through at least one claim the viewer may read.
  */
-import type {
-  BrainClaim,
-  BrainEntity,
-  BrainEntityDetail,
-  BrainEntityKind,
-  BrainOpenItems,
-  BrainPredicate,
+import {
+  BRAIN_CHECK_AGE_MS,
+  BRAIN_DUE_LIST_LIMIT,
+  type BrainClaim,
+  type BrainEntity,
+  type BrainEntityDetail,
+  type BrainEntityKind,
+  type BrainOpenItems,
+  type BrainPredicate,
+  brainClaimDueForCheck,
 } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { ftsMatchExpression, reciprocalRankFusion } from "../knowledge/knowledge-search.js";
@@ -47,13 +50,15 @@ export class BrainReader {
     private readonly env: Env,
     readonly viewerUserId: string,
     readonly workspaceId: string,
+    private readonly now: () => number = Date.now,
   ) {
-    this.store = new BrainStore(env.AGENT_AUDIT);
+    this.store = new BrainStore(env.AGENT_AUDIT, now);
     this.access = new BrainAccess(env, viewerUserId);
   }
 
   private async toClaim(row: BrainClaimRow, names: Map<string, string>): Promise<BrainClaim> {
     const source = await this.access.source(row);
+    const checkedAt = row.verified_at ?? row.confirmed_at;
     return {
       id: row.id,
       entityId: row.entity_id,
@@ -69,6 +74,12 @@ export class BrainReader {
       statedAt: row.stated_at,
       invalidAt: row.invalid_at,
       confirmedAt: row.confirmed_at,
+      checkedAt,
+      // From the status this reader sees: a fact their view puts in history is not due.
+      dueForCheck: brainClaimDueForCheck(
+        { predicate: row.predicate, status: row.status, checkedAt },
+        this.now(),
+      ),
       createdAt: row.created_at,
     };
   }
@@ -578,7 +589,45 @@ export class BrainReader {
         conflicts.push({ ...claim, entityName: names.get(row.entity_id) ?? row.subject });
       }
     }
-    return { pending, unresolved, conflicts };
+    return { pending, unresolved, conflicts, dueForCheck: await this.dueForCheck() };
+  }
+
+  /**
+   * Current facts this reader can see that are due for a check, oldest check first. Each is
+   * checked against the reader's own view of its record, so a fact that a newer readable fact
+   * replaced for this reader is not listed.
+   */
+  private async dueForCheck(): Promise<BrainOpenItems["dueForCheck"]> {
+    const now = this.now();
+    const cutoffs = Object.fromEntries(
+      Object.entries(BRAIN_CHECK_AGE_MS).map(([predicate, age]) => [predicate, now - age]),
+    );
+    const rows = await this.access.filter(
+      await this.store.dueClaims(this.workspaceId, cutoffs, BRAIN_DUE_LIST_LIMIT * 5),
+    );
+    const views = new Map<string, Map<string, BrainClaimRow>>();
+    const due: BrainClaimRow[] = [];
+    for (const row of rows) {
+      if (due.length >= BRAIN_DUE_LIST_LIMIT) break;
+      if (!row.entity_id) continue;
+      let view = views.get(row.entity_id);
+      if (!view) {
+        const all = await this.store.entityClaims(this.workspaceId, row.entity_id, true);
+        view = new Map(
+          this.readerView(await this.access.filter(all), all).map((claim) => [claim.id, claim]),
+        );
+        views.set(row.entity_id, view);
+      }
+      const seen = view.get(row.id);
+      if (seen && seen.status === "current") due.push(seen);
+    }
+    const names = await this.names(due.flatMap((row) => [row.entity_id, row.object_entity_id]));
+    return Promise.all(
+      due.map(async (row) => ({
+        ...(await this.toClaim(row, names)),
+        entityName: (row.entity_id && names.get(row.entity_id)) || row.subject,
+      })),
+    );
   }
 
   /** A readable page for one record, built only from the facts this viewer can see. */
@@ -602,6 +651,9 @@ const PREDICATE_LABELS: Record<string, string> = {
   note: "Note",
 };
 
+/** Ends a page line for a fact due for a check; the date of its last check follows. */
+export const BRAIN_DUE_MARK = " · due for a check, last checked ";
+
 function day(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
@@ -614,7 +666,8 @@ function inline(value: string): string {
 export function renderBrainEntityPage(detail: BrainEntityDetail): string {
   const line = (claim: BrainClaim) =>
     `- **${PREDICATE_LABELS[claim.predicate] ?? claim.predicate}:** ${inline(claim.value)} ` +
-    `(${inline(claim.sourceName ?? claim.sourceKind)}, ${day(claim.statedAt)}${claim.invalidAt ? `, until ${day(claim.invalidAt)}` : ""})`;
+    `(${inline(claim.sourceName ?? claim.sourceKind)}, ${day(claim.statedAt)}${claim.invalidAt ? `, until ${day(claim.invalidAt)}` : ""})` +
+    (claim.dueForCheck && claim.checkedAt ? `${BRAIN_DUE_MARK}${day(claim.checkedAt)}` : "");
   const current = detail.claims.filter((claim) => claim.status === "current");
   const conflicts = detail.claims.filter((claim) => claim.status === "conflict");
   const history = detail.claims.filter((claim) => claim.status === "history");

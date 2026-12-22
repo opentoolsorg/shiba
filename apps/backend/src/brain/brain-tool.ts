@@ -31,11 +31,16 @@ import { BrainConfirmError, stateBrainFact } from "./brain-confirm.js";
 import { brainWorkspaceForOrg, companyBrainEnabled, companyBrainOnFor } from "./brain-ingest.js";
 import { BRAIN_DATA_NOTE, BrainReader, renderBrainEntityPage } from "./brain-read.js";
 
+/** Every reading tool repeats this, so the agent never states an old fact as certain. */
+const BRAIN_DUE_HINT =
+  " A fact with dueForCheck true has not been confirmed for a while: use it, but say it may be out of date and give its checkedAt date.";
 export const BRAIN_LOOKUP_DESCRIPTION =
   "Look up one person, project, customer or team in the company brain by name, email or @handle. " +
-  "Returns current facts with their source and date, plus linked records. Set includeHistory for facts that are no longer true.";
+  "Returns current facts with their source and date, plus linked records. Set includeHistory for facts that are no longer true." +
+  BRAIN_DUE_HINT;
 export const BRAIN_SEARCH_DESCRIPTION =
-  "Search company brain facts by topic (keyword plus semantic ranking). Returns facts with the record they belong to and their source.";
+  "Search company brain facts by topic (keyword plus semantic ranking). Returns facts with the record they belong to and their source." +
+  BRAIN_DUE_HINT;
 export const BRAIN_RELATED_DESCRIPTION =
   "List records linked to one company brain record (works_on, owns, reports_to, customer_of), one or two hops away.";
 export const BRAIN_REMEMBER_DESCRIPTION =

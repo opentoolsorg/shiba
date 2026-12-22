@@ -77,6 +77,8 @@ export interface BrainClaimRow {
   confirmed_by: string | null;
   confirmed_at: number | null;
   created_at: number;
+  /** When a person last confirmed the fact is still true; NULL means `confirmed_at`. */
+  verified_at: number | null;
 }
 
 export interface NewBrainClaim {
@@ -104,9 +106,11 @@ export interface NewBrainClaim {
 }
 
 const ENTITY_COLUMNS = "id,workspace_id,kind,name,status,merged_into,created_at,updated_at";
-const CLAIM_COLUMNS =
+/** Columns a new claim is inserted with; `verified_at` starts NULL and is set by a person. */
+const INSERT_CLAIM_COLUMNS =
   "id,workspace_id,entity_id,subject,predicate,value,object_entity_id,source_kind,source_id,source_version," +
   "source_scope,source_created_by,stated_at,invalid_at,status,supersedes,fingerprint,text_hash,confirmed_by,confirmed_at,created_at";
+const CLAIM_COLUMNS = `${INSERT_CLAIM_COLUMNS},verified_at`;
 const MAX_MERGE_HOPS = 5;
 
 function toMatch(row: Pick<BrainEntityRow, "id" | "kind" | "name">): MatchEntity {
@@ -691,7 +695,7 @@ export class BrainStore {
       statements.push(
         this.db
           .prepare(
-            `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=?
+            `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=?, verified_at=?
              WHERE workspace_id=? AND id=? AND entity_id=? AND status IN (SELECT value FROM json_each(?))${confirm.edit ? " AND value=?" : ""} AND ${held}`,
           )
           .bind(
@@ -699,6 +703,8 @@ export class BrainStore {
             confirm.invalidAt,
             confirm.supersedes,
             confirm.actorUserId,
+            now,
+            // Accepting, editing or stating a fact is also a check that it is true now.
             now,
             workspaceId,
             confirm.claimId,
@@ -800,7 +806,7 @@ export class BrainStore {
     await this.db.batch([
       this.db
         .prepare(
-          `INSERT INTO brain_claims (${CLAIM_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO brain_claims (${INSERT_CLAIM_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .bind(
           id,
@@ -925,6 +931,44 @@ export class BrainStore {
       .bind(workspaceId, limit)
       .all<BrainClaimRow>();
     return rows.results;
+  }
+
+  /**
+   * Current facts whose last check is older than their predicate's age, oldest check first.
+   * `cutoffs` maps each predicate that can go stale to the time before which it is due.
+   */
+  async dueClaims(
+    workspaceId: string,
+    cutoffs: Partial<Record<BrainPredicate, number>>,
+    limit: number,
+  ): Promise<BrainClaimRow[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT ${CLAIM_COLUMNS.split(",")
+          .map((column) => `c.${column}`)
+          .join(",")}
+       FROM brain_claims c JOIN json_each(?) p ON p.key = c.predicate
+       WHERE c.workspace_id=? AND c.status='current' AND COALESCE(c.verified_at, c.confirmed_at) < p.value
+       ORDER BY COALESCE(c.verified_at, c.confirmed_at) ASC LIMIT ?`,
+      )
+      .bind(JSON.stringify(cutoffs), workspaceId, limit)
+      .all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /**
+   * A person confirms a current fact is still true. Only `verified_at` changes, so no group
+   * lock is needed. The status guard makes a check that lands after an edit made the fact
+   * history, or a dismissal rejected it, change nothing. Returns false then.
+   */
+  async verifyClaim(workspaceId: string, claimId: string): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        "UPDATE brain_claims SET verified_at=? WHERE workspace_id=? AND id=? AND status='current'",
+      )
+      .bind(this.now(), workspaceId, claimId)
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
   }
 
   async listEntities(

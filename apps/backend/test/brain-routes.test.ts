@@ -8,6 +8,7 @@ import { tickBrainRooms } from "../src/brain/brain-rooms.js";
 import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { handleBrain } from "../src/brain/brain-routes.js";
 import { BrainStore } from "../src/brain/brain-store.js";
+import { BRAIN_LOOKUP_DESCRIPTION, runBrainTool } from "../src/brain/brain-tool.js";
 import {
   addCollaborationMember,
   type CollaborationScope,
@@ -1191,6 +1192,72 @@ describe("company brain routes", () => {
     f.sqlite.prepare("UPDATE brain_claims SET source_scope='personal' WHERE id=?").run(g.b);
     const detail = await new BrainReader(f.env, ADA, f.workspaceId).detail(g.entity);
     expect(detail?.claims.map((claim) => [claim.value, claim.status])).toEqual([["On track", "current"]]);
+  });
+
+  it("asks readers to re-check old facts, only ones they can see, and Still true clears it", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const falcon = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const hawk = await store.createEntity(f.workspaceId, "project", "Hawk");
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const fact = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,?,?,?,'person',?,1,?,?,?,?,?,?,?,?,?)`,
+    );
+    const add = (id: string, entity: string, subject: string, predicate: string, author: string, scope: string, status: string, checked: number) =>
+      fact.run(id, f.workspaceId, entity, subject, predicate, `${id} value`, author, scope, author, checked, status, `fp-${id}`, `th-${id}`, author, checked, checked);
+    add("c_shared", falcon, "Falcon", "status", BEN, "workspace", "current", now - 100 * DAY_MS);
+    add("c_note", falcon, "Falcon", "note", BEN, "workspace", "current", now - 400 * DAY_MS);
+    add("c_old", falcon, "Falcon", "deadline", BEN, "workspace", "history", now - 200 * DAY_MS);
+    add("c_private", hawk, "Hawk", "deadline", ADA, "personal", "current", now - 120 * DAY_MS);
+    const dueIds = async (user: string) =>
+      (await f.call("/api/brain/open-items", "GET", undefined, user)).body.dueForCheck.map(
+        (claim: { id: string }) => claim.id,
+      );
+    // Ben cannot read Ada's personal fact, so it is not on his list. Oldest check first for Ada.
+    expect(await dueIds(BEN)).toEqual(["c_shared"]);
+    expect(await dueIds(ADA)).toEqual(["c_private", "c_shared"]);
+    // The tool output flags the old status, never the note, and tells the agent to say so.
+    const looked = (await runBrainTool(f.env, BEN, f.workspaceId, "brain_lookup", { name: "Falcon" })) as {
+      entity: { claims: Array<{ id: string; dueForCheck: boolean; checkedAt: number }> };
+      page: string;
+    };
+    expect(Object.fromEntries(looked.entity.claims.map((claim) => [claim.id, claim.dueForCheck]))).toEqual({
+      c_shared: true,
+      c_note: false,
+    });
+    expect(looked.page).toContain("due for a check, last checked");
+    expect(BRAIN_LOOKUP_DESCRIPTION).toContain("may be out of date");
+    const verify = (claimId: string, user: string) =>
+      f.call("/api/brain/corrections", "POST", { action: "verify_claim", claimId }, user);
+    expect((await verify("c_private", BEN)).status).toBe(404);
+    expect((await verify("c_old", BEN)).status).toBe(409);
+    expect((await verify("c_shared", BEN)).status).toBe(200);
+    expect(
+      f.sqlite.prepare("SELECT status, value, verified_at >= ? AS fresh FROM brain_claims WHERE id='c_shared'").get(now),
+    ).toEqual({ status: "current", value: "c_shared value", fresh: 1 });
+    expect(await dueIds(BEN)).toEqual([]);
+    const after = (await f.call(`/api/brain/entities/${falcon}`, "GET", undefined, BEN)).body.claims.find(
+      (claim: { id: string }) => claim.id === "c_shared",
+    );
+    expect(after).toMatchObject({ dueForCheck: false, checkedAt: expect.any(Number) });
+    expect(after.checkedAt).toBeGreaterThanOrEqual(now);
+    expect(
+      f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_corrections WHERE action='verify_claim'").get(),
+    ).toEqual({ n: 1 });
+  });
+
+  it("refuses Still true when an edit made the fact history between the read and the write", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    // Accepting sets the last check to the confirm time.
+    expect(
+      f.sqlite.prepare("SELECT verified_at = confirmed_at AS same FROM brain_claims WHERE id=?").get(g.a),
+    ).toEqual({ same: 1 });
+    f.sqlite.prepare("UPDATE brain_claims SET status='history' WHERE id=?").run(g.a);
+    expect(await g.store.verifyClaim(f.workspaceId, g.a)).toBe(false);
   });
 
   it("answers 503, not off, when the brain setting cannot be read", async () => {

@@ -1,8 +1,8 @@
 /**
  * Dashboard routes for the company brain (`/api/brain/*`). Reads go through `BrainReader`,
  * so a viewer sees only claims from sources they can read. Review actions (accept, dismiss,
- * resolve, edit, merge, alias, state a fact) need a same-origin browser request, a workspace
- * member role, and read access to every claim or record they touch.
+ * resolve, edit, merge, alias, state a fact, confirm a fact is still true) need a same-origin
+ * browser request, a workspace member role, and read access to every claim or record they touch.
  *
  * `/api/brain/settings` reads and sets the workspace switch. Every other route answers 404 until
  * the workspace's owner or admin turns the brain on, the same as when the deployment flag is off.
@@ -178,6 +178,15 @@ async function applyCorrection(
         if (!entity || !alias || !(await reader.entityKnown(entity.id)))
           return json({ error: "Record not found." }, 404);
         await store.addAlias(workspaceId, alias, entity.id, actor);
+        break;
+      }
+      case "verify_claim": {
+        const claim = await visibleClaim(correction.claimId);
+        if (!claim) return json({ error: "Fact not found." }, 404);
+        // Only a current fact can be checked; the store guards this again in its UPDATE, so a
+        // check that races an edit or a dismissal changes nothing.
+        if (claim.status !== "current" || !(await store.verifyClaim(workspaceId, claim.id)))
+          return json({ error: "This fact changed. Reload and try again." }, 409);
         break;
       }
       case "state_fact": {

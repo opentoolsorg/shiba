@@ -62,9 +62,47 @@ export const brainPredicateSchema = z.enum([
 ]);
 export type BrainPredicate = z.infer<typeof brainPredicateSchema>;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long a current fact stays trusted after a person last checked it. After that it is
+ * "due for a check": readers still see it, marked as possibly out of date, and the review
+ * list asks someone to confirm it. Status and deadline move fastest (30 days). Role, team,
+ * reporting line and who works on or owns what change a few times a year (90 days). Customer
+ * links and contact details last longer (180 days). A decision or a note records what was
+ * said at its date, so it does not go stale and has no age.
+ */
+export const BRAIN_CHECK_AGE_MS: Partial<Record<BrainPredicate, number>> = {
+  status: 30 * DAY_MS,
+  deadline: 30 * DAY_MS,
+  role: 90 * DAY_MS,
+  team: 90 * DAY_MS,
+  reports_to: 90 * DAY_MS,
+  works_on: 90 * DAY_MS,
+  owns: 90 * DAY_MS,
+  customer_of: 180 * DAY_MS,
+  contact: 180 * DAY_MS,
+};
+
+/** A current fact whose last check is older than its predicate's age. */
+export function brainClaimDueForCheck(
+  claim: { predicate: BrainPredicate; status: BrainClaimStatus; checkedAt: number | null },
+  now: number,
+): boolean {
+  const age = BRAIN_CHECK_AGE_MS[claim.predicate];
+  return (
+    claim.status === "current" &&
+    age !== undefined &&
+    claim.checkedAt !== null &&
+    now - claim.checkedAt > age
+  );
+}
+
 export const BRAIN_MAX_VALUE_CHARS = 400;
 export const BRAIN_MAX_NAME_CHARS = 120;
 export const BRAIN_MAX_CLAIMS_PER_SOURCE = 60;
+/** Facts due for a check that the review list shows at once. */
+export const BRAIN_DUE_LIST_LIMIT = 20;
 
 /** One claim as the extraction model must return it. Anything else is dropped. */
 export const brainExtractedClaimSchema = z.object({
@@ -117,6 +155,10 @@ export const brainClaimSchema = z.object({
   statedAt: z.number().int(),
   invalidAt: z.number().int().nullable(),
   confirmedAt: z.number().int().nullable(),
+  /** When a person last confirmed the fact is still true (accept, edit, state or "Still true"). */
+  checkedAt: z.number().int().nullable(),
+  /** A current fact whose last check is older than its predicate's age; it may be out of date. */
+  dueForCheck: z.boolean(),
   createdAt: z.number().int(),
 });
 export type BrainClaim = z.infer<typeof brainClaimSchema>;
@@ -158,6 +200,8 @@ export const brainOpenItemsSchema = z.object({
     }),
   ),
   conflicts: z.array(brainClaimSchema.extend({ entityName: z.string() })),
+  /** Current facts due for a check, oldest check first, capped at BRAIN_DUE_LIST_LIMIT. */
+  dueForCheck: z.array(brainClaimSchema.extend({ entityName: z.string() })),
 });
 export type BrainOpenItems = z.infer<typeof brainOpenItemsSchema>;
 
@@ -209,6 +253,8 @@ export const brainCorrectionSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("state_fact"), fact: brainStatedFactSchema }).strict(),
+  /** A person confirms a current fact is still true. Its value and status do not change. */
+  z.object({ action: z.literal("verify_claim"), claimId: z.string().min(1) }).strict(),
 ]);
 export type BrainCorrection = z.infer<typeof brainCorrectionSchema>;
 
