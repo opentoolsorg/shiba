@@ -13,6 +13,18 @@ import {
 import type { MatchEntity } from "./brain-match.js";
 import { type BrainAliasKind, brainId, brainNameKey } from "./brain-text.js";
 
+/**
+ * Rows per page for reads that must see every row before access is checked. A reader pages on
+ * until a page comes back short, so no row is cut off before the access check.
+ */
+export const BRAIN_PAGE_ROWS = 500;
+
+/** One page of a paged read. */
+export interface BrainPage {
+  limit: number;
+  offset: number;
+}
+
 /** Follow merge pointers from the bound entity id to the surviving record. */
 const SURVIVOR_OF_BOUND_ID = `(WITH RECURSIVE chain(id, hop) AS (
   SELECT ?, 0
@@ -210,13 +222,16 @@ export class BrainStore {
     workspaceId: string,
     name: string,
     kind?: BrainEntityKind,
+    page?: BrainPage,
   ): Promise<MatchEntity[]> {
     const key = brainNameKey(name);
+    // Without a page, the first 10 are enough: callers that match new facts check no access.
     const rows = await this.db
       .prepare(
-        `SELECT id,kind,name FROM brain_entities WHERE workspace_id=? AND status='active' AND name_key=?${kind ? " AND kind=?" : ""} LIMIT 10`,
+        `SELECT id,kind,name FROM brain_entities WHERE workspace_id=? AND status='active' AND name_key=?${kind ? " AND kind=?" : ""}
+         ${page ? "ORDER BY id LIMIT ? OFFSET ?" : "LIMIT 10"}`,
       )
-      .bind(workspaceId, key, ...(kind ? [kind] : []))
+      .bind(workspaceId, key, ...(kind ? [kind] : []), ...(page ? [page.limit, page.offset] : []))
       .all<BrainEntityRow>();
     return rows.results.map(toMatch);
   }
@@ -294,12 +309,13 @@ export class BrainStore {
    * each claim about it and the value of each claim that points at it. Grouping by source keeps
    * a record with many facts from one source to a few rows, so readable names are not cut off
    * behind facts the reader cannot see. Only accepted facts count, unless `pending` is set
-   * (review pages, where the facts waiting for review are the point).
+   * (review pages, where the facts waiting for review are the point). Returns one page of
+   * `BRAIN_PAGE_ROWS` rows; the reader pages on, so no name is cut off before access is checked.
    */
   async nameClaims(
     workspaceId: string,
     entityId: string,
-    options: { pending?: boolean } = {},
+    options: { pending?: boolean; offset?: number } = {},
   ): Promise<
     Array<
       Pick<
@@ -336,22 +352,28 @@ export class BrainStore {
                  ${options.pending ? "" : "AND confirmed_at IS NOT NULL"})
          GROUP BY entity_id, object_entity_id, subject, value, source_kind, source_id, source_version,
                   source_scope, source_created_by, unconfirmed
-         ORDER BY stated_at DESC LIMIT 2000`,
+         ORDER BY stated_at DESC, source_kind, source_id, source_version, entity_id, object_entity_id,
+                  subject, value, unconfirmed
+         LIMIT ? OFFSET ?`,
       )
-      .bind(entityId, workspaceId, entityId, entityId)
+      .bind(entityId, workspaceId, entityId, entityId, BRAIN_PAGE_ROWS, options.offset ?? 0)
       .all();
     return rows.results as never;
   }
 
-  /** Active records that accepted facts name with this exact name (any case), for lookups. */
-  async entitiesBySubject(workspaceId: string, name: string): Promise<string[]> {
+  /**
+   * Records that accepted facts name with this exact name (any case), for lookups. Returns one
+   * page; the reader checks access on each record and pages on until it has enough.
+   */
+  async entitiesBySubject(workspaceId: string, name: string, page: BrainPage): Promise<string[]> {
     const rows = await this.db
       .prepare(
         `SELECT DISTINCT entity_id FROM brain_claims
          WHERE workspace_id=? AND subject=? COLLATE NOCASE AND entity_id IS NOT NULL
-           AND confirmed_at IS NOT NULL AND status IN ('current','history','conflict') LIMIT 10`,
+           AND confirmed_at IS NOT NULL AND status IN ('current','history','conflict')
+         ORDER BY entity_id LIMIT ? OFFSET ?`,
       )
-      .bind(workspaceId, name.trim())
+      .bind(workspaceId, name.trim(), page.limit, page.offset)
       .all<{ entity_id: string }>();
     return rows.results.map((row) => row.entity_id);
   }
@@ -842,30 +864,40 @@ export class BrainStore {
       .first<BrainClaimRow>();
   }
 
-  /** Claims about an entity (subject) and claims that point at it (object). */
+  /**
+   * Claims about an entity (subject) and claims that point at it (object), newest first. Returns
+   * one page of `BRAIN_PAGE_ROWS` rows; readers page on until they find what they can see.
+   */
   async entityClaims(
     workspaceId: string,
     entityId: string,
     includeHistory: boolean,
+    offset = 0,
   ): Promise<BrainClaimRow[]> {
     const statuses = includeHistory ? "('current','conflict','history')" : "('current','conflict')";
     const rows = await this.db
       .prepare(
         `SELECT ${CLAIM_COLUMNS} FROM brain_claims
        WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status IN ${statuses}
-       ORDER BY stated_at DESC LIMIT 200`,
+       ORDER BY stated_at DESC, id LIMIT ? OFFSET ?`,
       )
-      .bind(workspaceId, entityId, entityId)
+      .bind(workspaceId, entityId, entityId, BRAIN_PAGE_ROWS, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }
 
-  async anyEntityClaims(workspaceId: string, entityId: string, limit = 200): Promise<BrainClaimRow[]> {
+  async anyEntityClaims(
+    workspaceId: string,
+    entityId: string,
+    limit = BRAIN_PAGE_ROWS,
+    offset = 0,
+  ): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
-        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status<>'rejected' LIMIT ?`,
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status<>'rejected'
+         ORDER BY id LIMIT ? OFFSET ?`,
       )
-      .bind(workspaceId, entityId, entityId, limit)
+      .bind(workspaceId, entityId, entityId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }

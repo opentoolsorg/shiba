@@ -17,12 +17,19 @@ import { BrainAccess } from "./brain-access.js";
 import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
 import { decideSameEntity, type SameEntityAnswer } from "./brain-match.js";
 import {
+  BRAIN_PAGE_ROWS,
   type BrainClaimRow,
   type BrainEntityRow,
   BrainStore,
   brainVectorId,
 } from "./brain-store.js";
 import { type BrainAliasKind, brainAliasOf, brainNameKey, brainPromptSafe } from "./brain-text.js";
+
+/** At most this many records answer one name, counted after each is checked for the reader. */
+const RESOLVE_LIMIT = 10;
+
+/** A record's page shows about this many readable facts, counted after the access check. */
+const CLAIMS_SHOWN = 200;
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 const VECTOR_TOP_K = 30;
@@ -76,9 +83,14 @@ export class BrainReader {
     entityId: string,
     options: { pending?: boolean } = {},
   ): Promise<{ newest: string | null; backs: (nameKey: string) => boolean }> {
-    const claims = await this.access.filter(
-      await this.store.nameClaims(this.workspaceId, entityId, options),
-    );
+    // Read every page and keep only readable rows, so no readable name is cut off behind facts
+    // this viewer cannot see.
+    const claims: Awaited<ReturnType<BrainStore["nameClaims"]>> = [];
+    for (let offset = 0; ; offset += BRAIN_PAGE_ROWS) {
+      const page = await this.store.nameClaims(this.workspaceId, entityId, { ...options, offset });
+      claims.push(...(await this.access.filter(page)));
+      if (page.length < BRAIN_PAGE_ROWS) break;
+    }
     const subjects = claims
       .filter((claim) => claim.entity_id === entityId)
       .map((claim) => claim.subject);
@@ -191,9 +203,28 @@ export class BrainReader {
   }
 
   async visibleClaims(entityId: string, includeHistory = false): Promise<BrainClaimRow[]> {
-    return this.access.filter(
-      await this.store.entityClaims(this.workspaceId, entityId, includeHistory),
-    );
+    return (await this.claimPages(entityId, includeHistory, CLAIMS_SHOWN)).readable;
+  }
+
+  /**
+   * Claims about a record, newest first, read page by page until `want` readable claims are
+   * found or the claims run out. Claims this reader cannot see never push readable ones out.
+   * `read` holds every claim read, for `readerView`.
+   */
+  private async claimPages(
+    entityId: string,
+    includeHistory: boolean,
+    want: number,
+  ): Promise<{ read: BrainClaimRow[]; readable: BrainClaimRow[] }> {
+    const read: BrainClaimRow[] = [];
+    const readable: BrainClaimRow[] = [];
+    for (let offset = 0; readable.length < want; offset += BRAIN_PAGE_ROWS) {
+      const page = await this.store.entityClaims(this.workspaceId, entityId, includeHistory, offset);
+      read.push(...page);
+      readable.push(...(await this.access.filter(page)));
+      if (page.length < BRAIN_PAGE_ROWS) break;
+    }
+    return { read, readable };
   }
 
   /**
@@ -214,10 +245,11 @@ export class BrainReader {
 
   /** For review actions: the viewer can see at least one claim (any review state) about this record. */
   async entityKnown(entityId: string): Promise<boolean> {
-    return (
-      (await this.access.filter(await this.store.anyEntityClaims(this.workspaceId, entityId)))
-        .length > 0
-    );
+    for (let offset = 0; ; offset += BRAIN_PAGE_ROWS) {
+      const page = await this.store.anyEntityClaims(this.workspaceId, entityId, BRAIN_PAGE_ROWS, offset);
+      if ((await this.access.filter(page)).length > 0) return true;
+      if (page.length < BRAIN_PAGE_ROWS) return false;
+    }
   }
 
   /** An indexed email or handle may be used by this reader (see resolveName). */
@@ -229,43 +261,69 @@ export class BrainReader {
   }
 
   async entityVisible(entityId: string): Promise<boolean> {
-    return (await this.visibleClaims(entityId, true)).length > 0;
+    return (await this.claimPages(entityId, true, 1)).readable.length > 0;
   }
 
-  /** Visible entities a name or alias points to, following human merges. */
+  /**
+   * Visible entities a name or alias points to, following human merges. Candidates are read
+   * page by page and the limit counts only records this reader can see, so records the reader
+   * cannot see never push a readable one out.
+   */
   async resolveName(name: string, kind?: BrainEntityKind): Promise<BrainEntityRow[]> {
     const alias = brainAliasOf(name);
-    const hits = [
-      ...(alias ? await this.store.entitiesByAliases(this.workspaceId, [alias]) : []),
-      ...(await this.store.entitiesByName(this.workspaceId, name, kind)),
-      // A record shown under the name its readable facts use must be found by that name too.
-      ...(await this.store.entitiesBySubject(this.workspaceId, name)).map((id) => ({ id })),
-    ];
     const rows: BrainEntityRow[] = [];
-    for (const id of new Set(hits.map((hit) => hit.id))) {
-      const entity = await this.store.resolve(this.workspaceId, id);
-      if (
-        entity &&
-        (!kind || entity.kind === kind) &&
-        !rows.some((row) => row.id === entity.id) &&
-        (await this.entityVisible(entity.id)) &&
-        // A name links to a record only when a readable claim uses that name for it. An email
-        // or handle that an accepted claim brought counts only when this reader can read that
-        // claim; one from workspace chat identities has no claim and always counts.
-        (alias?.kind === "name"
-          ? (await this.nameEvidence(entity.id)).backs(alias.value)
-          : !alias || (await this.aliasReadable(alias)))
-      )
-        rows.push({ ...entity, name: await this.displayName(entity) });
+    const tried = new Set<string>();
+    const consider = async (ids: string[]) => {
+      for (const id of ids) {
+        if (rows.length >= RESOLVE_LIMIT) return;
+        if (tried.has(id)) continue;
+        tried.add(id);
+        await this.considerName(id, kind, alias, rows);
+      }
+    };
+    if (alias) await consider((await this.store.entitiesByAliases(this.workspaceId, [alias])).map((hit) => hit.id));
+    for (let offset = 0; rows.length < RESOLVE_LIMIT; offset += BRAIN_PAGE_ROWS) {
+      const page = await this.store.entitiesByName(this.workspaceId, name, kind, { limit: BRAIN_PAGE_ROWS, offset });
+      await consider(page.map((hit) => hit.id));
+      if (page.length < BRAIN_PAGE_ROWS) break;
+    }
+    // A record shown under the name its readable facts use must be found by that name too.
+    for (let offset = 0; rows.length < RESOLVE_LIMIT; offset += BRAIN_PAGE_ROWS) {
+      const page = await this.store.entitiesBySubject(this.workspaceId, name, { limit: BRAIN_PAGE_ROWS, offset });
+      await consider(page);
+      if (page.length < BRAIN_PAGE_ROWS) break;
     }
     return rows;
+  }
+
+  /** Adds the record behind a candidate id to `rows` when this reader may find it by the name. */
+  private async considerName(
+    id: string,
+    kind: BrainEntityKind | undefined,
+    alias: ReturnType<typeof brainAliasOf>,
+    rows: BrainEntityRow[],
+  ): Promise<void> {
+    const entity = await this.store.resolve(this.workspaceId, id);
+    if (
+      entity &&
+      (!kind || entity.kind === kind) &&
+      !rows.some((row) => row.id === entity.id) &&
+      (await this.entityVisible(entity.id)) &&
+      // A name links to a record only when a readable claim uses that name for it. An email
+      // or handle that an accepted claim brought counts only when this reader can read that
+      // claim; one from workspace chat identities has no claim and always counts.
+      (alias?.kind === "name"
+        ? (await this.nameEvidence(entity.id)).backs(alias.value)
+        : !alias || (await this.aliasReadable(alias)))
+    )
+      rows.push({ ...entity, name: await this.displayName(entity) });
   }
 
   async detail(entityId: string, includeHistory = false): Promise<BrainEntityDetail | null> {
     const entity = await this.store.resolve(this.workspaceId, entityId);
     if (!entity) return null;
-    const all = await this.store.entityClaims(this.workspaceId, entity.id, true);
-    const claims = this.readerView(await this.access.filter(all), all).filter(
+    const { read: all, readable } = await this.claimPages(entity.id, true, CLAIMS_SHOWN);
+    const claims = this.readerView(readable, all).filter(
       (claim) => includeHistory || claim.status !== "history",
     );
     if (!claims.length && !(await this.entityVisible(entity.id))) return null;

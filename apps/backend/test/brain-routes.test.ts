@@ -1230,6 +1230,56 @@ describe("company brain routes", () => {
     expect(await ben.lookup("Codename Hawk")).toEqual({ found: false, matches: [] });
   });
 
+  it("finds the readable records of a name past more than 10 records the reader cannot see", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    const entity = f.sqlite.prepare(
+      `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES (?,?,'person',?,?,'active',?,?)`,
+    );
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,'Ada Lovelace','note','Fact','person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    // 11 records named only by Ada's private facts sort before the two that Ben can read.
+    const hidden = Array.from({ length: 11 }, (_, index) => `bent_a${String(index).padStart(2, "0")}`);
+    for (const id of [...hidden, "bent_z1", "bent_z2"]) {
+      const shared = id.startsWith("bent_z");
+      entity.run(id, f.workspaceId, `Codename ${id}`, `codename ${id}`, now, now);
+      claim.run(`c_${id}`, f.workspaceId, id, shared ? BEN : `${ADA}#${id}`, shared ? "workspace" : "personal", shared ? BEN : ADA, now, `fp-${id}`, `th-${id}`, ADA, now, now);
+    }
+    const ben = await new BrainReader(f.env, BEN, f.workspaceId).lookup("Ada Lovelace");
+    expect(ben.found).toBe(false);
+    expect(ben.found ? [] : ben.matches.map((match) => match.entityId)).toEqual(["bent_z1", "bent_z2"]);
+    // The limit of 10 counts only records the reader can see.
+    const ada = await new BrainReader(f.env, ADA, f.workspaceId).lookup("Ada Lovelace");
+    expect(ada.found ? 1 : ada.matches.length).toBe(10);
+  });
+
+  it("finds a record's readable name and facts past more than 2000 private sources", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    f.sqlite
+      .prepare(
+        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES ('bent_kite',?,'person','Codename Kite','codename kite','active',?,?)`,
+      )
+      .run(f.workspaceId, now, now);
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,'bent_kite',?,'note',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_shared", f.workspaceId, "Ada Lovelace", "Engineer", BEN, "workspace", BEN, now - 100_000, "fp-s", "th-s", BEN, now, now);
+    // 2100 private facts, each from its own source, all newer than the one shared fact.
+    for (let index = 0; index < 2100; index += 1) {
+      claim.run(`c_p${index}`, f.workspaceId, "Codename Kite", `Secret ${index}`, `${ADA}#${index}`, "personal", ADA, now - 50_000 + index, `fp-p${index}`, `th-p${index}`, ADA, now, now);
+    }
+    const ben = new BrainReader(f.env, BEN, f.workspaceId);
+    const detail = await ben.detail("bent_kite");
+    expect(detail?.entity.name).toBe("Ada Lovelace");
+    expect(detail?.claims.map((fact) => fact.value)).toEqual(["Engineer"]);
+    expect((await ben.lookup("Ada Lovelace")).found).toBe(true);
+    expect(await ben.lookup("Codename Kite")).toEqual({ found: false, matches: [] });
+  });
+
   it("lets everyone who can see a record use a name a person gave it", async () => {
     const f = await fixture();
     const saved = await f.call("/api/brain/corrections", "POST", {
