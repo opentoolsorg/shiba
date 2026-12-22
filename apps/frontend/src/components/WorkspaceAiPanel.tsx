@@ -49,6 +49,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
   managers: readonly string[];
 }): JSX.Element {
   const titleId = useId();
+  const limitHintId = useId();
   const [status, setStatus] = useState<WorkspaceAiStatus | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState<"test" | "save" | "remove" | null>(null);
@@ -137,6 +138,15 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
       void act("save", async () => {
         if (apiKey) {
           await request(`/${form.provider}`, { method: "PUT", body: JSON.stringify({ apiKey }) });
+          // The key is stored from here on, even if the choice below is refused.
+          setStatus({
+            ...status,
+            keys: [
+              ...(status.keys ?? []).filter((key) => key.provider !== form.provider),
+              { provider: form.provider, configured: true, last4: apiKey.slice(-4) },
+            ],
+          });
+          setForm({ ...form, apiKey: "" });
         }
         const { settings } = await request<{ settings: WorkspaceAiStatus }>("/settings", {
           method: "PUT",
@@ -230,10 +240,11 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers }: {
               value={form.dailyReplyLimit}
               disabled={busy !== null}
               aria-invalid={!limitValid}
+              aria-describedby={limitHintId}
               onChange={(event) => set({ dailyReplyLimit: event.target.value })}
             />
           </label>
-          <p className={`${HINT} self-end pb-3 tabular-nums`}>
+          <p id={limitHintId} className={`${HINT} self-end pb-3 tabular-nums`}>
             {limitValid
               ? `${status.repliesToday} used today. The count restarts at midnight UTC.`
               : `Use a whole number from 0 to ${WORKSPACE_AI_MAX_DAILY_REPLIES.toLocaleString("en-US")}.`}

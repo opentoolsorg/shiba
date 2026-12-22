@@ -54,6 +54,21 @@ it("saves a new key first, then the choice, and clears the key field", async () 
   expect(field("API key").placeholder).toBe("Saved. Ends in 4321");
 });
 
+it("shows a stored key as saved when the choice after it is refused", async () => {
+  const writes = api(none, { "/settings": () => Response.json({ ok: false, error: "Check the model name." }, { status: 400 }) });
+  panel(true);
+  fireEvent.change(await screen.findByLabelText("API key"), { target: { value: "sk-new-9876" } });
+  fireEvent.change(field("Model for replies"), { target: { value: "claude sonnet" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Check the model name.");
+  expect(field("API key").value).toBe("");
+  expect(field("API key").placeholder).toBe("Saved. Ends in 9876");
+  expect(field("Model for replies").value).toBe("claude sonnet");
+  expect(screen.getByRole("button", { name: "Remove key" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(writes.map((write) => write.path)).toEqual(["/anthropic", "/settings", "/settings"]));
+});
+
 it("tests the saved key and shows the answer", async () => {
   const writes = api(anthropic, { "/test": () => Response.json({ ok: false, message: "Anthropic refused this key." }) });
   panel(true);
@@ -79,7 +94,8 @@ it("fills the defaults of another provider, asks for an xAI model and checks the
   expect(save.disabled).toBe(false);
   fireEvent.change(field("AI replies allowed each day"), { target: { value: "10001" } });
   expect(save.disabled).toBe(true);
-  expect(screen.getByText("Use a whole number from 0 to 10,000.")).toBeTruthy();
+  const hint = screen.getByText("Use a whole number from 0 to 10,000.");
+  expect(field("AI replies allowed each day").getAttribute("aria-describedby")).toBe(hint.id);
 });
 
 it("removes a key only after a confirmation", async () => {
