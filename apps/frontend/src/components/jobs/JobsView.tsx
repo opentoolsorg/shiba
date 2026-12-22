@@ -14,6 +14,7 @@ import { AdReportForm, AdReportView } from "./AdReport";
 import { AskFileForm, DataAnswer } from "./AskFile";
 import { CallFollowupDraft, CallFollowupForm } from "./CallFollowup";
 import { ContentDraftForm, ContentDraftView } from "./ContentDraft";
+import { MeetingPrepForm, MeetingPrepView } from "./MeetingPrep";
 import { SeoBriefView, SeoForms, SeoRefreshView } from "./Seo";
 
 const STATUS_WORDS: Record<AgentJobSummary["status"], string> = {
@@ -42,6 +43,10 @@ const JOBS: Record<AgentJobKind, { label: string; about: string }> = {
   seo_brief: {
     label: "SEO",
     about: "Give a page and a search phrase. Get a brief with the question, an outline and the missing answers.",
+  },
+  meeting_prep: {
+    label: "Meeting prep",
+    about: "Give the invite and your notes. Get one page with the people, what is open and three questions.",
   },
   // This job starts from the SEO tab and has no tab of its own.
   seo_refresh: { label: "SEO", about: "" },
@@ -112,6 +117,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
     if (job.result?.kind === "content_draft") return <ContentDraftView key={job.id} workspaceId={workspaceId} result={job.result} />;
     if (job.result?.kind === "ad_report") return <AdReportView key={job.id} result={job.result} />;
     if (job.result?.kind === "seo_brief") return <SeoBriefView key={job.id} workspaceId={workspaceId} result={job.result} />;
+    if (job.result?.kind === "meeting_prep") return <MeetingPrepView key={job.id} workspaceId={workspaceId} title={job.title} result={job.result} />;
     if (job.result?.kind === "seo_refresh")
       return <SeoRefreshView key={job.id} result={job.result} onBrief={(url) => {
         setKind("seo_brief");
@@ -144,9 +150,17 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
             {result(open)}
           </div>
         ) : (
-          <Tabs value={kind} onValueChange={(value) => setKind(value as AgentJobKind)} className="flex flex-col gap-6">
-            <TabsList aria-label="Choose a job">
-              {TABS.map((item) => <TabsTab key={item} value={item}>{JOBS[item].label}</TabsTab>)}
+          <Tabs
+            value={kind}
+            onValueChange={(value) => setKind(value as AgentJobKind)}
+            className="flex flex-col gap-6"
+          >
+            <TabsList aria-label="Choose a job" className="flex-wrap">
+              {TABS.map((item) => (
+                <TabsTab key={item} value={item} className="whitespace-nowrap">
+                  {JOBS[item].label}
+                </TabsTab>
+              ))}
             </TabsList>
             <div>
               <h1 className="text-xl font-semibold text-(--fg)">{JOBS[kind].label}</h1>
@@ -156,6 +170,9 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
             <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
             <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
             <TabsPanel value="ad_report"><AdReportForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+            <TabsPanel value="meeting_prep">
+              <MeetingPrepForm workspaceId={workspaceId} calls={(jobs ?? []).filter((job) => job.kind === "call_followup" && job.status === "ready")} onDone={done} />
+            </TabsPanel>
             <TabsPanel value="seo_brief"><SeoForms workspaceId={workspaceId} url={pageUrl} onUrl={setPageUrl} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
           </Tabs>
         )}

@@ -74,3 +74,14 @@ export function DataGrid({ caption, columns, rows }: {
     </div>
   );
 }
+
+/** A plain list, or nothing when it is empty. */
+export const Lines = ({ items }: { items: ReactNode[] }) =>
+  items.length ? (
+    <ul className="flex list-disc flex-col gap-1 pl-5 text-sm leading-6 text-(--fg)">
+      {items.map((item, index) => <li key={index}>{item}</li>)}
+    </ul>
+  ) : null;
+export const WebLink = ({ title, url }: { title: string; url: string }) => (
+  <a href={url} target="_blank" rel="noreferrer" className="break-words underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-(--ring)">{title}</a>
+);

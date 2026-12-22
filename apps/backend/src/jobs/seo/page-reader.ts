@@ -240,7 +240,7 @@ export function pageFacts(html: string, url: string): Omit<PageFacts, "cut"> {
   const title = tagged("title").find((element) => element.namespaceURI === "http://www.w3.org/1999/xhtml");
   const canonical = attr(tagged("link").find((element) => /\bcanonical\b/i.test(attr(element, "rel") ?? "")), "href");
   const body = tagged("body")[0] ?? document;
-  const shown = [...elements(body, (element) => isShown(element, HIDDEN))];
+  const shown = [...elements(body, (element) => element === body || isShown(element, HIDDEN))];
   const articles = shown.filter((element) => element.tagName === "article");
   const main = shown.find((element) => element.tagName === "main") ?? (articles.length === 1 ? articles[0]! : body);
   // Some sites put the page heading in a header, so headings skip only the menus and the footer.

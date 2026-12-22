@@ -4,7 +4,7 @@ import { z } from "zod";
  * Ready-made jobs a person starts from the dashboard's Jobs page. A job reads what the
  * person supplies and returns a draft. It never sends, posts or changes anything.
  */
-export const AGENT_JOB_KINDS = ["call_followup", "data_question", "content_draft", "ad_report", "seo_refresh", "seo_brief"] as const;
+export const AGENT_JOB_KINDS = ["call_followup", "data_question", "content_draft", "ad_report", "seo_refresh", "seo_brief", "meeting_prep"] as const;
 export type AgentJobKind = (typeof AGENT_JOB_KINDS)[number];
 
 export const AGENT_JOB_TITLE_MAX_CHARS = 200;
@@ -171,6 +171,38 @@ export const seoBriefResultSchema = z.object({
 });
 export type SeoBriefResult = z.infer<typeof seoBriefResultSchema>;
 
+export const MEETING_INVITE_MAX_CHARS = 5_000;
+export const MEETING_NOTES_MAX_CHARS = 30_000;
+export const meetingPrepInputSchema = z.object({
+  /** The invite as text: title, time and people. */
+  invite: z.string().trim().min(1).max(MEETING_INVITE_MAX_CHARS),
+  notes: z.string().trim().max(MEETING_NOTES_MAX_CHARS),
+  /** A finished "Call follow-up" of the same person, or empty. */
+  callJobId: z.string().max(100),
+  /** Shiba searches the web for this name. */
+  company: z.string().trim().max(120),
+  website: z.string().trim().max(2_000),
+}).strict();
+export type MeetingPrepInput = z.infer<typeof meetingPrepInputSchema>;
+
+/** A line that the text really holds, and which text holds it. Null when no text does. */
+const meetingProof = z.object({ from: z.enum(["invite", "notes", "call"]), quote: z.string() }).nullable();
+export const meetingPrepResultSchema = z.object({
+  kind: z.literal("meeting_prep"),
+  purpose: z.string(),
+  /** Only names that the invite, the notes, the earlier call or the website holds. */
+  people: z.array(z.object({ name: z.string(), about: z.string().nullable() })),
+  history: z.array(z.object({ text: z.string(), proof: meetingProof })),
+  open: z.array(z.object({ text: z.string(), owner: z.string().nullable(), due: z.string().nullable(), proof: meetingProof })),
+  /** Each fact has the page it came from. */
+  company: z.array(z.object({ text: z.string(), source: webPage })),
+  questions: z.array(z.string()),
+  /** Lines with a number, a link or a quote that no source has. */
+  toCheck: z.array(z.string()),
+  notes: z.array(z.string()),
+});
+export type MeetingPrepResult = z.infer<typeof meetingPrepResultSchema>;
+
 export const agentJobResultSchema = z.discriminatedUnion("kind", [
   callFollowupResultSchema,
   dataQuestionResultSchema,
@@ -178,6 +210,7 @@ export const agentJobResultSchema = z.discriminatedUnion("kind", [
   adReportResultSchema,
   seoRefreshResultSchema,
   seoBriefResultSchema,
+  meetingPrepResultSchema,
 ]);
 export type AgentJobResult = z.infer<typeof agentJobResultSchema>;
 

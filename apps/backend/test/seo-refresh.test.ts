@@ -76,6 +76,15 @@ describe("SEO refresh job", () => {
     expect(result.pages).toHaveLength(25);
     expect(result.pages[0]!.url).toBe("https://shop.test/29");
     expect(result.notes).toContain("The list shows the first 25 of 30 pages.");
+    const long = Array.from(
+      { length: 5 },
+      (_, index) => `https://shop.test/${index}${"a".repeat(600)},1,99`,
+    ).join("\n");
+    const filled = await refresh(
+      `Page,Last 7 days Clicks,Previous 7 days Clicks\n${long}\n${lines}\n`,
+    );
+    expect(filled.pages).toHaveLength(25);
+    expect(filled.notes).toContain("The list shows the first 25 of 30 pages.");
   });
 
   it.each([

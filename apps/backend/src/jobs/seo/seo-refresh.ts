@@ -71,16 +71,23 @@ export async function runSeoRefresh({ env, file, r2Key }: { env: Env; file: Know
     notes.push("This export has one period, so Shiba cannot see which pages lost clicks. Turn on Compare in Search Console before you export.");
   }
 
-  const wanted = ([0, ...(compared ? [1] : [])] as (0 | 1)[]).flatMap((at) => used.map((metric) => ({ at, metric })));
-  const reply = await store.ask({
-    filter,
-    query: `SELECT ${[page.name, ...wanted.map(({ at, metric }) => name(metric, at))].join(", ")} FROM used ORDER BY ${order} LIMIT ${PAGE_LIMIT + 1}`,
-  });
-  if ("refused" in reply) throw new Error(`Search export query refused: ${reply.refused}`);
-  const { usedRowCount } = reply.result;
+  const wanted = ([0, ...(compared ? [1] : [])] as (0 | 1)[]).flatMap((at) =>
+    used.map((metric) => ({ at, metric })),
+  );
   // The table cuts a long text, and a cut address opens another page or none.
-  const rows = reply.result.rows.filter((row) => String(row[0] ?? "").length < MAX_TEXT_CHARS);
-  if (rows.length < reply.result.rows.length)
+  const ask = async (length: string, query: string) => {
+    const reply = await store.ask({
+      filter: `(${filter}) AND LENGTH(${page.name}) ${length} ${MAX_TEXT_CHARS}`,
+      query,
+    });
+    if ("refused" in reply) throw new Error(`Search export query refused: ${reply.refused}`);
+    return reply.result;
+  };
+  const { rows, usedRowCount } = await ask(
+    "<",
+    `SELECT ${[page.name, ...wanted.map(({ at, metric }) => name(metric, at))].join(", ")} FROM used ORDER BY ${order} LIMIT ${PAGE_LIMIT + 1}`,
+  );
+  if ((await ask(">=", "SELECT COUNT(*) FROM used")).usedRowCount)
     notes.push(`Shiba left out pages with an address of ${MAX_TEXT_CHARS} characters or more.`);
   const numbers = (row: Cell[], at: 0 | 1): SearchNumbers => {
     const read = (metric: Metric) => {

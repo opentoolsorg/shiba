@@ -1,11 +1,13 @@
 import { type AgentJob, SEO_PHRASE_MAX_CHARS, type SearchNumbers, type SeoBriefResult, type SeoRefreshResult } from "@shiba/shared";
-import { type FormEvent, type JSX, type ReactNode, useState } from "react";
-import { saveAsNote, startSeoBrief, startSeoRefresh } from "../../jobs-client";
+import { type FormEvent, type JSX, useState } from "react";
+import { startSeoBrief, startSeoRefresh } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
 import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
+import { BriefActions } from "./BriefActions";
 import { FilePicker } from "./FilePicker";
-import { CopyButton, cardClass, Field, fieldClass } from "./job-ui";
+import { cardClass, Field, fieldClass, Lines, WebLink } from "./job-ui";
+import { useJobStart } from "./use-job-start";
 
 interface SeoFormProps {
   workspaceId: string | null;
@@ -16,25 +18,6 @@ interface SeoFormProps {
   onFileId: (id: string) => void;
   /** Runs after success and after failure, because a failed job is also listed. */
   onDone: (job: AgentJob | null) => void;
-}
-
-/** Starts one job, and holds its busy state and its error. */
-function useJobStart(onDone: SeoFormProps["onDone"]) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function run(start: () => Promise<AgentJob>) {
-    setBusy(true);
-    setError(null);
-    try {
-      onDone(await start());
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The job could not start.");
-      onDone(null);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { busy, error, setError, run };
 }
 
 export function SeoForms({ workspaceId, url, onUrl, fileId, onFileId, onDone }: SeoFormProps): JSX.Element {
@@ -126,16 +109,6 @@ export function SeoRefreshView({ result, onBrief }: { result: SeoRefreshResult; 
   );
 }
 
-const Lines = ({ items }: { items: ReactNode[] }) =>
-  items.length ? (
-    <ul className="flex list-disc flex-col gap-1 pl-5 text-sm leading-6 text-(--fg)">
-      {items.map((item, index) => <li key={index}>{item}</li>)}
-    </ul>
-  ) : null;
-const WebLink = ({ title, url }: { title: string; url: string }) => (
-  <a href={url} target="_blank" rel="noreferrer" className="break-words underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-(--ring)">{title}</a>
-);
-
 const CHECK_WORDS = { fix: "Fix", look: "Look at", fine: "Fine" } as const;
 const CHECK_ORDER = ["fix", "look", "fine"] as const;
 
@@ -158,32 +131,12 @@ export function briefText(result: SeoBriefResult): string {
 }
 
 export function SeoBriefView({ workspaceId, result }: { workspaceId: string | null; result: SeoBriefResult }): JSX.Element {
-  const [saved, setSaved] = useState<"no" | "saving" | "yes">("no");
-  const [error, setError] = useState<string | null>(null);
-  const text = briefText(result);
-  async function save() {
-    setSaved("saving");
-    setError(null);
-    try {
-      await saveAsNote(workspaceId, { title: `Brief: ${result.phrase}`, markdown: text });
-      setSaved("yes");
-    } catch (cause) {
-      setSaved("no");
-      setError(cause instanceof Error ? cause.message : "The note could not be saved.");
-    }
-  }
   return (
     <div className="flex flex-col gap-8">
       <Section title="The question" description={result.page ? <>For <WebLink title={result.page.url} url={result.page.url} /></> : "For a new page."}>
         <div className="flex flex-col gap-4">
           <p className="max-w-prose text-sm leading-6 text-(--fg)">{result.question}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <CopyButton text={text} label="Copy the brief" />
-            <button type="button" className={viewButtonClass} disabled={saved !== "no"} onClick={() => void save()}>
-              {saved === "yes" ? "Saved in Notes" : saved === "saving" ? "Saving" : "Save as a note"}
-            </button>
-          </div>
-          {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
+          <BriefActions workspaceId={workspaceId} title={`Brief: ${result.phrase}`} text={briefText(result)} />
         </div>
       </Section>
       {result.toCheck.length ? (
