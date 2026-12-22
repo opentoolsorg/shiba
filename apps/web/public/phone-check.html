@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Phone check</title>
+<style>body{margin:0;background:#888;font:12px/1.4 monospace}#v{display:flex;gap:8px;height:100vh}iframe{border:0;background:#fff;height:100%;flex:none}pre{background:#fff;margin:0;padding:8px;white-space:pre-wrap}</style></head><body>
+<div id="v" aria-hidden="true"></div><pre id="out"></pre>
+<script>
+const q=new URLSearchParams(location.search),out=document.getElementById('out'),v=document.getElementById('v');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const load=(f,p)=>new Promise(r=>{f.onload=()=>r();f.src=p});
+const sel=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\s+/).slice(0,3).join('.'):'');
+function audit(d,w){const W=w.innerWidth,bad=[],tap=[],tiny=new Set;const doc=d.documentElement;
+ const over=doc.scrollWidth-W;
+ for(const e of d.body.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width||!r.height)continue;
+  let a=e.parentElement,clip=false;while(a&&a!==d.body){const o=w.getComputedStyle(a);if(o.overflowX!=='visible'){clip=true;break}a=a.parentElement}
+  if(!clip&&(r.right>W+1||r.left<-1)&&bad.length<6)bad.push(sel(e)+' '+Math.round(r.left)+'..'+Math.round(r.right));
+  if(e.matches('a,button,summary,input,select')&&!e.closest('p,li p,.film,[aria-hidden=true]')&&(r.height<36||r.width<30)&&!e.classList.contains('skip')&&r.top>0&&tap.length<8)tap.push(sel(e)+' "'+(e.textContent||'').trim().slice(0,18)+'" '+Math.round(r.width)+'x'+Math.round(r.height));
+  if(e.children.length===0&&e.textContent.trim()&&parseFloat(w.getComputedStyle(e).fontSize)<12&&!e.closest('svg,.film'))tiny.add(sel(e)+' '+w.getComputedStyle(e).fontSize)}
+ return `h=${doc.scrollHeight} over=${over}`+(bad.length?'\n   OUT '+bad.join(' | '):'')+(tap.length?'\n   TAP '+tap.join(' | '):'')+(tiny.size?'\n   TINY '+[...tiny].slice(0,6).join(' | '):'')}
+(async()=>{
+ if(q.get('audit')){const ps=q.get('audit').split(','),wd=+(q.get('w')||360);v.style.height='300px';const f=document.createElement('iframe');f.style.width=wd+'px';v.append(f);f.style.height='800px';
+  for(const p of ps){await Promise.race([load(f,p),wait(9000)]);await wait(500);try{out.textContent+=p+' '+audit(f.contentDocument,f.contentWindow)+'\n'}catch(e){out.textContent+=p+' ERR '+e.message+'\n'}}
+  out.textContent+='DONE';return}
+ const p=q.get('p')||'/',wd=+(q.get('w')||390),n=+(q.get('n')||4),y=+(q.get('y')||0),open=q.get('click');
+ const fs=[...Array(n)].map(()=>{const f=document.createElement('iframe');f.style.width=wd+'px';v.append(f);return f});
+ await Promise.all(fs.map(f=>load(f,p)));await wait(700);
+ for(const [i,f]of fs.entries()){const w=f.contentWindow,d=f.contentDocument;d.documentElement.style.scrollBehavior='auto';const st=d.createElement('style');st.textContent='::-webkit-scrollbar{display:none}html{scrollbar-width:none}';d.head.append(st);
+  if(open){for(const s of open.split('~'))d.querySelector(s)?.click()}
+  const H=w.innerHeight-(i||y?70:0);const t=y+i*(w.innerHeight-70);
+  for(let s=0;s<=t;s+=600)w.scrollTo(0,s);w.scrollTo(0,t)}
+ out.textContent='READY '+fs[0].contentDocument.documentElement.scrollHeight;
+})();
+</script></body></html>
