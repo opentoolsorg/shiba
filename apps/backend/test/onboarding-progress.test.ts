@@ -239,6 +239,42 @@ describe("server-owned onboarding progress", () => {
     expect(requested).toContain(session.agentName);
   });
 
+  describe("finished run evidence across thread stores", () => {
+    const email = "threads@example.test";
+    // Thread 0 is the oldest. Each store holds one run with the given status; null is a store that fails.
+    const read = async (mainStatus: string, threadStatus: (index: number) => string | null) => {
+      const sessions = Array.from({ length: 12 }, (_, index) => ({ ...createWebSession(email, { name: `Thread ${index}` }), updatedAt: 1_000 + index }));
+      const asked: number[] = [];
+      const evidence = await readSuccessfulRunEvidence(context().env, email, async (_env, name) => ({
+        fetch: async (input) => {
+          if (String(input).endsWith("/internal/web-sessions")) return Response.json({ sessions });
+          const index = sessions.findIndex((session) => session.agentName === name);
+          if (index >= 0) asked.push(index);
+          const status = index < 0 ? mainStatus : threadStatus(index);
+          return status === null ? new Response(null, { status: 503 }) : Response.json({ runs: [{ status }] });
+        },
+      }));
+      return { evidence, asked: asked.sort((a, b) => a - b) };
+    };
+
+    it("asks no thread when the main store holds a finished run", async () => {
+      expect(await read("completed", () => "failed")).toEqual({ evidence: true, asked: [] });
+    });
+
+    it("asks only the most recent threads when one of them holds a finished run", async () => {
+      expect(await read("failed", (index) => index === 11 ? "completed" : "failed")).toEqual({ evidence: true, asked: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] });
+    });
+
+    it("still finds a finished run in the oldest thread, past a store that fails", async () => {
+      expect((await read("failed", (index) => index === 11 ? null : index === 0 ? "completed" : "failed")).evidence).toBe(true);
+    });
+
+    it("answers false only when every store answers, and null when one fails", async () => {
+      expect(await read("failed", () => "failed")).toEqual({ evidence: false, asked: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] });
+      expect((await read("failed", (index) => index === 5 ? null : "failed")).evidence).toBeNull();
+    });
+  });
+
   it("requires a completed run with an approved deliverable, not just any completed run", async () => {
     const ctx = context();
     const primaryRun = { status: "completed", draftTaskId: "draft_current", draftTaskVersion: 2, deliverables: [{ artifactId: "artifact_1", version: 1, path: "draft.md", sha256: "a".repeat(64), review: { status: "pending_review" } }] };
