@@ -121,6 +121,7 @@ import {
   hasComposerInput,
 } from "./execution-target-input";
 import { useEnrolledInvitation } from "./enrolled-invitation";
+import { confirmEarlyReads, dropEarlyReads, fetchEarly, rememberSignedInAccount } from "./early-reads";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppShell } from "./layouts/AppShell";
 import { lazyView } from "./lazy-view";
@@ -531,11 +532,13 @@ type IdentityResult =
   | { issue: IdentityIssue; message: string; auth?: AuthMode };
 
 async function fetchIdentity(attempt = 0): Promise<IdentityResult> {
+  const early = attempt === 0 ? takeWhoamiBootstrap() : null;
+  if (!early) dropEarlyReads();
   let res: Response;
   try {
     // manual: Cloudflare Access answers an expired session with a cross-origin
     // login redirect, which would otherwise surface as an opaque CORS failure.
-    res = await ((attempt === 0 ? takeWhoamiBootstrap() : null) ??
+    res = await (early ??
       fetch("/api/whoami", {
         redirect: "manual",
         cache: "no-store",
@@ -1578,6 +1581,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   useEffect(() => {
     if (accessVerified) return whenIdle(() => void preloadAppViews());
   }, [accessVerified]);
+  useEffect(() => {
+    if (accessVerified && teamIdentityAvailable && orchestratorName) rememberSignedInAccount(orchestratorName.trim().toLowerCase());
+  }, [accessVerified, teamIdentityAvailable, orchestratorName]);
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
   const handleScopeChange = (next: Scope) => {
     if (teamDirectory.loading) return;
@@ -1985,6 +1991,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     const seeded = firstRunSeed.result;
     if (!seeded || handledSeed.current === seeded) return;
     handledSeed.current = seeded;
+    // The early reads left before the seed added this.
+    if (seeded.createdWorkspace || seeded.createdAgents.length > 0) dropEarlyReads();
     if (seeded.createdWorkspace) void teamDirectory.refresh();
     if (seeded.createdAgents.length > 0) refreshCustomAgents();
   }, [firstRunSeed.result, teamDirectory.refresh, refreshCustomAgents]);
@@ -2474,6 +2482,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
           return;
         }
         verifiedAccount.current = account;
+        confirmEarlyReads(account);
         identityFailures.current = 0;
         setOrchestratorName(result.agent);
         setAuthMode(result.auth ?? null);
@@ -2696,7 +2705,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     setSessionsLoaded(false);
     let cancelled = false;
     let answer: { actor: string | null; failed: boolean } | null = null;
-    fetch("/api/sessions", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS) })
+    fetchEarly("/api/sessions", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS) })
       .then(async (response) => {
         // Older backends have no sessions API: stay on the implicit default
         // session and use unscoped run routes instead of erroring.

@@ -214,6 +214,75 @@ describe("session bootstrap", () => {
     const whoamiCalls = vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === "/api/whoami");
     expect(whoamiCalls).toHaveLength(0);
   });
+
+  describe("early reads", () => {
+    const actor = "owner@example.com";
+    const id = `ws_${"a".repeat(24)}`;
+    const directory = () => Response.json({ workspaces: [{ workspaceId: id, name: "Early team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+    const employees = (name: string) => Response.json({ agents: [{ id: "agent-1", slug: "ana", version: 1, config: { name, instructions: "Help", harness: "opencode" } }] });
+    /** The page script asked for the session and for `reads` before the app loaded. */
+    const page = (reads: Record<string, Response>, whoami: Promise<Response> = Promise.resolve(Response.json({ agent: actor, auth: "access" }))) => {
+      whoami.catch(() => {});
+      const promises = Object.fromEntries(Object.entries(reads).map(([path, response]) => [path, Promise.resolve(response)]));
+      Object.assign(globalThis, {
+        __shibaWhoamiBootstrap: { createdAt: Date.now(), promise: whoami },
+        __shibaEarlyReads: { createdAt: Date.now(), account: actor, reads: promises },
+      });
+    };
+    const answers = (paths: Record<string, () => Response | Promise<Response>>) => {
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => paths[String(url)]?.() ?? originalFetch(url, options)));
+    };
+    const asked = (path: string) => vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === path).length;
+    beforeEach(() => {
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      window.history.replaceState(null, "", "/employees/");
+    });
+
+    it("opens the last team from the early answers, without a second request and without a wait for the first-run seed", async () => {
+      localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+      page({ "/api/workspaces": directory(), [`/api/custom-agents@${id}`]: employees("Early Ana") });
+      let finishSeed!: (response: Response) => void;
+      answers({ "/api/first-run-seed": () => new Promise<Response>((resolve) => { finishSeed = resolve; }) });
+      render(<App />);
+      expect((await screen.findAllByText("Early Ana")).length).toBeGreaterThan(0);
+      expect([asked("/api/whoami"), asked("/api/workspaces"), asked("/api/first-run-seed")]).toEqual([0, 0, 1]);
+      expect(localStorage.getItem("shiba:signed-in-account")).toBe(actor);
+      await act(async () => { finishSeed(Response.json({ workspaceId: id, createdWorkspace: false, createdAgents: [] })); });
+    });
+
+    it.each([
+      ["the session check names another account", "other@example.com", () => Promise.resolve(Response.json({ agent: "other@example.com", auth: "access" }))],
+      ["the early session check fails and is sent again", actor, () => Promise.reject(new TypeError("offline"))],
+    ])("shows no early answer when %s", async (_name, account, whoami) => {
+      localStorage.setItem(`shiba:personal-workspace:${encodeURIComponent(account)}`, "1");
+      page({ "/api/workspaces": directory(), "/api/custom-agents": employees("Early Ana") }, whoami());
+      answers({
+        "/api/whoami": () => Response.json({ agent: account, auth: "access" }),
+        "/api/custom-agents": () => employees("Own Olga"),
+      });
+      render(<App />);
+      expect((await screen.findAllByText("Own Olga")).length).toBeGreaterThan(0);
+      expect(screen.queryByText("Early Ana")).toBeNull();
+      expect(asked("/api/workspaces")).toBeGreaterThan(0);
+    });
+
+    it("reads the employees again when the first-run seed added some after the early read left", async () => {
+      localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+      let arrive!: (response: Response) => void;
+      page({ [`/api/custom-agents@${id}`]: employees("Early Ana") });
+      answers({
+        "/api/workspaces": () => new Promise<Response>((resolve) => { arrive = resolve; }),
+        "/api/first-run-seed": () => Response.json({ workspaceId: id, createdWorkspace: false, createdAgents: ["ana"] }),
+        "/api/custom-agents": () => employees("Seeded Sam"),
+      });
+      render(<App />);
+      await waitFor(() => expect(sessionStorage.getItem(`shiba:first-run-seed:${encodeURIComponent(actor)}`)).toBe("1"));
+      await act(async () => { arrive(directory()); });
+      expect((await screen.findAllByText("Seeded Sam")).length).toBeGreaterThan(0);
+      expect(screen.queryByText("Early Ana")).toBeNull();
+    });
+  });
 });
 
 describe("legacy shell URL preservation", () => {

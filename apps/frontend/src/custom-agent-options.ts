@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
+import { fetchEarly } from "./early-reads";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 const REVALIDATE_JOIN_MS = 500;
@@ -41,7 +42,7 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
     setState((previous) => ({ scope, generation,
       agents: previous.scope === scope && previous.generation === generation ? previous.agents : [],
       loading: true, error: null }));
-    void fetch(archived ? "/api/custom-agents?archived=true" : "/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId), signal: requestController.signal })
+    void fetchEarly(archived ? "/api/custom-agents?archived=true" : "/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId), signal: requestController.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(String(response.status));
         return (await response.json()) as { agents?: CustomAgentWire[] };
