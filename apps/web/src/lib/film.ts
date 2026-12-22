@@ -66,7 +66,7 @@ const KINDS: Record<FilmKind, Kind> = {
     beats: [["Ask", 0, 2.8], ["Plan", 3.3, 4.7], ["Approve", 4.7, 6.1], ["Work", 6.1, 8.4], ["Check", 9, 11.4]],
     html: (s) => `<div class="win">
       <aside><b class="mark">${crew({ head: true })}Shiba</b>${(["marketing", "operations", "research", "engineering"] as const).map((c) => `<span class="${c === s.coat ? "on" : ""}">${crew({ coat: c, head: true })}${c === s.coat ? s.name : bar(58)}</span>`).join("")}<em class="new">New job</em></aside>
-      <div class="talk"><div class="flow">
+      <div class="talk"><p class="hello2">What should we do today?</p><div class="flow">
         <p class="fask">${s.ask}</p>
         <div class="reply"><span class="dots"><i></i><i></i><i></i></span><div class="plan1"><b>${s.title}</b><ol>${(s.plan ?? []).map(row).join("")}</ol><div class="yes"><em class="fgo">Approve</em><em class="said">Approved by you</em></div></div></div>
       </div><div class="box"><span class="typed"></span><i class="caret"></i><em class="send"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.500 7.500L8 3l4.500 4.500"/></svg></em></div></div>
@@ -75,6 +75,8 @@ const KINDS: Record<FilmKind, Kind> = {
     draw(t, q, f) {
       const s = f.spec, out = seg(t, 13.5, 14.1, INOUT), all = q.all;
       const typed = seg(t, 1, 2.4, (p) => p), sent = seg(t, 2.8, 3.2);
+      // The first screen of a new job is never empty.
+      q(".hello2").style.opacity = String(Math.max(1 - seg(t, 2.6, 2.9), seg(t, 14.1, 14.6)));
       const ask = s.ask ?? "";
       q(".typed").textContent = t < 2.8 ? ask.slice(0, Math.round(ask.length * typed)) : "";
       q(".caret").style.opacity = String(t > .8 && t < 2.8 ? 1 : 0);
@@ -404,7 +406,8 @@ function startFilm(root: HTMLElement): void {
 		f.draw();
 	};
 	buttons.forEach((b, i) => { b.onclick = () => { f.t = kind.beats[i][calm() ? 2 : 1]; f.draw(); }; });
-	if (calm()) f.t = kind.poster;
+	// The first message is on the screen before the film rolls.
+	f.t = calm() ? kind.poster : .8;
 	fit();
 	new ResizeObserver(fit).observe(plate);
 	new IntersectionObserver((list) => { f.seen = list[list.length - 1].isIntersecting; wakeFilms(); }, { threshold: .15 }).observe(plate);
