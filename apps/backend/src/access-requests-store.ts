@@ -33,6 +33,12 @@ function line(value: unknown, limit: number, label: string): string {
   return text;
 }
 
+/** Runs with the scheduled jobs, so old details go away also when nobody asks for access anymore. */
+export async function pruneAccessRequests(env: StoreEnv, now = Date.now()): Promise<void> {
+  await env.AGENT_AUDIT.prepare("DELETE FROM access_requests WHERE (invited_at IS NULL AND created_at < ?) OR invited_at < ?")
+    .bind(now - OPEN_KEPT_MS, now - INVITED_KEPT_MS).run();
+}
+
 /** Says nothing about an address that is already here: the caller gives everybody the same answer. */
 export async function addAccessRequest(env: StoreEnv, input: Record<string, unknown>, now = Date.now()): Promise<void> {
   const email = normalizeTeamWorkspaceEmail(input.email);
@@ -40,8 +46,7 @@ export async function addAccessRequest(env: StoreEnv, input: Record<string, unkn
   if (!company) throw new TeamWorkspaceError("A company name is required.");
   const name = line(input.name, ACCESS_REQUEST_LIMITS.name, "Your name") || null;
   const note = line(input.note, ACCESS_REQUEST_LIMITS.note, "The note") || null;
-  await env.AGENT_AUDIT.prepare("DELETE FROM access_requests WHERE (invited_at IS NULL AND created_at < ?) OR invited_at < ?")
-    .bind(now - OPEN_KEPT_MS, now - INVITED_KEPT_MS).run();
+  await pruneAccessRequests(env, now);
   // Counted before the address is looked up, so a full day answers the same for every address.
   const today = await env.AGENT_AUDIT.prepare("SELECT COUNT(*) AS count FROM access_requests WHERE created_at > ?")
     .bind(now - DAY_MS).first<{ count: number }>();

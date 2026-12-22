@@ -6,6 +6,7 @@ import { ACCESS_REQUEST_DAILY_LIMIT, addAccessRequest, inviteAccessRequest, list
 import { handleBetterAuth } from "../src/better-auth.js";
 import type { Env } from "../src/env.js";
 import { isPublicRequest } from "../src/public-routes.js";
+import { scheduledJobs } from "../src/scheduled-jobs.js";
 import { acceptTeamWorkspaceInvitation, getTeamWorkspace, listTeamWorkspaces } from "../src/team-workspaces-store.js";
 import { applyAllMigrations } from "./fixtures/all-migrations.js";
 
@@ -114,13 +115,23 @@ describe("asking for access", () => {
     expect(count(sqlite)).toBe(ACCESS_REQUEST_DAILY_LIMIT + 1);
   });
 
-  it("deletes old requests", async () => {
-    const { env } = fixture();
+  it("erases old requests with the scheduled job, also when nobody asks anymore", async () => {
+    const { env, sqlite } = fixture();
     const now = Date.now();
+    const prune = (days: number) => scheduledJobs["access-requests.prune"](env, now + days * DAY);
+    const stored = () => sqlite.prepare("SELECT email FROM access_requests ORDER BY email").all().map((row) => row.email);
     await addAccessRequest(env, { email: ASKER, company: "Acme" }, now);
-    expect((await listAccessRequests(env, now + 181 * DAY)).requests).toEqual([]);
-    await addAccessRequest(env, { email: "new@acme.test", company: "Acme" }, now + 181 * DAY);
-    expect((await listAccessRequests(env, now)).requests.map((item) => item.email)).toEqual(["new@acme.test"]);
+    await addAccessRequest(env, { email: "invited@acme.test", company: "Acme" }, now);
+    const invited = (await listAccessRequests(env)).requests.find((item) => item.email !== ASKER);
+    await inviteAccessRequest(env, OWNER, invited?.id ?? "", null, now);
+    await prune(30);
+    expect(stored()).toEqual([ASKER, "invited@acme.test"]);
+    await prune(31);
+    expect(stored()).toEqual([ASKER]);
+    await prune(180);
+    expect(stored()).toEqual([ASKER]);
+    await prune(181);
+    expect(stored()).toEqual([]);
   });
 });
 
