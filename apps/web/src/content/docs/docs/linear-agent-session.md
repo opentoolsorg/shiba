@@ -1,29 +1,35 @@
 ---
 title: Linear
-description: Turn a delegated Linear issue into a task you can review in Shiba.
+description: Turn a Linear issue into a task for an AI employee, approve it in Shiba before work starts, and check the result there.
 ---
 
-When your installation has Linear connected, a delegated issue or a mention can send its context to Shiba. You still review the proposed task before repository work starts.
+Use Linear to send an issue to Shiba as a task. You approve the task in Shiba before any work starts.
+
+**Linear support is not fully tested yet.** Try it with a small test issue before you rely on it. Shiba does not post the result or a pull request link back to Linear.
 
 ## Before you start
 
-Ask your administrator whether Linear is enabled for your workspace and which repository it uses. Linear support is still being validated; confirm the connection with a small test issue before relying on it.
+Your administrator connects Linear and chooses one repository for the work. See [Linear setup](/docs/linear-setup/). Ask them which repository it is. Without one, Shiba cannot create the task.
 
-## Delegate an issue
+## Send an issue
 
-1. Write a clear issue with the expected result and useful context.
-2. Delegate it to the configured Shiba agent or mention that agent in the issue.
-3. Open Shiba and review any approval request for the task.
-4. Check the repository, proposed work, and publishing choice before approving.
+1. Write a clear issue. Include the result you want and the context the employee needs.
+2. In Linear, assign the issue to the Shiba agent or mention the agent in the issue.
+3. In Shiba, open **Work → Approvals** and find the request.
+4. Check the repository, the task and the publishing choice. Then approve or reject it.
 
-Delegating an issue is not approval to execute it. If no task appears, ask your administrator to check the connection and repository setting.
+Only people on your installation's dashboard approver list can decide. A follow-up message in Linear creates a new request, which needs its own approval.
 
-## Review the result
+Linear may show that Shiba received the request. That is not an approval, and it does not mean the work is done.
 
-Inspect the returned files, diff, and checks in Shiba. Open a pull request when one was requested and successfully published. This version does not post final results or pull request links back to Linear.
+If you see no request in Shiba, ask your administrator to check the connection and the repository.
 
-## Set up the connection
+## Check the result
 
-Application credentials and event delivery are managed by your administrator. See [Linear setup](/docs/linear-setup/) for the configuration and current limits.
+Read the files, the diff and the test results in Shiba. If your installation can publish to GitHub, Shiba can open a pull request. It asks for a second approval first. Find the pull request link in Shiba.
 
-Continue with [Approvals](/docs/approval-gates/) or [Threads and results](/docs/dashboard/).
+## Related
+
+- [Approvals](/docs/approval-gates/)
+- [Threads and results](/docs/dashboard/)
+- [Linear setup](/docs/linear-setup/)

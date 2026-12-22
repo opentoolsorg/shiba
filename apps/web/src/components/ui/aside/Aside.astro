@@ -45,7 +45,7 @@ const displayTitle = title ?? d.label;
   <span data-slot="aside-icon" class="aside-card-icon shrink-0 flex items-center h-6" aria-hidden="true">
     <slot name="icon"><Icon name={icon ?? d.icon} class="size-4" /></slot>
   </span>
-  <div class="flex min-w-0 flex-1 flex-col text-sm leading-6">
+  <div class="flex min-w-0 flex-1 flex-col text-[0.96rem] leading-6">
     <p data-slot="aside-title" class="aside-card-title m-0 font-semibold">
       <slot name="title">{displayTitle}</slot>
     </p>
@@ -60,7 +60,6 @@ const displayTitle = title ?? d.label;
     --_c: var(--nb-info);
     --_f: var(--nb-info-foreground);
     --_t: var(--nb-info-muted);
-    border: 1px solid color-mix(in oklch, var(--_c) 25%, transparent);
     background: var(--_t);
   }
   .aside-card[data-type="tip"]     { --_c: var(--nb-success); --_f: var(--nb-success-foreground); --_t: var(--nb-success-muted); }
@@ -68,7 +67,7 @@ const displayTitle = title ?? d.label;
   .aside-card[data-type="danger"]  { --_c: var(--nb-danger);  --_f: var(--nb-danger-foreground);  --_t: var(--nb-danger-muted); }
 
   /* Icon + title in the type's text colour; body text stays readable.
-     --_c tints the border and inline code, --_f is for text. */
+     --_c tints inline code, --_f is for text. */
   .aside-card-icon,
   .aside-card-title { color: var(--_f); }
   .aside-card-body { color: var(--nb-foreground); }

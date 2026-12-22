@@ -15,14 +15,18 @@ test('every generated blog cover has an 800px card candidate', () => {
   }
 });
 
-test('blog grid cards use card candidates while featured and article heroes keep full covers', () => {
-  const postCard = readFileSync(join(root, 'src', 'components', 'blog', 'PostCard.astro'), 'utf8');
-  const featuredPost = readFileSync(join(root, 'src', 'components', 'blog', 'FeaturedPost.astro'), 'utf8');
-  const cover = readFileSync(join(root, 'src', 'components', 'blog', 'PostCover.astro'), 'utf8');
-  assert.match(postCard, /<PostCover post=\{post\} card \/>/);
-  assert.match(featuredPost, /<PostCover post=\{post\} eager \/>/);
-  assert.match(cover, /800w, \$\{cover\.light\} 1600w/);
-  assert.match(cover, /800w, \$\{cover\.dark\} 1600w/);
+test('blog covers are drawn in code, so listings and articles load no cover pictures', () => {
+  const read = (...path: string[]) => readFileSync(join(root, 'src', ...path), 'utf8');
+  for (const name of ['PostCard', 'FeaturedPost', 'ArticleFrame']) assert.match(read('components', 'blog', `${name}.astro`), /<PostCover id=\{id\} category=\{(?:data\.)?category\} \/>/);
+  const cover = read('components', 'blog', 'PostCover.astro');
+  assert.equal(cover.includes('<img'), false);
+  assert.match(cover, /aria-hidden="true"/);
+  // The picture that opens each Markdown file is taken out of the page.
+  assert.match(read('lib', 'journal.ts'), /html\.replace\(\/\^\\s\*<p>\\s\*<img/);
+  // Every post has its own drawing, so no two covers look the same.
+  const picks = new Map([...read('lib', 'blog-covers.ts').matchAll(/^\t'([a-z0-9-]+)': \['\w+', '\w+', '(\w+)'/gm)].map((match) => [match[1], match[2]]));
+  for (const file of readdirSync(join(root, 'src', 'content', 'journal'))) assert.ok(picks.has(file.replace(/\.md$/, '')), `${file} has a cover in src/lib/blog-covers.ts`);
+  assert.equal(new Set(picks.values()).size, picks.size);
 });
 
 test('stable blog cover assets use the long-lived cache rule', () => {
@@ -39,14 +43,11 @@ test('above-the-fold landing copy is visible immediately while lower reveals rem
   assert.match(landing, /\[data-motion='reveal'\]\.lp-enter/);
 });
 
-test('non-default product preview surfaces are fetched only after visitor intent', () => {
-  const screenshot = readFileSync(join(root, 'src', 'components', 'landing', 'ThemedScreenshot.astro'), 'utf8');
-  const fragment = readFileSync(join(root, 'src', 'pages', 'preview-surfaces', '[surface].astro'), 'utf8');
-  assert.match(screenshot, /data-surface-src=\{`\/preview-surfaces\/\$\{surface\.id\}\/`\}/);
-  assert.match(screenshot, /fetch\(src\)/);
-  assert.match(screenshot, /pointerenter/);
-  assert.equal(screenshot.includes('data-surface-panel={surface.id}'), false);
-  assert.match(fragment, /<ChatSurface surface=\{surface\} \/>/);
+test('the home page paintings load late and keep their space', () => {
+  const night = readFileSync(join(root, 'src', 'components', 'home', 'HomeNight.astro'), 'utf8');
+  const pictures = night.match(/<img [^>]*>/g) ?? [];
+  assert.equal(pictures.length, 2);
+  for (const picture of pictures) assert.match(picture, /width="1920" height="1200" loading="lazy" decoding="async"/);
 });
 
 test('blog styles are loaded by blog surfaces rather than every marketing page', () => {

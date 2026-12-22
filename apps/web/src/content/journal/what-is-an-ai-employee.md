@@ -100,7 +100,7 @@ up a recipe schedules requests; it does not approve their execution.
 Here is an example of one assignment from start to finish, using the
 documented flow.
 
-1. You open **Agents**, pick a role such as Research, and adjust its
+1. You open **Employees**, pick a role such as Research, and adjust its
    instructions: answer one question, cite each claim, list what remains
    uncertain.
 2. You start a thread and describe the outcome, the audience, and the sources

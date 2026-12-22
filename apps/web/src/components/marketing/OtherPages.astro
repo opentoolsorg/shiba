@@ -1,0 +1,30 @@
+---
+import '../../styles/crew.css';
+import { crew, type Coat } from '../../lib/crew';
+
+/** Links to more pages of the same kind. */
+interface Props {
+	title: string;
+	pages: Array<{ name: string; text: string; href: string; coat: Coat }>;
+	/** Short links under the cards. */
+	more: Array<{ label: string; href: string }>;
+}
+const { title, pages, more } = Astro.props;
+---
+
+<section class="tight" aria-labelledby="related-title">
+	<div class="wrap">
+		<h2 id="related-title" class="mb">{title}</h2>
+		<div class:list={['others', pages.length === 3 && 'three']}>
+			{pages.map((page) => <a href={page.href}><span set:html={crew({ coat: page.coat, head: true })} /><b>{page.name}</b><small>{page.text}</small></a>)}
+		</div>
+		<p class="more">{more.map((link) => <a href={link.href}>{link.label}</a>)}</p>
+	</div>
+</section>
+<style>
+	.others a { transition: background .15s ease; }
+	@media (hover: hover) { .others a:hover { background: var(--line); } }
+	@media (min-width: 981px) { .three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	.more { display: flex; flex-wrap: wrap; gap: 0 1.6rem; margin-top: .9rem; }
+	.more a { display: inline-flex; align-items: center; min-height: 44px; }
+</style>

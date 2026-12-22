@@ -18,7 +18,7 @@ Before undoing anything, make sure nothing new is happening.
 
 1. **Cancel active tasks.** Use the task's controls in the thread. Cancellation may take a moment, so check the status before starting replacement work. Clearing a conversation does not stop a running task; cancel first.
 2. **Reject pending approvals.** Open **Approvals** and reject any request related to the problem. A rejected request does not start.
-3. **Disable the automation, if one was involved.** Choose **Disable** in **Deployed Automations**. Disabling stops future requests but does not cancel one already queued or running, and a trigger already being evaluated may queue an approval shortly afterwards. Check the approval queue again a little later.
+3. **Disable the automation, if one was involved.** Choose **Disable** in **Your automations**. Disabling stops future requests but does not cancel one already queued or running, and a trigger already being evaluated may queue an approval shortly afterwards. Check the approval queue again a little later.
 4. **Turn the tool off, if a tool call was the cause.** In **Tool policy**, set the tool to **Off** for that employee so it cannot be called while you investigate.
 
 ## Then, find out what actually happened

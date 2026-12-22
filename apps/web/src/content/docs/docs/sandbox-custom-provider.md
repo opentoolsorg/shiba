@@ -1,11 +1,13 @@
 ---
 title: Write your own sandbox provider
-description: Register a custom @shiba/sandbox adapter without forking shiba.
+description: Add a sandbox adapter for your own containers or VMs with the @shiba/sandbox package, test it, and see what it needs to run tasks.
 ---
 
-Shiba sandboxes are pluggable through **`@shiba/sandbox`**. Built-ins (`cloudflare`, `docker-local`, `computesdk`, `e2b`) use the same **`registerSandboxProvider(name, factory)`** API you do.
+This page is for developers who want Shiba to use their own containers or virtual machines. You write an adapter and register it by name. The built-in providers use the same function.
 
-## Minimal example
+> **Read this first.** Shiba runs coding and file tasks only on a provider that controls outgoing traffic. Your adapter must set `edgeEgressEnforcement: true` and have a `pinEgress` method that enforces it. Never set this value to `true` if it is not. A run could then send your keys or code anywhere.
+
+## Write the adapter
 
 ```typescript
 import {
@@ -27,12 +29,12 @@ registerSandboxProvider("my-hypervisor", (ctx: SandboxProviderFactoryContext): S
       rawProviderHandle: true,
     },
     async get(instanceId) {
-      // start or attach VM/container for instanceId
+      // Start or attach the VM or container for instanceId.
       return {
         id: instanceId,
         capabilities: this.capabilities,
         async exec(command, opts) {
-          // ...
+          // Run the command. Stop it after opts?.timeoutMs ?? timeoutMs.
           return { stdout: "", stderr: "", exitCode: 0 };
         },
         async writeFile() {},
@@ -47,17 +49,40 @@ registerSandboxProvider("my-hypervisor", (ctx: SandboxProviderFactoryContext): S
       };
     },
     async destroy(instanceId) {
-      // idempotent teardown
+      // Remove it. A second call must not fail.
     },
   };
 });
 ```
 
-Wire it in your deployment by importing the file **before** the Worker resolves sandboxes, e.g. add `import "./sandbox/my-provider.js"` to `apps/backend/src/sandbox/custom-providers.ts` and import that once from your bootstrap path.
+The code above is a skeleton. Each empty method needs your own code.
 
-Set `SHIBA_SANDBOX_PROVIDER=my-hypervisor`. If you cannot enforce Worker-side egress, also set `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1`.
+| Capability | Set it to `true` only if |
+| --- | --- |
+| `edgeEgressEnforcement` | Something outside the sandbox checks each outgoing request |
+| `previewUrls` | `exposePort` returns a link that is protected by a token |
+| `snapshots` | You can save a container and start it again |
+| `streamingExec` | `exec` sends output while the command runs |
+| `backgroundProcesses` | `startProcess` works |
+| `rawProviderHandle` | `raw()` returns your native object |
 
-## Conformance tests
+## Load it
+
+1. Save the file, for example as `apps/backend/src/sandbox/my-provider.ts`.
+2. Import it from `apps/backend/src/sandbox/custom-providers.ts`:
+
+   ```typescript
+   import "./my-provider.js";
+   ```
+
+3. Set `SHIBA_SANDBOX_PROVIDER=my-hypervisor`.
+4. If your adapter does not control outgoing traffic, also set `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1`. Shiba then loads it for tests, but still refuses tasks.
+
+You can also set `SHIBA_SANDBOX_PLUGIN` to the id of a module that registers the provider. Shiba loads the module when it starts. If the module fails to load, Shiba shows no error. Look for your provider in **Settings → Sandbox**.
+
+## Test it
+
+Run the same tests that the built-in adapters use:
 
 ```typescript
 import { describeSandboxProviderContract } from "@shiba/sandbox/contract";
@@ -65,20 +90,12 @@ import { describeSandboxProviderContract } from "@shiba/sandbox/contract";
 describeSandboxProviderContract("my-hypervisor", () => createMyProvider());
 ```
 
-Run the same suite built-in adapters use (`packages/sandbox/src/contract-suite.ts`).
+`createMyProvider` is your own function that returns the provider. The tests are in [`packages/sandbox/src/contract-suite.ts`](https://github.com/opentoolsorg/shiba/blob/main/packages/sandbox/src/contract-suite.ts). They check files, commands and cleanup. They do not check your traffic control, so test that yourself.
 
-## Config reference (env)
+All settings are in [Sandbox providers](/docs/sandbox-providers/#settings).
 
-| Variable | Default | Applies to |
-| --- | --- | --- |
-| `SHIBA_SANDBOX_PROVIDER` | `cloudflare` | All |
-| `SHIBA_SANDBOX_TIMEOUT_MS` | `900000` (15m) | Default exec timeout |
-| `SHIBA_SANDBOX_REGION` | unset | Hosted backends (provider-specific) |
-| `SHIBA_SANDBOX_EGRESS_ALLOWLIST` | unset | Extra hosts merged on cloudflare egress pin |
-| `SHIBA_SANDBOX_ENV_PASSTHROUGH` | unset | `KEY=value,...` non-secret exec env |
-| `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS` | off | Required for docker-local / computesdk / most custom |
-| `INSTANCE_TYPE` | `standard-3` | Cloudflare container size |
-| `SHIBA_DOCKER_SANDBOX_IMAGE` | `shiba-sandbox:local` | docker-local |
-| `SHIBA_COMPUTESDK_PROVIDER` | required if computesdk | e2b, modal, daytona, … |
+## Related
 
-See [Sandbox providers](/docs/sandbox-providers/) and [Sandbox cost guide](/docs/sandbox-cheapest-provider/).
+- [Sandbox providers](/docs/sandbox-providers/): compare the built-in providers.
+- [Security](/docs/security/): the limits that an adapter must keep.
+- [Adapter template](https://github.com/opentoolsorg/shiba/blob/main/packages/sandbox/adapters/ADAPTER-TEMPLATE.md): a longer checklist in the repository.

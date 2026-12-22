@@ -32,6 +32,7 @@ const { featured, grid } = pageOf(posts, page);
 		<h2 id="blog-more-title" class="blog-section-title">More articles</h2>
 		<ul class="post-card-grid">
 			{grid.map((post) => <PostCard post={post} />)}
+			<slot name="last" />
 		</ul>
 	</section>
 )}

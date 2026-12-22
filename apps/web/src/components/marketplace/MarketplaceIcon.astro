@@ -1,9 +1,9 @@
 ---
 import { CheckListIcon, ConnectIcon, PuzzleIcon, ServerIcon, WorkflowIcon } from '@hugeicons/core-free-icons';
-import RobotAvatar from '../RobotAvatar.astro';
 import { integrationLogos } from '../../../../../packages/shared/src/integration-logos';
+import Crew from '../crew/Crew.astro';
 import { renderIconSvg } from '../../lib/icon-svg';
-import type { MarketplaceItem } from '../../lib/marketplace';
+import { crewCoat, type MarketplaceItem } from '../../lib/marketplace';
 
 interface Props {
 	item: MarketplaceItem;
@@ -14,9 +14,9 @@ const { item, size = 'sm' } = Astro.props;
 const logo = item.logoKey ? integrationLogos(item.logoKey)[0] : undefined;
 const fallback = { plugin: PuzzleIcon, skill: CheckListIcon, integration: ConnectIcon, mcp: ServerIcon, extension: WorkflowIcon, template: CheckListIcon }[item.type];
 ---
-<span class:list={['mp-icon', `mp-icon-${size}`, item.robot ? 'mp-icon-robot' : logo ? 'mp-icon-logo' : 'mp-icon-glyph']} aria-hidden="true">
+<span class:list={['mp-icon', `mp-icon-${size}`, item.robot ? 'mp-icon-crew' : logo ? 'mp-icon-logo' : 'mp-icon-glyph']} aria-hidden="true">
 	{item.robot ? (
-		<RobotAvatar character={item.robot} size="mark" />
+		<Crew coat={crewCoat(item.robot)} head />
 	) : logo ? (
 		<img src={logo.src} alt="" width="40" height="40" loading={size === 'lg' ? 'eager' : 'lazy'} decoding="async" />
 	) : (
@@ -26,23 +26,25 @@ const fallback = { plugin: PuzzleIcon, skill: CheckListIcon, integration: Connec
 
 <style>
 	.mp-icon {
-		--mp-icon: 40px;
+		--mp-icon: 46px;
 		display: inline-grid;
 		flex: none;
 		place-items: center;
 		width: var(--mp-icon);
 		height: var(--mp-icon);
-		border-radius: 10px;
-		background: var(--surface-muted);
-		box-shadow: inset 0 0 0 1px var(--border);
+		border-radius: 14px;
+		background: var(--card);
 		color: var(--muted);
 		overflow: hidden;
 	}
-	.mp-icon-md { --mp-icon: 48px; border-radius: 12px; }
-	.mp-icon-lg { --mp-icon: 72px; border-radius: 18px; }
+	.mp-icon-md { --mp-icon: 54px; border-radius: 16px; }
+	.mp-icon-lg { --mp-icon: 76px; border-radius: 22px; }
+	/* Brand marks are drawn for a white ground, in both themes. */
 	.mp-icon-logo { background: #fff; }
 	.mp-icon-logo img { width: 62%; height: 62%; object-fit: contain; }
-	.mp-icon-robot :global(svg) { width: 86%; height: 86%; margin-top: 8%; }
-	.mp-icon-svg { display: inline-flex; width: 50%; height: 50%; }
+	.mp-icon-crew { border-radius: 0; background: none; overflow: visible; }
+	/* A list to read and filter: the faces stay still here. */
+	.mp-icon-crew :global(.crew *) { animation: none; }
+	.mp-icon-svg { display: inline-flex; width: 48%; height: 48%; }
 	.mp-icon-svg :global(svg) { width: 100%; height: 100%; stroke-width: 1.5; }
 </style>

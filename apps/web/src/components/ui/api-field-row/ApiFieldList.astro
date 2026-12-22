@@ -44,7 +44,7 @@ const flag = required === true ? "required" : required === false ? "optional" : 
 
 <section
   id={anchor}
-  class:list={["fl-root scroll-mt-24", className]}
+  class:list={["fl-root", className]}
   data-api-section
 >
   {(title || badge || showControls || required !== undefined) && (
@@ -66,14 +66,12 @@ const flag = required === true ? "required" : required === false ? "optional" : 
         >
           <span class="group-data-[nb-expanded=true]/toggle:hidden">Expand all</span>
           <span class="hidden group-data-[nb-expanded=true]/toggle:inline">Collapse all</span>
-          <svg class="hidden group-data-[nb-expanded=true]/toggle:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></svg>
-          <svg class="group-data-[nb-expanded=true]/toggle:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
         </button>
       )}
     </div>
   )}
 
-  {descriptionHtml && <div class="fl-desc mb-3" set:html={descriptionHtml} />}
+  {descriptionHtml && <div class="fl-desc" set:html={descriptionHtml} />}
 
   {hasFields ? (
     <ul class="fl-list">

@@ -158,6 +158,8 @@ Every name in `apps/backend/worker-secrets.json` may be bound; only configure wh
 | `BETTER_AUTH_BOOTSTRAP_TOKEN` / `BETTER_AUTH_OWNER_EMAIL` | At least one required alongside built-in auth on a public stage |
 | `ACCESS_AUD` | Derived automatically from the stage's managed Access app; manual configuration is for the wrangler-only path |
 
+Shiba Cloud deployments that bill customers set `SHIBA_CLIENT_MODEL_KEYS_ONLY=1`. Runs and sandbox egress then use only the customer's model access, and team model turns and the router classifier are turned off. Workers AI features inside the Worker, such as voice transcription and search embeddings, still run on the deployment's account. They also set the Stripe secrets and the three plan price ids. The [costs guide](https://tryshiba.dev/docs/costs/) explains both settings and the Stripe webhook events.
+
 Provider model keys belong in **AI Gateway BYOK**, not Worker secrets. Full operator tables: [Self-hosting](https://tryshiba.dev/docs/self-hosting/) and `apps/backend/.dev.vars.example`.
 
 ### Binding and secret inventory (names only)

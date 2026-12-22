@@ -1,66 +1,82 @@
 ---
-title: Remote access
-description: Connect your computer and choose it for approved local tasks.
+title: Your computers
+description: Pair your own computer with Shiba, run approved tasks on it, read its status, and revoke its access when you no longer need it.
 ---
 
-Use **Remote Access** to connect a computer you want Shiba to work on. The page shows its connection status and available agents.
+Use **Remote Access** to pair a computer that you want Shiba to work on. You can then send an approved task to that computer instead of the cloud.
 
-Open it from the account menu at the bottom of the icon rail, from the Settings directory, or at `/settings/?tab=remote`. Paired computers belong to the deployment, not to one workspace.
+Open the account menu at the bottom of the icon rail and select **Remote access**. You can also find it in the Settings directory, or go to `/settings/?tab=remote`.
 
-The list is for deployment operators. Every remote access request checks that authority, so a workspace owner or admin who is not a deployment operator still sees "Paired computers are managed by deployment operators and are not listed for your account."
+Only deployment operators can see and manage paired computers. A paired computer belongs to the whole installation, not to one workspace. A workspace owner or admin who is not a deployment operator sees this note: "Paired computers are managed by deployment operators and are not listed for your account."
 
-If the page says **Remote access is off on this deployment**, local runs are disabled. Ask your Shiba operator to enable them using the [setup guide](/docs/remote-access-setup/). The Connections card shows the same state as **Operator enablement required; pairing alone does not enable it.**
+If the page says **Remote access is off on this deployment**, local runs are off. Ask your Shiba operator to turn them on with the [setup guide](/docs/remote-access-setup/).
+
+## Before you pair
+
+**Warning:** A local task runs as your user on that computer. It is not isolated like a cloud sandbox. Pair only a computer where you would run the repository's code yourself.
+
+The computer needs:
+
+- a checkout of the Shiba repository, and Node.js 22.23.4 or later
+- `git`, with access to the repositories you want to use
+- at least one of OpenCode, Claude Code or Codex, installed and signed in
 
 ## Connect a computer
 
-1. Open **Remote Access** in the dashboard, in a browser.
-2. Select **Add computer**, copy the command, and run it on the computer you want to connect.
-3. Wait for the computer to appear in the list. Check its status and available agents.
+1. Open **Remote Access** in a browser. The [desktop app](/docs/desktop/) cannot pair itself.
+2. Select **Add computer**, then **Copy command**.
+3. Run the command from the Shiba checkout on the computer you want to pair.
+4. Wait for the computer to appear in the list. Check its status and its agents.
 
-Pairing always starts from a browser. The [desktop app](/docs/desktop/) cannot pair itself, and its Remote Access page sends you to this step.
-
-The connect command works once and expires after 15 minutes. If it expires, generate another from **Add computer**.
+The command works once and expires after 15 minutes. If it expires, close the window and select **Add computer** again. Never share the command or show it in a screenshot, because it holds the pairing token.
 
 ## Run a task locally
 
-1. Open a thread and choose the repository and task.
+1. In a thread, write the task and select **Turn into task**. Choose the repository.
 2. Open the **Cloud** or **Local** selector and choose **Local (Paired computer)**.
-3. Choose an online computer with a compatible agent.
-4. Send the task, then review and approve the **exact request** before work starts.
+3. Choose OpenCode, Claude Code or Codex, and an online computer that has it.
+4. Send the task. Review and approve the exact request before work starts.
+5. Review the returned changes in the thread, as you would for a cloud task.
 
-A local run supports the OpenCode, Claude Code, and Codex harnesses. It cannot take environment variables, attachments, or repository setup, because it runs in the folder you already have.
+Pairing a computer never approves work on it. Every local task needs its own approval.
 
-Connecting a computer does not approve work on it. Review the returned changes in the thread, just as you would for a cloud task. Operators can optionally confine supported non-personal local harness commands in Docker; that executor is narrower than cloud sandbox isolation and does not change the approval requirement.
+Shiba clones the repository into its own folder on that computer, `~/.shiba-local/`. It does not work in a folder that you already have open. Shiba does not delete that copy when the task ends.
+
+A local task cannot take environment variables, attachments or repository setup.
 
 ## Understand the status
 
-| Status | What to do |
+| Status | What it means |
 | --- | --- |
-| Idle | The computer is connected and has reported no active task. |
-| Busy | Check its current task before sending more work. |
-| Offline | Make sure the computer is awake, connected to the internet, and running Shiba. |
+| Idle | The computer is connected and has no active task. |
+| Busy | It is running a task. A new task waits. |
+| Offline | Shiba has not heard from it for more than 75 seconds. Check that it is awake, online and running Shiba. |
 
-Status can take a little time to update. Check the task's thread for progress. A listed agent is not a guarantee that its sign-in or connection is ready.
+Status can be up to about 40 seconds behind. For progress, look at the task's thread. An agent in the list is installed, but its sign-in might not be ready.
 
 ## Disconnect a computer
 
-Select **Revoke** beside it and confirm. On Shiba Desktop, **Disconnect this computer** is also available from the tray menu.
+Select **Revoke** beside the computer, then **Confirm revoke**. In Shiba Desktop, you can also select **Disconnect this computer** in the tray menu.
 
-Revoking access does not guarantee an active process stops immediately. Cancel and check active work before retiring the computer.
+If the computer is online, it stops its current task and disconnects within a few seconds. If it is offline, it can keep working until it reconnects. Check active work before you retire a computer. Revoking does not delete any files on it.
 
 ## One list for every computer
 
-The Remote Access page lists everything an employee or room can use as a computer, with its state and when it was last seen or updated:
+Remote Access also lists other things that an employee or a team room can use as a computer:
 
-- **Paired computers**: the local machines you connected above. **Revoke** removes the pairing.
-- **Shared computers**: offline desktops funded in a team room, shown inside a team workspace. **Stop** appears only for the owner or funder.
-- **Browser profiles**: the exact origins an employee holds saved cookie state for. **Revoke** removes that origin. Cookies are never shown.
+| Item | What it is | How to end it |
+| --- | --- | --- |
+| Paired computer | A computer you connected above | **Revoke** removes the pairing |
+| Shared computer | An offline desktop in a team room, shown inside a team workspace | **Stop**, for its owner or funder only |
+| Browser profile | A site where an employee has saved cookies | **Revoke** removes that site. Shiba never shows the cookies |
 
-The page only reads and ends these items. It never starts a computer, funds one, grants a lease or sends input, and it does not change who may do any of that. A failed lookup shows its own message and a retry without hiding the other items, and a refresh that fails keeps the items already listed. The page reads at most 25 rooms and 50 employees; when a workspace has more, a notice says how many are not listed. Switching workspace clears the list before the new one loads.
+This part of the page only lists and ends items. It does not start a computer or change who may use one.
+
+The page checks at most 25 rooms and 50 employees. If a workspace has more, a notice says how many are not listed. If one lookup fails, the page shows a message and a retry, and keeps the other items.
 
 ## Outbound Agent Host status
 
-The newer Ed25519 outbound Agent Host control plane is present as an API/CLI-first vertical slice. The normal dashboard pairing flow documented above remains the supported operator path until phrase approval and folder selection are exposed in the dashboard. Approved Agent Host machines appear in the fleet and can be revoked there, but enrollment currently requires the operator API flow described in the setup reference.
+Agent Host is a newer way to connect a Mac or a server. It is not ready in the dashboard yet. An operator can pair a host only through the API, as described in the [setup reference](/docs/remote-access-setup/#outbound-agent-host-control-plane-slice). A paired host then appears in this list, and you can revoke it here. For normal use, pair with **Add computer**.
 
 ## Setup and troubleshooting
 
@@ -82,4 +98,6 @@ The newer Ed25519 outbound Agent Host control plane is present as an API/CLI-fir
 <span id="security-model"></span>
 <span id="limits"></span>
 
-For operator configuration, command-line setup, or connection errors, use the [Remote access setup reference](/docs/remote-access-setup/). For the tray, notifications, and local runs in the desktop app, see [Desktop app](/docs/desktop/).
+- [Computer setup](/docs/remote-access-setup/) covers operator settings, the command line and connection errors.
+- [Desktop app](/docs/desktop/) covers the tray, notifications and local tasks in the app.
+- [Cloud computer](/docs/computer/) gives a cloud run its own temporary desktop instead.

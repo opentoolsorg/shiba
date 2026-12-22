@@ -1,54 +1,75 @@
 ---
 title: Product status
-description: Understand what is in Shiba, what depends on your installation, and what still needs verification.
+description: See what Shiba can do today, what needs setup first, what is off by default, and what you should test before you rely on it.
 ---
 
-Shiba is under active development. These guides describe the current source, but your workspace may run a different revision or have fewer services configured. Start with a small task and check the result before relying on it.
+Shiba is under active development. This page tells you what you can use now, what needs setup, and what is not finished.
+
+It describes the current source code. Your workspace can run an older version or have fewer services set up. Start with a small task and check the result.
 
 <span id="in-the-tree"></span>
 
-## What the product supports in source
+## What you can use
 
-- Reusable AI employee profiles, role templates, and task threads.
-- Repository tasks and artifact workspaces for files without GitHub.
-- Employee work using supplied context and explicitly granted app tools.
-- Human approvals for workspace execution and separate pull request publication.
-- Reviewable deliverables, reported checks, and follow-up conversations.
-- Account- and workspace-scoped skills, with explicit review and activation for run-attached versions.
-- Configured chat channels, app connections, MCP tools, and recurring task requests.
-
-Each path has its own requirements. Workspace execution needs a working model connection and runtime. App work needs the right account and employee grants. A repository is required only when the chosen task uses one.
+| You can | You need |
+| --- | --- |
+| Create AI employees from a role template, or write your own | A model connection |
+| Ask for files, such as a report or a draft, without GitHub | A model connection and a place for the work to run |
+| Ask for a code change in a repository | The same, plus access to the GitHub repository |
+| Approve each run, and approve a pull request separately | Nothing more |
+| Review files, checks and the history of a task | Nothing more |
+| Save skills for yourself or your workspace, and review them before a run uses them | Nothing more |
+| Let an employee use a connected app | The app account, and a grant for that employee |
+| Add tools through [MCP](/docs/mcp/) or a [custom API](/docs/custom-apis/) | The server or API, and its credential |
+| Ask for work from Slack, Teams, Telegram, Discord or Linear | That channel, set up for your installation |
+| Repeat a task on a schedule | Automations, turned on for your installation |
 
 <span id="not-live-verified"></span>
 
-## What a catalog does not promise
+## What a listing does not promise
 
-A listed app or MCP preset is not a connected account. A role or skill template is not permission to use a tool. “Ready” provider setup does not establish a successful action against your account.
+- An app or MCP server in a catalog is not a connected account.
+- A role template or a skill does not give permission to use a tool.
+- A "ready" label means that the setup is there. It does not prove that an action works with your account.
 
-The OpenConnector operator-account execution path for general API-key/custom credentials remains disabled. Its review-only enrollment and runtime foundations are not an activation path. Other specific supported account flows must be evaluated on their own requirements.
+The OpenConnector path for general API-key and custom accounts is still turned off. You can review an enrollment there, but it cannot run. To use an API with a key, add it as a [custom API](/docs/custom-apis/).
 
-Multiple employee profiles do not establish unattended collaboration, automatic private-context sharing, or permission to act on one another's behalf. The named employee-to-employee coordination foundation is review-only: it has no production executor or switch that enables employees to call each other.
+## What employees can do together
 
-## Optional team features have separate limits
+An employee can hand one question to another employee in the same workspace. This is on by default, and you can [change it for each employee](/docs/team-workspaces/#let-employees-ask-each-other). It starts no repository task, and it does not share private conversations or widen access.
 
-These are distinct, default-off paths, not benefits automatically granted by workspace membership:
+Employees do not form a team that works without people. In a team room, a person sends each handoff and approves the work. A deeper kind of coordination between named employees exists for review only. No setting turns it on.
 
-- **Personal team execution:** an explicitly paired personal computer and approved local execution. It does not inherit the operator's provider account.
-- **Funded team text sessions:** bounded text responses through a configured Workers AI model, with explicit funding consent. This lane has no app tools, MCP, coding CLI, or schedules.
-- **Shared computers:** a separate human desktop workflow. The first slice has no Internet access and is not an employee tool, a coding run, or general remote-computer access.
+## Features that are off by default
 
-An operator must check the exact configuration, consent, and implementation limits before offering one of these paths. Developer details: [personal execution](https://github.com/opentoolsorg/shiba/blob/main/docs/personal-team-execution-contract.md), [team text sessions](https://github.com/opentoolsorg/shiba/blob/main/docs/team-model-sessions.md), [shared computers](https://github.com/opentoolsorg/shiba/blob/main/docs/shared-computers.md), and [employee coordination](https://github.com/opentoolsorg/shiba/blob/main/docs/team-employee-coordination.md).
+A workspace does not get these when it is created. The person who runs the installation must turn each one on. Read its limits first.
 
-## What to verify in your workspace
+| Feature | What it does | Limits | Setting |
+| --- | --- | --- | --- |
+| [Personal execution](https://github.com/opentoolsorg/shiba/blob/main/docs/personal-team-execution-contract.md) | A member runs approved work on their own paired computer, with their own Claude or Codex account | Public GitHub repositories only | `SHIBA_PERSONAL_LOCAL_EXECUTION=1` and `SHIBA_LOCAL_RUNTIME=1` |
+| [Team text sessions](https://github.com/opentoolsorg/shiba/blob/main/docs/team-model-sessions.md) | An employee answers in text, paid by the installation after a person agrees to the cost | No apps, tools, code or schedules | `SHIBA_TEAM_MODEL_SESSIONS=1` |
+| [Shared computers](https://github.com/opentoolsorg/shiba/blob/main/docs/shared-computers.md) | People in a room use one desktop together | No Internet, ten minutes at most, one at a time for the whole installation. Employees cannot use it | `SHIBA_SHARED_COMPUTER=1` and an image |
+| Company brain | Collects facts from workspace files, notes and synced rooms, and lets employees read them | Uses the Workers AI of your installation | `SHIBA_COMPANY_BRAIN=1` |
 
-Try the exact workflow you plan to use: sign in, select the model and work target, check an approval, and inspect a real result. Test connected channels and vendor actions separately.
+## What to test in your workspace
 
-Source tests, fixtures, and production builds do not prove live provider compatibility or an end-to-end deployment. The desktop app ships as an unsigned GitHub release: no Apple Developer ID signed it and Apple did not notarize it, so macOS blocks the first launch until you allow the app. [Desktop app](/docs/desktop/) shows what you will see and how to open it.
+Test the exact work that you plan to give Shiba:
 
-For operators, the [readiness checklist](/docs/readiness/) and [implementation status](/docs/implementation-status/) contain dated evidence and limits. The [repository's verification records](https://github.com/opentoolsorg/shiba/tree/main/docs/verification) include newer, feature-specific results. Read each record's date and scope rather than treating an older test count as current production acceptance.
+1. Sign in, then choose the model and where the work runs.
+2. Ask for a small result and read the approval.
+3. Reject one request and check that nothing starts.
+4. Approve one request and open the real result.
+5. Test each chat channel and app action on its own.
+
+Automated tests do not prove that your model, app or deployment works. No complete run on a live cloud installation is on record yet. That means approval, sandbox, model and GitHub in one dated test. The [readiness checklist](/docs/readiness/) shows how to do it.
+
+The desktop app ships as an unsigned GitHub release. macOS blocks the first launch until you allow the app. [Desktop app](/docs/desktop/) shows how to open it.
 
 <span id="next"></span>
 
 ## Choose your next step
 
-[Give your first task](/docs/getting-started/), [connect tools](/docs/connections/), or find an answer in [Common questions](/docs/troubleshooting/).
+- [Give your first task](/docs/getting-started/)
+- [Connect tools](/docs/connections/)
+- [Check an installation before real use](/docs/readiness/)
+- [Find an answer in Common questions](/docs/troubleshooting/)

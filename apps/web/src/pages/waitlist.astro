@@ -1,4 +1,6 @@
 ---
+import '../styles/crew.css';
+import Crew from '../components/crew/Crew.astro';
 import MarketingPage from '../layouts/MarketingPage.astro';
 
 const waitlistSchema = {
@@ -13,9 +15,17 @@ const waitlistSchema = {
     target: 'https://tryshiba.dev/api/waitlist',
   },
 };
+
+const tracks = [
+  { title: 'Task runs', text: 'Improve how tasks are planned, approved and reported. A clear failure matters as much as a finished run.', link: 'Open the backend code', href: 'https://github.com/opentoolsorg/shiba/tree/main/apps/backend', coat: 'engineering' },
+  { title: 'Safe workspaces', text: 'Help tasks run the same way each time, and check the access limits.', link: 'Open the Dockerfile', href: 'https://github.com/opentoolsorg/shiba/blob/main/apps/backend/Dockerfile', coat: 'operations' },
+  { title: 'Dashboard', text: 'Make threads, approvals, file reviews and phone screens easier to use.', link: 'Open the frontend code', href: 'https://github.com/opentoolsorg/shiba/tree/main/apps/frontend', coat: 'marketing' },
+  { title: 'Docs and examples', text: 'Write clear task examples and guides for the people who use and host Shiba.', link: 'Read the contributor guide', href: '/docs/contributing/', coat: 'research' },
+] as const;
 ---
 
 <MarketingPage
+  fresh
   title="Join the Waitlist & Community — Shiba AI Employees"
   description="Sign up for Shiba project updates and contributor invitations as we build open-source AI employees. No invite is needed to self-host."
   path="/waitlist/"
@@ -26,68 +36,27 @@ const waitlistSchema = {
     { name: 'Join & Contribute', path: '/waitlist/' },
   ]}
 >
-  <!-- TOP INTRO HERO -->
-  <section class="shell hero-grid">
-    <!-- LEFT: INVITATION & VALUE -->
-    <div class="intro-pane">
-
-      <h1 id="waitlist-title" class="manifesto-title text-[var(--ink)]">
-        Help shape AI employees for <span class="text-[var(--muted)]">the work behind a company.</span>
-      </h1>
-
-      <p class="lead text-base sm:text-lg text-[var(--ink-2)] leading-relaxed mb-6">
-        Follow our work on AI employees for engineering, design, marketing, sales, operations, finance, and research. Sign up for project updates and ways to contribute.
-      </p>
-
-      <div class="truth-box">
-        <div class="text-[var(--muted)] text-xl font-bold" aria-hidden="true">✦</div>
-        <div>
-          <h2 class="text-[var(--ink)] font-bold text-sm mb-1">No invite needed to self-host</h2>
-          <p class="text-[var(--ink-2)] text-xs leading-relaxed">
-            Shiba is free, open-source software under AGPL-3.0-only. You can explore the source and self-host now. You pay your own providers for hosting and model usage.
-          </p>
+  <section class="join">
+    <div class="wrap duo">
+      <div class="copy">
+        <div class="who" data-walk-in><Crew state="asking" /></div>
+        <h1 id="waitlist-title">Get early access.</h1>
+        <p class="lead">Join the list for Shiba project updates and invitations to help build it. Shiba Cloud plans are not on sale yet.</p>
+        <div class="self">
+          <h2>No invite needed to run it yourself</h2>
+          <p>Shiba is free, open-source software under AGPL-3.0-only. You can read the code and host it now. You pay your own providers for hosting and AI model use.</p>
+          <div class="row"><a class="btn quiet small" href="/docs/self-hosting/">Run it yourself</a><a class="btn quiet small" href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer">Star on GitHub<span class="sr-only"> (opens in a new tab)</span></a><a class="btn quiet small" href="/blog/why-i-built-shiba/">Why I built Shiba</a></div>
         </div>
       </div>
 
-      <!-- WAYS TO FOLLOW -->
-      <div class="mt-8 pt-6 border-t border-[var(--line)] space-y-3 font-mono text-xs">
-        <div class="text-[var(--muted)] uppercase tracking-wider font-bold text-[11px]">Ways to follow the project</div>
-        <div class="flex flex-wrap gap-3">
-          <a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer" class="watch-link">
-            <span><span aria-hidden="true">⭐ </span>Star on GitHub<span class="sr-only"> (opens in a new tab)</span></span>
-            <span class="text-[var(--muted)]" aria-hidden="true">↗</span>
-          </a>
-          <a href="/why-shiba/" class="watch-link">
-            <span>Why I Built Shiba</span>
-            <span class="text-[var(--muted)]" aria-hidden="true">→</span>
-          </a>
-        </div>
-      </div>
-    </div>
+      <div class="card">
+        <h2 id="form-heading">Join the list.</h2>
+        <noscript><p class="nojs">Turn on JavaScript to send this form.</p></noscript>
 
-    <!-- RIGHT: INTERACTIVE FORM CARD -->
-    <div class="form-pane">
-      <div class="form-card">
-        <div class="flex items-center justify-between border-b border-[var(--line)] pb-4 mb-6">
+        <form id="waitlist-form" method="post" action="/api/waitlist" novalidate aria-labelledby="form-heading">
+          <p class="fine"><span aria-hidden="true">*</span> Required</p>
           <div>
-            <span class="text-[var(--muted)] font-mono text-[10px] font-medium uppercase tracking-[0.14em]">Project Updates &amp; Community</span>
-            <h2 id="form-heading" class="text-2xl sm:text-3xl text-[var(--ink)] font-bold tracking-tight mt-1">Join the community.</h2>
-          </div>
-          <span class="w-2.5 h-2.5 bg-[var(--muted)]" aria-hidden="true"></span>
-        </div>
-
-        <noscript>
-          <div class="p-3 bg-[var(--panel-2)] border border-[var(--danger)] text-[var(--danger-fg)] text-xs mb-4 font-mono">
-            Enable JavaScript to submit this form.
-          </div>
-        </noscript>
-
-        <form id="waitlist-form" method="post" action="/api/waitlist" novalidate aria-labelledby="form-heading" class="space-y-4 font-mono text-xs">
-          <p class="text-[11px] text-[var(--ink-2)]"><span class="text-[var(--muted)]" aria-hidden="true">*</span> Required</p>
-          <div>
-            <label for="email" class="block text-[10px] uppercase tracking-[0.12em] font-medium text-[var(--ink)] mb-1.5">
-              Email <span class="text-[var(--muted)]" aria-hidden="true">*</span>
-            </label>
+            <label for="email">Email <span aria-hidden="true">*</span></label>
             <input
               id="email"
               name="email"
@@ -98,35 +67,25 @@ const waitlistSchema = {
               placeholder="alex@company.com"
               maxlength="254"
               required
-              class="w-full bg-[var(--card)] border border-[var(--border-strong)] px-3.5 py-3 text-[var(--ink)] placeholder:text-[var(--ink-2)] focus:border-[var(--accent)] transition-colors"
             />
             <p id="email-error" class="field-error" hidden></p>
           </div>
 
           <div>
-            <label for="interest" class="block text-[10px] uppercase tracking-[0.12em] font-medium text-[var(--ink)] mb-1.5">
-              Primary Interest <span class="text-[var(--muted)]" aria-hidden="true">*</span>
-            </label>
-            <select
-              id="interest"
-              name="interest"
-              required
-              class="w-full bg-[var(--card)] border border-[var(--border-strong)] px-3.5 py-3 text-[var(--ink)] focus:border-[var(--accent)] transition-colors"
-            >
+            <label for="interest">What do you want to do? <span aria-hidden="true">*</span></label>
+            <select id="interest" name="interest" required>
               <option value="" disabled selected>Select an option</option>
-              <option value="early-access">Try self-hosting Shiba &amp; share feedback</option>
-              <option value="contribute">Contribute code, docs, tests, or design</option>
-              <option value="both">Both: try Shiba and contribute</option>
+              <option value="early-access">Try Shiba and share feedback</option>
+              <option value="contribute">Help with code, docs, tests or design</option>
+              <option value="both">Both: try it and help</option>
             </select>
             <p id="interest-error" class="field-error" hidden></p>
           </div>
 
           <div>
-            <label for="github" class="block text-[10px] uppercase tracking-[0.12em] font-medium text-[var(--ink)] mb-1.5">
-              GitHub Username <span class="text-[var(--ink-2)] font-normal">(optional)</span>
-            </label>
-            <div class="field-wrap flex items-center bg-[var(--card)] border border-[var(--border-strong)] px-3.5 py-2.5 focus-within:border-[var(--accent)] transition-colors">
-              <span class="text-[var(--muted)] mr-1.5" aria-hidden="true">@</span>
+            <label for="github">GitHub username <span class="opt">(optional)</span></label>
+            <div class="field-wrap">
+              <span aria-hidden="true">@</span>
               <input
                 id="github"
                 name="github"
@@ -137,130 +96,45 @@ const waitlistSchema = {
                 placeholder="username"
                 maxlength="39"
                 pattern="[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?"
-                class="w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-2)]"
               />
             </div>
             <p id="github-error" class="field-error" hidden></p>
           </div>
 
-          <!-- Hidden Honeypot for Bot Mitigation -->
+          <!-- Hidden honeypot against bots -->
           <div class="hidden" aria-hidden="true">
             <label for="company">Company URL</label>
             <input id="company" name="company" type="text" tabindex="-1" autocomplete="off" />
           </div>
 
-          <div class="pt-2">
-            <label class="consent flex items-start gap-2.5 cursor-pointer text-[11px] text-[var(--ink-2)] leading-relaxed">
-              <input
-                id="consent"
-                type="checkbox"
-                name="consent"
-                required
-                class="mt-0.5 bg-[var(--card)] border-[var(--line-2)] text-[var(--accent)] focus:ring-0 focus:ring-offset-0"
-              />
-              <span>Send me Shiba project updates and contributor invitations. <span class="text-[var(--muted)]" aria-hidden="true">*</span></span>
+          <div>
+            <label class="consent">
+              <input id="consent" type="checkbox" name="consent" required />
+              <span>Send me Shiba project updates and contributor invitations. <span aria-hidden="true">*</span></span>
             </label>
             <p id="consent-error" class="field-error" hidden></p>
           </div>
 
-          <button
-            type="submit"
-            class="button w-full justify-center text-sm py-3.5 mt-2"
-          >
-            <span>Sign up for updates <span aria-hidden="true">→</span></span>
-          </button>
+          <button type="submit" class="btn">Sign up for updates</button>
 
-          <div id="form-error" role="alert" class="text-center text-xs font-mono font-bold status-err"></div>
-          <div id="form-status" role="status" aria-live="polite" class="min-h-[28px] text-center text-xs font-mono font-bold text-[var(--success-fg)]"></div>
+          <div id="form-error" role="alert" class="fmsg"></div>
+          <div id="form-status" role="status" aria-live="polite" class="fmsg"></div>
         </form>
 
-        <div class="border-t border-[var(--line)] pt-4 mt-4 text-[11px] text-[var(--ink-2)] leading-relaxed font-mono">
-          We use the details you submit for this project list. Read our <a href="/privacy/" class="text-[var(--accent)] underline">privacy policy</a> before signing up.
-        </div>
+        <p class="fine">We use the details you submit for this project list. Read our <a href="/privacy/">privacy policy</a> before signing up.</p>
       </div>
     </div>
   </section>
 
-  <!-- CONTRIBUTOR TRACKS SECTION -->
-  <section class="shell mt-24 pt-16 border-t border-[var(--line)]" aria-labelledby="contribute-heading">
-    <div class="max-w-2xl mb-12">
-      <span class="micro">COMMUNITY SPRINT</span>
-      <h2 id="contribute-heading" class="text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight mt-2 mb-4">
-        Where we welcome contributions
-      </h2>
-      <p class="text-[var(--ink-2)] text-sm leading-relaxed">
-        Help make Shiba more useful: improve a task flow, test a real use case, fix a bug, or make a guide easier to follow.
-      </p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      <div class="contrib-card">
-        <div>
-          <div class="contrib-icon" aria-hidden="true">01</div>
-          <h3 class="text-base font-bold text-[var(--ink)] mb-2">Task execution</h3>
-          <p class="text-xs text-[var(--ink-2)] leading-relaxed mb-4">
-            Improve how tasks are planned, approved, and reported. Clear failures and useful results matter as much as a finished run.
-          </p>
-        </div>
-        <a href="https://github.com/opentoolsorg/shiba/tree/main/apps/backend" target="_blank" rel="noopener noreferrer" class="contrib-cta">
-          <span>Backend Code<span class="sr-only"> (opens in a new tab)</span></span>
-          <span aria-hidden="true">↗</span>
-        </a>
+  <section class="tight" aria-labelledby="contribute-heading">
+    <div class="wrap">
+      <div class="top"><h2 id="contribute-heading">Help us build it.</h2><p class="lead">Test a real job, fix a bug, or make a guide easier to follow.</p></div>
+      <div class="rows">
+        {tracks.map((track) => <a href={track.href}><span><Crew coat={track.coat} head /></span><b>{track.title}</b><p>{track.text} <span class="go">{track.link}</span></p><i aria-hidden="true">&rarr;</i></a>)}
       </div>
-
-      <div class="contrib-card">
-        <div>
-          <div class="contrib-icon" aria-hidden="true">02</div>
-          <h3 class="text-base font-bold text-[var(--ink)] mb-2">Reliable environments</h3>
-          <p class="text-xs text-[var(--ink-2)] leading-relaxed mb-4">
-            Help tasks run in a predictable environment and check that setup and access boundaries behave as intended.
-          </p>
-        </div>
-        <a href="https://github.com/opentoolsorg/shiba/blob/main/apps/backend/Dockerfile" target="_blank" rel="noopener noreferrer" class="contrib-cta">
-          <span>Dockerfile Spec<span class="sr-only"> (opens in a new tab)</span></span>
-          <span aria-hidden="true">↗</span>
-        </a>
-      </div>
-
-      <div class="contrib-card">
-        <div>
-          <div class="contrib-icon" aria-hidden="true">03</div>
-          <h3 class="text-base font-bold text-[var(--ink)] mb-2">Web Dashboard</h3>
-          <p class="text-xs text-[var(--ink-2)] leading-relaxed mb-4">
-            Make threads, approvals, file review, and mobile controls easier to use.
-          </p>
-        </div>
-        <a href="https://github.com/opentoolsorg/shiba/tree/main/apps/frontend" target="_blank" rel="noopener noreferrer" class="contrib-cta">
-          <span>Frontend Source<span class="sr-only"> (opens in a new tab)</span></span>
-          <span aria-hidden="true">↗</span>
-        </a>
-      </div>
-
-      <div class="contrib-card">
-        <div>
-          <div class="contrib-icon" aria-hidden="true">04</div>
-          <h3 class="text-base font-bold text-[var(--ink)] mb-2">Docs &amp; Recipes</h3>
-          <p class="text-xs text-[var(--ink-2)] leading-relaxed mb-4">
-            Write clear task examples and guides for the people using and self-hosting Shiba.
-          </p>
-        </div>
-        <a href="/docs/contributing/" class="contrib-cta">
-          <span>Contributor Guide</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </div>
-    </div>
-
-    <!-- QUICK GITHUB JUMP -->
-    <div class="mt-12 p-6 bg-[var(--card)] border border-[var(--line-2)] flex flex-col sm:flex-row items-center justify-between gap-6 shadow-[var(--shadow-card)]">
-      <div class="space-y-1">
-        <h3 class="text-[var(--ink)] font-bold text-base">Ready to submit a pull request?</h3>
-        <p class="text-[var(--ink-2)] text-xs">Browse the issues, choose a focused improvement, and check the contributor guide before starting.</p>
-      </div>
-      <div class="flex items-center gap-3 shrink-0 font-mono text-xs">
-        <a href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer" class="button">
-          <span>Browse GitHub Issues <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></span>
-        </a>
+      <div class="panel ready">
+        <div><h3>Ready to open a pull request?</h3><p>Look at the issues, choose one small improvement, and read the contributor guide first.</p></div>
+        <a class="btn quiet" href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer">See the issues on GitHub<span class="sr-only"> (opens in a new tab)</span></a>
       </div>
     </div>
   </section>
@@ -273,7 +147,7 @@ const waitlistSchema = {
   const status = document.querySelector<HTMLElement>('#form-status');
   const formError = document.querySelector<HTMLElement>('#form-error');
   const GITHUB = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
-  const STATUS_CLASS = 'min-h-[28px] text-center text-xs font-mono font-bold';
+  const STATUS_CLASS = 'fmsg';
 
   // Mirrors the server checks so each problem is reported on its own field.
   const checks: Record<string, (field: Field) => string> = {
@@ -328,7 +202,7 @@ const waitlistSchema = {
 
     formError.textContent = '';
     status.textContent = '';
-    status.className = `${STATUS_CLASS} text-[var(--muted)]`;
+    status.className = STATUS_CLASS;
 
     const invalid = Object.keys(checks)
       .map((id) => form.querySelector<Field>(`#${id}`))
@@ -368,7 +242,7 @@ const waitlistSchema = {
 
       // The API answers the same way for new and existing emails, so this copy must too.
       status.textContent = "✓ You're signed up. We'll email you project updates and contributor invitations.";
-      status.className = `${STATUS_CLASS} status-ok p-2 bg-[var(--card)] border border-[var(--line-2)]`;
+      status.className = `${STATUS_CLASS} status-ok`;
       form.reset();
     } catch (error) {
       status.textContent = '';
@@ -380,160 +254,44 @@ const waitlistSchema = {
 </script>
 
 <style>
-  .hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(360px, 0.9fr);
-    gap: clamp(40px, 6vw, 80px);
-    padding-top: clamp(60px, 8vw, 100px);
-    align-items: start;
-  }
-  .manifesto-title {
-    font-family: 'Geist', system-ui, sans-serif;
-    font-size: clamp(2rem, 4.5vw, 3.8rem);
-    font-weight: 400;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-    margin-bottom: 24px;
-  }
-  .truth-box {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    padding: 18px 20px;
-    background: var(--card);
-    border: 1px solid var(--line-2);
-    max-width: 620px;
-  }
-  .truth-box h2 {
-    font-family: 'Geist', sans-serif;
-  }
-  .watch-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 8px 14px;
-    background: var(--card);
-    border: 1px solid var(--line-2);
-    color: var(--ink);
-    box-shadow: none;
-    transition: border-color 160ms ease, color 160ms ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .watch-link:hover {
-      border-color: var(--border-strong);
-      color: var(--foreground);
-      transform: translateY(-1px);
-    }
-    .contrib-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card); }
-    .contrib-cta:hover { color: var(--foreground); }
-  }
-  .form-card {
-    background: var(--card);
-    border: 1px solid var(--line-2);
-    padding: clamp(24px, 4vw, 36px);
-    box-shadow: var(--shadow-card);
-  }
-  .form-card h2 {
-    font-family: 'Geist', system-ui, sans-serif;
-  }
-  .contrib-card {
-    background: var(--card);
-    border: 1px solid var(--line-2);
-    padding: 24px 20px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: border-color 200ms ease, box-shadow 200ms ease;
-  }
-  .contrib-icon {
-    width: 32px;
-    height: 32px;
-    background: var(--panel-2);
-    border: 1px solid var(--line-2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Geist Mono', monospace;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    margin-bottom: 16px;
-  }
-  .contrib-cta {
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 44px;
-    font-family: 'Geist Mono', monospace;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-  }
-  #waitlist-form :is(input:not([type='checkbox']), select, textarea) {
-    font-size: 16px;
-    min-height: 44px;
-    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-  }
-  #waitlist-form > div > :is(input, select):focus-visible,
-  #waitlist-form .field-wrap:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-color: var(--accent);
-  }
-  #waitlist-form .field-wrap { min-height: 44px; padding-block: 0; }
-  #waitlist-form .field-wrap input { min-height: 42px; }
-  #waitlist-form .field-wrap input:focus-visible { outline: none; }
-  #waitlist-form :is(input, select)[aria-invalid='true'],
-  #waitlist-form .field-wrap:has([aria-invalid='true']) { border-color: var(--danger); }
-  #waitlist-form .field-error {
-    margin-top: 6px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--danger);
-  }
-  #form-error:empty { margin: 0; }
-  #form-error:not(:empty) {
-    padding: 8px;
-    background: var(--card);
-    border: 1px solid var(--danger);
-  }
-  #waitlist-form button[aria-disabled='true'] {
-    background: var(--panel-2);
-    color: var(--ink-2);
-    border-color: var(--border-strong);
-    cursor: progress;
-  }
-  #waitlist-form .consent {
-    min-height: 44px;
-    padding-block: 4px;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-  #waitlist-form .consent input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin-top: 1px;
-    accent-color: var(--accent);
-    cursor: pointer;
-  }
-  #waitlist-form .consent input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #waitlist-form button[type='submit'] { min-height: 48px; }
-  .watch-link:active { transform: translate(1px, 1px); }
-  #form-status { color: var(--muted); }
-  #form-status.status-ok { color: var(--success-fg); }
-  @media (prefers-reduced-motion: reduce) {
-    .watch-link, .contrib-card, #waitlist-form :is(input, select, .field-wrap) { transition: none; }
-    .watch-link:hover, .watch-link:active { transform: none; }
-  }
-  @media (max-width: 900px) {
-    .hero-grid {
-      grid-template-columns: 1fr;
-      gap: 48px;
-    }
-  }
+  .join { padding-top: clamp(24px, 4vw, 56px); }
+  .join .duo { gap: 2.4rem clamp(2rem, 5vw, 5rem); align-items: center; }
+  .who { width: clamp(110px, 12vw, 160px); margin-left: -10px; }
+  .self { margin-top: 2.2rem; }
+  .self h2 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -.022em; font-weight: 560; }
+  .self p { max-width: 34rem; margin: .35rem 0 1.2rem; color: var(--muted); }
+
+  .card { background: var(--soft); border-radius: 32px; padding: clamp(20px, 3.4vw, 44px); }
+  .card h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); }
+  .card .fine { color: var(--tint-ink); }
+  .nojs { margin-top: 1rem; border-radius: 14px; padding: .8rem 1rem; background: var(--badsoft); color: var(--bad); }
+  form { display: grid; gap: 1.1rem; margin: .5rem 0 1.4rem; }
+  label { display: block; margin-bottom: .4rem; font-weight: 560; }
+  .opt { color: var(--tint-ink); font-weight: 400; }
+  /* 16px or more, so a phone does not zoom in on focus. */
+  :is(input:not([type='checkbox']), select) { width: 100%; min-height: 52px; border: 1px solid var(--input-border); border-radius: 14px; padding: 0 1rem; background: var(--card); color: var(--ink); font: inherit; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  .field-wrap { display: flex; align-items: center; gap: .3rem; min-height: 52px; border: 1px solid var(--input-border); border-radius: 14px; padding-left: 1rem; background: var(--card); color: var(--muted); }
+  .field-wrap input { min-height: 50px; border: 0; padding-left: 0; background: none; }
+  .field-wrap:focus-within { outline: 3px solid var(--link); outline-offset: 3px; }
+  .field-wrap input:focus-visible { outline: none; }
+  :is(input, select)[aria-invalid='true'], .field-wrap:has([aria-invalid='true']) { border-color: var(--bad); }
+  .field-error { margin-top: .4rem; color: var(--bad); font-size: .95rem; line-height: 1.45; }
+  .consent { display: flex; align-items: flex-start; gap: .7rem; min-height: 44px; margin: 0; padding-block: .4rem; font-weight: 400; line-height: 1.45; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  .consent input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+  form .btn { width: 100%; }
+  form .btn[aria-disabled='true'] { background: var(--line2); color: var(--ink); cursor: progress; transform: none; }
+  .fmsg { text-align: center; font-weight: 560; }
+  .fmsg:empty { min-height: 0; margin: 0; }
+  #form-error { color: var(--bad); }
+  #form-error:not(:empty) { border-radius: 14px; padding: .8rem 1rem; background: var(--badsoft); }
+  #form-status { min-height: 28px; color: var(--tint-ink); }
+  #form-status.status-ok { border-radius: 14px; padding: .8rem 1rem; background: var(--oksoft); color: var(--ok); }
+
+  .go { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
+  .rows a > p > .go { white-space: nowrap; }
+  .ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem 3rem; margin-top: 2rem; }
+  .ready p { margin-top: .3rem; color: var(--muted); }
+  .ready .btn.quiet { background: var(--card); }
+  @media (hover: hover) { .ready .btn.quiet:hover { background: var(--line); } }
 </style>

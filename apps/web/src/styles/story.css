@@ -1,0 +1,63 @@
+/* Long pages with a few titled parts: privacy, terms and the founder's note.
+   Everything sits inside `.site`. Colours come from site-tokens.css. */
+.site .ptop:has(+ .story) h1 {
+	max-width: 21ch;
+	font-size: clamp(2.4rem, 5.4vw, 4.4rem);
+}
+.site .ptop:has(+ .story) h1 em { color: var(--muted); font-style: normal; }
+
+.site :is(.ptop:has(+ .story), .story) .btn { gap: 0.4em; }
+
+.site .story-date { margin-top: 1.2rem; text-align: center; }
+
+.site .story {
+	.wrap { max-width: 1000px; }
+	section { padding: 0; }
+	.story-date { margin: 0 0 1.6rem; }
+
+	.story-short {
+		padding: clamp(20px, 3.4vw, 42px);
+		border-radius: 28px;
+		background: var(--soft);
+	}
+	.story-short h2 { font-size: 1.35rem; letter-spacing: -0.026em; line-height: 1.3; }
+	.story-short p { max-width: 46rem; margin-top: 0.5rem; font-size: 1.12rem; line-height: 1.6; }
+
+	.story-part {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 3.2fr);
+		gap: 0.7rem 2.6rem;
+		padding-top: clamp(2.8rem, 6vw, 5rem);
+	}
+	.story-label { padding-top: 0.55rem; color: var(--muted); font-size: 0.98rem; }
+	h2 { font-size: clamp(1.8rem, 3.3vw, 2.7rem); line-height: 1.08; letter-spacing: -0.042em; }
+	.story-body > * + *, .story-close > * + * { margin-top: 1.1rem; }
+	.story-body p, .story-close p { max-width: 44rem; font-size: 1.08rem; line-height: 1.68; text-wrap: pretty; }
+	a:not(.btn) { text-decoration: underline; }
+	code { padding: 0.12em 0.38em; border-radius: 7px; background: var(--panel); font-family: var(--mono); font-size: 0.86em; overflow-wrap: anywhere; }
+	blockquote { margin: 1.6rem 0; padding: 1.3rem 1.5rem; border-radius: 24px; background: var(--soft); font-size: 1.25rem; line-height: 1.45; letter-spacing: -0.015em; }
+
+	.story-facts { margin-bottom: 0; padding: 0; list-style: none; }
+	.story-facts > * {
+		display: grid;
+		grid-template-columns: 9rem minmax(0, 1fr);
+		gap: 0.2rem 1.2rem;
+		padding: 0.95rem 0;
+		border-top: 1px solid var(--line);
+		line-height: 1.55;
+	}
+	.story-facts > :last-child { border-bottom: 1px solid var(--line); }
+	.story-key { font-family: var(--mono); font-size: 0.95rem; }
+	.story-facts dt { font-weight: 560; }
+	.story-facts dd { margin: 0; color: var(--muted); }
+
+	.story-points { display: grid; gap: 0.7rem; max-width: 44rem; margin-bottom: 0; padding-left: 1.2rem; list-style: disc; font-size: 1.08rem; line-height: 1.6; }
+	.story-points li::marker { color: var(--muted); }
+
+	.story-close { margin-top: clamp(3.4rem, 7vw, 6rem); padding: clamp(24px, 5vw, 64px); border-radius: 36px; background: var(--soft); }
+	.story-close .btn.quiet { background: var(--card); }
+
+	@media (max-width: 760px) {
+		.story-part, .story-facts > * { grid-template-columns: minmax(0, 1fr); }
+	}
+}

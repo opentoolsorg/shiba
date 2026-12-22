@@ -36,8 +36,8 @@ invoked as `opencode run --format json`), `claude-code` (`claude --print
 
 Two settings control the default pair. `AGENT_HARNESS` selects the harness and
 defaults to `opencode`. `CODING_MODEL` takes any `provider/model` the selected
-harness supports. The deploy defaults in `README.md` include `GATEWAY_ID` as
-`default`, `ORCHESTRATOR_MODEL` as `@cf/meta/llama-3.1-8b-instruct`, and
+harness supports. The deploy defaults include `GATEWAY_ID` as
+`default`, `ORCHESTRATOR_MODEL` as `@cf/zai-org/glm-4.7-flash`, and
 `CODING_MODEL` as `google/gemini-3.5-flash-lite`. Devin has its own
 `DEVIN_MODEL` deploy default, with `devin/swe-2` as the default model.
 

@@ -1,68 +1,136 @@
 ---
 title: Single sign-on
-description: Configure company OIDC sign-in with Better Auth and keep workspace membership under invitation control.
+description: Let your team sign in to Shiba with your company identity provider through OpenID Connect, and control which email domains can use it.
 ---
 
-Shiba can use one company OpenID Connect (OIDC) provider for dashboard sign-in. The provider is deployment-wide. [Better Auth’s generic OAuth plugin](https://better-auth.com/docs/plugins/generic-oauth) handles discovery, authorization code exchange, and PKCE with the `openid email profile` scopes.
+This page is for the person who runs a Shiba installation. It shows how to add a company sign-in button with OpenID Connect (OIDC).
 
-## Configure the deployment
+One installation can use one OIDC provider. The setting applies to every workspace in the installation.
 
-Configure these environment settings on the backend Worker. Store the client secret through your deployment's secret mechanism; do not commit its value.
+Know these limits before you start:
 
-| Setting | Purpose |
+- Single sign-on signs in people who already have a Shiba account. It does not create accounts.
+- It does not add anyone to a workspace and does not make anyone an admin.
+- It does not turn off sign-in with email and password.
+- Your provider must send `email_verified: true`. Microsoft Entra does not normally send it, so Entra sign-in does not work yet.
+
+## Set it up
+
+1. Create an OIDC web application in your identity provider. See [Identity provider examples](#identity-provider-examples).
+2. Add this redirect address to the application. Replace the first part with your own `BETTER_AUTH_URL`:
+
+   ```text
+   https://shiba.example.com/api/auth/callback/sso
+   ```
+
+3. Set the values in the table below on the backend Worker. Store the client secret as a Worker secret and never commit it:
+
+   ```sh
+   npx wrangler secret put SSO_OIDC_CLIENT_SECRET --config apps/backend/wrangler.jsonc
+   ```
+
+4. Follow [Verify sign-in](#verify-sign-in).
+
+**If you deploy with Alchemy:** `alchemy.run.ts` does not pass the `SHIBA_SSO_ENABLED` and `SSO_` settings to the Worker yet. Setting them in `.env` alone has no effect. Add the names to the lists in that file first.
+
+### Settings
+
+| Setting | Value |
 | --- | --- |
-| `BETTER_AUTH_SECRET` | Enables the built-in auth lane; at least 32 characters. |
-| `BETTER_AUTH_URL` | Canonical public dashboard URL, such as `https://shiba.example.com`. |
-| `SHIBA_SSO_ENABLED` | Set to `1` to enable OIDC sign-in. |
-| `SSO_OIDC_ISSUER` | HTTPS issuer URL, without the discovery document suffix. Required unless you use a preset. |
-| `SSO_OIDC_PRESET` | Optional issuer preset. `google-workspace` uses `https://accounts.google.com`. Leave unset for a manual issuer. |
-| `SSO_OIDC_CLIENT_ID` | Client ID issued for the Shiba application. |
-| `SSO_OIDC_CLIENT_SECRET` | Client secret issued for the Shiba application. |
-| `SSO_OIDC_DISPLAY_NAME` | Optional button name; defaults to `Company SSO`, or `Google Workspace` with that preset. |
-| `SSO_ALLOWED_DOMAINS` | Comma-separated exact email domains, such as `example.com,subsidiary.example.com`. |
+| `BETTER_AUTH_SECRET` | Turns on the built-in sign-in. At least 32 characters. |
+| `BETTER_AUTH_URL` | The public address of your dashboard, such as `https://shiba.example.com`. |
+| `SHIBA_SSO_ENABLED` | `1` turns on single sign-on. |
+| `SSO_OIDC_ISSUER` | The HTTPS issuer address, without `/.well-known/openid-configuration`. Not needed with a preset. |
+| `SSO_OIDC_PRESET` | Optional. `google-workspace` is the only preset. It uses `https://accounts.google.com`. |
+| `SSO_OIDC_CLIENT_ID` | The client ID from your provider. |
+| `SSO_OIDC_CLIENT_SECRET` | The client secret from your provider. |
+| `SSO_OIDC_DISPLAY_NAME` | Optional name on the button. The default is `Company SSO`, or `Google Workspace` with that preset. |
+| `SSO_ALLOWED_DOMAINS` | Email domains that can sign in, separated by commas, such as `example.com,subsidiary.example.com`. |
 
-Register the following redirect URI with the identity provider, replacing the origin with `BETTER_AUTH_URL`:
+Set a preset or an issuer, not both. If they do not match, single sign-on stays off. The same happens with an unknown preset or a missing value.
 
-```text
-https://shiba.example.com/api/auth/callback/sso
-```
+`SSO_AUTO_JOIN` has no effect in this version.
 
-Discovery uses `<issuer>/.well-known/openid-configuration`. A disabled flag or incomplete settings hides the sign-in button. Setting `SSO_OIDC_PRESET` together with any non-blank `SSO_OIDC_ISSUER` other than the preset's issuer is rejected as a conflict, and an unknown preset is treated as invalid; either way SSO stays off.
+## Who can sign in
 
-`/api/setup/status` reports an `sso` entry with `configured`, `missing`, and `conflicting` setting names; it never returns credential values. `sso.enabled` is true only when the sign-in handler will actually mount, which also needs `BETTER_AUTH_SECRET` (at least 32 characters) and the `AGENT_AUDIT` database binding, so those names appear in `missing` when absent. When the flag is on, the setup doctor reports the same readiness, and the sign-in button appears only when it is ready.
+Shiba checks these points at each sign-in:
 
-## Account and workspace policy
+- **The domain is allowed.** The match is exact: `example.com` does not cover `team.example.com`. If you set no domain, only the owner account can use single sign-on.
+- **The provider confirms the email.** It must return a signed ID token with `email` and `email_verified: true`.
+- **The Shiba account exists and its email is verified.** The email must be the same in both places.
 
-Only email addresses in `SSO_ALLOWED_DOMAINS`, or the bootstrap owner's email, can sign in through SSO. Domain matching is exact and ignores case: allowing `example.com` does not allow `other.example.com`. With no allowed domains, only the bootstrap owner can use SSO.
+The first owner account can sign in from any domain. Create it with the normal setup first, then verify its email address. To do that, open a team room, select **Work**, then **Check my account verification**.
 
-The provider must return a signed ID token with `email` and `email_verified: true`. Shiba also requires the existing local account to have a verified email. Providers without that verified email claim need a reviewed claim-mapping integration before they can be used.
+Everyone else needs an invitation first:
 
-This first version signs in and links existing accounts. Create the bootstrap owner through the existing setup flow. Other people must enroll using a workspace invitation and verify their email before using SSO. They still review and accept the workspace invitation separately. SSO does not grant workspace administration or deployment administration.
-
-`SSO_AUTO_JOIN` is reserved and has no effect in this version. Automatic account creation and automatic workspace membership are follow-up work. Keep using the [team invitation flow](/docs/team-workspaces/).
+1. [Invite the person](/docs/team-workspaces/#invite-a-person) to a team workspace.
+2. They create an account from the invitation, verify their email address and accept.
+3. After that, they can use the company sign-in button.
 
 ## Identity provider examples
 
-All examples use the redirect URI above and an authorization code application with a client secret. Restrict the application to your company's users in the identity provider as well as configuring Shiba's domain policy.
+Each example uses the redirect address above and a web application with a client secret. Also limit the application to your own company in the provider. Do not rely only on the domain list in Shiba.
 
 ### Okta
 
-Create an OIDC **Web Application**, enable the authorization code grant, and assign the intended users or groups. Use the issuer from the authorization server, for example `https://your-company.okta.com/oauth2/default`, as `SSO_OIDC_ISSUER`. Copy the application's client ID and secret into the corresponding Worker settings. See [Okta's issuer guidance](https://support.okta.com/help/s/article/use-of-the-issuer-located-under-the-openid-connect-id-token-app-settings).
+1. Create an OIDC **Web Application** with the authorization code grant.
+2. Assign the people or groups that can use Shiba.
+3. Set `SSO_OIDC_ISSUER` to your authorization server, such as `https://your-company.okta.com/oauth2/default`.
+4. Copy the client ID and secret to the Worker settings.
+
+See [Okta's issuer guide](https://support.okta.com/help/s/article/use-of-the-issuer-located-under-the-openid-connect-id-token-app-settings).
 
 ### Google Workspace
 
-Create a web application OAuth client in Google Cloud, add the redirect URI, and configure the consent screen for your organization's users. Set `SSO_OIDC_PRESET=google-workspace` and leave `SSO_OIDC_ISSUER` unset (setting it to `https://accounts.google.com` manually also works), then supply the client ID and secret. Set `SSO_ALLOWED_DOMAINS` to your Workspace email domains; selecting an internal consent screen alone does not replace Shiba's domain check. See [Google's OIDC guide](https://developers.google.com/identity/openid-connect/openid-connect).
+1. In Google Cloud, create an OAuth client for a web application and add the redirect address.
+2. Set up the consent screen for the people in your organization.
+3. Set `SSO_OIDC_PRESET=google-workspace` and leave `SSO_OIDC_ISSUER` empty.
+4. Copy the client ID and secret to the Worker settings.
+5. Set `SSO_ALLOWED_DOMAINS` to your Workspace domains. An internal consent screen does not replace this check.
+
+See [Google's OpenID Connect guide](https://developers.google.com/identity/openid-connect/openid-connect).
 
 ### Microsoft Entra
 
-Register an application for your tenant and add a **Web** redirect URI. Create a client secret and use the application client ID. Set the issuer to `https://login.microsoftonline.com/<tenant-id>/v2.0`; use your tenant ID rather than the `common` endpoint. Entra does not normally supply `email_verified`. This core version requires that claim, so the tenant URL below is a configuration reference; a reviewed verified-email mapping is follow-up work before Entra sign-in can be used. See [Microsoft's OIDC guide](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc).
+**Entra sign-in does not work yet.** Entra does not normally send `email_verified`, and Shiba refuses a sign-in without it.
+
+The values are here for reference. Register an application with a **Web** redirect address. The issuer is `https://login.microsoftonline.com/<tenant-id>/v2.0`, with your own tenant ID and not `common`. See [Microsoft's OpenID Connect guide](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc).
 
 ### Authentik
 
-Create an OAuth2/OIDC provider and an application, select authorization code flow, and set the exact redirect URI. Use per-provider issuer mode and set `SSO_OIDC_ISSUER=https://auth.example.com/application/o/<application-slug>/`. Copy the provider's client ID and secret, and include its `openid`, `email`, and `profile` scope mappings. See [Authentik's OAuth2 provider guide](https://docs.goauthentik.io/add-secure-apps/providers/oauth2).
+1. Create an OAuth2/OIDC provider and an application, with the authorization code flow.
+2. Set the exact redirect address.
+3. Use one issuer for each provider, and set `SSO_OIDC_ISSUER=https://auth.example.com/application/o/<application-slug>/`.
+4. Include the `openid`, `email` and `profile` scope mappings.
+5. Copy the client ID and secret to the Worker settings.
+
+See [Authentik's OAuth2 provider guide](https://docs.goauthentik.io/add-secure-apps/providers/oauth2).
 
 ## Verify sign-in
 
-Check `/api/auth/social-providers` for `sso.enabled: true`, then use **Continue with Company SSO** (or your configured display name). Test an allowed account and a disallowed domain. With the flag off, the endpoint reports `sso.enabled: false` and the button is hidden.
+1. Open `/api/auth/social-providers` on your dashboard address. It must show `sso` with `enabled: true`.
+2. On the sign-in page, select **Continue with Company SSO**, or the name that you set.
+3. Sign in with an account that is allowed.
+4. Try an account from another domain. Shiba must answer "Your email domain is not allowed to sign in with SSO."
 
-A live round trip needs a real identity provider and its registered application. Mocked issuer tests prove protocol handling, but do not prove your provider's user assignments, claim mappings, or deployed redirect URI.
+Always test with your real provider. The tests in the repository use a mock provider. They cannot check your user list, your claims or your redirect address.
+
+### If the button does not show
+
+Open `/api/setup/status` and read the `sso` entry. It lists the names of the settings and never their values:
+
+| Field | Meaning |
+| --- | --- |
+| `enabled` | The sign-in is ready. |
+| `configured` | These settings are fine. |
+| `missing` | These settings are empty or not valid. `AGENT_AUDIT` here means that the database binding is missing. |
+| `conflicting` | The preset and the issuer do not match. Remove one. |
+
+If nothing is missing or conflicting, check that `SHIBA_SSO_ENABLED` is `1`. While it is on, the setup doctor reports the same problems.
+
+## Related
+
+- [Work with your team](/docs/team-workspaces/) to invite people.
+- [Permissions and roles](/docs/permissions/) for what each person can do after sign-in.
+- [Configuration](/docs/configuration/) for the other Worker settings.
+- [Security and privacy](/docs/security/) for how sign-in is protected.

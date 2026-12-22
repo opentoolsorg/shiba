@@ -1,0 +1,20 @@
+---
+import '../../styles/crew.css';
+import '../../styles/film.css';
+import { renderFilm, type FilmSpec } from '../../lib/film';
+
+/** A short film of a made-up product screen. See src/data/films.ts for the jobs. */
+interface Props {
+	spec: FilmSpec;
+	/** Background behind the window, as a tint token. */
+	tint?: string;
+	class?: string;
+}
+const { spec, tint = 'var(--tint-sky)', class: className } = Astro.props;
+---
+
+<div class:list={['film', `film-${spec.kind}`, className]} style={`--tone:${tint}`} data-film={JSON.stringify(spec)} set:html={renderFilm(spec)} />
+<script>
+	import { startFilms } from '../../lib/film';
+	startFilms();
+</script>

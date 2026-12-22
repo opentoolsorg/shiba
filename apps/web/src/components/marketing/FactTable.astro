@@ -1,0 +1,27 @@
+---
+/** A table of plain facts. It scrolls inside its own box on a small screen, also by keyboard. */
+interface Props {
+	/** Names the scroll box for assistive technology. */
+	label: string;
+	/** Name of the first column. Hidden when it says nothing new. */
+	corner: string;
+	columns: string[];
+	rows: { name: string; cells: string[] }[];
+}
+const { label, corner, columns, rows } = Astro.props;
+---
+
+<p class="fine hint">Scroll sideways to see every column.</p>
+<div class="scroll" role="region" aria-label={label} tabindex="0">
+	<table class="cmp">
+		<thead><tr><th scope="col">{corner}</th>{columns.map((name) => <th scope="col">{name}</th>)}</tr></thead>
+		<tbody>{rows.map((row) => <tr><th scope="row">{row.name}</th>{row.cells.map((cell) => <td>{cell}</td>)}</tr>)}</tbody>
+	</table>
+</div>
+
+<style>
+	.hint { display: none; margin-bottom: .6rem; }
+	.cmp { border-radius: 0; }
+	.scroll .cmp :is(th, td) { vertical-align: top; padding-right: 1.4rem; }
+	@media (max-width: 760px) { .hint { display: block; } }
+</style>

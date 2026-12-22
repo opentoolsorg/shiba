@@ -1,0 +1,44 @@
+---
+import '../../styles/crew.css';
+import { CREW } from '../../data/crew';
+import { MOODS, TOOL_LEVELS, type ToolLevel } from '../../data/home';
+import { COATS, crew } from '../../lib/crew';
+
+/** The pose panel and the permission panel. home-demos.ts makes them work. */
+const coats = [{ id: 'main' as const, name: 'Shiba' }, ...CREW];
+const start = MOODS[2];
+const levels: ToolLevel[] = ['Ask', 'Auto', 'Off'];
+---
+
+<div class="duo" data-home-control>
+	<div>
+		<div class="panel pose" data-pose style="background:var(--tint-main)"><div class="who"><button type="button" class="pet" aria-label="Pet Shiba" data-mood set:html={crew({ state: start.state })} /></div></div>
+		<div class="panel under">
+			<p class="mood" aria-live="polite" data-mood-text>{start.text}</p>
+			<div data-needs-script>
+				<div class="seg" role="group" aria-label="Show a state">{MOODS.map((m) => <button type="button" aria-pressed={m === start ? 'true' : 'false'} data-state={m.state} data-text={m.text}>{m.label}</button>)}</div>
+				<div class="pills" role="group" aria-label="Choose an employee">{coats.map((c) => <button type="button" aria-pressed={c.id === 'main' ? 'true' : 'false'} data-coat={c.id}><i style={`background:${COATS[c.id]}`}></i>{c.name}</button>)}</div>
+			</div>
+		</div>
+	</div>
+	<div class="panel">
+		<h3>What may it do alone?</h3>
+		<div class="perm">
+			{TOOL_LEVELS.map((tool) => (
+				<div>
+					<div><b>{tool.name}</b><p>{tool.text}</p></div>
+					<div class="seg" role="group" aria-label={tool.name}>{levels.filter((level) => tool.lines[level]).map((level) => <button type="button" aria-pressed={level === tool.level ? 'true' : 'false'} data-level={level} data-text={tool.lines[level]}>{level}</button>)}</div>
+				</div>
+			))}
+		</div>
+		<div class="say"><div class="who" data-level-crew set:html={crew({})} /><p aria-live="polite" data-level-text>I look things up by myself. I ask before I change anything.</p></div>
+	</div>
+</div>
+
+<style>
+	.under { margin-top: 16px; }
+	.mood { margin-bottom: 1rem; font-size: 1.12rem; }
+	.seg + .pills { margin-top: 8px; }
+	.perm b { font-weight: 560; }
+	@media (scripting: none) { [data-needs-script] { display: none; } }
+</style>

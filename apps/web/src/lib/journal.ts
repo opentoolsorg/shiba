@@ -52,20 +52,31 @@ export function readingTime(body: string | undefined): number {
 	return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 }
 
+/** Ids of the posts that this post's text links to, in order. */
+function linkedPosts(post: JournalPost): string[] {
+	return [...(post.body ?? '').matchAll(/\]\(\/blog\/([a-z0-9-]+)\//g)].map((match) => match[1]!);
+}
+
 /**
- * Three posts to read next, excluding the current one. Posts in the same
- * category come first, then the rest; each group is newest first. Fewer than
- * `count` are returned only when the collection has fewer posts than that.
+ * Three posts to read next, without the current one and those in `skip`. Posts that
+ * this post links to come first, then posts that link to it, then the same category,
+ * then the rest. Each group is newest first.
  */
 export function relatedPosts(
 	current: JournalPost,
 	posts: readonly JournalPost[],
+	skip: readonly string[] = [],
 	count = 3,
 ): JournalPost[] {
-	const sameCategory = (p: JournalPost) => (p.data.category === current.data.category ? 0 : 1);
+	const linked = linkedPosts(current);
+	const rank = (p: JournalPost) => {
+		if (linked.includes(p.id)) return 0;
+		if (linkedPosts(p).includes(current.id)) return 1;
+		return p.data.category === current.data.category ? 2 : 3;
+	};
 	return posts
-		.filter((p) => p.id !== current.id)
-		.sort((a, b) => sameCategory(a) - sameCategory(b) || byDateDesc(a, b) || a.id.localeCompare(b.id))
+		.filter((p) => p.id !== current.id && !skip.includes(p.id))
+		.sort((a, b) => rank(a) - rank(b) || byDateDesc(a, b) || a.id.localeCompare(b.id))
 		.slice(0, count);
 }
 
@@ -87,19 +98,20 @@ export async function getPublishedPosts(): Promise<JournalPost[]> {
 
 export interface RenderedPost {
 	post: JournalPost;
-	Content: (props: Record<string, unknown>) => unknown;
-	headings: MarkdownHeading[];
+	/** The article as HTML, without the opening picture: the page draws its own cover. */
+	html: string;
 	toc: TocItem[];
 	minutes: number;
 	path: string;
 }
 
 export async function renderPost(post: JournalPost): Promise<RenderedPost> {
-	const { Content, headings } = await render(post);
+	const { headings } = await render(post);
+	const html = post.rendered?.html;
+	if (!html) throw new Error(`Blog post ${post.id} has no rendered text`);
 	return {
 		post,
-		Content: Content as RenderedPost['Content'],
-		headings,
+		html: html.replace(/^\s*<p>\s*<img [^>]*>\s*<\/p>/, ''),
 		toc: collectToc(headings),
 		minutes: readingTime(post.body),
 		path: `/blog/${post.id}/`,

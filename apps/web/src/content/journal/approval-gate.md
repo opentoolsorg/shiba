@@ -22,7 +22,7 @@ local prototype. Nothing in this post describes a verified live cloud run.
 
 <div class="callout">
   <span class="callout-label">Prototype status</span>
-  <p>The gate is covered by unit tests. <code>VERIFICATION.md</code> lists a live
+  <p>The gate is covered by unit tests. <code>docs/verification/verification.md</code> lists a live
   cloud run as not attempted, so treat the behaviour below as locally verified
   code, not as a deployment claim.</p>
 </div>

@@ -1,38 +1,50 @@
 ---
 title: Discord
-description: Queue a Shiba task from Discord and review it before work starts.
+description: Send a task to an AI employee from a Discord channel, approve it with a button, and get the result and files in the same channel.
 ---
 
-Use the `/shiba` command in a connected Discord channel or direct message. Shiba replies with a request you can review before allowing the work to start.
+Use Discord to give Shiba a task from a channel. Nothing starts until an approver chooses **Approve**.
 
 ## Before you start
 
-Your administrator must connect the Shiba app, register its command, and choose who can approve work. If `/shiba` is missing, ask them to check the installation.
+Your administrator connects the Shiba app to your server and chooses who can approve work. See [Discord setup](/docs/discord-setup/). If you do not see `/shiba`, ask them to check the setup.
 
 ## Send a task
 
-Choose `/shiba`, then enter a clear task and the GitHub repository URL:
+Choose `/shiba`. Then enter a clear task and the GitHub repository URL:
 
 ```text
 /shiba task: fix the broken README link repo: https://github.com/owner/repo
 ```
 
-You can omit `repo` when the channel has a default repository. Keep the request small enough that you can review its result.
+If the channel has a default repository, leave out `repo`. Keep the task small enough to check its result.
 
-## Review the approval
+If your administrator connected your server from the Shiba dashboard, you have two more ways to ask:
 
-Read the proposed task and repository, including any continuation messages for a long request. Choose **Approve** to allow it or **Reject** to stop it.
+- Mention the bot: `@Shiba fix the broken README link https://github.com/owner/repo`.
+- Right-click a message, choose **Apps**, then **Run with Shiba**. The text of that message becomes the task.
 
-Only configured approvers can decide. Discord approvals are handled in the channel, not on the dashboard. If a button refuses your decision, ask your administrator to check your access.
+With that setup, Shiba works only in connected servers. It does not work in direct messages.
 
-The first approval starts the run only. If approved repository work produces changes, Shiba posts a separate publication approval in the channel before pushing those changes and opening a pull request. Rejecting it leaves the completed work unpublished.
+To pick an employee, add its short name to the task, such as `employee:sales-report`.
 
-## Read the outcome
+## Approve the task
 
-Shiba posts progress and the result to the channel. Open any pull request link and check the changes and reported tests. Wait for the result and reported checks before adopting changes.
+1. Read the task and the repository. Shiba posts a long task in more than one message.
+2. Choose **Approve** to start the work, or **Reject** to stop it.
 
-## Setup
+Only people on the approver list can decide. You decide in the Discord channel. The dashboard does not show these requests. If a button refuses you, ask your administrator.
 
-For app installation, permissions, and command registration, see [Discord setup](/docs/discord-setup/).
+This approval starts the work only. If the work changes code, Shiba asks for a second approval in the channel. That one lets Shiba push the changes and open a pull request. If you reject it, the finished work stays unpublished.
 
-Related: [Approvals](/docs/approval-gates/) · [Slack](/docs/slack/) · [Telegram](/docs/telegram/)
+## Read the result
+
+Shiba posts progress and the result in the channel. Open the pull request link, if there is one, and check the changes and the tests.
+
+If the task creates named files, Shiba attaches them. Everyone in the channel can open them. The limit is 20 MiB for each file.
+
+## Related
+
+- [Chat commands](/docs/chat-commands/)
+- [Approvals](/docs/approval-gates/)
+- [Discord setup](/docs/discord-setup/)

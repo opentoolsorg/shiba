@@ -3,106 +3,96 @@ import SalesPage from '../components/marketing/SalesPage.astro';
 
 const description = 'How Shiba secures AI agents: human approval before any sandbox starts, credentials kept out of containers, repo-scoped GitHub access, and known gaps.';
 const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'WebPage',
-  name: 'AI agent security: approvals and credential isolation',
-  description,
-  url: 'https://tryshiba.dev/security/',
+	'@context': 'https://schema.org',
+	'@type': 'WebPage',
+	name: 'AI agent security: approvals and credential isolation',
+	description,
+	url: 'https://tryshiba.dev/security/',
 };
+
+const path = [
+	{ title: 'Prepared', text: 'Shiba writes the plan' },
+	{ title: 'Frozen', text: 'The job cannot change after you read it' },
+	{ title: 'Approved', text: 'A person says yes', you: true },
+	{ title: 'Run', text: 'In a separate workspace' },
+	{ title: 'Recorded', text: 'The run leaves a receipt' },
+];
+const gaps = [
+	'We have no dated proof yet of a live coding run in the cloud.',
+	'There was no independent security audit.',
+	'We have no SOC 2, ISO or other compliance certificate.',
+	'Not every integration has the same depth, or the same amount of checks.',
+	'One installation belongs to one account. It does not separate several customers from each other.',
+	'Automated tests cover the key and network limits. There was no penetration test of the cloud setup.',
+	'Sign-in options that you turn on can have weaker limits than the default setup.',
+	'The managed cloud plan is not live, so there is no managed security service yet.',
+];
 ---
+
 <SalesPage
-  title="AI agent security: approvals and credential isolation | Shiba"
-  description={description}
-  path="/security/"
-  eyebrow="Security"
-  heading="AI agent security that starts with approval."
-  lead="Shiba is built around a narrow rule. Software can prepare work, but no sandbox starts until a person approves it. Model credentials stay outside the container, and GitHub access is limited to the approved repository."
-  schema={schema}
+	title="AI agent security: approvals and credential isolation | Shiba"
+	description={description}
+	path="/security/"
+	crumb="Security"
+	heading="No run starts without a yes."
+	lead="Shiba can prepare work. No workspace run starts until a person approves the exact job."
+	coat="engineering"
+	state="thinking"
+	more={{ label: 'Read the full guide', href: '/docs/security/' }}
+	end={{ title: 'Read it before you run it.', lead: 'The guide shows each control, and where it ends.' }}
+	schema={schema}
 >
-  <section aria-labelledby="controls-title">
-    <h2 id="controls-title">Implemented controls</h2>
-    <div class="sales-grid">
-      <article class="sales-card">
-        <h3>Approval gate</h3>
-        <p>Queueing work creates an approval. The execution sandbox does not start before a person approves the exact frozen input. Rejection leaves the work unexecuted. See <a href="/docs/approval-gates/">how approval gates work</a>.</p>
-      </article>
-      <article class="sales-card">
-        <h3>Frozen input</h3>
-        <p>The reviewer can inspect the task, target, runtime, route, required files, publishing choice, expiry, and hash-bound input before deciding.</p>
-      </article>
-      <article class="sales-card">
-        <h3>Receipts</h3>
-        <p>Runs preserve evidence about authority, execution state, output references, verification results, and remaining gaps. A receipt is evidence for its own run, not a general reliability claim.</p>
-      </article>
-      <article class="sales-card">
-        <h3>Credential boundary</h3>
-        <p>On the default lanes, model and subscription credentials are not supplied to the container. The sandbox holds a placeholder key, and the Worker attaches the real credential at the egress boundary.</p>
-      </article>
-      <article class="sales-card">
-        <h3>Scoped repository access</h3>
-        <p>GitHub egress is denied until a run is approved for one repository path. After approval, requests outside that path are refused. Approval for one repository is not general permission over the account.</p>
-      </article>
-      <article class="sales-card">
-        <h3>Inspectable source</h3>
-        <p>The public AGPL codebase lets operators inspect the control flow instead of relying only on vendor copy.</p>
-      </article>
-    </div>
-  </section>
+	<section class="tight" aria-label="The path of one run">
+		<div class="wrap stepsline">{path.map((step) => <div class:list={[step.you && 'you']}><b>{step.title}</b><span>{step.text}</span></div>)}</div>
+	</section>
 
-  <section aria-labelledby="egress-title">
-    <h2 id="egress-title">Keys and egress</h2>
-    <div class="sales-grid">
-      <article class="sales-card">
-        <h3>Model keys</h3>
-        <p>Model and subscription tokens are attached in the Worker egress proxy. The sandbox sees a placeholder, never the real bearer or refresh token. Lanes differ, so read <a href="/docs/model-auth/">model authentication</a> before enabling a non-default one.</p>
-      </article>
-      <article class="sales-card">
-        <h3>GitHub tokens</h3>
-        <p>The GitHub token is attached in the Worker, not in the container, and only for the approved repository path. It is not a general GitHub credential for repository code.</p>
-      </article>
-      <article class="sales-card">
-        <h3>Sandbox egress</h3>
-        <p>Outbound hosts from the sandbox are checked against an allowlist. Hosts that are not on it are refused, and GitHub is refused by default until a repository is approved.</p>
-      </article>
-    </div>
-  </section>
+	<section class="tight">
+		<div class="wrap">
+			<h2 class="mb">What is built today.</h2>
+			<div class="cards3">
+				<article><h3>Approval before each run</h3><p>New work makes an approval card. If you say no, nothing runs. See <a href="/docs/approval-gates/">how approvals work</a>.</p></article>
+				<article><h3>You see the exact job</h3><p>The card shows the task, the place, the AI tool and the files. It also shows the publishing choice and the end time. A digital fingerprint (a hash) ties your yes to that exact text.</p></article>
+				<article><h3>Publishing is separate</h3><p>A yes to the work does not approve a pull request or a post.</p></article>
+				<article><h3>Old requests expire</h3><p>A run request that waits for 24 hours must be made again.</p></article>
+				<article><h3>Each run leaves a receipt</h3><p>It keeps who approved, what ran, the output, the checks and the gaps. A receipt proves its own run only.</p></article>
+				<article><h3>You can read the code</h3><p>Shiba is open source under AGPL-3.0. You do not have to trust our words alone.</p></article>
+			</div>
+		</div>
+	</section>
 
-  <section aria-labelledby="not-implemented-title">
-    <h2 id="not-implemented-title">What is not implemented yet</h2>
-    <div class="sales-card">
-      <ul class="sales-list">
-        <li>No dated live cloud coding run is claimed yet.</li>
-        <li>No independent security audit is claimed.</li>
-        <li>No SOC 2, ISO, or enterprise compliance certification is claimed.</li>
-        <li>No guarantee is made that every integration has equal capability or verification depth.</li>
-        <li>No cross-customer multi-tenant isolation. Each installation is owned by one account.</li>
-        <li>The credential and egress boundaries are covered by automated tests, not a cloud penetration test.</li>
-        <li>Opt-in authentication lanes can have weaker limits than the default credential boundary.</li>
-        <li>Managed Cloud Team security operations are not yet available because that plan is not yet live.</li>
-      </ul>
-    </div>
-    <p class="sales-note">Read the current verification evidence before using Shiba for important work. A deployed prototype is not the same as production proof.</p>
-  </section>
+	<section class="tight">
+		<div class="wrap">
+			<h2 class="mb">Keys, code and websites.</h2>
+			<div class="cards3">
+				<article><h3>Your keys stay outside</h3><p>On the default setup, the workspace holds a placeholder. The real key is added outside it. Other setups differ, so read <a href="/docs/model-auth/">model sign-in</a> before you turn one on.</p></article>
+				<article><h3>One repository at a time</h3><p>Code access opens only for the repository you approved. Requests to other repositories are refused. The GitHub token never enters the workspace.</p></article>
+				<article><h3>Few places to reach</h3><p>The workspace can reach only the websites and services on a short list. GitHub is closed until you approve a repository.</p></article>
+			</div>
+		</div>
+	</section>
 
-  <section aria-labelledby="operator-title">
-    <h2 id="operator-title">Operator responsibilities</h2>
-    <div class="sales-grid two">
-      <article class="sales-card">
-        <h3>You control access</h3>
-        <p>Choose who can sign in, which repositories can be approved, which provider lanes exist, and who may publish or connect external systems. See <a href="/docs/permissions/">permissions and roles</a>.</p>
-      </article>
-      <article class="sales-card">
-        <h3>You verify evidence</h3>
-        <p>Review the exact approval, inspect output, read failures, and decide whether the result is safe to use. Shiba keeps evidence visible. It does not remove judgment.</p>
-      </article>
-    </div>
-    <div class="sales-actions">
-      <a href="/docs/security/">Read the operator security guide</a>
-      <a href="https://github.com/opentoolsorg/shiba/tree/main/docs/verification" target="_blank" rel="noopener noreferrer">Inspect verification evidence</a>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="gaps-title">
+		<div class="wrap honest">
+			<div><h2 id="gaps-title">What is not ready, or not proven.</h2><p class="lead">You should know this before you trust us with work.</p></div>
+			<div>
+				<ul>{gaps.map((gap) => <li>{gap}</li>)}</ul>
+				<p class="note">Read the current evidence before you use Shiba for important work. Shiba is online, but it is a prototype. It is not proven for production.</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight">
+		<div class="wrap">
+			<h2 class="mb">Your part.</h2>
+			<div class="duo">
+				<div class="panel"><h3>You control access</h3><p>Choose who can sign in, which repositories can be approved, and which AI sign-ins exist. Choose who may publish or connect other systems. See <a href="/docs/permissions/">permissions and roles</a>.</p></div>
+				<div class="panel"><h3>You check the result</h3><p>Read the approval, the output and the failures. Then decide if the result is safe to use. Shiba shows the evidence. The judgment stays with you.</p></div>
+			</div>
+			<div class="row after"><a class="btn quiet" href="/docs/security/">Read the operator security guide</a><a class="btn quiet" href="https://github.com/opentoolsorg/shiba/tree/main/docs/verification">See the evidence on GitHub</a></div>
+		</div>
+	</section>
 </SalesPage>
 
 <style>
-  p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+	.panel p { margin-top: .5rem; color: var(--muted); }
 </style>

@@ -1,15 +1,73 @@
 ---
 import CatalogPage from '../../components/marketing/CatalogPage.astro';
+import CatalogTile from '../../components/marketing/CatalogTile.astro';
+import { BUSINESSES } from '../../data/businesses';
 import { INDUSTRIES } from '../../data/marketing-catalogs';
+import { industryTagline } from '../../data/marketing-navigation';
+
+const first = new Set(BUSINESSES.map((b) => b.slug));
+const others = INDUSTRIES.filter((item) => !first.has(item.slug));
+const states = ['done', 'idle', 'thinking', 'asking', 'idle'] as const;
 ---
+
 <CatalogPage
-  title="AI employees by industry: approval-first playbooks | Shiba"
-  description="Industry playbooks for AI employees, from SaaS, agencies and e-commerce to accounting, legal and HR. Each names the work prepared and what a person approves."
-  path="/industries/"
-  eyebrow="Industries"
-  headline="One workforce, shaped to the work."
-  lead="Industry playbooks for using Shiba employees with concrete output, visible review, and strict execution boundaries."
-  items={INDUSTRIES}
-  basePath="/industries"
-  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Industries', path: '/industries/' }]}
-/>
+	title="AI employees by industry: approval-first playbooks | Shiba"
+	description="Industry playbooks for AI employees, from SaaS, agencies and e-commerce to accounting, legal and HR. Each names the work prepared and what a person approves."
+	path="/industries/"
+	headline="One crew, for your kind of work."
+	lead="Find your business. Each page names the work that Shiba prepares, and what waits for your yes."
+	coat="sales"
+	more={{ label: 'Meet the crew', href: '/employees/' }}
+	items={[...BUSINESSES, ...others]}
+	guides={[
+		{ href: '/research/human-review-economics/', title: 'The economics of human review', text: 'Choose work where the draft saves more time than the check.' },
+		{ href: '/research/ai-employee-briefs/', title: 'Writing employee briefs', text: 'Say what you want back, what to use, and where to stop.' },
+		{ href: '/features/approval-gates/', title: 'Approval gates', text: 'The yes that every kind of business keeps.' },
+	]}
+	end={{ title: 'Try it on one real job.', lead: 'Pick the one you put off last week.' }}
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Industries', path: '/industries/' }]}
+>
+	<section class="tight" aria-label="Small businesses">
+		<ul class="wrap five">
+			{BUSINESSES.map((b, index) => (
+				<CatalogTile href={`/industries/${b.slug}/`} name={b.name} text={b.title} note={b.menu} coat={b.coat} state={states[index]} />
+			))}
+		</ul>
+	</section>
+
+	<section class="tight" aria-labelledby="more-industries">
+		<div class="wrap">
+			<div class="top">
+				<h2 id="more-industries">More industries</h2>
+				<p class="lead">The same crew and the same rule: nothing runs before a yes.</p>
+			</div>
+			<ul class="list">
+				{others.map((item) => (
+					<li><a href={`/industries/${item.slug}/`}><b>{item.name}</b><span>{industryTagline(item)}</span></a></li>
+				))}
+			</ul>
+		</div>
+	</section>
+</CatalogPage>
+
+<style>
+	.five { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-block: 0; padding: 0; list-style: none; }
+	.five > :global(li) { grid-column: span 2; }
+	.five > :global(li:nth-child(-n + 2)) { grid-column: span 3; }
+	.list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(1.4rem, 3vw, 3rem); margin: 0; padding: 0; list-style: none; }
+	.list li { display: grid; border-top: 1px solid var(--line); }
+	.list a { display: grid; align-content: start; gap: .15rem; min-height: 44px; padding: 1rem 0 1.15rem; color: var(--ink); text-decoration: none; }
+	.list b { font-size: 1.15rem; font-weight: 560; line-height: 1.3; letter-spacing: -.02em; }
+	.list span { color: var(--muted); font-size: .98rem; line-height: 1.45; }
+	@media (hover: hover) { .list a:hover b { color: var(--link); text-decoration: underline; text-underline-offset: 4px; } }
+	@media (max-width: 980px) {
+		.five > :global(li:nth-child(n)) { grid-column: span 3; }
+		.five > :global(li:last-child) { grid-column: 1 / -1; }
+		.list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 640px) {
+		.five { grid-template-columns: minmax(0, 1fr); }
+		.five > :global(li:nth-child(n)) { grid-column: auto; }
+		.list { grid-template-columns: minmax(0, 1fr); }
+	}
+</style>

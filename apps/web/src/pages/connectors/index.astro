@@ -1,0 +1,217 @@
+---
+import AppMark from '../../components/connectors/AppMark.astro';
+import ConnectorGrid from '../../components/connectors/ConnectorGrid.astro';
+import Crew from '../../components/crew/Crew.astro';
+import Film from '../../components/film/Film.astro';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import { CONNECTORS, KINDS, STATES, type ConnectorKind, type ConnectorState } from '../../data/connectors';
+import { LINK_FILM } from '../../data/films';
+import { REQUEST_BODY, REQUEST_URL, requestLink } from '../../lib/connector-request';
+
+const path = '/connectors/';
+const title = 'Connectors: use Shiba with your chat, email and apps';
+const description = 'Ask Shiba for work from Slack, Teams, Telegram, Discord, Linear or email. Then connect an app like Google Drive or HubSpot, and choose who may use it.';
+const schema = {
+	'@context': 'https://schema.org',
+	'@type': 'CollectionPage',
+	name: title,
+	description,
+	url: `https://tryshiba.dev${path}`,
+	mainEntity: { '@type': 'ItemList', numberOfItems: CONNECTORS.length },
+};
+
+const kinds = (Object.keys(KINDS) as ConnectorKind[]).map((id) => ({ id, label: KINDS[id], count: CONNECTORS.filter((app) => app.kind === id).length }));
+const states = (Object.keys(STATES) as ConnectorState[]).map((id) => ({ id, label: STATES[id].label, count: CONNECTORS.filter((app) => app.state === id).length }));
+const filters = [
+	{ key: 'kind', label: 'Kind of app', all: 'All', options: kinds },
+	{ key: 'state', label: 'State', all: 'Any', options: states },
+];
+const marks = CONNECTORS.filter((app) => app.logo);
+const lanes = [0, 1].map((lane) => marks.filter((_, i) => i % 2 === lane).slice(0, 14));
+const facts = [
+	{ title: 'Yours first', text: 'An account that you connect is yours. A team account needs its own yes.' },
+	{ title: 'One employee at a time', text: 'A connected app is not open to the whole crew. You choose who uses it.' },
+	{ title: 'Off means off', text: 'Remove an app at any time. An old approval cannot bring it back.' },
+];
+---
+
+<MarketingPage fresh title={title} description={description} path={path} schema={schema} breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Connectors', path }]}>
+	<div class="conn" data-connectors>
+		<section class="ptop chero">
+			<div class="drift" aria-hidden="true">
+				{lanes.map((lane) => <div class="lane">{[...lane, ...lane].map((app) => <AppMark name={app.name} logo={app.logo} size={38} />)}</div>)}
+			</div>
+			<div class="wrap">
+				<h1>Connect the tools you already use.</h1>
+				<p class="lead">Your crew works in the apps your team knows. You sign in, and you choose what it may do.</p>
+				<label class="find needs-js">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M16.500 16.500L21 21" /></svg>
+					<span class="sr-only">Search the apps</span>
+					<input type="search" placeholder={`Search ${CONNECTORS.length} apps`} autocomplete="off" spellcheck="false" data-find />
+				</label>
+			</div>
+		</section>
+
+		<section class="tight">
+			<div class="wrap cshell">
+				<div class="cside needs-js">
+					{filters.map((filter) => (
+						<div class="ckinds" role="group" aria-labelledby={`by-${filter.key}`} data-filter={filter.key}>
+							<p id={`by-${filter.key}`}>{filter.label}</p>
+							<div>
+								<button type="button" aria-pressed="true" data-value="">{filter.all}<span>{CONNECTORS.length}</span></button>
+								{filter.options.map((option) => <button type="button" aria-pressed="false" data-value={option.id}>{option.label}<span>{option.count}</span></button>)}
+							</div>
+						</div>
+					))}
+				</div>
+				<div>
+					<h2 class="sr-only">All the apps</h2>
+					<p class="fine" aria-live="polite" data-say>Built-in apps come first. You still connect your own account.</p>
+					<ConnectorGrid apps={CONNECTORS} />
+					<div class="cnone" data-none hidden>
+						<div><Crew coat="research" state="thinking" /></div>
+						<h3>No app here fits that search.</h3>
+						<p>Ask for the one you need. We read every request.</p>
+						<a class="btn small" href={requestLink('an app')} target="_blank" rel="noopener noreferrer" data-ask-link>Ask for it<span class="sr-only"> (opens in a new tab)</span></a>
+					</div>
+					<p class="fine under">An app on this page is not connected yet. A person sets up each one. Names and logos belong to their owners, and do not mean that they support Shiba.</p>
+					<div class="row after"><a class="btn quiet" href="/marketplace/?type=integration">See every setup guide</a><a class="btn quiet" href="/docs/connections/">Read how access works</a></div>
+				</div>
+			</div>
+		</section>
+
+		<section class="tight">
+			<div class="wrap">
+				<div class="top"><h2>Connected in four steps.</h2><p class="lead">You do the sign-in. Never put a password in a job. Then you choose what an employee may do.</p></div>
+				<Film spec={LINK_FILM} tint="var(--tint-support)" class="bigfilm" />
+				<p class="fine filmnote">A made-up example. The screens are simplified.</p>
+			</div>
+		</section>
+
+		<section class="tight" aria-label="Who can use a connected app">
+			<div class="wrap split3">{facts.map((fact) => <div><h2>{fact.title}</h2><p>{fact.text}</p></div>)}</div>
+		</section>
+
+		<section class="tight">
+			<div class="wrap">
+				<div class="askcard">
+					<div>
+						<h2>Missing an app?</h2>
+						<p class="lead">Tell us its name, and what you want to do with it.</p>
+						{/* A plain form, so it also works with scripts off. The script only adds words to the title. */}
+						<form action={REQUEST_URL} method="get" target="_blank" data-ask-form>
+							<label class="sr-only" for="ask-name">Name of the app</label>
+							<input id="ask-name" type="text" name="title" required maxlength="60" placeholder="Name of the app" autocomplete="off" />
+							<input type="hidden" name="body" value={REQUEST_BODY} />
+							<button class="btn" type="submit">Ask for it<span class="sr-only"> (opens in a new tab)</span></button>
+						</form>
+						<p class="fine">This opens a request on Shiba’s public GitHub page. You read it, and you send it there.</p>
+					</div>
+					<div class="askcrew"><Crew coat="support" state="asking" /></div>
+				</div>
+			</div>
+		</section>
+	</div>
+</MarketingPage>
+
+<script>
+	import { requestLink, requestTitle } from '../../lib/connector-request';
+
+	const page = document.querySelector<HTMLElement>('[data-connectors]');
+	if (page) {
+		const find = page.querySelector<HTMLInputElement>('[data-find]')!;
+		const say = page.querySelector<HTMLElement>('[data-say]')!;
+		const none = page.querySelector<HTMLElement>('[data-none]')!;
+		const askLink = page.querySelector<HTMLAnchorElement>('[data-ask-link]')!;
+		const cards = [...page.querySelectorAll<HTMLElement>('[data-cards] > li')];
+		const first = say.textContent ?? '';
+		const pick: Record<string, string> = { kind: '', state: '' };
+
+		const draw = (): void => {
+			const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+			let shown = 0;
+			for (const card of cards) {
+				const fits = (!pick.kind || card.dataset.kind === pick.kind) && (!pick.state || card.dataset.state === pick.state) && words.every((word) => card.dataset.words?.includes(word));
+				card.hidden = !fits;
+				if (fits) shown += 1;
+			}
+			none.hidden = shown > 0;
+			say.textContent = shown === cards.length ? first : `${shown} ${shown === 1 ? 'app' : 'apps'}`;
+			askLink.href = requestLink(find.value.trim().slice(0, 60) || 'an app');
+		};
+
+		find.addEventListener('input', draw);
+		page.querySelectorAll<HTMLElement>('[data-filter]').forEach((group) => {
+			const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
+			buttons.forEach((button) => button.addEventListener('click', () => {
+				pick[group.dataset.filter!] = button.dataset.value ?? '';
+				buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+				draw();
+			}));
+		});
+		// The browser can bring back an old search after Back.
+		if (find.value) draw();
+
+		page.querySelector<HTMLFormElement>('[data-ask-form]')?.addEventListener('formdata', (event) => {
+			event.formData.set('title', requestTitle(String(event.formData.get('title') ?? '').trim()));
+		});
+	}
+</script>
+
+<style>
+	:global(html:not(.nav-js)) .needs-js { display: none; }
+	.chero { padding-top: 0; }
+	.chero .wrap { grid-template-columns: minmax(0, 1fr); }
+	.conn .chero h1 { max-width: 14ch; }
+	.drift { display: grid; gap: 12px; margin-bottom: clamp(20px, 3vw, 40px); overflow: hidden; -webkit-mask: linear-gradient(90deg, #0000, #000 12% 88%, #0000); mask: linear-gradient(90deg, #0000, #000 12% 88%, #0000); }
+	.lane { --tile: 84px; --round: 22px; display: flex; width: max-content; }
+	.lane:nth-child(2) { margin-left: -60px; }
+	/* A margin, not a gap: two equal halves keep the loop free of a jump. */
+	.lane :global(.amark) { margin-right: 12px; }
+
+	.find { display: flex; align-items: center; gap: .7rem; width: min(100%, 560px); min-height: 62px; margin-top: 1.9rem; padding: 0 1.4rem; border: 1px solid var(--input-border); border-radius: 99px; background: var(--card); }
+	.find:focus-within { outline: 3px solid var(--link); outline-offset: 3px; }
+	.find svg { flex: none; width: 22px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+	.conn .find input { flex: 1; min-height: 56px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; font-size: 1.08rem; outline: none; }
+	.conn input::placeholder { color: var(--muted); opacity: 1; }
+
+	.cshell { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: clamp(1.4rem, 3vw, 3rem); align-items: start; }
+	:global(html:not(.nav-js)) .cshell { grid-template-columns: minmax(0, 1fr); }
+	.cside { position: sticky; top: 88px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; max-height: calc(100vh - 100px); padding: 4px; overflow-y: auto; scrollbar-width: thin; }
+	.ckinds > p { margin: 0 0 .4rem .8rem; font-weight: 560; }
+	.ckinds > div { display: grid; gap: 2px; }
+	.ckinds button { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; padding: 0 .8rem; border: 0; border-radius: 13px; background: none; font-size: .98rem; text-align: left; }
+	.ckinds span { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+	.ckinds [aria-pressed='true'] { background: var(--panel); font-weight: 560; }
+	@media (hover: hover) { .ckinds button:hover { background: var(--panel); } }
+
+	.cnone { display: grid; justify-items: center; gap: .5rem; padding: 2rem 0; text-align: center; }
+	.cnone > div { width: 170px; }
+	.cnone p { margin-bottom: .8rem; color: var(--muted); }
+	.under { max-width: 46rem; margin-top: 1.4rem; }
+	.after { margin-top: 1.2rem; }
+
+	.askcard { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; overflow: hidden; border-radius: 36px; background: var(--tint-support); }
+	.askcard > div:first-child { padding: clamp(26px, 5vw, 68px); }
+	.askcard :is(.lead, .fine) { color: var(--tint-ink); }
+	.askcard form { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.6rem 0 .8rem; }
+	.conn .askcard input { flex: 1 1 220px; min-height: 52px; padding: 0 1.3rem; border: 1px solid var(--input-border); border-radius: 99px; background: var(--card); color: var(--ink); font: inherit; }
+	.askcrew { width: min(78%, 300px); margin: 0 auto -8px; }
+
+	@media (max-width: 980px) {
+		.cshell, .askcard { grid-template-columns: minmax(0, 1fr); }
+		.cside { position: static; gap: .8rem; max-height: none; padding: 0; overflow: visible; }
+		.ckinds > p { margin-left: .2rem; }
+		.ckinds > div { display: flex; gap: 6px; margin: -6px; padding: 6px; overflow-x: auto; scrollbar-width: none; }
+		.ckinds button { flex: none; background: var(--panel); }
+		.ckinds [aria-pressed='true'], .ckinds [aria-pressed='true'] span { background: var(--ink); color: var(--page); }
+		.askcrew { width: 190px; }
+	}
+	@media (max-width: 640px) { .lane { --tile: 66px; --round: 18px; } }
+	@media (prefers-reduced-motion: no-preference) {
+		.lane { animation: lane 60s linear infinite; }
+		.lane:nth-child(2) { animation-direction: reverse; animation-duration: 74s; }
+	}
+	@keyframes lane { to { transform: translateX(-50%); } }
+</style>

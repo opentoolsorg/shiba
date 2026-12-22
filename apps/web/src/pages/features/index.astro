@@ -1,15 +1,50 @@
 ---
 import CatalogPage from '../../components/marketing/CatalogPage.astro';
+import CatalogTile from '../../components/marketing/CatalogTile.astro';
 import { FEATURES } from '../../data/marketing-catalogs';
+import type { Coat, CrewState } from '../../lib/crew';
+
+/** Who shows each feature. A new feature gets the main Shiba until it has its own. */
+const WHO: Record<string, [Coat, CrewState]> = {
+	'approval-gates': ['main', 'asking'],
+	'self-hosted-control': ['engineering', 'idle'],
+	'employee-templates': ['marketing', 'done'],
+	'private-workspaces': ['research', 'thinking'],
+	'reviewable-runs': ['operations', 'done'],
+	'integration-catalog': ['support', 'idle'],
+};
 ---
+
 <CatalogPage
-  title="AI employee features: approval gates and self-hosting | Shiba"
-  description="Explore Shiba features: approval gates, self-hosted control, employee templates, private workspaces, reviewable runs, and bounded integrations."
-  path="/features/"
-  eyebrow="Features"
-  headline="The control plane for AI employees."
-  lead="Approval gates, self-hosted control, employee templates, private workspaces, reviewable runs and integrations. Each one states its boundary."
-  items={FEATURES}
-  basePath="/features"
-  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Features', path: '/features/' }]}
-/>
+	title="AI employee features: approval gates and self-hosting | Shiba"
+	description="Explore Shiba features: approval gates, self-hosted control, employee templates, private workspaces, reviewable runs, and app connections."
+	path="/features/"
+	headline="What Shiba can do."
+	lead="Each page shows one part of Shiba, what you get, and where it stops."
+	coat="operations"
+	state="done"
+	more={{ label: 'See how it works', href: '/how-it-works/' }}
+	items={FEATURES}
+	guides={[
+		{ href: '/research/approval-first-ai/', title: 'Approval-first AI operations', text: 'Why drafting, running and publishing are three separate decisions.' },
+		{ href: '/research/self-hosted-agent-architecture/', title: 'Self-hosted agent architecture', text: 'What changes when files, keys and runs live in your own installation.' },
+		{ href: '/blog/approval-gate/', title: 'The approval gate', text: 'How a request becomes one clear decision before a run starts.' },
+	]}
+	end={{ title: 'Try the parts on one job.', lead: 'Give Shiba something small, and read each step.' }}
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Features', path: '/features/' }]}
+>
+	<section class="tight" aria-label="Features">
+		<ul class="wrap tiles">
+			{FEATURES.map((item) => {
+				const [coat, state] = WHO[item.slug] ?? ['main', 'idle'];
+				return <CatalogTile href={`/features/${item.slug}/`} name={item.name} text={item.summary} note={item.outcome} coat={coat} state={state} />;
+			})}
+		</ul>
+	</section>
+</CatalogPage>
+
+<style>
+	.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block: 0; padding: 0; list-style: none; }
+	@media (max-width: 980px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@media (max-width: 640px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+</style>

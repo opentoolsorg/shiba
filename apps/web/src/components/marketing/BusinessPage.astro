@@ -1,0 +1,80 @@
+---
+import '../../styles/crew.css';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import Film from '../film/Film.astro';
+import PageEnd from '../site/PageEnd.astro';
+import PageTop from '../site/PageTop.astro';
+import AppMarks from './AppMarks.astro';
+import DetailQuestions from './DetailQuestions.astro';
+import OtherPages from './OtherPages.astro';
+import { BUSINESSES, type Business } from '../../data/businesses';
+import { JOB_FILMS } from '../../data/films';
+import { INDUSTRY_PLAYBOOKS } from '../../data/industry-playbooks';
+import { INDUSTRIES, type MarketingItem } from '../../data/marketing-catalogs';
+import { crew } from '../../lib/crew';
+import { detailMeta, relatedItems } from '../../lib/detail-page';
+
+/** The page of one kind of small business that Shiba is made for first. */
+interface Props {
+	item: MarketingItem;
+	business: Business;
+	breadcrumbs: Array<{ name: string; path: string }>;
+}
+const { item, business, breadcrumbs } = Astro.props;
+const { path, title, description, questions, schema } = detailMeta({ item, basePath: '/industries' });
+const playbook = INDUSTRY_PLAYBOOKS[item.slug];
+const others = BUSINESSES.filter((entry) => entry.slug !== business.slug);
+const alsoSee = relatedItems(item, INDUSTRIES).filter((entry) => !BUSINESSES.some((known) => known.slug === entry.slug));
+---
+
+<MarketingPage fresh title={title} description={description} path={path} breadcrumbs={breadcrumbs} schema={schema}>
+	<PageTop title={business.title} lead={business.lead} coat={business.coat} more={{ label: 'See how it works', href: '/how-it-works/' }} />
+	<div class="wrap"><Film class="bigfilm" spec={JOB_FILMS[business.film]} tint={`var(--tint-${business.coat})`} /><p class="fine filmnote">A made-up example. The screens are simplified.</p></div>
+
+	<section aria-labelledby="jobs-title">
+		<div class="wrap">
+			<div class="top"><h2 id="jobs-title">Good first jobs.</h2><p class="lead">Each one ends with something you can open and check.</p></div>
+			<div class="firsts">
+				{business.jobs.map((job) => <article style={`--tone:var(--tint-${job.coat})`}><span class="fc" set:html={crew({ coat: job.coat, head: true })} /><h3>{job.title}</h3><p>{job.text}</p></article>)}
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="stays-title">
+		<div class="wrap honest">
+			<div><h2 id="stays-title">What stays with you.</h2><p class="lead">Shiba prepares. These steps wait for a person.</p></div>
+			<ul>{business.stays.map((step) => <li>{step}</li>)}</ul>
+		</div>
+	</section>
+
+	{playbook && <>
+		<section class="tight" aria-labelledby="pain-title">
+			<div class="wrap">
+				<div class="top"><h2 id="pain-title">{playbook.title}</h2><p class="lead">{playbook.lead}</p></div>
+				<div class="cards3">{playbook.painPoints.map((pain) => <article><h3>{pain.title}</h3><p>{pain.description}</p></article>)}</div>
+			</div>
+		</section>
+		<section class="tight" aria-labelledby="work-title">
+			<div class="wrap">
+				<div class="top"><h2 id="work-title">Every job starts from your own facts.</h2><p class="lead">Give Shiba a file or notes, or connect an app. A person sets up each app, and some are still planned.</p></div>
+				<div class="work">
+					{playbook.cards.map((card) => <article><div><h3>{card.title}</h3><p>{card.description}</p></div><AppMarks apps={card.logos} label="Example apps" /></article>)}
+				</div>
+			</div>
+		</section>
+	</>}
+
+	<DetailQuestions title="Before you start." questions={questions} needs={item.prerequisites} docs={{ label: item.ctaLabel ?? 'Read the docs', href: item.docsPath ?? '/docs/overview/' }} />
+	<OtherPages
+		title="Other teams"
+		pages={others.map((entry) => ({ name: entry.name, text: entry.menu, href: `/industries/${entry.slug}/`, coat: entry.coat }))}
+		more={[...alsoSee.map((entry) => ({ label: entry.name, href: `/industries/${entry.slug}/` })), { label: 'All industries', href: '/industries/' }]}
+	/>
+	<PageEnd title="Try it on one real job." lead="Pick the one you put off last week." />
+</MarketingPage>
+<style>
+	.work article { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem 4rem; align-items: center; padding-block: 1.5rem; border-top: 1px solid var(--line); }
+	.work article:last-child { border-bottom: 1px solid var(--line); }
+	.work p { margin-top: .35rem; color: var(--muted); }
+	@media (max-width: 980px) { .work article { grid-template-columns: minmax(0, 1fr); } }
+</style>
