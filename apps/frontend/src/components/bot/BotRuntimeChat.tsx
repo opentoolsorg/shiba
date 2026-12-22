@@ -1,10 +1,10 @@
 import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Activity, Bot, Check, ChevronDown, Copy, Eraser, ListChecks, LoaderCircle, Plus, Send, ShieldCheck, Users } from "lucide-react";
+import { Activity, Bot, Check, Copy, Eraser, ListChecks, LoaderCircle, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { runtimeDraftKey, runtimeDrafts } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
-import { employeeRole, starterTasks, type EmployeeRole } from "../../employee-templates";
+import { employeeRole, employeeRoleLabel, starterTasks, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "./BotPanel";
@@ -159,6 +159,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   // blocked here instead of letting the send fail after the fact.
   const modelGate = useComposerModelGate();
   const modelReasonId = useId();
+  const limitNoteId = useId();
 
   const setDraft = useCallback((value: string) => {
     if (onDraftChange) {
@@ -189,7 +190,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId),
       });
       const body = await response.json().catch(() => ({})) as Partial<EmployeeRuntimeState> & { error?: string };
-      if (!response.ok || !Array.isArray(body.messages)) throw new Error(plainError(body.error, `Runtime chat could not be loaded (${response.status}).`));
+      if (!response.ok || !Array.isArray(body.messages)) throw new Error(plainError(body.error, `The chat could not be loaded (${response.status}).`));
       if (request === loadRequest.current) {
         setMessages(body.messages.filter((message) => message.role === "user" || message.role === "assistant"));
         setExecutions(Array.isArray(body.executions) ? body.executions : []);
@@ -198,7 +199,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         setCanRecover(body.permissions?.canRecover === true);
       }
     } catch (cause) {
-      if (request === loadRequest.current) setLoadError(cause instanceof Error ? cause.message : "Runtime chat could not be loaded.");
+      if (request === loadRequest.current) setLoadError(cause instanceof Error ? cause.message : "The chat could not be loaded.");
     } finally {
       if (request === loadRequest.current) setLoading(false);
     }
@@ -260,7 +261,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => ({})) as { error?: string };
-          throw new Error(plainError(payload.error, `Runtime chat failed (${response.status}).`));
+          throw new Error(plainError(payload.error, `The employee did not answer (${response.status}).`));
         }
         await readSse(response, (event, eventId) => {
           if (typeof eventId === "number" && Number.isFinite(eventId)) lastSeq = Math.max(lastSeq, eventId);
@@ -323,7 +324,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     // The notice above the composer already says what to do; nothing is sent.
     if (modelGate.blocked) return;
     if (text.length > EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH) {
-      setError(`Runtime messages must be ${EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()} characters or fewer. Shorten the draft and try again.`);
+      setError(`A message can have ${EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()} characters or fewer. Make it shorter and send it again.`);
       return;
     }
     setBusy(true);
@@ -440,19 +441,25 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const liveContextMessages = summaryBoundaryIndex >= 0 ? messages.length - summaryBoundaryIndex - 1 : messages.length;
   const contextPercent = Math.min(100, Math.round((liveContextMessages / EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES) * 100));
   const uniqueTools = [...new Set(toolEvents.map((event) => event.toolName))];
-  const activeTool = [...toolEvents].reverse().find((event) => event.state === "call") ?? [...toolEvents].reverse()[0] ?? null;
   const pendingDelegations = delegations.filter((delegation) => delegation.status === "pending");
   const latestDelegation = [...delegations].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
   const delegationToolActive = activeExecution !== null && toolEvents.some((event) => event.toolName === "delegate_agent");
+  // Only a chat that works, or waits for somebody, has a status. The tools are under "Steps and context".
   const runtimeStatus = activeExecution
     ? latestDelegation?.status === "pending"
-      ? `Delegating to ${employeeLabel(latestDelegation.childEmployeeId, employeeNames)}`
-      : activeTool
-        ? `Working · ${toolLabel(activeTool.toolName)}`
-        : "Working"
+      ? `Asking ${employeeLabel(latestDelegation.childEmployeeId, employeeNames)}…`
+      : "Working…"
     : pendingDelegations.length
-      ? "Waiting on delegated employee"
-      : "Ready";
+      ? "Waiting for another employee"
+      : null;
+  const charactersLeft = EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH - draft.length;
+  const limitNote = charactersLeft < 0
+    ? `This message is too long. Remove ${(-charactersLeft).toLocaleString()} ${charactersLeft === -1 ? "character" : "characters"}.`
+    : charactersLeft <= EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH / 10
+      ? `${charactersLeft.toLocaleString()} characters left.`
+      : contextPercent > 80
+        ? "This chat is long. Shiba soon makes a short summary of the older messages."
+        : null;
 
   useEffect(() => {
     if (!delegationToolActive) return;
@@ -475,32 +482,10 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   return (
     <div className={`flex min-h-0 flex-col ${main ? "flex-1" : ""}`}>
-      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1 text-[12px] leading-5 text-(--muted-foreground-2)" aria-label="Chat mode boundary">
-        <details className="group min-w-52 flex-1">
-          <summary className="flex min-h-7 cursor-pointer list-none items-center gap-1.5 transition-colors hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0 truncate">
-              <span className="font-medium text-(--muted-foreground-1)">Employee conversation</span>
-              <span aria-hidden="true"> · </span>
-              <span>Chat only</span>
-              <span aria-hidden="true"> · </span>
-              <span>Approval-gated work</span>
-            </span>
-            <ChevronDown className="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
-          </summary>
-          <p className="max-w-2xl pb-1 pl-4 leading-5">
-            Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not open a repository or start a coding tool.
-          </p>
-        </details>
-        <span className="inline-flex shrink-0 items-center gap-1.5" role="status" aria-label="Runtime status">
-          {activeExecution ? <LoaderCircle className="size-3 animate-spin text-(--text-link)" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-(--success)" aria-hidden="true" />}
-          {runtimeStatus}
-        </span>
-      </section>
-
       {error || (loadError && visible.length > 0) ? <p role="alert" className="mt-3 rounded-md border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft) px-3 py-2 text-[12px] text-(--destructive-fg)">{error ?? loadError}</p> : null}
       {interrupted ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-(--border-1) bg-(--warning-subtle) px-3 py-2 text-[12px] text-(--fg)">
-          <span>{canRecover ? "Interrupted runtime work needs recovery." : "The last reply was interrupted. Send your message again."}</span>
+          <span>{canRecover ? "Some work was interrupted. You can recover it." : "The last reply was interrupted. Send your message again."}</span>
           {canRecover ? (
             <button type="button" disabled={recovering || busy} onClick={() => void recover()} className="min-h-11 rounded-md border border-(--border-1) px-3 font-medium disabled:opacity-50">
               {recovering ? "Recovering…" : "Recover interrupted work"}
@@ -516,7 +501,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             onScroll={({ currentTarget: list }) => { atNewest.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48; }}
             className={`min-h-0 flex-1 overflow-y-auto px-1 py-3 ${main ? "" : "max-h-72"}`}
           >
-            {loading && visible.length === 0 ? <p role="status" className="text-[12px] text-(--muted-foreground-2)">Loading runtime chat…</p> : null}
+            {loading && visible.length === 0 ? <p role="status" className="text-[12px] text-(--muted-foreground-2)">Loading the chat…</p> : null}
             {!loading && loadError && visible.length === 0 ? (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft) px-3 py-2 text-[12px] text-(--destructive-fg)">
                 <span className="min-w-0 flex-1">{loadError}</span>
@@ -526,9 +511,9 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             {emptyThread ? (
               <div className={`flex h-full flex-col items-center px-6 py-3 text-center ${main ? "justify-center" : "min-h-56 justify-center"}`}>
                 <AgentAvatar id={employee?.id ?? agentId} name={displayName} role={displayRole} mascotPreset={employee?.mascotPreset} look={employee?.look} avatar={employee?.avatar} size={80} decorative />
-                <p className="mt-4 rounded-full border border-(--border-1) bg-(--card) px-3 py-1 font-mono text-[12px] text-(--muted-foreground-2)">{displayRole.replace(/-/g, " ")}</p>
+                <p className="mt-4 text-[13px] text-(--muted-foreground-2)">{employeeRoleLabel(displayRole)}</p>
                 <p className="shiba-agent-display mt-3 max-w-xl text-balance wrap-anywhere text-[clamp(28px,3.5vw,38px)] leading-[1.1] text-(--fg)">{displayName}</p>
-                <p className="mt-3 max-w-2xl text-[13px] leading-6 text-(--muted-foreground-1)">Ask a question, draft a plan, or pick up prior context. Nothing executes until you approve it.</p>
+                <p className="mt-3 max-w-2xl text-[13px] leading-6 text-(--muted-foreground-1)">Ask a question, draft a plan, or go on from an earlier message. No work starts until you approve it.</p>
                 {starters.length > 0 ? <div role="group" className="mt-4 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
                   {starters.map((starter) => (
                     <button
@@ -557,7 +542,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                   <li key={message.id} className={`group flex w-full min-w-0 flex-col ${user ? "items-end pl-10" : "items-start pr-10"}`}>
                     <div className={`flex max-w-full items-end gap-1 ${user ? "flex-row-reverse" : ""}`}>
                       <div className="min-w-0">
-                        <p className="inline-flex items-center gap-1.5 text-[12px] font-mono text-(--muted-foreground-2)">
+                        <p className="inline-flex items-center gap-1.5 text-[12px] text-(--muted-foreground-2)">
                           {user ? null : <Bot className="size-3" aria-hidden="true" />}
                           {user ? "You" : displayName}
                         </p>
@@ -579,11 +564,11 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             <p role="status" className="sr-only">{replyAnnouncement}</p>
           </div>
 
-          {activeExecution ? (
-            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-full border border-(--border-1) bg-(--card) px-3 py-1.5 text-[12px] text-(--fg) shadow-plate" role="status" aria-label="Current employee activity">
-              <LoaderCircle className="size-3.5 animate-spin text-(--text-link)" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">{runtimeStatus} · checkpoint {activeExecution.checkpoint.replace(/_/g, " ")}</span>
-              <button type="button" className={`${QUIET_BUTTON} border border-(--border-1) bg-(--panel) text-xs`} onClick={() => void cancel()}>Stop generating</button>
+          {runtimeStatus ? (
+            <div className="mt-2 flex min-h-11 shrink-0 flex-wrap items-center gap-2 px-3 text-[13px] text-(--muted-foreground-1)" role="status" aria-label="Current employee activity">
+              {activeExecution ? <LoaderCircle className="size-3.5 motion-safe:animate-spin text-(--text-link)" aria-hidden="true" /> : null}
+              <span className="min-w-0 flex-1 truncate">{runtimeStatus}</span>
+              {activeExecution ? <button type="button" className={`${QUIET_BUTTON} border border-(--border-1) bg-(--panel) text-xs`} onClick={() => void cancel()}>Stop<span className="sr-only"> generating</span></button> : null}
             </div>
           ) : null}
 
@@ -592,9 +577,6 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           <ComposerModelNotice id={modelReasonId} className="mt-2 shrink-0" />
           <div className="sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-(--input-border) bg-(--input) shadow-overlay transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]">
             <div className="flex shrink-0 items-end gap-1 px-2 py-2">
-              <button type="button" aria-label="Add to message" title="Attachments are not available in runtime chat yet" disabled className="mb-0.5 inline-flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-(--muted-foreground-1) opacity-40">
-                <Plus className="size-4" aria-hidden="true" />
-              </button>
               <label htmlFor={draftId} className="sr-only">Runtime message</label>
               <textarea
                 ref={draftRef}
@@ -602,6 +584,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 data-composer-input
                 value={draft}
                 rows={1}
+                aria-describedby={limitNote ? limitNoteId : undefined}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
                   // Safari sends the Enter that commits IME text with isComposing false and keyCode 229.
@@ -612,7 +595,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                   }
                 }}
                 placeholder="What do you want to get done?"
-                className="max-h-64 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 text-(--fg) placeholder:text-(--muted-foreground-2) focus-visible:outline-hidden"
+                className="max-h-64 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-sm leading-5 text-(--fg) placeholder:text-(--muted-foreground-2) focus-visible:outline-hidden"
               />
               <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} aria-describedby={modelGate.blocked ? modelReasonId : undefined} onClick={() => void send()} aria-label="Send runtime message" className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition-colors hover:bg-(--accent-hover) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
                 <Send className="size-4" aria-hidden="true" />
@@ -620,7 +603,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2 px-3 pb-1.5 pt-0.5">
-              <span className="hidden font-mono text-[12px] text-(--muted-foreground-3) sm:inline-flex">{contextPercent}% context · {draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
+              {limitNote ? <span id={limitNoteId} className={`text-[12px] ${charactersLeft < 0 ? "text-(--destructive-fg)" : "text-(--muted-foreground-2)"}`}>{limitNote}</span> : null}
               <div className="ml-auto flex flex-wrap items-center gap-1">
                 {onPrepareWork ? (
                   <button

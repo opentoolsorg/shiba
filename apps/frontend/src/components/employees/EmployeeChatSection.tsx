@@ -58,7 +58,7 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
   const { config, slug, id } = employee;
   return (
     <ComposerModelGateProvider value={gate}>
-      <p className={`mb-1 shrink-0 px-1 text-xs ${MUTED}`}>Only you can see this chat. Your company's AI key pays for the replies.</p>
+      <p className={`mb-1 shrink-0 px-1 text-xs ${MUTED}`}>This chat is for questions and drafts. Only you can see it, and your company's AI key pays for the replies.</p>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <BotRuntimeChat
           agentId={id}

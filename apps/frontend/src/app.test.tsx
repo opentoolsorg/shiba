@@ -1905,13 +1905,13 @@ describe("app Work and Threads routing", () => {
       fireEvent.click(button);
     };
     fireEvent.click(await screen.findByRole("link", { name: /^Ledger/ }));
-    expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+    expect(await screen.findByText(/^This chat is for questions and drafts\. Only you can see it/)).toBeTruthy();
     expect(address()).toBe(chatAddress);
     expect(posts).toEqual([]);
 
     first.unmount();
     const reloaded = render(<App />);
-    expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+    expect(await screen.findByText(/^This chat is for questions and drafts\. Only you can see it/)).toBeTruthy();
     expect(address()).toBe(chatAddress);
     act(() => window.history.back());
     expect(await screen.findByRole("link", { name: /^Ledger/ })).toBeTruthy();
@@ -2916,7 +2916,7 @@ describe("app Work and Threads routing", () => {
       render(<App />);
       await screen.findByRole("region", { name: "Finance Auditor employee page" });
       expect(screen.getByRole("link", { name: "Chat" }).getAttribute("aria-current")).toBe("page");
-      expect(await screen.findByText(/Only you can see this chat/)).toBeTruthy();
+      expect(await screen.findByText(/^This chat is for questions and drafts\. Only you can see it/)).toBeTruthy();
       fireEvent.click(screen.getByRole("link", { name: "Setup" }));
       expect(await screen.findByText("Review supplied records.")).toBeTruthy();
     });

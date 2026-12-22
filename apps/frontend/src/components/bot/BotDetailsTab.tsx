@@ -572,8 +572,8 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
         <>
           <Disclosure
             id={`${generated}-runtime-chat`}
-            label="Runtime chat"
-            summary="No sandbox"
+            label="Chat"
+            summary="Questions and drafts"
             open={openRow === "runtime-chat"}
             onOpenChange={toggle("runtime-chat")}
           >

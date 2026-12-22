@@ -271,7 +271,7 @@ describe("EmployeePage", () => {
     it("is private, belongs to a team only, and hides controls that a team cannot use", async () => {
       team({ settings: connected });
       const view = chat();
-      expect(await screen.findByText("Only you can see this chat. Your company's AI key pays for the replies.")).toBeTruthy();
+      expect(await screen.findByText("This chat is for questions and drafts. Only you can see it, and your company's AI key pays for the replies.")).toBeTruthy();
       expect(screen.getByRole("link", { name: "Chat" }).getAttribute("aria-current")).toBe("page");
       // The team chat is in the page, so there is no second way to open it.
       expect(screen.queryByRole("button", { name: "Chat with Ledger" })).toBeNull();
@@ -520,6 +520,11 @@ describe("EmployeePage", () => {
     fireEvent.change(within(queue).getByLabelText("Add a task for Ledger"), { target: { value: "Draft launch notes" } });
     fireEvent.click(within(queue).getByRole("button", { name: "Add task" }));
     await waitFor(() => expect(onCreateSharedTask).toHaveBeenCalledWith("Draft launch notes", { ownerId: "agent:fin-1", status: "todo" }));
+    cleanup();
+    render(<Page section="work" employee={agent} employees={[agent, reviewer]} workspaceId={teamWorkspace} sharedTasks={[done]} />);
+    const empty = await screen.findByRole("region", { name: "Tasks assigned to Ledger" });
+    expect(within(empty).getByText("No open tasks.")).toBeTruthy();
+    expect(within(empty).queryByText("0 open")).toBeNull();
   });
 
   it("gives an archived employee's queue no controls, even to a manager, but still lists its work", async () => {

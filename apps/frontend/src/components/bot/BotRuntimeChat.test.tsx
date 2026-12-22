@@ -65,10 +65,10 @@ describe("BotRuntimeChat", () => {
     expect(JSON.parse(String(stream?.init?.body))).toEqual({ conversationId: "thread-1", message: "hello?", mode: "chat" });
     expect(new Headers(stream?.init?.headers).get("X-Shiba-Workspace")).toBe(workspaceId);
     expect(screen.queryByText(/sandbox setup/i)).toBeNull();
-    const boundary = screen.getByText("Employee conversation").closest("section");
-    expect(boundary?.textContent).toContain("Chat only");
-    expect(boundary?.textContent).toContain("Approval-gated work");
-    expect(boundary?.textContent).toContain("Lightweight Chat mode uses");
+    // A quiet chat has no status, no counter and no control that never works.
+    expect(screen.queryByLabelText("Current employee activity")).toBeNull();
+    expect(screen.queryByText(/Ready|% context|12,000/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add to message" })).toBeNull();
   });
 
   it("renders assistant markdown as formatted content", async () => {
@@ -275,7 +275,7 @@ describe("BotRuntimeChat", () => {
 
   it.each([
     ["employee_archived", "This employee is archived. Restore it to chat."],
-    ["some_new_code", "Runtime chat failed (403)."],
+    ["some_new_code", "The employee did not answer (403)."],
   ])("never shows the raw code %s", async (code, sentence) => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("/runtime/state")
       ? json({ conversationId: "thread-1", messages: [], memories: [], executions: [] })
@@ -343,7 +343,12 @@ describe("BotRuntimeChat", () => {
     render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
     const oversized = "x".repeat(12001);
     const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "x".repeat(10_799) } });
+    expect(screen.queryByText(/characters/)).toBeNull();
+    fireEvent.change(box, { target: { value: "x".repeat(10_800) } });
+    expect(screen.getByText("1,200 characters left.")).toBeTruthy();
     fireEvent.change(box, { target: { value: oversized } });
+    expect(screen.getByText("This message is too long. Remove 1 character.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
     expect(await screen.findByText(/12,000 characters or fewer/)).toBeTruthy();
     expect(box.value).toBe(oversized);
@@ -380,6 +385,20 @@ describe("BotRuntimeChat", () => {
     expect(screen.getByText("26 earlier messages compacted into working memory.")).toBeTruthy();
   });
 
+  it("says that a chat is long only when it is near its limit", async () => {
+    let count = 28;
+    vi.stubGlobal("fetch", vi.fn(async () => json({
+      conversationId: "thread-long", messages: Array.from({ length: count }, (_, index) => ({ ...user, id: `msg_${index}`, content: `Message ${index}` })), memories: [], executions: [],
+    })));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-long" />);
+    await screen.findByText("Message 27");
+    expect(screen.queryByText(/This chat is long/)).toBeNull();
+    cleanup();
+    count = 30;
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-long" />);
+    expect(await screen.findByText(/This chat is long/)).toBeTruthy();
+  });
+
   it("recovers interrupted work against the selected thread", async () => {
     let recovered = false;
     const recoverBodies: Array<Record<string, unknown>> = [];
@@ -402,7 +421,7 @@ describe("BotRuntimeChat", () => {
     render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Recover interrupted work" }));
     await waitFor(() => expect(recoverBodies).toEqual([{ conversationId: "thread-1" }]));
-    await waitFor(() => expect(screen.queryByText("Interrupted runtime work needs recovery.")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Some work was interrupted. You can recover it.")).toBeNull());
   });
 
   it("tells a person who cannot recover to send the message again, until they did", async () => {
@@ -552,7 +571,7 @@ describe("BotRuntimeChat", () => {
     fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop generating" }));
-    expect(screen.getByLabelText("Current employee activity").textContent).toContain("checkpoint inference");
+    expect(screen.getByLabelText("Current employee activity").textContent).toBe("Working…Stop generating");
     await waitFor(() => expect(cancelBodies).toEqual([{ executionId: "run_1", conversationId: "thread-1" }]));
     streamControl.current?.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "error", error: "Employee execution was cancelled.", execution: { ...execution, status: "cancelled" } })}\n\n`));
     streamControl.current?.close();
