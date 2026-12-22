@@ -47,6 +47,14 @@ describe("EmployeeSlackSection", () => {
     expect(screen.queryByLabelText(/Signing Secret/)).toBeNull();
   });
 
+  it("offers another Slack workspace when the employee has its own app", async () => {
+    serve(state([connected]));
+    show();
+    expect(await screen.findByRole("heading", { name: "Add Mia to another Slack workspace" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up another Slack app" })).toBeTruthy();
+    expect(screen.queryByText("Give Mia its own Slack app")).toBeNull();
+  });
+
   it("keeps the typed keys and shows Slack's problem when the keys are wrong", async () => {
     serve(state(), { connection: app, manifest: "{}", createUrl: "https://api.slack.com/apps", eventsUrl: "https://shiba.test/e" }, Response.json({ error: "Slack refused this bot token." }, { status: 422 }));
     show();

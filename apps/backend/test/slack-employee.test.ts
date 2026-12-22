@@ -57,6 +57,9 @@ function slackApi() {
     history: [] as Array<Record<string, unknown>>,
     failPosts: false,
     failLookups: false,
+    failChannels: false,
+    /** How many times a channel was looked up. */
+    channelLookups: 0,
   };
   let clock = 1_800_000_100;
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
@@ -80,7 +83,9 @@ function slackApi() {
           id, team_id: TEAM, deleted: false, is_bot: BOTS.has(id), is_restricted: settings.guests.has(id), profile: { display_name: "Asha" },
         } });
       }
-      case "conversations.info": if (url.searchParams.get("channel")!.startsWith("D")) return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), is_im: true, user: "UASHA" } });
+      case "conversations.info": settings.channelLookups += 1;
+        if (settings.failChannels) return Response.json({ ok: false, error: "internal_error" });
+        if (url.searchParams.get("channel")!.startsWith("D")) return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), is_im: true, user: "UASHA" } });
         return Response.json({ ok: true, channel: { id: url.searchParams.get("channel"), name: "support", is_ext_shared: settings.external, is_private: false, ...settings.channels[url.searchParams.get("channel")!] } });
       case "conversations.replies": return Response.json({ ok: true, messages: settings.history });
       case "chat.postMessage":
@@ -267,6 +272,16 @@ describe("an employee's own Slack app", () => {
     expect(f.prompts[0]!.messages[0]!.content).toContain("You appear there as Mia from Acme.");
   });
 
+  it("answers also when the dashboard's record of the channel is not saved", async () => {
+    const { answers, settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    await f.env.AGENT_AUDIT.prepare("DROP TABLE slack_employee_channels").run();
+    await deliver(f, id, event({ text: "<@UOWNBOT> how long is a refund?" }));
+    await settled(1);
+    expect(answers()).toEqual(["The refund takes *5 days*."]);
+  });
+
   it("answers a direct message without a thread, and keeps one conversation", async () => {
     const { sent, settled } = slackApi();
     const f = await fixture();
@@ -390,6 +405,26 @@ describe("an employee's own Slack app", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ method: "update", body: { ts: "1800000101.000100", text: expect.stringContaining("interrupted") } });
     expect(db.prepare("SELECT state, payload_json FROM employee_surface_messages").get()).toEqual({ state: "done", payload_json: "{}" });
+  });
+
+  it("answers a message that waited during a restart", async () => {
+    const { sent, answers, settled } = slackApi();
+    const f = await fixture();
+    const id = await connectOwnApp(f);
+    const db = new DatabaseSync(":memory:");
+    startRuntime(db, f.env);
+    const waiting = (eventId: string, sign: string | null, createdAt: number) => db.prepare("INSERT INTO employee_surface_messages VALUES(?, 'slack', ?, ?, 'open', ?)").run(`slack:${id}:${eventId}`, JSON.stringify({
+      connectionId: id, eventId, userId: "UASHA", text: "hi", ts: "1800000000.000001", threadTs: null, channelId: "CSUPPORT", direct: false, addressed: true,
+    }), sign, createdAt);
+    waiting("EV1", null, Date.now());
+    // Slack may show something of the second one already, and the third one is too old. Both stay without an answer, as before.
+    waiting("EV2", "", Date.now());
+    waiting("EV3", null, 1);
+    startRuntime(db, f.env);
+    await settled(1);
+    await vi.waitFor(() => expect(db.prepare("SELECT event_id FROM employee_surface_messages WHERE state='open'").all()).toEqual([]));
+    expect(answers()).toEqual(["The refund takes *5 days*."]);
+    expect(sent.filter(({ method }) => method === "update")).toEqual([]);
   });
 
   it("answers one thread in order, and another thread meanwhile", async () => {
@@ -896,6 +931,44 @@ describe("the overview of where employees work", () => {
     settings.channels.CSUPPORT = { is_private: true };
     await routeSlackChannelEmployee(event({ text: "<@USHARED> hi" }, { api_app_id: "ASHARED", authorizations: [{ is_bot: true, user_id: "USHARED" }] }) as unknown as SlackEventCallbackBody, f.env);
     await vi.waitFor(async () => expect((await place())!.channelName).toBeNull());
+  });
+
+  it("asks Slack again about an old channel name, once for all readers, and shows none without an answer", async () => {
+    const { settings } = slackApi();
+    const f = await fixture();
+    expect((await setup(f, "/channel", "POST", { channelId: "CSUPPORT" })).status).toBe(201);
+    const names = async (readers = 1) => (await Promise.all(Array.from({ length: readers }, () => overview(f))))
+      .map(({ employees }) => employees[0]!.places[0]!.channelName);
+    const makeOld = () => f.env.AGENT_AUDIT.prepare("UPDATE slack_employee_channels SET checked_at = 1").run();
+    settings.channelLookups = 0;
+    expect(await names()).toEqual(["#support"]);
+    expect(settings.channelLookups).toBe(0);
+    await makeOld();
+    settings.channels.CSUPPORT = { name: "help" };
+    expect(await names(3)).toEqual(["#help", "#help", "#help"]);
+    expect(settings.channelLookups).toBe(1);
+    await makeOld();
+    settings.failChannels = true;
+    expect([await names(), await names()]).toEqual([[null], [null]]);
+    expect(settings.channelLookups).toBe(2);
+    // Slack answers again at the next check.
+    await makeOld();
+    settings.failChannels = false;
+    expect(await names()).toEqual(["#help"]);
+    await makeOld();
+    settings.channels.CSUPPORT = { is_private: true, name: "layoffs" };
+    expect([await names(), await names()]).toEqual([[null], [null]]);
+    expect(settings.channelLookups).toBe(4);
+  });
+
+  it("counts threads of private channels only for a manager", async () => {
+    const { f, as, settings, settled, id } = await company();
+    settings.channels.CSECRET = { is_private: true };
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi" }));
+    await deliver(f, id, event({ text: "<@UOWNBOT> hi", channel: "CSECRET" }));
+    await settled(2);
+    const recent = async (userId: string) => (await overview(f, as(userId))).employees[0]!.recentThreads;
+    expect([await recent(OWNER), await recent(MEMBER)]).toEqual([2, 1]);
   });
 
   it("remembers the last answer when a later message gets none", async () => {

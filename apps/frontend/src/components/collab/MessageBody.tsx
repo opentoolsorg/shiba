@@ -87,7 +87,8 @@ export function MessageBody({ body, editedAt, deletedAt, id, tabIndex, bubble, m
   if (markdown) {
     return (
       <div id={id} tabIndex={tabIndex} className="max-w-full text-sm leading-6 text-(--fg)">
-        <MarkdownPreview source={mentions ? mentionsAsText(body, mentions) : body} allowMailto={false} />
+        {/* Anyone chooses their own name, so a name must not become Markdown. */}
+        <MarkdownPreview source={body} allowMailto={false} words={mentions ? (text) => mentionsAsText(text, mentions) : undefined} />
       </div>
     );
   }

@@ -26,7 +26,7 @@ export interface EmployeeSurfaceSummary {
   access: EmployeeAccessLevel;
   places: EmployeeSurfacePlace[];
   lastAnswerAt: number | null;
-  /** Threads with a message in the last days. Direct messages are not counted. */
+  /** Threads with a message in the last days, without direct messages. Only a manager's number has private channels. */
   recentThreads: number;
 }
 

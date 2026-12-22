@@ -12,6 +12,7 @@ import { resolveChatEmployeeOrgId } from "./chat-employee.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
 import type { Env } from "./env.js";
 import { resolveEmployeeAccess } from "./governance/employee-access.js";
+import { log } from "./obs/log.js";
 import { redactSecrets } from "./security.js";
 import { type EmployeeSurface, SURFACE_INTERRUPTED_TEXT, SURFACE_WORKING_TEXT, surfaceProfile, type SurfaceTurn } from "./employee-surface-inbox.js";
 import { getSlackConnection, noteSlackChannel, noteSlackMessage, slackAppSecret, type SlackEmployeeConnectionRow } from "./slack-employee-store.js";
@@ -193,8 +194,9 @@ export async function prepareSlackTurn(
   } else {
     const checkedAt = Date.now();
     const channel = await adapter.channelInfo(message.channelId);
-    // The dashboard shows a conversation only while Slack calls its channel public.
-    await noteSlackChannel(env, { orgId: row.org_id, teamId, channelId: message.channelId, ...channel }, checkedAt);
+    // The dashboard shows a conversation only while Slack calls its channel public. That record must not stop the answer.
+    await noteSlackChannel(env, { orgId: row.org_id, teamId, channelId: message.channelId, ...channel }, checkedAt)
+      .catch((error: unknown) => log.warn("Slack channel not saved for the dashboard", { error: redactSecrets(String(error)) }));
     const { audience } = channel;
     if (audience !== "internal") return { problem: audience === "external" ? PROBLEMS.external : PROBLEMS.unknown };
   }
@@ -233,6 +235,8 @@ export const slackSurface: EmployeeSurface<SlackEmployeeMessage> = {
   conversationId: slackConversationId,
   prepare: prepareSlackTurn,
   async interrupted(env, message, sign) {
+    // Without that first sign, nothing in Slack shows that this person may get an answer at all.
+    if (sign === null) return;
     const target = await slackReplyTarget(env, message);
     if (target && target.problem === undefined) await target.edit(sign, SURFACE_INTERRUPTED_TEXT);
   },

@@ -31,7 +31,9 @@ const condition = (done: boolean, text: string) => `[${done ? "x" : " "}] ${text
 
 const INLINE = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[[^\]]+\]\([^)\s]+\))/g;
 
-function renderInline(text: string, allowMailto: boolean): ReactNode[] {
+type Words = (text: string) => string;
+
+function renderInline(text: string, allowMailto: boolean, words: Words): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     const key = `${i}-${part}`;
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
@@ -41,33 +43,36 @@ function renderInline(text: string, allowMailto: boolean): ReactNode[] {
         </code>
       );
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
-      return <strong key={key}>{part.slice(2, -2)}</strong>;
+      return <strong key={key}>{words(part.slice(2, -2))}</strong>;
     if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
-      return <em key={key}>{part.slice(1, -1)}</em>;
+      return <em key={key}>{words(part.slice(1, -1))}</em>;
     const [, label, href = ""] = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part) ?? [];
     if (label && (allowMailto ? SAFE_URL : /^https?:\/\//i).test(href))
       return (
         <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="underline">
-          {label}
+          {words(label)}
         </a>
       );
-    return part;
+    return words(part);
   });
 }
 
-/** Renders a small markdown subset to React nodes; raw input never reaches innerHTML. */
-export function MarkdownPreview({ source, allowMailto = true }: { source: string; allowMailto?: boolean }) {
+/**
+ * Renders a small markdown subset to React nodes; raw input never reaches innerHTML.
+ * `words` changes the plain words after the markdown is read. Its result is never markdown. Code and addresses stay.
+ */
+export function MarkdownPreview({ source, allowMailto = true, words = (text) => text }: { source: string; allowMailto?: boolean; words?: Words }) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   let paragraph: string[] = [];
   const flushParagraph = () => {
     if (paragraph.length)
-      blocks.push(<p key={`p${blocks.length}`}>{renderInline(paragraph.join(" "), allowMailto)}</p>);
+      blocks.push(<p key={`p${blocks.length}`}>{renderInline(paragraph.join(" "), allowMailto, words)}</p>);
     paragraph = [];
   };
   const flushList = () => {
     if (!list) return;
-    const items = list.items.map((item, i) => <li key={`${i}-${item}`}>{renderInline(item, allowMailto)}</li>);
+    const items = list.items.map((item, i) => <li key={`${i}-${item}`}>{renderInline(item, allowMailto, words)}</li>);
     blocks.push(
       list.ordered ? (
         <ol key={`l${blocks.length}`} className="list-decimal pl-5">
@@ -90,7 +95,7 @@ export function MarkdownPreview({ source, allowMailto = true }: { source: string
       flushList();
       blocks.push(
         <p key={`h${blocks.length}`} className="font-semibold">
-          {renderInline(heading[2] ?? "", allowMailto)}
+          {renderInline(heading[2] ?? "", allowMailto, words)}
         </p>,
       );
     } else if (bullet || numbered) {

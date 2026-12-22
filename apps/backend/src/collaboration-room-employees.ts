@@ -2,7 +2,7 @@
 import { parseCollaborationMentions } from "./collaboration-mentions.js";
 import { type CollaborationScope, collaborationEmployeeOrgId, teamMemberSql } from "./collaboration-store.js";
 import { ensureCoordinationSchema } from "./coordination-schema.js";
-import type { EmployeeRoomMessage } from "./employee-room-reply.js";
+import { type EmployeeRoomMessage, explainNoAnswer } from "./employee-room-reply.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
 import type { Env } from "./env.js";
 import { filterEmployeesByAccess } from "./governance/employee-access.js";
@@ -13,6 +13,9 @@ import { redactSecrets } from "./security.js";
 const MAX_ANSWERS = 3;
 
 export interface RoomMessageInput { roomId: string; messageId: string; body: string; threadRootId?: string | null }
+
+/** A short fault, such as a restart of the other side, is over at the second try. */
+const twice = <T>(run: () => Promise<T>): Promise<T> => run().catch(run);
 
 /** Only employees that can answer now. An archived one, or a bot that a Slack or Teams link mirrors in, must not take a turn. */
 async function memberEmployees(env: Env, scope: CollaborationScope, roomId: string) {
@@ -65,28 +68,37 @@ export async function employeesToAnswer(env: Env, scope: CollaborationScope, inp
 /**
  * Gives the message to each employee. It answers later, so the person never
  * waits for it. The person's own message is saved by now, so a failure here
- * must not look like a failed send.
+ * must not look like a failed send. The employee says in the thread that it
+ * cannot answer.
  */
 export async function askRoomEmployees(env: Env, scope: CollaborationScope, input: RoomMessageInput): Promise<string[]> {
   if (!env.EmployeeRuntime || !env.AGENT_AUDIT) return [];
-  const asked = await employeesToAnswer(env, scope, input).catch((error: unknown) => {
+  const messageFor = (employeeId: string): EmployeeRoomMessage => ({
+    workspaceId: scope.workspaceId, roomId: input.roomId, messageId: input.messageId,
+    threadRootId: input.threadRootId ?? input.messageId, userId: scope.userId, employeeId,
+  });
+  const asked = await twice(() => employeesToAnswer(env, scope, input)).catch(async (error: unknown) => {
     log.error("Group message has no employee to answer it", redactSecrets(String(error)));
+    // Without a mention nobody knows that an answer was due, and a reply to talk between people would be wrong.
+    const mentioned = [...new Set(parseCollaborationMentions(input.body).agents.map((name) => name.toLowerCase()))].slice(0, MAX_ANSWERS);
+    await Promise.all(mentioned.map((employeeId) => explainNoAnswer(env, messageFor(employeeId))));
     return [];
   });
   const results = await Promise.all(asked.map(async (employeeId) => {
-    const message: EmployeeRoomMessage = {
-      workspaceId: scope.workspaceId, roomId: input.roomId, messageId: input.messageId,
-      threadRootId: input.threadRootId ?? input.messageId, userId: scope.userId, employeeId,
-    };
+    const message = messageFor(employeeId);
     try {
-      const response = await employeeRuntimeStub(env, collaborationEmployeeOrgId(scope), employeeId).fetch(
-        "https://internal/internal/employee-runtime/surfaces/room",
-        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(message) },
-      );
-      if (!response.ok) throw new Error(`Employee runtime refused a group message (${response.status}).`);
+      // The employee drops a copy of a message that it has, so a second try is safe.
+      await twice(async () => {
+        const response = await employeeRuntimeStub(env, collaborationEmployeeOrgId(scope), employeeId).fetch(
+          "https://internal/internal/employee-runtime/surfaces/room",
+          { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(message) },
+        );
+        if (!response.ok) throw new Error(`Employee runtime refused a group message (${response.status}).`);
+      });
       return employeeId;
     } catch (error) {
       log.error("Group message did not reach the employee", redactSecrets(String(error)));
+      await explainNoAnswer(env, message);
       return null;
     }
   }));

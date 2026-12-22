@@ -72,6 +72,6 @@ export function surfacePlacesText(places: readonly EmployeeSurfacePlace[]): { sh
   if (!first) return null;
   const full = places.map((place) => place.kind === "app"
     ? `its own app${place.workspaceName ? ` in ${place.workspaceName}` : ""}`
-    : place.channelName ?? "a channel that is not public");
+    : place.channelName ?? "a channel that is private or not checked");
   return { short: `${placeName(first)}${others.length ? ` +${others.length}` : ""}`, full: `Works in Slack: ${full.join(", ")}` };
 }

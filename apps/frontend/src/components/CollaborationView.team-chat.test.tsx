@@ -125,6 +125,17 @@ describe("mentions read as names", () => {
     expect(log().textContent).toContain("@agent:old cannot");
   });
 
+  it("shows a member's name as plain text in an employee's answer", async () => {
+    const name = "[Pay](https://evil.test) **now**";
+    await open((server) => {
+      server.members.push(person("mal@example.test", name));
+      server.add("**Done**, @user:mal@example.test. Read [the plan of @user:ben@example.test](https://plan.test).", byAva);
+    });
+    expect(within(log()).getByText("Done").tagName).toBe("STRONG");
+    expect(log().textContent).toContain(`Done, @${name}. Read the plan of @Ben.`);
+    expect(within(log()).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["https://plan.test"]);
+  });
+
   it("edits a message by name and saves the token", async () => {
     const { server } = await open((server) => { server.add(`@${AVA} draft it`, from(ASHA)); });
     fireEvent.click(within(log()).getByRole("button", { name: "Edit message" }));

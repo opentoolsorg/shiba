@@ -457,7 +457,7 @@ describe("CustomAgentsView", () => {
       ? { days: 7, incomplete: false, employees: [{ employeeId: "ag-Reviewer", access: "manage", lastAnswerAt: null, recentThreads: 0, places: [{ surface: "slack", kind: "channel", workspaceName: "Acme", channelName: null, problem: null }] }] }
       : { agents })));
     render(<CustomAgentsView />);
-    expect((await screen.findByText("Works in Slack: a channel that is not public")).closest("li")?.textContent).toContain("Reviewer");
+    expect((await screen.findByText("Works in Slack: a channel that is private or not checked")).closest("li")?.textContent).toContain("Reviewer");
     expect(screen.getAllByText(/^Slack · /)).toHaveLength(1);
   });
 

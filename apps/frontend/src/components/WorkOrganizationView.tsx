@@ -24,6 +24,7 @@ export interface OrganizationEmployee {
     avatar?: AgentAvatarChoice;
     roleTemplateId?: CustomAgentRoleTemplateId;
     name?: string;
+    title?: string;
     emoji?: string;
     instructions?: string;
     expectedDeliverables?: readonly string[];

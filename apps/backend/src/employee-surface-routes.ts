@@ -14,8 +14,8 @@ import { log } from "./obs/log.js";
 import type { ResolvedOrgAuth } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
 import { redactSecrets } from "./security.js";
-import { listSlackConversations, readSlackConversation } from "./slack-employee-conversations.js";
-import { listSlackPlaces, type SlackPlaceRow } from "./slack-employee-store.js";
+import { listSlackConversations, publicChannelNames, readSlackConversation, type SlackChannelPlace } from "./slack-employee-conversations.js";
+import { countSlackThreads, listPublicSlackChannels, listSlackPlaces, type SlackEmployeeConnectionRow } from "./slack-employee-store.js";
 
 export const EMPLOYEE_SURFACES_ROUTE = /^\/api\/custom-agents\/surfaces\/?$/;
 export const EMPLOYEE_SURFACE_ROUTE = /^\/api\/custom-agents\/([^/]+)\/surfaces\/slack\/conversations(?:\/([^/]+))?\/?$/;
@@ -52,28 +52,29 @@ async function checkInTime(check: Promise<EmployeeAccessLevel>): Promise<Employe
   }
 }
 
-function summary(employeeId: string, access: EmployeeAccessLevel, places: SlackPlaceRow[]): EmployeeSurfaceSummary {
-  return {
-    employeeId,
-    access,
-    places: places.map((place) => ({
-      surface: "slack", kind: place.kind, workspaceName: place.team_name,
-      channelName: place.public_channel_name === null ? null : `#${place.public_channel_name}`,
-      problem: access === "manage" ? place.last_problem : null,
-    })),
-    lastAnswerAt: places.reduce<number | null>((last, { last_answer_at: at }) => at === null ? last : Math.max(last ?? 0, at), null),
-    recentThreads: places.reduce((sum, place) => sum + Number(place.recent_threads), 0),
-  };
+const channelKey = (place: SlackEmployeeConnectionRow) => `${place.team_id}:${place.channel_id}`;
+
+/** The names of the shared app's channels that are public now. Without an answer, the overview has no names. */
+async function channelNames(env: Env, orgId: string, places: readonly SlackEmployeeConnectionRow[]): Promise<ReadonlyMap<string, string | null>> {
+  const channels = new Map(places.flatMap((row): Array<[string, SlackChannelPlace]> =>
+    row.kind === "channel" && row.channel_id ? [[channelKey(row), { row, channelId: row.channel_id }]] : []));
+  if (channels.size === 0) return new Map();
+  try {
+    return await publicChannelNames(env, orgId, channels, await listPublicSlackChannels(env, orgId));
+  } catch (error) {
+    log.warn("Slack channels not named in the surfaces overview", { error: problemOf(error) });
+    return new Map();
+  }
 }
 
 export async function handleEmployeeSurfacesOverview(request: Request, env: Env, auth: ResolvedOrgAuth): Promise<Response> {
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
   if (auth.principal) return json({ error: "API keys cannot read where employees work. Sign in to do it." }, 403);
   const [agents, places, accessTo] = await Promise.all([
-    listCustomAgents(env, auth.orgId), listSlackPlaces(env, auth.orgId, Date.now() - DAYS * 24 * 60 * 60 * 1000), accessReader(request, env, auth),
+    listCustomAgents(env, auth.orgId), listSlackPlaces(env, auth.orgId), accessReader(request, env, auth),
   ]);
   const checked = agents.slice(0, MAX_EMPLOYEES);
-  const employees: EmployeeSurfaceSummary[] = [];
+  const visible = new Map<string, EmployeeAccessLevel>();
   let incomplete = agents.length > checked.length;
   for (let start = 0; start < checked.length; start += CHECKS_AT_ONCE) {
     const group = checked.slice(start, start + CHECKS_AT_ONCE);
@@ -81,9 +82,26 @@ export async function handleEmployeeSurfacesOverview(request: Request, env: Env,
     for (const [index, { id }] of group.entries()) {
       const access = levels[index] ?? null;
       if (access === null) incomplete = true;
-      else if (access !== "none") employees.push(summary(id, access, places.filter((place) => place.employee_id === id)));
+      else if (access !== "none") visible.set(id, access);
     }
   }
+  const names = await channelNames(env, auth.orgId, places.filter((place) => visible.has(place.employee_id)));
+  // Counted after the names, so a channel that Slack now calls private does not count.
+  const threads = await countSlackThreads(env, auth.orgId, Date.now() - DAYS * 24 * 60 * 60 * 1000);
+  const employees = [...visible].map(([employeeId, access]): EmployeeSurfaceSummary => {
+    const own = places.filter((place) => place.employee_id === employeeId);
+    return {
+      employeeId,
+      access,
+      places: own.map((place) => ({
+        surface: "slack", kind: place.kind, workspaceName: place.team_name,
+        channelName: names.get(channelKey(place)) ?? null,
+        problem: access === "manage" ? place.last_problem : null,
+      })),
+      lastAnswerAt: own.reduce<number | null>((last, { last_answer_at: at }) => at === null ? last : Math.max(last ?? 0, at), null),
+      recentThreads: own.reduce((sum, { id }) => sum + (threads.get(id)?.[access === "manage" ? "all" : "public"] ?? 0), 0),
+    };
+  });
   return json({ days: DAYS, employees, incomplete } satisfies EmployeeSurfacesOverview);
 }
 

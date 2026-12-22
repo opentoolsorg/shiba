@@ -50,10 +50,10 @@ describe("EmployeeSlackConversations", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /How long is a refund/ }));
   });
 
-  it("gives only a number and a time for channels that are not public", async () => {
+  it("gives only a number and a time for channels that are private or not checked", async () => {
     list = { conversations: [], hidden: { count: 3, lastAt: Date.now() - 7_200_000 } };
     show();
-    expect(await screen.findByText("3 conversations are in channels that are not public, the last one 2h ago. You cannot open them here.")).toBeTruthy();
+    expect(await screen.findByText("3 conversations are in private channels, or in channels that Shiba could not check, the last one 2h ago. You cannot open them here.")).toBeTruthy();
     expect(screen.getByText(/No conversations in public channels yet/)).toBeTruthy();
   });
 

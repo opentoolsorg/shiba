@@ -27,8 +27,22 @@ describe("names to tokens", () => {
     ["@Ava's plan", `${AVA}'s plan`],
   ])("%j", (typed, sent) => expect(encodeMentions(typed, team)).toBe(sent));
 
-  it.each(["@Avatar", "mail ops@Ava", "ops@ava.test", "see x.test/@Ava", "@Ava.test", "@ava@x.test", "@Ava-led", "@Gone", "@nobody", "a @ b", "@"])(
+  it.each(["@Avatar", "mail ops@Ava", "ops@ava.test", "see x.test/@Ava", "@Ava.test", "@ava@x.test", "@Ava-led", "@Gone", "@nobody", "a @ b", "@", "install @ava/shared"])(
     "leaves %j alone", (text) => expect(encodeMentions(text, team)).toBe(text));
+
+  it.each([
+    ["run `npm i @Ava` then ask @Ava", `run \`npm i @Ava\` then ask ${AVA}`],
+    ["``a ` @Ava`` @Ava", `\`\`a \` @Ava\`\` ${AVA}`],
+    ["```js\nimport '@Ava'\n\n@Ava\n```\n@Ava", `\`\`\`js\nimport '@Ava'\n\n@Ava\n\`\`\`\n${AVA}`],
+    ["> ~~~\n> @Ava", "> ~~~\n> @Ava"],
+    // These backticks do not make code.
+    ["it`s for @Ava", `it\`s for ${AVA}`],
+    ["one ` here\n\n@Ava and ` there", `one \` here\n\n${AVA} and \` there`],
+    ["\\`@Ava\\`", `\\\`${AVA}\\\``],
+  ])("leaves code alone in %j", (typed, sent) => {
+    expect(encodeMentions(typed, team)).toBe(sent);
+    expect(decodeMentions(sent, team)).toBe(typed);
+  });
 
   it("keeps a token typed by hand, for a member or not", () => {
     for (const text of [`${AVA} go`, `${ASHA}, look`, "@agent:writer go", "@user:new@x.test hi", `${SMITH}`]) expect(encodeMentions(text, team)).toBe(text);
@@ -73,6 +87,20 @@ describe("members who are hard to tell apart", () => {
 
   it("does not guess when only the shared name is typed", () => expect(encodeMentions("@Asha and @Ava", twins)).toBe("@Asha and @Ava"));
 
+  it("does not take the short name for a longer one that the chat knows", () => {
+    const sams = mentionDirectory([person("sam@x.test", "Sam"), person("smith@x.test", "Sam Smith", "removed"), person("lee@x.test", "Sam Lee"), person("lee@y.test", "Sam Lee")]);
+    for (const text of ["@Sam Smith look", "@Sam Lee look"]) expect(encodeMentions(text, sams)).toBe(text);
+    expect(encodeMentions("@Sam Thanks", sams)).toBe("@user:sam@x.test Thanks");
+    expect(decodeMentions("@user:sam@x.test Smith called", sams)).toBe("@user:sam@x.test Smith called");
+  });
+
+  it("does not let a name make code of the text after it", () => {
+    const odd = mentionDirectory([person("tick@x.test", "Ti`ck"), person("tock@x.test", "To`ck")]);
+    const body = "@user:tick@x.test @user:tock@x.test go";
+    expect(decodeMentions(body, odd)).toBe("@Ti'ck @To'ck go");
+    expect(encodeMentions(decodeMentions(body, odd), odd)).toBe(body);
+  });
+
   it("falls back to the token when a name copies the long form of another", () => {
     const copied = mentionDirectory([person("asha@x.test", "Asha"), person("asha@y.test", "Asha"), employee("cag-1", "Asha (asha@x.test"), employee("cag-2", "x (AI employee ag-3)"), employee("cag-3", "x"), employee("cag-4", "x")]);
     expect(new Set(copied.targets.map((target) => target.label.toLowerCase())).size).toBe(copied.targets.length);
@@ -85,5 +113,6 @@ describe("messages on screen", () => {
       .toEqual(["Hi ", { is: "asha@x.test" }, ", ask ", { is: "agent:cag-1" }, " or @agent:old"]);
     expect(mentionsAsText(`${AVA} Smith`, team)).toBe("@Ava Smith");
     expect(splitMentions("", team)).toEqual([]);
+    expect(splitMentions(`see \`${AVA}\``, team)).toEqual([`see \`${AVA}\``]);
   });
 });

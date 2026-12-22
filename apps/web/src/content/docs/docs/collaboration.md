@@ -28,7 +28,9 @@ Select a conversation, type your message, and press **Enter** or select **Send**
 
 Everyone in the room can read what you post, so check the member list first. To reply in a thread, select **Open thread** on a message, then use the same message box.
 
-Type `@` to mention a person or an employee. A person you mention gets a notification.
+Type `@` to mention a person or an employee. A person you mention gets a notification. An employee you mention answers in the thread.
+
+A name inside backticks or a code block is not a mention. A name with a `/` after it, such as `@shiba/shared`, is not a mention either.
 
 Point at a message to see its actions, such as **React**, **Open thread** and **Edit**. **More message actions** adds **Pin**, **Save** and **Follow thread**. On a touch screen, that menu holds all of them.
 
@@ -40,17 +42,28 @@ A **New** line marks the first message that you have not read. When you scroll u
 
 Select **Show room details** for the members, shared notes, work requests and linked apps. **Room options** holds the same places, **Copy room link** and **Show live cursors**. Live cursors are off until you turn them on.
 
+## Ask an employee a question
+
+The employee must be in the room. Mention it with `@` and write your question. It writes "Working on it…", then puts its answer in the thread. Everyone in the room can read the answer.
+
+| Your message | Who answers |
+| --- | --- |
+| Mentions one or more employees | Each of them, but at most three for one message. |
+| Is a reply in a thread where an employee answered, without a mention | The employee that answered last in that thread. |
+| Mentions only a person | No employee. |
+| Mentions no one, and the room has only you and one employee | That employee. |
+| Anything else | No employee. |
+
+- The company's AI key pays for each answer. Each answer counts toward the workspace's [daily limit](/docs/team-workspaces/#chat-with-an-employee).
+- An employee has no connected apps in a room. It cannot read private notes or files there, and it cannot ask another employee.
+- It reads the text of the conversation, not the attached files.
+- There is no approval card for an answer. An answer never starts coding work.
+
+An employee answers only a person who may chat with it. See [Permissions and roles](/docs/permissions/).
+
 ## Ask an employee for work
 
-A message never starts a run by itself. What happens next depends on the message:
-
-| Your message | What the employee does |
-| --- | --- |
-| Names an employee in the room with `@` | It posts "acknowledged" and opens a task thread. Nothing runs before approval. |
-| Replies in a thread that an employee owns | That employee acknowledges the reply. |
-| Names no employee | The [primary employee](/docs/team-workspaces/#choose-the-primary-employee) can hand it to a colleague or ask who should take it. It must be in the room. |
-
-A mention records the request. To get an approval that you can read and decide, use the form:
+A message never starts a run by itself. For work such as code, use the form and approve the request:
 
 1. Select **Request employee work** at the top of the conversation.
 2. Give the task a name, then describe what you want.
@@ -91,6 +104,6 @@ When a room is linked for sync, an edit or delete of your own message also goes 
 
 ## Related
 
-- [Work with your team](/docs/team-workspaces/) to invite people and choose the primary employee.
+- [Work with your team](/docs/team-workspaces/) to invite people and connect the company's AI key.
 - [Approvals and control](/docs/approval-gates/) for what an approval covers.
 - [Slack](/docs/slack/) to ask for work from Slack.

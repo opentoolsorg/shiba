@@ -86,7 +86,7 @@ export function EmployeeSlackConversations({ employeeId, employeeName, workspace
         </li>)}
       </ul> : null}
       {hidden?.count ? <p className={`text-xs ${MUTED}`}>
-        {hidden.count === 1 ? "1 conversation is" : `${hidden.count} conversations are`} in channels that are not public{hidden.lastAt === null ? "" : `, the last one ${formatTimeAgo(hidden.lastAt)}`}. You cannot open {hidden.count === 1 ? "it" : "them"} here.
+        {hidden.count === 1 ? "1 conversation is" : `${hidden.count} conversations are`} in private channels, or in channels that Shiba could not check{hidden.lastAt === null ? "" : `, the last one ${formatTimeAgo(hidden.lastAt)}`}. You cannot open {hidden.count === 1 ? "it" : "them"} here.
       </p> : null}
     </>}
   </section>;

@@ -465,6 +465,18 @@ export class EmployeeRuntimeStore {
     }
   }
 
+  /** Erases the words of a conversation that another place keeps. The turns stay, because the employee's status counts them. */
+  eraseConversationWords(conversationId: string): void {
+    const clean = cleanId(conversationId, "conversationId");
+    for (const table of ["messages", "summaries", "stream_events", "profiles"]) {
+      this.exec(`DELETE FROM employee_runtime_${table} WHERE conversation_id=?`, clean);
+    }
+    // Without its words an interrupted turn cannot be recovered, so it must not wait for that.
+    this.exec(
+      `UPDATE employee_runtime_executions SET input_json='{}',status=CASE status WHEN 'interrupted' THEN 'failed' ELSE status END WHERE conversation_id=?`, clean,
+    );
+  }
+
   createMemory(input: EmployeeRuntimeMemoryWrite & { now?: number; origin?: "manual" | "automatic"; protectedMemoryIds?: string[] }): EmployeeRuntimeMemory {
     const scope = canonicalMemoryScope(input.scope);
     if (scope === "personal" && !input.conversationId) throw new InputError("Personal memories require conversationId.");

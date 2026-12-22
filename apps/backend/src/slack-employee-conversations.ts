@@ -1,5 +1,5 @@
 /**
- * What the dashboard may show of an employee's Slack conversations.
+ * What the dashboard may show of an employee's Slack channels and conversations.
  *
  * Only a public channel is shown. Slack is asked again before a read when its
  * last answer is some minutes old, so a channel that turned private
@@ -15,16 +15,21 @@ import { log } from "./obs/log.js";
 import { redactSecrets } from "./security.js";
 import { connectionToken, SLACK_ONLY_MENTION, SLACK_THREAD_CONTEXT } from "./slack-employee-reply.js";
 import {
-  listPublicSlackChannels, listSlackConnections, noteSlackChannel, type SlackEmployeeConnectionRow,
+  endSlackChannelCheck, getPublicSlackChannel, listPublicSlackChannels, listSlackConnections, noteSlackChannel,
+  type PublicSlackChannel, type SlackChannelRef, type SlackEmployeeConnectionRow, startSlackChannelCheck,
 } from "./slack-employee-store.js";
 import type { z } from "zod";
 
 const SHOWN = 30;
 const OPENING_CHARS = 200;
 const RUNTIME_TIMEOUT_MS = 8_000;
-/** Slack's answer about a channel is good for this long. The page reads again more often than that. */
+/** Slack's answer about a channel is good for this long. The pages read again more often than that. */
 const CHANNEL_CHECK_MS = 5 * 60_000;
-const SLACK_TIMEOUT_MS = 5_000;
+/** Bounds for one read: checks at once, the wait for each, and the time to start new ones. */
+const CHECKS_AT_ONCE = 4;
+const SLACK_TIMEOUT_MS = 3_000;
+const START_CHECKS_MS = 3_000;
+const OTHER_CHECK_WAIT_MS = 200;
 /** A direct message has a `D` channel or no thread time, so its ID never matches. */
 const CONVERSATION_ID = /^slack:(sl[ac]_[a-f0-9]{32}):([A-CE-Z][A-Z0-9]{1,31}):\d{1,12}\.\d{1,12}$/;
 
@@ -42,29 +47,72 @@ async function readRuntime(
   return (await response.json<{ conversations: SurfaceConversationRecord[] }>()).conversations;
 }
 
-type PublicChannels = Awaited<ReturnType<typeof listPublicSlackChannels>>;
+const checkIsNew = (last: PublicSlackChannel, now = Date.now()) => now - last.checkedAt < CHANNEL_CHECK_MS;
 
-/** The channel's name while Slack still calls it public, or null. */
-async function publicChannelName(
-  env: Env, orgId: string, row: SlackEmployeeConnectionRow, channelId: string, known: PublicChannels,
-): Promise<string | null> {
-  const last = known.get(`${row.team_id}:${channelId}`);
-  if (!last || !row.team_id) return null;
+/** The result of a check that another read started a moment ago. */
+async function nameFromOtherCheck(env: Env, channel: SlackChannelRef): Promise<string | null> {
+  const until = Date.now() + SLACK_TIMEOUT_MS;
+  for (;;) {
+    const last = await getPublicSlackChannel(env, channel);
+    const now = Date.now();
+    // A check that never ended, such as after a restart, is not worth a wait.
+    if (!last?.checkRuns || now >= until || now - last.checkedAt >= SLACK_TIMEOUT_MS) return last?.name ?? null;
+    await new Promise((resolve) => setTimeout(resolve, OTHER_CHECK_WAIT_MS));
+  }
+}
+
+/** Asks Slack about a channel, at most once in five minutes for all readers. It never throws. */
+async function checkChannel(env: Env, row: SlackEmployeeConnectionRow, channel: SlackChannelRef, last: PublicSlackChannel): Promise<string | null> {
   const now = Date.now();
-  if (now - last.checkedAt < CHANNEL_CHECK_MS) return last.name;
   try {
-    const token = await connectionToken(env, row);
-    if (!token) return null;
-    const adapter = createSlackAdapter({
-      token, fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(SLACK_TIMEOUT_MS) }),
-    });
-    const channel = await adapter.channelInfo(channelId);
-    await noteSlackChannel(env, { orgId, teamId: row.team_id, channelId, ...channel }, now);
-    return channel.isPublic ? `#${channel.name ?? channelId}` : null;
+    if (checkIsNew(last, now) || !(await startSlackChannelCheck(env, channel, last.checkedAt, now))) return await nameFromOtherCheck(env, channel);
+    try {
+      const token = await connectionToken(env, row);
+      if (!token) throw new Error("This connection has no Slack token.");
+      const adapter = createSlackAdapter({
+        token, fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(SLACK_TIMEOUT_MS) }),
+      });
+      const answer = await adapter.channelInfo(channel.channelId);
+      await noteSlackChannel(env, { ...channel, ...answer }, now);
+      return answer.isPublic ? `#${answer.name ?? channel.channelId}` : null;
+    } catch (error) {
+      await endSlackChannelCheck(env, channel, now);
+      throw error;
+    }
   } catch (error) {
     log.warn("Slack channel not checked for the dashboard", { error: redactSecrets(String(error)) });
     return null;
   }
+}
+
+export interface SlackChannelPlace {
+  /** A connection that can ask Slack about the channel. */
+  row: SlackEmployeeConnectionRow;
+  channelId: string;
+}
+
+/**
+ * The name of each channel while Slack still calls it public, or null. An old
+ * answer is checked again, a few channels at a time. A channel that gets no
+ * turn in time has no name now, and gets its turn at a later read.
+ */
+export async function publicChannelNames(
+  env: Env, orgId: string, places: ReadonlyMap<string, SlackChannelPlace>, known: ReadonlyMap<string, PublicSlackChannel>,
+): Promise<Map<string, string | null>> {
+  const names = new Map<string, string | null>();
+  const waiting: Array<() => Promise<void>> = [];
+  for (const [key, { row, channelId }] of places) {
+    const last = known.get(key);
+    names.set(key, last && checkIsNew(last) ? last.name : null);
+    if (!last || !row.team_id || (checkIsNew(last) && !last.checkRuns)) continue;
+    const channel = { orgId, teamId: row.team_id, channelId };
+    waiting.push(async () => { names.set(key, await checkChannel(env, row, channel, last)); });
+  }
+  const until = Date.now() + START_CHECKS_MS;
+  await Promise.all(Array.from({ length: CHECKS_AT_ONCE }, async () => {
+    for (let next = waiting.shift(); next && Date.now() < until; next = waiting.shift()) await next();
+  }));
+  return names;
 }
 
 /** Slack's markup as plain words. A person that Slack did not name stays unnamed, so no user ID is shown. */
@@ -102,15 +150,15 @@ export async function listSlackConversations(env: Env, orgId: string, employeeId
     return row?.team_id ? [{ record, row, channelId, key: `${row.team_id}:${channelId}` }] : [];
   });
   // Only the channels on the page are checked, so one read asks Slack a limited number of times.
-  const checks = new Map<string, Promise<string | null>>();
+  const wanted = new Map<string, SlackChannelPlace>();
   let publicOnes = 0;
   for (const { row, channelId, key } of found) {
     if (publicOnes >= SHOWN) break;
     if (!channels.has(key)) continue;
     publicOnes += 1;
-    if (!checks.has(key)) checks.set(key, publicChannelName(env, orgId, row, channelId, channels));
+    wanted.set(key, { row, channelId });
   }
-  const names = new Map(await Promise.all([...checks].map(async ([key, name]) => [key, await name] as const)));
+  const names = await publicChannelNames(env, orgId, wanted, channels);
   const places = new Map<string, string>();
   for (const { record, key } of found) {
     const placeName = names.get(key);
@@ -144,7 +192,8 @@ export async function readSlackConversation(
   if (!connectionId || !channelId) return null;
   const connection = (await listSlackConnections(env, orgId, employeeId)).find((row) => row.id === connectionId && row.state === "active");
   if (!connection?.team_id) return null;
-  const placeName = await publicChannelName(env, orgId, connection, channelId, await listPublicSlackChannels(env, orgId));
+  const key = `${connection.team_id}:${channelId}`;
+  const placeName = (await publicChannelNames(env, orgId, new Map([[key, { row: connection, channelId }]]), await listPublicSlackChannels(env, orgId))).get(key);
   if (!placeName) return null;
   const record = (await readRuntime(env, orgId, employeeId, { ids: [id], messages: "all" }))[0];
   if (!record) return null;

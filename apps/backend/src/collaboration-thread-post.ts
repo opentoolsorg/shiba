@@ -46,7 +46,7 @@ export async function announceRoomMessage(env: Env, workspaceId: string, roomId:
 export async function postRoomEvent(
   env: Env,
   scope: CollaborationScope,
-  input: PostRoomEventInput & { actorId?: string; userId?: string; now?: number },
+  input: PostRoomEventInput & { actorId?: string; userId?: string; now?: number; messageId?: string },
 ): Promise<PostRoomEventResult> {
   await ensureCollaborationSchema(env);
   const now = input.now ?? Date.now();
@@ -77,7 +77,7 @@ export async function postRoomEvent(
       return { messageId: existing.message_id, seq: 0, version, edited: true };
     }
   }
-  const messageId = `evt_${randomHex(8)}`;
+  const messageId = input.messageId ?? `evt_${randomHex(8)}`;
   const saved = await createCollaborationMessage(env, scope, {
     messageId,
     tenantId: scope.tenantId,

@@ -167,6 +167,8 @@ type ChatBody = {
   delegation?: EmployeeDelegationEnvelope;
   /** Set by this Worker for a turn that people read outside Shiba, such as in Slack. */
   surfaceNote?: string;
+  /** The earlier words, for a conversation that starts empty for each turn. */
+  history?: SurfaceTurn["history"];
 };
 
 type RuntimeModel = { model: LanguageModel; maxOutputTokens: number };
@@ -334,6 +336,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       env: () => this.env,
       knowsConversation: (conversationId) => this.store.listMessages(conversationId, 1).length > 0,
       forgetConversation: (conversationId) => this.store.clearConversation(conversationId),
+      eraseConversationWords: (conversationId) => this.store.eraseConversationWords(conversationId),
       answer: (turn, started) => this.answerSurfaceTurn(turn, started),
       background: (run) => {
         void this.keepAliveWhile(run).catch((error: unknown) => {
@@ -556,6 +559,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
   private claimTurn(body: ChatBody, metadata: Record<string, unknown> = {}, origin?: "routine"): ClaimedTurn | null {
     if (this.conversationBusy(body.conversationId)) return null;
     this.store.pinProfile(body.conversationId, body.profile);
+    for (const earlier of body.history ?? []) this.store.appendMessage({ conversationId: body.conversationId, ...earlier });
     const user = this.store.appendMessage({ conversationId: body.conversationId, role: "user", content: body.message, ...(origin ? { origin } : {}) });
     const execution = this.store.createExecution({
       conversationId: body.conversationId,
@@ -732,6 +736,7 @@ ${input.prompt}`, mode: "chat" };
     const body: ChatBody = {
       profile: message.profile, conversationId: message.conversationId, message: message.message, mode: "chat", surfaceNote: message.surfaceNote,
       ...(message.toolActorId ? { toolActorId: message.toolActorId } : {}),
+      ...(message.history ? { history: message.history } : {}),
     };
     const turn = await this.startTurn(body);
     if (turn instanceof Response) {
@@ -740,7 +745,8 @@ ${input.prompt}`, mode: "chat" };
     }
     await started();
     const settled = await this.runTurn(turn, () => this.answer(body, turn.controller.signal, turn.execution.id));
-    void this.consolidateAfterTurn(body, settled, turn.controller.signal);
+    // A conversation that is erased after this answer needs no summary.
+    if (!body.history) void this.consolidateAfterTurn(body, settled, turn.controller.signal);
     return settled.message?.content || settled.error || employeeRuntimeErrorSentence("failed", body.profile.orgId);
   }
 

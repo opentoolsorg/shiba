@@ -21,6 +21,10 @@ const KEEP_CONVERSATION_MS = 30 * 24 * 60 * 60 * 1000;
 /** Answers at the same time, and messages that may wait. More than this is a flood, not a team. */
 const MAX_RUNNING = 5;
 const MAX_WAITING = 100;
+/** A restart runs a waiting message again only for this long. That also ends a loop of restarts. */
+const RUN_AGAIN_MS = 30 * 60 * 1000;
+/** Stands for a sign whose ID is not known. From here on, people may see something from this message. */
+const SIGN_UNKNOWN = "";
 
 export const SURFACE_WORKING_TEXT = "Working on it…";
 export const SURFACE_INTERRUPTED_TEXT = "I was interrupted before I finished. Please send your message again.";
@@ -31,6 +35,8 @@ export type SurfaceProblem = "flood" | "unavailable" | { text: string };
 export interface SurfaceTurn {
   profile: EmployeeRuntimeProfile;
   conversationId: string;
+  /** The words before this message, for a place that gives them again for each turn. */
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
   message: string;
   surfaceNote: string;
   toolActorId?: string;
@@ -63,10 +69,17 @@ export interface EmployeeSurface<Message> {
   sourceId(message: Message): string;
   eventId(message: Message): string;
   conversationId(message: Message): string;
+  /** The messages with the same line are answered in order. Without it, that is one conversation. */
+  lineId?(message: Message): string;
+  /**
+   * The place itself keeps the words, and people can change or delete them there.
+   * Each message has its own conversation, and its words are erased after the answer.
+   */
+  forgetAfterAnswer?: boolean;
   /** `null` means that the message needs no answer. An error means that the place did not answer. */
   prepare(env: Env, message: Message, conversationIsNew: boolean): Promise<SurfaceTurn | { problem: string } | null>;
-  /** After a restart, closes the sign of a message that got no answer. */
-  interrupted(env: Env, message: Message, sign: string): Promise<void>;
+  /** After a restart, tells people that this message gets no answer. `sign` is null when its ID is not known. */
+  interrupted(env: Env, message: Message, sign: string | null): Promise<void>;
   /** Records the result where the people who set it up can see it. `null` means that all is well. */
   note(env: Env, message: Message, problem: SurfaceProblem | null): Promise<void>;
 }
@@ -77,6 +90,8 @@ export interface SurfaceInboxHost {
   /** Whether the employee already knows this conversation. */
   knowsConversation(conversationId: string): boolean;
   forgetConversation(conversationId: string): void;
+  /** Erases the words of a conversation and keeps the count of its turns. */
+  eraseConversationWords(conversationId: string): void;
   /** Runs one turn and returns the text to post. `started` is called when the employee begins. */
   answer(turn: SurfaceTurn, started: () => Promise<void>): Promise<string>;
   background(run: () => Promise<void>): void;
@@ -119,7 +134,7 @@ export class EmployeeSurfaceInbox {
       "INSERT INTO employee_surface_messages(event_id, surface, payload_json, state, created_at) VALUES(?, ?, ?, 'open', ?)",
       key, surfaceName, JSON.stringify(message), now,
     );
-    this.host.background(() => this.inLine(surface.conversationId(message), () => this.handle(key, surface, message)));
+    this.host.background(() => this.inLine(surface, message, () => this.handle(key, surface, message)));
     return { accepted: true };
   }
 
@@ -128,15 +143,33 @@ export class EmployeeSurfaceInbox {
     this.forget(this.host.exec("SELECT conversation_id FROM employee_surface_conversations WHERE source_id = ?", sourceId));
   }
 
-  /** After a restart, tells people whose answer was on its way. */
-  settleInterrupted(): void {
-    for (const row of this.host.exec("SELECT event_id, surface, payload_json, sign FROM employee_surface_messages WHERE state = 'open'")) {
-      this.finish(String(row.event_id));
-      const surface = this.surfaces[String(row.surface)];
-      const { sign } = row;
-      // Without that first sign, nothing shows that this person may get an answer at all.
-      if (!surface || typeof sign !== "string") continue;
-      this.host.background(() => surface.interrupted(this.host.env(), surface.parse(JSON.parse(String(row.payload_json))), sign));
+  /**
+   * After a restart, runs each message again that nobody has seen a sign of. The
+   * others may have an answer already, so people only read that it stopped.
+   */
+  settleInterrupted(now = Date.now()): void {
+    for (const row of this.host.exec("SELECT event_id, surface, payload_json, sign, created_at FROM employee_surface_messages WHERE state = 'open' ORDER BY created_at, rowid")) {
+      const key = String(row.event_id);
+      try {
+        const surface = this.surfaces[String(row.surface)];
+        if (!surface) throw new Error("Unknown employee surface.");
+        const message = surface.parse(JSON.parse(String(row.payload_json)));
+        if (surface.forgetAfterAnswer) this.host.eraseConversationWords(surface.conversationId(message));
+        const again = row.sign === null && Number(row.created_at) > now - RUN_AGAIN_MS;
+        const sign = typeof row.sign === "string" && row.sign !== SIGN_UNKNOWN ? row.sign : null;
+        this.host.background(() => this.inLine(surface, message, async () => {
+          if (again) return this.handle(key, surface, message);
+          try {
+            await surface.interrupted(this.host.env(), message, sign);
+          } finally {
+            this.finish(key);
+          }
+        }));
+      } catch (error) {
+        // This runs in `onStart`, so one bad row must not stop the whole employee.
+        log.error("Employee surface message not settled", redactSecrets(String(error)));
+        this.finish(key);
+      }
     }
   }
 
@@ -160,8 +193,9 @@ export class EmployeeSurfaceInbox {
   }
 
   /** One conversation is answered in order, and only a few of them at the same time. */
-  private async inLine(conversationId: string, run: () => Promise<void>): Promise<void> {
-    const mine = (this.lines.get(conversationId) ?? Promise.resolve()).then(async () => {
+  private async inLine(surface: EmployeeSurface<unknown>, message: unknown, run: () => Promise<void>): Promise<void> {
+    const line = surface.lineId?.(message) ?? surface.conversationId(message);
+    const mine = (this.lines.get(line) ?? Promise.resolve()).then(async () => {
       if (this.running >= MAX_RUNNING) await new Promise<void>((resolve) => this.slots.push(resolve));
       else this.running += 1;
       try {
@@ -174,9 +208,9 @@ export class EmployeeSurfaceInbox {
       }
     });
     const settled = mine.catch(() => undefined);
-    this.lines.set(conversationId, settled);
+    this.lines.set(line, settled);
     await mine.finally(() => {
-      if (this.lines.get(conversationId) === settled) this.lines.delete(conversationId);
+      if (this.lines.get(line) === settled) this.lines.delete(line);
     });
   }
 
@@ -189,7 +223,7 @@ export class EmployeeSurfaceInbox {
       if (turn === null) return;
       if ("problem" in turn) problem = { text: turn.problem };
       else {
-        this.host.exec(
+        if (!surface.forgetAfterAnswer) this.host.exec(
           `INSERT INTO employee_surface_conversations(conversation_id, source_id, used_at) VALUES(?, ?, ?)
            ON CONFLICT(conversation_id) DO UPDATE SET used_at = excluded.used_at`,
           conversationId, surface.sourceId(message), Date.now(),
@@ -201,16 +235,21 @@ export class EmployeeSurfaceInbox {
       problem = "unavailable";
     } finally {
       this.finish(key);
+      if (surface.forgetAfterAnswer) this.host.eraseConversationWords(conversationId);
     }
-    await surface.note(env, message, problem).catch(() => undefined);
+    await surface.note(env, message, problem).catch((error: unknown) => {
+      log.warn("Employee surface result not recorded", { error: redactSecrets(String(error)) });
+    });
   }
 
   private async reply(key: string, turn: SurfaceTurn): Promise<void> {
     let sign: string | null = null;
+    const keepSign = (value: string) => this.host.exec("UPDATE employee_surface_messages SET sign = ? WHERE event_id = ?", value, key);
     const started = async () => {
+      keepSign(SIGN_UNKNOWN);
       try {
         sign = await turn.begin();
-        this.host.exec("UPDATE employee_surface_messages SET sign = ? WHERE event_id = ?", sign, key);
+        keepSign(sign);
       } catch (error) {
         // The answer is still tried below, and its failure is recorded.
         log.warn("Employee surface sign failed", { error: redactSecrets(String(error)) });
@@ -220,6 +259,7 @@ export class EmployeeSurfaceInbox {
       log.error("Employee surface turn failed", redactSecrets(String(error)));
       return SURFACE_FAILED_TEXT;
     });
+    if (sign === null) keepSign(SIGN_UNKNOWN);
     try {
       await turn.finish(sign, answer);
     } catch (error) {
