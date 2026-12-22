@@ -131,13 +131,13 @@ These steps work in a personal and in a team workspace:
 3. Choose **Approve** or **Decline**.
 4. After you approve, send a message such as "Go on". Nothing runs before that.
 
-In your personal workspace, you can also open **Employees → Tool policy**. Find the request under **Pending exact-payload approvals**. Choose **Approve exact payload** or **Deny**.
+In your personal workspace, you can also open **Employees → What it may do**. Find the request under **Pending exact-payload approvals**. Choose **Approve exact payload** or **Deny**.
 
 After an approval, the employee calls the tool again with the same arguments, and Shiba sends the request once. If the employee repeats that call, Shiba returns the earlier receipt. It does not send the request again.
 
 An approval expires after 15 minutes. It also stops working if the base URL, the authentication, the credential or the operation changes.
 
-**In a team workspace:** use the employee chat. Tool policy lists requests from your personal workspace only.
+**In a team workspace:** use the employee chat. **What it may do** lists requests from your personal workspace only.
 
 ## Limits
 

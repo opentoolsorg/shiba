@@ -76,12 +76,12 @@ export function BotToolsList({ rows, onManageTools }: { rows: readonly BotToolRo
       </ul>
       <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
         Switching an employee capability on or off is a grant change, and this panel cannot make one: a profile save refuses
-        per-bot tool scopes. Employee tool policy is where a capability is bound to an exact app connection, mailbox or
+        per-bot tool scopes. What it may do is the page where a capability is bound to an exact app connection, mailbox or
         repository for this employee version.
       </p>
       {onManageTools ? (
         <button type="button" onClick={onManageTools} className={`${QUIET_BUTTON} min-h-9 w-fit gap-1.5 px-2 text-[12px]`}>
-          <ExternalLink aria-hidden="true" className="size-3.5" />Open Employee tool policy
+          <ExternalLink aria-hidden="true" className="size-3.5" />Open What it may do
         </button>
       ) : null}
     </div>

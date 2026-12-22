@@ -18,7 +18,7 @@ describe("original role Shibas", () => {
   it.each([undefined, "", "engineering", "Engineering-bot", "research-bot-copy", "opencode", "claude-code", "codex", "__proto__"])("uses a safe custom identity for %s", (slug) => {
     expect(employeeRole(slug)).toBe("custom");
     render(<RoleShiba slug={slug} />);
-    expect(screen.getByRole("img", { name: "Custom Shiba" }).getAttribute("data-employee-role")).toBe("custom");
+    expect(screen.getByRole("img", { name: "AI employee Shiba" }).getAttribute("data-employee-role")).toBe("custom");
   });
 
   it("supports an accessible name or a decorative avatar without duplicating nearby copy", () => {

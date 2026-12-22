@@ -521,13 +521,13 @@ describe("team coworker launchpad", () => {
     const view = render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} />);
     await loaded();
     expect(screen.queryByRole("button", { name: "Set up the team’s employees" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Review employee tool policy" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "See what an employee may do" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Tool access is a separate decision" })).toBeDefined();
     expect(screen.getByText("They sign in, or create an account and confirm that email address.")).toBeDefined();
 
     view.rerender(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} onOpenAgents={onOpenAgents} onOpenToolPolicy={onOpenToolPolicy} />);
     fireEvent.click(screen.getByRole("button", { name: "Set up the team’s employees" }));
-    fireEvent.click(screen.getByRole("button", { name: "Review employee tool policy" }));
+    fireEvent.click(screen.getByRole("button", { name: "See what an employee may do" }));
     expect(onOpenAgents).toHaveBeenCalledOnce();
     expect(onOpenToolPolicy).toHaveBeenCalledOnce();
   });

@@ -15,7 +15,7 @@ import {
 } from "@shiba/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
-import { ArrowLeft, BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, BookOpen, FlaskConical, PanelLeft, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -58,6 +58,8 @@ import {
 } from "./components/AgentExperience";
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { PhoneTabBar } from "./components/PhoneTabBar";
+import { Dialog, DialogContent } from "./components/ui/Dialog";
 import { appsPartPath, currentAppsPart, type AppsPart } from "./components/apps/apps-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AccessRequestsCard } from "./components/AccessRequestsCard";
@@ -112,7 +114,6 @@ import { UiBlockQuestions } from "./components/UiBlockQuestions";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
-import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TaskConversationCard } from "./components/TaskConversationCard";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
 import { contextForEmployee, taskConversationContext, taskRequest, useTaskConversation } from "./task-conversation-context";
@@ -130,7 +131,8 @@ import {
 } from "./conversation-room-realtime";
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
-import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks } from "./employee-templates";
+import { EMPLOYEE_TEMPLATES, employeeRole, starterTasks } from "./employee-templates";
+import { employeeJob } from "./employee-departments";
 import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
@@ -159,7 +161,6 @@ import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
 } from "./onboarding-progress-client";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
 import { latestEmployeeWork } from "./agent-status";
@@ -221,7 +222,7 @@ import {
   resolveLinkedThread,
   withThreadLink,
 } from "./thread-links";
-import type { AgentPrincipal, RetainedRun, ToolRunRecord } from "./types";
+import type { RetainedRun, ToolRunRecord } from "./types";
 import { normalizeRunStatus, type VMRun } from "./types";
 import {
   extractCompletedDiff,
@@ -383,48 +384,6 @@ function useRetainedRuns(
     listSettled,
     runsSession: enabled ? runsSession : null,
   };
-}
-
-// Registered MCP-token principals, polled on the same cadence as stored
-// approvals. No error surface: a failed poll just keeps the last list —
-// the sidebar Agents group is informational, not a decision surface.
-function useAgentPrincipals(refreshToken: number, enabled: boolean, workspaceId?: string): AgentPrincipal[] {
-  const [principals, setPrincipals] = useState<AgentPrincipal[]>([]);
-
-  useEffect(() => {
-    // Same gating as the approvals poll — no view rendering this data,
-    // no interval; re-entering a view refreshes immediately.
-    if (!enabled) return;
-    let cancelled = false;
-    let sent = 0;
-    let applied = 0;
-    const load = () => {
-      const seq = ++sent;
-      return fetchSharedGet("/api/agents", undefined, { generation: sharedGetGeneration("refresh", refreshToken), headers: teamWorkspaceHeaders(workspaceId) })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(`Agents request failed: ${response.status}`);
-          }
-          const body = (await response.json()) as { principals?: AgentPrincipal[] };
-          if (!cancelled && seq > applied) {
-            applied = seq;
-            setPrincipals(Array.isArray(body.principals) ? body.principals : []);
-          }
-        })
-        .catch(() => {});
-    };
-    const poll = createCompletionDrivenPoll({
-      intervalMs: 30_000,
-      load,
-      pause: documentVisibilityPause(),
-    });
-    return () => {
-      cancelled = true;
-      poll.stop();
-    };
-  }, [refreshToken, enabled, workspaceId]);
-
-  return principals;
 }
 
 // A 404 is ambiguous: an older backend answers an unknown route with a bare
@@ -1078,9 +1037,9 @@ export function App(): React.JSX.Element {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  // Return focus to the hamburger after the sheet unmounts, so Esc/backdrop
+  // Return focus to More after the sheet unmounts, so Esc/backdrop
   // closes don't strand keyboard users on a removed element. Skip the first
-  // run — the sheet never opened — or the hamburger steals focus on load.
+  // run — the sheet never opened — or More steals focus on load.
   const mobileNavWasOpen = useRef(false);
   useEffect(() => {
     if (mobileNavOpen) {
@@ -1898,7 +1857,7 @@ export function App(): React.JSX.Element {
         id: record.id,
         name: record.config.name,
         role:
-          employeeRoleLabel(employeeRole(record.slug, record.config.roleTemplateId)) || "Employee",
+          employeeJob(record) ?? "AI employee",
         emoji: record.config.emoji,
         slug: record.slug,
         config: record.config,
@@ -2836,16 +2795,6 @@ export function App(): React.JSX.Element {
     }
     return map;
   }, [storedApprovals]);
-  const agentPrincipals = useAgentPrincipals(
-    refreshToken,
-    privateDataEnabled &&
-      (mainView === "tasks" ||
-        mainView === "threads" ||
-        mainView === "dashboard" ||
-        mainView === "home" ||
-        mainView === "work"),
-    teamWorkspaceId || undefined,
-  );
 
   const toolRuns = useMemo(
     () => (toolEventsCurrent && toolSocketMatches ? (Object.values(runsById) as ToolRunRecord[]) : []),
@@ -4546,7 +4495,7 @@ export function App(): React.JSX.Element {
       setNotice(
         error instanceof Error
           ? error.message
-          : "Could not start a thread. Try again from the sidebar.",
+          : "Could not start a chat. Try again from the sidebar.",
       );
     }
   };
@@ -4650,7 +4599,7 @@ export function App(): React.JSX.Element {
       dismissEmployeeOnboarding();
       setMainView("threads");
       setNotice(
-        `Agent created. Start a new thread from its sidebar row. ${error instanceof Error ? error.message : "Thread creation failed."}`,
+        `Agent created. Start a new chat from its row. ${error instanceof Error ? error.message : "Thread creation failed."}`,
       );
       refreshCustomAgents();
     }
@@ -5398,6 +5347,7 @@ export function App(): React.JSX.Element {
   };
   const selectWorkspaceFromMenu = (id: string) => {
     flushDraft();
+    setMobileNavOpen(false);
     setTeamWorkspaceCreateOpen(false);
     roomRoute.clearForWorkspaceSelection(id);
     employeeRoute.clearForWorkspaceSelection(id);
@@ -5445,7 +5395,10 @@ export function App(): React.JSX.Element {
         selectedWorkspaceId: teamWorkspaceId,
         authorityReady: workspaceAuthorityReady,
         onSelect: selectWorkspaceFromMenu,
-        onCreate: openTeamWorkspaceCreate,
+        onCreate: () => {
+          setMobileNavOpen(false);
+          openTeamWorkspaceCreate();
+        },
         personalAllowed: !restrictedTeamMember || !hasTeamWorkspaces,
       }}
     >
@@ -5453,15 +5406,6 @@ export function App(): React.JSX.Element {
       {signedIn && !restrictedTeamMember ? <ChromeBrowserBridge sessionId={selectedSessionId} /> : null}
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
-        workspaceSwitcher={
-          <WorkspaceSwitcher
-            workspaces={teamDirectory.workspaces}
-            selectedWorkspaceId={teamWorkspaceId}
-            loading={!workspaceAuthorityReady || teamDirectory.loading}
-            onSelect={selectWorkspaceFromMenu}
-            onManage={() => openView("team")}
-          />
-        }
         workspaces={teamDirectory.workspaces}
         selectedWorkspaceId={teamWorkspaceId}
         onSelectWorkspace={selectWorkspaceFromMenu}
@@ -5488,17 +5432,9 @@ export function App(): React.JSX.Element {
         onOpenShortcuts={() => setShowShortcutsModal(true)}
         accountEmail={orchestratorName}
         onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
-        sessions={privateDataEnabled && sessionRegistryOwner === orchestratorName ? sessions : []}
-        selectedSessionId={selectedRunId ?? selectedSessionId}
-        onSelectSession={handleSelectSession}
-        onNewTask={handleNewTask}
         onOpenSearch={() => setCommandMenuOpen(true)}
         onToggleCollapse={mainView === "library" ? undefined : togglePagePanel}
-        threadsLoading={threadsLoading}
         customAgentRecords={customAgentRecords}
-        agentThreads={visibleWebSessions}
-        onNewAgentThread={startSidebarAgentThread}
-        onOpenAgent={openBotPanel}
         connectionLabel={teamWorkspaceId ? "Shared workspace" : connectionState}
         connectionTone={
           identityError || agent.connectionError
@@ -5519,18 +5455,6 @@ export function App(): React.JSX.Element {
           />
           <div className="absolute inset-y-0 left-0 shadow-overlay animate-enter-x">
             <AppNavRail
-              workspaceSwitcher={
-                <WorkspaceSwitcher
-                  workspaces={teamDirectory.workspaces}
-                  selectedWorkspaceId={teamWorkspaceId}
-                  loading={teamDirectory.loading}
-                  onSelect={selectWorkspaceFromMenu}
-                  onManage={() => {
-                    openView("team");
-                    setMobileNavOpen(false);
-                  }}
-                />
-              }
               variant="sheet"
               selectedWorkspaceId={teamWorkspaceId}
               rosterActive={mainView === "custom-agents"}
@@ -5561,29 +5485,12 @@ export function App(): React.JSX.Element {
               accountEmail={orchestratorName}
               onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
               onClose={() => setMobileNavOpen(false)}
-              sessions={
-                privateDataEnabled && sessionRegistryOwner === orchestratorName ? sessions : []
-              }
-              selectedSessionId={selectedRunId ?? selectedSessionId}
-              onSelectSession={(id) => {
-                handleSelectSession(id);
-                setMobileNavOpen(false);
-              }}
-              onNewTask={() => {
-                handleNewTask();
-                setMobileNavOpen(false);
-              }}
-              threadsLoading={threadsLoading}
               customAgentRecords={customAgentRecords}
-              agentThreads={visibleWebSessions}
-              onNewAgentThread={(profile) => {
-                startSidebarAgentThread(profile);
-                setMobileNavOpen(false);
-              }}
-              onOpenAgent={(agentId) => {
-                openBotPanel(agentId);
-                setMobileNavOpen(false);
-              }}
+              showEmployees
+              employeeStatusFor={employeeStatusFor}
+              latestWorkFor={latestWorkFor}
+              onOpenEmployee={openEmployeePage}
+              onHireEmployee={hireEmployee}
               onOpenSearch={() => {
                 mobileNavWasOpen.current = false;
                 mobileNavTriggerRef.current?.focus();
@@ -5611,26 +5518,18 @@ export function App(): React.JSX.Element {
 
       <div className="shiba-shell-main flex-1 flex flex-col min-w-0 min-h-0" data-frame={mainView === "work" ? "none" : "panel"}>
         {/* TOP BAR — mobile chrome; desktop surfaces own their screen header. */}
-        <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-(--fg) flex items-center gap-2.5 pl-2 pr-3 lg:hidden z-20">
-          <button
-            type="button"
-            ref={mobileNavTriggerRef}
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation"
-            aria-expanded={mobileNavOpen}
-            className="lg:hidden size-11 -my-1 shrink-0 rounded-(--radius-button) flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) transition-colors"
-          >
-            <svg
-              aria-hidden="true"
-              className="size-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
+        <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-(--fg) flex items-center gap-2.5 px-3 lg:hidden z-20">
+          {mainView === "threads" && !teamWorkspaceId && privateData ? (
+            <button
+              type="button"
+              onClick={() => setMobileSessionsOpen(true)}
+              aria-label="All chats"
+              aria-expanded={mobileSessionsOpen}
+              className="size-11 -my-1 shrink-0 rounded-(--radius-button) flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) transition-colors"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
+              <PanelLeft className="size-5" aria-hidden="true" />
+            </button>
+          ) : null}
           <div className="flex min-w-0 items-center gap-2 text-[13px]">
             <span className="shiba-workspace-indicator" aria-hidden="true">
               {teamWorkspaceId ? "T" : "P"}
@@ -5990,7 +5889,7 @@ export function App(): React.JSX.Element {
                           }
                     }
                     onOpenChiefPage={teamWorkspaceId ? undefined : () => openView("chief-of-staff")}
-                    onHireEmployee={canHire ? () => openView("custom-agents") : undefined}
+                    onHireEmployee={canHire ? hireEmployee : undefined}
                     onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceName={teamWorkspace?.name}
@@ -6327,35 +6226,42 @@ export function App(): React.JSX.Element {
               />
             ) : mainView === "threads" ? (
               <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
-                {/* Mobile sessions drawer (below lg) */}
+                {/* Phone list of a person's chats, opened from the top bar (below lg) */}
                 {mobileSessionsOpen ? (
-                  <div className="fixed inset-0 z-40 lg:hidden">
+                  <div className="fixed inset-0 z-50 lg:hidden">
                     <button
                       type="button"
-                      aria-label="Close sessions"
+                      aria-label="Close chat list"
                       className="absolute inset-0 bg-(--overlay)"
                       onClick={() => setMobileSessionsOpen(false)}
                     />
-                    <div className="absolute inset-y-0 left-0 shadow-overlay bg-(--bg) pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-enter-x">
-                      <SessionsSidebar
-                        variant="sessions"
-                        sessions={sessions}
-                        agents={agentPrincipals}
-                        selectedId={selectedRunId ?? selectedSessionId}
-                        onSelect={handleSelectSession}
-                        onNewTask={handleNewTask}
-                        connectionLabel={connectionState}
-                        connectionTone={
-                          identityError || agent.connectionError
-                            ? "error"
-                            : launchBlocked || !agent.identified
-                              ? "pending"
-                              : "ok"
-                        }
-                        isMobileDrawer={true}
-                        onToggleCollapse={() => setMobileSessionsOpen(false)}
-                      />
-                    </div>
+                    <Dialog defaultOpen modal="trap-focus" onOpenChange={(next) => { if (!next) setMobileSessionsOpen(false); }}>
+                      <DialogContent
+                        position="none"
+                        aria-label="All chats"
+                        className="fixed inset-y-0 left-0 z-50 h-dvh max-h-none w-auto max-w-none rounded-none border-y-0 border-l-0 bg-(--sidebar-surface) pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-overlay animate-enter-x"
+                      >
+                        <SessionsSidebar
+                          variant="sessions"
+                          sessions={sessions}
+                          agents={[]}
+                          selectedId={selectedRunId ?? selectedSessionId}
+                          onSelect={handleSelectSession}
+                          onNewTask={handleNewTask}
+                          connectionLabel={connectionState}
+                          connectionTone={
+                            identityError || agent.connectionError
+                              ? "error"
+                              : launchBlocked || !agent.identified
+                                ? "pending"
+                                : "ok"
+                          }
+                          isMobileDrawer={true}
+                          onToggleCollapse={() => setMobileSessionsOpen(false)}
+                          className="rounded-none border-0"
+                        />
+                      </DialogContent>
+                    </Dialog>
                   </div>
                 ) : null}
 
@@ -6745,7 +6651,7 @@ export function App(): React.JSX.Element {
                         className={
                           chat.messages.length === 0 && !reviewThreadId
                             ? `flex flex-col min-h-0 ${conversationMode === "chat" ? "flex-auto xl:flex-1" : "flex-1"}`
-                            : "shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+                            : "shrink-0 pb-[max(0.75rem,var(--shiba-page-bottom))] sm:pb-[max(1rem,var(--shiba-page-bottom))]"
                         }
                         style={runtimeMainEmployee ? { display: "none" } : undefined}
                       >
@@ -6866,7 +6772,7 @@ export function App(): React.JSX.Element {
                             className={
                               chat.messages.length === 0 && !reviewThreadId
                                 ? "flex min-h-0 flex-auto flex-col items-center justify-center-safe gap-5 px-3 sm:px-5 xl:flex-1 xl:overflow-y-auto xl:px-8 py-5"
-                                : "shrink-0 px-3 sm:px-5 xl:px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                                : "shrink-0 px-3 sm:px-5 xl:px-8 pt-3 pb-[max(0.75rem,var(--shiba-page-bottom))]"
                             }
                           >
                             {chat.messages.length === 0 ? (
@@ -7208,6 +7114,7 @@ export function App(): React.JSX.Element {
                     ? orchestratorName?.trim().toLowerCase()
                     : undefined
                 }
+                memoryAvailable={!teamWorkspaceId || companyBrainAvailable}
                 onNavigate={(view) => {
                   if (view === "memory") setMemoryView("sources");
                   openView(view);
@@ -7835,7 +7742,6 @@ export function App(): React.JSX.Element {
                 void handleNewTask();
               }}
               newTaskBlockedReason={taskCreationBlocker ?? undefined}
-              onNewChannel={() => openView("threads")}
               onOpenBot={(bot, focusComposer) => {
                 if (bot.roomId) setSharedRoomId(bot.roomId);
                 openView("threads");
@@ -7891,6 +7797,15 @@ export function App(): React.JSX.Element {
             />
           ) : null}
         </div>
+        <PhoneTabBar
+          activeView={railActiveView}
+          teamSelected={Boolean(teamWorkspaceId)}
+          needsYouCount={needsYouCount}
+          moreOpen={mobileNavOpen}
+          moreRef={mobileNavTriggerRef}
+          onNavigate={openArea}
+          onOpenMore={() => setMobileNavOpen(true)}
+        />
       </div>
     </AppShell>
   );

@@ -103,6 +103,11 @@ interface Member {
   status: "active" | "removed";
 }
 
+/** The name that a room task shows in lists: the first line of its text. */
+function taskNameFrom(task: string): string {
+  return (task.trim().split("\n")[0] ?? "").slice(0, 120).trim();
+}
+
 function memberLabel(member: Member | undefined, fallback: string): string {
   if (!member) return fallback;
   return member.actorKind === "human" ? memberIdentityLabel(member.displayName, member.userId) : member.displayName;
@@ -906,6 +911,7 @@ function ScopedCollaborationView({
     dm: 0,
     room: 0,
   });
+  const [hasChannels, setHasChannels] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedMessageRef[]>([]);
   const [activeRoomId, setActiveRoomId] = useState(initialRoomId ?? "");
   const [detail, setDetail] = useState<RoomDetail | null>(null);
@@ -1021,7 +1027,6 @@ function ScopedCollaborationView({
     messageInput.current?.focus();
     onMentionConsumed?.(incomingMention.id);
   }, [incomingMention, activeRoomId, detail, onMentionConsumed, openThreadId, updateMessageDraft]);
-  const [taskId, setTaskId] = useState("");
   const [task, setTask] = useState("");
   const [draftReplacement, setDraftReplacement] = useState<{ id: string; roomId: string; previousTask: string; text: string; provenance: string } | null>(null);
   const [draftExpiryTick, setDraftExpiryTick] = useState(0);
@@ -1104,7 +1109,6 @@ function ScopedCollaborationView({
     setCopyLinkStatus("");
     setTask("");
     setDraftReplacement(null);
-    setTaskId("");
     setRepoUrl("");
     setWorkDestination("repository");
     setDeliverablePath("reports/employee-summary.md");
@@ -1309,7 +1313,9 @@ function ScopedCollaborationView({
       for (const kind of ["channel", "dm", "room"] as const) {
         if (read.stopped) break;
         try {
-          const listed = (await loadRoomsForTab<{ rooms: Room[] }>(api, kind)).filter((room) => !room.archivedAt);
+          const all = await loadRoomsForTab<{ rooms: Room[] }>(api, kind);
+          if (kind === "channel" && !read.stopped) setHasChannels(all.length > 0);
+          const listed = all.filter((room) => !room.archivedAt);
           for (const room of listed) {
             const { lastMessageSeq } = room;
             let unreadCount = room.unreadCount ?? 0;
@@ -1838,8 +1844,7 @@ function ScopedCollaborationView({
         (handoff.grantedCapabilities ?? []).includes(capability),
       ) &&
       (handoff.recipientActorId === effectiveActorId ||
-        handoff.senderUserId === detail?.currentUserId) &&
-      handoff.taskId === taskId.trim(),
+        handoff.senderUserId === detail?.currentUserId),
   );
   const parentUnavailable = !!parentHandoffId && !parentHandoffs.some((handoff) => handoff.handoffId === parentHandoffId);
   const ownsRoom = members.some(
@@ -2227,7 +2232,7 @@ function ScopedCollaborationView({
 
   const createHandoff = (event: FormEvent) => {
     event.preventDefault();
-    if (!activeRoomId || !taskId.trim() || !recipientActorId || parentUnavailable) return;
+    if (!activeRoomId || !task.trim() || !recipientActorId || parentUnavailable) return;
     if (personalExecutionMode && (!personalGrant || personalGrant.snapshot.expiresAt <= Date.now())) {
       setError("Choose a current personal account grant before requesting this task. No deployment account will be substituted.");
       return;
@@ -2256,7 +2261,8 @@ function ScopedCollaborationView({
         `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/handoffs`,
         request("POST", {
           handoffId,
-          taskId: taskId.trim(),
+          // A continued task keeps its name; a new one is named by the first line of its text.
+          taskId: parentHandoffs.find((handoff) => handoff.handoffId === parentHandoffId)?.taskId ?? taskNameFrom(task),
           recipientActorId,
           task: task.trim(),
           ...(selectedMessageIds.length > 0 ? { contextMessageIds: selectedMessageIds } : {}),
@@ -2289,7 +2295,6 @@ function ScopedCollaborationView({
           ...(parentHandoffId ? { parentHandoffId } : {}),
         }),
       );
-      setTaskId("");
       setTask("");
       setRepoUrl("");
       setWorkDestination("repository");
@@ -2381,6 +2386,7 @@ function ScopedCollaborationView({
   };
   const emptyRoomText = !workspaceId || detail?.room.kind === "dm"
     ? canAddPeople ? "Say hello below, or bring in the people and AI employees this work needs." : "Say hello below to start the conversation."
+    : onlyEmployee ? `Ask ${onlyEmployee.label} for something. The answer appears here, and everyone in this chat sees it.`
     : firstEmployee ? `Mention @${firstEmployee.label} and ask for something. The answer appears here, and everyone in this chat sees it.`
       : canAddPeople ? "Add an AI employee, then mention it in a message. It answers here, and everyone in this chat sees the answer."
         : "Say hello below. The owner of this chat can add an AI employee that answers here.";
@@ -2435,6 +2441,7 @@ function ScopedCollaborationView({
         <div className={`flex min-h-0 w-full min-w-0 shrink-0 flex-col border-(--border-1) @3xl/view:w-72 @3xl/view:border-r ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
           <RoomRail
             roomListTab={roomListTab}
+            hasChannels={hasChannels}
             tabUnread={tabUnread}
             rooms={rooms}
             activePresenceCount={onlineCount}
@@ -3149,17 +3156,6 @@ function ScopedCollaborationView({
                           : <button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 py-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50" disabled={!validSlackDraft || busy} onClick={useSlackDraft}>{task ? "Confirm replacing my unsent task" : incomingTaskDraft.source === "team-onboarding" ? "Use saved task in this room" : "Use Slack draft in this room task"}</button>}
                       </section>}
                       <form onSubmit={createHandoff} className="flex flex-col gap-2">
-                        <input
-                          aria-label="Task ID"
-                          value={taskId}
-                          onChange={(event) => {
-                            setTaskId(event.target.value);
-                            setHandoffRequestId("");
-                          }}
-                          maxLength={120}
-                          placeholder="Task ID / grouping key"
-                          className="min-h-11 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
-                        />
                         <p className="text-[12px] text-(--muted-foreground-2)">
                           Task instructions, selected messages, notes and employee profile must fit
                           the 4,000-character approval limit. Oversized context is rejected; choose
@@ -3271,7 +3267,7 @@ function ScopedCollaborationView({
                             const chain = describeHandoffChain(detail?.handoffs ?? [], handoff.handoffId, members);
                             return (
                               <option key={handoff.handoffId} value={handoff.handoffId}>
-                                Continue {chainSummary(chain)} · {handoffsLeftLabel(chain.left)}
+                                Continue {handoff.taskId}: {chainSummary(chain)} · {handoffsLeftLabel(chain.left)}
                               </option>
                             );
                           })}
@@ -3295,11 +3291,12 @@ function ScopedCollaborationView({
                         </select>
                         <button
                           type="submit"
-                          disabled={busy || parentUnavailable || !taskId.trim() || !recipientActorId || !task.trim() || (personalExecutionMode && !personalGrant)}
+                          disabled={busy || parentUnavailable || !recipientActorId || !task.trim() || (personalExecutionMode && !personalGrant)}
                           className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                         >
                           {canAskEmployee ? "Request / create handoff" : "Assign task"}
                         </button>
+                        {!task.trim() || !recipientActorId ? <p className="text-[12px] text-(--muted-foreground-2)">Write the task and choose who gets it.</p> : null}
                       </form>
                       <ul className="mt-3 flex flex-col gap-2">
                         {detail.handoffs.map((handoff) => (

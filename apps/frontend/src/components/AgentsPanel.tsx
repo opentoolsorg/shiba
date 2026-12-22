@@ -211,8 +211,8 @@ export function AgentsPanel({
               </button>
               <button
                 type="button"
-                aria-label={`New thread with ${row.name}`}
-                title={newThreadDisabledReason ?? `New thread with ${row.name}`}
+                aria-label={`New chat with ${row.name}`}
+                title={newThreadDisabledReason ?? `New chat with ${row.name}`}
                 disabled={Boolean(newThreadDisabledReason)}
                 onClick={() => onNewThread?.(undefined)}
                 className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:pointer-events-none sm:opacity-0 sm:group-focus-within/chief:pointer-events-auto sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:pointer-events-auto sm:group-hover/chief:opacity-100"
@@ -285,8 +285,8 @@ export function AgentsPanel({
           {!unavailable && hasThreads ? (
             <button
               type="button"
-              aria-label={`New thread with ${row.name}`}
-              title={newThreadDisabledReason ?? `New thread with ${row.name}`}
+              aria-label={`New chat with ${row.name}`}
+              title={newThreadDisabledReason ?? `New chat with ${row.name}`}
               disabled={Boolean(newThreadDisabledReason)}
               onClick={() => onNewThread?.(row.agent?.id)}
               className={`${rowAction} disabled:cursor-not-allowed disabled:opacity-40`}
@@ -387,7 +387,7 @@ export function AgentsPanel({
       ) : null}
 
       <div className="flex flex-1 flex-col overflow-y-auto">
-        {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-(--muted-foreground-2)">Loading threads…</p> : null}
+        {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-(--muted-foreground-2)">Loading chats…</p> : null}
         {loading && agents.length === 0 ? (
           <ul aria-label="Loading employees" aria-busy="true" className="flex flex-col gap-1 px-2 py-1">
             {[0, 1, 2].map((row) => (

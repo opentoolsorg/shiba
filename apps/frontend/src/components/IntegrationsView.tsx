@@ -787,13 +787,13 @@ function PersonalIntegrationsView({
 
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
   const tabMeta: Record<IntegrationTab, { crumb: string; title: string; copy: string }> = {
-    marketplace: { crumb: "Marketplace", title: "Capability marketplace", copy: "Browse employee templates, static plugin imports, skills, MCP servers, connectors, and memory without granting authority." },
+    marketplace: { crumb: "Full catalog", title: "Full catalog", copy: "Browse employee templates, static plugin imports, skills, MCP servers, apps, and memory without granting authority." },
     templates: { crumb: "Templates", title: "Employee templates", copy: "Review role briefs here, then open the agent directory to hire and configure the employee. Templates never start work by themselves." },
     plugins: { crumb: "Plugins", title: "Static plugin packages", copy: "Paste Hermes, OpenClaw, Grok, or ChatGPT-style declarative manifests. Shiba translates metadata into a reviewed employee bundle; package code never runs." },
     skills: { crumb: "Skills", title: "Skills", copy: "Review the instructions and saved procedures available to your agents." },
     mcp: { crumb: "MCP Servers", title: "MCP servers", copy: "Review configured MCP servers and their available tools." },
     apis: { crumb: "Custom APIs", title: "Custom APIs", copy: "Register any REST API, turn its operations into employee tools, and choose Ask, Auto or Off for each one." },
-    connectors: { crumb: "Connectors", title: "Connect your workspace", copy: "Connect apps, review their tools, then decide which agents may use them." },
+    connectors: { crumb: "Accounts and access", title: "Accounts and access", copy: "Connect apps, review their tools, then decide which agents may use them." },
     logins: { crumb: "Saved logins", title: "Saved logins", copy: "Review browser login vault entries available to approved employee work." },
     memory: { crumb: "Memory", title: "Memory sources", copy: "Memory is built into Shiba, inspectable, editable, and forgettable. Add facts and private sources in Memory; they are not third-party plugin packages." },
   };
@@ -814,7 +814,7 @@ function PersonalIntegrationsView({
               }}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-button bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:opacity-90"
             >
-              <Search className="size-3.5" aria-hidden="true" /> Search connectors
+              <Search className="size-3.5" aria-hidden="true" /> Search apps
             </button>
           ) : null}
       </ViewHeader>
@@ -864,7 +864,7 @@ function PersonalIntegrationsView({
               className="min-h-11 max-w-full whitespace-normal rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-medium hover:bg-(--card-hover)"
               aria-pressed={showCapabilityCatalog}
             >
-              {showCapabilityCatalog ? "Back to integration catalog" : "Browse capability catalog"}
+              {showCapabilityCatalog ? "Back to the list of apps" : "Browse capability catalog"}
             </button>
           </div> : null}
         </div> : null}
@@ -883,7 +883,7 @@ function PersonalIntegrationsView({
         ) : null}
         {activeTab !== "marketplace" ? <Tabs className="flex min-h-0 flex-1 flex-col" value={activeTab} onValueChange={(next) => { if (next) selectTab(next as typeof activeTab); }}>
           <TabsList aria-label="Integration category" className="shrink-0 gap-1 overflow-x-auto bg-(--panel) px-4 lg:px-8">
-            {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['apis', 'Custom APIs'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
+            {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['apis', 'Custom APIs'], ['connectors', 'Accounts and access'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
               <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-semibold data-selected:text-(--text-link)">
                 {label}
               </TabsTab>

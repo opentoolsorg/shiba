@@ -199,7 +199,6 @@ describe("CollaborationView explicit own-account request", () => {
     }));
     render(<CollaborationView workspaceId={PERSONAL_WORKSPACE} />);
     await screen.findByRole("heading", { name: "Shared room" }); fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "own-task" } });
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Review this public repository." } });
     fireEvent.change(screen.getByLabelText("Handoff recipient"), { target: { value: "agent:writer-profile" } });
     fireEvent.change(screen.getByLabelText("Account for this room task"), { target: { value: "personal" } });
@@ -593,7 +592,6 @@ describe("CollaborationView room access polling", () => {
     fireEvent.click(screen.getByLabelText("Use shared note Release constraints in next handoff"));
     fireEvent.click(screen.getByLabelText("Include message in next handoff: Confidential room note"));
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "release-plan" } });
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Draft the release plan." } });
     fireEvent.change(screen.getByLabelText("Handoff recipient"), { target: { value: "agent:writer" } });
     fireEvent.click(screen.getByRole("button", { name: "Request / create handoff" }));
@@ -735,7 +733,6 @@ describe("CollaborationView room access polling", () => {
     render(<CollaborationView />);
     await screen.findByRole("heading", { name: "Shared room" });
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "meeting-summary" } });
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Summarize these meeting notes." } });
     await screen.findByRole("option", { name: "Local · dev-laptop" });
     expect((screen.getByLabelText("Employee execution target") as HTMLSelectElement).value).toBe("sandbox");
@@ -754,7 +751,7 @@ describe("CollaborationView room access polling", () => {
     fireEvent.click(screen.getByRole("button", { name: "Request / create handoff" }));
 
     await waitFor(() => expect(submitted).toMatchObject({
-      taskId: "meeting-summary",
+      taskId: "Summarize these meeting notes.",
       task: "Summarize these meeting notes.",
       executionTarget: { kind: "artifact-workspace", expectedDeliverables: ["reports/meeting-summary.md"] },
       runtime: selection === "sandbox" ? "sandbox" : "local",
@@ -788,7 +785,6 @@ describe("CollaborationView room access polling", () => {
     render(<CollaborationView />);
     await screen.findByRole("heading", { name: "Shared room" });
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "Review" } });
     const options = Array.from((screen.getByLabelText("Parent handoff") as HTMLSelectElement).options);
     expect(options.map((option) => option.value)).toEqual(["", "root-open"]);
   });
@@ -1375,7 +1371,6 @@ describe("CollaborationView embedded team conversation", () => {
     expect(within(recipient).getByRole("option", { name: /Peer/ })).toBeTruthy();
     expect(within(recipient).queryByRole("option", { name: /Reviewer/ })).toBeNull();
     fireEvent.change(recipient, { target: { value: peer.actorId } });
-    fireEvent.change(within(work).getByLabelText("Task ID"), { target: { value: "brief" } });
     fireEvent.change(within(work).getByLabelText("Task instructions"), { target: { value: "Check the brief." } });
     fireEvent.click(within(work).getByRole("button", { name: "Assign task" }));
     await waitFor(() => expect(bodies).toEqual([expect.objectContaining({ recipientActorId: peer.actorId, task: "Check the brief." })]));

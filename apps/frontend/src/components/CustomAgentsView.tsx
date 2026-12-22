@@ -48,9 +48,9 @@ type EmployeesTab = "active" | "archived" | "templates";
 const EMPLOYEE_TABS: readonly (readonly [EmployeesTab, string])[] = [["active", "Active"], ["archived", "Archived"], ["templates", "Templates"]];
 /** The tool-policy page is a personal-scope view, so a team workspace gets an honest note instead of a link. */
 function ToolPolicyNote({ workspaceId, onOpenToolPolicy }: { workspaceId?: string; onOpenToolPolicy?: () => void }): JSX.Element {
-  if (workspaceId) return <p>Employee tool policy is currently available for personal employee profiles only.</p>;
-  if (onOpenToolPolicy) return <button type="button" onClick={() => onOpenToolPolicy()} className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Review employee tool policy</button>;
-  return <a href={pathForView("employee-tools")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Review employee tool policy (opens in a new tab)</a>;
+  if (workspaceId) return <p>A team cannot change what an employee may do here yet.</p>;
+  if (onOpenToolPolicy) return <button type="button" onClick={() => onOpenToolPolicy()} className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">See what it may do</button>;
+  return <a href={pathForView("employee-tools")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">See what it may do (opens in a new tab)</a>;
 }
 
 interface EmployeeRowLinkProps {
@@ -402,7 +402,7 @@ function ScopedCustomAgentsView({
     try {
       await onStartThread(agent);
     } catch (error) {
-      if (isActive()) setNotice({ tone: "err", text: error instanceof Error ? error.message : "Could not start a thread." });
+      if (isActive()) setNotice({ tone: "err", text: error instanceof Error ? error.message : "Could not start a chat." });
     } finally {
       if (isActive()) { startingThread.current = false; setStartingAgentId(null); }
     }

@@ -461,7 +461,7 @@ export function FirstRunWizard({
           </ChannelRow>
           <p className="mt-3 text-[12px] leading-relaxed text-(--muted-foreground-2)">
             Configuration does not confirm live delivery; email also requires Cloudflare Email Routing to the Worker. Channel setup is managed by your
-            deployment administrator; review details on the Integrations page.
+            deployment administrator; review details on the Apps page.
           </p>
           {onNavigate ? (
             <button
@@ -472,7 +472,7 @@ export function FirstRunWizard({
               }}
               className="mt-2 font-mono text-[12px] font-medium text-(--text-link) hover:text-(--text-link)"
             >
-              Open Integrations →
+              Open Apps →
             </button>
           ) : null}
         </div>

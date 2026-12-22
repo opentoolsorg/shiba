@@ -109,6 +109,7 @@ it("fills the defaults of another provider, asks for an xAI model and checks the
   fireEvent.change(field("API key"), { target: { value: "xai-key" } });
   const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
+  expect(screen.getByText("Type the name of a model to save or test.")).toBeTruthy();
   fireEvent.change(field("Model for replies"), { target: { value: "grok-4" } });
   expect(save.disabled).toBe(false);
   fireEvent.change(field("AI replies allowed each day"), { target: { value: "10001" } });

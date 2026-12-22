@@ -53,10 +53,9 @@ it("shows each handoff's chain as people and employees in the order they were se
 
 it("offers a continuation by who it involves and who sent each hop and how many handoffs are left, never by the handoff id", async () => {
   await openWork();
-  fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "Review" } });
   const parent = screen.getByLabelText("Parent handoff") as HTMLSelectElement;
   const labels = [...parent.options].map((option) => option.textContent);
-  expect(labels).toContain("Continue Ana → Scout, Maya → Writer · 2 handoffs left in this room task");
+  expect(labels).toContain("Continue Review: Ana → Scout, Maya → Writer · 2 handoffs left in this room task");
   expect(labels.join("|")).not.toMatch(/00001111|00002222/);
 });
 

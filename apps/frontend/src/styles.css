@@ -1235,7 +1235,9 @@ select:focus-visible,
 }
 
 /* Workspace frame: stable global navigation, quieter context, one focused canvas. */
-.shiba-app-shell { background: var(--shiba-shell-bg); }
+/* The room a page keeps free at the bottom of the screen. On a phone, the bar of main pages keeps it. */
+.shiba-app-shell { background: var(--shiba-shell-bg); --shiba-page-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 1023px) { .shiba-app-shell { --shiba-page-bottom: 0px; } }
 .shiba-app-topbar { min-height: calc(52px + env(safe-area-inset-top)); }
 .shiba-workspace-indicator { display: grid; place-items: center; flex: 0 0 26px; height: 26px; border: 1px solid var(--border-1); border-radius: var(--radius-md); background: var(--card); color: var(--muted-foreground-2); font-size: 12px; font-weight: 600; }
 .shiba-command-trigger { min-width: 44px; }
@@ -1285,7 +1287,8 @@ select:focus-visible,
   :is(.shiba-area-heading, .shiba-area-link, .shiba-shell-icon):not([aria-current="page"]):hover { background: var(--shiba-hover); color: var(--fg); }
 }
 
-.shiba-navigation-sheet .shiba-area-link, .shiba-navigation-sheet .shiba-area-heading { min-height: 44px; }
+.shiba-navigation-sheet :is(.shiba-area-link, .shiba-area-heading, .shiba-shell-icon) { min-height: 44px; }
+.shiba-navigation-sheet .shiba-shell-icon { min-width: 44px; }
 
 .shiba-app-rail .shiba-shell-icon { min-width: 32px; min-height: 32px; border-radius: var(--radius-md); }
 @media (pointer: coarse) {

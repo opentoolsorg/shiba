@@ -27,7 +27,7 @@ it("queues a test run, says it needs approval, and never claims it ran", async (
 
   expect(await screen.findByRole("status")).toHaveProperty(
     "textContent",
-    "Test run queued. Approve it in Approvals to start it; every write stays blocked.",
+    "Test run queued. Approve it in Needs you to start it; every write stays blocked.",
   );
   expect(fetchMock).toHaveBeenCalledWith("/api/automations/nightly/test-run", { method: "POST" });
   // The routine history was loaded; a test run does not rewrite it locally.
@@ -79,5 +79,5 @@ it("says a test run needs approval and refuses writes before anyone queues one",
   render(<RoutinesList routines={[routine]} onChanged={vi.fn()} />);
   await waitFor(() => expect(screen.getByText("Last run: Not run yet")).toBeTruthy());
   expect(screen.getByText(/A test run executes the routine once with every write refused and recorded/)).toBeTruthy();
-  expect(screen.getByText(/starts only after you approve it in Approvals/)).toBeTruthy();
+  expect(screen.getByText(/starts only after you approve it in Needs you/)).toBeTruthy();
 });

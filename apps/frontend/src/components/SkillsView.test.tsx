@@ -302,12 +302,12 @@ describe("team-scoped skill review", () => {
     const onNavigate = vi.fn();
     const { unmount } = render(<SkillsView />);
     fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
-    expect(screen.queryByRole("button", { name: "Browse instruction extensions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Apps" })).toBeNull();
     unmount();
 
     render(<SkillsView onNavigate={onNavigate} />);
     fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
-    fireEvent.click(screen.getByRole("button", { name: "Browse instruction extensions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Apps" }));
     expect(onNavigate).toHaveBeenCalledWith("integrations");
   });
 
@@ -315,7 +315,7 @@ describe("team-scoped skill review", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ skills: [] })));
     const onNavigate = vi.fn();
     render(<SkillsView workspaceRole="owner" workspaceId={workspaceA} onNavigate={onNavigate} />);
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Team skill types" })).getByRole("button", { name: "Browse instruction extensions" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Team skill types" })).getByRole("button", { name: "Open Apps" }));
     expect(onNavigate).toHaveBeenCalledWith("integrations");
     await screen.findByRole("heading", { name: "Saved skills" });
   });

@@ -150,7 +150,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(
  * expanded; any other stays collapsed until its Expand control is used, as a person would.
  */
 /** The explicit Open details control for an employee, not the Pin, New thread or Expand controls beside it. */
-const employeeRowName = (employee: string) => (name: string) => name.includes(employee) && !/^(Pin|Unpin|New thread|Expand|Collapse|Show|Open)\b/.test(name);
+const employeeRowName = (employee: string) => (name: string) => name.includes(employee) && !/^(Pin|Unpin|New chat|Expand|Collapse|Show|Open)\b/.test(name);
+
+/** The bar of main pages is drawn only below the width where the computer menu shows. */
+const showPhoneScreen = () => vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+const openPhoneMenu = async () => fireEvent.click(within(await screen.findByRole("navigation", { name: "Main pages" })).getByRole("button", { name: "More" }));
 
 const sentMessageText = (message: unknown): string | undefined => {
   const value = message as { text?: unknown; parts?: unknown };
@@ -303,9 +307,9 @@ describe("app employee onboarding", () => {
     await waitFor(() => expect(createSession).toHaveBeenCalledOnce());
     expect((screen.getByRole("button", { name: /Setting up research/ }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => finish(Response.json({}, { status: 503 })));
-    expect((await screen.findByText(/Agent created. Start a new thread from its sidebar row/)).textContent).toContain("503");
+    expect((await screen.findByText(/Agent created. Start a new chat from its row/)).textContent).toContain("503");
     expect(screen.queryByRole("heading", { name: "Set up your AI employees" })).toBeNull();
-    let retry = await screen.findByRole("button", { name: "New thread with Research bot" });
+    let retry = await screen.findByRole("button", { name: "New chat with Research bot" });
     fireEvent.click(retry);
     fireEvent.click(retry);
     fireEvent.click(screen.getByRole("button", { name: "Chats" }));
@@ -313,7 +317,7 @@ describe("app employee onboarding", () => {
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
     await act(async () => finish(Response.json({}, { status: 503 })));
     await screen.findByText(/Could not create an employee thread/);
-    retry = await screen.findByRole("button", { name: "New thread with Research bot" });
+    retry = await screen.findByRole("button", { name: "New chat with Research bot" });
     fireEvent.click(retry);
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(3));
     await act(async () => finish(Response.json({ session: { id: "retry-thread", name: "Research bot", agentName: "research-chat", updatedAt: 1, metadata: { customAgentId: profile.id } } })));
@@ -1730,7 +1734,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    const start = await screen.findByRole("button", { name: `New thread with ${profile.config.name}` }) as HTMLButtonElement;
+    const start = await screen.findByRole("button", { name: `New chat with ${profile.config.name}` }) as HTMLButtonElement;
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions", expect.not.objectContaining({ method: "POST" })));
     expect(start.disabled).toBe(true);
     expect(start.title).toBe("Loading your threads…");
@@ -1921,7 +1925,7 @@ describe("app Work and Threads routing", () => {
     const more = await screen.findByRole("button", { name: "More actions for Ledger" });
     more.focus();
     await act(async () => { fireEvent.keyDown(more, { key: "ArrowDown" }); });
-    const room = await screen.findByRole("menuitem", { name: "Start a group chat" });
+    const room = await screen.findByRole("menuitem", { name: "New chat" });
     await waitFor(() => expect(room.hasAttribute("data-disabled")).toBe(false));
     await act(async () => { fireEvent.click(room); });
     await waitFor(() => expect(posts).toEqual(["/api/collaboration/rooms", `/api/collaboration/rooms/${roomId}/agents`]));
@@ -2135,7 +2139,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Group chats" }));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect(window.location.search).toBe("?tab=collaboration");
-    fireEvent.click(screen.getByRole("button", { name: /Room B private/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Room B Private/ }));
     await screen.findByRole("heading", { name: "Room B" });
 
     await act(async () => { window.history.back(); });
@@ -2177,7 +2181,7 @@ describe("app Work and Threads routing", () => {
     expect(window.location.search).toMatch(/^\?section=/);
     await act(async () => { window.history.pushState(null, "", "/threads/?tab=collaboration"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
-    fireEvent.click(screen.getByRole("button", { name: /Room B private/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Room B Private/ }));
     await screen.findByRole("heading", { name: "Room B" });
 
     await act(async () => { window.history.back(); });
@@ -2224,7 +2228,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Room A" });
     act(() => window.dispatchEvent(new Event("focus")));
     await waitFor(() => expect(workspaceReads).toBe(2));
-    fireEvent.click(screen.getByRole("button", { name: /Room B private/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Room B Private/ }));
     await screen.findByRole("heading", { name: "Room B" });
     expect(new URLSearchParams(window.location.search).get("room")).toBe(roomA);
 
@@ -2319,7 +2323,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     await screen.findByRole("heading", { level: 1, name: "Employees" });
-    const builderNewThread = await screen.findByRole("button", { name: `New thread with ${builder.config.name}` }) as HTMLButtonElement;
+    const builderNewThread = await screen.findByRole("button", { name: `New chat with ${builder.config.name}` }) as HTMLButtonElement;
     await waitFor(() => expect(builderNewThread.disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
     fireEvent.click(await screen.findByRole("button", { name: "More options" }));
@@ -2333,14 +2337,14 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show details panel" }));
     const detailsPanel = await screen.findByRole("complementary", { name: "Employee details" });
     fireEvent.click(await within(detailsPanel).findByRole("button", { name: /^Tools/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open Employee tool policy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open What it may do" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", scout.id));
 
     await act(async () => {
       window.history.pushState(null, "", "/custom-agents/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Tool policy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "What it may do" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", builder.id));
   }, 15_000);
 
@@ -2349,7 +2353,7 @@ describe("app Work and Threads routing", () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     render(<App />);
     const directory = await screen.findByRole("navigation", { name: "Employees destinations" });
-    expect(within(directory).getByRole("button", { name: "Tool policy" })).toBeTruthy();
+    expect(within(directory).getByRole("button", { name: "What it may do" })).toBeTruthy();
     expect(within(directory).getByRole("button", { name: "Chief of staff" })).toBeTruthy();
     const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
     expect(within(rail).getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
@@ -2377,6 +2381,7 @@ describe("app Work and Threads routing", () => {
   });
 
   it("offers no way to Automations in a team by menu, phone drawer, shortcut or search", async () => {
+    showPhoneScreen();
     const id = `ws_${"d".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", "/work/");
     const originalFetch = fetch;
@@ -2394,11 +2399,11 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(areas.queryByRole("button", { name: "Automations" })).toBeNull());
     fireEvent.keyDown(window, { key: "6", code: "Digit6", altKey: true });
     expect(window.location.pathname + window.location.search).not.toContain("automations");
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    await openPhoneMenu();
     const drawer = within(await screen.findByRole("dialog", { name: "Workspace navigation" }));
     expect(drawer.getByRole("button", { name: "Home" })).toBeTruthy();
     expect(drawer.queryByRole("button", { name: "Automations" })).toBeNull();
-    fireEvent.click(drawer.getByRole("button", { name: "Close sidebar" }));
+    fireEvent.click(drawer.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByText("Go to Files")).toBeTruthy();
     expect(screen.queryByText("Go to Automations")).toBeNull();
@@ -3145,7 +3150,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    const start = await screen.findByRole("button", { name: `New thread with ${profile.config.name}` }) as HTMLButtonElement;
+    const start = await screen.findByRole("button", { name: `New chat with ${profile.config.name}` }) as HTMLButtonElement;
     // Starting a thread opens once the thread registry has answered.
     await waitFor(() => expect(start.disabled).toBe(false));
     fireEvent.click(start);
@@ -3562,10 +3567,11 @@ describe("first-run setup reminders", () => {
   });
 
   it("closes the mobile navigation sheet when a checklist item opens setup", async () => {
+    showPhoneScreen();
     writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
     installProgress();
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Open navigation" }));
+    await openPhoneMenu();
     const sheet = await screen.findByRole("dialog", { name: "Workspace navigation" });
     fireEvent.click(await within(sheet).findByRole("button", { name: "Get started, 0 of 7 done" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Describe your goal" }));
@@ -3690,7 +3696,7 @@ describe("bot page without a thread", () => {
     expect(screen.queryByLabelText(/Thread name|Rename thread/i)).toBeNull();
     await waitFor(() => expect(new URLSearchParams(window.location.search).has("session")).toBe(false));
 
-    fireEvent.click(screen.getByRole("button", { name: "Start a thread with Engineering bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start a chat with Engineering bot" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/api/sessions", expect.objectContaining({
       method: "POST",
       body: JSON.stringify({ name: "Engineering bot", metadata: { customAgentId: engineering.id } }),
@@ -3769,7 +3775,7 @@ describe("bot page without a thread", () => {
     fireEvent.click(engineeringRow);
     await screen.findByRole("heading", { name: "What should Engineering bot work on?" });
     expect(request.mock.calls.filter(([url, options]) => String(url) === "/api/sessions" && (options as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Start a thread with Engineering bot" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start a chat with Engineering bot" })).toBeTruthy();
   });
 
   it("opens the general composer only after New chat succeeds from a threadless employee", async () => {
@@ -3995,7 +4001,7 @@ describe("bot page without a thread", () => {
     expect(screen.queryByTestId("chat-composer")).toBeNull();
     await waitFor(() => expect(new URLSearchParams(window.location.search).has("session")).toBe(false));
 
-    fireEvent.click(screen.getByRole("button", { name: "Start a thread with Engineering bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start a chat with Engineering bot" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/api/sessions", expect.objectContaining({
       method: "POST",
       body: JSON.stringify({ name: "Engineering bot", metadata: { customAgentId: engineering.id } }),
@@ -4457,7 +4463,7 @@ describe("bot thread links", () => {
     mocks.chat.messages = [];
     stubThreads();
     render(<App />);
-    const start = await screen.findByRole("button", { name: "New thread with Research bot" }) as HTMLButtonElement;
+    const start = await screen.findByRole("button", { name: "New chat with Research bot" }) as HTMLButtonElement;
     await waitFor(() => expect(start.disabled).toBe(false));
     fireEvent.click(start);
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe("44444444-4444-4444-8444-444444444444"));
@@ -4875,7 +4881,6 @@ describe("boot reads shared between loaders", () => {
   const isRuns = (path: string) => path === "/api/runs" || path.startsWith("/api/runs?");
   const isTasks = (path: string) => path.startsWith("/api/tasks");
   const isApprovals = (path: string) => path === "/api/approvals";
-  const isAgents = (path: string) => path === "/api/agents";
   const settleBoot = async () => {
     render(<App />);
     await waitFor(() => expect(fetched(isRuns)).toBeGreaterThan(0));
@@ -4896,13 +4901,12 @@ describe("boot reads shared between loaders", () => {
   it("reads runs, tasks and approvals again when a socket hint lands right after they settled", async () => {
     window.history.replaceState(null, "", "/threads/");
     await settleBoot();
-    const before = { runs: fetched(isRuns), tasks: fetched(isTasks), approvals: fetched(isApprovals), agents: fetched(isAgents) };
+    const before = { runs: fetched(isRuns), tasks: fetched(isTasks), approvals: fetched(isApprovals) };
     await act(async () => { mocks.onStateUpdate?.(); });
     await waitFor(() => {
       expect(fetched(isRuns)).toBeGreaterThan(before.runs);
       expect(fetched(isTasks)).toBeGreaterThan(before.tasks);
       expect(fetched(isApprovals)).toBeGreaterThan(before.approvals);
-      expect(fetched(isAgents)).toBeGreaterThan(before.agents);
     });
   }, 20_000);
 

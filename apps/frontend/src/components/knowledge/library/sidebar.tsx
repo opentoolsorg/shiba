@@ -42,7 +42,7 @@ function AgentRows({ data, section, onSection, agentLooks = {}, pinned = [], onT
         label={group.name} onClick={() => onSection({ kind: "agent", id: group.id })}
         actions={<>
           <button type="button" aria-label={`Favorite ${group.name}`} title={`Favorite ${group.name}`} aria-pressed={isPinned} onClick={() => onTogglePin?.(group.id)} className={`${actionClass} ${isPinned ? "text-(--fg)!" : ""}`}><Star aria-hidden="true" size={14} className={isPinned ? "fill-current" : ""} /></button>
-          {onNewThread ? <button type="button" aria-label={`New thread with ${group.name}`} title={newThreadDisabledReason ?? `New thread with ${group.name}`} disabled={Boolean(newThreadDisabledReason)} onClick={() => onNewThread(group.id)} className={actionClass}><Plus aria-hidden="true" size={14} /></button> : null}
+          {onNewThread ? <button type="button" aria-label={`New chat with ${group.name}`} title={newThreadDisabledReason ?? `New chat with ${group.name}`} disabled={Boolean(newThreadDisabledReason)} onClick={() => onNewThread(group.id)} className={actionClass}><Plus aria-hidden="true" size={14} /></button> : null}
         </>} />;
     })}
   </div>;

@@ -5,7 +5,7 @@ description: Find the next step when you cannot sign in, a task waits or fails, 
 
 Find your question below. Each answer gives the first thing to check.
 
-**Turn into task**, **Approvals** and **Tool policy** work only in your personal workspace. If you cannot find one of them, open the workspace menu and select **Personal workspace**.
+**Turn into task** and **What it may do** work only in your personal workspace. If you cannot find one of them, open the workspace menu and select **Personal workspace**.
 
 ## Do I need GitHub?
 
@@ -35,7 +35,7 @@ If you joined by invitation, your account cannot run tasks today. You can chat w
 
 ## My task is waiting
 
-1. In your personal workspace, open **Work**, then **Approvals**. Look for a request that waits for a decision. In a team, look in the room where the request was made.
+1. Open **Needs you**. Look for a request that waits for a decision. In a team, you can also look in the room where the request was made.
 2. Read the request, then approve or reject it.
 3. If you cannot decide it, ask a person who can.
 4. If the task runs on your own computer, check that the computer is connected.
@@ -55,7 +55,7 @@ Keep the error message, because the person who helps you needs it. A failed task
 
 ## I cannot see a pull request
 
-Publishing needs its own approval after the work is ready. Open **Approvals** and look under **Publication review**. If you already approved it, read the publishing error in the thread. See [Pull request review](/docs/review/).
+Publishing needs its own approval after the work is ready. Open **Needs you** and look for the publication request. If you already approved it, read the publishing error in the thread. See [Pull request review](/docs/review/).
 
 ## I cannot see a file
 
@@ -67,7 +67,7 @@ An app in the list, a logo or a template does not give access. Check these three
 
 1. The app is set up for your installation.
 2. You are signed in to the right account.
-3. The employee has permission. In your personal workspace, check **Tool policy**. In a team, open the employee's page and check **Setup → Apps**.
+3. The employee has permission. In your personal workspace, check **What it may do**. In a team, open the employee's page and check **Setup → Apps**.
 
 See [Connections and tools](/docs/connections/).
 

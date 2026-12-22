@@ -134,6 +134,14 @@ no second menu beside the page: a side panel exists only where a page has a list
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
 sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
 
+Below `lg` (1024px) `PhoneTabBar` takes the place of the menu: Home (teams only), Needs you with its
+count, Chats, Work and More. A person has no Home, so Chats is first. It is the last row of the page
+column, so it never covers content, and it keeps the safe area of the phone. A page that ends with a
+message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`. The bar goes away
+while the on-screen keyboard is open. It is not drawn at all beside the computer menu. More opens the
+same `AppNavRail` list as a drawer, with Files, Skills and the rest directly in it. On a person's Chats
+page, the top bar opens the list of chats (`SessionsSidebar`).
+
 Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
 apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
 cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is
@@ -147,6 +155,13 @@ Custom APIs or **Add it as a custom app**, also as a team owner: the server keep
 runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
 keep their own views and addresses, but only the Advanced list links to them.
 
+One thing has one name on screen: Apps (not extensions, connectors or integrations), Needs you (not
+inbox or approvals), Work, Chats with **New chat** (not thread), and What it may do (not tool policy).
+Harness, sandbox and slug are words for Advanced only. An employee without a role or title is an "AI
+employee", never "Custom". An empty Chats, Files, Skills or Apps page says in one line what it is for
+and has one button. The Channels tab shows only when the workspace has a channel, because nothing in
+the dashboard can make one. A room task takes its name from the first line of its text.
+
 An employee row shows the face, the name, "Needs you" or "Working" when that is known, and the title
 of the newest thread or task. It says nothing for a quiet or unknown state. The rows are left out
 while the Employees side panel shows the same people. A team's rows read the shared task list, so a
@@ -155,7 +170,7 @@ team workspace polls it on every page.
 Menus list only pages that open in the selected workspace. `isViewListedForScope`
 (`apps/frontend/src/app-navigation.ts`) is the one rule, and the menu, the phone drawer, search and
 the Alt+number shortcuts all read it. A team does not see
-Tasks, Swarm, Activity, Tool policy, Chief of staff, Automations, Outputs, Spaces,
+Tasks, Swarm, Activity, What it may do (`employee-tools`), Chief of staff, Automations, Outputs, Spaces,
 Mailbox or Analytics until each one works for a team: add the view to
 `TEAM_WORKSPACE_VIEWS` when it does. For a team, Memory is named Company brain. The menu shows it only
 after `GET /api/brain/settings` answers, and hides it on a 404, which means that the deployment has
@@ -193,7 +208,7 @@ count that same list. The sources are:
 | --- | --- | --- |
 | Personal approval | chat tool calls and `GET /api/approvals` | On the card |
 | Team approval | shared tasks with `viewerCanApprove` | On the card (`RoomApprovalReview`), only by the requester |
-| Request of an AI employee | `GET /api/employee-tools/approvals` | On the card; an MCP request opens Tool policy |
+| Request of an AI employee | `GET /api/employee-tools/approvals` | On the card; an MCP request opens What it may do |
 | Question | `questions` of `GET /api/needs-you` | On the card (`UiBlockQuestions`) |
 | Team task to approve, review or unblock | `teamWorkNeedsYouReason` | In Work |
 | Problem | `GET /api/operational-inbox`, without its approvals | On the page that owns it |

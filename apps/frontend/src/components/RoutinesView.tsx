@@ -288,7 +288,7 @@ export function RoutinesList({ routines, error, onChanged, showReminders = false
       const response = await fetch(`/api/automations/${encodeURIComponent(routine.id)}/test-run`, { method: "POST" });
       const body = await response.json() as { approvalId?: string; error?: string };
       if (!response.ok) throw new Error(body.error || "Could not queue a test run.");
-      setTestRunNotice("Test run queued. Approve it in Approvals to start it; every write stays blocked.");
+      setTestRunNotice("Test run queued. Approve it in Needs you to start it; every write stays blocked.");
     } catch (cause) { setMutationError(cause instanceof Error ? cause.message : "Could not queue a test run."); }
     finally { setBusy(""); }
   };
@@ -337,7 +337,7 @@ export function RoutinesList({ routines, error, onChanged, showReminders = false
         </label>
         </div>
         <p className="w-full min-w-0 text-xs text-(--muted-foreground-2)">
-          A test run executes the routine once with every write refused and recorded, and it starts only after you approve it in Approvals.
+          A test run executes the routine once with every write refused and recorded, and it starts only after you approve it in Needs you.
         </p>
         <RoutineDelivery record={record} onChanged={onChanged} />
         <RoutineHistory record={record} />

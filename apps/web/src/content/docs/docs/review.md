@@ -18,7 +18,7 @@ This first approval starts the task. It does not allow Shiba to push code or ope
 
 1. When the work is ready, read the files, the diff and the reported checks.
 2. If you want a different result, ask for it before you publish.
-3. Open the separate publication approval from the thread, or in **Approvals** under **Publication review**.
+3. Open the separate publication approval from the thread, or in **Needs you**.
 4. Check the repository, the base branch and the changes, then approve.
 5. Open the pull request link to confirm that it worked.
 

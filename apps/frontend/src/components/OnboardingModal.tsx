@@ -102,7 +102,7 @@ export const OPERATOR_STEPS = [
   },
   {
     id: "slack-bot",
-    title: "Slack Bot Integration",
+    title: "Slack app",
     category: "Slack",
     required: false,
     summary: "Enable on-call task approvals directly within Slack channels.",
@@ -635,7 +635,7 @@ export function OnboardingModal({
               }}
               className="text-xs text-(--text-link) hover:underline font-mono"
             >
-              Open Inbox Setup →
+              Open Mailbox setup →
             </button>
           </div>
           <DialogClose

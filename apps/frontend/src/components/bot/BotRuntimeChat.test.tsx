@@ -66,7 +66,7 @@ describe("BotRuntimeChat", () => {
     expect(new Headers(stream?.init?.headers).get("X-Shiba-Workspace")).toBe(workspaceId);
     expect(screen.queryByText(/sandbox setup/i)).toBeNull();
     const boundary = screen.getByText("Employee conversation").closest("section");
-    expect(boundary?.textContent).toContain("No sandbox");
+    expect(boundary?.textContent).toContain("Chat only");
     expect(boundary?.textContent).toContain("Approval-gated work");
     expect(boundary?.textContent).toContain("Lightweight Chat mode uses");
   });

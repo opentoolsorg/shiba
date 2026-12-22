@@ -400,7 +400,7 @@ describe("EmployeePage", () => {
     await openActions();
     const open = (name: string) => !action(name).hasAttribute("data-disabled");
     for (const name of ["Edit profile", "Edit avatar", "Archive employee", "Delete employee"]) expect(open(name)).toBe(level === "manage");
-    expect(open("Start a group chat")).toBe(level === "manage" || level === "chat");
+    expect(open("New chat")).toBe(level === "manage" || level === "chat");
   });
 
   it("shows the harness, repository and version in Advanced", () => {
@@ -422,7 +422,7 @@ describe("EmployeePage", () => {
     expect(boundaries.getByText(/need your approval of the exact task before anything runs/)).toBeTruthy();
     expect(boundaries.getByText(/Automated runs also require human approval\./)).toBeTruthy();
     expect(boundaries.getByText(/grants no tool or app access/)).toBeTruthy();
-    fireEvent.click(boundaries.getByRole("button", { name: "Review employee tool policy" }));
+    fireEvent.click(boundaries.getByRole("button", { name: "See what it may do" }));
     expect(onOpenToolPolicy).toHaveBeenCalledWith("fin-1");
     expect(request.mock.calls.every((call) => !(call as unknown as [unknown, RequestInit?])[1]?.method)).toBe(true);
   });
@@ -432,8 +432,8 @@ describe("EmployeePage", () => {
     render(<Page section="profile" employee={agent} workspaceId={teamWorkspace} onOpenToolPolicy={vi.fn()} />);
     openRow("Advanced");
     const boundaries = screen.getByRole("complementary", { name: "Boundaries" });
-    expect(within(boundaries).getByText(/available for personal employee profiles only/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /employee tool policy/ })).toBeNull();
+    expect(within(boundaries).getByText(/A team cannot change what an employee may do here yet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /what it may do/ })).toBeNull();
   });
 
   it("shows only this employee's named chats and opens the selected conversation", () => {
@@ -591,7 +591,7 @@ describe("EmployeePage", () => {
     await screen.findByText("gmail · inbox");
     expect(screen.queryByText("gmail · old")).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/employee-tools/fin-1/policy", expect.anything());
-    fireEvent.click(screen.getByRole("button", { name: "Manage in Tool policy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change what it may do" }));
     expect(onOpenToolPolicy).toHaveBeenCalledWith("fin-1");
   });
 
@@ -599,13 +599,13 @@ describe("EmployeePage", () => {
     const fetchMock = stubPolicy();
     const { unmount } = render(<Page section="tools" employee={agent} />);
     await screen.findByText("gmail · inbox");
-    expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
-    expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change what it may do" })).toBeNull();
+    expect(screen.getByText("You cannot change what it may do from here.")).toBeTruthy();
     unmount();
     fetchMock.mockClear();
     render(<Page section="tools" employee={agent} workspaceId="ws-1" onOpenToolPolicy={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
-    expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change what it may do" })).toBeNull();
+    expect(screen.queryByText(/personal workspace/)).toBeNull();
     await waitFor(() => expect((fetchMock.mock.calls as unknown as [RequestInfo][]).map(([url]) => String(url)).filter((url) => url.startsWith("/api/employee-tools"))).toEqual([]));
     expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
   });
@@ -712,7 +712,7 @@ describe("EmployeePage", () => {
   it("states an unavailable policy without implying access", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
     render(<Page section="tools" employee={agent} />);
-    await screen.findByText("Tool policy is unavailable; no tool access is implied.");
+    await screen.findByText("What it may do is unavailable; no tool access is implied.");
   });
 
   it("offers the Outputs link-out only when wired", () => {

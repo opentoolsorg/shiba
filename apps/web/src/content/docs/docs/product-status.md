@@ -37,8 +37,8 @@ Each scheduled run waits for a person's approval, like every other run.
 
 These features do not work while a team workspace is selected:
 
-- **Turn into task**, and the **Approvals** page
-- **Tool policy**
+- **Turn into task**
+- **What it may do**
 - Automations, routines and the Swarm desk
 - Notification and check-in settings
 - Personal memory sources and project context

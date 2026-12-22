@@ -156,6 +156,8 @@ How to use this file:
 ### Fixed
 - A person who joined by invitation can use their whole team workspace. **Needs you**, search and the usage of the team answer instead of an error. Account, Notifications and Appearance open in the team. The choice "Personal workspace", the `+` to hire for a member, and the setup of MCP servers and custom APIs no longer show where they cannot work. Needs you never shows items of the person who runs the installation.
 - Search and employee previews leave out a room whose linked Slack channel does not allow its audience, as the room list does.
+- After you make the first account, the page says to check your email. After you open the email link, the sign-in page says that the address is confirmed, or that the link did not work.
+- **Set up a team task** and the AI key form say what is still missing. **Files** no longer links to memory in a team that has no Company brain. An employee's chat suggests work from its own role.
 - A person who joined by invitation sees what they can do before they type. A room shows **Assign a task** for people, and rooms and employee goals say who can request a run. Before, the form accepted the request, refused it, and left an open handoff in the room. The rule is the same: an invited account cannot start a run.
 - The website's articles and docs match the app again. They say who can run tasks today, which answers need no approval, and what differs in a team workspace. **Jobs** has its own docs page. Three articles and five docs pages moved into others, and their old addresses redirect.
 - **Home** and employee cards no longer show the name of a Slack channel that turned private. Shiba checks a name with Slack again after five minutes. Threads in private channels count only for people who manage the employee.
@@ -184,6 +186,9 @@ How to use this file:
 ### Changed
 - **Chats** has one title and one **New chat** button. In a team it starts a chat with an AI employee, a direct message to a person, or a group chat.
 - **Work** is one list of tasks with one title. The side panel is gone: **All**, **Assigned to me** and **Needs you** are filters above the tasks, and List, Board, Timeline and Organization are one switch. A task that you give to an AI employee says that the employee does not start it by itself, and **Ask** opens the chat with the task in the message box. Such a task does not count as "Working". The history of a task shows names, not ids. **New task** in a team opens Work with the cursor in the task box.
+- On a phone, a bar at the bottom opens Home (teams only), Needs you with its count, Chats and Work. **More** opens the same short menu as on a computer, with each AI employee once, in place of a list of about 30 pages. In the personal workspace, a button at the top of Chats opens your list of chats.
+- The dashboard uses one name for each thing: **Apps**, **Needs you**, **Work**, **New chat**, and **What it may do** in place of **Tool policy**. The docs use the same names. An empty Chats, Files, Skills or Apps page says what it is for and has one button.
+- A group chat's work request has no **Task ID** field. The first line of the task is its name.
 - **Needs you** is one page with one name, for a person and for a team. It lists approvals, questions and problems, newest first, and you approve or answer on the card. The number in the menu counts the same list. **Approvals** and **Inbox** are gone from the menu, and their old links open this page.
 - Hiring an employee starts with one question, "What takes your time every week?", then a name. The answer suggests a role that you can change, and it goes into the employee's instructions. The chat opens next. The full form is under **More options**. In a team, a member sees who can hire. The **+** in the menu opens this form from every page.
 - **Employees** has one list of employees by department, the chat with the employee you pick in the middle, and **Result**, **Tasks** and **Setup** at the right. Setup has one row each for instructions, apps, Slack, access and department, and you can change the department there. Slug, harness, sandbox and repository are under **Advanced**. Each active employee shows once, and archived employees are in the **Archived** tab. On a phone the list is first and a tap opens the chat. Old addresses work.
@@ -210,6 +215,7 @@ How to use this file:
   account-local migration helper rather than the checked-in upstream database id.
 
 ### Removed
+- **New channel** is gone from search, and **Chats** shows the **Channels** tab only when a channel exists, because the dashboard cannot make one.
 - **Customize rail** and the pins in the More menu are gone, because the menu shows every area. Saved rail orders are no longer read.
 - **Pause motion** is gone from the website footer. The website stays still when the device asks for less motion, and a saved "off" from before has no effect.
 

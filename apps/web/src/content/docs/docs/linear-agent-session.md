@@ -15,7 +15,7 @@ Your administrator connects Linear and chooses one repository for the work. See 
 
 1. Write a clear issue. Include the result you want and the context the employee needs.
 2. In Linear, assign the issue to the Shiba agent or mention the agent in the issue.
-3. In Shiba, open **Work → Approvals** and find the request.
+3. In Shiba, open **Needs you** and find the request.
 4. Check the repository, the task and the publishing choice. Then approve or reject it.
 
 Only people on your installation's dashboard approver list can decide. A follow-up message in Linear creates a new request, which needs its own approval.

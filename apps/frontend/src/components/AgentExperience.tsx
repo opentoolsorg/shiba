@@ -1,12 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, MessageSquare, PanelLeft, PanelRight, Plus, Users, X } from "lucide-react";
+import { PanelLeft, PanelRight, Users, X } from "lucide-react";
 import { botLibraryFileIds, type BotConfigEdit } from "../bot-library";
 import { defaultAgentToolRows, botToolRows, type BotToolPolicy } from "../bot-tools";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
-import type { WebThread } from "../agent-threads";
-import { threadAgentId } from "../agent-threads";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks, type EmployeeTemplate, type EmployeeRole } from "../employee-templates";
+import { employeeJob } from "../employee-departments";
 import { AgentAvatar as BaseAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
 import { ViewHeader, viewButtonClass } from "./ui/ViewChrome";
@@ -51,8 +50,8 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
   const text = state === "pending"
     ? { heading: `Opening ${name}…`, body: "Its newest thread is loading. Nothing from another employee is shown or sent while this finishes." }
     : state === "unavailable"
-      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this employee's conversation is shown, and this employee's composer is not open. Reload to try again, or start a new thread." }
-      : { heading: `What should ${name} work on?`, body: "Start a new thread, or pick an earlier one from the list. Details, Library and Computer show what this employee is and what it has done." };
+      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this employee's conversation is shown, and this employee's composer is not open. Reload to try again, or start a new chat." }
+      : { heading: `What should ${name} work on?`, body: "Start a new chat, or pick an earlier one from the list. Details, Library and Computer show what this employee is and what it has done." };
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center" aria-busy={state === "pending"}>
       <AgentAvatar agentId={agentId} name={name} mascotPreset={mascotPreset} avatar={avatar} look={look} slug={slug} role={role} large />
@@ -62,47 +61,11 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
         <div role="status" aria-busy="true" className="flex w-full max-w-xs flex-col gap-2"><span className="sr-only">Loading…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-2/3" aria-hidden="true" /></div>
       ) : (
         <button type="button" disabled={busy} onClick={onStart} className={viewButtonClass}>
-          Start a thread with {name}
+          Start a chat with {name}
         </button>
       )}
     </div>
   );
-}
-
-export function AgentSidebar({ agents, threads, selectedId, onOpenThread, onNewThread, onManage, onOpenAgent, team = false }: {
-  agents: CustomAgentWire[]; threads: WebThread[]; selectedId?: string | null;
-  onOpenThread: (id: string) => void; onNewThread: (agent?: CustomAgentWire) => void; onManage: () => void;
-  /** Opens this bot's page with its panel; falls back to its newest thread. */
-  onOpenAgent?: (agent?: CustomAgentWire) => void;
-  /** In a team each person has one chat with each employee, so a row opens that chat and lists no threads. */
-  team?: boolean;
-}) {
-  const [open, setOpen] = useState(true);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({ shiba: true });
-  const id = useId();
-  const rows = [...(team ? [] : [{ id: "shiba", name: "Shiba", agent: undefined as CustomAgentWire | undefined }]), ...agents.map((agent) => ({ id: agent.id, name: agent.config.name, agent }))];
-  return <section aria-label="Employees" className="min-h-0 overflow-y-auto border-t border-(--border-1) py-2">
-    <div className="flex items-center justify-between">
-      <button type="button" className={`${quietButton} gap-2 text-xs`} aria-expanded={open} aria-controls={`${id}-agents`} onClick={() => setOpen(!open)}><ChevronDown aria-hidden="true" className={`size-3.5 ${open ? "" : "-rotate-90"}`} />Employees</button>
-      {team ? null : <button type="button" className={quietButton} aria-label="New employee" onClick={onManage}><Plus aria-hidden="true" className="size-4" /></button>}
-    </div>
-    <div id={`${id}-agents`} hidden={!open}>{rows.map((row) => {
-      if (team) return <button key={row.id} type="button" aria-label={`Chat with ${row.name}`} className={`${quietButton} w-full justify-start gap-2 text-left text-[13px]`} onClick={() => onNewThread(row.agent)}><AgentAvatar agentId={row.agent?.id} name={row.name} mascotPreset={row.agent?.config.mascotPreset} avatar={row.agent?.config.avatar} look={row.agent?.config.look} slug={row.agent?.slug} role={employeeRole(row.agent?.slug, row.agent?.config.roleTemplateId)} size={28} /><span className="truncate">{row.name}</span></button>;
-      const isExpanded = expanded[row.id] ?? false;
-      const children = threads.filter((thread) => row.agent ? threadAgentId(thread) === row.id : !threadAgentId(thread) || !agents.some((agent) => agent.id === threadAgentId(thread)));
-      return <div key={row.id}>
-        <div className="flex items-center">
-          <button type="button" aria-expanded={isExpanded} aria-controls={`${id}-${row.id}`} className={`${quietButton} min-w-0 flex-1 justify-start gap-2 text-left text-[13px]`} onClick={() => setExpanded((current) => ({ ...current, [row.id]: !isExpanded }))}><AgentAvatar agentId={row.agent?.id} name={row.name} mascotPreset={row.agent?.config.mascotPreset} avatar={row.agent?.config.avatar} look={row.agent?.config.look} slug={row.agent?.slug} role={employeeRole(row.agent?.slug, row.agent?.config.roleTemplateId)} size={28} /><span className="truncate">{row.name}</span></button>
-          <button type="button" className={quietButton} aria-label={`New thread with ${row.name}`} onClick={() => onNewThread(row.agent)}><Plus aria-hidden="true" className="size-4" /></button>
-          <button type="button" className={quietButton} aria-label={`${isExpanded ? "Collapse" : "Expand"} ${row.name} threads`} aria-expanded={isExpanded} aria-controls={`${id}-${row.id}`} onClick={() => setExpanded((current) => ({ ...current, [row.id]: !isExpanded }))}>{isExpanded ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}</button>
-        </div>
-        <div id={`${id}-${row.id}`} hidden={!isExpanded} className="pl-5">
-          <button type="button" className={`${quietButton} w-full justify-start gap-2 text-xs`} onClick={() => onNewThread(row.agent)}><MessageSquare aria-hidden="true" className="size-3.5" />New thread</button>
-          {children.map((thread) => <button key={thread.id} type="button" aria-current={thread.id === selectedId ? "page" : undefined} className={`${quietButton} w-full justify-start gap-2 text-left text-xs ${thread.id === selectedId ? "bg-(--secondary) text-(--fg)" : ""}`} onClick={() => onOpenThread(thread.id)}><MessageSquare aria-hidden="true" className="size-3.5 shrink-0" /><span className="truncate">{thread.name || "Untitled thread"}</span></button>)}
-        </div>
-      </div>;
-    })}</div>
-  </section>;
 }
 
 export function EmployeeOnboarding({ onSelect, onSkip }: { onSelect: (template: EmployeeTemplate) => Promise<void>; onSkip: () => void }) {
@@ -119,7 +82,7 @@ export function EmployeeOnboarding({ onSelect, onSkip }: { onSelect: (template: 
   };
   return <section aria-label="Set up your AI employees" className="w-full border-b border-(--border-1) bg-(--bg) px-4 py-4 text-(--fg) sm:px-6">
     <div className="mx-auto max-w-4xl">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><div><h2 className="text-base font-medium">Set up your AI employees</h2><p className="mt-1 text-xs leading-5 text-(--muted-foreground-2)">Choose a role to start a thread. Work stays a draft until you approve.</p></div><button type="button" disabled={busy !== null} className={quietButton} onClick={onSkip}>Skip for now</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><div><h2 className="text-base font-medium">Set up your AI employees</h2><p className="mt-1 text-xs leading-5 text-(--muted-foreground-2)">Choose a role to start a chat. Work stays a draft until you approve.</p></div><button type="button" disabled={busy !== null} className={quietButton} onClick={onSkip}>Skip for now</button></div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{EMPLOYEE_TEMPLATES.map((template) => <button type="button" key={template.id} disabled={busy !== null} aria-pressed={busy === template.id} onClick={() => void choose(template)} className="flex min-h-11 items-start gap-2.5 rounded-lg bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] p-2.5 text-left transition-colors hover:bg-(--secondary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:opacity-60"><BaseAvatar id={template.id} name={template.label} role={template.id} size={28} decorative className="mt-0.5 shrink-0" /><span className="min-w-0"><span className="block text-xs font-medium leading-5">{busy === template.id ? `Setting up ${template.label.toLowerCase()}…` : template.label}</span><span className="mt-0.5 block text-[12px] leading-4 text-(--muted-foreground-2)">{template.description}</span></span></button>)}</div>
       {error ? <p role="alert" className="mt-3 text-xs text-(--destructive)">{error}</p> : null}
     </div>
@@ -374,7 +337,7 @@ export function AgentDetailsPanel({
           <p className="mt-1 truncate text-[12px] text-(--muted-foreground-2)">
             {workspaceName ? `${workspaceName} · ` : ""}
             {ownerName ? `${ownerName} · ` : ""}
-            {agent ? employeeRoleLabel(role) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
+            {agent ? (employeeJob(agent) ?? employeeRoleLabel(role)) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
           </p>
           {directoryLoading ? (
             <div role="status" aria-busy="true" className="mt-2 flex max-w-xs flex-col gap-2"><span className="sr-only">Loading this employee…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-1/2" aria-hidden="true" /></div>

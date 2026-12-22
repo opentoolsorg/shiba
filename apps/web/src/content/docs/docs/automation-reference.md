@@ -210,7 +210,7 @@ Every automated run needs approval by a person. A schedule, an event or a secret
 | Requests per day | 20 for each automation per UTC day. You cannot change this number. Shiba refuses more and records the reason. |
 | Schedule gap | At least five minutes. |
 | Active runs | Five by default, or ten with `SHIBA_ELEVATED_CONCURRENCY=1`. Shiba can refuse a run above the limit. It does not promise to queue it. |
-| `enabled: false` | Turns one automation off. Requests that already wait stay in **Approvals**. |
+| `enabled: false` | Turns one automation off. Requests that already wait stay in **Needs you**. |
 | `AUTOMATIONS_ENABLED` | Turns off all automations on the deployment with `false`, `0`, `off` or `no`. |
 
 These limits do not cap your spending. Read [Costs](/docs/costs/) and set limits in your provider and hosting accounts too.

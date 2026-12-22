@@ -16,7 +16,7 @@ Email tasks are for work on a GitHub repository. Email intake is off until an ad
 
 The subject and body together can have at most 4,000 characters. Shiba reads the plain text only. It drops quoted history and signatures, and it does not pass attachments to the run.
 
-Shiba replies in the same email thread with the approval number. The reply also links to **Approvals** when your installation has a dashboard hostname. If something is missing, such as the repository, the reply says what to add. In that case nothing is queued.
+Shiba replies in the same email thread with the approval number. The reply also links to **Needs you** when your installation has a dashboard hostname. If something is missing, such as the repository, the reply says what to add. In that case nothing is queued.
 
 ## Approval never happens by email
 
@@ -26,7 +26,7 @@ An approver decides in one of two places:
 
 | Place | When it is available | Who can decide |
 | --- | --- | --- |
-| Dashboard **Approvals** | Always. It shows the full task. | People on `DASHBOARD_APPROVERS` |
+| Dashboard **Needs you** | Always. It shows the full task. | People on `DASHBOARD_APPROVERS` |
 | Slack approval card | When `SLACK_APPROVALS_CHANNEL` and `SLACK_BOT_TOKEN` are set | People on `SLACK_APPROVERS` |
 
 After approval, the employee runs the task. Progress and results are in the dashboard.
@@ -70,7 +70,7 @@ This check covers Shiba's own settings only. It cannot prove that your DNS or Em
 
 1. Send a small request from an allowed address.
 2. Check that the reply arrives in the same thread.
-3. Check that **Approvals** shows the exact task.
+3. Check that **Needs you** shows the exact task.
 4. Reply "approve" and check that the request stays pending.
 5. Reject it in the dashboard and check that no run starts.
 

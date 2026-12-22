@@ -66,7 +66,7 @@ describe("AgentThreadList", () => {
 
   it("shows a real empty state", () => {
     render(<AgentThreadList agentName="Shiba" threads={[]} onSelect={vi.fn()} />);
-    expect(screen.getByText("No threads yet")).toBeTruthy();
+    expect(screen.getByText("No chats yet")).toBeTruthy();
   });
 
   it("shows a spinner while running and a check once completed", () => {

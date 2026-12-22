@@ -309,7 +309,7 @@ export function ExtensionSkillsView({
               title={skills.length === 0 ? "No skills yet" : "No matching skills"}
               description={
                 skills.length === 0
-                  ? "Create reusable instructions that are automatically injected into every conversation"
+                  ? "A skill is a way of working. Write it once, and it is used in every chat."
                   : "Try another name, description, or instruction keyword."
               }
               action={

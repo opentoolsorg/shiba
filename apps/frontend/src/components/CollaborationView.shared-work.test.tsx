@@ -570,8 +570,10 @@ describe("words and names a person meets", () => {
     team.rooms.clear();
     team.install();
     render(<CollaborationView workspaceId={WORKSPACE} />);
-    expect(await screen.findByText("No group chats yet.")).toBeTruthy();
+    expect(await screen.findByText("Talk with people and AI employees here. Start with New chat, then choose who can join.")).toBeTruthy();
     expect(await screen.findByText("Choose a chat, or start one with New chat.")).toBeTruthy();
+    // Nobody can make a channel, so the tab waits until one exists.
+    expect(screen.queryByRole("radio", { name: "Channels" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

@@ -210,7 +210,7 @@ describe("ExtensionSkillsView", () => {
     await screen.findByText("No skills yet");
     expect(
       screen.getByText(
-        "Create reusable instructions that are automatically injected into every conversation"
+        "A skill is a way of working. Write it once, and it is used in every chat."
       )
     ).toBeTruthy();
 

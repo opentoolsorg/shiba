@@ -73,7 +73,7 @@ export function AgentThreadList({
       aria-label={`${agentName} threads`}
     >
       {threads.length === 0 ? (
-        <span className="py-1 text-[12px] text-(--muted-foreground-2)">No threads yet</span>
+        <span className="py-1 text-[12px] text-(--muted-foreground-2)">No chats yet</span>
       ) : (
         threads.map((thread) => {
           const isActive = activeId === thread.id;

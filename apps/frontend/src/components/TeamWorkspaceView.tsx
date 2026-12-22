@@ -1103,7 +1103,7 @@ function TeamWorkspaceSurface({
                   </p>
                   {onOpenToolPolicy ? (
                     <button type="button" className={`${BUTTON_SECONDARY} mt-2`} onClick={onOpenToolPolicy}>
-                      Review employee tool policy
+                      See what an employee may do
                     </button>
                   ) : null}
                 </div>

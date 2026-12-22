@@ -30,15 +30,15 @@ describe("McpServerList", () => {
   it("states that connecting a server grants no employee access and renders no connect or rating controls", () => {
     render(<McpServerList />);
     const note = screen.getByText(/Connecting a server does not give any employee access/);
-    expect(note.textContent).toBe("Connecting a server does not give any employee access. Grant access separately in Tool policy.");
-    expect(within(note).getByRole("link", { name: "Tool policy" }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
+    expect(note.textContent).toBe("Connecting a server does not give any employee access. Grant access separately in What it may do.");
+    expect(within(note).getByRole("link", { name: "What it may do" }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(document.body.textContent).not.toMatch(/verified|rating|install/i);
   });
 
   it("does not link to the personal-only tool policy page inside a team workspace", () => {
     render(<McpServerList personalScope={false} />);
-    expect(screen.queryByRole("link", { name: "Tool policy" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "What it may do" })).toBeNull();
     expect(screen.getByText(/available in your personal workspace/)).toBeTruthy();
   });
 });

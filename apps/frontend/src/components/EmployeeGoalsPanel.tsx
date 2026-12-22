@@ -421,7 +421,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId, workspaceName, actor
                 onClaimChoice={(choice) => void decideGoalApproval(goalApproval, choice !== "cancel", choice)}
               /> : null}
               {detail.execution.state === "approval_pending" && workspaceId === undefined && !goalApproval && goalApprovals.error ? <p role="alert" className="text-xs text-(--danger-fg)">Approvals are unavailable: {goalApprovals.error}</p> : null}
-              {detail.execution.state === "approval_pending" && workspaceId === undefined && !goalApproval && !goalApprovals.error ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
+              {detail.execution.state === "approval_pending" && workspaceId === undefined && !goalApproval && !goalApprovals.error ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Needs you if it does not appear here.</p> : null}
               {detail.execution.state === "approval_pending" && workspaceId !== undefined && !(detail.execution.roomId && detail.execution.roomHandoffId) ? <p className={`text-xs ${MUTED}`}>The approval is queued in the shared room. Refresh, or open it from Team chat if you have room access.</p> : null}
               {detail.execution.roomId && detail.execution.roomHandoffId && onOpenHandoff ? <div><button type="button" className={ACTION} onClick={() => onOpenHandoff(detail.execution?.roomId ?? "", detail.execution?.roomHandoffId ?? "")}>Open shared room</button></div> : null}
               {detail.execution.summary ? <p className={`text-xs ${MUTED}`}>{detail.execution.summary}</p> : null}

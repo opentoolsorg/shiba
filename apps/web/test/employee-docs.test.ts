@@ -58,7 +58,7 @@ test('employee goal guide states approval, team room, retry, and non-goal bounda
 test('connections explain availability without enabling disabled operator execution', async () => {
   const connections = await readDoc('connections.md');
   assert.match(connections, /OpenConnector/);
-  assert.match(connections, /\*\*Tool policy\*\*/);
+  assert.match(connections, /\*\*What it may do\*\*/);
   assert.match(connections, /API-key\/custom-account execution/i);
   assert.match(connections, /review-only enrollment/i);
   assert.match(connections, /starting configuration/i);

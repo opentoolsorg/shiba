@@ -443,7 +443,7 @@ try {
   await check("mobile navigation Escape closes the sheet and restores focus", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open("/work/");
-    const trigger = page.getByRole("button", { name: "Open navigation", exact: true });
+    const trigger = page.getByRole("navigation", { name: "Main pages" }).getByRole("button", { name: "More", exact: true });
     await trigger.click();
     await page.getByRole("button", { name: "Close navigation", exact: true }).waitFor();
     await page.keyboard.press("Escape");

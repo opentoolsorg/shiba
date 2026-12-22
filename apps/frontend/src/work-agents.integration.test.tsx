@@ -390,7 +390,7 @@ describe("Agents page", () => {
   it("starts a new thread with a specific agent", () => {
     const onNewThread = vi.fn();
     panel([agent("a1", "Coder")], [], { onNewThread });
-    fireEvent.click(screen.getByRole("button", { name: "New thread with Coder" }));
+    fireEvent.click(screen.getByRole("button", { name: "New chat with Coder" }));
     expect(onNewThread).toHaveBeenCalledWith("a1");
   });
 

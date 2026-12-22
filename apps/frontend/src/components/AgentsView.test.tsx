@@ -34,7 +34,7 @@ it("shows the gateway, switches configuration, and filters client rows", async (
   expect(screen.getByText("builder")).toBeTruthy();
   fireEvent.change(screen.getByRole("searchbox", { name: "Filter clients" }), { target: { value: "missing" } });
   expect(screen.getByText("No matching clients")).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Open Inbox setup" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open Mailbox setup" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
   expect(screen.getByRole("cell", { name: "scout" })).toBeTruthy();
 });
@@ -58,7 +58,7 @@ it("does not present a failed client request as an empty list", async () => {
   expect(screen.getByText("Loading clients…")).toBeTruthy();
   expect((await screen.findByRole("alert")).textContent).toContain("Could not load clients");
   expect(screen.queryByText("No clients yet")).toBeNull();
-  expect(screen.queryByRole("link", { name: "Open Inbox setup" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open Mailbox setup" })).toBeNull();
 });
 
 it("reports unavailable clipboard support without throwing", async () => {
@@ -90,7 +90,7 @@ it("keeps token setup reachable in the quiet empty state", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ principals: [] }) }));
   render(<AgentsView />);
   expect(await screen.findByText("No clients yet")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open Inbox setup" }).getAttribute("href")).toBe("/?tab=inbox");
+  expect(screen.getByRole("link", { name: "Open Mailbox setup" }).getAttribute("href")).toBe("/?tab=inbox");
   expect(screen.getByText(/Without it, the token cannot authenticate/)).toBeTruthy();
 });
 
@@ -100,7 +100,7 @@ it("names the same principal in the mint command and setup instruction", async (
   await screen.findByText("No clients yet");
   fireEvent.click(screen.getByRole("button", { name: "Mint token CLI" }));
   expect(screen.getByText(/node scripts\/mint-token.ts --agent scout --scopes email:read/)).toBeTruthy();
-  expect(screen.getByText("scout").closest("p")?.textContent).toContain("Replace scout with the principal assigned in Inbox");
+  expect(screen.getByText("scout").closest("p")?.textContent).toContain("Replace scout with the principal assigned in Mailbox");
 });
 it("guides client setup in three steps and warns to keep tokens out of screenshots", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ principals: [] }) }));

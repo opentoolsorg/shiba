@@ -193,7 +193,7 @@ function EditableDraftCard({ draft, actionBusy, onSend, onSaved, onOpenApprovals
         </>}
       </div> : isQueued ? <div className="flex items-center gap-2">
         <span className="text-[12px] font-medium text-(--warning-fg) flex items-center gap-1.5"><span className="size-2 rounded-full bg-(--warning-fg) animate-pulse" />Pending Human Decision</span>
-        <button type="button" className={SECONDARY_BUTTON} onClick={() => onOpenApprovals?.()}>Review in Approvals tab</button>
+        <button type="button" className={SECONDARY_BUTTON} onClick={() => onOpenApprovals?.()}>Review in Needs you</button>
       </div> : null}
     </div>
   </article>;
@@ -462,7 +462,7 @@ export function InboxTab({
       setError(null);
       try {
         await apiJson(`/api/drafts/${encodeURIComponent(draft.id)}/send`, { method: "POST" });
-        setNotice("Draft locked & queued for human approval — review it in the Approvals tab.");
+        setNotice("Draft locked & queued for human approval — review it in Needs you.");
         setDrafts((prev) =>
           prev.map((row) => (row.id === draft.id ? { ...row, status: "queued" } : row)),
         );
@@ -679,7 +679,7 @@ export function InboxTab({
                   Mailbox Configuration &amp; Pairing
                 </h4>
                 <p className="text-[12px] text-(--muted-foreground-1) mt-0.5 max-w-xl">
-                  Connect inbound routing addresses to isolated Mailbox Durable Objects. All outbound communications require human verification via the Approvals queue. No provider credentials exist inside execution sandboxes.
+                  Connect inbound routing addresses to isolated Mailbox Durable Objects. All outbound communications require human verification in Needs you. No provider credentials exist inside execution sandboxes.
                 </p>
               </div>
               <button
@@ -934,7 +934,7 @@ export function InboxTab({
                 onClick={onOpenApprovals}
                 className="text-[12px] text-blue-600 dark:text-blue-400 hover:underline font-medium ml-auto touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
               >
-                Open Approvals Queue →
+                Open Needs you →
               </button>
             </div>
 
@@ -1237,7 +1237,7 @@ export function InboxTab({
 
                                   <div className="flex items-center justify-between gap-2 pt-1">
                                     <p className="text-[12px] text-(--muted-foreground-1)">
-                                      Saving stores this in Drafts. You can then submit it to the Approvals queue.
+                                      Saving stores this in Drafts. You can then send it to Needs you.
                                     </p>
                                     <div className="flex items-center gap-2">
                                       <button

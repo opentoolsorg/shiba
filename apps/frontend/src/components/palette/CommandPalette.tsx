@@ -34,7 +34,7 @@ function nextSlot(bots: PaletteBot[], bot: PaletteBot): number {
 
 export function CommandPalette({
   open, onClose, workspaceId, roomThreadOpen, needsYouCount, settings, extraActions = [],
-  onNewTask, newTaskBlockedReason, onNewChannel, onOpenBot, onOpenChat, onOpenTask, onOpenKnowledge, onOpenSettings, onOpenNeedsYou,
+  onNewTask, newTaskBlockedReason, onOpenBot, onOpenChat, onOpenTask, onOpenKnowledge, onOpenSettings, onOpenNeedsYou,
   onToggleTheme, onOpenShortcuts, onInsertAgentMention, onSearchAll, onMessageAbout,
 }: {
   open: boolean;
@@ -47,7 +47,6 @@ export function CommandPalette({
   onNewTask: () => void;
   /** Why no task can be created yet; the action stays listed but inert. */
   newTaskBlockedReason?: string;
-  onNewChannel: () => void;
   onOpenBot: (bot: PaletteBot, focusComposer: boolean) => void;
   onOpenChat: (hit: PaletteChatHit) => void;
   onOpenTask: (hit: PaletteTaskHit) => void;
@@ -77,14 +76,13 @@ export function CommandPalette({
 
   const actions = useMemo<PaletteAction[]>(() => [
     { id: "new-task", label: "New task…", hint: newTaskBlockedReason, disabled: Boolean(newTaskBlockedReason), run: onNewTask },
-    { id: "new-channel", label: "New channel", run: onNewChannel },
     { id: "message-bot", label: "Message an employee…", run: () => setPick("dm") },
     ...(roomThreadOpen ? [{ id: "mention-thread", label: "Mention an employee in this thread", run: () => setPick("mention") }] : []),
     { id: "needs-you", label: `Open Needs you${needsYouCount ? ` (${needsYouCount})` : ""}`, run: onOpenNeedsYou },
     { id: "theme", label: "Toggle theme", run: onToggleTheme },
     { id: "shortcuts", label: "Keyboard shortcuts", run: onOpenShortcuts },
     ...extraActions,
-  ], [extraActions, needsYouCount, newTaskBlockedReason, onNewChannel, onNewTask, onOpenNeedsYou, onOpenShortcuts, onToggleTheme, roomThreadOpen, trimmed]);
+  ], [extraActions, needsYouCount, newTaskBlockedReason, onNewTask, onOpenNeedsYou, onOpenShortcuts, onToggleTheme, roomThreadOpen, trimmed]);
 
   const remember = (id: string) => { if (workspaceId) setRecents(pushRecent(workspaceId, id)); };
   const openBot = (bot: PaletteBot, focus: boolean) => {

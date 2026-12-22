@@ -19,7 +19,7 @@ const SECTION_LABELS: Record<RoomListTab, string> = {
 const EMPTY_LABELS: Record<CollabRoomKind, string> = {
   channel: "No channels yet.",
   dm: "No direct messages yet.",
-  room: "No group chats yet.",
+  room: "Talk with people and AI employees here. Start with New chat, then choose who can join.",
 };
 
 interface RailRoom {
@@ -52,6 +52,7 @@ interface SavedRef {
 
 export function RoomRail({
   roomListTab,
+  hasChannels = true,
   tabUnread,
   rooms,
   savedItems,
@@ -70,6 +71,8 @@ export function RoomRail({
   newChat,
 }: {
   roomListTab: RoomListTab;
+  /** False hides the Channels tab: nobody can make a channel here, so the tab shows only when one exists. */
+  hasChannels?: boolean;
   tabUnread: Record<CollabRoomKind, number>;
   rooms: RailRoom[];
   savedItems: SavedRef[];
@@ -131,7 +134,7 @@ export function RoomRail({
                 ) : null}
               </span>
               <span className="block truncate text-[12px] leading-4 text-(--muted-foreground-2)">
-                {room.visibility} · {room.memberCount ?? 0} members
+                {room.visibility === "private" ? "Private" : "Shared"} · {room.memberCount ?? 0} {room.memberCount === 1 ? "member" : "members"}
               </span>
             </span>
           </button>
@@ -222,7 +225,7 @@ export function RoomRail({
               { id: "room" as const, label: SECTION_LABELS.room },
               { id: "saved" as const, label: "Saved" },
             ] as const
-          ).map((tab) => {
+          ).filter((tab) => tab.id !== "channel" || hasChannels || roomListTab === "channel").map((tab) => {
             const unread = tab.id === "saved" ? 0 : tabUnread[tab.id] ?? 0;
             return (
               <SegmentedControlItem

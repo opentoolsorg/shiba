@@ -232,7 +232,7 @@ function ArtifactDetails({
         setExpectedReviewRevision(reviewRevision(result.currentReview));
       }
       setRevisionCreated(true);
-      setMessage(`Revision approval ${result.approvalId ?? "created"}. Review it in Approvals before work starts.`);
+      setMessage(`Revision approval ${result.approvalId ?? "created"}. Review it in Needs you before work starts.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not create revision approval.");
     } finally {

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTitle } from "@ui-sdk/react/popover";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
+import { viewButtonClass } from "../ui/button-classes";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
 
@@ -192,8 +193,10 @@ function describeListLoadError(error: ListLoadError, authMode: FilesAuthMode | n
   return { message: error.message, signIn: false };
 }
 
-export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, onSignIn }: {
+export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner, workspaceId, authMode, onSignIn }: {
   onNavigate?: (view: AppNavView) => void;
+  /** False where the memory page does not open: a team whose deployment has the Company brain off. */
+  memoryAvailable?: boolean;
   appPreviewOwner?: string;
   workspaceId?: string | null;
   authMode?: FilesAuthMode | null;
@@ -1093,7 +1096,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
               {folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPathLabel(folder, folders)}</option>)}
             </select>
           </label>
-          {onNavigate ? (
+          {onNavigate && memoryAvailable ? (
             <button type="button" className="whitespace-nowrap text-xs leading-5 text-(--muted-foreground-2) underline-offset-2 transition-colors hover:text-(--fg) hover:underline" onClick={() => onNavigate("memory")}>Review memory sources</button>
           ) : null}
         </div>
@@ -1319,7 +1322,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                 })}
               </ul>
             )}
-            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-(--muted-light)"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-(--border-1) bg-(--card) px-2.5 py-1 text-xs text-(--fg) transition-colors hover:bg-(--card-hover)">Clear search</button> : null}</div> : null}
+            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-(--muted-light)"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{!nameNeedle && !showArchived && !folderId ? <><span className="max-w-xs text-center">Keep the files and notes here that you and your AI employees work with.</span><button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={viewButtonClass}>Upload a file</button></> : null}{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-(--border-1) bg-(--card) px-2.5 py-1 text-xs text-(--fg) transition-colors hover:bg-(--card-hover)">Clear search</button> : null}</div> : null}
             {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-(--border-1) px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>
