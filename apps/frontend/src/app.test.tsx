@@ -2947,6 +2947,7 @@ describe("app Work and Threads routing", () => {
   });
 
   it("gives an invited member only controls that work: no hire, no personal workspace, no Chrome helper", async () => {
+    showPhoneScreen();
     const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
     // This choice was saved before; an invited account has no personal workspace to open.
     localStorage.setItem(`shiba:personal-workspace:${encodeURIComponent(actor)}`, "1");
@@ -2966,6 +2967,11 @@ describe("app Work and Threads routing", () => {
     expect(screen.getByRole("button", { name: "Open team chat" })).toBeTruthy();
     for (const name of [/personal workspace/i, "Hire an employee", "New employee"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(paths.some((path) => path.startsWith("/api/chrome-browser/") || path === "/api/needs-you")).toBe(false);
+    // The phone menu follows the same rule as the computer menu.
+    await openPhoneMenu();
+    const phoneMenu = within(await screen.findByRole("dialog", { name: "Workspace navigation" }));
+    expect(phoneMenu.getByRole("button", { name: "Employees" })).toBeTruthy();
+    expect(phoneMenu.queryByRole("button", { name: "Hire an employee" })).toBeNull();
   });
 
   it("shows the Chief of Staff page in personal scope and the personal-only notice in a team workspace", async () => {

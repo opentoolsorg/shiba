@@ -5495,7 +5495,7 @@ export function App(): React.JSX.Element {
               employeeStatusFor={employeeStatusFor}
               latestWorkFor={latestWorkFor}
               onOpenEmployee={openEmployeePage}
-              onHireEmployee={hireEmployee}
+              onHireEmployee={canHire ? hireEmployee : undefined}
               onOpenSearch={() => {
                 mobileNavWasOpen.current = false;
                 mobileNavTriggerRef.current?.focus();
