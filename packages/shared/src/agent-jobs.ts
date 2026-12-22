@@ -4,7 +4,7 @@ import { z } from "zod";
  * Ready-made jobs a person starts from the dashboard's Jobs page. A job reads what the
  * person supplies and returns a draft. It never sends, posts or changes anything.
  */
-export const AGENT_JOB_KINDS = ["call_followup", "data_question", "content_draft", "ad_report"] as const;
+export const AGENT_JOB_KINDS = ["call_followup", "data_question", "content_draft", "ad_report", "seo_refresh", "seo_brief"] as const;
 export type AgentJobKind = (typeof AGENT_JOB_KINDS)[number];
 
 export const AGENT_JOB_TITLE_MAX_CHARS = 200;
@@ -39,10 +39,11 @@ export const dataQuestionInputSchema = z.object({
 }).strict();
 export type DataQuestionInput = z.infer<typeof dataQuestionInputSchema>;
 
+const fileSchema = z.object({ id: z.string(), name: z.string(), rowCount: z.number(), uploadedAt: z.number() });
 const cells = z.array(z.array(z.union([z.string(), z.number(), z.null()])));
 export const dataQuestionResultSchema = z.object({
   kind: z.literal("data_question"),
-  file: z.object({ id: z.string(), name: z.string(), rowCount: z.number(), uploadedAt: z.number() }),
+  file: fileSchema,
   /** Why the file cannot answer. The fields below are empty then. */
   cannotTell: z.string().nullable(),
   /** The result in words, or null when a number in the words was not in the result. */
@@ -105,7 +106,7 @@ const adChangeSchema = z.object({ now: adMetricsSchema, before: adMetricsSchema.
 const dayRange = z.object({ from: z.string(), to: z.string() });
 export const adReportResultSchema = z.object({
   kind: z.literal("ad_report"),
-  file: z.object({ id: z.string(), name: z.string(), rowCount: z.number(), uploadedAt: z.number() }),
+  file: fileSchema,
   currency: z.string().nullable(),
   period: dayRange,
   /** The same number of days before the period, or null when the file does not go back that far. */
@@ -118,11 +119,65 @@ export const adReportResultSchema = z.object({
 });
 export type AdReportResult = z.infer<typeof adReportResultSchema>;
 
+export const seoRefreshInputSchema = z.object({ fileId: z.string().min(1).max(100) }).strict();
+export type SeoRefreshInput = z.infer<typeof seoRefreshInputSchema>;
+
+/** `position` is the average place in the results, so a higher number is a lower place. */
+const searchNumbersSchema = z.object({ clicks: z.number(), impressions: z.number().nullable(), position: z.number().nullable() });
+export type SearchNumbers = z.infer<typeof searchNumbersSchema>;
+export const seoRefreshResultSchema = z.object({
+  kind: z.literal("seo_refresh"),
+  file: fileSchema,
+  /** The names of the two periods, when the export has two. The pages are then the ones that lost clicks. */
+  periods: z.object({ now: z.string(), before: z.string() }).nullable(),
+  pages: z.array(z.object({ url: z.string(), now: searchNumbersSchema, before: searchNumbersSchema.nullable() })),
+  notes: z.array(z.string()),
+});
+export type SeoRefreshResult = z.infer<typeof seoRefreshResultSchema>;
+
+export const SEO_PHRASE_MAX_CHARS = 120;
+export const seoBriefInputSchema = z.object({
+  /** Empty for a page that does not exist yet. */
+  url: z.string().trim().max(2_000),
+  phrase: z.string().trim().min(1).max(SEO_PHRASE_MAX_CHARS),
+}).strict();
+export type SeoBriefInput = z.infer<typeof seoBriefInputSchema>;
+
+const webPage = z.object({ title: z.string(), url: z.string() });
+export const seoBriefResultSchema = z.object({
+  kind: z.literal("seo_brief"),
+  phrase: z.string(),
+  /** What Shiba read on the page, or null for a new page. */
+  page: z.object({
+    url: z.string(),
+    title: z.string().nullable(),
+    description: z.string().nullable(),
+    words: z.number(),
+    checks: z.array(z.object({ name: z.string(), state: z.enum(["fine", "look", "fix"]), detail: z.string() })),
+  }).nullable(),
+  /** Pages that the search service returned for the phrase. This is not a rank. */
+  results: z.array(webPage),
+  question: z.string(),
+  title: z.string(),
+  description: z.string(),
+  outline: z.array(z.object({ heading: z.string(), points: z.array(z.string()) })),
+  /** What a reader still misses. `source` is the search result that has it, or null. */
+  missing: z.array(z.object({ text: z.string(), source: webPage.nullable() })),
+  /** Pages on the same site to link with this one. Each one came from the search. */
+  links: z.array(webPage.extend({ why: z.string() })),
+  /** Lines with a number, a link or a quote that is not on the page or in the search results. */
+  toCheck: z.array(z.string()),
+  notes: z.array(z.string()),
+});
+export type SeoBriefResult = z.infer<typeof seoBriefResultSchema>;
+
 export const agentJobResultSchema = z.discriminatedUnion("kind", [
   callFollowupResultSchema,
   dataQuestionResultSchema,
   contentDraftResultSchema,
   adReportResultSchema,
+  seoRefreshResultSchema,
+  seoBriefResultSchema,
 ]);
 export type AgentJobResult = z.infer<typeof agentJobResultSchema>;
 
