@@ -40,8 +40,8 @@ export function initSiteShell(onMotion?: () => void): void {
 		if (menu) {
 			const mouse = e.detail > 0 && isDesk() && matchMedia('(hover: hover)').matches;
 			openMenu(menu.getAttribute('aria-expanded') === 'true' && !mouse ? null : menu);
-			// A group above may have closed, so keep the one that was pressed in view.
-			if (!isDesk()) menu.scrollIntoView({ block: 'nearest' });
+			// In the panel, show as much of the group as fits, and always its name.
+			if (!isDesk()) [menu.parentElement, menu].forEach((el) => el?.scrollIntoView({ block: 'nearest' }));
 		} else if (el.closest('[data-burger]')) drawer(!head?.classList.contains('open'));
 		else if (el.closest('[data-pause]')) {
 			const off = root.classList.toggle('still');
