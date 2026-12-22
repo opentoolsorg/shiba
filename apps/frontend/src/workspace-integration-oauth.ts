@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { IntegrationProviderCatalogItem, WorkspaceIntegrationConnection } from "@shiba/shared";
 import { integrationOAuthTarget } from "./integration-oauth";
-import { beginWorkspaceAppConsent, reconcileWorkspaceAppConsent, workspaceAccessChanged } from "./workspace-integrations-client";
+import { beginWorkspaceAppConsent, reconcileWorkspaceAppConsent, workspaceAccessChanged, WorkspaceIntegrationRequestError } from "./workspace-integrations-client";
 
 interface PendingWorkspaceConsent {
   workspaceId: string; actorId: string; generation: number; controller: AbortController; popup: Window;
@@ -26,6 +26,11 @@ export function useWorkspaceIntegrationOAuth(options: {
     if (!current(item)) return;
     pending.current = null; item.popup.close(); setConnectingKey(null);
   }, [current]);
+  /** The person did not finish yet. Keep waiting until the time limit. */
+  const stillPending = (item: PendingWorkspaceConsent) => {
+    if ((item.closedAt === null || Date.now() - item.closedAt <= 10_000) && Date.now() - item.startedAt <= 5 * 60_000) return;
+    finish(item); setNotice("Sign-in is not confirmed. Refresh the account state. No employee permissions were granted.");
+  };
   const reconcile = useRef(async () => {});
   reconcile.current = async () => {
     const item = pending.current;
@@ -42,11 +47,11 @@ export function useWorkspaceIntegrationOAuth(options: {
       } else if (body.connection.state !== "pending") {
         finish(item);
         setError("The shared account is not ready. Review its state before disconnecting or starting fresh consent.");
-      } else if ((item.closedAt !== null && Date.now() - item.closedAt > 10_000) || Date.now() - item.startedAt > 5 * 60_000) {
-        finish(item); setNotice("Sign-in is not confirmed. Refresh the account state. No employee permissions were granted.");
-      }
+      } else stillPending(item);
     } catch (cause) {
-      if (current(item)) {
+      // The server answers with this code until it sees the finished sign-in.
+      if (current(item) && cause instanceof WorkspaceIntegrationRequestError && cause.code === "workspace_consent_not_observed") stillPending(item);
+      else if (current(item)) {
         finish(item);
         if (workspaceAccessChanged(cause)) latest.current.onAccessLost();
         setError(cause instanceof Error ? cause.message : "Workspace consent verification failed.");
@@ -94,5 +99,6 @@ export function useWorkspaceIntegrationOAuth(options: {
       } else popup.close();
     }
   }, [current, finish]);
-  return { beginConnect, connectingKey, error, notice };
+  const clearMessages = useCallback(() => { setError(null); setNotice(null); }, []);
+  return { beginConnect, clearMessages, connectingKey, error, notice };
 }

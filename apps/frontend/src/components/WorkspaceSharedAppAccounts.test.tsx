@@ -176,6 +176,29 @@ describe("workspace-shared app fixture flows", () => {
     ]);
   });
 
+  it("lets a manager clear an account whose disconnect was not confirmed", async () => {
+    const f = fixture(); f.seed({ state: "unknown", upstreamReady: false });
+    render(<WorkspaceConnectorsPanel bindingInputs={bindings} workspaceId={workspaceA} actorId={owner} workspaceRole="owner" />);
+    expect(await screen.findByText("Shiba does not know if this account still exists. Disconnect it to clear it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect hubspot" }));
+    expect(await screen.findByText(/Workspace account revoked/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Disconnect hubspot" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(f.calls.filter((call) => call.path.endsWith("/disconnect"))).toHaveLength(1);
+  });
+
+  it("reads the account again after a disconnect that failed", async () => {
+    const f = fixture(); f.seed();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).endsWith("/disconnect")) return f.fetcher(input, init);
+      f.seed({ state: "unknown", upstreamReady: false, version: 4 });
+      return Response.json({ error: "workspace_disconnect_check_failed" }, { status: 503 });
+    }));
+    render(<WorkspaceConnectorsPanel bindingInputs={bindings} workspaceId={workspaceA} actorId={owner} workspaceRole="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Disconnect hubspot" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("We could not check the old account. Try again in a moment.");
+    expect(await screen.findByText("unknown · v4")).toBeTruthy();
+  });
+
   it("shows a stale pass as a prompt to check again", async () => {
     const f = fixture(); f.seed({ health: "unknown", healthCheckedAt: Date.now() - 26 * 3_600_000, healthDetail: "Old pass" });
     render(<WorkspaceConnectorsPanel bindingInputs={bindings} workspaceId={workspaceA} actorId={owner} workspaceRole="owner" />);

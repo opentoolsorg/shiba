@@ -81,10 +81,10 @@ describe("marketplace connection state honesty", () => {
       grantCount: 0,
     }]);
     render(<MarketplaceApps actorId="user-1" workspaceId="ws_1" workspaceRole="owner" />);
-    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Loading apps…")).toBeNull());
     expect(screen.queryByText("Connected")).toBeNull();
     expect(screen.getByTestId("marketplace-app-state-slack").textContent).toBe("Setup incomplete");
-    expect(screen.getByRole("button", { name: "Resume setup" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Resume setup Slack" })).toBeTruthy();
   });
 
   it("active and upstream-ready renders Connected", async () => {
@@ -103,9 +103,9 @@ describe("marketplace connection state honesty", () => {
       grantCount: 0,
     }]);
     render(<MarketplaceApps actorId="user-1" workspaceId="ws_1" workspaceRole="owner" />);
-    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Loading apps…")).toBeNull());
     expect(screen.getByText("Connected")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Resume setup" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Resume setup/ })).toBeNull();
   });
 
   it("workspace Resume setup disconnects the interrupted row before fresh consent", async () => {
@@ -127,9 +127,10 @@ describe("marketplace connection state honesty", () => {
       grantCount: 0,
     }]);
     render(<MarketplaceApps actorId="user-1" workspaceId="ws_1" workspaceRole="owner" />);
-    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Loading apps…")).toBeNull());
     const { fireEvent } = await import("@testing-library/react");
-    fireEvent.click(screen.getByRole("button", { name: "Resume setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume setup Slack" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue to sign in" }));
     await waitFor(() => {
       const disconnects = capturedRequests.filter((r) => r.url.includes("/disconnect") && r.method === "POST");
       expect(disconnects.length).toBe(1);
@@ -175,9 +176,10 @@ describe("marketplace connection state honesty", () => {
       return Response.json({ ok: true });
     }));
     render(<MarketplaceApps actorId="user-1" workspaceId="ws_1" workspaceRole="owner" />);
-    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Loading apps…")).toBeNull());
     const { fireEvent } = await import("@testing-library/react");
-    fireEvent.click(screen.getByRole("button", { name: "Resume setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume setup Slack" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue to sign in" }));
     await waitFor(() => expect(popupHandle.close).toHaveBeenCalled());
     const consents = capturedRequests.filter((r) => r.url.endsWith("/connect") && r.method === "POST");
     expect(consents.length).toBe(0);
@@ -193,9 +195,9 @@ describe("marketplace connection state honesty", () => {
       executionReady: false,
     }]);
     render(<MarketplaceApps actorId="user-1" />);
-    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Loading apps…")).toBeNull());
     const { fireEvent } = await import("@testing-library/react");
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again Slack" }));
     await waitFor(() => {
       const connects = capturedRequests.filter((r) => r.url.includes("/api/integrations/provider/connect") && r.method === "POST");
       expect(connects.length).toBe(1);
@@ -219,9 +221,9 @@ describe("marketplace connection state honesty", () => {
       grantCount: 0,
     }]);
     render(<MarketplaceApps actorId="user-1" workspaceId="ws_1" workspaceRole="owner" />);
-    await waitFor(() => expect(screen.queryByText("Loading the app catalog…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Loading apps…")).toBeNull());
     expect(screen.queryByText("Connected")).toBeNull();
     expect(screen.getByTestId("marketplace-app-state-slack").textContent).toBe("Needs attention");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again Slack" })).toBeTruthy();
   });
 });

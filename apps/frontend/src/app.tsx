@@ -7632,6 +7632,7 @@ export function App(): React.JSX.Element {
               <MarketplaceView
                 actorId={orchestratorName?.trim().toLowerCase() ?? null}
                 workspaceId={teamWorkspaceId || undefined}
+                workspaceName={teamWorkspace?.name}
                 workspaceRole={teamWorkspace?.membership.role}
                 onNavigate={(view) => openView(view as never)}
                 onOpenAgents={() => openView("custom-agents")}

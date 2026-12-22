@@ -118,6 +118,12 @@ export function parseReadiness(raw: string | null): IntegrationProviderSetupStat
   return parsed.success ? parsed.data : null;
 }
 
+/** Provider category filter. Absent means unfiltered; null means an invalid value. */
+export function parseCatalogCategory(raw: string | null): string | undefined | null {
+  if (!raw) return undefined;
+  return /^[A-Za-z0-9 &_./-]{1,80}$/.test(raw) ? raw : null;
+}
+
 async function readJsonBody(request: Request, maxBytes = 4096): Promise<Record<string, unknown> | null> {
   const length = request.headers.get("content-length");
   if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) return null;
@@ -212,6 +218,8 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
     if (readiness === null) return json({ ok: false, error: "readiness must be ready, needs_configuration, unsupported or unverified." }, 400);
     const collection = parseIntegrationCollection(url.searchParams.get("collection"));
     if (collection === null) return json({ ok: false, error: "collection must be one of the listed catalog collections." }, 400);
+    const category = parseCatalogCategory(url.searchParams.get("category"));
+    if (category === null) return json({ ok: false, code: "invalid_category", error: "category must be 1 to 80 letters, digits, spaces or & _ . / - characters." }, 400);
     if (!provider.capabilities.configured) return setupCatalogResponse(url.searchParams.get("query"), {}, collection?.serviceIds, selectedId);
     try {
       const page = await provider.listCatalog({
@@ -219,6 +227,7 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
         query: url.searchParams.get("query") ?? undefined,
         ...(readiness ? { readiness } : {}),
         ...(collection ? { services: collection.serviceIds } : {}),
+        ...(category ? { category } : {}),
         cursor: url.searchParams.get("cursor") ?? undefined,
         limit: parseLimit(url.searchParams.get("limit")),
       });

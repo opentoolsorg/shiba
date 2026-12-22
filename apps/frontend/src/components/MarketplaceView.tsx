@@ -67,9 +67,10 @@ function PlannedPanel({ title, body }: { title: string; body: string }): JSX.Ele
   return <div className="mx-auto flex w-full max-w-4xl flex-col px-4 py-10 lg:px-8"><section className="rounded-card border border-dashed border-(--border-1) bg-(--card) p-8 text-center shadow-card"><Zap className="mx-auto size-8 text-(--muted-foreground-2)" aria-hidden="true" /><h1 className="mt-4 text-xl font-semibold text-(--fg)">{title}</h1><p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-(--muted-foreground-2)">{body}</p><p className="mt-4 text-xs font-medium text-(--muted-foreground-2)">Planned · not available</p></section></div>;
 }
 
-export function MarketplaceView({ actorId, workspaceId, workspaceRole, onNavigate, onOpenAgents, onOpenSkills }: {
+export function MarketplaceView({ actorId, workspaceId, workspaceName, workspaceRole, onNavigate, onOpenAgents, onOpenSkills }: {
   actorId?: string | null;
   workspaceId?: string;
+  workspaceName?: string;
   workspaceRole?: TeamWorkspaceRole;
   onNavigate?: (view: string) => void;
   onOpenAgents?: () => void;
@@ -107,7 +108,7 @@ export function MarketplaceView({ actorId, workspaceId, workspaceRole, onNavigat
       <nav aria-label="Plugins" className="mt-6 flex gap-1 overflow-x-auto md:block md:space-y-1 md:overflow-visible"><h2 className="hidden px-3 pb-1 text-[12px] font-semibold text-(--muted-foreground-2) md:block">Plugins</h2>{pluginNav.map(([id, label, icon]) => <SidebarLink key={`plugin-${id}`} active={surface === id} icon={icon} label={label} onClick={() => setSurface(id)} />)}</nav>
     </aside>
     <main className="min-w-0 flex-1 overflow-y-auto bg-(--bg)">
-      {surface === "apps" ? <MarketplaceApps actorId={actorId} workspaceId={workspaceId} workspaceRole={workspaceRole} onAddCustom={() => setSurface("mcps")} onConnectionsChange={setConnectionState} /> : null}
+      {surface === "apps" ? <MarketplaceApps actorId={actorId} workspaceId={workspaceId} workspaceName={workspaceName} workspaceRole={workspaceRole} onAddCustom={() => setSurface("mcps")} onConnectionsChange={setConnectionState} /> : null}
       {surface === "agents" ? <AgentsMarketplace onOpenAgents={onOpenAgents} /> : null}
       {surface === "skills" ? <SkillsMarketplace workspaceId={workspaceId} actorId={actorId ?? undefined} workspaceRole={workspaceRole} onOpenSkills={onOpenSkills} /> : null}
       {surface === "plugins" ? <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-6 lg:px-8"><Header title="Plugins" subtitle="Static employee bundle plugins are imported through the existing extensions surface. Shiba does not execute arbitrary plugin runtime code." /><LinkCard title="Employee bundle plugins" body="Import and review a declarative employee bundle manifest. Skills are created as drafts, instructions require review, and connector recommendations do not create connections or grants." actionLabel="Open plugin import" onOpen={() => openIntegrations("plugins")} /></div> : null}

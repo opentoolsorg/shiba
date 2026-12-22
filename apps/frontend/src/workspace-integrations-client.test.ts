@@ -56,6 +56,15 @@ describe("workspace integration HTTP contracts", () => {
     expect(await failure(decideWorkspaceAppAction(workspaceId, "exact-approval", true))).toContain("receipt could not be verified");
     expect(await failure(executeWorkspaceAppAction(workspaceId, "exact-approval"))).toContain("receipt could not be verified");
   });
+  it.each([
+    [503, "workspace_consent_unconfirmed", "The sign-in did not start. Try again."],
+    [503, "workspace_disconnect_check_failed", "We could not check the old account. Try again in a moment."],
+    [409, "workspace_disconnect_requires_inspection", "This account was connected in another way. Ask the person who runs your Shiba to remove it."],
+  ])("explains %s %s in plain words and keeps the code", async (status, code, sentence) => {
+    respond({ error: code }, status);
+    const error = await disconnectWorkspaceApp(workspaceId, connection).then(() => null, (cause: unknown) => cause);
+    expect(error).toMatchObject({ status, code, message: sentence });
+  });
   it("makes no automatic retry on stale permission or version responses", async () => {
     const fetcher = respond({ error: "raw upstream detail must not be reflected" }, 409);
     expect(await failure(disconnectWorkspaceApp(workspaceId, connection))).toContain("changed");
