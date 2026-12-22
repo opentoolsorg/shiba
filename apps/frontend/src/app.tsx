@@ -6165,10 +6165,7 @@ export function App(): React.JSX.Element {
                 latestWorkFor={latestWorkFor}
                 onHireEmployee={teamWorkspace?.membership.role === "member" ? undefined : hireEmployee}
                 onOpenEmployee={openEmployeePage}
-                onChatWithEmployee={(id) => {
-                  const employee = customAgentRecords.find((record) => record.id === id);
-                  if (employee) void handleStartAgentThread(employee);
-                }}
+                onChatWithEmployee={chatWithEmployee}
                 onOpenEmployeeSlack={(id) => {
                   openView("custom-agents");
                   employeeRoute.open(id, "slack");

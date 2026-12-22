@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode, Suspense, type ComponentProps } from "react";
+import { Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { fetchSharedGet } from "./live-status";
@@ -1519,6 +1520,24 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Runtime message" })).value).toBe("Compare three vendors");
     expect(mocks.chat.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("says why a chat did not open from an employee row on Home", async () => {
+    const originalFetch = fetch;
+    const profile = { id: "research-agent", slug: "research-bot", version: 1, config: { ...EMPLOYEE_TEMPLATES.find((item) => item.id === "research")!.config, harness: "opencode" } };
+    let creates = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/custom-agents") return Response.json({ agents: [profile] });
+      if (String(url) === "/api/sessions" && options?.method === "POST") { creates += 1; return Response.json({ error: "No room for one more chat." }, { status: 503 }); }
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/home/");
+    render(<><App /><Toaster /></>);
+    const chat = await screen.findByRole("button", { name: /^Chat.*Research bot/ });
+    await waitFor(() => { fireEvent.click(chat); expect(creates).toBeGreaterThan(0); });
+    expect(await screen.findByText(/No room for one more chat|Could not/)).toBeTruthy();
+    expect(window.location.pathname).toBe("/home/");
   });
 
   it("keeps a quick-add draft when browser storage rejects draft writes", async () => {
