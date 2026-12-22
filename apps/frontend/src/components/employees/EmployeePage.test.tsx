@@ -162,6 +162,7 @@ describe("EmployeePage", () => {
         expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(teamWorkspace);
         if (path === "/api/org/model-keys/settings") return ai.settings ? Response.json({ ok: true, settings: ai.settings }) : Response.json({}, { status: 500 });
         if (path.includes("/runtime/state")) return Response.json({ conversationId: "default", messages: [], memories: [], executions: [] });
+        if (path === "/api/employee-tools/approvals") return Response.json({ approvals: [] });
         sent.push(path);
         ai.settings = { ...connected, repliesToday: 5 };
         return Response.json({ error: "Your company reached its daily limit of AI replies. An owner or admin can change it.", code: "daily_limit" }, { status: 429 });

@@ -267,6 +267,17 @@ describe("EmployeeRuntime turns end once and say why", () => {
     expect(messages.map((message) => message.content.slice(0, 15))).toEqual(["second question", "b".repeat(15), "third question"]);
   });
 
+  it.each(["size limit", "summary"])("starts the prompt with a person's message after the %s", async (cut) => {
+    const { runtime, db } = aiFixture(refusedKey);
+    const add = db.prepare("INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES(?,'default',?,?,?)");
+    add.run("m1", "user", cut === "summary" ? "first question" : "q".repeat(120_000), 1);
+    add.run("m2", "assistant", "first answer", 2);
+    if (cut === "summary") db.prepare("INSERT INTO employee_runtime_summaries(conversation_id,summary,through_message_id,message_count,created_at,updated_at) VALUES('default','earlier','m1',1,1,1)").run();
+    vi.mocked(generateText).mockClear();
+    expect((await runtime.onRequest(chat("second question"))).status).toBe(200);
+    expect((vi.mocked(generateText).mock.calls[0]![0] as { messages: unknown }).messages).toEqual([{ role: "user", content: "second question" }]);
+  });
+
   it("holds the object awake for the whole turn", async () => {
     const { runtime } = fixture();
     const awake = vi.spyOn(runtime as unknown as { keepAliveWhile(run: () => Promise<unknown>): Promise<unknown> }, "keepAliveWhile");

@@ -405,6 +405,111 @@ describe("BotRuntimeChat", () => {
     await waitFor(() => expect(screen.queryByText("Interrupted runtime work needs recovery.")).toBeNull());
   });
 
+  it("tells a person who cannot recover to send the message again, until they did", async () => {
+    let executions: unknown[] = [{ ...execution, status: "interrupted", recoverable: true }];
+    vi.stubGlobal("fetch", vi.fn(async () => json({ conversationId: "thread-1", messages: [user], memories: [], executions, permissions: { canRecover: false } })));
+    const view = render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    expect(await screen.findByText("The last reply was interrupted. Send your message again.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Recover interrupted work" })).toBeNull();
+    view.unmount();
+    executions = [{ ...execution, id: "run_2", status: "completed" }, ...executions];
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    expect(await screen.findByText("hello?")).toBeTruthy();
+    expect(screen.queryByText(/was interrupted/)).toBeNull();
+  });
+
+  describe("approvals", () => {
+    const workspaceId = `ws_${"a".repeat(24)}`;
+    const approval = { approvalId: "eap-1", employeeId: "agent-1", actorId: "member@example.test", executionContextId: "run_1", action: "tasks_create", payload: { title: "Send the invoice" }, expiresAt: Date.now() + 60_000 };
+    /** Answers as the approvals address does, and records each decision. */
+    function api(approvals: unknown[], decide: () => Response = () => json({ ok: true })) {
+      const decisions: Array<{ path: string; body: unknown }> = [];
+      vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(workspaceId);
+        if (path.includes("/runtime/state")) return json({ conversationId: "thread-1", messages: [user, assistant], memories: [], executions: [{ ...execution, status: "completed" }] });
+        if (init?.method !== "POST") return json({ approvals });
+        decisions.push({ path, body: JSON.parse(String(init.body)) });
+        approvals = [];
+        return decide();
+      }));
+      render(<BotRuntimeChat agentId="agent-1" workspaceId={workspaceId} conversationId="thread-1" employeeNames={{ "agent-1": "Ledger" }} />);
+      return decisions;
+    }
+
+    it("shows this employee's open requests in the workspace, and says what to do after a yes", async () => {
+      const decisions = api([approval, { ...approval, approvalId: "eap-2", employeeId: "agent-2" }, { ...approval, approvalId: "eap-3", expiresAt: 1 }, { ...approval, approvalId: "eap-4", employeeContext: {} }]);
+      const card = await screen.findByRole("region", { name: "Waiting for your approval" });
+      expect(card.textContent).toContain("Ledger needs your approval: tasks create Asked by member@example.test.");
+      expect(screen.getByLabelText("Exact request: tasks create").textContent).toContain("Send the invoice");
+      expect(screen.getAllByRole("button", { name: /^Approve:/ })).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Approve: tasks create" }));
+      const next = await screen.findByText(/^Approved\. Nothing ran yet\. Send "Go on" before .+, and Ledger does this once\.$/);
+      await waitFor(() => expect(document.activeElement === next).toBe(true));
+      expect(decisions).toEqual([{ path: "/api/employee-tools/approvals/eap-1", body: { employeeId: "agent-1", approved: true } }]);
+      expect(screen.queryByRole("region", { name: "Waiting for your approval" })).toBeNull();
+    });
+
+    it("points to the other chat when the request came from there", async () => {
+      api([{ ...approval, executionContextId: "run_other" }]);
+      fireEvent.click(await screen.findByRole("button", { name: "Approve: tasks create" }));
+      expect(await screen.findByText(/In the chat that asked for it, send "Go on"/)).toBeTruthy();
+    });
+
+    it.each([
+      ["a no", () => json({ ok: true }), "Declined. Ledger will not do this."],
+      ["a refused decision", () => Response.json({ error: "approval_not_decidable" }, { status: 409 }), "Your decision was not saved. The request may be too old. Ask Ledger again."],
+    ])("answers %s in plain words", async (_name, decide, sentence) => {
+      const decisions = api([approval], decide);
+      fireEvent.click(await screen.findByRole("button", { name: "Decline: tasks create" }));
+      expect(await screen.findByText(sentence)).toBeTruthy();
+      expect(decisions).toMatchObject([{ body: { approved: false } }]);
+    });
+  });
+
+  it("opens at the newest message and follows new text only while the reader is there", async () => {
+    let finish: (() => void) | undefined;
+    let push: ((event: unknown) => void) | undefined;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/runtime/state")) return json({ conversationId: "thread-1", messages: [user, assistant], memories: [], executions: [] });
+      if (!String(input).includes("/chat/stream")) return json({});
+      return new Response(new ReadableStream<Uint8Array>({ start(controller) {
+        push = (event) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        finish = () => controller.close();
+      } }));
+    }));
+    let height = 1000;
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => height);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    await screen.findByText("Hello there");
+    const list = screen.getByRole("log").parentElement!;
+    const lookAt = (top: number) => { list.scrollTop = top; fireEvent.scroll(list); };
+    const write = async (text: string) => {
+      height += 100;
+      push?.({ type: "delta", text });
+      await screen.findByText(new RegExp(`${text}$`));
+    };
+    expect(list.scrollTop).toBe(1000);
+    lookAt(200);
+    fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "And now?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+    await waitFor(() => expect(push).toBeDefined());
+    // Sending is a reason to look at the newest message.
+    expect(list.scrollTop).toBe(1000);
+    await write("one");
+    expect(list.scrollTop).toBe(1100);
+    lookAt(200);
+    await write("two");
+    expect(list.scrollTop).toBe(200);
+    lookAt(870);
+    await write("three");
+    expect(list.scrollTop).toBe(1300);
+    push?.({ type: "done", execution: { ...execution, status: "completed" }, message: assistant, answer: "" });
+    finish?.();
+    vi.restoreAllMocks();
+  });
+
   it("surfaces delegated employee work with its status, task, and permission ceiling", async () => {
     const delegation: EmployeeRuntimeDelegation = {
       id: "del_1", conversationId: "thread-1", parentExecutionId: "run_1", childEmployeeId: "child-1", childConversationId: "child-thread-1",
@@ -476,6 +581,7 @@ describe("BotRuntimeChat", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input);
       if (path.includes("/runtime/state")) return json({ conversationId: "thread-1", messages: [], memories: [], executions: [] });
+      if (path === "/api/employee-tools/approvals") return json({ approvals: [] });
       streamCalls.push(path);
       throw new Error(`unexpected fetch ${path}`);
     }));

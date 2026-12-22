@@ -910,8 +910,10 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
   // Payload previews can contain email text or repository tasks; only the
   // authenticated dashboard operator sees or decides these exact records.
   if (auth.principal) return v1Forbidden();
-  const ownerId = await resolveUserId(request, env);
-  if (!humanDecisionIdentity(ownerId)) return jsonError("authenticated_human_required", 401);
+  const signedInId = await resolveUserId(request, env);
+  // A team stores the person who asked under the membership's spelling of the email.
+  const ownerId = signedInId && auth.workspace ? auth.workspace.userId : signedInId;
+  if (!signedInId || !humanDecisionIdentity(ownerId)) return jsonError("authenticated_human_required", 401);
   const ownerAccountId = await gmailOwner(request, env);
   if (request.method === "GET" && !approvalId && new URL(request.url).searchParams.get("view") === "history") {
     const rows = await listEmployeeActionApprovals(env, { orgId: auth.orgId, decided: true, limit: 50 });
@@ -921,7 +923,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
       if (isEmployeeDelegationApproval(row)) return row.actorId === ownerId ? row : null;
       if (isCustomApiApproval(row)) return customApiApprovalAudience(row, ownerId) ? row : null;
       return row.employeeContext
-        ? await getExternalMcpServer(env, auth.orgId, ownerId, row.employeeId) ? row : null
+        ? await getExternalMcpServer(env, auth.orgId, signedInId, row.employeeId) ? row : null
         : nativeApprovalViewer(env, row, ownerId, ownerAccountId) ? row : null;
     }));
     return Response.json({ ok: true, approvals: visible.filter((row) => row !== null) }, { headers: { "cache-control": "no-store" } });
@@ -933,7 +935,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
       if (isEmployeeDelegationApproval(row)) return await delegationApprovalAudience(env, row, ownerId) ? row : null;
       if (isCustomApiApproval(row)) return customApiApprovalAudience(row, ownerId) ? row : null;
       return row.employeeContext
-        ? await getExternalMcpServer(env, auth.orgId, ownerId, row.employeeId) ? row : null
+        ? await getExternalMcpServer(env, auth.orgId, signedInId, row.employeeId) ? row : null
         : await nativeApprovalAudience(env, row, ownerId, ownerAccountId) ? row : null;
     }));
     return Response.json({ ok: true, approvals: visible.filter((row) => row !== null) }, { headers: { "cache-control": "no-store" } });

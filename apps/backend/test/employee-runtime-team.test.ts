@@ -14,9 +14,17 @@ vi.mock("agents", () => ({
     async listSchedules(): Promise<[]> { return []; }
   },
 }));
+vi.mock("../src/request-auth.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/request-auth.js")>(),
+  isAuthorizedRequest: async (request: Request) => request.headers.has("X-Fixture-User"),
+  resolveUserId: async (request: Request) => request.headers.get("X-Fixture-User"),
+}));
 
+import { createCustomApi } from "../src/custom-api-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { EmployeeRuntime } from "../src/employee-runtime-do.js";
+import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
+import { handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import type { Env } from "../src/env.js";
 import { setOrgModelKey } from "../src/org-model-keys-store.js";
@@ -109,8 +117,18 @@ async function fixture(overrides: Partial<Env> = {}) {
       const profile: EmployeeRuntimeProfile = { orgId, employeeId: agent.id, employeeVersion: agent.version, name: title, instructions: "Be helpful." };
       return { profile, ...open(`employee-runtime:${orgId}:${agent.id}`) };
     };
+    const grant = async ({ profile: { employeeId } }: Employee, resourcesByCapability: Record<string, string[]>) => {
+      const capabilityIds = Object.keys(resourcesByCapability);
+      sqlite.prepare("UPDATE org_custom_agents SET config_json=json_set(config_json,'$.toolScopes',json(?)) WHERE id=?").run(JSON.stringify(capabilityIds), employeeId);
+      await replaceEmployeeToolGrants(env, { orgId, employeeId, employeeVersion: 1, actorId: MEMBER, role: "member", capabilityIds, resourcesByCapability });
+    };
+    /** The approvals address as a signed-in member of this workspace reads and answers it. */
+    const approvals = async (user: string, decision?: { approvalId: string; employeeId: string; approved: boolean }) => (await handleEmployeeTools(new Request(
+      `https://x/api/employee-tools/approvals${decision ? `/${decision.approvalId}` : ""}`,
+      { method: decision ? "POST" : "GET", headers: { "X-Fixture-User": user, "X-Shiba-Workspace": workspaceId }, ...(decision ? { body: JSON.stringify(decision) } : {}) },
+    ), env))!;
     const removeMember = () => sqlite.prepare("UPDATE team_workspace_memberships SET status='removed' WHERE workspace_id=? AND user_id=?").run(workspaceId, MEMBER);
-    return { orgId, hire, removeMember, replies: () => countWorkspaceAiReplies(env, orgId, Date.now()) };
+    return { orgId, hire, grant, approvals, removeMember, replies: () => countWorkspaceAiReplies(env, orgId, Date.now()) };
   };
   return { env, aiRun, company };
 }
@@ -295,20 +313,100 @@ describe("EmployeeRuntime in a team workspace", () => {
   });
 
   it("does not offer the tool that queues a sandbox run", async () => {
-    const { env, company } = await fixture();
+    const { company } = await fixture();
     const acme = await company("acme", "sk-company-a");
     const employee = await acme.hire("lead", "Team lead");
-    const { orgId, employeeId } = employee.profile;
-    const granted = ["mcp:shiba:queue_run", "mcp:shiba:run_status"];
-    await env.AGENT_AUDIT.prepare("UPDATE org_custom_agents SET config_json=json_set(config_json,'$.toolScopes',json(?)) WHERE id=?").bind(JSON.stringify(granted), employeeId).run();
-    await replaceEmployeeToolGrants(env, {
-      orgId, employeeId, employeeVersion: 1, actorId: MEMBER, role: "member", capabilityIds: granted,
-      resourcesByCapability: { "mcp:shiba:queue_run": ["https://github.com/acme/demo"], "mcp:shiba:run_status": ["run_1"] },
-    });
-    provider((_request, index) => index === 0 ? { tool: { name: "employee_tool_catalog", input: {} } } : { text: "ok" });
-    const events = await (await send(employee, "Which tools?", "chat/stream")).text();
-    expect(events).toContain('"tool":"run_status"');
-    expect(events).not.toContain("queue_run");
+    const repoUrl = "https://github.com/acme/demo";
+    await acme.grant(employee, { "mcp:shiba:queue_run": [repoUrl], "mcp:shiba:run_status": ["run_1"] });
+    const queue = { repoUrl, task: "Fix the build" };
+    provider((_request, index) => [
+      { tool: { name: "employee_tool_catalog", input: {} } },
+      { tool: { name: "employee_tool_call", input: { tool: "queue_run", args: queue } } },
+      { tool: { name: "tool_call", input: { name: "queue_run", args: queue } } },
+    ][index] ?? { text: "ok" });
+    const events = (await (await send(employee, "Which tools?", "chat/stream")).text()).split("\n\n");
+    const catalog = events.find((event) => event.includes('"toolName":"employee_tool_catalog","state":"result"'));
+    expect(catalog).toContain('"tool":"run_status"');
+    expect(catalog).not.toContain("queue_run");
+    expect(events.filter((event) => event.includes('"state":"error"') && event.includes("unavailable under the current policy"))).toHaveLength(2);
+    expect((await (await acme.approvals(MEMBER)).json())).toMatchObject({ approvals: [] });
+  });
+
+  it("gives an enrolled person's app tools to nobody else, not even to an owner", async () => {
+    const { company } = await fixture();
+    const acme = await company("acme", "sk-company-a");
+    const employee = await acme.hire("lead", "Team lead");
+    await acme.grant(employee, { "mcp:shiba:tasks_list": ["workspace"] });
+    provider((_request, index) => [
+      { tool: { name: "employee_tool_catalog", input: {} } },
+      { tool: { name: "tool_call", input: { name: "tasks_list", args: {} } } },
+    ][index % 3] ?? { text: "ok" });
+    const ask = async (toolActorId: string) => await (await call(employee, "chat/stream", { profile: employee.profile, conversationId: toolActorId, message: "Tasks?", toolActorId })).text();
+    expect(await ask(MEMBER)).toContain('"tasks":[]');
+    const other = await ask("owner-acme@example.test");
+    expect(other).toContain('"actions":[]');
+    expect(other).toContain("Employee tool is unavailable under the current policy.");
+    expect(other).not.toContain('"tasks":[]');
+  });
+
+  it("asks only the person who chats, and runs the approved request once when they say go on", async () => {
+    const { company } = await fixture();
+    const acme = await company("acme", "sk-company-a");
+    const other = await company("other", "sk-company-b");
+    const employee = await acme.hire("lead", "Team lead");
+    await acme.grant(employee, { "mcp:shiba:tasks_create": ["workspace"] });
+    const input = { tool: "tasks_create", args: { title: "Send the invoice" } };
+    const requests = provider((_request, index) => index % 2 ? { text: "ok" } : { tool: { name: "employee_tool_call", input } });
+    const approved = `- employee_tool_call ${JSON.stringify(input)}`;
+    const seen = (index: number) => (JSON.parse(requests[index]!.system) as Array<{ text: string }>).map((part) => part.text).join("");
+
+    expect(await (await send(employee, "Add a task", "chat/stream")).text()).toContain('"status":"pending_approval"');
+    expect(await (await acme.approvals("owner-acme@example.test")).json()).toMatchObject({ approvals: [] });
+    expect(await (await other.approvals(MEMBER)).json()).toMatchObject({ approvals: [] });
+    // Access can spell the same email with capitals.
+    const { approvals: [pending] } = await (await acme.approvals("Member@Example.test")).json() as { approvals: Array<{ approvalId: string; payload: unknown }> };
+    expect(pending).toMatchObject({ action: "tasks_create", payload: input.args });
+    const decision = { approvalId: pending!.approvalId, employeeId: employee.profile.employeeId, approved: true };
+    expect((await acme.approvals("owner-acme@example.test", decision)).status).toBe(404);
+    expect((await acme.approvals("Member@Example.test", decision)).status).toBe(200);
+
+    const done = await (await send(employee, "Go on", "chat/stream")).text();
+    expect(seen(0)).not.toContain(approved);
+    expect(seen(2)).toContain(approved);
+    expect(done).toContain('"title":"Send the invoice"');
+    expect(done).not.toContain("pending_approval");
+    // The approval is used up, so the same request asks again.
+    expect(await (await send(employee, "Again", "chat/stream")).text()).toContain('"status":"pending_approval"');
+    expect(seen(4)).not.toContain(approved);
+  });
+
+  it("gives the approved custom API call and the approved colleague request back to the next turn", async () => {
+    const { env, company } = await fixture({ SHIBA_CUSTOM_API: "1" } as Partial<Env>);
+    const acme = await company("acme", "sk-company-a");
+    const lead = await acme.hire("lead", "Team lead");
+    const analyst = await acme.hire("analyst", "Invoice analyst");
+    const { orgId, employeeId } = lead.profile;
+    await setEmployeeToolLevel(env, { orgId, employeeId, capabilityId: "mcp:shiba:delegate_agent", level: "ask", setBy: "owner", previousLevel: "auto" });
+    const api = await createCustomApi(env, { orgId, actorId: "owner", name: "Shop", baseUrl: "https://shop.example.com", authScheme: "none",
+      operations: [{ key: "close", method: "POST", pathTemplate: "/orders/{id}/close", description: "Close an order", paramsSchema: {} }] });
+    const calls = [
+      { name: "tool_call", input: { name: api.operations[0]!.toolName, args: { id: "ord_7" } } },
+      { name: "delegate_agent", input: { description: "Invoice analyst", task: "Count the invoices." } },
+    ];
+    const requests = provider((_request, index) => calls[index] ? { tool: calls[index] } : { text: "ok" });
+    await send(lead, "Close it and count");
+    const { approvals } = await (await acme.approvals(MEMBER)).json() as { approvals: Array<{ approvalId: string }> };
+    expect(approvals).toHaveLength(2);
+    for (const { approvalId } of approvals) expect((await acme.approvals(MEMBER, { approvalId, employeeId, approved: true })).status).toBe(200);
+    await send(lead, "Go on");
+    const system = (JSON.parse(requests.at(-1)!.system) as Array<{ text: string }>).map((part) => part.text).join("");
+    expect(system).toContain(`- tool_call ${JSON.stringify(calls[0]!.input)}`);
+    expect(system).toContain(`- delegate_agent {"description":"Invoice analyst (${analyst.profile.employeeId})","task":"Count the invoices."`);
+    // The line that the prompt gives is the request that the person approved.
+    const line = system.split("\n").find((item) => item.startsWith("- delegate_agent "))!;
+    calls[requests.length] = { name: "delegate_agent", input: JSON.parse(line.slice("- delegate_agent ".length)) };
+    await send(lead, "Now ask the analyst");
+    expect((await readState(lead)).delegations).toMatchObject([{ status: "completed", childEmployeeId: analyst.profile.employeeId }]);
   });
 
   it("does not run a scheduled routine", async () => {

@@ -150,6 +150,17 @@ Implemented in this branch:
     seconds.
   - The `queue_run` tool is never offered, because a team's sandbox run needs an
     approved room task.
+  - Built-in, connected-app and MCP tools work only for the one person enrolled
+    for this employee version. For another member they are absent. Each call uses
+    that person's own notes, files and tasks. A custom API uses the workspace's
+    stored credential, and every member with chat access can ask for it: Auto runs
+    at once, and Ask needs that member's own approval.
+- A tool at Ask ends the turn with a pending approval. `RuntimeApprovals.tsx`
+  shows it in the chat, with the workspace header. The approvals address alone
+  decides who sees and answers it. The next turn of the same person in the same
+  conversation takes over the open approvals (`takeOverEmployeeActionApprovals`),
+  and its prompt names each approved call. Payload, version, expiry and single use
+  do not change.
 - Namespace conversations by the authenticated actor at the Worker boundary so
   shared employees do not expose private threads. Cancellation is bound to the
   scoped conversation and recovery requires manage authority.
@@ -209,7 +220,7 @@ Remaining:
   - A turn that fails, is cancelled or reaches the token limit keeps its text. `cut_off` is a failed execution. The buffered route still answers 200 with that text and the code.
   - `employee-runtime-errors.ts` maps provider errors to a code and a sentence. Raw provider text is never stored, sent or logged.
   - On start, executions that a restart killed become `interrupted` with their partial text. Recovery replaces that text.
-  - A prompt holds at most 40 messages and 120,000 characters of history. The oldest messages leave first.
+  - A prompt holds at most 40 messages and 120,000 characters of history. The oldest messages leave first, and the first one left is from the person.
   - The final event repeats the answer only while it fits. The deltas always carry the whole text.
   - The turn guard never changes the system prompt or the tool list. It adds a message, and at five minutes it sets `toolChoice: "none"`.
 - Share employee identity, memory, and conversation context across Chat and

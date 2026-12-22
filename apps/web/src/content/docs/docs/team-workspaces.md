@@ -62,6 +62,10 @@ The company's AI key pays for every reply. Shiba never uses its own model or you
 | Your company reached its daily limit of AI replies. | Wait for the next day, or ask an owner or admin to raise the limit. |
 | This chat is full. Start a new one. | Choose **Clear chat**, then send your message again. |
 
+An employee can use an app tool that waits for a yes. Then the chat shows the exact request with **Approve** and **Decline**. You decide your own requests. A request that uses another person's connected account shows only to that person, in their chat with the same employee. After you approve, nothing runs until you send a message such as "Go on". The request then runs once. It expires 15 minutes after the employee asked.
+
+If a restart interrupts a reply, send your message again.
+
 Team chat does not start routines or coding runs, and an API key cannot use it.
 
 ## Share the context a task needs
