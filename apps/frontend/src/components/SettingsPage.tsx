@@ -43,16 +43,6 @@ import {
 import { lazyView } from "../lazy-view";
 import { SETTINGS_SECTION_LABELS, type SettingsSectionId } from "./settings-section-labels";
 import type { TeamWorkspaceViewProps } from "./TeamWorkspaceView";
-import { GroupsSettings } from "./settings/Groups";
-import { SharingSettings } from "./settings/Sharing";
-import { ArchivedSettings } from "./settings/Archived";
-import { AdminSettings } from "./settings/Admin";
-import { BillingSettings } from "./settings/BillingSettings";
-import { ConnectionsSettings } from "./settings/ConnectionsSettings";
-import { IntegrationsSettings } from "./settings/IntegrationsSettings";
-import { MembersSettings } from "./settings/MembersSettings";
-import { UsageSettings } from "./settings/UsageSettings";
-import { WorkspaceSettings } from "./settings/WorkspaceSettings";
 import { ViewHeader } from "./ui/ViewChrome";
 
 const SettingsSectionBody = lazyView(() =>
@@ -64,6 +54,16 @@ const TeamWorkspaceView = lazyView(() =>
 const RemoteAccessView = lazyView(() =>
   import("./RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })),
 );
+const GroupsSettings = lazyView(() => import("./settings/Groups").then((m) => ({ default: m.GroupsSettings })));
+const SharingSettings = lazyView(() => import("./settings/Sharing").then((m) => ({ default: m.SharingSettings })));
+const ArchivedSettings = lazyView(() => import("./settings/Archived").then((m) => ({ default: m.ArchivedSettings })));
+const AdminSettings = lazyView(() => import("./settings/Admin").then((m) => ({ default: m.AdminSettings })));
+const BillingSettings = lazyView(() => import("./settings/BillingSettings").then((m) => ({ default: m.BillingSettings })));
+const ConnectionsSettings = lazyView(() => import("./settings/ConnectionsSettings").then((m) => ({ default: m.ConnectionsSettings })));
+const IntegrationsSettings = lazyView(() => import("./settings/IntegrationsSettings").then((m) => ({ default: m.IntegrationsSettings })));
+const MembersSettings = lazyView(() => import("./settings/MembersSettings").then((m) => ({ default: m.MembersSettings })));
+const UsageSettings = lazyView(() => import("./settings/UsageSettings").then((m) => ({ default: m.UsageSettings })));
+const WorkspaceSettings = lazyView(() => import("./settings/WorkspaceSettings").then((m) => ({ default: m.WorkspaceSettings })));
 
 export type SettingsPageSectionId = SettingsSectionId | "overview" | "workspace" | "members" | "connections" | "billing" | "usage" | "integrations" | "team" | "remote" | "groups" | "sharing" | "archived" | "admin";
 

@@ -2,7 +2,7 @@ import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { universalLinkTarget } from "../universal-links";
 import { Toaster } from "sonner";
-import { App } from "../app";
+import { DashboardStart } from "../dashboard-start";
 import { AuthScreen } from "../components/AuthScreen";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "../components/ThemeProvider";
@@ -59,7 +59,7 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
   if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <Suspense fallback={<RouteLoading label="Loading quick panel…" />}><QuickPanel /></Suspense>;
   return pathname === "/slack-canvas" || pathname === "/slack-canvas/"
     ? <Suspense fallback={<RouteLoading label="Loading Slack canvas…" />}><SlackRunCanvas search={search} /></Suspense>
-    : <App />;
+    : <DashboardStart />;
 }
 
 function ThemedToaster() {

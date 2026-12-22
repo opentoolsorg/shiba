@@ -12,6 +12,7 @@ import {
 import { LoadErrorState } from "./LoadErrorState";
 import { createLatest, shouldShowConnect, useDesktopStatus } from "../desktop-status";
 import { ago } from "../computers-inventory";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import { BrowserProfileRow, SharedComputerRow, useComputerInventory } from "./ComputerInventoryRows";
 import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogIconClose, DialogTitle } from "./ui/Dialog";
 
@@ -138,11 +139,10 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
 
   useEffect(() => {
     mounted.current = true;
-    void load();
-    const poll = window.setInterval(() => void load(), POLL_MS);
+    const poll = createCompletionDrivenPoll({ intervalMs: POLL_MS, load, pause: documentVisibilityPause() });
     return () => {
       mounted.current = false;
-      window.clearInterval(poll);
+      poll.stop();
     };
   }, [load]);
 

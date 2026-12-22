@@ -9,18 +9,13 @@
  */
 import { useEffect, useState, type FormEvent, type JSX } from "react";
 import { authClient } from "../auth-client";
-import { signInReturnPath } from "../auth-next";
+import { invitationFromHash, signInReturnPath } from "../auth-next";
 import { AUTH_CLIENT_TIMEOUT_MS, AuthTimeoutError, withAuthTimeout } from "../auth-timeout";
 import { AccessRequestForm } from "./AccessRequestForm";
 import { ShibaFigure } from "./ShibaMark";
 
 const BOOTSTRAP_HEADER = "x-shiba-bootstrap-token";
 const INVITATION_HEADER = "x-shiba-workspace-invitation";
-function invitationFromHash(): string {
-  if (typeof window === "undefined") return "";
-  const token = new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? "";
-  return /^[a-f0-9]{64}$/.test(token) ? token : "";
-}
 
 type AuthMode = "signin" | "signup" | "invite" | "request" | "forgot" | "reset";
 

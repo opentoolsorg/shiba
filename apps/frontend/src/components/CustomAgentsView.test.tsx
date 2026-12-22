@@ -7,7 +7,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-import { CustomAgentsView, type CustomAgentWire, useCustomAgentOptions } from "./CustomAgentsView";
+import { useCustomAgentOptions } from "../custom-agent-options";
+import { CustomAgentsView, type CustomAgentWire } from "./CustomAgentsView";
 import { ConfirmHost } from "./ui/ConfirmDialog";
 import { createAgentThread } from "../agent-threads";
 

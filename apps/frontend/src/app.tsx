@@ -62,7 +62,6 @@ import { TeamStartCard } from "./components/TeamStartCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
-import { BotRuntimeChat } from "./components/bot/BotRuntimeChat";
 import type { ChatCreateChoice } from "./components/ChatMessageComposer";
 import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import {
@@ -73,14 +72,10 @@ import {
 import { ChatsPanel } from "./components/ChatsPanel";
 import type { IncomingTaskDraft } from "./components/CollaborationView";
 import { teamWorkspaceChoice } from "./components/collaboration-workspace-choice";
-import { ConnectModelDialog } from "./components/ConnectModelDialog";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
-import {
-  CustomAgentsView,
-  type CustomAgentWire,
-  useCustomAgentOptions,
-} from "./components/CustomAgentsView";
+import type { CustomAgentWire } from "./components/CustomAgentsView";
+import { useCustomAgentOptions } from "./custom-agent-options";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
@@ -93,29 +88,22 @@ import { InsightsPanel } from "./components/InsightsPanel";
 import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
 import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
 import { FirstRunSetup, FirstRunThreadGuide, InviteTeamCard } from "./components/FirstRunFlow";
-import { PullRequestCard } from "./components/PullRequestCard";
-import { ReviewFindings } from "./components/ReviewFindings";
-import { RunProgressCard } from "./components/RunProgressCard";
 import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
 import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
 import { isTeamScopeSection, normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
 import { ShibaFigure } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
-import { StepTimeline } from "./components/StepTimeline";
 import { SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
-import { TaskComposer } from "./components/TaskComposer";
 import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
 import { useTheme } from "./components/ThemeProvider";
 import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
-import { UiBlockQuestions } from "./components/UiBlockQuestions";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
-import { TaskConversationCard } from "./components/TaskConversationCard";
-import { WorkView, type WorkViewMode } from "./components/WorkView";
+import type { WorkViewMode } from "./components/WorkView";
 import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
@@ -231,9 +219,22 @@ import {
 } from "./ui-helpers";
 import { unsubscribeFromWebPush } from "./webpush";
 import { useWorkTasks } from "./work-mutations";
+import { invitationFromHash } from "./auth-next";
+import { takeWhoamiBootstrap } from "./whoami-bootstrap";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
 
 // Heavy views nobody opens first: kept out of the main chunk.
+const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
+const ConnectModelDialog = lazyView(() => import("./components/ConnectModelDialog").then((m) => ({ default: m.ConnectModelDialog })), { quiet: true });
+const PullRequestCard = lazyView(() => import("./components/PullRequestCard").then((m) => ({ default: m.PullRequestCard })), { quiet: true });
+const ReviewFindings = lazyView(() => import("./components/ReviewFindings").then((m) => ({ default: m.ReviewFindings })), { quiet: true });
+const RunProgressCard = lazyView(() => import("./components/RunProgressCard").then((m) => ({ default: m.RunProgressCard })));
+const StepTimeline = lazyView(() => import("./components/StepTimeline").then((m) => ({ default: m.StepTimeline })));
+const TaskComposer = lazyView(() => import("./components/TaskComposer").then((m) => ({ default: m.TaskComposer })));
+const TaskConversationCard = lazyView(() => import("./components/TaskConversationCard").then((m) => ({ default: m.TaskConversationCard })));
+const UiBlockQuestions = lazyView(() => import("./components/UiBlockQuestions").then((m) => ({ default: m.UiBlockQuestions })), { quiet: true });
+const WorkView = lazyView(() => import("./components/WorkView").then((m) => ({ default: m.WorkView })));
+const CustomAgentsView = lazyView(() => import("./components/CustomAgentsView").then((m) => ({ default: m.CustomAgentsView })));
 const AnalyticsView = lazyView(() => import("./components/AnalyticsView").then((m) => ({ default: m.AnalyticsView })));
 const EmployeeToolPolicyView = lazyView(() => import("./components/EmployeeToolPolicyView").then((m) => ({ default: m.EmployeeToolPolicyView })));
 const DiffView = lazyView(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
@@ -274,6 +275,60 @@ const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ d
 const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
 const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDraft").then((m) => ({ default: m.TeamOnboardingDraft })));
 const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
+
+type Preloadable = { preload: () => Promise<unknown>; isLoaded: () => boolean };
+
+/** Loads view code ahead of its first render. A failure is left to that render, which loads again. */
+async function preloadViews(views: readonly Preloadable[]): Promise<void> {
+  await Promise.all(views.map((view) => view.preload().catch(() => undefined)));
+}
+
+/** Runs a step that needs its views on screen, such as a move of the focus: now, or once their code has loaded. */
+function withViews(views: readonly Preloadable[], step: () => void): void {
+  if (views.every((view) => view.isLoaded())) step();
+  else void preloadViews(views).then(step);
+}
+
+/** A conversation, with either composer that can be on screen. */
+const THREAD_CODE = [BotRuntimeChat, StepTimeline, TaskComposer];
+
+/** The code behind each view a URL can open, so it loads beside the session check. */
+const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
+  threads: THREAD_CODE,
+  "custom-agents": [CustomAgentsView],
+  work: [WorkView],
+  home: [DashboardView],
+  dashboard: [DashboardView],
+  tasks: [TasksHomeView],
+  team: [TeamWorkspaceView],
+  inbox: [InboxTab],
+  operations: [OperationalInboxView],
+  collaboration: [CollaborationView],
+  approvals: [ApprovalsView],
+  automations: [AutomationsView],
+  jobs: [JobsView],
+  files: [FilesView],
+  notes: [NotesEditor],
+  library: [LibraryView],
+};
+
+/** Loads the pieces that people reach from any first view. */
+export function preloadAppViews(): Promise<void> {
+  return preloadViews([
+    BotRuntimeChat, ConnectModelDialog, CustomAgentsView, PullRequestCard, ReviewFindings, RunProgressCard,
+    StepTimeline, TaskComposer, TaskConversationCard, UiBlockQuestions, WorkView,
+  ]);
+}
+
+/** Runs once the browser is idle. Safari has no requestIdleCallback. */
+function whenIdle(run: () => void): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(run, { timeout: 5_000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const timer = window.setTimeout(run, 1_000);
+  return () => window.clearTimeout(timer);
+}
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
 
@@ -446,21 +501,6 @@ function testAgentName(): string | null {
   return typeof name === "string" && name !== "" ? name : null;
 }
 type AuthMode = "better-auth" | "access" | "none";
-type WhoamiBootstrap = { createdAt?: unknown; promise?: unknown };
-
-function takeWhoamiBootstrap(): Promise<Response> | null {
-  const holder = globalThis as { __shibaWhoamiBootstrap?: WhoamiBootstrap };
-  const bootstrap = holder.__shibaWhoamiBootstrap;
-  delete holder.__shibaWhoamiBootstrap;
-  if (
-    !bootstrap ||
-    typeof bootstrap.createdAt !== "number" ||
-    Date.now() - bootstrap.createdAt > 30_000 ||
-    !(bootstrap.promise instanceof Promise)
-  )
-    return null;
-  return bootstrap.promise as Promise<Response>;
-}
 
 type IdentityResult =
   | { agent: string; auth?: AuthMode; teamMember?: boolean }
@@ -651,13 +691,8 @@ const STARTER_TEMPLATES = [
   },
 ];
 
-export function App(): React.JSX.Element {
-  const [invitationToken, setInvitationToken] = useState(() => {
-    if (typeof window === "undefined") return "";
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const token = params.get("invite") ?? "";
-    return /^[a-f0-9]{64}$/.test(token) ? token : "";
-  });
+export function App({ invitationToken: suppliedInvitation = "" }: { invitationToken?: string } = {}): React.JSX.Element {
+  const [invitationToken, setInvitationToken] = useState(() => suppliedInvitation || invitationFromHash());
   useEffect(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has("invite")) {
       window.history.replaceState(
@@ -672,6 +707,8 @@ export function App(): React.JSX.Element {
     const view = viewFromUrl();
     return view ?? DEFAULT_VIEW;
   });
+  const firstView = useRef(mainView);
+  useEffect(() => void preloadViews(VIEW_CODE[firstView.current] ?? []), []);
   const currentNavigation = useRef({ view: mainView });
   if (currentNavigation.current.view !== mainView) currentNavigation.current = { view: mainView };
   const { draft: workDraft, update: updateWorkDraft, reset: resetWorkDraft } = useComposerDraft();
@@ -1524,6 +1561,11 @@ export function App(): React.JSX.Element {
     !teamDirectory.error &&
     !teamWorkspaceId &&
     !restrictedTeamMember;
+  // A team member opens most of the same pieces, so both scopes wait only for verified access.
+  const accessVerified = signedIn && workspaceAuthorityReady;
+  useEffect(() => {
+    if (accessVerified) return whenIdle(() => void preloadAppViews());
+  }, [accessVerified]);
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
   const handleScopeChange = (next: Scope) => {
     if (teamDirectory.loading) return;
@@ -2750,14 +2792,12 @@ export function App(): React.JSX.Element {
     }
     if (mainView !== "threads") return;
     let cancelled = false;
-    let generation = 0;
     setTaskHistoryLoading(true);
     const scopeQuery =
       sessionApiAvailable && selectedSessionId !== "default"
         ? `?session=${encodeURIComponent(selectedSessionId)}`
         : "";
     const load = async () => {
-      const current = ++generation;
       try {
         const refreshQuery = scopeQuery
           ? `${scopeQuery}&refresh=${refreshToken}`
@@ -2769,22 +2809,25 @@ export function App(): React.JSX.Element {
         };
         if (!response.ok)
           throw new Error(body.error ?? `Task history request failed: ${response.status}`);
-        if (!cancelled && current === generation) {
+        if (!cancelled) {
           setTaskHistoryItems(Array.isArray(body.tasks) ? body.tasks : []);
           setTaskHistoryError(null);
         }
       } catch (error: unknown) {
-        if (!cancelled && current === generation)
+        if (!cancelled)
           setTaskHistoryError(error instanceof Error ? error.message : String(error));
       } finally {
-        if (!cancelled && current === generation) setTaskHistoryLoading(false);
+        if (!cancelled) setTaskHistoryLoading(false);
       }
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 5_000);
+    const poll = createCompletionDrivenPoll({
+      intervalMs: 5_000,
+      load,
+      pause: documentVisibilityPause(),
+    });
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      poll.stop();
     };
   }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
   const approvalsEnabled =
@@ -4486,7 +4529,8 @@ export function App(): React.JSX.Element {
         throw new Error("Another thread is being created. Wait, then try again.");
       threadCreationPending.current = true;
       try {
-        const session = await createAgentThread(profile, signal);
+        // The employee's composer takes the focus below, so its code loads beside the request.
+        const [session] = await Promise.all([createAgentThread(profile, signal), preloadViews([BotRuntimeChat])]);
         if (activeSurfaceScopeRef.current !== creationScope) return null;
         setSessionRegistryOwner(orchestratorName);
         setWebSessions((current) => [session, ...current.filter((item) => item.id !== session.id)]);
@@ -5055,12 +5099,16 @@ export function App(): React.JSX.Element {
   // task composer never opens blank after a normal exchange. Nothing runs here.
   const prepareWork = (seed?: string) => {
     if (seed && !task.trim()) setTask(seed);
-    setConversationMode("work");
-    window.setTimeout(() => {
-      document
-        .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-        ?.focus();
-    }, 0);
+    withViews([TaskComposer], () => {
+      // Another thread was opened while the code loaded.
+      if (selectedSessionIdRef.current !== selectedSessionId) return;
+      setConversationMode("work");
+      window.setTimeout(() => {
+        document
+          .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
+          ?.focus();
+      }, 0);
+    });
   };
 
   if (orchestratorName === null && identityIssue === null) {
@@ -7345,8 +7393,10 @@ export function App(): React.JSX.Element {
                 }}
                 onApplyIntake={(prompt) => {
                   setTask(prompt);
-                  setMainView("threads");
-                  focusVisibleComposerSoon();
+                  withViews(THREAD_CODE, () => {
+                    setMainView("threads");
+                    focusVisibleComposerSoon();
+                  });
                 }}
                 shareUrlFor={async (runId) => {
                   const response = await fetch("/api/swarm/share", {
@@ -7922,9 +7972,11 @@ export function App(): React.JSX.Element {
               newTaskBlockedReason={taskCreationBlocker ?? undefined}
               onNewChannel={() => openView("threads")}
               onOpenBot={(bot, focusComposer) => {
-                if (bot.roomId) setSharedRoomId(bot.roomId);
-                openView("threads");
-                if (focusComposer) focusVisibleComposerSoon();
+                withViews(focusComposer ? THREAD_CODE : [], () => {
+                  if (bot.roomId) setSharedRoomId(bot.roomId);
+                  openView("threads");
+                  if (focusComposer) focusVisibleComposerSoon();
+                });
               }}
               onOpenChat={(hit) => {
                 setSharedRoomId(hit.roomId);

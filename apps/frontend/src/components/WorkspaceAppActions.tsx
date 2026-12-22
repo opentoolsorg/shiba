@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 import type { WorkspaceIntegrationActionsResponse, WorkspaceIntegrationApproval, WorkspaceIntegrationApprovalsResponse, WorkspaceIntegrationConnection } from "@shiba/shared";
-import { useCustomAgentOptions } from "./CustomAgentsView";
+import { useCustomAgentOptions } from "../custom-agent-options";
 import { workspaceAppActions, workspaceAppApprovals, requestWorkspaceAppAction, decideWorkspaceAppAction, executeWorkspaceAppAction, workspaceAccessChanged } from "../workspace-integrations-client";
 
 const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";

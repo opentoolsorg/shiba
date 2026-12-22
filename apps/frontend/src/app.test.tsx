@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode, Suspense, type ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "./app";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { App, preloadAppViews } from "./app";
 import { fetchSharedGet } from "./live-status";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
@@ -127,6 +127,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
   );
 } }));
 
+beforeAll(preloadAppViews);
 beforeEach(() => {
   window.history.replaceState(null, "", "/work/");
   mocks.agent.reconnect.mockClear();
@@ -4774,6 +4775,31 @@ describe("boot reads shared between loaders", () => {
       expect(fetched(isApprovals)).toBeGreaterThan(before.approvals);
       expect(fetched(isAgents)).toBeGreaterThan(before.agents);
     });
+  }, 20_000);
+
+  it("stops the tasks poll in a hidden tab and reads again when the tab is shown", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const show = async (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    };
+    try {
+      window.history.replaceState(null, "", "/threads/");
+      await settleBoot();
+      const shown = fetched(isTasks);
+      await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
+      expect(fetched(isTasks)).toBeGreaterThan(shown);
+      await show("hidden");
+      const hidden = fetched(isTasks);
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(fetched(isTasks)).toBe(hidden);
+      await show("visible");
+      expect(fetched(isTasks)).toBeGreaterThan(hidden);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
   }, 20_000);
 
   it("rechecks setup status and providers when the window regains focus right after boot", async () => {

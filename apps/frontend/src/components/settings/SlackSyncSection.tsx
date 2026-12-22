@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
 import type { SlackSyncState } from "@shiba/shared";
 import { Card } from "../settings-ui";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../../polling";
 
 function request(workspaceId: string, path: string, init?: RequestInit) {
   return fetch(path, { credentials: "same-origin", cache: "no-store", ...init, headers: { "X-Shiba-Workspace": workspaceId, ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
@@ -32,7 +33,10 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
       setState(body); setError(null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Slack sync unavailable."); }
   }, [workspaceId]);
-  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 5000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => {
+    const poll = createCompletionDrivenPoll({ intervalMs: 5_000, load, pause: documentVisibilityPause() });
+    return () => poll.stop();
+  }, [load]);
   useEffect(() => {
     void request(workspaceId, "/api/collaboration/rooms").then(async (response) => {
       if (!response.ok) return;

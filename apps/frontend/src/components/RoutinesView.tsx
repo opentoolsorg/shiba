@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { deliveryTargetLabel, parseDeliveryTarget, reportRoutineSource, routineCadence, routineCron, routineInfo, WEEKDAYS, type ConversationReminder, type DeliveryKind, type RoutineDeliveryTarget, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 
@@ -23,9 +24,8 @@ export function useRoutines(enabled: boolean, refreshToken = 0) {
         if (current && generation === requestGeneration) { setRoutines((body.automations ?? []).filter((item) => item.triggers.some((trigger) => trigger.kind === "schedule" || trigger.kind === "webhook"))); setError(""); }
       } catch (cause) { if (current && generation === requestGeneration) setError(cause instanceof Error ? cause.message : "Could not load routines."); }
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 30_000);
-    return () => { current = false; window.clearInterval(timer); };
+    const poll = createCompletionDrivenPoll({ intervalMs: 30_000, load, pause: documentVisibilityPause() });
+    return () => { current = false; poll.stop(); };
   }, [enabled, revision, refreshToken]);
   return { routines, error, refresh };
 }

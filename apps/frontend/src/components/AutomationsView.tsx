@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useSetupStatus } from "../live-status";
 import { LoadErrorState } from "./LoadErrorState";
-import { useCustomAgentOptions } from "./CustomAgentsView";
+import { useCustomAgentOptions } from "../custom-agent-options";
 import { ContextPanel, MainCard, PanelNavItem, type Scope } from "./ui/ContextPanel";
 import { ViewHeader } from "./ui/ViewChrome";
 

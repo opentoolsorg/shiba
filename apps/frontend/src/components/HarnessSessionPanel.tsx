@@ -1,4 +1,5 @@
 import { type JSX, useCallback, useEffect, useState } from "react";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 
 interface HarnessApproval {
   requestId: string;
@@ -48,9 +49,8 @@ export function HarnessSessionPanel({
 
   useEffect(() => {
     if (!enabled) return;
-    void load();
-    const timer = setInterval(() => void load(), 2000);
-    return () => clearInterval(timer);
+    const poll = createCompletionDrivenPoll({ intervalMs: 2_000, load, pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [enabled, load]);
 
   if (!enabled || hidden || board === null) return null;
