@@ -7,7 +7,9 @@ export function fakeSqlStorage(db: DatabaseSync) {
     sql: {
       exec: (sql: string, ...params: unknown[]) => {
         if (/^\s*(BEGIN|COMMIT|ROLLBACK)\b/i.test(sql)) throw new Error("sql.exec cannot run transactions");
-        return { toArray: () => db.prepare(sql).all(...(params as any[])) as SqlRow[] };
+        // Like the platform, a statement runs when it is called, not when its rows are read.
+        const rows = db.prepare(sql).all(...(params as any[])) as SqlRow[];
+        return { toArray: () => rows };
       },
     },
     transactionSync: <T>(fn: () => T): T => {

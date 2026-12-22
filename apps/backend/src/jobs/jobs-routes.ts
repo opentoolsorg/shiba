@@ -3,11 +3,15 @@
  * returns a draft. Nothing here sends, posts or writes to a connected app.
  */
 import {
+  AGENT_JOB_TITLE_MAX_CHARS,
   type AgentJobKind,
   type AgentJobResult,
   callFollowupInputSchema,
+  dataQuestionInputSchema,
 } from "@shiba/shared";
 import type { Env } from "../env.js";
+import { getFile } from "../files/files-store.js";
+import { assertKnowledgeRead, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
 import { log } from "../obs/log.js";
 import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import {
@@ -17,7 +21,8 @@ import {
 } from "../request-auth.js";
 import { loadWorkspaceBehaviourPrompt } from "../workspace-behaviour-store.js";
 import { callTranscript, runCallFollowup } from "./call-followup.js";
-import { JobError, resolveJobModel } from "./job-model.js";
+import { assertQuestionFile, runDataQuestion } from "./data/data-question.js";
+import { JobError, type JobModel, resolveJobModel } from "./job-model.js";
 import { JobsStore } from "./jobs-store.js";
 
 /** Model calls per organization over 24 hours. It limits what one company can spend by mistake. */
@@ -29,6 +34,36 @@ const json = (body: unknown, status = 200) =>
     headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   });
 
+const LIMIT_REACHED = "This workspace used all its jobs for today. Try again tomorrow.";
+
+/** `runJob` counts the first call. This counts each later one. */
+function countLaterCalls(store: JobsStore, model: JobModel): JobModel {
+  let first = true;
+  return async (prompt) => {
+    if (!first && !(await store.spendCall(DAILY_CALL_LIMIT))) throw new JobError(LIMIT_REACHED, 429);
+    first = false;
+    return model(prompt);
+  };
+}
+
+/** The file and its storage key, when this person may read it now. */
+async function readableFile(env: Env, orgId: string, userId: string, fileId: string) {
+  const workspaceId = orgId.replace(/^team:/, "");
+  const file = await getFile(env, fileId);
+  if (!file || file.workspaceId !== workspaceId || file.archivedAt) throw new JobError("File not found.", 404);
+  try {
+    await assertKnowledgeRead(env, userId, {
+      workspaceId, scope: file.scope, createdBy: file.createdBy, resourceId: file.id, resourceKind: "file",
+    });
+  } catch (error) {
+    if (error instanceof KnowledgeAccessError) throw new JobError("File not found.", 404);
+    throw error;
+  }
+  const row = await env.AGENT_AUDIT!.prepare("SELECT r2_key FROM files WHERE id=?").bind(file.id).first<{ r2_key: string }>();
+  if (!row) throw new JobError("File not found.", 404);
+  return { file, r2Key: row.r2_key };
+}
+
 /** Runs one job from start to end. A failed job keeps its row, with plain words on why. */
 async function runJob(
   store: JobsStore,
@@ -37,7 +72,7 @@ async function runJob(
   work: () => Promise<AgentJobResult>,
 ): Promise<Response> {
   if (!(await store.spendCall(DAILY_CALL_LIMIT)))
-    return json({ error: "This workspace used all its jobs for today. Try again tomorrow." }, 429);
+    return json({ error: LIMIT_REACHED }, 429);
   const id = await store.start(kind, title);
   try {
     await store.finish(id, await work());
@@ -84,6 +119,27 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
       const guidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
       return await runJob(store, "call_followup", input.data.title, () =>
         runCallFollowup(input.data, model, guidance),
+      );
+    } catch (error) {
+      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      throw error;
+    }
+  }
+
+  if (pathname === "/api/jobs/data-question") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    const notJson = requireApplicationJson(request);
+    if (notJson) return notJson;
+    const input = dataQuestionInputSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success) return json({ error: "Choose a file and ask a question of up to 500 characters." }, 400);
+    const { fileId, question } = input.data;
+    try {
+      const { file, r2Key } = await readableFile(env, org.orgId, userId, fileId);
+      assertQuestionFile(file);
+      const model = countLaterCalls(store, await resolveJobModel(env, org.orgId));
+      const workspaceGuidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
+      return await runJob(store, "data_question", question.slice(0, AGENT_JOB_TITLE_MAX_CHARS), () =>
+        runDataQuestion({ env, file, r2Key, question, model, workspaceGuidance }),
       );
     } catch (error) {
       if (error instanceof JobError) return json({ error: error.message }, error.status);

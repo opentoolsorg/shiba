@@ -1,5 +1,5 @@
 /** Ready-made jobs: start one with what you have, read the draft, and open earlier ones. */
-import type { AgentJob, AgentJobSummary } from "@shiba/shared";
+import type { AgentJob, AgentJobKind, AgentJobSummary } from "@shiba/shared";
 import { Trash2 } from "lucide-react";
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { getJob, listJobs, removeJob } from "../../jobs-client";
@@ -9,12 +9,25 @@ import { viewButtonClass } from "../ui/button-classes";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { PageShell } from "../ui/PageShell";
 import { Section } from "../ui/Section";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "../ui/Tabs";
+import { AskFileForm, DataAnswer } from "./AskFile";
 import { CallFollowupDraft, CallFollowupForm } from "./CallFollowup";
 
 const STATUS_WORDS: Record<AgentJobSummary["status"], string> = {
   running: "Working",
   ready: "Ready",
   failed: "Failed",
+};
+
+const JOBS: Record<AgentJobKind, { label: string; about: string }> = {
+  call_followup: {
+    label: "Call follow-up",
+    about: "Paste a client call. Get a recap, a list of promises and an email to edit.",
+  },
+  data_question: {
+    label: "Ask a file",
+    about: "Ask about an export, such as invoices or sales. Get a number with the rows behind it.",
+  },
 };
 
 const message = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
@@ -24,6 +37,8 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
   const [listError, setListError] = useState<string | null>(null);
   const [open, setOpen] = useState<AgentJob | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
+  const [kind, setKind] = useState<AgentJobKind>("call_followup");
+  const [fileId, setFileId] = useState("");
   /** The newest click wins when two jobs load at once. */
   const wanted = useRef<string | null>(null);
 
@@ -64,6 +79,26 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
     }
   }
 
+  function done(job: AgentJob | null) {
+    if (job) {
+      wanted.current = job.id;
+      setOpen(job);
+    }
+    void refresh();
+  }
+  function result(job: AgentJob) {
+    if (job.result?.kind === "call_followup") return <CallFollowupDraft key={job.id} result={job.result} />;
+    if (job.result?.kind === "data_question") {
+      const { file } = job.result;
+      return <DataAnswer key={job.id} result={job.result} onAskAgain={() => {
+        setKind("data_question");
+        setFileId(file.id);
+        close();
+      }} />;
+    }
+    return <p role="status" className="text-sm text-(--fg)">{job.error ?? "Shiba is still working on this one. Open it again in a minute."}</p>;
+  }
+
   return (
     <PageShell bodyLabel="Jobs" maxWidth="narrow">
       <div className="flex flex-col gap-10">
@@ -73,31 +108,23 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
               <button type="button" className={viewButtonClass} onClick={close}>Back to jobs</button>
               <div>
                 <h1 className="text-xl font-semibold text-balance text-(--fg)">{open.title}</h1>
-                <p className="mt-1 text-[13px] text-(--muted-foreground-2)">Call follow-up · {formatTimeAgo(open.createdAt)}</p>
+                <p className="mt-1 text-[13px] text-(--muted-foreground-2)">{JOBS[open.kind].label} · {formatTimeAgo(open.createdAt)}</p>
               </div>
             </div>
-            {open.result ? (
-              <CallFollowupDraft key={open.id} result={open.result} />
-            ) : (
-              <p role="status" className="text-sm text-(--fg)">{open.error ?? "Shiba is still working on this one. Open it again in a minute."}</p>
-            )}
+            {result(open)}
           </div>
         ) : (
-          <div className="flex flex-col gap-5">
+          <Tabs value={kind} onValueChange={(value) => setKind(value as AgentJobKind)} className="flex flex-col gap-6">
+            <TabsList aria-label="Choose a job">
+              {(Object.keys(JOBS) as AgentJobKind[]).map((item) => <TabsTab key={item} value={item}>{JOBS[item].label}</TabsTab>)}
+            </TabsList>
             <div>
-              <h1 className="text-xl font-semibold text-(--fg)">Call follow-up</h1>
-              <p className="mt-1 max-w-prose text-sm leading-6 text-(--muted-foreground-2)">
-                Paste a client call. Get a recap, a list of promises and an email to edit.
-              </p>
+              <h1 className="text-xl font-semibold text-(--fg)">{JOBS[kind].label}</h1>
+              <p className="mt-1 max-w-prose text-sm leading-6 text-(--muted-foreground-2)">{JOBS[kind].about}</p>
             </div>
-            <CallFollowupForm workspaceId={workspaceId} onDone={(job) => {
-              if (job) {
-                wanted.current = job.id;
-                setOpen(job);
-              }
-              void refresh();
-            }} />
-          </div>
+            <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
+            <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+          </Tabs>
         )}
         {openError ? <p role="alert" className="text-sm text-(--destructive)">{openError}</p> : null}
         <Section title="Your jobs" description="Only you can see these.">
@@ -114,7 +141,7 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
                   <button type="button" onClick={() => void show(job.id)} aria-current={open?.id === job.id ? "true" : undefined}
                     className="flex min-h-14 min-w-0 flex-1 flex-col justify-center px-4 py-2 text-left hover:bg-(--card-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)">
                     <span className="truncate text-sm font-medium text-(--fg)">{job.title}</span>
-                    <span className="text-[12px] text-(--muted-foreground-2)">{STATUS_WORDS[job.status]} · {formatTimeAgo(job.createdAt)}</span>
+                    <span className="text-[12px] text-(--muted-foreground-2)">{JOBS[job.kind].label} · {STATUS_WORDS[job.status]} · {formatTimeAgo(job.createdAt)}</span>
                   </button>
                   <button type="button" aria-label={`Delete ${job.title}`} onClick={() => void remove(job)}
                     className="flex size-11 shrink-0 items-center justify-center rounded-md text-(--icon-muted) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring)">

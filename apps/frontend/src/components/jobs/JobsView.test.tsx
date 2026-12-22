@@ -63,4 +63,37 @@ describe("JobsView", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("The AI provider is busy.");
     expect((screen.getByLabelText("Transcript") as HTMLTextAreaElement).value).toContain("logo files");
   });
+
+  it("asks a chosen file and shows the number with its rows, then keeps the file for the next question", async () => {
+    const file = { id: "file_a", name: "invoices.csv", mime: "text/csv", scope: "personal", updatedAt: Date.now() };
+    const job: AgentJob = {
+      id: "job_bbbbbbbbbbbbbbbbbbbbbbbb", kind: "data_question", title: "Who is late?", status: "ready", error: null, createdAt: 1, updatedAt: 1,
+      result: {
+        kind: "data_question", file: { id: "file_a", name: "invoices.csv", rowCount: 8, uploadedAt: Date.now() }, cannotTell: null, answer: null,
+        reading: "Overdue dollar invoices.", filter: "status='Overdue'", query: "SELECT SUM(amount) AS total_owed FROM used", columns: ["total_owed"],
+        rows: [[4800.2]], moreRows: false, usedRowCount: 3, usedColumns: ["Client", "Amount"], usedRows: [["Acme", 800]], notes: ["1 row is an exact copy of another row."],
+      },
+    };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return Response.json({ job }, { status: 201 });
+      if (url.startsWith("/api/files")) return Response.json({ files: url.includes("personal") ? [file, { ...file, id: "file_b", name: "notes.md", mime: "text/markdown" }] : [] });
+      return Response.json({ jobs: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<JobsView workspaceId={null} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Ask a file" }));
+    expect(await screen.findByRole("option", { name: /invoices.csv/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /notes.md/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("File"), { target: { value: "file_a" } });
+    fireEvent.change(screen.getByLabelText("Question"), { target: { value: "Who is late?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Get the answer" }));
+
+    expect(await screen.findByText(/here are the numbers alone/)).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Result" })).getByText("4,800.2")).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Rows used" })).getByText("Acme")).toBeTruthy();
+    expect(screen.getByText(/It uses 3 of 8 rows/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ask this file again" }));
+    await screen.findByRole("option", { name: /invoices.csv/ });
+    expect((screen.getByLabelText("File") as HTMLSelectElement).value).toBe("file_a");
+  });
 });
