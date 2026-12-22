@@ -104,6 +104,13 @@ describe("managed team skill grant races", () => {
     f.env.Spaces = {} as Env["Spaces"];
     expect((await handleSpaces(f.request("/api/spaces"), f.env))?.status).toBe(501);
   });
+
+  it("does not accept the same membership of another tenant as write authority", async () => {
+    const f = await fixture();
+    f.sqlite.prepare("INSERT INTO team_workspaces SELECT 'other', workspace_id, name, version, created_at FROM team_workspaces WHERE workspace_id=?").run(f.workspaceId);
+    f.sqlite.prepare("UPDATE team_workspace_memberships SET tenant_id='other' WHERE workspace_id=? AND user_id=?").run(f.workspaceId, actor.email);
+    await expect(createSkill(f.env, `team:${f.workspaceId}`, actor.email, { name: "Other tenant", instructions: "Body" }, Date.now(), { teamGrant: f.grant })).rejects.toThrow("workspace_authority_changed");
+  });
 });
 
 describe("team skills use verified workspace scope", () => {
