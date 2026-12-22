@@ -230,7 +230,7 @@ export const INDUSTRIES: MarketingItem[] = [
     relatedSlugs: ['startups', 'agencies', 'operations-teams'],
     tagline: 'Briefs, research, launch drafts and receipts in order.',
     name: 'Solo founders', eyebrow: 'One-person company',
-    summary: 'A few employees prepare product, marketing and research work. You keep the final say.', outcome: 'Help with the work of a small team', cadence: 'Each day',
+    summary: 'A few employees prepare product, marketing and research work. You keep the final say.', outcome: 'Help with the work around your product', cadence: 'Each day',
     points: ['Start with low-risk jobs that you can check fast.', 'Give each employee one clear job.', 'Keep approval and publishing in your own hands.'],
     boundary: 'Shiba prepares the work. You still judge it, and you still send it.',
   },

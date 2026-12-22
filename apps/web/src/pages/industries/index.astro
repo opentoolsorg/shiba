@@ -27,7 +27,7 @@ const states = ['done', 'idle', 'thinking', 'asking', 'idle'] as const;
 	end={{ title: 'Try it on one real job.', lead: 'Pick the one you put off last week.' }}
 	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Industries', path: '/industries/' }]}
 >
-	<section class="tight" aria-label="Small businesses">
+	<section class="tight" aria-label="Main industries">
 		<ul class="wrap five">
 			{BUSINESSES.map((b, index) => (
 				<CatalogTile href={`/industries/${b.slug}/`} name={b.name} text={b.title} note={b.menu} coat={b.coat} state={states[index]} />

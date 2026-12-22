@@ -175,6 +175,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The website has new words. The home page now opens with "AI employees that ask before they act." The home, pricing, use case, employee and waitlist pages speak to any company, and no longer name small teams.
 - The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
 - Messages and the message box in group chats show mentions as names, such as `@Ava`. Two equal names also show an email address or a part of the employee's ID. A person appears with the name from their account in place of the email address. An AI employee's answer shows its formatting.
 - The website has a new tab icon, drawn from the Shiba character.
