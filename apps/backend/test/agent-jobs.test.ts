@@ -190,3 +190,40 @@ describe("call follow-up job", () => {
     expect(JSON.stringify(failed)).not.toContain("sk-ant-team-key");
   });
 });
+
+describe("SEO brief request", () => {
+  beforeEach(() => {
+    state.userId = "alice@agency.test";
+    state.orgId = "self-hosted";
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const brief = { question: "How?", title: "Clean a coat", description: "Brush it.", outline: [{ heading: "Brush", points: ["Use a soft brush."] }] };
+  const ask = (env: Env, url: string, phrase = "clean a coat") => call(env, "/api/jobs/seo-brief", "POST", { url, phrase });
+
+  it("reads the page and its search results, and saves the brief", async () => {
+    const { env, run } = setup();
+    env.WEB_SEARCH_API_KEY = "key";
+    run.mockResolvedValue({ response: JSON.stringify(brief) });
+    const fetchMock = vi.fn(async (url: string) =>
+      url === "https://api.tavily.com/search"
+        ? Response.json({ results: [{ title: "Wool guide", url: "https://wool.test/", content: "Air it." }] })
+        : new Response("<title>Coats</title><h1>Coats</h1>", { headers: { "Content-Type": "text/html" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { status, job } = await ask(env, "shop.test/coat");
+    expect(status).toBe(201);
+    expect(job).toMatchObject({ kind: "seo_brief", title: "Brief: clean a coat", result: { page: { url: "https://shop.test/coat", title: "Coats" }, results: [{ url: "https://wool.test/" }] } });
+  });
+
+  it("refuses a private address, and a new page without web search, before it uses a job", async () => {
+    const { env, run } = setup();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await ask(env, "https://169.254.169.254/latest")).status).toBe(400);
+    expect((await ask(env, "", " ")).status).toBe(400);
+    expect(await ask(env, "")).toMatchObject({ status: 409, error: "Web search is not set up on this deployment, so Shiba needs the address of a page." });
+    expect((await call(env, "/api/jobs")).jobs).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+});

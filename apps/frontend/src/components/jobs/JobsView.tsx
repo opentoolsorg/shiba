@@ -14,6 +14,7 @@ import { AdReportForm, AdReportView } from "./AdReport";
 import { AskFileForm, DataAnswer } from "./AskFile";
 import { CallFollowupDraft, CallFollowupForm } from "./CallFollowup";
 import { ContentDraftForm, ContentDraftView } from "./ContentDraft";
+import { SeoBriefView, SeoForms, SeoRefreshView } from "./Seo";
 
 const STATUS_WORDS: Record<AgentJobSummary["status"], string> = {
   running: "Working",
@@ -38,7 +39,16 @@ const JOBS: Record<AgentJobKind, { label: string; about: string }> = {
     label: "Ads",
     about: "Give an export from your ad account. See what changed in spend and results for each campaign.",
   },
+  seo_brief: {
+    label: "SEO",
+    about: "Give a page and a search phrase. Get a brief with the question, an outline and the missing answers.",
+  },
+  // This job starts from the SEO tab and has no tab of its own.
+  seo_refresh: { label: "SEO", about: "" },
 };
+/** An open page can be older than the server, so a kind can be new to it. */
+const labelOf = (kind: AgentJobKind) => JOBS[kind]?.label ?? "Job";
+const TABS = (Object.keys(JOBS) as AgentJobKind[]).filter((kind) => kind !== "seo_refresh");
 
 const message = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
@@ -49,6 +59,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
   const [openError, setOpenError] = useState<string | null>(null);
   const [kind, setKind] = useState<AgentJobKind>(initialKind);
   const [fileId, setFileId] = useState("");
+  const [pageUrl, setPageUrl] = useState("");
   /** The newest click wins when two jobs load at once. */
   const wanted = useRef<string | null>(null);
 
@@ -100,6 +111,13 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
     if (job.result?.kind === "call_followup") return <CallFollowupDraft key={job.id} result={job.result} />;
     if (job.result?.kind === "content_draft") return <ContentDraftView key={job.id} workspaceId={workspaceId} result={job.result} />;
     if (job.result?.kind === "ad_report") return <AdReportView key={job.id} result={job.result} />;
+    if (job.result?.kind === "seo_brief") return <SeoBriefView key={job.id} workspaceId={workspaceId} result={job.result} />;
+    if (job.result?.kind === "seo_refresh")
+      return <SeoRefreshView key={job.id} result={job.result} onBrief={(url) => {
+        setKind("seo_brief");
+        setPageUrl(url);
+        close();
+      }} />;
     if (job.result?.kind === "data_question") {
       const { file } = job.result;
       return <DataAnswer key={job.id} result={job.result} onAskAgain={() => {
@@ -108,7 +126,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
         close();
       }} />;
     }
-    return <p role="status" className="text-sm text-(--fg)">{job.error ?? "Shiba is still working on this one. Open it again in a minute."}</p>;
+    return <p role="status" className="text-sm text-(--fg)">{job.error ?? (job.status === "ready" ? "Reload this page to see this job." : "Shiba is still working on this one. Open it again in a minute.")}</p>;
   }
 
   return (
@@ -120,7 +138,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
               <button type="button" className={viewButtonClass} onClick={close}>Back to jobs</button>
               <div>
                 <h1 className="text-xl font-semibold text-balance text-(--fg)">{open.title}</h1>
-                <p className="mt-1 text-[13px] text-(--muted-foreground-2)">{JOBS[open.kind].label} · {formatTimeAgo(open.createdAt)}</p>
+                <p className="mt-1 text-[13px] text-(--muted-foreground-2)">{labelOf(open.kind)} · {formatTimeAgo(open.createdAt)}</p>
               </div>
             </div>
             {result(open)}
@@ -128,7 +146,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
         ) : (
           <Tabs value={kind} onValueChange={(value) => setKind(value as AgentJobKind)} className="flex flex-col gap-6">
             <TabsList aria-label="Choose a job">
-              {(Object.keys(JOBS) as AgentJobKind[]).map((item) => <TabsTab key={item} value={item}>{JOBS[item].label}</TabsTab>)}
+              {TABS.map((item) => <TabsTab key={item} value={item}>{JOBS[item].label}</TabsTab>)}
             </TabsList>
             <div>
               <h1 className="text-xl font-semibold text-(--fg)">{JOBS[kind].label}</h1>
@@ -138,6 +156,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
             <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
             <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
             <TabsPanel value="ad_report"><AdReportForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+            <TabsPanel value="seo_brief"><SeoForms workspaceId={workspaceId} url={pageUrl} onUrl={setPageUrl} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
           </Tabs>
         )}
         {openError ? <p role="alert" className="text-sm text-(--destructive)">{openError}</p> : null}
@@ -155,7 +174,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
                   <button type="button" onClick={() => void show(job.id)} aria-current={open?.id === job.id ? "true" : undefined}
                     className="flex min-h-14 min-w-0 flex-1 flex-col justify-center px-4 py-2 text-left hover:bg-(--card-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)">
                     <span className="truncate text-sm font-medium text-(--fg)">{job.title}</span>
-                    <span className="text-[12px] text-(--muted-foreground-2)">{JOBS[job.kind].label} · {STATUS_WORDS[job.status]} · {formatTimeAgo(job.createdAt)}</span>
+                    <span className="text-[12px] text-(--muted-foreground-2)">{labelOf(job.kind)} · {STATUS_WORDS[job.status]} · {formatTimeAgo(job.createdAt)}</span>
                   </button>
                   <button type="button" aria-label={`Delete ${job.title}`} onClick={() => void remove(job)}
                     className="flex size-11 shrink-0 items-center justify-center rounded-md text-(--icon-muted) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring)">
