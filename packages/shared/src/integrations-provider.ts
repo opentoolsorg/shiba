@@ -115,6 +115,9 @@ export const integrationProviderExecuteRequestSchema = z.object({
 });
 export type IntegrationProviderExecuteRequest = z.infer<typeof integrationProviderExecuteRequestSchema>;
 
+/** `code` of an action that was sent but has no proof of success or refusal. Never send it again automatically. */
+export const INTEGRATION_OUTCOME_UNKNOWN_CODE = "outcome_unknown";
+
 export const integrationProviderExecuteResponseSchema = z.object({
   ok: z.boolean(),
   status: z.enum(["completed", "failed", "cancelled"]),

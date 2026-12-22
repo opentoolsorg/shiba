@@ -118,6 +118,7 @@ async function fixture(service = "github", inputSchema: Record<string, unknown> 
   };
   return { ...db, env, workspace, other, employee, request, call, connect, grant, actionRequest, effects, transport, accounts,
     afterAccountRead(fn: () => void) { afterAccountRead = fn; }, unknownAction() { rejectAction = true; },
+    answerAction(status: number) { pendingAction = Promise.resolve(new Response(null, { status })); },
     holdAction() { pendingAction = new Promise<Response>((resolve) => { holdAction = resolve; }); return new Promise<void>((resolve) => { actionArrived = resolve; }); },
     releaseAction() { holdAction!(Response.json({ success: true, data: { id: "held-result" } })); } };
 }
@@ -308,7 +309,7 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     const requested = await f.actionRequest(connection), approvalId = String(requested.body.approvalId);
     actor.email = OWNER; await f.call(`/approvals/${approvalId}/decision`, "POST", { approved: true }); actor.email = MEMBER;
     const provider = getIntegrationProvider(f.env);
-    vi.spyOn(provider, "executeTool").mockResolvedValue({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled before dispatch; no external effect was possible." });
+    vi.spyOn(provider, "executeTool").mockResolvedValue({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled before dispatch; no external effect was possible.", cancelledBeforeDispatch: true });
     const result = await f.call(`/approvals/${approvalId}/execute`, "POST", {});
     expect(result.response.status).toBe(200);
     expect((result.body.approvals as Array<{ status: string; error: string }>)[0]).toMatchObject({ status: "failed", error: "workspace_action_cancelled_before_dispatch" });
@@ -326,6 +327,16 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     expect(f.effects).toHaveLength(1);
     expect((await f.actionRequest(connection)).response.status).toBe(409);
     expect(((await f.call("/connections")).body.connections as Array<{ upstreamReady: boolean; health: string }>)[0]).toMatchObject({ upstreamReady: false, health: "error" });
+  });
+  it("records a refused action as failed and keeps the account open", async () => {
+    const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);
+    const requested = await f.actionRequest(connection), approvalId = String(requested.body.approvalId);
+    actor.email = OWNER; await f.call(`/approvals/${approvalId}/decision`, "POST", { approved: true }); actor.email = MEMBER;
+    f.answerAction(429);
+    const result = await f.call(`/approvals/${approvalId}/execute`, "POST", {});
+    expect((result.body.approvals as Array<{ status: string; error: string }>)[0]).toMatchObject({ status: "failed", error: "workspace_action_provider_failed" });
+    expect(f.effects).toHaveLength(1);
+    expect((await f.actionRequest(connection)).response.status).toBe(202);
   });
   it.each(["cancelled", "expired"])("sends zero action POST when %s during an awaited account read", async (reason) => {
     const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);

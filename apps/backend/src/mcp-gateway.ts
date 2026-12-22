@@ -31,6 +31,7 @@ import type {
 import type { ZodRawShapeCompat } from "@modelcontextprotocol/sdk/server/zod-compat.js";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import type { ZodType } from "zod";
+import { INTEGRATION_OUTCOME_UNKNOWN_CODE } from "@shiba/shared";
 import {
   requireScope,
   ScopeError,
@@ -231,6 +232,9 @@ export function principalFor(request: Request | null | undefined): TokenRecord |
   return parsePrincipal(request?.headers.get(MCP_PRINCIPAL_HEADER) ?? null);
 }
 
+/** A handler throws this only when it has not sent anything, so the receipt is `failed` and not unknown. */
+export class ToolNotSentError extends Error {}
+
 /**
  * Create the tool registry the gateway serves. Domain modules register
  * their tools here (T6 email, T9 memory, run tools) before the per-request
@@ -348,13 +352,14 @@ export function createToolRegistry(env: McpGatewayEnv): ToolRegistry {
           outcome: result.isError ? "error" : isPendingApproval ? "pending_approval" : "ok",
           ...(isPendingApproval && typeof approvalId === "string" ? { detail: `approval_id:${approvalId}` } : {}),
         });
-        const finalStatus = result.isError ? "failed" : isPendingApproval ? "pending_approval" : "succeeded";
+        const outcomeUnknown = result.isError === true && structured?.code === INTEGRATION_OUTCOME_UNKNOWN_CODE;
+        const finalStatus = outcomeUnknown ? "unknown_outcome" : result.isError ? "failed" : isPendingApproval ? "pending_approval" : "succeeded";
         const saved = invocationId
           ? await finishCapabilityInvocation(env, {
               invocationId,
               status: finalStatus,
               ...(isPendingApproval && typeof approvalId === "string" ? { approvalId } : {}),
-              ...(result.isError ? { errorCode: "tool_error" } : {}),
+              ...(result.isError ? { errorCode: outcomeUnknown ? INTEGRATION_OUTCOME_UNKNOWN_CODE : "tool_error" } : {}),
             })
           : true;
         if (!saved && invocationId) {
@@ -392,10 +397,13 @@ export function createToolRegistry(env: McpGatewayEnv): ToolRegistry {
           outcome: "error",
           detail,
         });
-        if (invocationId) await finishCapabilityInvocation(env, { invocationId, status: "unknown_outcome", errorCode: "handler_threw" });
-        const failed = errorResult(`Tool "${name}" failed; its external effect may be unknown. Check the invocation receipt before retrying. ${detail}`);
+        const notSent = error instanceof ToolNotSentError;
+        const status = notSent ? "failed" : "unknown_outcome";
+        if (invocationId) await finishCapabilityInvocation(env, { invocationId, status, errorCode: notSent ? "not_sent" : "handler_threw" });
+        const failed = errorResult(notSent ? `Tool "${name}" failed before it sent anything. ${detail}`
+          : `Tool "${name}" failed; its external effect may be unknown. Check the invocation receipt before retrying. ${detail}`);
         return invocationId
-          ? receiptResult(failed, { invocationId, status: "unknown_outcome" })
+          ? receiptResult(failed, { invocationId, status })
           : failed;
       }
     },

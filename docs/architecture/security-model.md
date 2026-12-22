@@ -40,7 +40,9 @@ tests.
    the effect reconstructable.
 10. **Unknown remains unknown.** If the system cannot prove completion or
     non-completion, it records outcome unknown. Retries require a receipt anchor
-    or reconciliation path.
+    or reconciliation path. A connected-app action that was sent but not
+    confirmed gets an `unknown_outcome` receipt. The agent is told not to send it
+    again (see `docs/PORTS.md`).
 11. **Every surface authenticates.** Dashboard, channel ingress, MCP, webhooks,
     local daemon, outbound agent host, browser/computer control, and internal service calls use their
     own authentication and authorization boundary.

@@ -8,6 +8,7 @@ type ResumeOutcome =
   | { status: "pending_connection"; resourceId?: string }
   | { status: "awaiting_approval"; approvalId?: string }
   | { status: "completed"; replayed?: boolean }
+  | { status: "unknown" }
   | { status: "not_pending"; pauseStatus: string }
   | { status: "failed"; code: string };
 
@@ -15,6 +16,7 @@ function outcomeText(outcome: ResumeOutcome): string {
   if (outcome.status === "pending_connection") return "The app account or the employee's permission for it is not ready yet. Finish both, then resume again.";
   if (outcome.status === "awaiting_approval") return "Run resumed. The exact action is waiting for human approval before it runs.";
   if (outcome.status === "completed") return outcome.replayed ? "Run resumed. The earlier result was already recorded, so nothing ran twice." : "Run resumed and the call completed.";
+  if (outcome.status === "unknown") return "The call may have gone through. Check the app before you ask for it again.";
   if (outcome.status === "not_pending") return `This call is already ${outcome.pauseStatus.replaceAll("_", " ")}.`;
   return "The run could not resume. Review the app account and employee permissions, then start the task again.";
 }

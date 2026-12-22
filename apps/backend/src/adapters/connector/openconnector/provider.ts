@@ -7,7 +7,7 @@ import type {
   IntegrationProviderSetupState,
 } from "@shiba/shared";
 import { z } from "zod";
-import { isTeamWorkspaceId, integrationActionOperationTypeSchema } from "@shiba/shared";
+import { INTEGRATION_OUTCOME_UNKNOWN_CODE, isTeamWorkspaceId, integrationActionOperationTypeSchema } from "@shiba/shared";
 import type { Env } from "../../../env.js";
 import { assertActionArgumentsAllowed, assertActionInputAllowed, IntegrationActionInputPolicyError, requiresProtectedActionInput } from "../../../integrations/action-input-policy.js";
 import type {
@@ -21,7 +21,7 @@ import type {
 } from "../../../ports/connector/types.js";
 
 import type { ConnectorProvider } from "../../../ports/connector/provider.js";
-import { ConnectorProviderError, type ConnectorErrorCode } from "../../../ports/connector/errors.js";
+import { ConnectorProviderError, isProviderRefusal, type ConnectorErrorCode } from "../../../ports/connector/errors.js";
 
 const providersSchema = z.array(z.object({
   service: z.string().min(1),
@@ -66,8 +66,8 @@ async function fingerprint(parts: string[]): Promise<string> {
 }
 
 export class OpenConnectorIntegrationProviderError extends ConnectorProviderError {
-  constructor(message: string, status = 503, code: ConnectorErrorCode = "unavailable") {
-    super(message, code, status);
+  constructor(message: string, status = 503, code: ConnectorErrorCode = "unavailable", upstreamStatus?: number) {
+    super(message, code, status, undefined, upstreamStatus);
     this.name = "OpenConnectorIntegrationProviderError";
   }
 }
@@ -146,7 +146,7 @@ export class OpenConnectorIntegrationProvider implements ConnectorProvider {
     // Never include upstream error bodies: they may contain credentials or tool output.
     if (!response.ok) {
       const code = response.status === 401 ? "auth_expired" : response.status === 403 ? "forbidden" : response.status === 429 ? "rate_limited" : "unavailable";
-      throw new OpenConnectorIntegrationProviderError(`OpenConnector request failed (HTTP ${response.status}).`, 503, code);
+      throw new OpenConnectorIntegrationProviderError(`OpenConnector request failed (HTTP ${response.status}).`, 503, code, response.status);
     }
     try {
       return await response.json();
@@ -359,6 +359,7 @@ export class OpenConnectorIntegrationProvider implements ConnectorProvider {
   }
 
   async executeTool(context: IntegrationExecuteContext): Promise<IntegrationProviderExecuteResponse> {
+    let dispatchStarted = false;
     try {
       const assertSendCurrent = () => {
         context.signal?.throwIfAborted();
@@ -394,11 +395,12 @@ export class OpenConnectorIntegrationProvider implements ConnectorProvider {
         headers: { "x-oo-connector-alias": alias, "x-oo-connector-app-id": selected.id },
         body,
         ...(context.signal ? { signal: context.signal } : {}),
-      }, assertSendCurrent));
+      }, () => { assertSendCurrent(); dispatchStarted = true; }));
       if (!result.success) return { ok: false, status: "failed", error: "OpenConnector action failed." };
       return { ok: true, status: "completed", output: result.data };
     } catch (error) {
-      return { ok: false, status: "failed", error: error instanceof OpenConnectorIntegrationProviderError || error instanceof IntegrationActionInputPolicyError ? error.message : "OpenConnector action failed." };
+      return { ok: false, status: "failed", error: error instanceof OpenConnectorIntegrationProviderError || error instanceof IntegrationActionInputPolicyError ? error.message : "OpenConnector action failed.",
+        ...(dispatchStarted && !isProviderRefusal(error) ? { code: INTEGRATION_OUTCOME_UNKNOWN_CODE } : {}) };
     }
   }
 }

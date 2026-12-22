@@ -32,7 +32,7 @@ export type ConnectLinkRedeemResponse = z.infer<typeof connectLinkRedeemResponse
  * What happened to the paused call after the account connected. Queueing it
  * again never runs it: a write waits for a fresh exact-payload approval.
  */
-export const CONNECT_LINK_RESUME_STATES = ["none", "awaiting_approval", "completed", "needs_grant", "not_pending", "failed"] as const;
+export const CONNECT_LINK_RESUME_STATES = ["none", "awaiting_approval", "completed", "unknown", "needs_grant", "not_pending", "failed"] as const;
 export type ConnectLinkResumeState = (typeof CONNECT_LINK_RESUME_STATES)[number];
 
 export const connectLinkCompleteResponseSchema = z.object({

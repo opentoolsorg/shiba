@@ -6,11 +6,11 @@ import type {
   IntegrationProviderHealth,
   IntegrationProviderSetupState,
 } from "@shiba/shared";
-import { integrationActionOperationTypeSchema, isTeamWorkspaceId } from "@shiba/shared";
+import { INTEGRATION_OUTCOME_UNKNOWN_CODE, integrationActionOperationTypeSchema, isTeamWorkspaceId } from "@shiba/shared";
 import { z } from "zod";
 import type { Env } from "../../../env.js";
 import { assertActionArgumentsAllowed, assertActionInputAllowed, IntegrationActionInputPolicyError, requiresProtectedActionInput } from "../../../integrations/action-input-policy.js";
-import { ConnectorProviderError, type ConnectorErrorCode } from "../../../ports/connector/errors.js";
+import { ConnectorProviderError, isProviderRefusal, type ConnectorErrorCode } from "../../../ports/connector/errors.js";
 import type { ConnectorProvider } from "../../../ports/connector/provider.js";
 import type {
   FetchImpl,
@@ -134,8 +134,8 @@ function toolkitAuthTypes(row: Pick<z.infer<typeof toolkitSchema>, "auth_schemes
 }
 
 export class ComposioConnectorError extends ConnectorProviderError {
-  constructor(message: string, status = 503, code: ConnectorErrorCode = "unavailable", revocationJobId?: string) {
-    super(message, code, status, revocationJobId);
+  constructor(message: string, status = 503, code: ConnectorErrorCode = "unavailable", revocationJobId?: string, upstreamStatus?: number) {
+    super(message, code, status, revocationJobId, upstreamStatus);
     this.name = "ComposioConnectorError";
   }
 }
@@ -191,7 +191,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     }
     if (!response.ok) {
       const code = response.status === 401 ? "auth_expired" : response.status === 403 ? "forbidden" : response.status === 429 ? "rate_limited" : "unavailable";
-      throw new ComposioConnectorError(`Composio request failed (HTTP ${response.status}).`, 503, code);
+      throw new ComposioConnectorError(`Composio request failed (HTTP ${response.status}).`, 503, code, undefined, response.status);
     }
     try { return await response.json(); } catch { throw new ComposioConnectorError("Composio returned an invalid response."); }
   }
@@ -406,22 +406,26 @@ export class ComposioConnectorProvider implements ConnectorProvider {
         if (id === context.approvedConnectionId) selected = row;
       }
       if (!selected) return { ok: false, status: "failed", error: "The approved app consent generation is unavailable or changed. Review the current connection and employee grant again." };
+      const path = `/tools/execute/${encodeURIComponent(composioToolSlug(toolkitSlug, context.toolSlug))}`;
+      const body = JSON.stringify({ connected_account_id: selected.id, user_id: externalUserId, arguments: context.arguments, version: "latest" });
       await context.beforeDispatch?.();
       assertSendCurrent();
       dispatchStarted = true;
-      const result = this.parse(executionSchema, await this.request(`/tools/execute/${encodeURIComponent(composioToolSlug(toolkitSlug, context.toolSlug))}`, {
+      const result = this.parse(executionSchema, await this.request(path, {
         method: "POST",
-        body: JSON.stringify({ connected_account_id: selected.id, user_id: externalUserId, arguments: context.arguments, version: "latest" }),
+        body,
         ...(context.signal ? { signal: context.signal } : {}),
       }));
       if (!result.successful) return { ok: false, status: "failed", error: result.error ?? "Composio action failed." };
       return { ok: true, status: "completed", output: result.data };
     } catch (error) {
-      const cancelled = context.signal?.aborted === true || (error instanceof ComposioConnectorError && error.code === "cancelled");
+      const refused = dispatchStarted && isProviderRefusal(error);
+      const cancelled = !refused && (context.signal?.aborted === true || (error instanceof ComposioConnectorError && error.code === "cancelled"));
       return {
         ok: false,
         status: cancelled ? "cancelled" as const : "failed" as const,
-        ...(cancelled ? { code: "cancelled" as const, error: dispatchStarted ? "Composio action cancelled after dispatch; outcome is unknown." : "Composio action cancelled before dispatch; no external effect was possible.", cancelledBeforeDispatch: !dispatchStarted } : { error: error instanceof ComposioConnectorError || error instanceof IntegrationActionInputPolicyError ? error.message : "Composio action failed." }),
+        ...(dispatchStarted && !refused ? { code: INTEGRATION_OUTCOME_UNKNOWN_CODE } : cancelled ? { code: "cancelled" as const } : {}),
+        ...(cancelled ? { error: dispatchStarted ? "Composio action cancelled after dispatch; outcome is unknown." : "Composio action cancelled before dispatch; no external effect was possible.", cancelledBeforeDispatch: !dispatchStarted } : { error: error instanceof ComposioConnectorError || error instanceof IntegrationActionInputPolicyError ? error.message : "Composio action failed." }),
       };
     }
   }
