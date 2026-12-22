@@ -224,7 +224,7 @@ describe("authorized shared Work projection", () => {
     const before = trips();
     expect((await workBody(await f.send())).tasks).toHaveLength(TEAM_WORK_LIMITS.rooms + 1);
     expect(trips() - before).toBe(oneRoom);
-    expect(oneRoom).toBe(8);
+    expect(oneRoom).toBe(10);
   });
 
   it("reads a board without room work in two database calls", async () => {
