@@ -56,6 +56,7 @@ const workspaceApi = [
   /^\/api\/share(?:\/|$)/,
   /^\/api\/(?:files|notes|pages|projects)(?:\/|$)/,
   /^\/api\/brain(?:\/|$)/,
+  /^\/api\/jobs(?:\/|$)/,
   /^\/api\/library$/,
   /^\/api\/workspace-behaviour(?:\/|$)/,
   // Each person reads and changes only their own notices; the check-in routes keep their own role checks.

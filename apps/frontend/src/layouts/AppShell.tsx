@@ -1,4 +1,4 @@
-import { Blocks, BookOpen, Bot, Brain, ChevronDown, FileText, Folder, Images, LayoutGrid, Plug, Server, Sparkles, UserCheck, Users } from "lucide-react";
+import { Blocks, BookOpen, Bot, Brain, ChevronDown, CheckSquare, FileText, Folder, Images, LayoutGrid, Plug, Server, Sparkles, UserCheck, Users } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
 import { type AppNavView, areaForView, areaViewsForScope, navigationLabel } from "../app-navigation";
@@ -26,6 +26,7 @@ export function useShellWorkspaceMenu(): ShellWorkspaceMenu | undefined {
 }
 const AREA_VIEW_ICONS: Partial<Record<AppNavView, typeof FileText>> = {
   "custom-agents": Bot,
+  jobs: CheckSquare,
   "chief-of-staff": UserCheck,
   "employee-tools": Blocks,
   providers: Plug,

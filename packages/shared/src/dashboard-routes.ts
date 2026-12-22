@@ -17,6 +17,7 @@ export const LEGACY_DASHBOARD_ROUTE_TARGETS = {
   outputs: "/work/?tab=outputs",
   team: "/custom-agents/?tab=team",
   "employee-tools": "/custom-agents/?tab=employee-tools",
+  jobs: "/custom-agents/?tab=jobs",
   skills: "/memory/?tab=skills",
   spaces: "/memory/?tab=spaces",
   files: "/memory/?tab=files",
