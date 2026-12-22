@@ -229,6 +229,17 @@ describe("an AI employee answers in the chat", () => {
     expect(within(log()).queryByText("Not asked for yet")).toBeNull();
   });
 
+  it("shows the formatting of an employee's answer, and a person's words as typed", async () => {
+    await open((server) => {
+      ask(server).body = "**Two** ideas for @user:ben@example.test:\n\n1. Warm\n2. Bright";
+      server.messages.push({ ...from(BEN), messageId: "typed", body: "I like **both**", createdAt: Date.now() });
+    });
+    expect(within(log()).getByText("Two").tagName).toBe("STRONG");
+    expect(within(log()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(expect.arrayContaining(["Warm", "Bright"]));
+    expect(within(log()).queryByText(/@user:/)).toBeNull();
+    expect(within(log()).getByText("I like **both**")).toBeTruthy();
+  });
+
   it("opens the thread of an answer from its actions", async () => {
     await open((server) => { ask(server).body = "Done."; });
     fireEvent.click(within(within(log()).getByText("Done.").closest("article") as HTMLElement).getByRole("button", { name: "Open thread" }));

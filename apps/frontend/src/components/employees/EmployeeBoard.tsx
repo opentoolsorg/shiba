@@ -58,10 +58,10 @@ function EmployeeCard({ row, surface, days, onOpen, onChat, onOpenSlack }: { row
   const canConnect = surface?.access === "manage" && !inSlack;
   return <li className={CARD}>
     <button type="button" onClick={() => onOpen(employee.id)} className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-(--radius-button) text-left">
-      <AgentAvatar id={employee.slug ?? employee.id} role={employeeRole(employee.slug, employee.config?.roleTemplateId)} decorative name={employee.name} size={40} status={working ? "working" : needsViewer ? "needs-approval" : "idle"} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} avatar={employee.config?.avatar} />
+      <AgentAvatar id={employee.id} role={employeeRole(employee.slug, employee.config?.roleTemplateId)} decorative name={employee.name} size={40} status={working ? "working" : needsViewer ? "needs-approval" : "idle"} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} avatar={employee.config?.avatar} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-(--fg)">{employee.name}</span>
-        <span className={`block truncate text-[12px] ${MUTED}`}>{employee.role}</span>
+        <span className={`block truncate text-[12px] ${MUTED}`}>{employee.config?.title?.trim() || employee.role}</span>
       </span>
       {work ? <span className={`shrink-0 text-[12px] ${MUTED}`}>{work}</span> : null}
     </button>

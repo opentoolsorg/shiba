@@ -1,6 +1,7 @@
 import { ROOM_EMPLOYEE_WORKING_TEXT } from "@shiba/shared";
 import { type JSX, useEffect, useState } from "react";
-import { type MentionDirectory, splitMentions } from "./mention-text";
+import { MarkdownPreview } from "../TaskDetailSections";
+import { type MentionDirectory, mentionsAsText, splitMentions } from "./mention-text";
 
 /** After this time an answer is late, and a sign that still moves would promise too much. */
 const LIVE_SIGN_MS = 5 * 60 * 1000;
@@ -59,7 +60,7 @@ function BodyText({ body, mentions, selfUserId, bubble }: { body: string; mentio
 }
 
 /** `bubble` marks the reader's own message, as in the employee chat. */
-export function MessageBody({ body, editedAt, deletedAt, id, tabIndex, bubble, mentions, selfUserId, workingSince }: {
+export function MessageBody({ body, editedAt, deletedAt, id, tabIndex, bubble, mentions, selfUserId, workingSince, markdown }: {
   bubble?: boolean;
   body: string;
   editedAt?: number | null;
@@ -70,6 +71,8 @@ export function MessageBody({ body, editedAt, deletedAt, id, tabIndex, bubble, m
   selfUserId?: string;
   /** Set while this message is only an employee's sign that it works on an answer. */
   workingSince?: number;
+  /** An AI employee writes Markdown, as in its own chat. A person's words show as they typed them. */
+  markdown?: boolean;
 }): JSX.Element {
   if (deletedAt) {
     return (
@@ -80,6 +83,13 @@ export function MessageBody({ body, editedAt, deletedAt, id, tabIndex, bubble, m
   }
   if (workingSince !== undefined) {
     return <p id={id} tabIndex={tabIndex} className="text-sm leading-6 text-(--muted-foreground-2)"><WorkingSign since={workingSince} /></p>;
+  }
+  if (markdown) {
+    return (
+      <div id={id} tabIndex={tabIndex} className="max-w-full text-sm leading-6 text-(--fg)">
+        <MarkdownPreview source={mentions ? mentionsAsText(body, mentions) : body} allowMailto={false} />
+      </div>
+    );
   }
   return (
     <p id={id} tabIndex={tabIndex} className={`max-w-full whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-(--fg) ${bubble ? "rounded-2xl rounded-tr-md bg-(--primary-soft) px-3.5 py-1.5" : ""}`}>

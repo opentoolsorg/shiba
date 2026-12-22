@@ -147,6 +147,11 @@ function workingSince(message: Message): number | undefined {
     message.body.trim() === ROOM_EMPLOYEE_WORKING_TEXT ? message.createdAt : undefined;
 }
 
+/** Words of an AI employee from this chat. A run result or a mirrored message has its own text form. */
+function isEmployeeAnswer(message: Message): boolean {
+  return message.senderKind === "agent" && !message.sourceRunId && !message.sourceSlackEventId && !message.mirroredFrom;
+}
+
 function ThreadMessage({ id, message, sender, mentions, selfUserId }: { id?: string; message: Message; sender: Member | undefined; mentions: MentionDirectory; selfUserId: string }): JSX.Element {
   return (
     <div>
@@ -155,7 +160,7 @@ function ThreadMessage({ id, message, sender, mentions, selfUserId }: { id?: str
         {message.senderKind === "agent" ? <AiEmployeeMark /> : null}
         <time dateTime={new Date(message.createdAt).toISOString()} className="shrink-0 tabular-nums">{messageTimeFormatter.format(new Date(message.createdAt))}</time>
       </div>
-      <MessageBody id={id} tabIndex={id ? -1 : undefined} body={message.body} editedAt={message.editedAt} deletedAt={message.deletedAt} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(message)} />
+      <MessageBody id={id} tabIndex={id ? -1 : undefined} body={message.body} editedAt={message.editedAt} deletedAt={message.deletedAt} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(message)} markdown={isEmployeeAnswer(message)} />
     </div>
   );
 }
@@ -724,7 +729,7 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
           </div>
         </form>
       ) : card ? null : (
-        <MessageBody body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(item)} />
+        <MessageBody body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(item)} markdown={isEmployeeAnswer(item)} />
       )}
       {pending ? <span role="status" className="mt-0.5 text-[12px] text-(--muted-foreground-2)">Sending…</span> : null}
       {(item.attachments ?? []).length > 0 ? (

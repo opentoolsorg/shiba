@@ -589,7 +589,10 @@ function viewFromUrl(): AppNavView | null {
   if (typeof window === "undefined") return null;
   const search = window.location.search;
   const params = new URLSearchParams(search);
-  if (readRoomLink(search) !== null || params.has("run") || readPromptParam(search).prompt !== null)
+  const link = readRoomLink(search);
+  // A link that names only a workspace keeps the view in its path.
+  const toRoom = link === "invalid" || Boolean(link?.roomId);
+  if (toRoom || params.has("run") || readPromptParam(search).prompt !== null)
     return "threads";
   return readNavigationView(window.location.pathname, search);
 }
