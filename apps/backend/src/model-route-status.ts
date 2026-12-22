@@ -1,6 +1,6 @@
 import type { Env } from "./env.js";
 import { connectedDefaultForUser } from "./acp-providers.js";
-import { readModelConfig, resolveCodingRoute } from "./model-policy.js";
+import { readModelConfig, resolveCodingRoute, type ModelConfigSnapshot } from "./model-policy.js";
 import { describeRoleModels } from "./agents/roles.js";
 import { defaultCodingFromConnection } from "./model-defaults.js";
 import { assertModelRunPreflight } from "./run-preflight.js";
@@ -29,11 +29,11 @@ const PROVIDERS_FIX = {
 } as const;
 
 /** Reuses run authorization without requiring sandbox infrastructure for model readiness. */
-export async function readModelRoute(env: Env, userId?: string, gatewayReachable: "yes" | "unauthorized" | "error" | "unknown" = "unknown"): Promise<ModelRouteStatus> {
+export async function readModelRoute(env: Env, userId?: string, gatewayReachable: "yes" | "unauthorized" | "error" | "unknown" = "unknown", modelSnapshot?: ModelConfigSnapshot): Promise<ModelRouteStatus> {
   if (userId && await connectedDefaultForUser(env, userId)) {
     return { ready: true, via: "personal-provider", fix: null };
   }
-  const snapshot = await readModelConfig(env);
+  const snapshot = modelSnapshot ?? await readModelConfig(env);
   const authorizationEnv = gatewayReachable === "unauthorized" ? { ...env, AI_GATEWAY_TOKEN: "" } : env;
   const candidates = [
     ...snapshot.connections.flatMap((connection) => {

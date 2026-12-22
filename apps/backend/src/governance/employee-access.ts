@@ -1,4 +1,4 @@
-import { employeeAccessLevelSchema, type EmployeeAccessGrant, type EmployeeAccessLevel } from "@shiba/shared";
+import { employeeAccessLevelSchema, type EmployeeAccessGrant, type EmployeeAccessLevel, type TeamWorkspaceMembership } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import { getTeamWorkspaceMembership, TeamWorkspaceError } from "../team-workspaces-store.js";
@@ -23,12 +23,21 @@ export async function listEmployeeAccess(env: AccessEnv, workspaceId: string, em
   return rows.results ?? [];
 }
 
-export async function resolveEmployeeAccess(env: AccessEnv, workspaceId: string, employeeId: string, userId: string): Promise<EmployeeAccessLevel> {
-  const membership = await getTeamWorkspaceMembership(env, workspaceId, userId).catch((error: unknown) => {
+/** Null also for an identity that is not an email address. */
+function getMembership(env: AccessEnv, workspaceId: string, userId: string): Promise<TeamWorkspaceMembership | null> {
+  return getTeamWorkspaceMembership(env, workspaceId, userId).catch((error: unknown) => {
     if (error instanceof TeamWorkspaceError && error.status === 400) return null;
     throw error;
   });
-  if (!membership) return "none";
+}
+
+export async function resolveEmployeeAccess(env: AccessEnv, workspaceId: string, employeeId: string, userId: string): Promise<EmployeeAccessLevel> {
+  const membership = await getMembership(env, workspaceId, userId);
+  return membership ? resolveMemberEmployeeAccess(env, membership, employeeId) : "none";
+}
+
+async function resolveMemberEmployeeAccess(env: AccessEnv, membership: TeamWorkspaceMembership, employeeId: string): Promise<EmployeeAccessLevel> {
+  const { workspaceId } = membership;
   if (membership.role === "owner" || membership.role === "admin") return "manage";
   const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL
     ORDER BY (id=?) DESC, (archived_at IS NULL) DESC, id LIMIT 1`)
@@ -58,6 +67,17 @@ export function creatorManageRule(env: { AGENT_AUDIT: D1Database }, employeeId: 
 
 export async function visibleEmployees<T extends { id: string }>(env: AccessEnv, workspaceId: string, userId: string, employees: T[]): Promise<T[]> {
   return filterEmployeesByAccess(env, { workspaceId, userId }, employees, "view", (employee) => employee.id);
+}
+
+/** The team's employees this person can see, each with their level. The membership is read once for the list. */
+export async function visibleEmployeesWithAccess<T extends { id: string }>(env: AccessEnv, workspaceId: string, userId: string, employees: T[]): Promise<{ employee: T; access: EmployeeAccessLevel }[]> {
+  if (employees.length === 0) return [];
+  const membership = await getMembership(env, workspaceId, userId);
+  if (!membership) return [];
+  const levels = await Promise.all(employees.map(async (employee) => ({
+    employee, access: await resolveMemberEmployeeAccess(env, membership, employee.id),
+  })));
+  return levels.filter(({ access }) => rank[access] >= rank.view);
 }
 
 export async function filterEmployeesByAccess<T>(

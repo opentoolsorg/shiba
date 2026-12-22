@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleCollaboration } from "../src/collaboration-routes.js";
-import { addCollaborationMember, isCollaborationSlackRoomAudienceAuthorized } from "../src/collaboration-store.js";
+import { addCollaborationMember, filterSlackAudienceAuthorizedRooms, isCollaborationSlackRoomAudienceAuthorized } from "../src/collaboration-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
 import { clearSeenSlackEvents, handleSlackEvents } from "../src/slack-events.js";
 import { handleSlackRoomEvent } from "../src/slack-room-bridge.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 const authState = vi.hoisted(() => ({ userId: "owner@example.test", authorized: true }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
@@ -219,6 +220,22 @@ describe("signed Slack continuity through persistent collaboration rooms", () =>
       type: "message", thread_ts: "1710000000.000100", ts: "1710000003.000400", text: "Must not enter the room",
     }));
     expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_messages").get()?.count).toBe(2);
+  });
+
+  it("lists rooms in two D1 trips and hides a room whose Slack audience is no longer allowed", async () => {
+    const f = fixture();
+    const titles = async () => (await json<{ rooms: Array<{ title: string }> }>(await f.send("/rooms"))).rooms.map((room) => room.title).sort();
+    const { room } = await json<{ room: { roomId: string } }>(await f.send("/rooms", "POST", { title: "Linked" }));
+    await f.send("/rooms", "POST", { title: "Plain" });
+    await dispatchSignedEvent(f, event("EvListRoot"));
+    expect((await f.send(`/rooms/${room.roomId}/slack-links`, "POST", { teamId: "T123", channelId: "C123", threadTs: "1710000000.000100" }))?.status).toBe(201);
+    const trips = countD1Trips(f.env);
+    expect(await titles()).toEqual(["Linked", "Plain"]);
+    expect(trips()).toBe(2);
+    f.env.SLACK_CANVAS_OWNERS = "[]";
+    expect(await titles()).toEqual(["Plain"]);
+    const outsider = { tenantId: "self-hosted", workspaceId: `ws_${"a".repeat(24)}`, userId: "eve@example.test" };
+    expect(await filterSlackAudienceAuthorizedRooms(f.env, outsider, [room])).toEqual([]);
   });
 
   it("fences both serial orders of a racing Slack link and room-reader addition inside SQL", async () => {

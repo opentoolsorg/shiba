@@ -52,7 +52,33 @@ export async function isCollaborationSlackRoomAudienceAuthorized(
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
   if (!await isCollaborationWorkspaceMember(env, scope)) return false;
-  const invalid = await env.AGENT_AUDIT.prepare(
+  return !await slackAudienceViolation(env, scope, roomId, proposedUserId).first();
+}
+
+/** The rooms this member may still read, checked in one D1 call for the whole list. */
+export async function filterSlackAudienceAuthorizedRooms<T extends { roomId: string }>(
+  env: SlackCollaborationEnv,
+  scope: CollaborationScope,
+  rooms: T[],
+): Promise<T[]> {
+  await ensureCollaborationSchema(env);
+  await ensureCollaborationScopeSchema(env, scope);
+  if (rooms.length === 0) return [];
+  const [member, violations] = await Promise.all([
+    isCollaborationWorkspaceMember(env, scope),
+    env.AGENT_AUDIT.batch(rooms.map((room) => slackAudienceViolation(env, scope, room.roomId))),
+  ]);
+  return member ? rooms.filter((_, index) => violations[index]?.results.length === 0) : [];
+}
+
+/** Returns a row when the room has a Slack link whose audience is no longer allowed. */
+function slackAudienceViolation(
+  env: SlackCollaborationEnv,
+  scope: CollaborationScope,
+  roomId: string,
+  proposedUserId?: string,
+): D1PreparedStatement {
+  return env.AGENT_AUDIT.prepare(
     `SELECT 1 FROM collaboration_slack_room_links l
      WHERE l.tenant_id=? AND l.workspace_id=? AND l.room_id=?
        AND (NOT ${slackSourceAuthoritySql("l", "l", true, isTeamWorkspaceId(scope.workspaceId))}
@@ -61,8 +87,7 @@ export async function isCollaborationSlackRoomAudienceAuthorized(
              AND (json_extract(policy.value,'$.ownerId')=? OR EXISTS (SELECT 1 FROM json_each(json_extract(policy.value,'$.viewerIds')) viewer WHERE viewer.value=?)))))
      LIMIT 1`,
   ).bind(scope.tenantId, scope.workspaceId, roomId, slackPolicies(env), proposedUserId ?? null,
-    slackPolicies(env), proposedUserId ?? null, proposedUserId ?? null).first();
-  return !invalid;
+    slackPolicies(env), proposedUserId ?? null, proposedUserId ?? null);
 }
 
 export const COLLAB_TENANT_ID = "self-hosted";

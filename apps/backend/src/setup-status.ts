@@ -15,6 +15,7 @@ import { runSetupDoctor, type SetupDoctorReport } from "./setup-doctor.js";
 import { listMissingSetupSecrets, type SetupSecretRow } from "./setup-missing-secrets.js";
 import { isTeamWorkspaceId, LOCAL_RUNTIME_FLAG, type ChannelSetupStatuses } from "@shiba/shared";
 import { readModelRoute, readToolSetup, type ModelRouteStatus, type ToolSetupRow } from "./model-route-status.js";
+import { cacheHealthyProbe } from "./probe-cache.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { mailboxDirectoryStub } from "./mailbox-do.js";
 import { EMAIL_ADDRESS_RE } from "./email-task-validation.js";
@@ -68,7 +69,7 @@ export interface SetupStatus {
 }
 
 /** HEAD the resolved gateway URL: distinguishes reachable/401/other without a body. */
-async function probeGateway(env: Env): Promise<SetupStatus["gateway"]["reachable"]> {
+const probeGateway = cacheHealthyProbe<SetupStatus["gateway"]["reachable"]>(async (env) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2_500);
   try {
@@ -81,7 +82,7 @@ async function probeGateway(env: Env): Promise<SetupStatus["gateway"]["reachable
   } finally {
     clearTimeout(timer);
   }
-}
+}, (reachable) => reachable === "yes");
 
 /**
  * Count the mailbox registry without making setup status depend on it. `null`
@@ -186,10 +187,17 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);
-  const registeredMailboxes = await readRegisteredMailboxSummary(env);
+  // Start every independent check now. The page waits for the slowest one,
+  // not for all of them in turn.
+  const gatewayProbe = probe ? probeGateway(env) : Promise.resolve("unknown" as const);
+  const [registeredMailboxes, modelSnapshot] = await Promise.all([readRegisteredMailboxSummary(env), readModelConfig(env)]);
+  const gatewayToken = Boolean(env.AI_GATEWAY_TOKEN);
+  const [gatewayReachable, doctor] = await Promise.all([
+    gatewayProbe,
+    runSetupDoctor(env, { gateway: { token: gatewayToken, reachable: gatewayProbe }, initiatorUserId, modelSnapshot }),
+  ]);
   const channels = readChannelSetupStatuses(env, approvers.length, registeredMailboxes);
   const sso = getSsoReadiness(env);
-  const modelSnapshot = await readModelConfig(env);
   const rolePins = modelSnapshot.policy.rolePins;
   const base: Omit<SetupStatus, "channels" | "doctor" | "deployment" | "missingSecrets" | "modelRoute" | "toolSetup"> = {
     slack: {
@@ -222,8 +230,8 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
     },
     gateway: {
       id: env.GATEWAY_ID || "default",
-      token: Boolean(env.AI_GATEWAY_TOKEN),
-      reachable: probe ? await probeGateway(env) : "unknown",
+      token: gatewayToken,
+      reachable: gatewayReachable,
       hostedAccessStopped: isHostedProviderAccessStopped(env),
     },
     access: { required: isAccessConfigured(env) },
@@ -256,7 +264,6 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
       queueBound: env.EMAIL_QUEUE !== undefined,
     },
   };
-  const doctor = await runSetupDoctor(env, { gateway: base.gateway, initiatorUserId });
   const missingSecrets = listMissingSetupSecrets(env);
   const openConnectorBound = Boolean(env.OPEN_CONNECTOR) || Boolean(env.OPEN_CONNECTOR_URL?.trim());
   return {
@@ -270,7 +277,7 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
       workspaceEvents: env.WorkspaceEvents !== undefined,
     },
     missingSecrets,
-    modelRoute: await readModelRoute(env, initiatorUserId, base.gateway.reachable),
+    modelRoute: await readModelRoute(env, initiatorUserId, gatewayReachable, modelSnapshot),
     toolSetup: readToolSetup(env),
     doctor,
   };

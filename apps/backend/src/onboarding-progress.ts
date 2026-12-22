@@ -98,9 +98,19 @@ export interface OnboardingProgressDeps {
   now?: () => number;
 }
 
-async function readStored(db: D1Database, userId: string): Promise<StoredProgress | null> {
+function storedStatement(db: D1Database, userId: string): D1PreparedStatement {
   return db.prepare(`SELECT draft_task_id,draft_task_json,current_step,dismissed_at,connection_verified_at,first_successful_run_at,accepted_artifact_at,activated_at,revision
-    FROM user_onboarding_progress WHERE user_id=?`).bind(userId).first<StoredProgress>();
+    FROM user_onboarding_progress WHERE user_id=?`).bind(userId);
+}
+
+async function readStored(db: D1Database, userId: string): Promise<StoredProgress | null> {
+  return storedStatement(db, userId).first<StoredProgress>();
+}
+
+/** Writes, then reads the row, in one D1 call. */
+async function writeAndReadStored(db: D1Database, userId: string, write: D1PreparedStatement): Promise<StoredProgress | null> {
+  const [, read] = await db.batch([write, storedStatement(db, userId)]);
+  return (read?.results[0] as StoredProgress | undefined) ?? null;
 }
 
 function isStep(value: unknown): value is OnboardingStep {
@@ -249,8 +259,7 @@ async function readEvidence(env: Env, identity: OnboardingIdentity, deps: Onboar
 }
 
 type TeamDraftGuard = { sql: string; values: unknown[] };
-async function updateAction(db: D1Database, userId: string, expectedRevision: number, action: "step" | "dismiss" | "resume", currentStep: OnboardingStep | undefined, now: number, guard: TeamDraftGuard = { sql: "", values: [] }): Promise<boolean> {
-  const current = await readStored(db, userId);
+async function updateAction(db: D1Database, userId: string, current: StoredProgress | null, expectedRevision: number, action: "step" | "dismiss" | "resume", currentStep: OnboardingStep | undefined, now: number, guard: TeamDraftGuard = { sql: "", values: [] }): Promise<boolean> {
   if (!current || current.revision !== expectedRevision) return false;
   const step = action !== "resume" && currentStep ? currentStep : (isStep(current.current_step) ? current.current_step : "channels");
   const dismissedAt = action === "dismiss" ? now : null;
@@ -300,11 +309,10 @@ export async function resolvePreparedOnboardingDraft(env: Env, trustedOwnerEmail
   } catch { return null; }
 }
 
-async function updateDraft(env: Env, identity: OnboardingIdentity, action: ProgressAction, now: number, deps: OnboardingProgressDeps, teamOrgId?: string, guard: TeamDraftGuard = { sql: "", values: [] }): Promise<"saved" | "conflict" | "invalid"> {
+async function updateDraft(env: Env, identity: OnboardingIdentity, row: StoredProgress | null, action: ProgressAction, now: number, deps: OnboardingProgressDeps, teamOrgId?: string, guard: TeamDraftGuard = { sql: "", values: [] }): Promise<"saved" | "conflict" | "invalid"> {
   const db = env.AGENT_AUDIT;
   if (!db) throw new Error("Progress storage unavailable.");
   const userId = identity.userId;
-  const row = await readStored(db, userId);
   if (!row || row.revision !== action.expectedRevision) return "conflict";
   const previous = row.draft_task_json ? { ...emptyDraft(), ...JSON.parse(row.draft_task_json) as DraftTask } : null;
   const draft = { ...(previous ?? emptyDraft()), ...action.draftTask };
@@ -365,11 +373,11 @@ async function updateDraft(env: Env, identity: OnboardingIdentity, action: Progr
   return result.meta?.changes === 1 ? "saved" : "conflict";
 }
 
-async function persistEvidence(db: D1Database, userId: string, evidence: OnboardingProgress["evidence"], now: number, expectedRevision: number): Promise<void> {
+async function persistEvidence(db: D1Database, userId: string, evidence: OnboardingProgress["evidence"], now: number, expectedRevision: number): Promise<StoredProgress | null> {
   const connectedAt = evidence.connectedProvider === true ? now : null;
   const runAt = evidence.successfulRun === true ? now : null;
   const acceptedAt = evidence.acceptedDeliverable === true ? now : null;
-  await db.prepare(`UPDATE user_onboarding_progress SET
+  return writeAndReadStored(db, userId, db.prepare(`UPDATE user_onboarding_progress SET
     connection_verified_at=COALESCE(connection_verified_at,?),
     first_successful_run_at=COALESCE(first_successful_run_at,?),
     accepted_artifact_at=COALESCE(accepted_artifact_at,?),
@@ -382,7 +390,7 @@ async function persistEvidence(db: D1Database, userId: string, evidence: Onboard
       OR (activated_at IS NULL AND (accepted_artifact_at IS NOT NULL OR ? IS NOT NULL)) THEN 1 ELSE 0 END,
     updated_at=MAX(updated_at,?) WHERE user_id=? AND revision=?`).bind(
     connectedAt, runAt, acceptedAt, acceptedAt, now, connectedAt, runAt, acceptedAt, acceptedAt, now, userId, expectedRevision,
-  ).run();
+  ));
 }
 
 async function parseAction(request: Request): Promise<ProgressAction | null> {
@@ -431,11 +439,11 @@ export async function handleOnboardingProgress(request: Request, env: Env, deps:
     if (!env.AGENT_AUDIT) throw new Error("Progress storage unavailable.");
     const db = env.AGENT_AUDIT;
     const now = (deps.now ?? Date.now)();
-    await db.prepare(`INSERT INTO user_onboarding_progress (user_id,current_step,revision,created_at,updated_at)
-      SELECT ?,'channels',0,?,? WHERE 1=1${guard.sql} ON CONFLICT(user_id) DO NOTHING`).bind(storedIdentity.userId, now, now, ...guard.values).run();
+    const opened = await writeAndReadStored(db, storedIdentity.userId, db.prepare(`INSERT INTO user_onboarding_progress (user_id,current_step,revision,created_at,updated_at)
+      SELECT ?,'channels',0,?,? WHERE 1=1${guard.sql} ON CONFLICT(user_id) DO NOTHING`).bind(storedIdentity.userId, now, now, ...guard.values));
     const update = action && (action.action === "save-draft" || action.action === "prepare-task")
-      ? await updateDraft(env, storedIdentity, action, now, deps, teamOrgId, guard)
-      : action ? await updateAction(db, storedIdentity.userId, action.expectedRevision, action.action as "step" | "dismiss" | "resume", action.currentStep, now, guard) ? "saved" : "conflict" : "saved";
+      ? await updateDraft(env, storedIdentity, opened, action, now, deps, teamOrgId, guard)
+      : action ? await updateAction(db, storedIdentity.userId, opened, action.expectedRevision, action.action as "step" | "dismiss" | "resume", action.currentStep, now, guard) ? "saved" : "conflict" : "saved";
     if (update === "invalid") return Response.json({ error: "Invalid draft task answers, references or completion state." }, { status: 400, headers: { "Cache-Control": "no-store" } });
     if (update === "conflict") {
       if (teamOrgId) {
@@ -448,22 +456,18 @@ export async function handleOnboardingProgress(request: Request, env: Env, deps:
       return progressResponse(toProgress(current), 409);
     }
     // Save user action first; provider/run outages are represented as unknown evidence.
-    const snapshot = await readStored(db, storedIdentity.userId);
+    const snapshot = action ? await readStored(db, storedIdentity.userId) : opened;
     if (!snapshot) throw new Error("Progress row unavailable.");
-    if (teamOrgId) {
-      const currentAuth = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
-      if (currentAuth instanceof Response) return currentAuth;
-      if (currentAuth.orgId !== teamOrgId) return Response.json({ error: "Workspace access is unavailable." }, { status: 404 });
-      return progressResponse(toProgress(snapshot));
-    }
+    // withCurrentSkillAuthority reads the membership again before this leaves the Worker.
+    if (teamOrgId) return progressResponse(toProgress(snapshot));
     const evidence = await readEvidence(env, identity, deps, toProgress(snapshot));
-    try { await persistEvidence(db, identity.userId, evidence, now, snapshot.revision); }
+    let current: StoredProgress | null;
+    try { current = await persistEvidence(db, identity.userId, evidence, now, snapshot.revision); }
     catch {
       const saved = await readStored(db, identity.userId);
       if (!saved) throw new Error("Progress row unavailable.");
       return progressResponse(toProgress(saved));
     }
-    const current = await readStored(db, identity.userId);
     if (!current) throw new Error("Progress row unavailable.");
     // A concurrent edit invalidates evidence read for the earlier draft snapshot.
     const unchanged = current.draft_task_json === snapshot.draft_task_json;

@@ -7,6 +7,7 @@ import { ensureBetterAuthSchema } from "../src/better-auth.js";
 import type { Env } from "../src/env.js";
 import { createWebSession } from "../src/web-sessions.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 function context(bare = false) {
   const { database, sqlite } = customAgentD1({ bare });
@@ -60,6 +61,16 @@ describe("server-owned onboarding progress", () => {
     expect(progress.status).toEqual(deriveOnboardingStatus(progress));
     expect(progress.status).toMatchObject({ complete: false, nextStep: { id: "goal" } });
     expect(progress.status.remaining.map((step) => step.id)).toContain("accept-deliverable");
+  });
+
+  it("reads progress in two D1 trips and saves a step in four", async () => {
+    const ctx = context();
+    const trips = countD1Trips(ctx.env);
+    expect(await (await call(ctx)).json()).toMatchObject({ currentStep: "channels", revision: 0 });
+    expect(trips()).toBe(2);
+    const saved = await call(ctx, "POST", { action: "step", currentStep: "agent", expectedRevision: 0 });
+    expect(await saved.json()).toMatchObject({ currentStep: "agent", revision: 1 });
+    expect(trips()).toBe(6);
   });
 
   it("dismisses setup without completing the reminder checklist", async () => {

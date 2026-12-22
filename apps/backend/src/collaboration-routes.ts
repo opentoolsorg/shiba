@@ -57,6 +57,7 @@ import {
   listCollaborationSlackDeliveryIntents,
   listCollaborationSlackLinks,
   listCollaborationSlackSources,
+  filterSlackAudienceAuthorizedRooms,
   isCollaborationSlackRoomAudienceAuthorized,
   removeCollaborationMember,
   revokeCollaborationSlackLink,
@@ -703,9 +704,7 @@ export async function handleCollaboration(
 
     if (path.length === 1 && path[0] === "rooms" && request.method === "GET") {
       const rooms = await listCollaborationRooms(env, scope);
-      const visible = await Promise.all(rooms.map(async (room) =>
-        await isCollaborationSlackRoomAudienceAuthorized(env, scope, room.roomId) ? room : null));
-      return json({ rooms: visible.filter((room) => room !== null) });
+      return json({ rooms: await filterSlackAudienceAuthorizedRooms(env, scope, rooms) });
     }
     if (path.length === 1 && path[0] === "rooms" && request.method === "POST") {
       const body = await bodyObject(request);
