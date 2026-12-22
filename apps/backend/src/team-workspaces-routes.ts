@@ -86,6 +86,9 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
     const match = /^\/api\/workspaces\/(ws_[a-f0-9]{24})(?:\/(invitations|members|start|business)(?:\/([^/]+))?)?$/.exec(path);
     if (!match) return json({ error: "Workspace route not found." }, 404);
     const workspaceId = match[1]!;
+    // Starts beside the access check. Until that check passes, neither its answer nor its error is used.
+    const start = match[2] === "start" && !match[3] && request.method === "GET" ? readTeamStart(env, workspaceId, user) : null;
+    start?.catch(() => undefined);
     // Uniform 404 before mutation prevents managers learning about another workspace's members/invites.
     const workspace = await getTeamWorkspace(env, workspaceId, user, undefined, { displayNames: request.method === "GET" && !match[2] });
     if (!workspace) return json({ error: "Workspace not found." }, 404);
@@ -97,9 +100,7 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
         return json({ workspace: await getTeamWorkspace(env, workspaceId, user) });
       }
     }
-    if (match[2] === "start" && !match[3] && request.method === "GET") {
-      return json({ start: await readTeamStart(env, workspaceId, user) });
-    }
+    if (start) return json({ start: await start });
     if (match[2] === "business" && request.method === "POST" && (!match[3] || match[3] === "draft")) {
       if (workspace.membership.role === "member") return json({ error: "Only an owner or admin can set up the business." }, 403);
       const body = await readBody(request, BUSINESS_BODY_LIMIT);
