@@ -69,22 +69,25 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
   );
 }
 
-export function AgentSidebar({ agents, threads, selectedId, onOpenThread, onNewThread, onManage, onOpenAgent }: {
+export function AgentSidebar({ agents, threads, selectedId, onOpenThread, onNewThread, onManage, onOpenAgent, team = false }: {
   agents: CustomAgentWire[]; threads: WebThread[]; selectedId?: string | null;
   onOpenThread: (id: string) => void; onNewThread: (agent?: CustomAgentWire) => void; onManage: () => void;
   /** Opens this bot's page with its panel; falls back to its newest thread. */
   onOpenAgent?: (agent?: CustomAgentWire) => void;
+  /** In a team each person has one chat with each employee, so a row opens that chat and lists no threads. */
+  team?: boolean;
 }) {
   const [open, setOpen] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ shiba: true });
   const id = useId();
-  const rows = [{ id: "shiba", name: "Shiba", agent: undefined as CustomAgentWire | undefined }, ...agents.map((agent) => ({ id: agent.id, name: agent.config.name, agent }))];
+  const rows = [...(team ? [] : [{ id: "shiba", name: "Shiba", agent: undefined as CustomAgentWire | undefined }]), ...agents.map((agent) => ({ id: agent.id, name: agent.config.name, agent }))];
   return <section aria-label="Employees" className="min-h-0 overflow-y-auto border-t border-(--border-1) py-2">
     <div className="flex items-center justify-between">
       <button type="button" className={`${quietButton} gap-2 text-xs`} aria-expanded={open} aria-controls={`${id}-agents`} onClick={() => setOpen(!open)}><ChevronDown aria-hidden="true" className={`size-3.5 ${open ? "" : "-rotate-90"}`} />Employees</button>
-      <button type="button" className={quietButton} aria-label="New employee" onClick={onManage}><Plus aria-hidden="true" className="size-4" /></button>
+      {team ? null : <button type="button" className={quietButton} aria-label="New employee" onClick={onManage}><Plus aria-hidden="true" className="size-4" /></button>}
     </div>
     <div id={`${id}-agents`} hidden={!open}>{rows.map((row) => {
+      if (team) return <button key={row.id} type="button" aria-label={`Chat with ${row.name}`} className={`${quietButton} w-full justify-start gap-2 text-left text-[13px]`} onClick={() => onNewThread(row.agent)}><AgentAvatar agentId={row.agent?.id} name={row.name} mascotPreset={row.agent?.config.mascotPreset} avatar={row.agent?.config.avatar} look={row.agent?.config.look} slug={row.agent?.slug} role={employeeRole(row.agent?.slug, row.agent?.config.roleTemplateId)} size={28} /><span className="truncate">{row.name}</span></button>;
       const isExpanded = expanded[row.id] ?? false;
       const children = threads.filter((thread) => row.agent ? threadAgentId(thread) === row.id : !threadAgentId(thread) || !agents.some((agent) => agent.id === threadAgentId(thread)));
       return <div key={row.id}>

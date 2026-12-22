@@ -7,6 +7,8 @@ export interface ShellWorkspaceMenu {
   selectedWorkspaceId: string;
   /** False while first-run seeding and membership verification are still deciding the scope. */
   authorityReady?: boolean;
+  /** False for an invited account that has a team: it has no personal workspace to choose. */
+  personalAllowed?: boolean;
   onSelect: (workspaceId: string) => void;
   onCreate: () => void;
 }

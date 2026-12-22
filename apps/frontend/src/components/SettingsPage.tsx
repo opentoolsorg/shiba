@@ -346,18 +346,23 @@ function ScopedSettingsPage({
 
 /** Shown in place of personal or deployment settings while a team workspace (or blocked private data) is active. */
 function PersonalWorkspaceNotice({
-  message,
+  label,
+  invited,
   onOpenPersonalWorkspace,
   className,
 }: {
-  message: string;
+  label: string;
+  /** An invited person in a team: the page belongs to the deployment, and there is no personal workspace to go to. */
+  invited: boolean;
   onOpenPersonalWorkspace?: () => void;
   className: string;
 }): JSX.Element {
   return (
     <section aria-label="Personal workspace setting" className={className}>
-      <h2 className="text-base font-medium">Open this setting in your personal workspace</h2>
-      <p className="mt-2 text-(--muted-foreground-2)">{message}</p>
+      <h2 className="text-base font-medium">{invited ? "This setting is not part of a team" : "Open this setting in your personal workspace"}</h2>
+      <p className="mt-2 text-(--muted-foreground-2)">{invited
+        ? `Only the person who runs this Shiba can open ${label}.`
+        : `${label} applies to your account or this deployment, not to the selected team.`}</p>
       {onOpenPersonalWorkspace ? <button
         type="button"
         onClick={onOpenPersonalWorkspace}
@@ -439,14 +444,15 @@ export function SettingsPage({
       <div className="flex-1 overflow-y-auto">
         {!opensHere ? (
           <PersonalWorkspaceNotice
-            message={`${currentLabel} applies to your account or this deployment, not to the selected team.`}
+            label={currentLabel}
+            invited={team && providersBlocked}
             onOpenPersonalWorkspace={onOpenPersonalWorkspace}
             className="m-6 max-w-xl text-sm text-(--fg)"
           />
         ) : (activeSection === "providers" || (activeSection === "ai" && !team)) && providersBlocked ? (
           <section aria-label="Personal provider setup unavailable" className="m-6 text-sm text-(--fg)">
-            <h2 className="text-base font-medium">Personal provider setup needs an explicit account grant</h2>
-            <p className="mt-2">Connecting providers is unavailable for invited accounts until an owned provider and its billing permissions are verified.</p>
+            <h2 className="text-base font-medium">You cannot connect an AI account here</h2>
+            <p className="mt-2">Your account joined by invitation. Your team’s AI key pays for its chats and jobs.</p>
           </section>
         ) : SCOPED_PAGE_SECTIONS.includes(activeSection) ? (
           <ScopedSettingsPage

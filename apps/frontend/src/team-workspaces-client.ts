@@ -150,6 +150,11 @@ export function rememberLastTeamWorkspace(actorId: string, id: string): void {
 function personalOnly(actorId: string): boolean {
   return !remembered(actorId) && explicitlyPersonal(actorId) && !revokedWorkspace(actorId);
 }
+/** The last team that this person used, or else the first one. */
+function defaultWorkspace(actorId: string, workspaces: readonly TeamWorkspaceSummary[]): string {
+  const last = lastTeamWorkspace(actorId);
+  return workspaces.some((item) => item.workspaceId === last) ? last : workspaces[0]?.workspaceId ?? "";
+}
 interface DirectoryState {
   verified: boolean;
   scope: string;
@@ -162,9 +167,12 @@ interface DirectoryState {
 export function useTeamWorkspaceDirectory({
   actorId,
   enabled,
+  personalAllowed = true,
 }: {
   actorId: string | null;
   enabled: boolean;
+  /** False for an invited account: it has no personal workspace, so a team is always selected while one exists. */
+  personalAllowed?: boolean;
 }) {
   const scope = enabled && actorId ? actorId.trim().toLowerCase() : "";
   const current = useRef(scope);
@@ -191,7 +199,7 @@ export function useTeamWorkspaceDirectory({
     // Hide old authority until the current membership has been checked again.
     setState((previous) => ({
       verified:
-        previous.scope === scope ? previous.verified && !previous.error : personalOnly(scope),
+        previous.scope === scope ? previous.verified && !previous.error : personalAllowed && personalOnly(scope),
       scope,
       workspaces: previous.scope === scope ? previous.workspaces : [],
       selectedWorkspaceId:
@@ -223,11 +231,8 @@ export function useTeamWorkspaceDirectory({
         }
         const revoked = !rememberedSelection && revokedWorkspace(scope);
         let selected = rememberedSelection;
-        if (!selected && !revoked && !explicitlyPersonal(scope)) {
-          const last = lastTeamWorkspace(scope);
-          selected = workspaces.some((item) => item.workspaceId === last)
-            ? last
-            : workspaces[0]?.workspaceId ?? "";
+        if (!selected && !revoked && !(personalAllowed && explicitlyPersonal(scope))) {
+          selected = defaultWorkspace(scope, workspaces);
           if (selected) {
             remember(scope, selected);
             rememberLastTeamWorkspace(scope, selected);
@@ -247,7 +252,7 @@ export function useTeamWorkspaceDirectory({
           error: cause instanceof Error ? cause.message : "Workspace directory unavailable.",
         }));
     }
-  }, [scope]);
+  }, [scope, personalAllowed]);
 
   useEffect(() => {
     if (scope) void refresh();
@@ -263,9 +268,10 @@ export function useTeamWorkspaceDirectory({
   }, [scope, refresh]);
 
   const selectWorkspace = useCallback(
-    (id: string) => {
+    (requested: string) => {
       if (!scope || current.current !== scope) return;
       setState((previous) => {
+        const id = requested || personalAllowed ? requested : defaultWorkspace(scope, previous.workspaces);
         if (
           previous.scope !== scope ||
           previous.loading ||
@@ -278,13 +284,13 @@ export function useTeamWorkspaceDirectory({
         return { ...previous, verified: true, selectedWorkspaceId: id, error: null };
       });
     },
-    [scope],
+    [scope, personalAllowed],
   );
   const visible =
     state.scope === scope && scope
       ? state
       : {
-          verified: Boolean(scope) && personalOnly(scope),
+          verified: Boolean(scope) && personalAllowed && personalOnly(scope),
           workspaces: [],
           selectedWorkspaceId: "",
           loading: Boolean(scope),

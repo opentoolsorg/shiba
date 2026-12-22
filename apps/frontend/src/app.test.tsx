@@ -2893,6 +2893,28 @@ describe("app Work and Threads routing", () => {
     });
   });
 
+  it("gives an invited member only controls that work: no hire, no personal workspace, no Chrome helper", async () => {
+    const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+    // This choice was saved before; an invited account has no personal workspace to open.
+    localStorage.setItem(`shiba:personal-workspace:${encodeURIComponent(actor)}`, "1");
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/chief-of-staff/");
+    const originalFetch = fetch;
+    const paths: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      paths.push(path);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { name: "This page is not part of a team" });
+    expect(screen.getByRole("button", { name: "Open team chat" })).toBeTruthy();
+    for (const name of [/personal workspace/i, "Hire an employee", "New employee"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(paths.some((path) => path.startsWith("/api/chrome-browser/") || path === "/api/needs-you")).toBe(false);
+  });
+
   it("shows the Chief of Staff page in personal scope and the personal-only notice in a team workspace", async () => {
     const id = `ws_${"e".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", "/chief-of-staff/");

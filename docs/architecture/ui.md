@@ -103,7 +103,9 @@ Notifications and Appearance. Everything else is behind the Advanced switch, whi
 (`advanced-switch.ts`). `settings-section-labels.ts` is the one owner of the section ids, the links, the
 older ids (`overview` and `experimental`) and which section works in a team. A team's menu lists only
 sections that work for a team. A direct link to an advanced section always opens it and marks its link. A
-direct link to a personal section in a team shows the personal-workspace notice. Some sections have no link
+direct link to a personal section in a team shows the personal-workspace notice. An invited person has no
+personal workspace, so the notice says that only the person who runs this Shiba can open the page, and has no
+button. Account, Notifications and Appearance belong to the person and open in every team. Some sections have no link
 of their own: Billing, Usage and Providers mark AI and spending, and Slack import marks Slack and Teams.
 
 Settings pages are addressable today as `/settings/?section=<id>`. A bare `/settings/` opens General. Six sections read
@@ -126,7 +128,7 @@ renders a retryable error.
 
 The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
 holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work and Apps;
-Employees with up to eight people; More with Files, Skills, Memory and Automations; then Settings.
+Employees with up to eight people, and a `+` to hire where the person may; More with Files, Skills, Memory and Automations; then Settings.
 A heading opens the area's own page, and the current area unfolds its other pages under it. There is
 no second menu beside the page: a side panel exists only where a page has a list of its own
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
@@ -140,7 +142,9 @@ owner or admin sees the open requests above the list. Everything for a developer
 Advanced at the end (`AdvancedApps`). The switch is off at first and stays as the person left it in that
 browser (`advanced-switch.ts`). Each part has its own address, `/settings/?tab=integrations&integration=<part>`,
 and `apps-parts.ts` is the one owner of those names and of the older ones (`?marketplace=`, `mcps`, the
-Slack and Discord install returns). The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
+Slack and Discord install returns). An invited person does not see MCP servers, MCP clients and tokens,
+Custom APIs or **Add it as a custom app**, also as a team owner: the server keeps these for the person who
+runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
 keep their own views and addresses, but only the Advanced list links to them.
 
 An employee row shows the face, the name, "Needs you" or "Working" when that is known, and the title
@@ -177,7 +181,8 @@ automations. A source that fails is named above the list with Try again, and the
 "Nothing needs you". An answered card stays with its result until the page closes, but it is not
 counted. Stopped runs (`blocked` of `GET /api/needs-you`), mentions and suggestions are not listed:
 nothing marks a stopped run as seen, and the bell owns mentions. The sources are read every 15 seconds
-on the page and every minute elsewhere. Personal decisions and the audit log are under History.
+on the page and every minute elsewhere. An invited account owns no runs, so its Needs you does not read
+questions. Personal decisions and the audit log are under History.
 
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&workspace=ws_<id>` for a team workspace and
@@ -233,7 +238,7 @@ role. Nothing else is saved: no tool, app, model or access, and no work starts. 
 use gets a free slug, because this form never shows one. **More options** opens the full form with
 the same words, or the draft that the browser kept. The hire button, the `+` of the menu and the
 `+` of the list open the same question. In a team only an owner or admin can create an employee
-(the server decides), so a member sees who to ask.
+(the server decides), so a member has no `+`, and **Hire employee** on the page says who to ask.
 
 Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
 
@@ -242,6 +247,9 @@ A person who joined by invitation cannot start a run, whatever their workspace r
 `/api/whoami` answers `teamMember`, and `app.tsx` passes `canStartRuns`. Without it, a
 room shows **Assign a task** for people only, Goals has no request button, and both say
 who can request the run (`run-access.ts`). Chat, mentions and Jobs stay open.
+An invited person also has no personal workspace. While they have a team, one is always selected
+(`personalAllowed` in `useTeamWorkspaceDirectory`), no switcher lists Personal, and a page that is not
+for teams says so without a button to leave.
 
 Edit profile opens the form from the employee page without leaving its address: the
 page pushes a marked history entry with the same URL, and Save or Cancel pops it so

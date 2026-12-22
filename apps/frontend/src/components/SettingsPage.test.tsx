@@ -390,6 +390,19 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/Tokens are encrypted for you/)).toBeTruthy();
   });
 
+  it("sends an invited person nowhere for a setting of the deployment, and opens their own settings in the team", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const team = `ws_${"a".repeat(24)}`;
+    const { rerender } = render(<SettingsPage section="api-keys" workspaceId={team} personalDataBlocked providersBlocked />);
+    expect(screen.getByRole("heading", { name: "This setting is not part of a team" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Switch to personal workspace" })).toBeNull();
+    for (const [section, title] of [["account", "Account"], ["appearance", "Appearance"], ["notifications", "Notifications"]] as const) {
+      rerender(<SettingsPage section={section} workspaceId={team} personalDataBlocked providersBlocked />);
+      expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "Personal workspace setting" })).toBeNull();
+    }
+  });
+
   it("keeps provider setup unavailable for invited accounts without a grant", () => {
     const fetcher = vi.fn(async () => Response.json({}));
     vi.stubGlobal("fetch", fetcher);

@@ -52,6 +52,15 @@ describe("useNeedsYouSources", () => {
     expect(calls.every((call) => call.workspace === TEAM)).toBe(true);
   });
 
+  it("does not read questions about runs for an account that cannot own one", async () => {
+    const calls = stub({ questions: () => Response.json({ error: "no" }, { status: 403 }) });
+    const { result } = renderHook(() => useNeedsYouSources(true, TEAM, "p", true, false));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.failed).toEqual([]);
+    expect(result.current.problems.map((item) => item.id)).toEqual(["delegation", "run"]);
+    expect(calls.map((call) => call.path)).toEqual(["/api/employee-tools/approvals", "/api/operational-inbox"]);
+  });
+
   it("names a source that failed and keeps its last rows", async () => {
     let problems = () => Response.json({ items: PROBLEMS, counts: {}, truncated: false, generatedAt: 1 });
     stub({ problems: () => problems() });

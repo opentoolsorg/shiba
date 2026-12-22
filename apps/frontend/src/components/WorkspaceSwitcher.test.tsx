@@ -114,3 +114,17 @@ it("never labels an unchecked organization bootstrap as Personal", () => {
   expect(screen.queryByText("Personal workspace")).toBeNull();
   expect(screen.queryByRole("button", { name: /Switch workspace, current:/ })).toBeNull();
 });
+
+it("offers no personal workspace to an invited account that has a team", async () => {
+  const menu = { workspaces: [workspace], selectedWorkspaceId: workspace.workspaceId, personalAllowed: false, onSelect: vi.fn(), onCreate: vi.fn() };
+  render(
+    <AppShell workspaceMenu={menu}>
+      <WorkspaceHeaderSwitcher scope="workspace" workspaceName="Acme" />
+      <WorkspaceSwitcher workspaces={[workspace]} selectedWorkspaceId={workspace.workspaceId} onSelect={vi.fn()} onManage={vi.fn()} />
+    </AppShell>,
+  );
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Acme · Shared · member"]);
+  fireEvent.click(screen.getByRole("button", { name: "Switch workspace, current: Acme" }));
+  expect(await screen.findByRole("menuitemradio", { name: "Acme" })).toBeTruthy();
+  expect(screen.queryByText("Personal workspace")).toBeNull();
+});

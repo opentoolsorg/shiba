@@ -149,7 +149,7 @@ export function CommandPalette({
     next.click();
   };
 
-  const empty = trimmed.length >= 2 && !pick && !search.loading && visibleBots.length + visibleSettings.length + visibleActions.length + search.chats.length + search.tasks.length + search.knowledge.length === 0;
+  const empty = trimmed.length >= 2 && !pick && !search.loading && !search.unavailable && visibleBots.length + visibleSettings.length + visibleActions.length + search.chats.length + search.tasks.length + search.knowledge.length === 0;
 
   return (
     <CommandDialog open={open} onClose={onClose} wide label="Search">
@@ -184,7 +184,7 @@ export function CommandPalette({
             {visibleActions.map((item) => <Command.Item key={item.id} value={item.label} data-group="actions" disabled={item.disabled} className={`${itemClass} flex items-center justify-between gap-3 data-[disabled=true]:cursor-not-allowed data-[disabled=true]:text-(--muted-foreground-2)`} onSelect={() => { remember(`action:${item.id}`); item.run(); if (item.id !== "message-bot" && item.id !== "mention-thread") onClose(); }}><span>{item.label}</span>{item.hint ? <span className="truncate text-xs text-(--muted-foreground-2)">{item.hint}</span> : null}</Command.Item>)}
           </Group> : null}
           {search.skeleton ? <div data-testid="palette-skeleton" aria-hidden="true"><div className="min-h-11" /><div className="min-h-11" /></div> : null}
-          {search.unavailable ? <p className="px-4 py-2 text-xs text-(--muted-foreground-2)">Message search is unavailable right now</p> : null}
+          {search.unavailable ? <p className="px-4 py-2 text-xs text-(--muted-foreground-2)">Search does not work right now. Try again soon.</p> : null}
           {empty ? <div className="px-4 py-4 text-sm text-(--muted-foreground-2)"><p>No matches for ‘{trimmed}’.</p><button type="button" className="min-h-11" onClick={() => { onSearchAll(trimmed); onClose(); }}>Search all messages for ‘{trimmed}’</button><button type="button" className="min-h-11" onClick={() => setPick("about")}>Message @employee about ‘{trimmed}’</button></div> : null}
         </Command.List>
           {!trimmed && !pick ? <details className="max-h-56 overflow-y-auto border-t border-(--border-1) px-4 py-2"><summary className="min-h-11 cursor-pointer text-xs">Keyboard shortcuts</summary>{KEYBOARD_SHORTCUT_GROUPS.map((group) => <div key={group.group} className="py-1 text-xs"><strong>{group.group}</strong>{group.items.map((row) => <p key={row.id} className="flex justify-between gap-4"><span>{row.label}</span><kbd>{row.keys}</kbd></p>)}</div>)}</details> : null}

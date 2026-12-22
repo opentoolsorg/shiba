@@ -77,8 +77,9 @@ interface NeedsYouSources extends SourceData {
 /**
  * Reads what waits for the viewer outside the approval and task lists. The menu count and the page share
  * this one read, so they cannot disagree. A failed source keeps its last rows and is named in `failed`.
+ * A question belongs to a run of the viewer. An invited account cannot start one, so `ownsRuns` leaves that read out.
  */
-export function useNeedsYouSources(enabled: boolean, workspaceId: string, actorId: string | null, onPage: boolean): NeedsYouSources {
+export function useNeedsYouSources(enabled: boolean, workspaceId: string, actorId: string | null, onPage: boolean, ownsRuns = true): NeedsYouSources {
   const scope = enabled ? `${actorId ?? ""}|${workspaceId}` : "";
   const [state, setState] = useState<{ scope: string; data: SourceData; failed: Source[]; settled: boolean }>({ scope: "", data: NO_DATA, failed: [], settled: false });
   const [tick, setTick] = useState(0);
@@ -87,7 +88,7 @@ export function useNeedsYouSources(enabled: boolean, workspaceId: string, actorI
     if (!scope) return;
     const controller = new AbortController();
     const load = async () => {
-      const sources: Source[] = ["requests", "questions", "problems"];
+      const sources: Source[] = ownsRuns ? ["requests", "questions", "problems"] : ["requests", "problems"];
       const results = await Promise.allSettled(sources.map((source) => readSource(source, workspaceId, controller.signal)));
       if (controller.signal.aborted) return;
       loadedScope.current = scope;
@@ -105,7 +106,7 @@ export function useNeedsYouSources(enabled: boolean, workspaceId: string, actorI
     // Away from the page only the menu count needs this, so the first read waits for the page that is opening.
     const timer = setTimeout(start, onPage ? 0 : loadedScope.current === scope ? 60_000 : 3_000);
     return () => { controller.abort(); clearTimeout(timer); stop(); };
-  }, [scope, workspaceId, onPage, tick]);
+  }, [scope, workspaceId, onPage, tick, ownsRuns]);
   const reload = useCallback(() => setTick((value) => value + 1), []);
   const current = scope !== "" && state.scope === scope;
   const data = current ? state.data : NO_DATA;

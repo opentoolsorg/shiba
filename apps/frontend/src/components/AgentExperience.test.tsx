@@ -710,4 +710,12 @@ describe("bot run scope", () => {
     openTab("Library");
     expect((await screen.findByRole("link", { name: "Download reports/brief.md" })).getAttribute("href")).toBe("/api/runs/run-9/deliverables/0");
   });
+
+  it("opens the one chat with each employee in a team, and shows no threads", () => {
+    const onNewThread = vi.fn();
+    render(<AgentSidebar team agents={[agent]} threads={[]} onNewThread={onNewThread} onOpenThread={vi.fn()} onManage={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /thread|New employee/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: `Chat with ${agent.config.name}` }));
+    expect(onNewThread).toHaveBeenCalledWith(agent);
+  });
 });
