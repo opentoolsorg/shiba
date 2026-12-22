@@ -120,8 +120,8 @@ changes those rules has to make the changes available to the people using it.
 
 There is a trade-off. Some organisations have policies against AGPL software,
 and the copyleft terms are a real consideration if you plan to modify and offer
-the software to others. The project notes that commercial licensing is a
-separate planned agreement on the same codebase. If the licence does not fit
+the software to others. A paid [commercial licence](/licensing/) on the
+same codebase is the second option. If the licence does not fit
 your situation, that is a legitimate reason to look elsewhere.
 
 ## Running it yourself is part of the point
