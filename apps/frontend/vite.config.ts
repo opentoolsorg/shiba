@@ -139,6 +139,9 @@ export default defineConfig({
                 { name: startGroup("dashboard", "app-lib"), debugName: "app-lib", priority: 3 },
                 { name: startGroup("start", "start", "own"), debugName: "start", priority: 2 },
                 { name: startGroup("dashboard", "app", "own"), debugName: "app", priority: 1 },
+                // Without a group, the parts that several views share become dozens of tiny files.
+                { name: "ui-lib", test: /node_modules[\\/]@ui-sdk[\\/]/, minShareCount: 4 },
+                { name: "ui", test: /[\\/]src[\\/]components[\\/]ui[\\/]/, minShareCount: 4 },
                 { name: "editor-lib", test: /node_modules[\\/](?:@tiptap|prosemirror-|linkifyjs|mdast-util-|micromark)/ },
               ],
             },

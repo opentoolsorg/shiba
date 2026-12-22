@@ -18,10 +18,20 @@ This page owns what the browser loads before a person can use the dashboard, and
 `lazyView` in `src/lazy-view.tsx` puts a view in its own file. Three rules decide when that file loads:
 
 - **The first view.** `VIEW_CODE` in `src/app.tsx` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
-- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees and the run cards when the browser is idle. It waits until the person's access is verified.
+- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus and the run cards when the browser is idle. It waits until the person's access is verified.
 - **Everything else.** The file loads when the view first shows.
 
 A view that is already loaded renders at once, without "Loading…". Pass `quiet` for a piece that often shows nothing, such as a dialog. Use `withViews` for a step that needs the view on screen, such as a move of the focus.
+
+`src/components/thread-page.ts` puts the parts of a conversation page in one file, so they show together.
+
+## Menus and dialogs
+
+The first page shows without the menu, dialog and list library (`@ui-sdk`). Each piece that needs it loads later:
+
+- **The two menus of the dashboard frame.** `lazyMenu` in `src/lazy-menu.tsx` shows a plain button with the same look. The menu's code loads in idle time, or when the pointer or the focus reaches the button. The button keeps an early press, and the menu opens when its code arrives.
+- **The drawer for small screens.** It is a `lazyView` in `src/components/rail-parts.ts`.
+- **The confirmation dialog.** `dashboard-start.tsx` mounts it in idle time. `confirmAction` waits for it, so an early question is not lost.
 
 ## Chunk groups
 
@@ -32,6 +42,7 @@ A view that is already loaded renders at once, without "Loading…". Pass `quiet
 | `index` | Our code for the sign-in screen and the start of the dashboard. It has the name of the entry file |
 | `start-lib` | The libraries for the same part, such as React and the router |
 | `app`, `app-lib` | What `src/app.tsx` imports without a lazy view, except what is already in the start files |
+| `ui-lib`, `ui` | The menu, dialog and list library, and our styles for it. They hold what four or more views share |
 | `editor-lib` | The libraries of the notes editor. A lazy view loads it |
 | `xterm` | The terminal library. A lazy view loads it |
 
@@ -41,7 +52,7 @@ To see what the first screen loads, build the frontend and read the `/assets/bui
 
 Library files are separate, so a release that changes only Shiba keeps them in the browser cache. The bundler places `@shiba/shared` and `zod` by real use. `packages/shared` sets `sideEffects: false` for this, so a module there must not do work when it is imported.
 
-On 22 December 2026 the sign-in screen needed 173 KB of code (Brotli), down from 622 KB. The first page of a personal dashboard needed 434 KB, down from 622 KB.
+On 22 December 2026 the sign-in screen needed 165 KB of code and styles (Brotli). The dashboard frame, which each page needs before its own view, needed 335 KB. Before this split, one 622 KB start held both.
 
 ## Polls
 
@@ -75,5 +86,8 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 - Do not import `src/app.tsx`, or a file that imports it, from `dashboard-start.tsx` or from the router. A static import puts the dashboard back in the sign-in screen.
 - Do not import `zod` in a file that the sign-in screen needs. It is a large library, and that screen has no other use for it.
 - A shared hook that lives in a lazy view pulls the view into the start files. Move the hook to its own file, as `src/custom-agent-options.ts` does.
+- Do not import `components/ui/Menu`, `Dialog`, `Listbox` or `ConfirmDialog` in `src/app.tsx` or in a file that it imports without a lazy view. One such import puts about 70 KB back in the first page.
+- The first page needs the names of the employee roles from `src/employee-roles.ts`. The long instructions are in `src/employee-templates.ts`. Do not import them in the frame.
+- `src/icon-sets/dashboard.tsx` holds only the icons that the frame shows. Put an icon of a view in another set.
 - Send D1 reads that do not depend on each other in one `batch`, or start them together. Keep the access check in the same call or before it.
 - `Server-Timing` on `/api/` answers shows the total time, the sign-in time, the database time and the number of statements.
