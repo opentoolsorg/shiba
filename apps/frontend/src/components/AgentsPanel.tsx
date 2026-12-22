@@ -10,9 +10,16 @@ import { AgentThreadList, agentRunState, type ThreadRunState } from "./AgentThre
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { statusLabel } from "../ui-helpers";
 import type { SessionItem } from "./SessionsSidebar";
+import { isViewListedForScope } from "../app-navigation";
+import { useTeamWorkspaceSelected } from "../layouts/AppShell";
 import { ContextPanel, PanelGroup, PanelIconButton, PanelNavItem, type Scope } from "./ui/ContextPanel";
 
 const DEFAULT_AGENT_ID = "shiba";
+const FOOTER_ITEMS = [
+  ["employee-tools", "Tool policy", Sliders],
+  ["swarm", "Swarm", Network],
+  ["tasks", "Tasks", CheckSquare],
+] as const;
 export interface AgentsPanelProps {
   scope: Scope;
   onScopeChange: (scope: Scope) => void;
@@ -95,6 +102,8 @@ export function AgentsPanel({
   className = "",
 }: AgentsPanelProps): JSX.Element {
   const listId = useId();
+  const teamSelected = useTeamWorkspaceSelected();
+  const footerItems = FOOTER_ITEMS.filter(([id]) => isViewListedForScope(id, teamSelected));
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -440,12 +449,8 @@ export function AgentsPanel({
         ) : null}
       </div>
 
-      <div className="mt-auto flex shrink-0 items-center border-t border-(--border-1) px-1 pt-1">
-        {([
-          ["employee-tools", "Tool policy", Sliders],
-          ["swarm", "Swarm", Network],
-          ["tasks", "Tasks", CheckSquare],
-        ] as const).map(([id, label, Icon]) => (
+      {footerItems.length > 0 ? <div className="mt-auto flex shrink-0 items-center border-t border-(--border-1) px-1 pt-1">
+        {footerItems.map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
@@ -458,7 +463,7 @@ export function AgentsPanel({
             <span className="truncate">{id === "employee-tools" ? "Policy" : label}</span>
           </button>
         ))}
-      </div>
+      </div> : null}
     </ContextPanel>
   );
 }

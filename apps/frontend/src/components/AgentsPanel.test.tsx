@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WebThread } from "../agent-threads";
 import { AgentsPanel } from "./AgentsPanel";
+import { AppShell } from "../layouts/AppShell";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
 afterEach(() => {
@@ -518,6 +519,15 @@ describe("AgentsPanel", () => {
 
     fireEvent.click(tasksBtn);
     expect(onSelect).toHaveBeenCalledWith("tasks");
+  });
+
+  it("leaves the Tool policy, Swarm and Tasks links out for a team", () => {
+    render(
+      <AppShell activeView="custom-agents" onNavigate={vi.fn()} pendingApprovalCount={0} workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}>
+        <AgentsPanel scope="workspace" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} agents={mockAgents} showDefault={false} />
+      </AppShell>,
+    );
+    for (const name of ["Tool policy", "Swarm", "Tasks"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("filters agents using the search input", () => {

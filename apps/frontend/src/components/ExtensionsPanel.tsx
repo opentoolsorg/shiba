@@ -1,5 +1,7 @@
 import { useMemo, useState, type JSX } from "react";
 import { AppWindow, Inbox, Plug, Search, Server, Sparkles, X } from "lucide-react";
+import { type AppNavView, isViewListedForScope } from "../app-navigation";
+import { useTeamWorkspaceSelected } from "../layouts/AppShell";
 import {
   ContextPanel,
   PanelIconButton,
@@ -17,7 +19,7 @@ export interface ExtensionsPanelProps {
 }
 
 interface ExtensionNavItem {
-  id: string;
+  id: AppNavView;
   label: string;
   icon: typeof Plug;
   match: (active: string) => boolean;
@@ -69,6 +71,7 @@ export function ExtensionsPanel({
   onSearchClick,
   className = "",
 }: ExtensionsPanelProps): JSX.Element {
+  const teamSelected = useTeamWorkspaceSelected();
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -83,11 +86,10 @@ export function ExtensionsPanel({
 
   const filteredItems = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return EXTENSION_NAV_ITEMS;
     return EXTENSION_NAV_ITEMS.filter((item) =>
-      item.label.toLowerCase().includes(trimmed)
+      isViewListedForScope(item.id, teamSelected) && item.label.toLowerCase().includes(trimmed)
     );
-  }, [query]);
+  }, [query, teamSelected]);
 
   return (
     <ContextPanel

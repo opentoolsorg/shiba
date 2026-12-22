@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import type { TeamWorkspaceDetail } from "@shiba/shared";
 import { readChecklist } from "../onboarding-checklist";
 import { SettingsPage, SettingsPanel, normalizeSettingsSection } from "./SettingsPage";
+import { AppShell } from "../layouts/AppShell";
 
 const linkSocial = vi.fn();
 vi.mock("../auth-client", () => ({ authClient: { linkSocial: (...args: unknown[]) => linkSocial(...args), signOut: vi.fn() } }));
@@ -79,6 +80,17 @@ describe("SettingsPanel", () => {
 
     fireEvent.change(searchInput, { target: { value: "no-such-setting" } });
     expect(screen.getByText(/No settings match/)).toBeTruthy();
+  });
+
+  it("lists only directory pages that open for a team", () => {
+    render(
+      <AppShell activeView="settings" onNavigate={vi.fn()} pendingApprovalCount={0} workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}>
+        <SettingsPanel active="team" onSelect={vi.fn()} onNavigate={vi.fn()} />
+      </AppShell>,
+    );
+    const directory = screen.getByRole("navigation", { name: "Settings directory" });
+    for (const name of ["Mailbox", "Activity", "Analytics"]) expect(within(directory).queryByRole("button", { name })).toBeNull();
+    expect(within(directory).getByRole("button", { name: "Providers" })).toBeTruthy();
   });
 });
 
