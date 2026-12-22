@@ -152,18 +152,6 @@ function AssigneeSlot({
   );
 }
 
-/** Footer prompt shared by the team and personal lists; the handler only opens the create flow. */
-export function WorkListFooter({ onNewTask }: { onNewTask: () => void }): JSX.Element {
-  return (
-    <div className="mt-2 flex items-center justify-between gap-3 border-t border-(--border-1) px-4 py-3 text-xs text-(--muted-foreground-2)">
-      <span>Have something in mind?</span>
-      <button type="button" onClick={onNewTask} className={viewButtonClass}>
-        Describe a new task
-      </button>
-    </div>
-  );
-}
-
 export interface WorkListViewProps {
   tasks: TeamWorkItem[];
   agents?: readonly TaskDetailAgent[];

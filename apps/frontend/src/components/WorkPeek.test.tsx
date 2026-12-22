@@ -97,8 +97,8 @@ describe("Work inspector", () => {
     const todo = screen.getByRole("region", { name: "Todo - 2" });
     expect(within(todo).getByText(run.task)).toBeTruthy();
     expect(within(todo).getByText("Ready thread")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "In progress - 0" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Done - 0" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /^In progress/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Done/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Board" }));
     expect(screen.getByTestId("board-column-todo").textContent).toContain(run.task);
     expect(screen.getByTestId("board-column-todo").textContent).toContain("Ready thread");

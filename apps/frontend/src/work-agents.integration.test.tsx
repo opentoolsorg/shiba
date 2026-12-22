@@ -97,7 +97,6 @@ function WorkHarness() {
       workspaceHumanReviewers={work.reviewerCandidates}
       view={view}
       onViewChange={setView}
-      onScopeChange={vi.fn()}
       onCreateTask={work.create}
       onUpdateTask={(id, patch) => void work.update(id, patch)}
       onArchiveTask={(id) => work.archive(id)}
@@ -119,8 +118,7 @@ async function renderWorkWithTask(title: string) {
   return { ...backend, input };
 }
 
-const everything = () => within(screen.getByRole("region", { name: "Everything" }));
-const leftNav = () => within(screen.getByRole("navigation", { name: "Work pages" }));
+const views = () => within(screen.getByRole("group", { name: "Work views" }));
 const detail = () => within(screen.getByRole("complementary", { name: "Task details" }));
 
 describe("Work flow", () => {
@@ -133,7 +131,6 @@ describe("Work flow", () => {
     expect(screen.getByText("Tasks added to the workspace are shared with its members.")).toBeTruthy();
     fireEvent.keyDown(document, { key: "c" });
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Describe a task" }));
-    expect(everything().getByText("No open tasks")).toBeTruthy();
   });
 
   it("quick-add creates the task in Todo and keeps focus in the bar", async () => {
@@ -148,12 +145,6 @@ describe("Work flow", () => {
     expect(
       within(screen.getByRole("list", { name: "Todo" })).getByText("Write launch notes"),
     ).toBeTruthy();
-  });
-
-  it("lists the new task in the sidebar's Everything section", async () => {
-    await renderWorkWithTask("Write launch notes");
-    expect(everything().getByText("Write launch notes")).toBeTruthy();
-    expect(everything().queryByText("No open tasks")).toBeNull();
   });
 
   it("opens the detail panel with every property row and section", async () => {
@@ -180,7 +171,7 @@ describe("Work flow", () => {
 
   it("changing status in the detail panel moves the card across Board columns", async () => {
     const { store } = await renderWorkWithTask("Write launch notes");
-    fireEvent.click(leftNav().getByRole("button", { name: /Board/ }));
+    fireEvent.click(views().getByRole("button", { name: /Board/ }));
     expect(
       within(screen.getByTestId("board-column-todo")).getByText("Write launch notes"),
     ).toBeTruthy();
@@ -203,7 +194,7 @@ describe("Work flow", () => {
 
   it("moving a card from its Board status picker updates the task", async () => {
     const { store } = await renderWorkWithTask("Write launch notes");
-    fireEvent.click(leftNav().getByRole("button", { name: /Board/ }));
+    fireEvent.click(views().getByRole("button", { name: /Board/ }));
     fireEvent.click(screen.getByRole("button", { name: "Status of Write launch notes: Todo" }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "In review" }));
     await waitFor(() => expect(store.get(TASK)?.status).toBe("in-review"));
@@ -296,8 +287,7 @@ describe("Work flow", () => {
     await waitFor(() => expect(store.get(TASK)?.archived).toBe(true));
     expect(screen.queryByRole("complementary", { name: "Task details" })).toBeNull();
     expect(screen.queryByText("Write launch notes")).toBeNull();
-    expect(everything().getByText("No open tasks")).toBeTruthy();
-    fireEvent.click(leftNav().getByRole("button", { name: /Board/ }));
+    fireEvent.click(views().getByRole("button", { name: /Board/ }));
     expect(screen.queryByText("Write launch notes")).toBeNull();
     expect(new URLSearchParams(window.location.search).get("task")).toBeNull();
   });
@@ -314,10 +304,10 @@ const thread = (id: string, name: string, agentId: string, updatedAt = 1): WebTh
 });
 
 describe("Organization", () => {
-  it("is reachable from the Work pages nav", async () => {
+  it("is reachable from the view switch", async () => {
     fakeWorkBackend();
     render(<WorkHarness />);
-    fireEvent.click(leftNav().getByRole("button", { name: /Organization/ }));
+    fireEvent.click(views().getByRole("button", { name: /Organization/ }));
     const chief = await screen.findByTestId("organization-chief-card");
     expect(within(chief).getByText("Workspace chief of staff")).toBeTruthy();
     expect(screen.getByRole("list", { name: "Member chiefs of staff" })).toBeTruthy();

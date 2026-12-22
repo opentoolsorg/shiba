@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { contextForEmployee, taskBrief, taskConversationContext, taskConversationStillShown, useTaskConversation } from "./task-conversation-context";
+import { contextForEmployee, taskBrief, taskConversationContext, taskRequest, taskConversationStillShown, useTaskConversation } from "./task-conversation-context";
 import { teamWorkOwnerConversationEmployeeId, type TeamWorkItem } from "./team-work-items";
 
 const task = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
@@ -23,6 +23,13 @@ describe("task brief", () => {
 
   it("is bounded", () => {
     expect(taskBrief(task({ objective: "x".repeat(9000) })).length).toBeLessThanOrEqual(4000);
+  });
+});
+
+describe("task request", () => {
+  it("asks for the task with its objective and done-when, and nothing else", () => {
+    expect(taskRequest(task({ objective: "Write the notes", doneWhen: ["Reviewed"], context: ["Q4 plan"], waitingOn: ["task_2"] })))
+      .toBe("Please do this task: Draft launch notes\n\nWrite the notes\n\nDone when:\n- Reviewed");
   });
 });
 

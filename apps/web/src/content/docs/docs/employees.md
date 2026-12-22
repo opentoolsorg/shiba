@@ -88,7 +88,7 @@ Select an employee to open its page. The chat is in the middle, and three tabs a
 | Tab | What it shows |
 | --- | --- |
 | **Result** | The last finished work, to read, copy or open. It shows only when there is one. |
-| **Tasks** | Recent work, runs and goals. In a team workspace, also the task queue. In your personal workspace, also its routines. |
+| **Tasks** | Recent work, runs and goals. In a team workspace, also the assigned tasks. In your personal workspace, also its routines. |
 | **Setup** | **Instructions**, **Apps**, **Slack**, **Who can use it**, **Department** and **Advanced**. |
 
 In a team workspace, the chat is private to you. See [Chat with an employee](/docs/team-workspaces/#chat-with-an-employee). In your personal workspace, the page lists your chats with the employee. Choose one to continue earlier work, or start a new conversation for unrelated work.

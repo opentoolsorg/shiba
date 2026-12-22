@@ -1,91 +1,60 @@
-import { Plus, Search } from "lucide-react";
-import type { JSX } from "react";
+import { AlertTriangle, Plus, Search } from "lucide-react";
+import type { JSX, ReactNode } from "react";
+import type { TeamWorkFilter } from "../team-work-items";
 import { Tooltip } from "./Tooltip";
-import { Breadcrumbs, SidebarToggle } from "./ui/ViewChrome";
+import { viewButtonClass } from "./ui/button-classes";
 
 export type WorkHeaderViewMode = "list" | "board" | "timeline" | "organization";
 
 export interface WorkHeaderProps {
-  crumbs: string[];
   countLabel?: string;
-  sidebarCollapsed: boolean;
-  onToggleSidebar(): void;
   onSearch(): void;
   /** Whether the task filter input (id `work-search`) is currently shown. */
   searchOpen?: boolean;
-  onNewTask(): void;
-  /** No task can be created yet, for example while the thread registry loads. */
-  newTaskDisabled?: boolean;
-  /** Shown beside the disabled New task button to say why. */
-  newTaskDisabledReason?: string;
-  activeView?: WorkHeaderViewMode;
-  onViewChange?: (view: WorkHeaderViewMode) => void;
-  /** The Work surface creates from the bottom composer, so the top bar can omit this button. */
-  showNewTask?: boolean;
-  className?: string;
+  activeView: WorkHeaderViewMode;
+  onViewChange(view: WorkHeaderViewMode): void;
+  /** The team Work surface creates from the bottom composer, so its top bar omits New task. */
+  newTask?: {
+    onNewTask(): void;
+    /** No task can be created yet, for example while the thread registry loads. */
+    disabled?: boolean;
+    /** Shown beside the disabled New task button to say why. */
+    disabledReason?: string;
+  };
 }
 
-/**
- * Top bar (48px) for the Work main card:
- * Left: sidebar toggle icon button, breadcrumb crumbs (Workspace > Work > List [> task title]), and optional count label (e.g. "0 open").
- * Center: visible segmented view switcher when sidebar is collapsed or on screens below lg.
- * Right: search icon button and "New task" button with plus icon.
- */
-export function WorkHeader({
-  crumbs,
-  countLabel,
-  sidebarCollapsed = false,
-  onToggleSidebar,
-  onSearch,
-  searchOpen = false,
-  onNewTask,
-  newTaskDisabled = false,
-  newTaskDisabledReason,
-  activeView,
-  onViewChange,
-  showNewTask = true,
-  className = "",
-}: WorkHeaderProps): JSX.Element {
+const VIEWS = ["list", "board", "timeline", "organization"] as const;
+const focusRing = "focus-visible:outline-2 focus-visible:outline-(--ring)";
+
+/** Top bar of Work: the one title, how many tasks are open, the view switch, search and New task. */
+export function WorkHeader({ countLabel, onSearch, searchOpen = false, activeView, onViewChange, newTask }: WorkHeaderProps): JSX.Element {
   return (
-    <header
-      className={`min-h-[48px] w-full px-4 py-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 select-none shrink-0 ${className}`.trim()}
-    >
-      {/* Left: sidebar toggle + breadcrumbs */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} />
-        <Breadcrumbs crumbs={crumbs} count={countLabel} />
+    <header className="flex min-h-[48px] w-full shrink-0 select-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
+      <div className="flex min-w-0 flex-1 items-baseline gap-2 sm:flex-none">
+        <h1 className="text-[15px] font-semibold text-(--fg)">Work</h1>
+        {countLabel ? <span className="shrink-0 text-[12px] tabular-nums text-(--muted-foreground-3)">{countLabel}</span> : null}
       </div>
 
-      {/* Center: view switcher shown when sidebarCollapsed or below lg */}
-      {activeView && onViewChange ? (
-        <fieldset
-          aria-label="Work views"
-          className={`${sidebarCollapsed ? "flex" : "flex lg:hidden"} order-last w-full sm:order-0 sm:w-auto items-center gap-0.5 rounded-lg bg-(--panel) p-0.5 border border-zinc-200/60 dark:border-zinc-700/60`}
-        >
-          {(["list", "board", "timeline", "organization"] as const).map((mode) => {
-            const label = mode.charAt(0).toUpperCase() + mode.slice(1);
-            const isActive = activeView === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => onViewChange(mode)}
-                className={`min-h-11 flex-1 sm:flex-none lg:min-h-0 px-2 py-0.5 text-xs font-medium rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-(--ring) ${
-                  isActive
-                    ? "bg-(--card) text-(--fg) shadow-card"
-                    : "text-(--muted-foreground-1) hover:text-(--fg)"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </fieldset>
-      ) : null}
+      <fieldset
+        aria-label="Work views"
+        className="order-last flex w-full items-center gap-0.5 rounded-lg border border-zinc-200/60 bg-(--panel) p-0.5 sm:order-0 sm:w-auto dark:border-zinc-700/60"
+      >
+        {VIEWS.map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={activeView === mode}
+            onClick={() => onViewChange(mode)}
+            className={`min-h-11 flex-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors sm:flex-none lg:min-h-7 touch:min-h-11 ${focusRing} ${
+              activeView === mode ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-foreground-1) hover:text-(--fg)"
+            }`}
+          >
+            {mode.charAt(0).toUpperCase() + mode.slice(1)}
+          </button>
+        ))}
+      </fieldset>
 
-      {/* Right: search + new task button */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
         <Tooltip content="Filter tasks" side="bottom">
           <button
             type="button"
@@ -99,18 +68,18 @@ export function WorkHeader({
           </button>
         </Tooltip>
 
-        {newTaskDisabled && newTaskDisabledReason ? (
+        {newTask?.disabled && newTask.disabledReason ? (
           <span role="status" className="max-w-[16rem] text-pretty wrap-break-word text-xs text-(--muted-foreground-2)">
-            {newTaskDisabledReason}
+            {newTask.disabledReason}
           </span>
         ) : null}
-        {showNewTask ? (
+        {newTask ? (
           <button
             type="button"
-            onClick={onNewTask}
-            disabled={newTaskDisabled}
+            onClick={newTask.onNewTask}
+            disabled={newTask.disabled}
             aria-label="New task"
-            className="h-11 min-w-11 lg:h-8 lg:min-w-0 touch:h-11 px-2.5 rounded-lg bg-(--primary) text-(--primary-text) hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[13px] font-medium flex items-center justify-center gap-1.5 transition-opacity shrink-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-(--ring)"
+            className={`${viewButtonClass} shrink-0 disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-8 touch:min-h-11`}
           >
             <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
             <span className="hidden sm:inline">New task</span>
@@ -118,5 +87,57 @@ export function WorkHeader({
         ) : null}
       </div>
     </header>
+  );
+}
+
+/** Problems that are not tasks. The Needs you filter names them, because they are on another page. */
+export interface WorkProblems { count: number; onOpen(): void }
+
+export interface WorkFiltersProps {
+  filter: TeamWorkFilter;
+  onFilterChange(filter: TeamWorkFilter): void;
+  /** Open tasks assigned to the viewer. Left out in the personal workspace, where a task has no assignee. */
+  assigned?: number;
+  needsYou: number;
+  problems?: WorkProblems;
+  /** Quiet links at the end of the row. */
+  children?: ReactNode;
+}
+
+/** Whose tasks the list, board and timeline show. */
+export function WorkFilters({ filter, onFilterChange, assigned, needsYou, problems, children }: WorkFiltersProps): JSX.Element {
+  const options: { id: TeamWorkFilter; label: string; count: number }[] = [
+    { id: "all", label: "All", count: 0 },
+    ...(assigned === undefined ? [] : [{ id: "assigned" as const, label: "Assigned to me", count: assigned }]),
+    { id: "needs-you", label: "Needs you", count: needsYou },
+  ];
+  return (
+    <div className="shrink-0 border-b border-(--border-1) px-3 py-1">
+      <div className="flex flex-wrap items-center gap-x-1">
+        <fieldset aria-label="Show tasks" className="flex min-w-0 items-center gap-1">
+          {options.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={filter === option.id}
+              onClick={() => onFilterChange(option.id)}
+              className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] transition-colors lg:min-h-8 touch:min-h-11 ${focusRing} ${
+                filter === option.id ? "bg-(--secondary) font-medium text-(--fg)" : "text-(--muted-foreground-1) hover:text-(--fg)"
+              }`}
+            >
+              {option.label}
+              {option.count > 0 ? <span className="tabular-nums text-[12px] text-(--muted-foreground-2)">{option.count}</span> : null}
+            </button>
+          ))}
+        </fieldset>
+        {children ? <div className="ml-auto flex items-center">{children}</div> : null}
+      </div>
+      {filter === "needs-you" && problems && problems.count > 0 ? (
+        <button type="button" onClick={problems.onOpen} className={`flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-[13px] text-(--fg) hover:bg-(--surface-subtle) lg:min-h-9 touch:min-h-11 ${focusRing}`}>
+          <AlertTriangle className="size-4 shrink-0 text-(--icon-muted)" strokeWidth={1.75} aria-hidden="true" />
+          {problems.count === 1 ? "1 problem is on the Needs you page" : `${problems.count} problems are on the Needs you page`}
+        </button>
+      ) : null}
+    </div>
   );
 }

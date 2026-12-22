@@ -13,7 +13,7 @@ import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
-import type { TeamWorkItem, TeamWorkPriority, TeamWorkReviewerCandidate } from "../team-work-items";
+import { teamWorkWaitsForAsk, type TeamWorkItem, type TeamWorkPriority, type TeamWorkReviewerCandidate } from "../team-work-items";
 import type { TaskReviewDecision, WorkTaskPatch } from "../work-mutations";
 import { AgentAvatar } from "./AgentAvatar";
 import { TaskActivity } from "./TaskActivity";
@@ -49,8 +49,28 @@ export interface TaskDetailPanelProps {
   onOpenOwnerConversation?(): void;
   /** Given only to the named reviewer of an in-review task; rejects when the server refuses the decision. */
   onDecideReview?(decision: TaskReviewDecision): Promise<void>;
+  /** Opens the employee owner's chat with this task as the message. Given only when the viewer may chat with it. */
+  onAskOwner?(): void;
+  currentActorId?: string;
   /** False when only the reviewer or an admin may mark this task done; the Done option is then not offered. */
   canComplete?: boolean;
+}
+
+/** Says that an employee does not start a saved task, with the way to ask it. */
+export function AskOwner({ name, onAsk, onDismiss, className = "" }: { name?: string; onAsk?(): void; onDismiss?(): void; className?: string }): JSX.Element {
+  return (
+    <div role="status" className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--border-1) bg-(--section) py-2 pl-3 pr-2 text-[13px] ${className}`.trim()}>
+      <p className="min-w-0 wrap-break-word">{name ?? "This AI employee"} does not start this by itself.</p>
+      <span className="flex items-center gap-1">
+        {onAsk ? <button type="button" onClick={onAsk} className={viewButtonClass}>Ask {name ?? "the employee"}</button> : null}
+        {onDismiss ? (
+          <button type="button" onClick={onDismiss} aria-label="Close this note" className={iconButtonClass}>
+            <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        ) : null}
+      </span>
+    </div>
+  );
 }
 
 function ReviewDecision({ id, onDecide }: { id: string; onDecide(decision: TaskReviewDecision): Promise<void> }) {
@@ -279,6 +299,8 @@ export function TaskDetailPanel({
   onOpenConversation,
   onOpenOwnerConversation,
   onDecideReview,
+  onAskOwner,
+  currentActorId,
   canComplete = true,
 }: TaskDetailPanelProps): JSX.Element {
   const [title, setTitle] = useState(task.title);
@@ -548,6 +570,8 @@ export function TaskDetailPanel({
           </PropertyRow>
         </div>
 
+        {teamWorkWaitsForAsk(task) ? <AskOwner name={ownerEmployee?.name} onAsk={onAskOwner} className="mt-4" /> : null}
+
         {task.status === "proposed" && !task.archived ? (
           <ProposalDecision
             id={id("proposal")}
@@ -586,7 +610,8 @@ export function TaskDetailPanel({
           <TaskActivity
             task={task}
             onComment={(text) => onComment?.(text)}
-            actorNames={Object.fromEntries(agents.map((agent) => [agent.id, agent.name]))}
+            currentActorId={currentActorId}
+            actorNames={Object.fromEntries([...tasks.map((item) => [item.id, item.title]), ...[...reviewers, ...owners, ...agents].map((actor) => [actor.id, actor.name])])}
           />
           {onOpenOwnerConversation ? (
             <button type="button" onClick={onOpenOwnerConversation} className={`${viewButtonClass} w-full sm:w-fit`}>
