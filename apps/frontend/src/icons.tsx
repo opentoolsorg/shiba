@@ -140,8 +140,6 @@ import {
   ThumbsUpIcon,
   Tick02Icon,
   TickDouble02Icon,
-  ToggleLeftIcon,
-  ToggleRightIcon,
   Upload01Icon,
   UserAdd01Icon,
   UserCheck01Icon,
@@ -319,8 +317,6 @@ export const Send = defineIcon("Send", SentIcon);
 export const Settings = defineIcon("Settings", Settings02Icon);
 export const SlidersHorizontal = defineIcon("SlidersHorizontal", SlidersHorizontalIcon);
 export const Sun = defineIcon("Sun", Sun03Icon);
-export const ToggleLeft = defineIcon("ToggleLeft", ToggleLeftIcon);
-export const ToggleRight = defineIcon("ToggleRight", ToggleRightIcon);
 export const Trash2 = defineIcon("Trash2", Delete02Icon);
 export const User = defineIcon("User", UserIcon);
 export const UserCheck = defineIcon("UserCheck", UserCheck01Icon);
