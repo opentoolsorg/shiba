@@ -40,6 +40,8 @@ import {
 import { assertPublicBrowserUrl } from "./tools/browser-url.js";
 import { handleSlackEmployeeRoute, SLACK_EMPLOYEE_ROUTE } from "./slack-employee-routes.js";
 import { revokeSlackConnectionsForEmployee } from "./slack-employee-store.js";
+import { handleTeamRoutines, TEAM_ROUTINE_RESULTS_ROUTE, TEAM_ROUTINES_ROUTE } from "./team-routines.js";
+import { deleteRoutinesOfEmployee } from "./team-routines-store.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 
 function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number]) {
@@ -205,6 +207,8 @@ export async function handleCustomAgents(
                       : runtimeRoute[2]!;
     return handleEmployeeRuntimeRequest(request, env, auth, runtimeAgentId, action);
   }
+
+  if (TEAM_ROUTINE_RESULTS_ROUTE.test(url.pathname) || TEAM_ROUTINES_ROUTE.test(url.pathname)) return handleTeamRoutines(request, env, auth);
 
   if (EMPLOYEE_SURFACES_ROUTE.test(url.pathname)) return handleEmployeeSurfacesOverview(request, env, auth, earlySurfaces);
   const surfaceRoute = url.pathname.match(EMPLOYEE_SURFACE_ROUTE);
@@ -538,6 +542,7 @@ export async function handleCustomAgents(
           () => 0,
         );
         await revokeSlackConnectionsForEmployee(env, auth.orgId, agentId).catch(() => undefined);
+        await deleteRoutinesOfEmployee(env, auth.orgId, agentId).catch(() => undefined);
       });
       return Response.json({ ok: true });
     } catch {

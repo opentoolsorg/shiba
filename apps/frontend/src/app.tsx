@@ -6305,6 +6305,10 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   openView("custom-agents");
                   employeeRoute.open(id, "slack");
                 }}
+                onOpenEmployeeTasks={(id) => {
+                  openView("custom-agents");
+                  employeeRoute.open(id, "work");
+                }}
                 onAskEmployee={askEmployee}
                 onStartJob={openStartJob}
               />

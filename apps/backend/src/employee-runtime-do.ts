@@ -47,9 +47,10 @@ import { canonicalMemoryScope, EmployeeRuntimeStore, MAX_ANSWER_LENGTH, MAX_STRE
 import { classifyEmployeeRuntimeError, employeeRuntimeErrorLog, employeeRuntimeErrorSentence } from "./employee-runtime-errors.js";
 import { createEmployeeRunTools, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { log } from "./obs/log.js";
-import { EmployeeSurfaceInbox, type SurfaceTurn } from "./employee-surface-inbox.js";
+import { EmployeeSurfaceInbox, type SurfaceAnswer, type SurfaceTurn } from "./employee-surface-inbox.js";
 import { readSurfaceConversations } from "./employee-surface-read.js";
 import { roomSurface } from "./employee-room-reply.js";
+import { routineSurface } from "./team-routine-surface.js";
 import { slackSurface } from "./slack-employee-reply.js";
 import { loadWorkspaceBehaviourPrompt } from "./workspace-behaviour-store.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
@@ -343,7 +344,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
           log.error("employee_runtime_surface_failed", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
         });
       },
-    }, { slack: slackSurface, room: roomSurface });
+    }, { slack: slackSurface, room: roomSurface, routine: routineSurface });
   }
 
   override async onStart(): Promise<void> {
@@ -731,8 +732,8 @@ ${input.prompt}`, mode: "chat" };
     return json({ ...problem, execution }, { status: execution.status === "failed" ? 502 : 409 });
   }
 
-  /** One message from Slack or a group chat is one ordinary chat turn. Its checks, limits and tools are the same as in the dashboard. */
-  private async answerSurfaceTurn(message: SurfaceTurn, started: () => Promise<void>): Promise<string> {
+  /** One message from Slack or a group chat, or one run of a team routine, is one ordinary chat turn. Its checks, limits and tools are the same as in the dashboard. */
+  private async answerSurfaceTurn(message: SurfaceTurn, started: () => Promise<void>): Promise<SurfaceAnswer> {
     const body: ChatBody = {
       profile: message.profile, conversationId: message.conversationId, message: message.message, mode: "chat", surfaceNote: message.surfaceNote,
       ...(message.toolActorId ? { toolActorId: message.toolActorId } : {}),
@@ -741,13 +742,14 @@ ${input.prompt}`, mode: "chat" };
     const turn = await this.startTurn(body);
     if (turn instanceof Response) {
       const refusal = await turn.json<{ error?: string; code?: string }>();
-      return refusal.error ?? employeeRuntimeErrorSentence("failed", body.profile.orgId);
+      return { text: refusal.error ?? employeeRuntimeErrorSentence("failed", body.profile.orgId), ok: false };
     }
     await started();
     const settled = await this.runTurn(turn, () => this.answer(body, turn.controller.signal, turn.execution.id));
     // A conversation that is erased after this answer needs no summary.
     if (!body.history) void this.consolidateAfterTurn(body, settled, turn.controller.signal);
-    return settled.message?.content || settled.error || employeeRuntimeErrorSentence("failed", body.profile.orgId);
+    const text = settled.message?.content;
+    return text ? { text, ok: true } : { text: settled.error || employeeRuntimeErrorSentence("failed", body.profile.orgId), ok: false };
   }
 
   private async streamChat(request: Request): Promise<Response> {

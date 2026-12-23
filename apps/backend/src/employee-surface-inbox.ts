@@ -1,7 +1,7 @@
 /**
  * The inbox of one AI employee for messages from outside its own chat.
  *
- * Slack and group chats use it today. Another place, such as Teams, needs only
+ * Slack, group chats and team routines use it today. Another place, such as Teams, needs only
  * its own `EmployeeSurface`. The inbox keeps each message once, answers in the
  * background after the sender has its ack, keeps one conversation in order, and
  * leaves no "Working on it…" behind when the object restarts.
@@ -31,6 +31,9 @@ export const SURFACE_INTERRUPTED_TEXT = "I was interrupted before I finished. Pl
 export const SURFACE_FAILED_TEXT = "I could not finish this. Please try again in a minute.";
 export type SurfaceProblem = "flood" | "unavailable" | { text: string };
 
+/** The text to post. `ok` is false when it only says why no answer came. */
+export interface SurfaceAnswer { text: string; ok: boolean }
+
 /** One message, checked and ready to answer. */
 export interface SurfaceTurn {
   profile: EmployeeRuntimeProfile;
@@ -42,8 +45,8 @@ export interface SurfaceTurn {
   toolActorId?: string;
   /** Shows people that the employee works, and returns the ID of that sign. */
   begin(): Promise<string>;
-  /** Shows the answer. `sign` is what `begin` returned, or null when it failed. */
-  finish(sign: string | null, answer: string): Promise<void>;
+  /** Shows the answer. `sign` is what `begin` returned, or null when it failed. `ok` is false when the text only says why no answer came. */
+  finish(sign: string | null, answer: string, ok: boolean): Promise<void>;
   /** Turns the sign into a plain reason why no answer comes. */
   giveUp(sign: string, reason: string): Promise<void>;
 }
@@ -93,7 +96,7 @@ export interface SurfaceInboxHost {
   /** Erases the words of a conversation and keeps the count of its turns. */
   eraseConversationWords(conversationId: string): void;
   /** Runs one turn and returns the text to post. `started` is called when the employee begins. */
-  answer(turn: SurfaceTurn, started: () => Promise<void>): Promise<string>;
+  answer(turn: SurfaceTurn, started: () => Promise<void>): Promise<SurfaceAnswer>;
   background(run: () => Promise<void>): void;
 }
 
@@ -257,11 +260,11 @@ export class EmployeeSurfaceInbox {
     };
     const answer = await this.host.answer(turn, started).catch((error: unknown) => {
       log.error("Employee surface turn failed", redactSecrets(String(error)));
-      return SURFACE_FAILED_TEXT;
+      return { text: SURFACE_FAILED_TEXT, ok: false };
     });
     if (sign === null) keepSign(SIGN_UNKNOWN);
     try {
-      await turn.finish(sign, answer);
+      await turn.finish(sign, answer.text, answer.ok);
     } catch (error) {
       if (sign !== null) await turn.giveUp(sign, SURFACE_FAILED_TEXT).catch(() => undefined);
       throw error;

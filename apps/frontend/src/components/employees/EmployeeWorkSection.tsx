@@ -8,6 +8,7 @@ import type { CustomAgentWire } from "../CustomAgentsView";
 import { EmployeeRoutines } from "../RoutinesView";
 import { ACTION, MUTED } from "./employee-styles";
 import { EmployeeTaskQueue } from "./EmployeeTaskQueue";
+import { TeamRoutines } from "./TeamRoutines";
 
 export interface EmployeeWorkSectionProps {
   employee: CustomAgentWire;
@@ -44,6 +45,7 @@ export function EmployeeWorkSection({
   return <div className="flex flex-col gap-5 text-sm">
     {workspaceId ? <EmployeeTaskQueue employee={employee} tasks={sharedTasks} loading={sharedTasksLoading} reassignTargets={employees}
       onCreate={readOnly ? undefined : onCreateSharedTask} onUpdate={readOnly ? undefined : onUpdateSharedTask} onOpen={onOpenSharedTask} /> : null}
+    {workspaceId ? <TeamRoutines key={employee.id} employeeId={employee.id} employeeName={employee.config.name} workspaceId={workspaceId} /> : null}
     {recentWork.length ? <div>
       <h3 className="text-xs font-medium">Recent work</h3>
       <ul aria-label="Recent work" className="mt-1 flex flex-col divide-y divide-(--border-1)">{recentWork.map((task) => <li key={task.id} className="py-2"><p className="wrap-break-word text-[13px] font-medium text-(--fg)">{task.title}</p><p className={`mt-0.5 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>

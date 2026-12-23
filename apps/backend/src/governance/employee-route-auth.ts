@@ -39,8 +39,8 @@ export async function enforceEmployeeRouteAccess(request: Request, env: Env): Pr
   const route = employeeRouteAuth.find((entry) => entry.path.test(path));
   if (!route) return null;
   // A read of these lists names no employee, so there is nothing to add here. Their routes check the
-  // session and the workspace themselves, and the surfaces list checks each employee. An explicit credential still takes the full path below.
-  if (request.method === "GET" && /^\/api\/(?:sessions|runs|custom-agents\/surfaces\/?)$/.test(path) && !request.headers.has("authorization")) return null;
+  // session and the workspace themselves, and the surfaces and routine results lists check each employee. An explicit credential still takes the full path below.
+  if (request.method === "GET" && /^\/api\/(?:sessions|runs|custom-agents\/(?:surfaces|team-routine-results)\/?)$/.test(path) && !request.headers.has("authorization")) return null;
   if (request.method === "GET" && /^\/api\/collaboration\/rooms\/[^/]+\/handoffs\/[^/]+\/artifacts\/[^/]+$/.test(path)) {
     const scope = await resolveTeamCollaborationScope(request, env);
     if (!scope) return Response.json({ error: "Not found." }, { status: 404 });

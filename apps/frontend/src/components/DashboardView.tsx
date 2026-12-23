@@ -9,6 +9,7 @@ import type { AppNavView } from "./AppNavRail";
 import { AskEmployee } from "./AskEmployee";
 import { AppRequestsNotice } from "./apps/AppRequestsNotice";
 import { canChatWith, EmployeeBoard } from "./employees/EmployeeBoard";
+import { RoutineResults } from "./employees/RoutineResults";
 import { FIRST_WORK, starterJobs } from "./first-work";
 import { type NeedsYouActions, NeedsYouEntry, useNeedsYouRows } from "./NeedsYouEntry";
 import { NOTHING_SHOWN, TeamStartCard, type TeamStartCardProps } from "./TeamStartCard";
@@ -42,6 +43,8 @@ export interface DashboardViewProps {
   onChatWithEmployee?: (employeeId: string) => void;
   /** Opens the Slack section of one employee. */
   onOpenEmployeeSlack?: (employeeId: string) => void;
+  /** Opens the tasks and routines of one employee. */
+  onOpenEmployeeTasks?: (employeeId: string) => void;
   /** Opens the employee's chat with the text in its message box. It sends nothing. */
   onAskEmployee: (employeeId: string, text: string) => Promise<void> | void;
   onStartJob: (kind: AgentJobKind) => void;
@@ -95,6 +98,7 @@ export function DashboardView({
   onOpenEmployee,
   onChatWithEmployee,
   onOpenEmployeeSlack,
+  onOpenEmployeeTasks,
   onAskEmployee,
   onStartJob,
 }: DashboardViewProps): JSX.Element {
@@ -147,6 +151,8 @@ export function DashboardView({
               </ul>
             </section>
           )}
+
+          {workspaceId ? <RoutineResults workspaceId={workspaceId} onOpen={onOpenEmployeeTasks ?? onOpenEmployee} /> : null}
 
           <EmployeeBoard
             employees={employees}
