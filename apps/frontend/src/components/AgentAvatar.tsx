@@ -22,7 +22,7 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "")).toUpperCase();
 }
 
-export function AgentAvatar({ id, name, size = 40, status, role, mascotPreset, look, avatar, live = true, imageSrc, decorative = false, className = "" }: {
+export function AgentAvatar({ id: actorId, name, size = 40, status, role, mascotPreset, look, avatar, live = true, imageSrc, decorative = false, className = "" }: {
   id: string;
   name: string;
   size?: number;
@@ -40,6 +40,8 @@ export function AgentAvatar({ id, name, size = 40, status, role, mascotPreset, l
   className?: string;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // Tasks and rooms name an employee `agent:<id>`. It is the same employee, so it has the same face.
+  const id = actorId.startsWith("agent:") ? actorId.slice("agent:".length) : actorId;
   const known = role ?? employeeRole(id);
   const choice = normalizeAgentAvatar(avatar);
   const resolved = avatarLook(choice) ?? (id === "shiba" && !mascotPreset && !look ? SHIBA_BRAND_LOOK : resolveAgentLook({

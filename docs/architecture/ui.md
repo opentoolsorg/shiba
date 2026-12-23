@@ -175,7 +175,8 @@ Tasks, Swarm, Activity, What it may do (`employee-tools`), Chief of staff, Autom
 Mailbox or Analytics until each one works for a team: add the view to
 `TEAM_WORKSPACE_VIEWS` when it does. For a team, Memory is named Company brain. The menu shows it only
 after `GET /api/brain/settings` answers, and hides it on a 404, which means that the deployment has
-the brain off. An unlisted page keeps its address, and a direct link in a team shows the
+the brain off. In the same way, Files lists Pages only when `GET /api/pages` does not answer 404
+(`hosted-pages-menu.ts`). An unlisted page keeps its address, and a direct link in a team shows the
 personal-workspace notice.
 
 Home (`components/DashboardView.tsx`) is one narrow column in a personal and a team workspace. Its only
@@ -187,7 +188,7 @@ not show:
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
 2. Setup (`TeamStartCard`) while a team is new. One step is open; the others are one line each, and a
    press on a line opens that step. The first-job choices belong to the step "Get your first result". A team has no other checklist: the ring
-   at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace.
+   at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
 3. The message box (`AskEmployee.tsx`). It opens the chat of the chosen employee with the text in place
    and sends nothing. It offers only employees that the person may chat with, and the browser remembers
    the last one for each workspace. Without an employee, one line says how to hire or who to ask.
@@ -243,14 +244,16 @@ the employee page) and the other members (a direct message). In the personal wor
 An AI employee that owns a saved team task does not start it: the owner is only a name on the row.
 `teamWorkWaitsForAsk` (`team-work-items.ts`) is the one rule for "nobody asked yet". The task says so and
 offers **Ask**, which opens the employee's chat with the task in the message box (`askEmployee`,
-`taskRequest`); the person sends it. Such a task never counts as "Working", whatever its planning status.
+`taskRequest`); the person sends it. The server's `ownerConversation` says who may ask. A live event has no
+such field, so until the next full read the viewer's access from `GET /api/custom-agents/surfaces` answers. Such a task never counts as "Working", whatever its planning status.
 The server stores a change of a task with field names and ids; `TaskActivity` shows them as words and names.
 
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&workspace=ws_<id>` for a team workspace and
 `&section=chat|result|work|goals|profile|tools|slack|access` for one part of the page
 (`employee-links.ts`; no `section` means the chat, and an unknown or repeated one is
-read as no section). The selector is a request, not a grant: verified membership may select the workspace, and the employee opens only
+read as no section). A link without a workspace opens from the list of the workspace that is
+open and never switches it. The selector is a request, not a grant: verified membership may select the workspace, and the employee opens only
 if it is in the roster the reader already loads. Unknown, unauthorized and
 other-workspace ids share one "Employee unavailable" state. An archived employee
 the reader may list opens read-only (Chat and edit controls absent, Restore for a
@@ -300,7 +303,8 @@ Hiring starts with one question, "What takes your time every week?", then a name
 (`HireForm.tsx`, `employee-hire.ts`). The answer picks a role by whole words, with no model, and
 the person can change it. The answer goes to the top of the instructions, before the rules of the
 role. Nothing else is saved: no tool, app, model or access, and no work starts. A name that is in
-use gets a free slug, because this form never shows one. **More options** opens the full form with
+use gets a free slug, because this form never shows one. **Create employee** stays usable: when a word is
+missing, it puts the cursor in that field and says so. **More options** opens the full form with
 the same words, or the draft that the browser kept. The hire button, the `+` of the menu and the
 `+` of the list open the same question. In a team only an owner or admin can create an employee
 (the server decides), so a member has no `+`, and **Hire employee** on the page says who to ask.
@@ -338,7 +342,9 @@ means there is no saved edge. Human manager names come from the existing team
 workspace member detail read, which attaches a display name only for an active
 member with one verified native account. Unresolved names use a neutral label,
 never an account ID. A department is the saved one, or the role template's
-default when none is saved.
+default when none is saved. It shows only as the group and in Setup. The row and the page show the job
+(`employeeJob`): the title, else the role. When the role names another department than the saved one, the
+first words of the hire answer replace it.
 
 Ownership names the workspace and the invoking member, not an inferred owner.
 Only a manager's authoritative employee access read can supply explicit manage
@@ -467,7 +473,8 @@ and by touch alone.
 - Section and tab lists use the `ui-sdk` tab pattern, so arrow keys, Home and End
   move the selection and `aria-selected` follows it.
 - A focusable control always shows its 2 px outline; the page heading takes focus
-  on open so the reader lands at the top of the page.
+  on open so the reader lands at the top of the page. A message box is the exception: the rounded
+  box shows the focus (`messageBoxFocusClass`), so the text in it has no second outline.
 - Status changes surface through `role="status"`/`role="alert"` notices rather
   than through live region on every row, so a refresh does not announce the
   whole grid.

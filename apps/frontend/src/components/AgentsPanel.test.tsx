@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WebThread } from "../agent-threads";
+import { hireInstructions } from "../employee-hire";
 import type { EmployeeStatus } from "../agent-status";
 import { AgentsPanel, type AgentsPanelProps } from "./AgentsPanel";
 import { AppShell } from "../layouts/AppShell";
@@ -543,6 +544,16 @@ describe("AgentsPanel", () => {
       expect(screen.getByRole("button", { name: /Milo Working$/ }).getAttribute("aria-current")).toBe("page");
       // A team has no private threads, so a row has no thread buttons.
       expect(screen.queryByRole("button", { name: /threads$|^New chat with/ })).toBeNull();
+    });
+
+    it("shows the job from the hire answer when the role names another department", () => {
+      const instructions = hireInstructions("I answer customer tickets about late orders and refunds every day.", "support");
+      panel({ agents: [
+        person("moved", "Lou", { roleTemplateId: "support", department: "operations", instructions }),
+        person("same", "Ada", { roleTemplateId: "support", department: "support", instructions }),
+      ] });
+      expect(names("Operations")).toEqual(["Lou I answer customer tickets about late orders and…"]);
+      expect(names("Support")).toEqual(["Ada Support"]);
     });
 
     it("closes a department, remembers it, and still finds its people in a search by name, job or department", () => {

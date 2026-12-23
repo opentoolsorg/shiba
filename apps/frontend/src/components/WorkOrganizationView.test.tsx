@@ -115,7 +115,7 @@ describe("WorkOrganizationView", () => {
     expect(screen.getByRole("list", { name: "Member chiefs of staff" }).children).toHaveLength(1);
     expect(screen.queryByTestId("organization-empty-state")).toBeNull();
     expect(screen.getByTestId("avatar-emp-1")).toBeDefined();
-    expect(screen.getByTestId("avatar-product-bot")).toBeDefined();
+    expect(screen.getByTestId("avatar-emp-3")).toBeDefined();
     expect(screen.getByText("3 tasks")).toBeDefined();
     expect(screen.getByText("1 task")).toBeDefined();
     expect(screen.getByText("Product bot")).toBeDefined();

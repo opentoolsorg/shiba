@@ -1,6 +1,18 @@
 import type { JSX } from "react";
 import { AgentAvatar } from "../AgentAvatar";
+import type { EmployeeRole } from "../../employee-templates";
+import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { PaletteBot } from "./usePaletteBots";
+
+/** The look of one employee, from the list that the other pages use. */
+export interface PaletteFace {
+  id: string;
+  name: string;
+  role?: EmployeeRole;
+  mascotPreset?: CustomAgentMascotPreset;
+  look?: AgentMascotLook;
+  avatar?: AgentAvatarChoice | null;
+}
 
 export function botOptionName(bot: PaletteBot): string {
   const state = bot.state === "needs_you" ? "needs you" : bot.state;
@@ -10,13 +22,13 @@ export function botOptionName(bot: PaletteBot): string {
   return parts.join(", ");
 }
 
-export function BotRow({ bot, shortcut }: { bot: PaletteBot; shortcut: string | null }): JSX.Element {
+export function BotRow({ bot, shortcut, face }: { bot: PaletteBot; shortcut: string | null; face?: PaletteFace }): JSX.Element {
   const status = bot.state === "working" ? "working" : bot.state === "needs_you" ? "needs-approval" : undefined;
   const stateLabel = bot.state === "needs_you" ? "needs you" : bot.state;
   return (
     <span className="flex min-h-11 w-full items-center gap-3">
       <span className="sr-only">{botOptionName(bot)}</span>
-      <AgentAvatar id={bot.agentId} name={bot.name} size={28} status={status} mascotPreset={bot.avatar?.mascotPreset} look={bot.avatar?.look} decorative />
+      <AgentAvatar id={bot.agentId} name={bot.name} size={28} status={status} role={face?.role} mascotPreset={(face ?? bot.avatar)?.mascotPreset} look={(face ?? bot.avatar)?.look} avatar={face?.avatar} decorative />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-(--fg)">{bot.name} <span className="text-(--muted-foreground-2)">{stateLabel}</span></span>
         {bot.preview ? <span className="block truncate text-xs text-(--muted-foreground-2)">{bot.preview}</span> : null}

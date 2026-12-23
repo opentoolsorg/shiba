@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import type { AgentAvatarChoice, AgentMascotLook, CollabRoomKind, CustomAgentMascotPreset } from "@shiba/shared";
+import type { EmployeeRole } from "../../employee-templates";
 import { Archive, Hash, Lock, Plus, RotateCcw, Users } from "../../icons";
 import { AgentAvatar } from "../AgentAvatar";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "../ui/Menu";
@@ -33,7 +34,7 @@ interface RailRoom {
 
 /** Who a new chat can be with, beside a group. Given only in a team. */
 export interface NewChatTargets {
-  employees: { id: string; name: string; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice | null }[];
+  employees: { id: string; name: string; role?: EmployeeRole; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice | null }[];
   people: { userId: string; label: string }[];
   onEmployee(id: string): void;
   onPerson(userId: string): void;

@@ -206,7 +206,7 @@ export function WorkOrganizationView({
               <Users className={`size-5 ${MUTED}`} aria-hidden="true" />
               <p className="text-sm font-semibold text-(--fg)">No workspace employees yet</p>
               <p className={`max-w-xs text-xs leading-relaxed ${MUTED}`}>
-                Agents you add to this workspace are listed here.
+                AI employees you add to this workspace are listed here.
               </p>
               {onHireEmployee ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-(--radius-control) border border-(--border-2) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Hire employee</button> : null}
             </div>
@@ -226,7 +226,7 @@ export function WorkOrganizationView({
                       return (
                         <li key={employee.id} className="min-w-0">
                           <button type="button" data-testid={`employee-card-${employee.id}`} onClick={() => onOpen?.(employee.id)} className={`${CARD} flex min-h-11 w-full items-center gap-3 p-3 text-left hover:bg-(--card-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) motion-safe:transition-colors`}>
-                            <AgentAvatar id={employee.slug ?? employee.id} name={name} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} role={employeeRole(employee.slug, employee.config?.roleTemplateId)} status={avatarStatusFromTask(employee.status)} size={36} decorative />
+                            <AgentAvatar id={employee.id} name={name} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} avatar={employee.config?.avatar} role={employeeRole(employee.slug, employee.config?.roleTemplateId)} status={avatarStatusFromTask(employee.status)} size={36} decorative />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-semibold text-(--fg)">{name}</span>
                               <span className={`block truncate text-xs ${MUTED}`}>{employee.role}</span>

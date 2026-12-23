@@ -1,5 +1,6 @@
 import { CUSTOM_AGENT_DEPARTMENTS, departmentForRoleTemplate, type CustomAgentConfig, type CustomAgentDepartment } from "@shiba/shared";
 import type { EmployeeStatus } from "./agent-status";
+import { hiredJob } from "./employee-hire";
 import { employeeRole, employeeRoleLabel } from "./employee-templates";
 
 /** The part of an employee record that the lists read. */
@@ -7,7 +8,7 @@ export interface DepartmentMember {
   id: string;
   slug: string;
   archivedAt?: number;
-  config: Pick<CustomAgentConfig, "name" | "title" | "department" | "roleTemplateId">;
+  config: Pick<CustomAgentConfig, "name" | "title" | "department" | "roleTemplateId"> & { instructions?: string };
 }
 
 /** Reading order of the employee list. A department that is new in the shared list goes to the end. */
@@ -21,12 +22,18 @@ export function departmentOf(employee: Pick<DepartmentMember, "config">): Custom
   return employee.config.department ?? departmentForRoleTemplate(employee.config.roleTemplateId);
 }
 
-/** The job in a few words: the saved title, else the role. Null for a custom employee without a title. */
+/**
+ * The job in a few words: the saved title, else the role. The name of a role in another department
+ * ("Support" in Operations) reads as a second department, so the answer from the hire form replaces
+ * it when there is one. Null for a custom employee without a title.
+ */
 export function employeeJob(employee: DepartmentMember): string | null {
   const title = employee.config.title?.trim();
   if (title) return title;
   const role = employeeRole(employee.slug, employee.config.roleTemplateId);
-  return role === "custom" ? null : employeeRoleLabel(role);
+  if (role === "custom") return null;
+  const moved = departmentOf(employee) !== departmentForRoleTemplate(role);
+  return (moved ? hiredJob(employee.config.instructions) : null) ?? employeeRoleLabel(role);
 }
 
 /** Name, job, role and department. The slug still finds an employee for people who know it. */

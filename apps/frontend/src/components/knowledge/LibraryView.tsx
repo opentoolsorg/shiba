@@ -15,7 +15,7 @@ import { LibrarySidebar, SearchInput, SectionSelect, type AgentLook } from "./li
 function emptyTitle(section: Section, searching: boolean): string {
   if (searching) return "No matching files";
   if (section.kind === "deleted") return "No deleted files";
-  if (section.kind === "deleted-agents") return "No files from deleted agents";
+  if (section.kind === "deleted-agents") return "No files from deleted AI employees";
   if (section.kind === "recent") return "No files in the last 7 days";
   return "No files here";
 }

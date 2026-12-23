@@ -79,6 +79,8 @@ export interface AppNavRailProps {
   onHireEmployee?: () => void;
   /** False hides a team's Company brain link where the deployment has the brain off. */
   companyBrainAvailable?: boolean;
+  /** False where the deployment has hosted pages off: Files then lists no Pages. */
+  pagesAvailable?: boolean;
   workspaces?: TeamWorkspaceSummary[];
   selectedWorkspaceId?: string;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -156,6 +158,7 @@ export function AppNavRail({
   onOpenEmployee,
   onHireEmployee,
   companyBrainAvailable = true,
+  pagesAvailable = true,
   checklist,
 }: AppNavRailProps): JSX.Element {
   const navigationRef = useRef<HTMLElement>(null);
@@ -197,7 +200,7 @@ export function AppNavRail({
     // person, Employees opens the default employee's conversation, so the roster needs its own link.
     const rosterLink = area.id === "agents" && !teamSelected && onOpenRoster ? onOpenRoster : null;
     const entry = areaEntryView(area, teamSelected);
-    const pages = areaViewsForScope(area, teamSelected).filter((view) => view !== entry);
+    const pages = areaViewsForScope(area, teamSelected).filter((view) => view !== entry && (view !== "pages" || pagesAvailable));
     const onPage = pages.includes(activeView) || (rosterLink !== null && rosterActive);
     const label = area.id === "memory" && teamSelected ? "Company brain" : area.label;
     return (

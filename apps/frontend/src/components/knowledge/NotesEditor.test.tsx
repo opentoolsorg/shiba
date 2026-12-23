@@ -122,6 +122,11 @@ describe("NotesEditor", () => {
     await screen.findByRole("button", { name: "Plan" });
     expect(screen.queryByRole("button", { name: "Save reviewed text as a memory source" })).toBeNull();
     unmount();
+    // A team with the Company brain off has no memory page to open.
+    const off = render(<NotesEditor onNavigate={vi.fn()} memoryAvailable={false} />);
+    await screen.findByRole("button", { name: "Plan" });
+    expect(screen.queryByRole("button", { name: "Save reviewed text as a memory source" })).toBeNull();
+    off.unmount();
 
     const { patches, onNavigate, shortcut } = await openNoteWithMemoryShortcut();
     fireEvent.click(shortcut);

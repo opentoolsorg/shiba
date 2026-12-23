@@ -8,7 +8,7 @@ import { isTeamScopeSection, normalizeSettingsSection, settingsLinkFor, settings
 import { AppShell } from "../layouts/AppShell";
 
 const linkSocial = vi.fn();
-vi.mock("../auth-client", () => ({ authClient: { linkSocial: (...args: unknown[]) => linkSocial(...args), signOut: vi.fn() } }));
+vi.mock("../auth-client", () => ({ authClient: { linkSocial: (...args: unknown[]) => linkSocial(...args), getSession: vi.fn(async () => ({ data: null })), signOut: vi.fn() } }));
 
 afterEach(() => {
   cleanup();

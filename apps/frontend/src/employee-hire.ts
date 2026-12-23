@@ -41,15 +41,25 @@ export function suggestRole(answer: string): HireRole {
 
 const GENERAL_RULES = `Prepare drafts for a person to check. Never invent facts, numbers, sources or finished work. If a detail, a file or access is missing, say what you need. Do not say that you sent, posted, bought or changed something outside this chat. Each external action needs a connected app and an approval of the exact action.`;
 
+const JOB_INTRO = "Your main job is this work, which takes time every week:";
+
 /** The instructions of a new employee: the person's own words first, then the rules of the role. */
 export function hireInstructions(answer: string, role: HireRole): string {
   const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
-  return `Your main job is this work, which takes time every week:
+  return `${JOB_INTRO}
 ${answer.trim()}
 
 Start with this work. Ask one short question when a detail is missing.
 
 ${template?.config.instructions ?? GENERAL_RULES}`;
+}
+
+/** The job in the person's own few words, for an employee that the short form made. Null for other instructions. */
+export function hiredJob(instructions: string | undefined): string | null {
+  const [intro, answer = ""] = instructions?.split("\n", 2) ?? [];
+  const words = answer.trim().split(/\s+/).filter(Boolean);
+  if (intro !== JOB_INTRO || words.length === 0) return null;
+  return words.length > 8 ? `${words.slice(0, 8).join(" ")}…` : words.join(" ").replace(/\.$/, "");
 }
 
 export interface NewHire {

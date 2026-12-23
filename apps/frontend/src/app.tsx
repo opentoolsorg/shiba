@@ -163,6 +163,7 @@ import {
 } from "./onboarding-progress-client";
 import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
+import { useHostedPagesAvailable } from "./hosted-pages-menu";
 import { latestEmployeeWork } from "./agent-status";
 import { useEmployeeStatusReader } from "./employee-status";
 import { useCompanyBrainAvailable } from "./components/settings/CompanyBrainSettings";
@@ -2897,6 +2898,8 @@ export function App(): React.JSX.Element {
     [teamWorkspaceId, visibleWebSessions, sharedWork.tasks],
   );
   const companyBrainAvailable = useCompanyBrainAvailable(signedIn ? teamWorkspaceId : "");
+  // Only the open Files menu and the command menu name Pages, so only they ask.
+  const pagesAvailable = useHostedPagesAvailable(signedIn && (commandMenuOpen || areaForView(mainView).id === "files"), teamWorkspaceId || undefined);
 
   // One synchronous guard per approvalId: duplicate clicks are inert, and the
   // guard clears when the part leaves "waiting-approval".
@@ -5409,6 +5412,7 @@ export function App(): React.JSX.Element {
         onOpenEmployee={openEmployeePage}
         onHireEmployee={canHire ? hireEmployee : undefined}
         companyBrainAvailable={companyBrainAvailable}
+        pagesAvailable={pagesAvailable}
         checklist={renderOnboardingChecklist(true)}
         pendingApprovalCount={needsYouCount}
         theme={theme}
@@ -5445,6 +5449,7 @@ export function App(): React.JSX.Element {
               selectedWorkspaceId={teamWorkspaceId}
               rosterActive={mainView === "custom-agents"}
               companyBrainAvailable={companyBrainAvailable}
+              pagesAvailable={pagesAvailable}
               checklist={renderOnboardingChecklist(false, true)}
               onOpenRoster={() => {
                 openView("custom-agents");
@@ -5518,7 +5523,7 @@ export function App(): React.JSX.Element {
           ) : null}
           <div className="flex min-w-0 items-center gap-2 text-[13px]">
             <span className="shiba-workspace-indicator" aria-hidden="true">
-              {teamWorkspaceId ? "T" : "P"}
+              {(teamWorkspaceId ? (teamWorkspace?.name ?? "Team") : "Personal").slice(0, 1).toUpperCase()}
             </span>
             <span
               className="truncate font-medium"
@@ -7107,6 +7112,7 @@ export function App(): React.JSX.Element {
                 workspaceId={teamWorkspaceId || null}
                 workspaceRole={teamWorkspace?.membership.role}
                 actorId={orchestratorName?.trim().toLowerCase()}
+                memoryAvailable={!teamWorkspaceId || companyBrainAvailable}
                 onNavigate={(view) => {
                   if (view === "memory") setMemoryView("sources");
                   openView(view);
@@ -7702,6 +7708,7 @@ export function App(): React.JSX.Element {
                   (mainView === "collaboration" || (mainView === "threads" && teamWorkspaceId)),
               )}
               settings={settingsLinksForScope(Boolean(teamWorkspaceId)).map(({ id, label }) => ({ id, label }))}
+              employees={mentionableAgents}
               extraActions={[
                 ...(teamWorkspaceId
                   ? [
@@ -7712,7 +7719,7 @@ export function App(): React.JSX.Element {
                       },
                     ]
                   : []),
-                ...APP_NAV_DESTINATIONS.filter((item) => isViewListedForScope(item.id, Boolean(teamWorkspaceId))).map((item) => ({
+                ...APP_NAV_DESTINATIONS.filter((item) => isViewListedForScope(item.id, Boolean(teamWorkspaceId)) && (item.id !== "pages" || pagesAvailable)).map((item) => ({
                   id: `nav-${item.id}`,
                   label: `Go to ${item.label}`,
                   run: () => openView(item.id),

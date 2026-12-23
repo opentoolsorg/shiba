@@ -154,6 +154,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- Small faults on the dashboard. **Ask** shows at once on a new task of an AI employee, and the Tasks tab of an employee shows the full task names. An old link to an employee opens in the team that is open and never changes the workspace. **Account** starts from your saved name, not your email. An employee has the same face on every page. **Create employee** says what is missing. **Files** lists **Pages** only when the deployment has them.
 - A person who joined by invitation can use their whole team workspace. **Needs you**, search and the usage of the team answer instead of an error. Account, Notifications and Appearance open in the team. The choice "Personal workspace", the `+` to hire for a member, and the setup of MCP servers and custom APIs no longer show where they cannot work. Needs you never shows items of the person who runs the installation.
 - Search and employee previews leave out a room whose linked Slack channel does not allow its audience, as the room list does.
 - After you make the first account, the page says to check your email. After you open the email link, the sign-in page says that the address is confirmed, or that the link did not work.

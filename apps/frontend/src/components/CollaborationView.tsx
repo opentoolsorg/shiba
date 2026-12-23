@@ -2466,7 +2466,7 @@ function ScopedCollaborationView({
             onOpenSaved={openRoomMessage}
             onSetRoomArchived={changeRoomArchive}
             newChat={workspaceId ? {
-              employees: onChatWithEmployee ? profiles.filter((profile) => profile.access !== "none" && profile.access !== "view").map(({ id, config: { name, mascotPreset, look, avatar } }) => ({ id, name, mascotPreset, look, avatar })) : [],
+              employees: onChatWithEmployee ? profiles.filter((profile) => profile.access !== "none" && profile.access !== "view").map(({ id, slug, config: { name, roleTemplateId, mascotPreset, look, avatar } }) => ({ id, name, role: employeeRole(slug, roleTemplateId), mascotPreset, look, avatar })) : [],
               people: (workspaceRoster ?? []).filter((member) => member.userId !== (viewerUserId ?? currentUserId)).map((member) => ({ userId: member.userId, label: member.displayName?.trim() || member.userId })),
               onEmployee: (id) => onChatWithEmployee?.(id),
               onPerson: (userId) => void startDirectMessage(userId),

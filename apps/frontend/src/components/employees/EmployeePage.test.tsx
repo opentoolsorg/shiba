@@ -68,6 +68,16 @@ describe("EmployeePage", () => {
     },
   );
 
+  it("names the tool authority only in the personal workspace", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "manage", grants: [], toolScopes: [] })));
+    const view = render(<Page employee={agent} section="access" />);
+    expect(await screen.findByText("Tool authority")).toBeTruthy();
+    view.unmount();
+    render(<Page employee={agent} section="access" workspaceId={teamWorkspace} />);
+    expect(await screen.findByText("Acts as")).toBeTruthy();
+    expect(screen.queryByText("Tool authority")).toBeNull();
+  });
+
   it("shows the panel instead of the chat on a phone, beside it from a button on a narrow computer, and always on a wide one", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ toolScopes: [], grants: [] })));
     const onSelectSection = vi.fn();

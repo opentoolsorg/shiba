@@ -88,6 +88,13 @@ describe("the desktop menu", () => {
     fireEvent.click(within(menu()).getByRole("button", { name: "More" }));
     expect(rows().slice(rows().indexOf("More"))).toEqual(listed);
   });
+  it("leaves Pages out of Files where hosted pages are off", () => {
+    const pages = () => within(within(menu()).getByRole("navigation", { name: "Files destinations" })).queryByRole("button", { name: "Pages" });
+    const { rerender } = render(<AppNavRail activeView="files" onNavigate={vi.fn()} pagesAvailable={false} />);
+    expect(pages()).toBeNull();
+    rerender(<AppNavRail activeView="files" onNavigate={vi.fn()} pagesAvailable />);
+    expect(pages()).toBeTruthy();
+  });
   it("lists the employees with their latest work, and a word only when there is something to say", () => {
     const onOpenEmployee = vi.fn(), onHireEmployee = vi.fn();
     const people = [employee("a", "Ada"), employee("b", "Ben"), employee("c", "Cleo"), employee("old", "Olga", 1)];

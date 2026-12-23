@@ -20,20 +20,30 @@ export function HireForm({ busy, hasSavedDraft, onHire, onMoreOptions }: HireFor
   // Null until the person picks a role; after that, a longer answer does not change it.
   const [picked, setPicked] = useState<HireRole | null>(null);
   const question = useRef<HTMLTextAreaElement | null>(null);
+  const nameField = useRef<HTMLInputElement | null>(null);
+  const [missing, setMissing] = useState<"answer" | "name" | null>(null);
   const roleHelp = useId();
+  const missingHelp = useId();
   useEffect(() => { question.current?.focus({ preventScroll: true }); }, []);
   const suggested = suggestRole(answer);
   const role = picked ?? suggested;
-  const ready = Boolean(answer.trim() && name.trim());
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (ready && !busy) onHire({ name, answer, role });
+    if (busy) return;
+    const next = !answer.trim() ? "answer" : !name.trim() ? "name" : null;
+    setMissing(next);
+    if (next) (next === "answer" ? question : nameField).current?.focus();
+    else onHire({ name, answer, role });
   };
+  const problem = (field: "answer" | "name", text: string) => missing === field
+    ? <p id={missingHelp} role="alert" className="text-xs text-(--destructive)">{text}</p> : null;
+  const invalid = (field: "answer" | "name") => missing === field ? { "aria-invalid": true, "aria-describedby": missingHelp } : {};
   return <form aria-busy={busy} onSubmit={submit} className="flex w-full max-w-xl flex-col gap-5">
-    <label className="flex flex-col gap-2 text-sm font-medium text-(--fg)">What takes your time every week?
-      <textarea ref={question} value={answer} maxLength={2000} rows={4} disabled={busy} onChange={(event) => setAnswer(event.target.value)}
+    <div className="flex flex-col gap-2"><label className="flex flex-col gap-2 text-sm font-medium text-(--fg)">What takes your time every week?
+      <textarea ref={question} value={answer} maxLength={2000} rows={4} disabled={busy} {...invalid("answer")} onChange={(event) => { setAnswer(event.target.value); setMissing(null); }}
         placeholder="I follow up with leads after each call." className={`${FIELD} resize-y`} />
     </label>
+    {problem("answer", "Write what this employee must do.")}</div>
     {answer.trim() ? <div>
       <label className="flex flex-col gap-2 text-sm font-medium text-(--fg)">Role
         <select value={role} disabled={busy} aria-describedby={roleHelp} onChange={(event) => setPicked(event.target.value as HireRole)} className={`${FIELD} min-h-11`}>
@@ -43,12 +53,13 @@ export function HireForm({ busy, hasSavedDraft, onHire, onMoreOptions }: HireFor
       </label>
       <p id={roleHelp} className={`mt-1 text-xs ${MUTED}`}>{picked === null && suggested ? "Shiba picked this from your answer. " : ""}{EMPLOYEE_TEMPLATES.find((template) => template.id === role)?.description ?? "Helps with the work that you describe."}</p>
     </div> : null}
-    <label className="flex flex-col gap-2 text-sm font-medium text-(--fg)">Name
-      <input type="text" value={name} maxLength={120} disabled={busy} onChange={(event) => setName(event.target.value)} placeholder="Pip" className={`${FIELD} min-h-11`} />
+    <div className="flex flex-col gap-2"><label className="flex flex-col gap-2 text-sm font-medium text-(--fg)">Name
+      <input ref={nameField} type="text" value={name} maxLength={120} disabled={busy} {...invalid("name")} onChange={(event) => { setName(event.target.value); setMissing(null); }} placeholder="For example, Pip" className={`${FIELD} min-h-11`} />
     </label>
+    {problem("name", "Give the employee a name.")}</div>
     <p className={`text-xs ${MUTED}`}>Its chat opens next. It starts no work, and it has no access to your apps until you give it.</p>
     <div className="flex flex-wrap items-center gap-2">
-      <button type="submit" disabled={busy || !ready} className={PRIMARY}>{busy ? "Saving…" : "Create employee"}</button>
+      <button type="submit" disabled={busy} className={PRIMARY}>{busy ? "Saving…" : "Create employee"}</button>
       <button type="button" disabled={busy} onClick={() => onMoreOptions({ name, answer, role })} className={ACTION}>{hasSavedDraft ? "Continue your saved draft" : "More options"}</button>
     </div>
   </form>;

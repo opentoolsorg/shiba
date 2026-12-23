@@ -879,8 +879,14 @@ describe("the short hire form", () => {
     const create = screen.getByRole("button", { name: "Create employee" }) as HTMLButtonElement;
     answer("I follow up with leads after each demo.");
     expect(role()).toBe("sales");
-    expect(create.disabled).toBe(true);
+    // Without a name the button stays usable and shows what is missing.
+    expect(create.disabled).toBe(false);
+    fireEvent.click(create);
+    expect(screen.getByRole("alert").textContent).toBe("Give the employee a name.");
+    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+    expect(bodies).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pip" } });
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(create);
     await waitFor(() => expect(onStartThread).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "new-1" })));
     expect(onRosterChanged).toHaveBeenCalled();

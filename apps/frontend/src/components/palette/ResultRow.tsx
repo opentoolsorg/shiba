@@ -1,5 +1,7 @@
 import type { JSX } from "react";
 import { AgentAvatar } from "../AgentAvatar";
+import { PersonAvatar } from "../collab/PersonAvatar";
+import type { PaletteFace } from "./BotRow";
 import type { PaletteChatHit, PaletteKnowledgeHit, PaletteTaskHit } from "./usePaletteSearch";
 
 function relative(at: number): string {
@@ -45,13 +47,14 @@ export function ChatResult({ hit, query }: { hit: PaletteChatHit; query: string 
   );
 }
 
-export function TaskResult({ hit }: { hit: PaletteTaskHit }): JSX.Element {
+export function TaskResult({ hit, face }: { hit: PaletteTaskHit; face?: PaletteFace }): JSX.Element {
   const status = taskStatusLabel(hit.status);
   return (
     <span className="flex min-h-11 w-full items-center gap-3">
       <span className="min-w-0 flex-1 truncate text-sm text-(--fg)">{hit.title}</span>
       {status ? <span className="rounded-full border border-(--border-1) px-2 py-0.5 text-[12px]">{status}</span> : null}
-      {hit.ownerId ? <AgentAvatar id={hit.ownerId} name={hit.ownerId} size={28} decorative /> : null}
+      {hit.ownerId?.startsWith("human:") ? <PersonAvatar label={hit.ownerId.slice("human:".length)} className="size-7 text-xs" />
+        : hit.ownerId ? <AgentAvatar id={hit.ownerId} name={face?.name ?? hit.ownerId} role={face?.role} mascotPreset={face?.mascotPreset} look={face?.look} avatar={face?.avatar} size={28} decorative /> : null}
     </span>
   );
 }

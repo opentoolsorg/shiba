@@ -43,6 +43,14 @@ describe("AgentAvatar", () => {
     expect(second).not.toBe(first);
   });
 
+  it("gives an employee the same face under its id and its actor id", () => {
+    const look = () => ["data-shape", "data-color", "data-eyes", "data-acc"].map((attr) => face("Zed").getAttribute(attr)).join("|");
+    const { rerender } = render(<AgentAvatar id="cag-1a2b" name="Zed" />);
+    const first = look();
+    rerender(<AgentAvatar id="agent:cag-1a2b" name="Zed" />);
+    expect(look()).toBe(first);
+  });
+
   it("maps a role to its default look and exposes the role", () => {
     const design: EmployeeRole = "design";
     const { container } = render(<AgentAvatar id="custom-1" name="Designer" role={design} />);
