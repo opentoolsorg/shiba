@@ -72,6 +72,11 @@ export interface TeamWorkActivity {
 
 export type TeamWorkFilter = "all" | "assigned" | "needs-you";
 
+/** Work that was handed over in a chat. It lives in that chat, and the Work routes refuse every change of it. */
+export function isRoomTask(task: Pick<TeamWorkItem, "roomId">): boolean {
+  return Boolean(task.roomId);
+}
+
 export function isTeamWorkAssignedToViewer(task: TeamWorkItem, currentActorId?: string): boolean {
   return Boolean(
     currentActorId && (

@@ -224,8 +224,9 @@ function AssigneeSlot({ task, agents }: { task: NormalizedBoardTask; agents: rea
   );
 }
 
-function Tag({ children, tone }: { children: string; tone: "danger" | "attention" }) {
+function Tag({ children, tone }: { children: string; tone: "danger" | "attention" | "neutral" }) {
   const tones = {
+    neutral: "bg-(--section) text-(--muted-foreground-1)",
     danger: "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400",
     attention: "bg-(--primary-soft) text-(--text-link)",
   } as const;
@@ -308,6 +309,8 @@ function BoardCard({
 }) {
   const status = toWireStatus(column);
   const done = status === "done";
+  // The board has no column of its own for cancelled work, so the card says it. A run says its status itself.
+  const cancelled = !execution && task.status === "cancelled";
   const positionable = task.status === status;
   const canMove = Boolean(movable && positionable);
   return (
@@ -333,8 +336,9 @@ function BoardCard({
       className={`flex cursor-pointer flex-col gap-2.5 rounded-[10px] border bg-(--card) p-3 text-left outline-none shadow-card transition-[border-color,opacity] hover:border-(--border-3) focus-visible:border-(--border-3) focus-visible:ring-2 focus-visible:ring-(--ring) ${selected ? "border-(--border-3)" : "border-zinc-200/80 dark:border-zinc-800"} ${dragging ? "opacity-35" : ""} ${canMove ? "active:cursor-grabbing" : ""}`}
     >
       <div className={`text-sm leading-snug ${done ? "text-(--muted-foreground-2) line-through decoration-(--muted-foreground-3)" : "text-(--fg)"}`}>{task.title}</div>
-      {task.blocked || readyForReview ? (
+      {task.blocked || readyForReview || cancelled ? (
         <div className="flex gap-1.5">
+          {cancelled ? <Tag tone="neutral">Cancelled</Tag> : null}
           {task.blocked ? <Tag tone="danger">Blocked</Tag> : null}
           {readyForReview ? <Tag tone="attention">Ready for review</Tag> : null}
         </div>

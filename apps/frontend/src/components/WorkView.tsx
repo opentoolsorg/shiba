@@ -2,7 +2,7 @@ import { RoutinesList, useRoutines } from "./RoutinesView";
 import { routineCadence, routineInfo, type RoutineInfo } from "../routines";
 import { ListChecks, Search, X } from "lucide-react";
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { selectTeamWorkItems, type TeamWorkFilter, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete, teamWorkWaitsForAsk } from "../team-work-items";
+import { isRoomTask, selectTeamWorkItems, type TeamWorkFilter, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete, teamWorkWaitsForAsk } from "../team-work-items";
 import { TeamWorkspaceRequestError } from "../team-workspaces-client";
 import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutations";
 import type { StoredApprovalDecisions } from "../state/approvals";
@@ -966,7 +966,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             <section aria-label="Timeline view" className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
               <div className="mx-auto w-full max-w-4xl px-3 sm:px-4">
                 <WorkTimelineView
-                  tasks={tasks.map((task) => ({ ...task, canSchedule: task.roomId === "" && !task.archived }))}
+                  tasks={tasks.map((task) => ({ ...task, canSchedule: !isRoomTask(task) && !task.archived }))}
                   selectedId={selected?.id}
                   onOpen={onTaskChange}
                   onUpdateDates={onUpdateTask ? (id, patch, expectedVersion) => onUpdateTask(id, patch, expectedVersion) : undefined}
@@ -1035,7 +1035,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             onOpenOwnerConversation={ownerConversationEmployeeId && props.onOpenOwnerConversation
               ? () => props.onOpenOwnerConversation?.(selected, ownerConversationEmployeeId)
               : undefined}
-            onOpenConversation={props.onOpenSharedTask && selected.roomId ? () => props.onOpenSharedTask?.(selected) : undefined}
+            onOpenConversation={props.onOpenSharedTask && isRoomTask(selected) ? () => props.onOpenSharedTask?.(selected) : undefined}
           />
         ),
       }
