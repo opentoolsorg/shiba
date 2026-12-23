@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { openAppView, openEmployeeThread, selectRepositoryTask } from "./composer-target.ts";
+import { openAppView, openEmployeePage, openEmployeeThread, selectRepositoryTask } from "./composer-target.ts";
 
 const base = new URL(process.env.VERIFY_APP_URL ?? "http://localhost:5173");
 assert(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname), "This smoke test writes local fixture records only.");
@@ -52,6 +52,8 @@ try {
   await openAgentsDirectory();
   // The hire form is its own screen, opened from the roster header.
   await page.getByRole("button", { name: "Hire employee", exact: true }).click();
+  // The short form asks one question; the full form has the coding fields.
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("button", { name: "Create employee", exact: true }).waitFor();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByLabel("Slug", { exact: true }).fill(`browser-auditor-${stamp}`);
@@ -101,10 +103,9 @@ try {
 
   await page.reload();
   await openAppView(page, "Roster");
-  // An employee's threads are listed in the Work section of its page.
-  await page.getByRole("link", { name: `Open ${name}`, exact: true }).click();
-  await page.getByRole("link", { name: "Work", exact: true }).click();
-  await page.getByRole("list", { name: `${name} threads`, exact: true }).getByRole("button").filter({ hasText: renamed }).click();
+  // An employee's chats are listed on its page.
+  await openEmployeePage(page, name);
+  await page.getByRole("list", { name: `${name} chats`, exact: true }).getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);
   await page.getByRole("button", { name: "Rename thread", exact: true }).waitFor();
   const persisted = await (await page.request.get(new URL("/api/sessions", base).href)).json();
@@ -137,9 +138,8 @@ try {
   passed("Switching to the protected default session clears the bot; returning restores it");
 
   await openAgentsDirectory();
-  await page.getByRole("link", { name: `Open ${name}`, exact: true }).click();
-  await page.getByRole("link", { name: "Work", exact: true }).click();
-  const botThreads = page.getByRole("list", { name: `${name} threads`, exact: true });
+  await openEmployeePage(page, name);
+  const botThreads = page.getByRole("list", { name: `${name} chats`, exact: true });
   await botThreads.getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);
   await page.getByRole("button", { name: "Rename thread", exact: true }).waitFor();

@@ -7,7 +7,7 @@ An AI employee is a saved profile for a job you want help with. It brings its na
 
 Open **Employees** in the dashboard to manage your employees. Not sure which job to give one first? See [jobs you can start with](/docs/jobs/).
 
-**Personal and team workspaces differ.** **Turn into task** and **Tool policy** work only in your personal workspace today. In a team workspace, you ask for work in a [group chat](/docs/collaboration/#ask-an-employee-for-work), and an owner or admin gives access to apps.
+**Personal and team workspaces differ.** **Turn into task** and **What it may do** work only in your personal workspace today. In a team workspace, you ask for work in a [group chat](/docs/collaboration/#ask-an-employee-for-work), and an owner or admin gives access to apps.
 
 ## Choose a role
 
@@ -29,12 +29,18 @@ GTM, HR and Support roles are also available. A role describes a responsibility.
 ## Create an employee
 
 1. Open **Employees** and select **Hire employee**. To start from a ready-made profile, open the **Templates** tab instead.
-2. Enter a **Name** and choose a **Role**. **Use a role template** fills in the instructions for you to edit.
-3. Write the **Instructions**: its responsibilities, the sources it must use, and what it must leave for your review.
-4. Open **Advanced settings** if you want to change the model, the files or the repository. You can leave them as they are.
-5. Check the summary and select **Create employee**.
+2. Answer **What takes your time every week?** in your own words. Shiba suggests a **Role** from your words. You can change it.
+3. Enter a **Name** and select **Create employee**.
 
-Shiba opens the first conversation. No task runs, and the employee has no tool access yet.
+Shiba puts your answer in the employee's instructions and opens the chat. No task runs, and the employee has no tool access yet. In a team workspace, only an owner or admin can hire.
+
+### Write the instructions yourself
+
+Select **More options** before you create the employee. The full form opens with your answer in it.
+
+1. Write the **Instructions**: its responsibilities, the sources it must use, and what it must leave for your review. **Use a role template** fills them in for you to edit.
+2. Open **Advanced settings** if you want to change the model, the files or the repository. You can leave them as they are.
+3. Check the summary and select **Create employee**.
 
 For example, instructions for a marketing employee:
 
@@ -54,9 +60,9 @@ Workspace instructions apply to every employee. If they conflict with the employ
 
 ## Give it a task or a goal
 
-- **For an answer,** select **Chat** and ask. An answer needs no approval card.
+- **For an answer,** pick the employee and ask in its chat. An answer needs no approval card.
 - **For a task,** select **Chat** in your personal workspace, describe the outcome, and select **Turn into task**. [Give your first task](/docs/getting-started/) shows each step.
-- **For an outcome with a plan,** open the **Goals** section on the employee's page. Read [Employee goals](/docs/employee-goals/) first, because only some roles can run a goal.
+- **For an outcome with a plan,** open the **Goals** section in **Tasks** on the employee's page. Read [Employee goals](/docs/employee-goals/) first, because only some roles can run a goal.
 
 Read the exact request before you approve a task or a goal. Instructions guide the work. They never replace your approval or give access to an app.
 
@@ -66,8 +72,8 @@ These are separate choices:
 
 - A **model connection** powers the employee.
 - An **app connection** links one account, such as a project tracker.
-- **Tool policy** sets which tools an employee in your personal workspace can use. Open **Tools** on its page and select **Manage in Tool policy**.
-- **Access** sets who can use an employee in a team workspace. Open **Access** on its page.
+- **What it may do** sets which tools an employee in your personal workspace can use. Open **Setup → Apps** on its page and select **Change what it may do**.
+- **Who can use it** sets who can use an employee in a team workspace. Open **Setup** on its page.
 
 Connect only what the job needs. Check the account and the resources that you share. In a team workspace, an owner or admin gives an employee access to a shared app account. [Connections and tools](/docs/connections/#connect-an-app-in-a-team-workspace) has the steps.
 
@@ -75,23 +81,23 @@ A template cannot send campaigns, update customer records or make payments by it
 
 ## Use the employee's page
 
-Select the employee's name or **Open** on its card. The page has six sections. In a team workspace it has one more, **Chat**:
+**Employees** lists your employees by department. The ones that need you are first, then the ones that work. Select a department name to close or open it. Search looks at the name, the job and the department.
 
-| Section | What it shows |
+Select an employee to open its page. The chat is in the middle, and three tabs are at the right. On a small screen, the tabs are above the chat.
+
+| Tab | What it shows |
 | --- | --- |
-| **Profile** | Instructions, model, repository, reporting and ownership. |
-| **Work** | Recent threads, recent work and runs. In a team workspace, also its task queue. |
-| **Goals** | Outcomes, plans and linked approvals. |
-| **Tools** | The tools it can use. |
-| **Slack** | Where people reach it in Slack. See [Put an employee in Slack](/docs/slack-employees/). |
-| **Access** | Who can use it, and whose authority it acts with. |
-| **Chat** | Your private chat with it, in a team workspace. See [Chat with an employee](/docs/team-workspaces/#chat-with-an-employee). |
+| **Result** | The last finished work, to read, copy or open. It shows only when there is one. |
+| **Tasks** | Recent work, runs and goals. In a team workspace, also the assigned tasks. In your personal workspace, also its routines. |
+| **Setup** | **Instructions**, **Apps**, **Slack**, **Who can use it**, **Department** and **Advanced**. |
 
-**Chat**, **Edit profile** and **Edit avatar** are at the top. To continue earlier work, open **Work** and choose a thread. Start a new conversation for unrelated work.
+In a team workspace, the chat is private to you. See [Chat with an employee](/docs/team-workspaces/#chat-with-an-employee). In your personal workspace, the page lists your chats with the employee. Choose one to continue earlier work, or start a new conversation for unrelated work.
+
+**Advanced** has the slug, the model, the repository and the other settings for code work. [Put an employee in Slack](/docs/slack-employees/) explains the **Slack** row.
 
 ### Share the page
 
-Each section has its own address. Copy it from your browser to share it. The link opens only for people who can already see that employee in the same workspace. A link never gives access.
+Each tab has its own address, and so do most parts of **Setup**. Copy it from your browser to share it. The link opens only for people who can already see that employee in the same workspace. A link never gives access.
 
 ### Read the status
 
@@ -99,21 +105,21 @@ Each section has its own address. Copy it from your browser to share it. The lin
 | --- | --- |
 | **Working** | Work is in progress. |
 | **Needs you** | A conversation or a shared task waits for you. |
-| **No active work** | Nothing is in progress. It also shows when the employee was last active. |
+| No word | Nothing is in progress. The list shows when the employee was last active. |
 | **Status unavailable** | Shiba could not read the status. |
 
 In your personal workspace, the status comes from the employee's conversations. In a team workspace, it comes from shared tasks. It does not say that the employee is available.
 
 ### Read the reporting line
 
-**Reporting** shows the employee's manager and direct reports. If the manager is archived, removed or hidden from you, it shows **Manager unavailable**. Reporting lines are labels. They give no access, credentials or approval.
+**Setup → Department** shows the employee's manager and direct reports. If the manager is archived, removed or hidden from you, it shows **Manager unavailable**. Reporting lines are labels. They give no access, credentials or approval.
 
 ## Edit, archive or delete
 
-Open the menu on the employee's card.
+Open the menu at the top of the employee's page.
 
-- **Edit employee** changes the profile. You can also use **Edit profile** on its page.
-- **Archive employee** takes it out of use and keeps its conversation history. Find it in the **Archived** tab, then select **Restore**.
+- **Edit profile** changes the instructions, the role and the other settings. **Edit avatar** changes the picture.
+- **Archive employee** takes it out of use and keeps its conversation history. Find it in the **Archived** tab of **Employees**, then select **Restore**.
 - **Delete employee** removes it.
 
 **Warning:** You cannot undo a delete. Archive the employee if you might need it again.
@@ -122,7 +128,7 @@ In a team workspace, you need manage access to that employee for these actions.
 
 ## What employees share with each other
 
-An employee can ask another employee in the same workspace a question. This is on by default. You can set it to **Ask** or **Off** for each employee in your personal workspace, in **Tool policy**.
+An employee can ask another employee in the same workspace a question. This is on by default. You can set it to **Ask** or **Off** for each employee in your personal workspace, in **What it may do**.
 
 - The other employee gets the question and the context that the first employee writes. It does not get the rest of your private chat.
 - It gets no extra access. It can use only tools that the first employee already has.

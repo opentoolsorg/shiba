@@ -339,7 +339,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
   if (loading) return <div className="flex-1 overflow-y-auto p-6"><SkeletonLines rows={5} /></div>;
 
   return <div className="flex-1 overflow-y-auto">
-    <PageHeader title="Employee tool policy" detail="Grant bounded MCP actions to an employee and review exact-payload approvals." />
+    <PageHeader title="What it may do" detail="Grant bounded MCP actions to an employee and review exact-payload approvals." />
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       {error ? <StatusNotice tone="err">{error}</StatusNotice> : null}
       {notice ? <StatusNotice tone="ok"><span className="inline-flex flex-wrap items-center gap-2">{notice}{undoReceipt ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void undoLevelChange()}>Undo level change</button> : null}</span></StatusNotice> : null}

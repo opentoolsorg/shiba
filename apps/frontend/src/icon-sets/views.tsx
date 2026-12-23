@@ -14,10 +14,8 @@ import {
   ChartNoAxesColumnIcon,
   CheckListIcon,
   CircleDotIcon,
-  Clock03Icon,
   ComputerTerminal01Icon,
   CornerLeftUpIcon,
-  CreditCardIcon,
   CursorRectangleSelectionIcon,
   DashboardSquare01Icon,
   Database01Icon,
@@ -53,8 +51,6 @@ import {
   TextUnderlineIcon,
   ThumbsUpIcon,
   TickDouble02Icon,
-  ToggleLeftIcon,
-  ToggleRightIcon,
   Upload01Icon,
   UserAdd01Icon,
   UserIcon,
@@ -110,9 +106,7 @@ export const ArrowRight = defineIcon("ArrowRight", ArrowRight01Icon);
 export const Box = defineIcon("Box", BoxIcon);
 export const CalendarDays = defineIcon("CalendarDays", Calendar03Icon);
 export const ChartNoAxesColumn = defineIcon("ChartNoAxesColumn", ChartNoAxesColumnIcon);
-export const Clock3 = defineIcon("Clock3", Clock03Icon);
 export const CornerLeftUp = defineIcon("CornerLeftUp", CornerLeftUpIcon);
-export const CreditCard = defineIcon("CreditCard", CreditCardIcon);
 export const FileEdit = defineIcon("FileEdit", FileEditIcon);
 export const Inbox = defineIcon("Inbox", InboxIcon);
 export const Key = defineIcon("Key", Key01Icon);
@@ -120,8 +114,6 @@ export const LayoutDashboard = defineIcon("LayoutDashboard", DashboardSquare01Ic
 export const Mail = defineIcon("Mail", Mail01Icon);
 export const OctagonAlert = defineIcon("OctagonAlert", OctagonAlertIcon);
 export const Palette = defineIcon("Palette", PaintBoardIcon);
-export const ToggleLeft = defineIcon("ToggleLeft", ToggleLeftIcon);
-export const ToggleRight = defineIcon("ToggleRight", ToggleRightIcon);
 export const User = defineIcon("User", UserIcon);
 export const UserRound = User;
 export const Webhook = defineIcon("Webhook", WebhookIcon);

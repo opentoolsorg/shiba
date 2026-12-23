@@ -45,7 +45,7 @@ async function readIntegrations(workspaceId: string | undefined, signal: AbortSi
 export function IntegrationsSettings({ workspaceId, onOpenIntegrations }: { workspaceId?: string; onOpenIntegrations?: () => void }): JSX.Element {
   const { state, reload } = useSettingsRead((signal) => readIntegrations(workspaceId, signal), workspaceId ?? "personal");
   return (
-    <SettingsPageFrame title="Integrations" description="Whether the services behind app connections are set up on this deployment.">
+    <SettingsPageFrame title="App service" description="Whether the services behind app connections are set up on this deployment.">
       <ReadBoundary state={state} onRetry={reload} what="Integrations">
         {(read) => (
           <>
@@ -63,7 +63,7 @@ export function IntegrationsSettings({ workspaceId, onOpenIntegrations }: { work
       <SettingsNote>These are deployment-level readings. A service being set up does not connect any account or grant any employee access.</SettingsNote>
       {onOpenIntegrations ? (
         <div>
-          <button type="button" className={settingsActionClass} onClick={onOpenIntegrations}>Open Integrations<span aria-hidden="true">→</span></button>
+          <button type="button" className={settingsActionClass} onClick={onOpenIntegrations}>Open Apps<span aria-hidden="true">→</span></button>
         </div>
       ) : null}
     </SettingsPageFrame>

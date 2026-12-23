@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SettingsPage } from "../SettingsPage";
 import { isTeamScopeSection } from "../settings-section-labels";
+import { SettingsPage } from "../SettingsPage";
 import { BillingSettings } from "./BillingSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { IntegrationsSettings } from "./IntegrationsSettings";
@@ -114,8 +114,30 @@ describe("WorkspaceSettings", () => {
     await screen.findByText("Acme");
     expect(screen.getByText(WS)).toBeTruthy();
     expect(screen.getByText("Visible to owners and admins")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Open Team settings/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Members/ }));
     expect(onOpenTeam).toHaveBeenCalledOnce();
+  });
+
+  it("saves a new workspace name against the version it read", async () => {
+    let name = "Acme", version = 3;
+    const saved = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== `/api/workspaces/${WS}`) return Response.json({ error: "missing" }, { status: 404 });
+      if (init?.method === "PATCH") {
+        saved(JSON.parse(String(init.body)));
+        name = "Acme Ltd"; version = 4;
+        return Response.json({ ok: true });
+      }
+      return Response.json({ workspace: workspace({ name, version }) });
+    }));
+    const onChanged = vi.fn();
+    render(<WorkspaceSettings workspaceId={WS} onOpenTeam={vi.fn()} onChanged={onChanged} />);
+    fireEvent.change(await screen.findByLabelText("Workspace name"), { target: { value: " Acme Ltd " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    expect(await screen.findByText("Name saved.")).toBeTruthy();
+    expect(saved).toHaveBeenCalledExactlyOnceWith({ name: "Acme Ltd", expectedVersion: 3 });
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("heading", { name: "Acme Ltd" })).toBeTruthy();
   });
 
   it("lists the caller's team workspaces from the personal scope", async () => {
@@ -339,8 +361,8 @@ describe("access-only identities", () => {
 });
 
 describe("team scope sections", () => {
-  it("keeps the pages that read team state and sends every other section to Team", () => {
-    for (const section of ["team", "workspace", "members", "connections", "billing", "usage", "integrations"]) expect(isTeamScopeSection(section)).toBe(true);
-    for (const section of ["overview", "account", "api-keys", "providers", "remote"]) expect(isTeamScopeSection(section)).toBe(false);
+  it("keeps the pages that work for a team and leaves the rest to the personal workspace", () => {
+    for (const section of ["team", "workspace", "members", "ai", "connections", "billing", "usage", "integrations", "slack", "groups", "sharing", "archived", "account", "notifications", "appearance"]) expect(isTeamScopeSection(section)).toBe(true);
+    for (const section of ["api-keys", "providers", "remote", "repositories", "deployment"]) expect(isTeamScopeSection(section)).toBe(false);
   });
 });

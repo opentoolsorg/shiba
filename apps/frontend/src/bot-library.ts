@@ -1,4 +1,4 @@
-import { botLibraryFileIds, type CustomAgentConfig } from "@shiba/shared";
+import { botLibraryFileIds, type CustomAgentConfig, type CustomAgentDepartment } from "@shiba/shared";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
@@ -10,6 +10,7 @@ export interface BotConfigEdit {
   instructions?: string;
   codingModel?: string | null;
   libraryFileIds?: readonly string[] | null;
+  department?: CustomAgentDepartment;
 }
 
 /**
@@ -22,6 +23,7 @@ export interface BotConfigEdit {
 export function botConfigWithEdit(config: CustomAgentConfig, edit: BotConfigEdit): CustomAgentConfig {
   const next: CustomAgentConfig = { ...config };
   if (edit.instructions !== undefined) next.instructions = edit.instructions;
+  if (edit.department !== undefined) next.department = edit.department;
   if (edit.codingModel !== undefined) {
     if (edit.codingModel) next.codingModel = edit.codingModel;
     else delete next.codingModel;

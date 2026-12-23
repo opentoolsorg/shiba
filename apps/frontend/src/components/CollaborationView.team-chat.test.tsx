@@ -25,6 +25,8 @@ class Server {
   older: Record<string, { messages: Row[]; olderCursor: string | null }> = {};
   olderCursor: string | null = null;
   kind = "room";
+  refuseMessages = false;
+  sharedComputer: Record<string, unknown> | null = null;
   writes: Array<{ method: string; path: string; body: Record<string, unknown> }> = [];
   sockets: Array<{ url: URL; emit: (type: string, event: { data?: string }) => void }> = [];
   private clock = Date.now() - 60_000;
@@ -75,6 +77,9 @@ class Server {
       room, currentUserId: ASHA, members: this.members, messages: this.messages, olderCursor: this.olderCursor, handoffs: [], memory: [],
     });
     if (url.pathname.endsWith("/messages") && method === "GET") return Response.json(this.older[url.searchParams.get("before") ?? ""]);
+    if (url.pathname === `/api/workspaces/${WORKSPACE}/work`) return Response.json({ task: { id: `task_${"1".repeat(24)}`, workspaceId: WORKSPACE } }, { status: 201 });
+    if (url.pathname === "/api/shared-computers/state" && this.sharedComputer) return Response.json(this.sharedComputer);
+    if (url.pathname.endsWith("/messages") && this.refuseMessages) return Response.json({ error: "Not now" }, { status: 503 });
     if (url.pathname.endsWith("/messages")) return Response.json({ message: this.add(String(body.body), { ...from(ASHA), messageId: body.messageId, threadRootId: body.threadRootMessageId ?? null }) });
     if (method === "PATCH") {
       const row = this.messages.find((item) => url.pathname.endsWith(item.messageId))!;
@@ -195,6 +200,60 @@ describe("people read as names", () => {
   });
 });
 
+describe("a task for a person", () => {
+  const taskId = `task_${"1".repeat(24)}`;
+  const link = (task: string, workspace = WORKSPACE, origin = window.location.origin) => `${origin}/work/?workspace=${workspace}&task=${task}`;
+
+  it("opens the task of a message in Work, and leaves every other address as text", async () => {
+    const onOpenTask = vi.fn();
+    const server = new Server();
+    const other = [link("task_1"), link(taskId, `ws_${"f".repeat(24)}`), link(taskId, WORKSPACE, "https://evil.test")];
+    server.add(`@user:${ASHA} has a new task: Call the hotel\n${link(taskId)}`);
+    for (const address of other) server.add(`Look\n${address}`);
+    server.install();
+    render(<CollaborationView workspaceId={WORKSPACE} initialRoomId={ROOM} onOpenTask={onOpenTask} />);
+    await screen.findByRole("heading", { name: "Launch" });
+    expect(log().textContent).toContain("@Asha has a new task: Call the hotel");
+    expect(log().textContent).not.toContain(link(taskId));
+    for (const address of other) expect(log().textContent).toContain(address);
+    expect(within(log()).getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(within(log()).getByRole("link", { name: "Open in Work" }));
+    expect(onOpenTask).toHaveBeenCalledExactlyOnceWith(taskId);
+  });
+
+  it("keeps the task when only the message to the chat fails", async () => {
+    const { server } = await open((next) => { next.refuseMessages = true; });
+    fireEvent.click(screen.getByRole("button", { name: "Request employee work" }));
+    const work = within(screen.getByRole("tabpanel", { name: "Work" }));
+    expect(work.getByLabelText("Employee execution target")).toBeTruthy();
+    fireEvent.change(work.getByLabelText("Handoff recipient"), { target: { value: `human:${BEN}` } });
+    expect(work.queryByLabelText("Employee execution target")).toBeNull();
+    fireEvent.change(work.getByLabelText("Task instructions"), { target: { value: "Call the hotel" } });
+    fireEvent.click(work.getByRole("button", { name: "Assign task" }));
+    await waitFor(() => expect(server.writes.map(({ path }) => path)).toEqual([`/api/workspaces/${WORKSPACE}/work`, `/api/collaboration/rooms/${ROOM}/messages`]));
+    expect(server.writes[0]?.body).toEqual({ title: "Call the hotel", ownerId: `human:${BEN}` });
+    await waitFor(() => expect(work.getByLabelText("Task instructions")).toHaveProperty("value", ""));
+  });
+});
+
+it("offers the shared computer to an invited person only when somebody set it up", async () => {
+  const mount = async (available: boolean) => {
+    const server = new Server();
+    server.sharedComputer = { ok: true, enabled: available, available, unavailableReason: null, workspaceId: WORKSPACE, roomId: ROOM, actorId: ASHA, sessions: [], members: [] };
+    server.install();
+    render(<CollaborationView workspaceId={WORKSPACE} initialRoomId={ROOM} canStartRuns={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Assign a task" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => String(path).startsWith("/api/shared-computers/state"))).toBe(true));
+  };
+  await mount(true);
+  expect(await screen.findByRole("button", { name: "Open shared computer" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open funded team text sessions" })).toBeNull();
+  cleanup();
+  await mount(false);
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(screen.queryByRole("button", { name: "Open shared computer" })).toBeNull();
+});
+
 describe("an AI employee answers in the chat", () => {
   const ask = (server: Server) => {
     const root = server.add(`@${AVA} draft it`);
@@ -286,5 +345,36 @@ describe("the chat says what a message does", () => {
     await open(undefined, "default");
     expect(screen.getByText("Visible to room members. Sending a message does not start an employee run.")).toBeTruthy();
     expect(screen.getByText("Chat with your team. Request employee work separately for human approval.")).toBeTruthy();
+  });
+});
+
+describe("New chat", () => {
+  it("offers the employees and people of the team, but not the reader, and opens each", async () => {
+    const onChatWithEmployee = vi.fn();
+    const server = new Server();
+    server.install();
+    const answer = globalThis.fetch;
+    const dms: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/custom-agents") return Response.json({ agents: [
+        { id: "cag-1", version: 1, slug: "ava", access: "chat", config: { name: "Ava" } },
+        { id: "cag-2", version: 1, slug: "locked", access: "view", config: { name: "Locked" } },
+      ] });
+      if (path === "/api/collaboration/dms") { dms.push(JSON.parse(String(init?.body))); return Response.json({ dm: { roomId: ROOM, title: "Cleo", visibility: "private", kind: "dm" } }, { status: 201 }); }
+      return answer(input, init);
+    }));
+    render(<CollaborationView workspaceId={WORKSPACE} viewerUserId={ASHA} onChatWithEmployee={onChatWithEmployee} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Chats");
+    await screen.findByRole("heading", { name: "Launch" });
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    await screen.findByRole("menuitem", { name: "Cleo" });
+    expect(screen.getAllByRole("menuitem").map((item) => item.querySelector("span.truncate")?.textContent ?? item.textContent)).toEqual(["Group chat", "Ava", "Cleo"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ava" }));
+    expect(onChatWithEmployee).toHaveBeenCalledExactlyOnceWith("cag-1");
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Cleo" }));
+    await waitFor(() => expect(dms).toEqual([{ userId: "cleo@example.test" }]));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "DMs" }).getAttribute("aria-checked")).toBe("true"));
   });
 });

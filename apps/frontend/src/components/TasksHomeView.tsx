@@ -5,6 +5,7 @@ import type { RetainedRun, StoredApproval } from "../types";
 import type { EmployeeRole } from "../employee-roles";
 import { formatTimeAgo, type PendingApproval as ChatPendingApproval } from "../ui-helpers";
 import { AgentAvatar } from "./AgentAvatar";
+import { messageBoxFocusClass } from "./ui/button-classes";
 import { useSetupStatus } from "../live-status";
 import { ModelRouteCard } from "./SetupCards";
 import { taskReadiness, type TaskRouteSelection } from "../task-readiness";
@@ -530,7 +531,7 @@ export function TasksHomeView({
             <ModelRouteCard modelRoute={setup.state.data.modelRoute} onConnect={onOpenProviders} />
           </div>
         ) : null}
-        <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className="mx-auto mt-7 w-full max-w-[760px] rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) shadow-composer transition-colors focus-within:border-(--accent-border)">
+        <form onSubmit={(event) => { void submit(event); }} aria-label="Hand off work" aria-busy={busy || submitting} className={`mx-auto mt-7 w-full max-w-[760px] rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) shadow-composer ${messageBoxFocusClass}`}>
           <label htmlFor="tasks-home-prompt" className="sr-only">What do you want done?</label>
           <textarea
             id="tasks-home-prompt"

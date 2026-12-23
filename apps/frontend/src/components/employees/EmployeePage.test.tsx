@@ -3,13 +3,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EmployeePage, type EmployeePageProps } from "./EmployeePage";
 import type { CustomAgentWire } from "../CustomAgentsView";
+import { ConfirmHost } from "../ui/ConfirmDialog";
+import { queueRuntimeMessage, runtimeDrafts } from "../../runtime-drafts";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); runtimeDrafts.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const teamWorkspace = `ws_${"c".repeat(24)}`;
 
 const boss: CustomAgentWire = { id: "boss-1", slug: "boss", version: 1, config: { name: "Boss", instructions: "Lead.", harness: "opencode" } };
 const agent: CustomAgentWire = { id: "fin-1", slug: "finance-clerk", version: 2, config: { name: "Ledger", title: "AP Clerk", instructions: "Review approved invoices.", harness: "opencode", roleTemplateId: "finance", department: "finance", codingModel: "gpt-review", expectedDeliverables: ["report.pdf"], reportsTo: { kind: "agent", agentId: "boss-1" } } };
+
+/** An address needs an ID that the server makes. */
+const linked: CustomAgentWire = { ...agent, id: `cag-${"1".repeat(24)}` };
 
 function stubPolicy() {
   const fetchMock = vi.fn(async () => Response.json({ toolScopes: ["mcp:shiba:gmail"], grants: [{ capabilityId: "mcp:shiba:gmail", resourceId: "inbox", lifecycle: "active" }, { capabilityId: "mcp:shiba:gmail", resourceId: "old", lifecycle: "revoked" }] }));
@@ -21,54 +26,168 @@ function Page(props: Partial<EmployeePageProps> & Pick<EmployeePageProps, "emplo
   return <EmployeePage onBack={vi.fn()} onSelectSection={vi.fn()} {...props} />;
 }
 
+/** The ⋯ menu in the header holds the actions that change the employee. */
+async function openActions(name = "Ledger") {
+  const trigger = screen.getByRole("button", { name: `More actions for ${name}` });
+  trigger.focus();
+  await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+}
+const action = (name: string) => screen.getByRole("menuitem", { name });
+const choose = async (name: string) => { await openActions(); await act(async () => { fireEvent.click(action(name)); }); };
+const openRow = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`), expanded: false }));
+/** happy-dom has no layout, so a test gives the page its width. */
+const pageWidth = (width: number) => vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+
 describe("EmployeePage", () => {
-  it("shows the header and one link per section, marking the current one", () => {
+  it("shows one title and one link per tab, marking the current one", () => {
     const onSelectSection = vi.fn();
-    const linked = { ...agent, id: `cag-${"1".repeat(24)}` };
     render(<Page employee={linked} employees={[boss, linked]} onSelectSection={onSelectSection} section="work" />);
-    expect(screen.getByRole("heading", { name: "Ledger" })).toBeTruthy();
-    // Department matches the role label here, so it is not repeated.
-    expect(screen.queryByText("finance department")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["Ledger"]);
     const nav = screen.getByRole("navigation", { name: "Ledger sections" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Work", "Goals", "Tools", "Slack", "Access"]);
+    // No finished work, so there is no Result tab.
+    expect(links.map((link) => link.textContent)).toEqual(["Chat", "Tasks", "Setup"]);
     const base = `/custom-agents/?employee=${linked.id}`;
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([base, `${base}&section=work`, `${base}&section=goals`, `${base}&section=tools`, `${base}&section=slack`, `${base}&section=access`]);
-    expect(within(nav).getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
-    expect(within(nav).getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
-    fireEvent.click(within(nav).getByRole("link", { name: "Goals" }));
-    expect(onSelectSection).toHaveBeenCalledWith("goals");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([`${base}&section=chat`, `${base}&section=work`, `${base}&section=profile`]);
+    expect(within(nav).getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Setup" }).getAttribute("aria-current")).toBeNull();
+    fireEvent.click(within(nav).getByRole("link", { name: "Setup" }));
+    expect(onSelectSection).toHaveBeenCalledWith("profile");
     onSelectSection.mockClear();
-    fireEvent.click(within(nav).getByRole("link", { name: "Tools" }), { ctrlKey: true });
+    fireEvent.click(within(nav).getByRole("link", { name: "Setup" }), { ctrlKey: true });
     expect(onSelectSection).not.toHaveBeenCalled();
   });
 
-  it("shows identity, instructions, deliverables, model and manager on Profile", () => {
-    render(<Page employee={agent} employees={[boss, agent]} />);
+  it.each([["profile", "Setup", "Instructions"], ["tools", "Setup", "Apps"], ["slack", "Setup", "Slack"], ["access", "Setup", "Who can use it"], ["goals", "Tasks", "Goals"]] as const)(
+    "opens the right place for an address with section=%s",
+    async (section, tab, row) => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Unavailable" }, { status: 503 })));
+      render(<Page employee={linked} section={section} />);
+      expect(screen.getByRole("link", { name: tab }).getAttribute("aria-current")).toBe("page");
+      expect(screen.getAllByRole("button", { expanded: true }).map((button) => button.textContent)).toEqual([row]);
+      await act(async () => { await Promise.resolve(); });
+    },
+  );
+
+  it("names the tool authority only in the personal workspace", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "manage", grants: [], toolScopes: [] })));
+    const view = render(<Page employee={agent} section="access" />);
+    expect(await screen.findByText("Tool authority")).toBeTruthy();
+    view.unmount();
+    render(<Page employee={agent} section="access" workspaceId={teamWorkspace} />);
+    expect(await screen.findByText("Acts as")).toBeTruthy();
+    expect(screen.queryByText("Tool authority")).toBeNull();
+  });
+
+  it("shows the panel instead of the chat on a phone, beside it from a button on a narrow computer, and always on a wide one", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ toolScopes: [], grants: [] })));
+    const onSelectSection = vi.fn();
+    const shown = () => ["Chat", "Tasks", "Setup"].filter((name) => screen.queryByRole("region", { name }));
+    const view = render(<Page employee={linked} onSelectSection={onSelectSection} />);
+    expect(shown()).toEqual(["Chat"]);
+    view.rerender(<Page employee={linked} section="profile" onSelectSection={onSelectSection} />);
+    expect(shown()).toEqual(["Setup"]);
+    view.unmount();
+    pageWidth(780);
+    const narrow = render(<Page employee={linked} onSelectSection={onSelectSection} />);
+    expect(shown()).toEqual(["Chat"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show details", expanded: false }));
+    expect(onSelectSection).toHaveBeenLastCalledWith("work");
+    narrow.rerender(<Page employee={linked} section="work" onSelectSection={onSelectSection} />);
+    expect(shown()).toEqual(["Chat", "Tasks"]);
+    fireEvent.click(screen.getByRole("button", { name: "Hide details", expanded: true }));
+    expect(onSelectSection).toHaveBeenLastCalledWith("chat");
+    narrow.unmount();
+    pageWidth(1000);
+    render(<Page employee={linked} />);
+    expect(shown()).toEqual(["Chat", "Tasks"]);
+    expect(screen.queryByRole("button", { name: /details$/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Chat" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("shows the last real result first, and no Result tab for work without one", () => {
+    pageWidth(1000);
+    const onInspectRun = vi.fn();
+    const made = { runId: "run-2", customAgentId: "fin-1", task: "Close the March books", status: "completed", summary: "All 12 accounts match.", deliverables: [{ path: "report.pdf" }], updatedAt: 200 };
+    const runs = [made, { ...made, runId: "run-3", task: "Failed work", status: "error", updatedAt: 300 }, { ...made, runId: "run-4", customAgentId: "other", updatedAt: 400 }] as never;
+    const view = render(<Page employee={agent} runs={runs} onInspectRun={onInspectRun} />);
+    const result = within(screen.getByRole("region", { name: "Result" }));
+    expect(result.getByText("Close the March books")).toBeTruthy();
+    expect(result.getByText("All 12 accounts match.")).toBeTruthy();
+    expect(within(result.getByRole("list", { name: "Files" })).getByText("report.pdf")).toBeTruthy();
+    fireEvent.click(result.getByRole("button", { name: "Open result" }));
+    expect(onInspectRun).toHaveBeenCalledWith("run-2");
+    view.unmount();
+    // A task that a person only marked as done has no result to show.
+    render(<Page employee={agent} section="result" sharedTasks={[{ id: "task_1", title: "Marked done", status: "done", updatedAt: 1, assigneeKind: "agent", ownerId: "agent:fin-1" } as never]} />);
+    expect(screen.queryByRole("link", { name: "Result" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Tasks" })).toBeTruthy();
+  });
+
+  it("saves a new department and keeps the other settings", async () => {
+    const saved = { ...agent, version: 3, config: { ...agent.config, department: "sales" as const } };
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => Response.json(init?.method === "PATCH" ? { agent: saved } : { toolScopes: [], grants: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onChanged = vi.fn();
+    render(<Page employee={agent} section="profile" onChanged={onChanged} />);
+    openRow("Department");
+    const picker = screen.getByRole("combobox", { name: "Department" }) as HTMLSelectElement;
+    expect([...picker.options].map((option) => option.textContent)).toEqual(["Sales", "Marketing", "Support", "Operations", "Finance", "Engineering", "Tech", "General"]);
+    expect(picker.value).toBe("finance");
+    fireEvent.change(picker, { target: { value: "sales" } });
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(saved));
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ config: { ...agent.config, department: "sales" }, expectedVersion: 2 });
+  });
+
+  it("archives an employee, and asks before it deletes one", async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json({ agent }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onRemoved = vi.fn();
+    render(<><Page employee={agent} onRemoved={onRemoved} /><ConfirmHost /></>);
+    await choose("Archive employee");
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledWith("/api/custom-agents/fin-1/archive", expect.objectContaining({ method: "POST" }));
+    await choose("Delete employee");
+    const question = await screen.findByRole("alertdialog");
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    fireEvent.click(within(question).getByRole("button", { name: "Delete employee" }));
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledTimes(2));
+    expect(fetchMock).toHaveBeenCalledWith("/api/custom-agents/fin-1", expect.objectContaining({ method: "DELETE" }));
+  });
+
+  it("shows the instructions first, and the slug, model and deliverables only in Advanced", () => {
+    render(<Page employee={agent} employees={[boss, agent]} section="profile" />);
     expect(screen.getByText("Review approved invoices.")).toBeTruthy();
-    expect(screen.getByText("report.pdf")).toBeTruthy();
-    expect(screen.getByText("gpt-review")).toBeTruthy();
-    expect(screen.getByText("Boss")).toBeTruthy();
+    for (const hidden of ["report.pdf", "gpt-review", "finance-clerk"]) expect(screen.queryByText(hidden)).toBeNull();
+    openRow("Advanced");
+    for (const shown of ["report.pdf", "gpt-review", "finance-clerk"]) expect(screen.getByText(shown)).toBeTruthy();
     expect(screen.getByRole("complementary", { name: "Boundaries" })).toBeTruthy();
+    openRow("Department");
+    expect(screen.getByText("Boss")).toBeTruthy();
   });
 
   it("shows a human manager's directory name beside their verified account id", () => {
     const managerId = "private-account@example.test";
-    render(<Page
-      employee={{ ...agent, config: { ...agent.config, reportsTo: { kind: "user", userId: managerId } } }}
-      workspaceId={teamWorkspace}
-      workspaceName="Finance team"
-      workspaceMembers={[{ workspaceId: teamWorkspace, userId: managerId, role: "member", version: 1, joinedAt: 1, displayName: "Sam Chen" }]}
-    />);
+    const props = {
+      employee: { ...agent, config: { ...agent.config, reportsTo: { kind: "user" as const, userId: managerId } } },
+      workspaceId: teamWorkspace,
+      workspaceName: "Finance team",
+      workspaceMembers: [{ workspaceId: teamWorkspace, userId: managerId, role: "member" as const, version: 1, joinedAt: 1, displayName: "Sam Chen" }],
+    };
+    const view = render(<Page {...props} section="profile" />);
+    openRow("Department");
     expect(within(screen.getByRole("region", { name: "Reporting" })).getByText(`Sam Chen (${managerId})`)).toBeTruthy();
+    view.rerender(<Page {...props} section="access" />);
     expect(within(screen.getByRole("region", { name: "Ownership" })).getByText("Finance team")).toBeTruthy();
   });
 
   it.each([["archived", [{ ...boss, archivedAt: 5 }]], ["not in the visible roster", []]] as const)(
     "keeps the saved manager row when the manager is %s, without exposing a name",
     (_reason, employees) => {
-      render(<Page employee={agent} employees={employees} />);
+      render(<Page employee={agent} employees={employees} section="profile" />);
+      openRow("Department");
       const reporting = within(screen.getByRole("region", { name: "Reporting" }));
       expect(reporting.getByText("Reports to")).toBeTruthy();
       expect(reporting.getByText(/Manager unavailable/)).toBeTruthy();
@@ -82,7 +201,8 @@ describe("EmployeePage", () => {
     const report = { ...agent, id: `cag-${"2".repeat(24)}`, config: { ...agent.config, reportsTo: { kind: "agent" as const, agentId: lead.id } } };
     const archived = { ...report, id: `cag-${"3".repeat(24)}`, archivedAt: 5, config: { ...report.config, name: "Archived report" } };
     const indirect = { ...report, id: `cag-${"4".repeat(24)}`, config: { ...report.config, name: "Indirect report", reportsTo: { kind: "agent" as const, agentId: report.id } } };
-    render(<Page employee={lead} employees={[lead, report, archived, indirect]} workspaceId={teamWorkspace} />);
+    render(<Page employee={lead} employees={[lead, report, archived, indirect]} workspaceId={teamWorkspace} section="profile" />);
+    openRow("Department");
     const reports = within(screen.getByRole("list", { name: "Direct reports" }));
     expect(reports.getAllByRole("link")).toHaveLength(1);
     expect(reports.getByRole("link", { name: "Ledger" }).getAttribute("href")).toBe(`/custom-agents/?employee=${report.id}&workspace=${teamWorkspace}`);
@@ -110,39 +230,23 @@ describe("EmployeePage", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const props = { employee: agent, workspaceId: teamWorkspace } as const;
-    const view = render(<Page {...props} section="profile" />);
+    render(<Page {...props} section="access" />);
     const ownership = within(screen.getByRole("region", { name: "Ownership" }));
     await ownership.findByText("Release leads");
     expect(ownership.queryByText("View readers")).toBeNull();
-    view.rerender(<Page {...props} section="access" />);
     fireEvent.change(await screen.findByRole("combobox", { name: "Everyone access" }), { target: { value: "view" } });
     await screen.findByText("Access updated and recorded in the audit log.");
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith("/access") && init?.method !== "PUT")).toHaveLength(3));
-    view.rerender(<Page {...props} section="profile" />);
-    expect(screen.queryByText("Release leads")).toBeNull();
-    expect(screen.getByText("Workspace admins and granted managers")).toBeTruthy();
+    await waitFor(() => expect(ownership.queryByText("Release leads")).toBeNull());
+    expect(ownership.getByText("Workspace admins and granted managers")).toBeTruthy();
   });
 
-  it("opens the conversation through the header action, in personal and team scope", async () => {
+  it("opens a personal conversation with one blue button, and reports a failed start", async () => {
     const onChat = vi.fn(async () => undefined);
     const { unmount } = render(<Page employee={agent} onChat={onChat} />);
     fireEvent.click(screen.getByRole("button", { name: "Chat with Ledger" }));
     expect(onChat).toHaveBeenCalledWith(agent);
     await waitFor(() => expect((screen.getByRole("button", { name: "Chat with Ledger" }) as HTMLButtonElement).disabled).toBe(false));
-    unmount();
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "chat" })));
-    render(<Page employee={agent} workspaceId="ws-1" onChat={onChat} />);
-    await waitFor(() => expect((screen.getByRole("button", { name: "Chat with Ledger" }) as HTMLButtonElement).disabled).toBe(false));
-    expect(screen.queryByText("Conversations are not available from here.")).toBeNull();
-  });
-
-  it("keeps Chat and Edit off for a team member without that level, and reports a failed chat start", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "view" })));
-    const { unmount } = render(<Page employee={agent} workspaceId="ws-1" onChat={vi.fn()} onEdit={vi.fn()} />);
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
-    await act(async () => { await Promise.resolve(); });
-    expect((screen.getByRole("button", { name: "Chat with Ledger" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement).disabled).toBe(true);
     unmount();
     render(<Page employee={agent} onChat={vi.fn(async () => { throw new Error("Pick a workspace first."); })} />);
     fireEvent.click(screen.getByRole("button", { name: "Chat with Ledger" }));
@@ -169,7 +273,6 @@ describe("EmployeePage", () => {
       }));
       return sent;
     }
-    const linked = { ...agent, id: `cag-${"1".repeat(24)}` };
     const chat = (props: Partial<EmployeePageProps> = {}) => render(<Page employee={linked} workspaceId={teamWorkspace} workspaceMembers={[owner]} section="chat" onChat={vi.fn()} {...props} />);
     const type = async (text: string) => {
       fireEvent.change(await screen.findByLabelText(/Runtime message/), { target: { value: text } });
@@ -179,15 +282,17 @@ describe("EmployeePage", () => {
     it("is private, belongs to a team only, and hides controls that a team cannot use", async () => {
       team({ settings: connected });
       const view = chat();
-      expect(await screen.findByText("Only you can see this chat. Your company's AI key pays for the replies.")).toBeTruthy();
+      expect(await screen.findByText("This chat is for questions and drafts. Only you can see it, and your company's AI key pays for the replies.")).toBeTruthy();
       expect(screen.getByRole("link", { name: "Chat" }).getAttribute("aria-current")).toBe("page");
+      // The team chat is in the page, so there is no second way to open it.
+      expect(screen.queryByRole("button", { name: "Chat with Ledger" })).toBeNull();
       expect(await screen.findByRole("button", { name: "Clear chat" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Turn into task" })).toBeNull();
       view.unmount();
       stubPolicy();
-      render(<Page employee={linked} section="chat" />);
-      expect(screen.queryByRole("link", { name: "Chat" })).toBeNull();
-      expect(screen.getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBe("page");
+      render(<Page employee={linked} section="chat" onOpenThread={vi.fn()} />);
+      expect(screen.getByText("No chats yet.")).toBeTruthy();
+      expect(screen.queryByLabelText(/Runtime message/)).toBeNull();
     });
 
     it("tells an owner to connect a key and opens the setting, and keeps the typed text", async () => {
@@ -219,6 +324,40 @@ describe("EmployeePage", () => {
       expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("hello");
     });
 
+    it("sends a message from Home once, when the server has said that the AI answers", async () => {
+      const sent = team({ settings: connected });
+      queueRuntimeMessage(teamWorkspace, linked.id, "Write a reply");
+      chat();
+      expect(sent).toEqual([]);
+      // The refused message is not lost: the text is in the box, with the reason.
+      expect((await screen.findByRole("alert")).textContent).toContain("daily limit of AI replies");
+      expect(sent).toHaveLength(1);
+      expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("Write a reply");
+    });
+
+    it.each([["there is no AI key", noKey, 0], ["it waited too long", connected, 31_000]])("leaves a message from Home in the box when %s", async (_reason, settings, waited) => {
+      const sent = team({ settings });
+      const now = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now - waited);
+      queueRuntimeMessage(teamWorkspace, linked.id, "Write a reply");
+      clock.mockRestore();
+      runtimeDrafts.set(`${teamWorkspace}:${linked.id}:default`, "Not finished");
+      chat();
+      await waitFor(() => expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("Not finished\n\nWrite a reply"));
+      expect(sent).toEqual([]);
+    });
+
+    it("keeps the typed text when a person looks at another tab", async () => {
+      team({ settings: connected });
+      const props = { employee: linked, workspaceId: teamWorkspace, workspaceMembers: [owner] };
+      const view = render(<Page {...props} />);
+      fireEvent.change(await screen.findByLabelText(/Runtime message/), { target: { value: "Half a thought" } });
+      view.rerender(<Page {...props} section="work" />);
+      expect(screen.queryByRole("region", { name: "Chat" })).toBeNull();
+      view.rerender(<Page {...props} section="chat" />);
+      expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("Half a thought");
+    });
+
     it("stays closed to a member who may only view", async () => {
       const sent = team({ settings: connected }, "view");
       chat();
@@ -228,39 +367,34 @@ describe("EmployeePage", () => {
     });
   });
 
-  it("shows the status chip in the header and a plain explanation on Work", () => {
-    const status = { kind: "working" as const, count: 1 };
-    const view = render(<Page employee={agent} status={status} section="work" workspaceId={undefined} />);
-    expect(within(screen.getByRole("heading", { name: "Ledger" }).parentElement!).getAllByText("Working · 1")).toHaveLength(1);
-    const work = screen.getByRole("region", { name: "Work" });
-    expect(within(work).getByText("Working · 1")).toBeTruthy();
-    expect(work.textContent).toContain("It says what is in progress, not whether the employee is available.");
-    view.unmount();
-    render(<Page employee={agent} />);
+  it("shows the status once, in the header, and nothing for a quiet employee", () => {
+    const view = render(<Page employee={agent} status={{ kind: "working", count: 1 }} section="work" />);
+    expect(screen.getAllByText("Working · 1")).toHaveLength(1);
+    view.rerender(<Page employee={agent} status={{ kind: "quiet", lastActiveAt: null }} section="work" />);
     expect(document.querySelector("[data-employee-status]")).toBeNull();
   });
 
-  it("offers Edit instructions on Profile only to a person who may manage an active employee", async () => {
+  it("offers Edit instructions in Setup only to a person who may manage an active employee", async () => {
     const onEdit = vi.fn();
-    const { unmount } = render(<Page employee={agent} onEdit={onEdit} />);
+    const { unmount } = render(<Page section="profile" employee={agent} onEdit={onEdit} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit instructions" }));
     expect(onEdit).toHaveBeenCalledWith(agent);
     unmount();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "chat", grants: [] })));
-    const team = render(<Page employee={agent} workspaceId={teamWorkspace} onEdit={onEdit} />);
+    const team = render(<Page section="profile" employee={agent} workspaceId={teamWorkspace} onEdit={onEdit} />);
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByRole("button", { name: "Edit instructions" })).toBeNull();
     expect(screen.getByText("Review approved invoices.")).toBeTruthy();
     team.unmount();
-    render(<Page employee={{ ...agent, archivedAt: 5 }} onEdit={onEdit} />);
+    render(<Page section="profile" employee={{ ...agent, archivedAt: 5 }} onEdit={onEdit} />);
     expect(screen.queryByRole("button", { name: "Edit instructions" })).toBeNull();
   });
 
-  it("opens the editor only for a person who may manage the employee", async () => {
+  it("opens the editor from the header menu", async () => {
     const onEdit = vi.fn();
     render(<Page employee={agent} onEdit={onEdit} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
+    await choose("Edit profile");
     expect(onEdit).toHaveBeenCalledWith(agent);
   });
 
@@ -273,7 +407,7 @@ describe("EmployeePage", () => {
     render(<Page employee={archived} onChat={vi.fn()} onEdit={vi.fn()} onRestored={onRestored} />);
     expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Chat with Ledger" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^More actions/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Restore employee" }));
     await waitFor(() => expect(onRestored).toHaveBeenCalledWith(restored));
     expect(fetchMock).toHaveBeenCalledWith("/api/custom-agents/fin-1/restore", expect.objectContaining({ method: "POST" }));
@@ -291,67 +425,71 @@ describe("EmployeePage", () => {
     expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
   });
 
-  it.each(["view", "chat", "manage", "error"])("gates Edit, Edit avatar and Chat with the access endpoint's %s level", async (level) => {
-    vi.stubGlobal("fetch", vi.fn(async () => level === "error" ? Response.json({ error: "Unavailable" }, { status: 503 }) : Response.json({ level, grants: [] })));
-    render(<Page employee={agent} workspaceId={teamWorkspace} onChat={vi.fn()} onEdit={vi.fn()} onChanged={vi.fn()} />);
-    const edit = screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement;
-    await waitFor(() => expect(edit.disabled).toBe(level !== "manage"));
-    expect((screen.getByRole("button", { name: "Edit avatar" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
-    expect((screen.getByRole("button", { name: "Chat with Ledger" }) as HTMLButtonElement).disabled).toBe(level !== "manage" && level !== "chat");
+  it.each(["view", "chat", "manage", "error"])("gates the header actions with the access endpoint's %s level", async (level) => {
+    const fetchMock = vi.fn(async () => level === "error" ? Response.json({ error: "Unavailable" }, { status: 503 }) : Response.json({ level, grants: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page section="work" employee={agent} workspaceId={teamWorkspace} onStartRoom={vi.fn()} onEdit={vi.fn()} onChanged={vi.fn()} onRemoved={vi.fn()} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
+    await openActions();
+    const open = (name: string) => !action(name).hasAttribute("data-disabled");
+    for (const name of ["Edit profile", "Edit avatar", "Archive employee", "Delete employee"]) expect(open(name)).toBe(level === "manage");
+    expect(open("New chat")).toBe(level === "manage" || level === "chat");
   });
 
-  it("shows the harness, repository and version on Profile", () => {
+  it("shows the harness, repository and version in Advanced", () => {
     const detailed = { ...agent, version: 3, config: { ...agent.config, harness: "codex", defaultRepoUrl: "https://github.com/example/release" } };
-    render(<Page employee={detailed} />);
+    render(<Page section="profile" employee={detailed} />);
+    openRow("Advanced");
     expect(screen.getByText("Coding harness").nextElementSibling?.textContent).toBe("codex");
     expect(screen.getByText("https://github.com/example/release")).toBeTruthy();
     expect(screen.getByText("v3")).toBeTruthy();
   });
 
-  it("states the interactive and automation approval boundaries on a personal profile without granting anything", () => {
+  it("states the interactive and automation approval boundaries without granting anything", () => {
     const request = vi.fn(async () => Response.json({ toolScopes: [], grants: [] }));
     vi.stubGlobal("fetch", request);
     const onOpenToolPolicy = vi.fn();
-    render(<Page employee={agent} onOpenToolPolicy={onOpenToolPolicy} />);
-    expect(screen.getByRole("heading", { name: "How this employee works" })).toBeTruthy();
-    expect(screen.getByText("Task brief and context explicitly supplied for the approved request.")).toBeTruthy();
-    expect(screen.getAllByText(/need your approval of the exact task before anything runs/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/Automated runs also require human approval\./).length).toBeGreaterThanOrEqual(1);
-    const boundaries = screen.getByRole("complementary", { name: "Boundaries" });
-    expect(within(boundaries).getByText(/grants no tool or app access/)).toBeTruthy();
-    fireEvent.click(within(boundaries).getByRole("button", { name: "Review employee tool policy" }));
+    render(<Page section="profile" employee={agent} onOpenToolPolicy={onOpenToolPolicy} />);
+    openRow("Advanced");
+    const boundaries = within(screen.getByRole("complementary", { name: "Boundaries" }));
+    expect(boundaries.getByText(/need your approval of the exact task before anything runs/)).toBeTruthy();
+    expect(boundaries.getByText(/Automated runs also require human approval\./)).toBeTruthy();
+    expect(boundaries.getByText(/grants no tool or app access/)).toBeTruthy();
+    fireEvent.click(boundaries.getByRole("button", { name: "See what it may do" }));
     expect(onOpenToolPolicy).toHaveBeenCalledWith("fin-1");
     expect(request.mock.calls.every((call) => !(call as unknown as [unknown, RequestInit?])[1]?.method)).toBe(true);
   });
 
-  it("offers no tool-policy link on a team profile", () => {
+  it("offers no tool-policy link for a team employee", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "manage" })));
-    render(<Page employee={agent} workspaceId={teamWorkspace} onOpenToolPolicy={vi.fn()} />);
+    render(<Page section="profile" employee={agent} workspaceId={teamWorkspace} onOpenToolPolicy={vi.fn()} />);
+    openRow("Advanced");
     const boundaries = screen.getByRole("complementary", { name: "Boundaries" });
-    expect(within(boundaries).getByText(/available for personal employee profiles only/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /employee tool policy/ })).toBeNull();
+    expect(within(boundaries).getByText(/A team cannot change what an employee may do here yet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /what it may do/ })).toBeNull();
   });
 
-  it("shows only this employee's named threads and opens the selected conversation", () => {
+  it("shows only this employee's named chats and opens the selected conversation", () => {
     const onOpenThread = vi.fn();
-    render(<Page section="work" employee={agent} onOpenThread={onOpenThread} threads={[
+    render(<Page employee={agent} onOpenThread={onOpenThread} threads={[
       { id: "a", name: "Review authentication", agentName: "web:user:a", updatedAt: 1, metadata: { customAgentId: "fin-1" } },
       { id: "b", name: "Build another project", agentName: "web:user:b", updatedAt: 2, metadata: { customAgentId: "ag-2" } },
       { id: "c", name: "Generic conversation", agentName: "web:user:c", updatedAt: 3 },
     ]} />);
-    const thread = within(screen.getByRole("list", { name: "Ledger threads" })).getByRole("button", { name: /Review authentication/ });
+    const thread = within(screen.getByRole("list", { name: "Ledger chats" })).getByRole("button", { name: /Review authentication/ });
     expect(screen.queryByText("Build another project")).toBeNull();
     expect(screen.queryByText("Generic conversation")).toBeNull();
     fireEvent.click(thread);
     expect(onOpenThread).toHaveBeenCalledWith("a");
   });
 
-  it("distinguishes unavailable thread history from an empty employee", () => {
-    const { rerender } = render(<Page section="work" employee={agent} onOpenThread={vi.fn()} threadsUnavailable />);
-    expect(screen.getByText(/Thread history is unavailable/)).toBeTruthy();
-    expect(screen.queryByText("No threads yet.")).toBeNull();
-    rerender(<Page section="work" employee={agent} onOpenThread={vi.fn()} threads={[]} />);
-    expect(screen.getByText("No threads yet.")).toBeTruthy();
+  it("distinguishes chats that did not load from an employee without chats", () => {
+    const { rerender } = render(<Page employee={agent} onOpenThread={vi.fn()} threadsUnavailable />);
+    expect(screen.getByText(/Your chats did not load/)).toBeTruthy();
+    expect(screen.queryByText("No chats yet.")).toBeNull();
+    rerender(<Page employee={agent} onOpenThread={vi.fn()} threads={[]} />);
+    expect(screen.getByText("No chats yet.")).toBeTruthy();
   });
 
   it("keeps the avatar editor open across a version conflict so the same draft can be saved again", async () => {
@@ -374,7 +512,7 @@ describe("EmployeePage", () => {
     }));
     const onChanged = vi.fn();
     render(<Page employee={agent} onChanged={onChanged} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit avatar" }));
+    await choose("Edit avatar");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Sand" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save avatar" }));
@@ -402,8 +540,8 @@ describe("EmployeePage", () => {
     const onOpenSharedTask = vi.fn();
     render(<Page section="work" employee={agent} employees={[agent, reviewer]} workspaceId={teamWorkspace} sharedTasks={[newer, handoff, older, review, done]}
       onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask} />);
-    const queue = await screen.findByRole("region", { name: "Ledger task queue" });
-    expect(within(queue).getByText("4 active")).toBeTruthy();
+    const queue = await screen.findByRole("region", { name: "Tasks assigned to Ledger" });
+    expect(within(queue).getByText("4 open")).toBeTruthy();
     expect(within(queue).queryByText("Finished board task")).toBeNull();
     expect(within(queue).getByText("Review board task")).toBeTruthy();
     expect(queue.textContent!.indexOf("First board task")).toBeLessThan(queue.textContent!.indexOf("Second board task"));
@@ -413,9 +551,14 @@ describe("EmployeePage", () => {
     expect(onUpdateSharedTask).toHaveBeenCalledWith(older.id, { ownerId: "agent:eng-2" });
     fireEvent.click(within(queue).getByRole("button", { name: "Approval handoff" }));
     expect(onOpenSharedTask).toHaveBeenCalledWith(handoff);
-    fireEvent.change(within(queue).getByLabelText("Queue work for Ledger"), { target: { value: "Draft launch notes" } });
-    fireEvent.click(within(queue).getByRole("button", { name: "Queue" }));
+    fireEvent.change(within(queue).getByLabelText("Add a task for Ledger"), { target: { value: "Draft launch notes" } });
+    fireEvent.click(within(queue).getByRole("button", { name: "Add task" }));
     await waitFor(() => expect(onCreateSharedTask).toHaveBeenCalledWith("Draft launch notes", { ownerId: "agent:fin-1", status: "todo" }));
+    cleanup();
+    render(<Page section="work" employee={agent} employees={[agent, reviewer]} workspaceId={teamWorkspace} sharedTasks={[done]} />);
+    const empty = await screen.findByRole("region", { name: "Tasks assigned to Ledger" });
+    expect(within(empty).getByText("No open tasks.")).toBeTruthy();
+    expect(within(empty).queryByText("0 open")).toBeNull();
   });
 
   it("gives an archived employee's queue no controls, even to a manager, but still lists its work", async () => {
@@ -426,9 +569,9 @@ describe("EmployeePage", () => {
     render(<Page section="work" employee={archived} employees={[reviewer]} workspaceId={teamWorkspace} sharedTasks={[task]} onCreateSharedTask={vi.fn()} onUpdateSharedTask={vi.fn()} onRestored={vi.fn()} />);
     await screen.findByRole("button", { name: "Restore employee" });
     await waitFor(() => expect((screen.getByRole("button", { name: "Restore employee" }) as HTMLButtonElement).disabled).toBe(false));
-    const queue = screen.getByRole("region", { name: "Ledger task queue" });
+    const queue = screen.getByRole("region", { name: "Tasks assigned to Ledger" });
     expect(within(queue).getByText("Archived queue task")).toBeTruthy();
-    expect(within(queue).queryByLabelText("Queue work for Ledger")).toBeNull();
+    expect(within(queue).queryByLabelText("Add a task for Ledger")).toBeNull();
     expect(within(queue).queryByLabelText("Reassign Archived queue task")).toBeNull();
     expect(within(queue).queryByRole("button", { name: "Cancel" })).toBeNull();
   });
@@ -439,12 +582,12 @@ describe("EmployeePage", () => {
     const reviewer: CustomAgentWire = { id: "eng-2", slug: "reviewer", version: 1, config: { name: "Reviewer", instructions: "Review.", harness: "opencode" } };
     const task = { id: `task_${"f".repeat(24)}`, workspaceId: teamWorkspace, roomId: "", roomTitle: "", title: "Gated task", assigneeKind: "agent" as const, assigneeActorId: "agent:fin-1", status: "todo" as const, updatedAt: 100 };
     render(<Page section="work" employee={agent} employees={[agent, reviewer]} workspaceId={teamWorkspace} sharedTasks={[task]} onCreateSharedTask={vi.fn()} onUpdateSharedTask={vi.fn()} />);
-    const queue = screen.getByRole("region", { name: "Ledger task queue" });
-    expect(within(queue).queryByLabelText("Queue work for Ledger")).toBeNull();
+    const queue = screen.getByRole("region", { name: "Tasks assigned to Ledger" });
+    expect(within(queue).queryByLabelText("Add a task for Ledger")).toBeNull();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await act(async () => { await Promise.resolve(); });
     expect(within(queue).getByText("Gated task")).toBeTruthy();
-    expect(Boolean(within(queue).queryByLabelText("Queue work for Ledger"))).toBe(allowed);
+    expect(Boolean(within(queue).queryByLabelText("Add a task for Ledger"))).toBe(allowed);
     expect(Boolean(within(queue).queryByLabelText("Reassign Gated task"))).toBe(allowed);
     expect(Boolean(within(queue).queryByRole("button", { name: "Cancel" }))).toBe(allowed);
   });
@@ -456,22 +599,28 @@ describe("EmployeePage", () => {
       ? new Promise<Response>((resolve) => { answerFirst = resolve; })
       : Promise.resolve(Response.json({ level: "view", grants: [] })));
     vi.stubGlobal("fetch", fetchMock);
-    const view = render(<Page employee={agent} workspaceId={teamWorkspace} onEdit={vi.fn()} />);
+    const view = render(<Page section="profile" employee={agent} workspaceId={teamWorkspace} onEdit={vi.fn()} />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    view.rerender(<Page employee={other} workspaceId={teamWorkspace} onEdit={vi.fn()} />);
+    view.rerender(<Page section="profile" employee={other} workspaceId={teamWorkspace} onEdit={vi.fn()} />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await act(async () => { await Promise.resolve(); });
-    expect((screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Edit instructions" })).toBeNull();
     await act(async () => { answerFirst(Response.json({ level: "manage", grants: [] })); await Promise.resolve(); });
     expect(screen.getByRole("heading", { name: "Reviewer" })).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Edit instructions" })).toBeNull();
   });
 
-  it("lists recent assigned work and runs on Work", () => {
-    const task = { id: "task_1", title: "Close the books", status: "todo", updatedAt: Date.now(), ownerId: "agent:fin-1" } as never;
-    render(<Page employee={agent} section="work" sharedTasks={[task]} />);
-    expect(within(screen.getByRole("list", { name: "Recent work" })).getByText("Close the books")).toBeTruthy();
-    expect(screen.getByText("No runs are visible for this employee in the current scope.")).toBeTruthy();
+  it("lists finished work apart from the queue, and shows no empty list", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "manage", grants: [] })));
+    const task = { id: "task_1", title: "Close the books", status: "done", updatedAt: Date.now(), assigneeKind: "agent", ownerId: "agent:fin-1" } as never;
+    const open = { id: "task_2", title: "Open the books", status: "todo", updatedAt: Date.now(), assigneeKind: "agent", ownerId: "agent:fin-1" } as never;
+    const view = render(<Page employee={agent} section="work" workspaceId={teamWorkspace} sharedTasks={[task, open]} />);
+    const recent = within(screen.getByRole("list", { name: "Recent work" }));
+    expect(recent.getByText("Close the books")).toBeTruthy();
+    expect(recent.queryByText("Open the books")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Runs" })).toBeNull();
+    view.rerender(<Page employee={agent} section="work" workspaceId={teamWorkspace} sharedTasks={[]} />);
+    expect(screen.queryByRole("heading", { name: "Recent work" })).toBeNull();
   });
 
   it("lists only active tool grants and offers Tool policy when the callback exists", async () => {
@@ -481,7 +630,7 @@ describe("EmployeePage", () => {
     await screen.findByText("gmail · inbox");
     expect(screen.queryByText("gmail · old")).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/employee-tools/fin-1/policy", expect.anything());
-    fireEvent.click(screen.getByRole("button", { name: "Manage in Tool policy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change what it may do" }));
     expect(onOpenToolPolicy).toHaveBeenCalledWith("fin-1");
   });
 
@@ -489,13 +638,13 @@ describe("EmployeePage", () => {
     const fetchMock = stubPolicy();
     const { unmount } = render(<Page section="tools" employee={agent} />);
     await screen.findByText("gmail · inbox");
-    expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
-    expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change what it may do" })).toBeNull();
+    expect(screen.getByText("You cannot change what it may do from here.")).toBeTruthy();
     unmount();
     fetchMock.mockClear();
     render(<Page section="tools" employee={agent} workspaceId="ws-1" onOpenToolPolicy={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
-    expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change what it may do" })).toBeNull();
+    expect(screen.queryByText(/personal workspace/)).toBeNull();
     await waitFor(() => expect((fetchMock.mock.calls as unknown as [RequestInfo][]).map(([url]) => String(url)).filter((url) => url.startsWith("/api/employee-tools"))).toEqual([]));
     expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
   });
@@ -602,13 +751,12 @@ describe("EmployeePage", () => {
   it("states an unavailable policy without implying access", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
     render(<Page section="tools" employee={agent} />);
-    await screen.findByText("Tool policy is unavailable; no tool access is implied.");
+    await screen.findByText("What it may do is unavailable; no tool access is implied.");
   });
 
   it("offers the Outputs link-out only when wired", () => {
     const onOpenOutputs = vi.fn();
     const { rerender } = render(<Page section="work" employee={agent} onOpenOutputs={onOpenOutputs} />);
-    expect(screen.getByText(/Outputs and handoffs are listed in the Outputs page\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open outputs" }));
     expect(onOpenOutputs).toHaveBeenCalledWith("fin-1");
     rerender(<Page section="work" employee={agent} />);

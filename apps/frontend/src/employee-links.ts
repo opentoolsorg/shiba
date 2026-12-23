@@ -3,7 +3,8 @@ import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
 import { pathForView, readNavigationView } from "./app-navigation";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 
-export const EMPLOYEE_SECTIONS = ["profile", "chat", "work", "goals", "tools", "slack", "access"] as const;
+/** `chat` is the middle of the page. `result` is the Result tab, `work` and `goals` are in Tasks, and the others are the rows of Setup. */
+export const EMPLOYEE_SECTIONS = ["profile", "chat", "result", "work", "goals", "tools", "slack", "access"] as const;
 export type EmployeeSection = (typeof EMPLOYEE_SECTIONS)[number];
 export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
   EMPLOYEE_SECTIONS.some((section) => section === value);
@@ -13,9 +14,9 @@ const OPEN_WORKSPACE = "current";
 
 export interface EmployeeLink {
   employeeId: string;
-  /** Null is the personal workspace. `current` lasts until the open workspace is known. */
+  /** Null names no workspace: the one that is open. The personal workspace has no id, so its links are null too. `current` lasts until the open workspace is known. */
   workspaceId: string | null;
-  /** Absent means Profile. An unknown or repeated value is read as absent, never as a refusal. */
+  /** Absent means the chat. An unknown or repeated value is read as absent, never as a refusal. */
   section?: EmployeeSection;
 }
 export type EmployeeLinkIntent = EmployeeLink | "invalid" | null;
@@ -46,7 +47,7 @@ export function employeeLinkHref(link: EmployeeLink): string | null {
   if (!isEmployeeId(link.employeeId) || (link.workspaceId !== null && !isTeamWorkspaceId(link.workspaceId))) return null;
   const params = new URLSearchParams({ employee: link.employeeId });
   if (link.workspaceId) params.set("workspace", link.workspaceId);
-  if (link.section && link.section !== "profile") params.set("section", link.section);
+  if (link.section) params.set("section", link.section);
   return `${pathForView("custom-agents")}?${params.toString()}`;
 }
 
@@ -91,7 +92,9 @@ export function resolveEmployeeLink(link: EmployeeLinkIntent, context: EmployeeL
   if (directory.loading) return { kind: "loading" };
   // The route below puts the open workspace here. A reader without an account has only the personal one.
   if (link.workspaceId === OPEN_WORKSPACE && context.actorId && !directory.error) return { kind: "loading" };
-  const target = link.workspaceId === OPEN_WORKSPACE ? "" : link.workspaceId ?? "";
+  // An older link names no workspace. It opens from the list of the open one, and says no more than "unavailable" about any other.
+  const target = link.workspaceId === OPEN_WORKSPACE ? "" : link.workspaceId ?? directory.selectedWorkspaceId;
+  if (target && link.workspaceId === null && directory.error) return { kind: "unavailable" };
   if (target ? !isMember(directory, context.actorId, target) : !context.personalAllowed) return { kind: "unavailable" };
   if (directory.selectedWorkspaceId !== target) return directory.error ? { kind: "unavailable" } : { kind: "loading" };
   if (!agents.enabled) return directory.error ? { kind: "unavailable" } : { kind: "loading" };
@@ -133,7 +136,7 @@ const readCurrentLink = (): EmployeeLinkIntent =>
  * Owns `?employee=` on the Employees view. Opening pushes an entry so Back returns
  * to the roster; closing after a refusal or a workspace switch replaces it. A
  * linked workspace is requested once, only through verified membership and only
- * where the reader may use it. A workspace the reader picks always wins: the
+ * where the reader may use it. A link without a workspace never switches it. A workspace the reader picks always wins: the
  * picker calls `clearForWorkspaceSelection` before it switches, and any other
  * change of selection away from the link's workspace drops the employee instead
  * of being switched back.
@@ -211,8 +214,8 @@ export function useEmployeeLinkRoute(
   /** Call before a person-initiated workspace switch; the employee never outlives it. */
   const clearForWorkspaceSelection = useCallback((workspaceId: string) => {
     if (!link) return;
-    if (link === "invalid" || (link.workspaceId ?? "") !== workspaceId) close("replace");
-  }, [link, close]);
+    if (link === "invalid" || (link.workspaceId ?? directory.selectedWorkspaceId) !== workspaceId) close("replace");
+  }, [link, directory.selectedWorkspaceId, close]);
 
   useEffect(() => {
     if (!link || link === "invalid" || directory.loading || directory.error || !directory.verified) return;
@@ -222,10 +225,16 @@ export function useEmployeeLinkRoute(
       writeLocation(employeeLinkHref(next) ?? pathForView("custom-agents"), "replace");
       return;
     }
-    const target = link.workspaceId ?? "";
-    if (target ? !isMember(directory, actorId, target) : !personalAllowed) return;
-    const key = linkKey(link);
     const selected = directory.selectedWorkspaceId;
+    const target = link.workspaceId ?? selected;
+    if (target ? !isMember(directory, actorId, target) : !personalAllowed) return;
+    const key = linkKey({ ...link, workspaceId: target });
+    if (link.workspaceId === null) {
+      // It belongs to the workspace in which it opened, so it does not outlive a switch either.
+      if (settled.current === null) settled.current = key;
+      else if (settled.current !== key) close("replace");
+      return;
+    }
     if (settled.current === key) {
       if (selected !== target) close("replace");
       return;

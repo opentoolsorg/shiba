@@ -1,11 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, MessageSquare, PanelLeft, PanelRight, Plus, Users } from "lucide-react";
+import { PanelLeft, PanelRight, Users } from "lucide-react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
-import type { CustomAgentWire } from "./CustomAgentsView";
-import type { WebThread } from "../agent-threads";
-import { threadAgentId } from "../agent-threads";
 import { employeeRole, starterTasks, type EmployeeRole } from "../employee-roles";
-import type { EmployeeTemplate } from "../employee-templates";
 import { AgentAvatar as BaseAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
 import { QUIET_BUTTON } from "./ui/button-classes";
@@ -37,8 +33,8 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
   const text = state === "pending"
     ? { heading: `Opening ${name}…`, body: "Its newest thread is loading. Nothing from another employee is shown or sent while this finishes." }
     : state === "unavailable"
-      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this employee's conversation is shown, and this employee's composer is not open. Reload to try again, or start a new thread." }
-      : { heading: `What should ${name} work on?`, body: "Start a new thread, or pick an earlier one from the list. Details, Library and Computer show what this employee is and what it has done." };
+      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this employee's conversation is shown, and this employee's composer is not open. Reload to try again, or start a new chat." }
+      : { heading: `What should ${name} work on?`, body: "Start a new chat, or pick an earlier one from the list. Details, Library and Computer show what this employee is and what it has done." };
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center" aria-busy={state === "pending"}>
       <AgentAvatar agentId={agentId} name={name} mascotPreset={mascotPreset} avatar={avatar} look={look} slug={slug} role={role} large />
@@ -48,44 +44,11 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
         <div role="status" aria-busy="true" className="flex w-full max-w-xs flex-col gap-2"><span className="sr-only">Loading…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-2/3" aria-hidden="true" /></div>
       ) : (
         <button type="button" disabled={busy} onClick={onStart} className={viewButtonClass}>
-          Start a thread with {name}
+          Start a chat with {name}
         </button>
       )}
     </div>
   );
-}
-
-export function AgentSidebar({ agents, threads, selectedId, onOpenThread, onNewThread, onManage, onOpenAgent }: {
-  agents: CustomAgentWire[]; threads: WebThread[]; selectedId?: string | null;
-  onOpenThread: (id: string) => void; onNewThread: (agent?: CustomAgentWire) => void; onManage: () => void;
-  /** Opens this bot's page with its panel; falls back to its newest thread. */
-  onOpenAgent?: (agent?: CustomAgentWire) => void;
-}) {
-  const [open, setOpen] = useState(true);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({ shiba: true });
-  const id = useId();
-  const rows = [{ id: "shiba", name: "Shiba", agent: undefined as CustomAgentWire | undefined }, ...agents.map((agent) => ({ id: agent.id, name: agent.config.name, agent }))];
-  return <section aria-label="Employees" className="min-h-0 overflow-y-auto border-t border-(--border-1) py-2">
-    <div className="flex items-center justify-between">
-      <button type="button" className={`${quietButton} gap-2 text-xs`} aria-expanded={open} aria-controls={`${id}-agents`} onClick={() => setOpen(!open)}><ChevronDown aria-hidden="true" className={`size-3.5 ${open ? "" : "-rotate-90"}`} />Employees</button>
-      <button type="button" className={quietButton} aria-label="New employee" onClick={onManage}><Plus aria-hidden="true" className="size-4" /></button>
-    </div>
-    <div id={`${id}-agents`} hidden={!open}>{rows.map((row) => {
-      const isExpanded = expanded[row.id] ?? false;
-      const children = threads.filter((thread) => row.agent ? threadAgentId(thread) === row.id : !threadAgentId(thread) || !agents.some((agent) => agent.id === threadAgentId(thread)));
-      return <div key={row.id}>
-        <div className="flex items-center">
-          <button type="button" aria-expanded={isExpanded} aria-controls={`${id}-${row.id}`} className={`${quietButton} min-w-0 flex-1 justify-start gap-2 text-left text-[13px]`} onClick={() => setExpanded((current) => ({ ...current, [row.id]: !isExpanded }))}><AgentAvatar agentId={row.agent?.id} name={row.name} mascotPreset={row.agent?.config.mascotPreset} avatar={row.agent?.config.avatar} look={row.agent?.config.look} slug={row.agent?.slug} role={employeeRole(row.agent?.slug, row.agent?.config.roleTemplateId)} size={28} /><span className="truncate">{row.name}</span></button>
-          <button type="button" className={quietButton} aria-label={`New thread with ${row.name}`} onClick={() => onNewThread(row.agent)}><Plus aria-hidden="true" className="size-4" /></button>
-          <button type="button" className={quietButton} aria-label={`${isExpanded ? "Collapse" : "Expand"} ${row.name} threads`} aria-expanded={isExpanded} aria-controls={`${id}-${row.id}`} onClick={() => setExpanded((current) => ({ ...current, [row.id]: !isExpanded }))}>{isExpanded ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}</button>
-        </div>
-        <div id={`${id}-${row.id}`} hidden={!isExpanded} className="pl-5">
-          <button type="button" className={`${quietButton} w-full justify-start gap-2 text-xs`} onClick={() => onNewThread(row.agent)}><MessageSquare aria-hidden="true" className="size-3.5" />New thread</button>
-          {children.map((thread) => <button key={thread.id} type="button" aria-current={thread.id === selectedId ? "page" : undefined} className={`${quietButton} w-full justify-start gap-2 text-left text-xs ${thread.id === selectedId ? "bg-(--secondary) text-(--fg)" : ""}`} onClick={() => onOpenThread(thread.id)}><MessageSquare aria-hidden="true" className="size-3.5 shrink-0" /><span className="truncate">{thread.name || "Untitled thread"}</span></button>)}
-        </div>
-      </div>;
-    })}</div>
-  </section>;
 }
 
 export function AgentPageHeader({ name, slug, role, agentId, mascotPreset, look, detailsOpen, onToggleDetails, onExpandSidebar, onShareWithTeam }: { name: string; slug?: string; role?: EmployeeRole; agentId?: string; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; detailsOpen: boolean; onToggleDetails: () => void; onExpandSidebar?: () => void; onShareWithTeam?: () => void }) {

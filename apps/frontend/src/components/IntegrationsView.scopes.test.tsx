@@ -52,7 +52,7 @@ function stubIntegrationsFetch() {
 describe("IntegrationsView scopes", () => {
   it("opens the personal vault from Saved logins and the team vault in workspace integrations", async () => {
     stubIntegrationsFetch();
-    const view = render(<IntegrationsView actorId="owner@example.test" />);
+    const view = render(<IntegrationsView initialPart="connectors" actorId="owner@example.test" />);
     (await screen.findByRole("tab", { name: "Saved logins" })).click();
     expect(await screen.findByText("Personal vault")).toBeTruthy();
     expect(fetch).toHaveBeenCalledWith("/api/browser-logins", expect.anything());
@@ -60,8 +60,8 @@ describe("IntegrationsView scopes", () => {
     const workspaceId = `ws_${"b".repeat(24)}`;
     view.rerender(<IntegrationsView actorId="owner@example.test" workspaceId={workspaceId} workspaceName="Example team" workspaceRole="owner" />);
     expect(screen.queryByText("Personal vault")).toBeNull();
-    (await screen.findByRole("button", { name: "Browser logins" })).click();
-    expect(await screen.findByText("Example team", { exact: true })).toBeTruthy();
+    // The breadcrumb and the vault both name the team.
+    expect(await screen.findAllByText("Example team", { exact: true })).toHaveLength(2);
     expect(fetch).toHaveBeenCalledWith(`/api/browser-logins?workspaceId=${workspaceId}`, expect.objectContaining({
       headers: { "X-Shiba-Workspace": workspaceId },
     }));
@@ -69,7 +69,7 @@ describe("IntegrationsView scopes", () => {
 
   it("renders Personal, Workspace, and Archived tabs for skills", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView actorId="owner@example.test" />);
+    render(<IntegrationsView initialPart="connectors" actorId="owner@example.test" />);
     const skillsTab = await screen.findByRole("tab", { name: "Skills" });
     skillsTab.click();
     await waitFor(() => {

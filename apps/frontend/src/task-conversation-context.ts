@@ -26,6 +26,16 @@ export function taskBrief(task: TeamWorkItem): string {
   return parts.join("\n").trim().slice(0, MAX_BRIEF);
 }
 
+/** The task as a message to its AI employee, for the person to read and send. */
+export function taskRequest(task: TeamWorkItem): string {
+  const parts = [
+    `Please do this task: ${task.title}`,
+    ...(task.objective ? ["", task.objective] : []),
+    ...section("\nDone when", task.doneWhen),
+  ];
+  return parts.join("\n").trim().slice(0, MAX_BRIEF);
+}
+
 export function taskConversationContext(task: TeamWorkItem, employeeId: string): TaskConversationContext {
   return { workspaceId: task.workspaceId, employeeId, taskId: task.id, title: task.title, brief: taskBrief(task) };
 }

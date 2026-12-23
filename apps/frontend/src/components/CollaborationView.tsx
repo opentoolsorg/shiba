@@ -10,6 +10,7 @@ import {
   type FormEvent,
   type JSX,
   memo,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   useCallback,
@@ -46,6 +47,7 @@ import { PresenceStack, typingSummary, presenceChipsFor } from "./collab/Presenc
 import { RoomRail } from "./collab/RoomRail";
 import { CoordinationAuditPanel } from "./collab/CoordinationAuditPanel";
 import { ThreadPane } from "./collab/ThreadPane";
+import { readWorkTaskLink, workTaskUrl } from "./collab/work-task-link";
 import { confirmAction } from "./ui/ConfirmDialog";
 import { EmptyState } from "./ui/EmptyState";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
@@ -58,6 +60,10 @@ import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
 import { memberIdentityLabel } from "../team-workspaces-client";
 import { employeeRole } from "../employee-roles";
+import { INVITED_RUN_NOTICE } from "../run-access";
+import { SharedComputerClient } from "../shared-computer-client";
+import { TeamModelClient } from "../team-model-client";
+import { createTaskRequest } from "../work-mutations";
 
 interface Room {
   roomId: string;
@@ -100,6 +106,22 @@ interface Member {
   actorKind: "human" | "agent";
   role: "owner" | "member" | "agent";
   status: "active" | "removed";
+}
+
+function isDirectMessage(room: Pick<Room, "roomId" | "kind">): boolean {
+  return room.kind === "dm" || room.roomId.startsWith("dm_");
+}
+
+/** The other person of a direct message. The stored title, "DM: a, b", is the same for both people. */
+function directMessagePeer(room: Room, selfUserId: string, members: readonly Member[] = []): string | undefined {
+  if (!selfUserId || !isDirectMessage(room)) return undefined;
+  const people = [...members.filter((member) => member.actorKind === "human").map((member) => member.userId), ...(/^DM: (\S+), (\S+)$/.exec(room.title)?.slice(1) ?? [])];
+  return people.find((userId) => userId.toLowerCase() !== selfUserId.toLowerCase());
+}
+
+/** The name that a room task shows in lists: the first line of its text. */
+function taskNameFrom(task: string): string {
+  return (task.trim().split("\n")[0] ?? "").slice(0, 120).trim();
 }
 
 function memberLabel(member: Member | undefined, fallback: string): string {
@@ -428,6 +450,14 @@ export interface CollaborationViewProps {
   renderApproval?: (handoff: CollaborationExecutionHandoff, refreshRoom: () => void) => ReactNode;
   /** Set by a host that can switch to or create a team workspace; shown instead of rooms when none is selected. */
   teamWorkspaceAction?: { label: string; onSelect: () => void };
+  /** False for a person who joined by invitation: the server refuses their runs, also for a workspace admin. */
+  canStartRuns?: boolean;
+  /** The signed-in person, so that New chat does not offer a chat with yourself. */
+  viewerUserId?: string;
+  /** Opens the viewer's own chat with an AI employee; without it New chat lists no employees. */
+  onChatWithEmployee?: (employeeId: string) => void;
+  /** Opens a workspace task in Work. Without it the link in a message loads the page. */
+  onOpenTask?: (taskId: string) => void;
 }
 
 type DetailTab = "members" | "context" | "work" | "coordination" | "slack" | "execution";
@@ -610,6 +640,7 @@ interface MessageHandlers {
   review: (item: Message) => void;
   reassign: (actorId: string, item: Message) => void;
   slackDelivery: (messageId: string, linkId: string) => void;
+  openTask: (event: MouseEvent<HTMLAnchorElement>, taskId: string) => void;
 }
 
 /** One object for the life of the view whose calls reach the handlers of the latest render. */
@@ -657,6 +688,7 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
   const agent = item.senderKind === "agent";
   const time = messageTimeFormatter.format(new Date(item.createdAt));
   const card = isCardMessage(item.messageKind) && !item.deletedAt;
+  const workTask = workspaceId && !agent && !item.deletedAt ? readWorkTaskLink(item.body, workspaceId, window.location.origin) : null;
   return (
     <MessageRow
       id={messageElementId(workspaceId, roomId, item.messageId)}
@@ -730,8 +762,9 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
           </div>
         </form>
       ) : card ? null : (
-        <MessageBody body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(item)} markdown={isEmployeeAnswer(item)} />
+        <MessageBody body={workTask?.text ?? item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(item)} markdown={isEmployeeAnswer(item)} />
       )}
+      {workTask && !editing ? <a href={workTask.href} onClick={(event) => on.openTask(event, workTask.taskId)} className={`${viewButtonClass} mt-1 w-fit`}>Open in Work</a> : null}
       {pending ? <span role="status" className="mt-0.5 text-[12px] text-(--muted-foreground-2)">Sending…</span> : null}
       {(item.attachments ?? []).length > 0 ? (
         <ul aria-label="Attachments" className={`mt-1 flex w-full flex-wrap gap-1.5 ${own ? "justify-end" : ""}`}>
@@ -880,6 +913,10 @@ function ScopedCollaborationView({
   onTaskDraftConsumed,
   renderExecution,
   renderApproval,
+  canStartRuns = true,
+  viewerUserId,
+  onChatWithEmployee,
+  onOpenTask,
 }: CollaborationViewProps): JSX.Element {
   const api = useCallback(
     <T,>(path: string, init?: RequestInit) =>
@@ -896,6 +933,7 @@ function ScopedCollaborationView({
     dm: 0,
     room: 0,
   });
+  const [hasChannels, setHasChannels] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedMessageRef[]>([]);
   const [activeRoomId, setActiveRoomId] = useState(initialRoomId ?? "");
   const [detail, setDetail] = useState<RoomDetail | null>(null);
@@ -1011,7 +1049,6 @@ function ScopedCollaborationView({
     messageInput.current?.focus();
     onMentionConsumed?.(incomingMention.id);
   }, [incomingMention, activeRoomId, detail, onMentionConsumed, openThreadId, updateMessageDraft]);
-  const [taskId, setTaskId] = useState("");
   const [task, setTask] = useState("");
   const [draftReplacement, setDraftReplacement] = useState<{ id: string; roomId: string; previousTask: string; text: string; provenance: string } | null>(null);
   const [draftExpiryTick, setDraftExpiryTick] = useState(0);
@@ -1031,6 +1068,8 @@ function ScopedCollaborationView({
   const [personalExecutionMode, setPersonalExecutionMode] = useState(false);
   const [showTeamModels, setShowTeamModels] = useState(false);
   const [showSharedComputer, setShowSharedComputer] = useState(false);
+  /** The room that these answers are for, and what an invited person can use there. */
+  const [invitedTools, setInvitedTools] = useState({ roomId: "", textSessions: false, sharedComputer: false });
   const [showBootstrapVerification, setShowBootstrapVerification] = useState(false);
   const [personalGrant, setPersonalGrant] = useState<PersonalExecutionGrant | null>(null);
   const personalGrantIntent = useRef("");
@@ -1094,7 +1133,6 @@ function ScopedCollaborationView({
     setCopyLinkStatus("");
     setTask("");
     setDraftReplacement(null);
-    setTaskId("");
     setRepoUrl("");
     setWorkDestination("repository");
     setDeliverablePath("reports/employee-summary.md");
@@ -1299,7 +1337,9 @@ function ScopedCollaborationView({
       for (const kind of ["channel", "dm", "room"] as const) {
         if (read.stopped) break;
         try {
-          const listed = (await loadRoomsForTab<{ rooms: Room[] }>(api, kind)).filter((room) => !room.archivedAt);
+          const all = await loadRoomsForTab<{ rooms: Room[] }>(api, kind);
+          if (kind === "channel" && !read.stopped) setHasChannels(all.length > 0);
+          const listed = all.filter((room) => !room.archivedAt);
           for (const room of listed) {
             const { lastMessageSeq } = room;
             let unreadCount = room.unreadCount ?? 0;
@@ -1487,7 +1527,9 @@ function ScopedCollaborationView({
     };
   }, [api]);
 
+  // The server lists computers only for the people who run this installation.
   useEffect(() => {
+    if (!canStartRuns) return;
     let cancelled = false;
     void api<{ computers?: PairedComputer[] }>("/api/computers")
       .then((result) => {
@@ -1504,7 +1546,7 @@ function ScopedCollaborationView({
     return () => {
       cancelled = true;
     };
-  }, [api]);
+  }, [api, canStartRuns]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -1811,7 +1853,13 @@ function ScopedCollaborationView({
     setDraftReplacement(null);
     onTaskDraftConsumed?.(incomingTaskDraft.id);
   };
-  const recipients = members.filter((member) => member.actorId !== effectiveActorId);
+  /** Without a run of their own, a person can only assign a task to another person. */
+  const canAskEmployee = canStartRuns || personalExecutionMode;
+  const recipient = members.find((member) => member.actorId === recipientActorId);
+  /** In a team, work for a person is a saved task in Work. Only work for an AI employee is a handoff with an approval. */
+  const assignsPerson = Boolean(workspaceId) && (recipient ? recipient.actorKind === "human" : !canAskEmployee);
+  const asksEmployee = canAskEmployee && !assignsPerson;
+  const recipients = members.filter((member) => member.actorId !== effectiveActorId && (canAskEmployee || member.actorKind === "human"));
   // Mirrors the request body sent below: grantedCapabilities is never set, so the
   // backend applies this default — a parent can only be continued when its own
   // grants cover it and both its lineage and shared root budget allow another handoff.
@@ -1826,14 +1874,42 @@ function ScopedCollaborationView({
         (handoff.grantedCapabilities ?? []).includes(capability),
       ) &&
       (handoff.recipientActorId === effectiveActorId ||
-        handoff.senderUserId === detail?.currentUserId) &&
-      handoff.taskId === taskId.trim(),
+        handoff.senderUserId === detail?.currentUserId),
   );
   const parentUnavailable = !!parentHandoffId && !parentHandoffs.some((handoff) => handoff.handoffId === parentHandoffId);
   const ownsRoom = members.some(
     (member) => member.role === "owner" && member.userId === detail?.currentUserId,
   );
   const canManageMembers = detail?.canManageMembers ?? ownsRoom;
+  // Funded sessions and the shared computer are for invited people too, but only when somebody set them up.
+  const workTabOpen = detailsOpen && detailTab === "work";
+  useEffect(() => {
+    if (canStartRuns || !workspaceId || !workTabOpen || !activeRoomId.startsWith("room_") || !currentUserId) return;
+    const controller = new AbortController();
+    const usable = (read: () => Promise<boolean>) => Promise.resolve().then(read).catch(() => false);
+    void Promise.all([
+      usable(async () => (await new TeamModelClient(workspaceId, activeRoomId, currentUserId).state(controller.signal)).grants.length > 0),
+      usable(async () => {
+        const state = await new SharedComputerClient({ workspaceId, roomId: activeRoomId, actorId: currentUserId }).state(controller.signal);
+        return state.available || state.sessions.length > 0;
+      }),
+    ]).then(([textSessions, sharedComputer]) => {
+      if (!controller.signal.aborted) setInvitedTools({ roomId: activeRoomId, textSessions, sharedComputer });
+    });
+    return () => controller.abort();
+  }, [canStartRuns, workspaceId, workTabOpen, activeRoomId, currentUserId]);
+  const invitedHere = invitedTools.roomId === activeRoomId ? invitedTools : null;
+  const canUseTextSessions = canStartRuns || Boolean(invitedHere?.textSessions);
+  const canUseSharedComputer = canStartRuns || Boolean(invitedHere?.sharedComputer);
+  /** The whole team, so that two people with one name also show their address. */
+  const roster = useMemo(() => mentionDirectory((workspaceRoster ?? []).map(({ userId, displayName }) => ({ actorId: `human:${userId}`, actorKind: "human", displayName: displayName ?? "", userId }))), [workspaceRoster]);
+  const peerName = (userId: string) => mentionTarget(roster, `@user:${userId}`)?.label ?? personName(userId);
+  const peerUserId = detail ? directMessagePeer(detail.room, currentUserId, members) : undefined;
+  const roomName = peerUserId ? peerName(peerUserId) : detail?.room.title ?? "";
+  const listedRooms = rooms.map((room) => {
+    const peer = directMessagePeer(room, viewerUserId ?? currentUserId);
+    return peer ? { ...room, title: peerName(peer) } : room;
+  });
 
   const addableProfiles = profiles.filter((profile) => profile.access === undefined || profile.access === "chat" || profile.access === "manage");
 
@@ -1922,6 +1998,7 @@ function ScopedCollaborationView({
       const result = await api<{ dm: Room }>("/api/collaboration/dms", request("POST", { userId }));
       if (activeRoomRef.current !== sourceRoomId) return;
       setDetailsOpen(false);
+      setShowRooms(false);
       if (result.dm.roomId === sourceRoomId && roomListTab === "dm") {
         await refresh(sourceRoomId);
         return;
@@ -2212,9 +2289,33 @@ function ScopedCollaborationView({
     }).finally(() => setBusy(false));
   };
 
+  /** The same task as one from Work's own box, so its owner can work on it there. A message tells the chat. */
+  const assignTask = (taskWorkspaceId: string, owner: Member) => {
+    const title = taskNameFrom(task);
+    const text = task.trim();
+    const roomId = activeRoomId;
+    void mutate(async () => {
+      const saved = await createTaskRequest(taskWorkspaceId, title, { ownerId: owner.actorId, ...(text === title ? {} : { objective: text }) });
+      setTask("");
+      try {
+        await api(`/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages`, request("POST", {
+          body: `@user:${owner.userId} has a new task: ${title}\n${workTaskUrl(taskWorkspaceId, saved.id, window.location.origin)}`,
+        }));
+        toast.success("Task assigned. It is in Work.");
+      } catch {
+        toast.error("The task is in Work, but the message to this chat was not sent.");
+      }
+    });
+  };
+
   const createHandoff = (event: FormEvent) => {
     event.preventDefault();
-    if (!activeRoomId || !taskId.trim() || !recipientActorId || parentUnavailable) return;
+    if (!activeRoomId || !task.trim() || !recipientActorId || busy) return;
+    if (workspaceId && recipient?.actorKind === "human") {
+      assignTask(workspaceId, recipient);
+      return;
+    }
+    if (parentUnavailable) return;
     if (personalExecutionMode && (!personalGrant || personalGrant.snapshot.expiresAt <= Date.now())) {
       setError("Choose a current personal account grant before requesting this task. No deployment account will be substituted.");
       return;
@@ -2243,7 +2344,8 @@ function ScopedCollaborationView({
         `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/handoffs`,
         request("POST", {
           handoffId,
-          taskId: taskId.trim(),
+          // A continued task keeps its name; a new one is named by the first line of its text.
+          taskId: parentHandoffs.find((handoff) => handoff.handoffId === parentHandoffId)?.taskId ?? taskNameFrom(task),
           recipientActorId,
           task: task.trim(),
           ...(selectedMessageIds.length > 0 ? { contextMessageIds: selectedMessageIds } : {}),
@@ -2276,7 +2378,6 @@ function ScopedCollaborationView({
           ...(parentHandoffId ? { parentHandoffId } : {}),
         }),
       );
-      setTaskId("");
       setTask("");
       setRepoUrl("");
       setWorkDestination("repository");
@@ -2349,8 +2450,13 @@ function ScopedCollaborationView({
     },
     reassign: reassignHandoff,
     slackDelivery: queueSlackDeliveryIntent,
+    openTask: (event, taskId) => {
+      if (!onOpenTask || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      onOpenTask(taskId);
+    },
   });
-  const canAddPeople = canManageMembers && detail?.room.kind !== "dm";
+  const canAddPeople = canManageMembers && Boolean(detail && !isDirectMessage(detail.room));
   const roomEmployees = mentions.targets.filter((target) => target.kind === "agent");
   const firstEmployee = roomEmployees[0];
   const onlyEmployee = mentions.targets.length === 2 && roomEmployees.length === 1 ? firstEmployee : undefined;
@@ -2366,8 +2472,9 @@ function ScopedCollaborationView({
     updateMessageDraft(openThreadId, (current) => `${current}${current && !/\s$/.test(current) ? " " : ""}@${label} `);
     messageInput.current?.focus();
   };
-  const emptyRoomText = !workspaceId || detail?.room.kind === "dm"
+  const emptyRoomText = !workspaceId || (detail && isDirectMessage(detail.room))
     ? canAddPeople ? "Say hello below, or bring in the people and AI employees this work needs." : "Say hello below to start the conversation."
+    : onlyEmployee ? `Ask ${onlyEmployee.label} for something. The answer appears here, and everyone in this chat sees it.`
     : firstEmployee ? `Mention @${firstEmployee.label} and ask for something. The answer appears here, and everyone in this chat sees it.`
       : canAddPeople ? "Add an AI employee, then mention it in a message. It answers here, and everyone in this chat sees the answer."
         : "Say hello below. The owner of this chat can add an AI employee that answers here.";
@@ -2379,11 +2486,11 @@ function ScopedCollaborationView({
 
   return (
     <section
-      aria-label="Team conversations"
+      aria-label="Chats"
       className="@container/view relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-(--card) text-(--fg)"
     >
       <header className={`relative z-30 flex min-h-12 shrink-0 items-center gap-3 border-b border-(--border-1) bg-(--chrome) pl-4 pr-1 ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
-        <h1 className="shrink-0 text-sm font-semibold">Team conversations</h1>
+        <h1 className="shrink-0 text-sm font-semibold">Chats</h1>
         <p className="min-w-0 flex-1 truncate text-[13px] text-(--muted-foreground-2)">
           <span className="@max-3xl/view:hidden">{workspaceId ? "Chat with your team. Mention an AI employee and it answers here." : "Chat with your team. Request employee work separately for human approval."}</span>
         </p>
@@ -2422,8 +2529,9 @@ function ScopedCollaborationView({
         <div className={`flex min-h-0 w-full min-w-0 shrink-0 flex-col border-(--border-1) @3xl/view:w-72 @3xl/view:border-r ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
           <RoomRail
             roomListTab={roomListTab}
+            hasChannels={hasChannels}
             tabUnread={tabUnread}
-            rooms={rooms}
+            rooms={listedRooms}
             activePresenceCount={onlineCount}
             savedItems={savedItems}
             activeRoomId={activeRoomId}
@@ -2445,6 +2553,12 @@ function ScopedCollaborationView({
             onVisibility={setRoomVisibility}
             onOpenSaved={openRoomMessage}
             onSetRoomArchived={changeRoomArchive}
+            newChat={workspaceId ? {
+              employees: onChatWithEmployee ? profiles.filter((profile) => profile.access !== "none" && profile.access !== "view").map(({ id, slug, config: { name, roleTemplateId, mascotPreset, look, avatar } }) => ({ id, name, role: employeeRole(slug, roleTemplateId), mascotPreset, look, avatar })) : [],
+              people: (workspaceRoster ?? []).filter((member) => member.userId !== (viewerUserId ?? currentUserId)).map((member) => ({ userId: member.userId, label: member.displayName?.trim() || member.userId })),
+              onEmployee: (id) => onChatWithEmployee?.(id),
+              onPerson: (userId) => void startDirectMessage(userId),
+            } : undefined}
             onSelectRoom={(roomId) => {
               setShowRooms(false);
               if (activeRoomRef.current === roomId) return;
@@ -2464,7 +2578,7 @@ function ScopedCollaborationView({
             <>
               <div className="@container/room flex min-h-0 min-w-0 flex-1 flex-col">
                 <RoomHeader
-                  title={detail.room.title}
+                  title={roomName}
                   visibility={detail.room.visibility}
                   memberCount={members.length}
                   onlineCount={onlineCount}
@@ -2486,6 +2600,7 @@ function ScopedCollaborationView({
                   cursorsShown={showCursors}
                   onShowRooms={() => setShowRooms(true)}
                   onShowPeople={() => openDetails("members")}
+                  workLabel={canStartRuns ? undefined : "Assign a task"}
                   onRequestWork={() => openDetails("work")}
                   onOpenNotes={() => openDetails("context")}
                   onOpenSlack={() => openDetails("slack")}
@@ -2589,7 +2704,7 @@ function ScopedCollaborationView({
                             handoffStatus={item.messageKind === "handoff" ? handoffCardStatus(item, detail) : undefined}
                             routerCandidates={routerCandidates}
                             reviewLabel={handoff?.status === "active" ? (handoff.senderUserId === currentUserId ? "Review request" : "View request") : undefined}
-                            canReassign={item.messageKind === "handoff" && detail.messages.some((message) => message.messageId === item.threadRootId && Boolean(message.body.trim()))}
+                            canReassign={canStartRuns && item.messageKind === "handoff" && detail.messages.some((message) => message.messageId === item.threadRootId && Boolean(message.body.trim()))}
                             canEdit={canEditMessage(item)}
                             canDelete={canDeleteMessage(item)}
                             slackLinks={activeSlackLinks}
@@ -2665,6 +2780,7 @@ function ScopedCollaborationView({
                       onStopReplying={() => setOpenThreadId("")}
                       busy={busy}
                       hint={composerHint}
+                      placeholder={peerUserId ? `Message ${roomName}…` : undefined}
                     />
                   </div>
                 </div>
@@ -3085,15 +3201,22 @@ function ScopedCollaborationView({
 
                     <TabsPanel value="work" id="collaboration-panel-work" keepMounted className="p-3">
                       <h3 className="mb-1 text-xs font-semibold">Handoffs</h3>
-                      <p className="mb-3 text-[12px] text-(--muted-foreground-2)">{handoffSelectionSummary(selectedMessageIds.length, selectedMemoryIds.length)}</p>
+                      <p className="mb-3 text-[12px] text-(--muted-foreground-2)">{assignsPerson
+                        ? `Everyone in this workspace can see the task in Work.${selectedForTask > 0 ? " The selected messages and notes stay in this chat." : ""}`
+                        : handoffSelectionSummary(selectedMessageIds.length, selectedMemoryIds.length)}</p>
+                      {!canStartRuns && <div role="note" className="mb-3 space-y-2 rounded-md border border-(--border-1) p-3 text-xs">
+                        <p>Assign a task to a person here. To ask an employee, mention it in the chat. It answers there with the company&apos;s AI key.</p>
+                        <p className="text-(--muted-foreground-2)">{INVITED_RUN_NOTICE}</p>
+                      </div>}
                       {workspaceId && <div className="mb-3">
                         <label className="block text-xs">Account for this room task<select
                           aria-label="Account for this room task" value={personalExecutionMode ? "personal" : "deployment"}
                           onChange={(event) => {
                             setPersonalExecutionMode(event.target.value === "personal"); setPersonalGrant(null); personalGrantIntent.current = ""; setHandoffRequestId("");
                             if (event.target.value === "personal") { setWorkDestination("repository"); setParentHandoffId(""); }
+                            if (!canStartRuns) setRecipientActorId("");
                           }} className="mt-1 min-h-11 w-full min-w-0 rounded-md border border-(--border-1) bg-(--card) p-2 text-xs">
-                          <option value="deployment">Existing deployment execution</option><option value="personal">My own Claude or Codex account</option>
+                          <option value="deployment">{canStartRuns ? "Existing deployment execution" : "No AI run, a person does it"}</option><option value="personal">My own Claude or Codex account</option>
                         </select></label>
                         {personalExecutionMode && detailTab === "work" && <div className="mt-2"><PersonalExecutionSetup key={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`}
                           workspaceId={workspaceId} actorId={detail.currentUserId} selected={personalGrant}
@@ -3105,18 +3228,18 @@ function ScopedCollaborationView({
                             }
                           }} /></div>}
                       </div>}
-                      {workspaceId && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowBootstrapVerification((shown) => !shown)}>{showBootstrapVerification ? "Close account verification" : "Check my account verification"}</button>{showBootstrapVerification && detailTab === "work" && <BootstrapVerificationPanel identityKey={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`} />}</div>}
-                      {workspaceId && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowTeamModels((shown) => !shown)}>{showTeamModels ? "Close funded text sessions" : "Open funded team text sessions"}</button>{showTeamModels && detailTab === "work" && <TeamModelSessions workspaceId={workspaceId} roomId={activeRoomId} actorId={detail.currentUserId}
+                      {workspaceId && canStartRuns && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowBootstrapVerification((shown) => !shown)}>{showBootstrapVerification ? "Close account verification" : "Check my account verification"}</button>{showBootstrapVerification && detailTab === "work" && <BootstrapVerificationPanel identityKey={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`} />}</div>}
+                      {workspaceId && canUseTextSessions && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowTeamModels((shown) => !shown)}>{showTeamModels ? "Close funded text sessions" : "Open funded team text sessions"}</button>{showTeamModels && detailTab === "work" && <TeamModelSessions workspaceId={workspaceId} roomId={activeRoomId} actorId={detail.currentUserId}
                         messages={detail.messages.filter((item) => item.senderKind === "human" && !item.sourceSlackEventId && !item.sourceSlackTeamId && !item.sourceSlackChannelId && !item.sourceSlackThreadTs && !item.sourceSlackUserId && !item.sourceRunId && !item.sourceHandoffId && !item.sourceArtifactRefs?.length).map((item) => ({ id: item.messageId, author: item.senderUserId, body: item.body }))}
                         notes={(detail.memory ?? []).filter((note) => note.revokedAt === null).map((note) => ({ id: note.id, version: note.version, sha256: note.sha256, title: note.title, body: note.content }))} />}</div>}
-                      {workspaceId && <div className="mb-3 rounded-md border border-(--border-1) p-3">
+                      {workspaceId && canUseSharedComputer && <div className="mb-3 rounded-md border border-(--border-1) p-3">
                         <button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" aria-expanded={showSharedComputer} onClick={() => setShowSharedComputer((shown) => !shown)}>
                           {showSharedComputer ? "Close shared computer" : "Open shared computer"}
                         </button>
                         {showSharedComputer && detailTab === "work" && <SharedComputerSessions key={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`} workspaceId={workspaceId} roomId={activeRoomId} actorId={detail.currentUserId} />}
                       </div>}
                       {reviewableSlackDraft && incomingTaskDraft && <section aria-label={incomingTaskDraft.source === "team-onboarding" ? "Review saved team task" : "Review Slack draft"} className="mb-3 min-w-0 space-y-2 rounded-md border border-(--border-1) bg-(--card) p-3 text-xs">
-                        {incomingTaskDraft.source === "team-onboarding" ? <><p className="font-semibold">Review saved team task</p><p>Saved draft version {incomingTaskDraft.draftTaskVersion} · progress revision {incomingTaskDraft.progressRevision}</p><p>Review before using in room {detail.room.title}. This creates an editable copy; later setup edits do not update it, and the saved version may no longer be current. It grants no employee, source, or tool access. Submitting a room task can share its instructions with room participants and requires normal approval.</p></> : <><p className="font-semibold">Untrusted self-authored Slack statement</p><p>Review before using in room {detail.room.title}. Submitting a room task can share its instructions with that room's participants. Copying here does not send a task or share room context; later Slack edits cannot retract the copied text.</p></>}
+                        {incomingTaskDraft.source === "team-onboarding" ? <><p className="font-semibold">Review saved team task</p><p>Saved draft version {incomingTaskDraft.draftTaskVersion} · progress revision {incomingTaskDraft.progressRevision}</p><p>Review before using in room {roomName}. This creates an editable copy; later setup edits do not update it, and the saved version may no longer be current. It grants no employee, source, or tool access. Submitting a room task can share its instructions with room participants and requires normal approval.</p></> : <><p className="font-semibold">Untrusted self-authored Slack statement</p><p>Review before using in room {roomName}. Submitting a room task can share its instructions with that room's participants. Copying here does not send a task or share room context; later Slack edits cannot retract the copied text.</p></>}
                         <blockquote className="whitespace-pre-wrap wrap-break-word">{incomingTaskDraft.text}</blockquote>
                         {!validSlackDraft && <p role="alert">This draft must contain 1–4,000 characters before it can be used. It has not been shortened.</p>}
                         {task && !replaceReviewed && <p>Your current unsent task will be preserved unless you explicitly confirm its replacement.</p>}
@@ -3124,24 +3247,13 @@ function ScopedCollaborationView({
                           : <button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 py-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50" disabled={!validSlackDraft || busy} onClick={useSlackDraft}>{task ? "Confirm replacing my unsent task" : incomingTaskDraft.source === "team-onboarding" ? "Use saved task in this room" : "Use Slack draft in this room task"}</button>}
                       </section>}
                       <form onSubmit={createHandoff} className="flex flex-col gap-2">
-                        <input
-                          aria-label="Task ID"
-                          value={taskId}
-                          onChange={(event) => {
-                            setTaskId(event.target.value);
-                            setHandoffRequestId("");
-                          }}
-                          maxLength={120}
-                          placeholder="Task ID / grouping key"
-                          className="min-h-11 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
-                        />
-                        <p className="text-[12px] text-(--muted-foreground-2)">
+                        {!assignsPerson && <p className="text-[12px] text-(--muted-foreground-2)">
                           Task instructions, selected messages, notes and employee profile must fit
                           the 4,000-character approval limit. Oversized context is rejected; choose
                           short, relevant sources.
-                        </p>
+                        </p>}
                         <textarea
-                          aria-label="Employee task request"
+                          aria-label={asksEmployee ? "Employee task request" : "Task instructions"}
                           value={task}
                           onChange={(event) => {
                             setTask(event.target.value);
@@ -3152,7 +3264,7 @@ function ScopedCollaborationView({
                           placeholder="Describe the work to request"
                           className="min-h-11 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
                         />
-                        <select
+                        {asksEmployee && <select
                           aria-label="Employee work destination"
                           value={workDestination}
                           disabled={personalExecutionMode}
@@ -3167,8 +3279,8 @@ function ScopedCollaborationView({
                           <option value="artifact-workspace">
                             Artifact workspace (no repository)
                           </option>
-                        </select>
-                        {personalExecutionMode ? <p className="wrap-break-word text-xs text-(--muted-foreground-2)">{personalGrant
+                        </select>}
+                        {!asksEmployee ? null : personalExecutionMode ? <p className="wrap-break-word text-xs text-(--muted-foreground-2)">{personalGrant
                           ? `Pinned personal task: ${personalGrant.snapshot.repoUrl} · ${personalGrant.snapshot.codingModel}. The server resolves the selected account and machine from grant v${personalGrant.version}.`
                           : "Select a current personal grant above. Public repository tasks only; cloud and deployment-machine execution stay unavailable in this mode."}</p> : workDestination === "artifact-workspace" ? (
                           <>
@@ -3203,7 +3315,7 @@ function ScopedCollaborationView({
                             />
                           </>
                         )}
-                        {!personalExecutionMode && (
+                        {canStartRuns && asksEmployee && !personalExecutionMode && (
                           <select
                             aria-label="Employee execution target"
                             value={executionTarget}
@@ -3225,12 +3337,12 @@ function ScopedCollaborationView({
                             ))}
                           </select>
                         )}
-                        <p className="text-[12px] text-(--muted-foreground-2)">
+                        {asksEmployee && <p className="text-[12px] text-(--muted-foreground-2)">
                           Employee app-tool grants cover only supported Shiba Worker actions. Coding
                           harness shell and CLI access are separate and are not restricted by those
                           app-tool grants.
-                        </p>
-                        <select
+                        </p>}
+                        {!assignsPerson && <select
                           aria-label="Parent handoff"
                           value={parentHandoffId}
                           disabled={personalExecutionMode}
@@ -3246,11 +3358,11 @@ function ScopedCollaborationView({
                             const chain = describeHandoffChain(detail?.handoffs ?? [], handoff.handoffId, members);
                             return (
                               <option key={handoff.handoffId} value={handoff.handoffId}>
-                                Continue {chainSummary(chain)} · {handoffsLeftLabel(chain.left)}
+                                Continue {handoff.taskId}: {chainSummary(chain)} · {handoffsLeftLabel(chain.left)}
                               </option>
                             );
                           })}
-                        </select>
+                        </select>}
                         <select
                           aria-label="Handoff recipient"
                           value={recipientActorId}
@@ -3260,7 +3372,7 @@ function ScopedCollaborationView({
                           }}
                           className="min-h-11 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
                         >
-                          <option value="">Select recipient</option>
+                          <option value="">{canAskEmployee || recipients.length > 0 ? "Select recipient" : "No other person is in this chat"}</option>
                           {recipients.map((member) => (
                             <option key={member.actorId} value={member.actorId}>
                               {memberLabel(member, member.userId)} ·{" "}
@@ -3270,11 +3382,12 @@ function ScopedCollaborationView({
                         </select>
                         <button
                           type="submit"
-                          disabled={busy || parentUnavailable || !taskId.trim() || !recipientActorId || !task.trim() || (personalExecutionMode && !personalGrant)}
+                          disabled={busy || !recipientActorId || !task.trim() || (!assignsPerson && (parentUnavailable || (personalExecutionMode && !personalGrant)))}
                           className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                         >
-                          Request / create handoff
+                          {asksEmployee ? "Request / create handoff" : "Assign task"}
                         </button>
+                        {!task.trim() || !recipientActorId ? <p className="text-[12px] text-(--muted-foreground-2)">Write the task and choose who gets it.</p> : null}
                       </form>
                       <ul className="mt-3 flex flex-col gap-2">
                         {detail.handoffs.map((handoff) => (
@@ -3405,7 +3518,7 @@ function ScopedCollaborationView({
                         ))}
                       {detail.handoffs.length === 0 && (
                         <p className="text-xs text-(--muted-foreground-2)">
-                          Request employee work to create an approval and share its results here.
+                          {canStartRuns ? "Request employee work to create an approval and share its results here." : "Results of approved employee work in this chat show here."}
                         </p>
                       )}
                     </TabsPanel>
@@ -3424,7 +3537,7 @@ function ScopedCollaborationView({
                 </div>
               )
             ) : (
-              <EmptyState className="m-auto" icon={MessagesSquare} description="Choose a group chat or create one for your team." />
+              <EmptyState className="m-auto" icon={MessagesSquare} description="Choose a chat, or start one with New chat." />
             )}
         </main>
       </div>

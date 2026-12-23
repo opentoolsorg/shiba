@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkItem } from "../team-work-items";
-import { WorkListFooter, WorkListView, workListGroup } from "./WorkListView";
+import { WorkListView, workListGroup } from "./WorkListView";
 
 afterEach(() => {
   cleanup();
@@ -17,8 +17,8 @@ function task(
   return {
     id,
     workspaceId: "w1",
-    roomId: "r1",
-    roomTitle: "Room",
+    roomId: "",
+    roomTitle: "",
     title,
     assigneeKind: "human",
     status,
@@ -57,6 +57,15 @@ describe("workListGroup", () => {
 });
 
 describe("WorkListView", () => {
+  it("keeps cancelled work out of Done", () => {
+    renderList({ tasks: [...tasks, task("x", "Rejected request", "cancelled", { roomId: "r1", roomTitle: "Room" })] });
+    const done = screen.getByTestId("work-group-done");
+    const cancelled = screen.getByTestId("work-group-cancelled");
+    for (const group of [done, cancelled]) fireEvent.click(within(group).getAllByRole("button")[0]!);
+    expect(within(done).queryByText("Rejected request")).toBeNull();
+    expect(within(cancelled).getByText("Rejected request")).toBeTruthy();
+  });
+
   it("shows the real empty state when there are no tasks", () => {
     renderList({ tasks: [] });
     expect(screen.getByText("No tasks yet")).toBeTruthy();
@@ -227,13 +236,6 @@ describe("WorkListView", () => {
     expect(screen.queryByText("Task 101")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
     expect(screen.getByText("Task 101")).toBeTruthy();
-  });
-
-  it("keeps the personal new-task footer as an explicit opt-in", () => {
-    const onNewTask = vi.fn();
-    render(<WorkListFooter onNewTask={onNewTask} />);
-    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
-    expect(onNewTask).toHaveBeenCalledOnce();
   });
 
   it("disables the done toggle for a task only its reviewer or an admin may complete, and still allows reopening", () => {

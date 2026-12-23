@@ -18,7 +18,9 @@ vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeo
   isAuthorizedRequest: async () => true, resolveUserId: async () => auth.user,
 }));
 vi.mock("agents/routing", () => ({ getAgentByName: async (namespace: { get(name: string): unknown }, name: string) => namespace.get(name) }));
-vi.mock("../src/team-member-auth.js", () => ({ isRestrictedTeamMember: async () => auth.restricted }));
+vi.mock("@shiba/auth/better-auth", async (original) => ({ ...await original<typeof import("@shiba/auth/better-auth")>(),
+  resolveBetterAuthSessionAccount: async () => auth.restricted ? { policy: { kind: "invited" } } : null,
+}));
 
 const owner = "owner@example.test", member = "member@example.test";
 beforeEach(() => { auth.user = member; auth.restricted = false; });
@@ -81,7 +83,7 @@ describe("authoritative team handoff intake", () => {
     const response = await queueCollaborationRun(request(f.workspaceId), f.env, { task: f.task, repoUrl: "https://github.com/example/repo",
       customAgentId: f.profile.id, profileVersion: 1, commandId: f.handoffId, executorAgentName: f.executor, collaborationHandoffId: f.handoffId });
     expect(response?.status).toBe(403);
-    expect(await response?.json()).toMatchObject({ error: expect.stringContaining("personal-provider execution grants") });
+    expect(await response?.json()).toMatchObject({ code: "deployment_operator_required", error: expect.stringContaining("joined by invitation") });
     expect(f.forwarded).toEqual([]);
   });
   it("lets a room member request an owner-added employee and forwards exact server-pinned team scope", async () => {

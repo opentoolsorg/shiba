@@ -7,7 +7,7 @@ This page is for the person who runs Shiba. Use it to test an installation befor
 
 **Shiba is in early access. Do not treat it as production-ready yet.** No complete live run is on record yet. That means approval, container, model, result and pull request in one dated test on a cloud installation. Your own test is the evidence that counts.
 
-Run the tests in your personal workspace, because **Turn into task** and **Approvals** work only there.
+Run the tests in your personal workspace, because **Turn into task** works only there.
 
 ## Check the source on your machine
 

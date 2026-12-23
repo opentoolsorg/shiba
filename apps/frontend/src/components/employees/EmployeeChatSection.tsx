@@ -9,6 +9,7 @@ import type { CustomAgentWire } from "../CustomAgentsView";
 import { MUTED } from "./employee-styles";
 
 const OPEN: ComposerModelGateValue = { blocked: false };
+const CHECKING: ComposerModelGateValue = { blocked: false, checking: true };
 
 /** Why the composer waits. Only the server's answer blocks it: while the status is unknown, the send itself reports a failure. */
 function aiGate(status: WorkspaceAiStatus | null, members: readonly TeamWorkspaceMember[], onOpenAiSettings?: () => void): ComposerModelGateValue {
@@ -38,12 +39,15 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
   onOpenAiSettings?: () => void;
 }): JSX.Element {
   const [status, setStatus] = useState<WorkspaceAiStatus | null>(null);
+  const [checked, setChecked] = useState(false);
   const refresh = useCallback(async () => {
     try {
       const { settings } = await teamWorkspaceRequest<{ settings: WorkspaceAiStatus }>("/api/org/model-keys/settings", { headers: teamWorkspaceHeaders(workspaceId) });
       setStatus(settings);
     } catch {
       setStatus(null);
+    } finally {
+      setChecked(true);
     }
   }, [workspaceId]);
   useEffect(() => {
@@ -53,19 +57,19 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
-  const gate = useMemo(() => aiGate(status, workspaceMembers, onOpenAiSettings), [status, workspaceMembers, onOpenAiSettings]);
+  const gate = useMemo(() => checked ? aiGate(status, workspaceMembers, onOpenAiSettings) : CHECKING, [checked, status, workspaceMembers, onOpenAiSettings]);
   const names = useMemo(() => Object.fromEntries(employees.map((item) => [item.id, item.config.name])), [employees]);
   const { config, slug, id } = employee;
   return (
     <ComposerModelGateProvider value={gate}>
-      <p className={`mb-2 px-1 text-xs ${MUTED}`}>Only you can see this chat. Your company's AI key pays for the replies.</p>
-      {/* On a narrow screen the details sit under the composer and must not push the messages away. */}
-      <div className="flex h-[max(30rem,calc(100dvh-20rem))] min-w-0 flex-col max-xl:[&_aside]:max-h-40">
+      <p className={`mb-1 shrink-0 px-1 text-xs ${MUTED}`}>This chat is for questions and drafts. Only you can see it, and your company's AI key pays for the replies.</p>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <BotRuntimeChat
           agentId={id}
           workspaceId={workspaceId}
           conversationId="default"
           variant="main"
+          foldSteps
           employeeNames={names}
           employee={{ id, slug, name: config.name, role: employeeRole(slug, config.roleTemplateId), mascotPreset: config.mascotPreset, look: config.look, avatar: config.avatar }}
           onTurnEnd={() => void refresh()}

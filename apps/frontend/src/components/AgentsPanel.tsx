@@ -3,19 +3,27 @@ import { type JSX, useId, useState } from "react";
 import { readPinned, writePinned } from "../agent-pins";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
-import { EMPLOYEE_ROLES, employeeRole, employeeRoleLabel } from "../employee-roles";
-import { summarizeAgentStatus } from "../agent-status";
+import { employeeRole } from "../employee-roles";
+import { employeeStatus, type EmployeeStatus } from "../agent-status";
+import { employeeMatches, groupByDepartment } from "../employee-departments";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentThreadList, agentRunState, type ThreadRunState } from "./AgentThreadList";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { statusLabel } from "../ui-helpers";
 import type { SessionItem } from "./SessionsSidebar";
+import { EmployeeDepartments, EmployeeRowText } from "./employees/EmployeeDepartments";
 import { ContextPanel, PanelGroup, PanelIconButton, PanelNavItem } from "./ui/ContextPanel";
 
 const DEFAULT_AGENT_ID = "shiba";
 export interface AgentsPanelProps {
   active: string;
+  /** The employee whose page is on screen. */
+  activeAgentId?: string | null;
   agents?: CustomAgentWire[];
+  /** Status from its one owner; without it the panel reads the threads that it has. */
+  statusFor?: (employee: CustomAgentWire) => EmployeeStatus;
+  /** Title of the employee's newest thread or task, when there is one. */
+  latestWorkFor?: (employeeId: string) => string | null;
   threads?: WebThread[];
   threadsLoading?: boolean;
   runs?: SessionItem[];
@@ -27,6 +35,7 @@ export interface AgentsPanelProps {
   newThreadDisabledReason?: string;
   onSelectThread?: (id: string) => void;
   onSelectRun?: (id: string) => void;
+  /** Given on the personal Chats page, where the same list holds the chats of each employee. */
   onNewChat?: () => void;
   onSearchAll?: () => void;
   onSelectAgent?: (id: string) => void;
@@ -58,10 +67,13 @@ const rowAction =
 const hoverReveal =
   "transition-opacity sm:w-0 sm:overflow-hidden sm:opacity-0 sm:group-focus-within:w-8 sm:group-focus-within:opacity-100 sm:group-hover:w-8 sm:group-hover:opacity-100";
 
-/** Secondary panel for Agents: the default chief of staff plus every custom agent, each with its threads. */
+/** The one list of employees beside a page: the built-in Shiba of a person, then the active employees by department. */
 export function AgentsPanel({
   active,
+  activeAgentId = null,
   agents = [],
+  statusFor,
+  latestWorkFor,
   threads = [],
   threadsLoading = false,
   threadStates,
@@ -116,30 +128,24 @@ export function AgentsPanel({
     subtitle: "",
     threads: defaultThreads.sort(byRecent),
   };
-  const customRows: AgentRow[] = agents
-    .map((agent) => ({
-      id: agent.id,
-      name: agent.config.name,
-      subtitle: "",
-      agent,
-      threads: threads
-        .filter((thread) => thread.id !== "default" && threadAgentId(thread) === agent.id)
-        .sort(byRecent),
-    }))
-    .sort((a, b) => {
-      const roleOrder = (row: AgentRow) => {
-        const role = employeeRole(row.agent?.slug, row.agent?.config.roleTemplateId);
-        return role === "custom" ? EMPLOYEE_ROLES.length : EMPLOYEE_ROLES.findIndex((template) => template.id === role);
-      };
-      return roleOrder(a) - roleOrder(b);
-    });
+  const customRows: AgentRow[] = agents.map((agent) => ({
+    id: agent.id,
+    name: agent.config.name,
+    subtitle: "",
+    agent,
+    threads: threads
+      .filter((thread) => thread.id !== "default" && threadAgentId(thread) === agent.id)
+      .sort(byRecent),
+  }));
+  const statusOf = (agent: CustomAgentWire) =>
+    statusFor?.(agent) ?? employeeStatus(agent, { threads: { state: "ready", items: threads }, threadStates, tasks: { state: "hidden" } });
 
   const query = searchQuery.trim().toLowerCase();
   const matchesIdentity = (row: AgentRow) =>
     !query ||
     row.name.toLowerCase().includes(query) ||
     row.subtitle.toLowerCase().includes(query) ||
-    (row.agent?.slug.toLowerCase().includes(query) ?? false);
+    (row.agent ? employeeMatches(row.agent, query) : false);
   const matchingThreads = (row: AgentRow) =>
     query ? row.threads.filter((thread) => thread.name.toLowerCase().includes(query)) : row.threads;
   const unknownEmployeeIds = new Set(orphanThreads.map(threadAgentId).filter((id) => id !== ""));
@@ -149,13 +155,11 @@ export function AgentsPanel({
     subtitle: "This employee is archived, deleted, or not available to your account",
     threads: orphanThreads.filter((thread) => threadAgentId(thread) === id).sort(byRecent),
   }));
-  const matchingRows = [...(showDefault ? [defaultRow] : []), ...customRows, ...unavailableRows].filter((row) => matchesIdentity(row) || matchingThreads(row).length > 0);
-  const rows = [
-    ...matchingRows.filter((row) => row.id === DEFAULT_AGENT_ID),
-    ...matchingRows.filter((row) => row.id.startsWith("unavailable:")),
-    ...matchingRows.filter((row) => row.agent && pinned.includes(row.id)),
-    ...matchingRows.filter((row) => row.id !== DEFAULT_AGENT_ID && !row.id.startsWith("unavailable:") && !(row.agent && pinned.includes(row.id))),
-  ];
+  const matches = (row: AgentRow) => matchesIdentity(row) || matchingThreads(row).length > 0;
+  // Rows without a department: the built-in Shiba, then threads whose employee is not listed.
+  const looseRows = [...(showDefault ? [defaultRow] : []), ...unavailableRows].filter(matches);
+  const rowById = new Map(customRows.filter(matches).map((row) => [row.id, row]));
+  const departments = groupByDepartment(agents.filter((agent) => rowById.has(agent.id)), statusOf, pinned);
   const sortedRuns = [...runs].sort((a, b) => b.updatedAt - a.updatedAt);
   const recentRuns = sortedRuns.slice(0, 8);
   const selectedRun = sortedRuns.find((run) => run.id === active);
@@ -165,11 +169,168 @@ export function AgentsPanel({
 
   const openThread = (id: string) => onSelectThread?.(id);
 
+  const renderRow = (row: AgentRow) => {
+    const isDefault = row.id === DEFAULT_AGENT_ID;
+    const role = row.agent ? employeeRole(row.agent.slug, row.agent.config.roleTemplateId) : null;
+    const isPinned = Boolean(row.agent && pinned.includes(row.id));
+    const identityMatches = matchesIdentity(row);
+    const threadMatches = matchingThreads(row);
+    const revealMatches = Boolean(query) && threadMatches.length > 0;
+    const isExpanded = revealMatches || (expanded[row.id] ?? (
+      isDefault ||
+      row.threads.some((thread) => thread.id === active) ||
+      (Boolean(query) && row.threads.length > 0)
+    ));
+    const visibleThreads = query && !identityMatches ? threadMatches : row.threads;
+    const state = row.agent ? statusOf(row.agent) : undefined;
+    const status = state?.kind === "needs-you" ? "waiting" : state?.kind === "working" ? "working" : agentRunState(row.threads, threadStates);
+    const threadsId = `${listId}-${row.id}`;
+    const toggleExpanded = () => setExpanded((prev) => ({ ...prev, [row.id]: !isExpanded }));
+
+    if (isDefault) {
+      return (
+        <li key={row.id} className="flex flex-col pb-1">
+          <div className="flex justify-center px-2 pt-1">
+            <div className="group/chief relative w-28">
+              <button
+                type="button"
+                aria-label={`${isExpanded ? "Collapse" : "Expand"} ${row.name} threads`}
+                aria-expanded={isExpanded}
+                aria-controls={threadsId}
+                onClick={toggleExpanded}
+                className={`flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${isExpanded ? "bg-(--surface-subtle)" : "hover:bg-(--card-hover)"}`}
+              >
+                <AgentAvatar
+                  id={DEFAULT_AGENT_ID}
+                  name={row.name}
+                  size={44}
+                  status={status}
+                  decorative
+                />
+                <span className="max-w-full truncate text-xs font-medium text-(--fg)">{row.name}</span>
+              </button>
+              <button
+                type="button"
+                aria-label={`New chat with ${row.name}`}
+                title={newThreadDisabledReason ?? `New chat with ${row.name}`}
+                disabled={Boolean(newThreadDisabledReason)}
+                onClick={() => onNewThread?.(undefined)}
+                className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:pointer-events-none sm:opacity-0 sm:group-focus-within/chief:pointer-events-auto sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:pointer-events-auto sm:group-hover/chief:opacity-100"
+              >
+                <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          {isExpanded && !threadsLoading ? (
+            <AgentThreadList
+              id={threadsId}
+              agentName={row.name}
+              threads={visibleThreads}
+              activeId={active}
+              threadStates={threadStates}
+              onSelect={openThread}
+            />
+          ) : null}
+        </li>
+      );
+    }
+
+    const unavailable = row.id.startsWith("unavailable:");
+    // A team has no private threads, so its rows only open the employee.
+    const hasThreads = showDefault || row.threads.length > 0;
+    const current = row.id === activeAgentId;
+    // Row body opens the agent (newest thread or its empty page); `>` is the only expander.
+    const openHandler = onSelectAgent ?? onOpenAgent;
+    const openAgent = row.agent && openHandler ? () => openHandler(row.id) : undefined;
+    return (
+      <li key={row.id} className="flex flex-col">
+        <div className={`group relative flex min-h-11 items-center rounded-lg px-1 transition-colors ${current ? "bg-(--secondary-hover)" : "hover:bg-(--card-hover)"}`}>
+          <button
+            type="button"
+            disabled={!openAgent && revealMatches}
+            aria-current={current ? "page" : undefined}
+            onClick={openAgent ?? toggleExpanded}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+          >
+            <AgentAvatar
+              id={row.id}
+              name={row.name}
+              mascotPreset={row.agent?.config.mascotPreset}
+              avatar={row.agent?.config.avatar}
+              look={row.agent?.config.look}
+              role={role ?? undefined}
+              size={28}
+              status={status}
+              decorative
+            />
+            {row.agent ? <EmployeeRowText employee={row.agent} status={state} work={isExpanded ? null : latestWorkFor ? latestWorkFor(row.id) : row.threads[0]?.name} showTime={!hasThreads} /> : (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-(--fg)">{row.name}</span>
+                <span className="block truncate text-[12px] text-(--muted-foreground-2)">{row.subtitle}</span>
+              </span>
+            )}
+          </button>
+          {row.agent ? (
+            <button
+              type="button"
+              aria-label={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
+              title={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
+              aria-pressed={isPinned}
+              onClick={() => togglePin(row.id)}
+              className={`${rowAction} ${hoverReveal} ${isPinned ? "sm:w-8 sm:opacity-100" : ""}`}
+            >
+              <Pin className={`size-3.5 ${isPinned ? "fill-current" : ""}`} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
+          {!unavailable && hasThreads ? (
+            <button
+              type="button"
+              aria-label={`New chat with ${row.name}`}
+              title={newThreadDisabledReason ?? `New chat with ${row.name}`}
+              disabled={Boolean(newThreadDisabledReason)}
+              onClick={() => onNewThread?.(row.agent?.id)}
+              className={`${rowAction} disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
+          {hasThreads ? (
+            <button
+              type="button"
+              aria-label={`Show ${row.name} threads`}
+              aria-expanded={isExpanded}
+              aria-controls={threadsId}
+              disabled={revealMatches}
+              onClick={toggleExpanded}
+              className={`${rowAction} disabled:cursor-default`}
+            >
+              <ChevronRight
+                className={`size-3.5 motion-safe:transition-transform motion-safe:duration-150 ${isExpanded ? "rotate-90" : ""}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </button>
+          ) : null}
+        </div>
+        {isExpanded && !threadsLoading ? (
+          <AgentThreadList
+            id={threadsId}
+            agentName={row.name}
+            threads={visibleThreads}
+            activeId={active}
+            threadStates={threadStates}
+            onSelect={openThread}
+          />
+        ) : null}
+      </li>
+    );
+  };
+
   const actions = (
     <>
       {onNewChat ? (
-        <PanelIconButton label="New chat" onClick={onNewChat} quiet>
-          <MessageSquare className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+        <PanelIconButton label="New chat" onClick={onNewChat}>
+          <MessageSquare className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
       {onSearchAll ? (
@@ -200,7 +361,7 @@ export function AgentsPanel({
 
   return (
     <ContextPanel
-      title="Employees"
+      title={onNewChat ? "Chats" : "Employees"}
       actions={actions}
       className={className}
     >
@@ -226,7 +387,7 @@ export function AgentsPanel({
       ) : null}
 
       <div className="flex flex-1 flex-col overflow-y-auto">
-        {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-(--muted-foreground-2)">Loading threads…</p> : null}
+        {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-(--muted-foreground-2)">Loading chats…</p> : null}
         {loading && agents.length === 0 ? (
           <ul aria-label="Loading employees" aria-busy="true" className="flex flex-col gap-1 px-2 py-1">
             {[0, 1, 2].map((row) => (
@@ -246,162 +407,16 @@ export function AgentsPanel({
             Employees couldn’t load: {error}
           </p>
         ) : null}
-        {rows.length === 0 && !loading && !error ? (
+        {looseRows.length === 0 && departments.length === 0 && !loading && !error ? (
           <p className="px-2 py-3 text-center text-[12px] text-(--muted-foreground-1)">
             {query ? "No matching employees" : "No employees yet"}
           </p>
         ) : null}
         <ul className="flex flex-col gap-0.5" aria-label="Employees">
-          {rows.map((row) => {
-            const isDefault = row.id === DEFAULT_AGENT_ID;
-            const role = row.agent ? employeeRole(row.agent.slug, row.agent.config.roleTemplateId) : null;
-            const isPinned = Boolean(row.agent && pinned.includes(row.id));
-            const identityMatches = matchesIdentity(row);
-            const threadMatches = matchingThreads(row);
-            const revealMatches = Boolean(query) && threadMatches.length > 0;
-            const isExpanded = revealMatches || (expanded[row.id] ?? (
-              isDefault ||
-              row.threads.some((thread) => thread.id === active) ||
-              (Boolean(query) && row.threads.length > 0)
-            ));
-            const visibleThreads = query && !identityMatches ? threadMatches : row.threads;
-            const status = agentRunState(row.threads, threadStates);
-            const summary = summarizeAgentStatus(row.threads, threadStates);
-            const progressLabel = row.id.startsWith("unavailable:") ? row.subtitle : (summary.headline?.label ?? "");
-            const progressClass = summary.headline?.tone === "needs-you" ? "text-(--warning-fg)" : "text-(--muted-foreground-2)";
-            const threadsId = `${listId}-${row.id}`;
-            const toggleExpanded = () => setExpanded((prev) => ({ ...prev, [row.id]: !isExpanded }));
-
-            if (isDefault) {
-              return (
-                <li key={row.id} className="flex flex-col pb-1">
-                  <div className="flex justify-center px-2 pt-1">
-                    <div className="group/chief relative w-28">
-                      <button
-                        type="button"
-                        aria-label={`${isExpanded ? "Collapse" : "Expand"} ${row.name} threads`}
-                        aria-expanded={isExpanded}
-                        aria-controls={threadsId}
-                        onClick={toggleExpanded}
-                        className={`flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${isExpanded ? "bg-(--surface-subtle)" : "hover:bg-(--card-hover)"}`}
-                      >
-                        <AgentAvatar
-                          id={DEFAULT_AGENT_ID}
-                          name={row.name}
-                          size={44}
-                          status={status}
-                          decorative
-                        />
-                        <span className="max-w-full truncate text-xs font-medium text-(--fg)">{row.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`New thread with ${row.name}`}
-                        title={newThreadDisabledReason ?? `New thread with ${row.name}`}
-                        disabled={Boolean(newThreadDisabledReason)}
-                        onClick={() => onNewThread?.(undefined)}
-                        className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:pointer-events-none sm:opacity-0 sm:group-focus-within/chief:pointer-events-auto sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:pointer-events-auto sm:group-hover/chief:opacity-100"
-                      >
-                        <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                  {isExpanded && !threadsLoading ? (
-                    <AgentThreadList
-                      id={threadsId}
-                      agentName={row.name}
-                      threads={visibleThreads}
-                      activeId={active}
-                      threadStates={threadStates}
-                      onSelect={openThread}
-                    />
-                  ) : null}
-                </li>
-              );
-            }
-
-            const unavailable = row.id.startsWith("unavailable:");
-            // Row body opens the agent (newest thread or its empty page); `>` is the only expander.
-            const openHandler = onSelectAgent ?? onOpenAgent;
-            const openAgent = row.agent && openHandler ? () => openHandler(row.id) : undefined;
-            return (
-              <li key={row.id} className="flex flex-col">
-                <div className="group relative flex min-h-11 items-center rounded-lg px-1 transition-colors hover:bg-(--card-hover)">
-                  <button
-                    type="button"
-                    disabled={!openAgent && revealMatches}
-                    onClick={openAgent ?? toggleExpanded}
-                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-                  >
-                    <AgentAvatar
-                      id={row.id}
-                      name={row.name}
-                      mascotPreset={row.agent?.config.mascotPreset}
-                      avatar={row.agent?.config.avatar}
-                      look={row.agent?.config.look}
-                      role={role ?? undefined}
-                      size={28}
-                      status={status}
-                      decorative
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-(--fg)">{row.name}</span>
-                      {progressLabel ? <span className={`block truncate text-[12px] ${progressClass}`}>{progressLabel}</span> : null}
-                    </span>
-                  </button>
-                  {row.agent ? (
-                    <button
-                      type="button"
-                      aria-label={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
-                      title={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
-                      aria-pressed={isPinned}
-                      onClick={() => togglePin(row.id)}
-                      className={`${rowAction} ${hoverReveal} ${isPinned ? "sm:w-8 sm:opacity-100" : ""}`}
-                    >
-                      <Pin className={`size-3.5 ${isPinned ? "fill-current" : ""}`} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  ) : null}
-                  {!unavailable ? (
-                    <button
-                      type="button"
-                      aria-label={`New thread with ${row.name}`}
-                      title={newThreadDisabledReason ?? `New thread with ${row.name}`}
-                      disabled={Boolean(newThreadDisabledReason)}
-                      onClick={() => onNewThread?.(row.agent?.id)}
-                      className={`${rowAction} disabled:cursor-not-allowed disabled:opacity-40`}
-                    >
-                      <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    aria-label={`Show ${row.name} threads`}
-                    aria-expanded={isExpanded}
-                    aria-controls={threadsId}
-                    disabled={revealMatches}
-                    onClick={toggleExpanded}
-                    className={`${rowAction} disabled:cursor-default`}
-                  >
-                    <ChevronRight
-                      className={`size-3.5 motion-safe:transition-transform motion-safe:duration-150 ${isExpanded ? "rotate-90" : ""}`}
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
-                  </button>
-                </div>
-                {isExpanded && !threadsLoading ? (
-                  <AgentThreadList
-                    id={threadsId}
-                    agentName={row.name}
-                    threads={visibleThreads}
-                    activeId={active}
-                    threadStates={threadStates}
-                    onSelect={openThread}
-                  />
-                ) : null}
-              </li>
-            );
-          })}
+          {looseRows.map(renderRow)}
+          <EmployeeDepartments groups={departments} openAll={Boolean(query)}>
+            {(agent) => renderRow(rowById.get(agent.id)!)}
+          </EmployeeDepartments>
         </ul>
         {visibleRuns.length > 0 ? (
           <PanelGroup label="Recent runs">

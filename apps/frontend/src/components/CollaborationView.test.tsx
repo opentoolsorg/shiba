@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CollaborationView } from "./CollaborationView";
 import { personalFixture, PERSONAL_WORKSPACE } from "../personal-execution-fixtures";
 import { teamModelFixture, TEAM_MODEL_ROOM } from "../team-model-fixtures";
+import { INVITED_RUN_NOTICE } from "../run-access";
 
 beforeEach(() => vi.stubGlobal("WebSocket", undefined));
 
@@ -50,7 +51,7 @@ describe("CollaborationView room loading", () => {
     }));
     render(<CollaborationView initialRoomId="room-1" />);
     await screen.findByText("Loading conversation…");
-    expect(screen.queryByText("Choose a group chat or create one for your team.")).toBeNull();
+    expect(screen.queryByText("Choose a chat, or start one with New chat.")).toBeNull();
     resolveRoom(Response.json(roomDetail));
     await screen.findByText("Confidential room note");
   });
@@ -198,7 +199,6 @@ describe("CollaborationView explicit own-account request", () => {
     }));
     render(<CollaborationView workspaceId={PERSONAL_WORKSPACE} />);
     await screen.findByRole("heading", { name: "Shared room" }); fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "own-task" } });
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Review this public repository." } });
     fireEvent.change(screen.getByLabelText("Handoff recipient"), { target: { value: "agent:writer-profile" } });
     fireEvent.change(screen.getByLabelText("Account for this room task"), { target: { value: "personal" } });
@@ -592,7 +592,6 @@ describe("CollaborationView room access polling", () => {
     fireEvent.click(screen.getByLabelText("Use shared note Release constraints in next handoff"));
     fireEvent.click(screen.getByLabelText("Include message in next handoff: Confidential room note"));
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "release-plan" } });
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Draft the release plan." } });
     fireEvent.change(screen.getByLabelText("Handoff recipient"), { target: { value: "agent:writer" } });
     fireEvent.click(screen.getByRole("button", { name: "Request / create handoff" }));
@@ -697,7 +696,7 @@ describe("CollaborationView room access polling", () => {
     }));
 
     render(<CollaborationView />);
-    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Group chat name" }), { target: { value: "Release planning" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await screen.findByRole("heading", { name: "Release planning" });
@@ -734,7 +733,6 @@ describe("CollaborationView room access polling", () => {
     render(<CollaborationView />);
     await screen.findByRole("heading", { name: "Shared room" });
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "meeting-summary" } });
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Summarize these meeting notes." } });
     await screen.findByRole("option", { name: "Local · dev-laptop" });
     expect((screen.getByLabelText("Employee execution target") as HTMLSelectElement).value).toBe("sandbox");
@@ -753,7 +751,7 @@ describe("CollaborationView room access polling", () => {
     fireEvent.click(screen.getByRole("button", { name: "Request / create handoff" }));
 
     await waitFor(() => expect(submitted).toMatchObject({
-      taskId: "meeting-summary",
+      taskId: "Summarize these meeting notes.",
       task: "Summarize these meeting notes.",
       executionTarget: { kind: "artifact-workspace", expectedDeliverables: ["reports/meeting-summary.md"] },
       runtime: selection === "sandbox" ? "sandbox" : "local",
@@ -787,7 +785,6 @@ describe("CollaborationView room access polling", () => {
     render(<CollaborationView />);
     await screen.findByRole("heading", { name: "Shared room" });
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "Review" } });
     const options = Array.from((screen.getByLabelText("Parent handoff") as HTMLSelectElement).options);
     expect(options.map((option) => option.value)).toEqual(["", "root-open"]);
   });
@@ -1349,6 +1346,48 @@ describe("CollaborationView embedded team conversation", () => {
     ).toBe(false);
   });
 
+  it("tells an invited person what they can do, and lets them assign a task to a person only", async () => {
+    const peer = { ...roomDetail.members[0]!, actorId: "human:peer@example.test", userId: "peer@example.test", displayName: "Peer", role: "member" };
+    const agent = { ...peer, actorId: "agent:reviewer", displayName: "Reviewer", actorKind: "agent" };
+    const taskId = `task_${"1".repeat(24)}`;
+    const writes: Array<[string, Record<string, unknown>]> = [];
+    const paths: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      paths.push(path);
+      if (init?.method === "POST") {
+        writes.push([path, JSON.parse(String(init.body))]);
+        return jsonResponse(path.endsWith("/work") ? { task: { id: taskId, workspaceId: "ws_team" } } : { message: {} }, 201);
+      }
+      if (path === "/api/collaboration/rooms") return jsonResponse({ rooms: [roomDetail.room] });
+      if (path === "/api/collaboration/rooms/room-1") return jsonResponse({ ...roomDetail, members: [...roomDetail.members, peer, agent] });
+      return jsonResponse({ agents: [], computers: [] });
+    }));
+    render(<CollaborationView workspaceId="ws_team" canStartRuns={false} />);
+    await screen.findByRole("log", { name: "Conversation messages" });
+    expect(screen.queryByText("Request employee work")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Assign a task" }));
+    const work = screen.getByRole("tabpanel", { name: "Work" });
+    expect(within(work).getByRole("note").textContent).toContain(INVITED_RUN_NOTICE);
+    expect(within(work).queryByLabelText("Employee execution target")).toBeNull();
+    // The server refuses these for an account that joined by invitation.
+    for (const name of ["Check my account verification", "Open funded team text sessions", "Open shared computer"]) {
+      expect(within(work).queryByRole("button", { name })).toBeNull();
+    }
+    expect(paths).not.toContain("/api/computers");
+    const recipient = within(work).getByLabelText("Handoff recipient");
+    expect(within(recipient).getByRole("option", { name: /Peer/ })).toBeTruthy();
+    expect(within(recipient).queryByRole("option", { name: /Reviewer/ })).toBeNull();
+    fireEvent.change(recipient, { target: { value: peer.actorId } });
+    fireEvent.change(within(work).getByLabelText("Task instructions"), { target: { value: "Check the brief.\nThe numbers too." } });
+    fireEvent.click(within(work).getByRole("button", { name: "Assign task" }));
+    await waitFor(() => expect(writes).toEqual([
+      ["/api/workspaces/ws_team/work", { title: "Check the brief.", ownerId: peer.actorId, objective: "Check the brief.\nThe numbers too." }],
+      ["/api/collaboration/rooms/room-1/messages", { body: `@user:peer@example.test has a new task: Check the brief.\n${window.location.origin}/work/?workspace=ws_team&task=${taskId}` }],
+    ]));
+    expect(within(work).getByLabelText("Task instructions")).toHaveProperty("value", "");
+  });
+
   it("mounts only authorized available run activity on explicit execution selection and clears it on room denial", async () => {
     const sockets: RoomSocket[] = [];
     vi.stubGlobal(
@@ -1829,11 +1868,11 @@ describe("workspace room patches", () => {
 
 it("starts a live DM from a member profile and opens the DM list", async () => {
   const peer = { actorId: "human:peer@example.test", userId: "peer@example.test", displayName: "Peer", actorKind: "human", role: "member", status: "active" };
-  const dm = { roomId: "dm-1", title: "Peer DM", visibility: "private", kind: "dm", unreadCount: 2 };
+  const dm = { roomId: "dm-1", title: "DM: member@example.test, peer@example.test", visibility: "private", kind: "dm", unreadCount: 2 };
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (path === "/api/collaboration/dms" && init?.method === "POST") return Response.json({ dm });
-    if (path === "/api/collaboration/rooms?kind=dm") return Response.json({ rooms: [dm] });
+    if (path.startsWith("/api/collaboration/rooms?kind=dm")) return Response.json({ rooms: [dm] });
     if (path.startsWith("/api/collaboration/rooms?") || path === "/api/collaboration/rooms") return Response.json({ rooms: [roomDetail.room] });
     if (path === "/api/collaboration/rooms/room-1") return Response.json({ ...roomDetail, members: [...roomDetail.members, peer] });
     if (path === "/api/collaboration/rooms/dm-1") return Response.json({ ...roomDetail, room: dm, members: [...roomDetail.members, peer] });
@@ -1843,7 +1882,9 @@ it("starts a live DM from a member profile and opens the DM list", async () => {
   render(<CollaborationView initialRoomId="room-1" />);
   await screen.findByRole("button", { name: "Message Peer (peer@example.test)" });
   fireEvent.click(screen.getByRole("button", { name: "Message Peer (peer@example.test)" }));
-  await screen.findByRole("heading", { name: "Peer DM" });
+  await screen.findByRole("heading", { name: "Peer" });
+  expect(screen.getByRole("textbox", { name: "Message" }).getAttribute("placeholder")).toBe("Message Peer…");
+  expect(within(screen.getByRole("complementary", { name: "Conversations" })).getByRole("button", { name: /^Peer/ })).toBeTruthy();
   expect(screen.getByRole("radio", { name: /DMs/ }).getAttribute("aria-checked")).toBe("true");
   const call = fetcher.mock.calls.find(([path, init]) => path === "/api/collaboration/dms" && init?.method === "POST");
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({ userId: peer.userId });

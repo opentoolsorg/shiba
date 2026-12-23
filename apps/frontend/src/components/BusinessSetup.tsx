@@ -49,9 +49,11 @@ function Choices<T extends string>({ legend, name, value, items, disabled, onCha
 const template = (id: string) => AGENT_TEMPLATES.find((item) => item.id === id);
 const EMPTY: BusinessDraft = { about: "", voice: "", note: null };
 
-export function BusinessSetup({ workspaceId, status, onSaved, onLater }: {
+export function BusinessSetup({ workspaceId, status, primaryClass = primaryButtonClass, onSaved, onLater }: {
   workspaceId: string;
   status: TeamStartStatus;
+  /** Home makes the button quiet while a person writes a message there. */
+  primaryClass?: string;
   onSaved: (start: TeamStartStatus, employeesAdded: boolean) => void;
   onLater: () => void;
 }): JSX.Element {
@@ -172,7 +174,7 @@ export function BusinessSetup({ workspaceId, status, onSaved, onLater }: {
         </fieldset>
         {problem}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primaryButtonClass} disabled={busy}>
+          <button type="submit" className={primaryClass} disabled={busy}>
             {busy ? "Saving" : employees.length ? `Save and add ${employees.length} ${employees.length === 1 ? "employee" : "employees"}` : "Save"}
           </button>
           <button type="button" className={viewButtonClass} disabled={busy} onClick={() => { setChecking(false); setError(""); }}>Back</button>
@@ -217,7 +219,7 @@ export function BusinessSetup({ workspaceId, status, onSaved, onLater }: {
       ) : null}
       {problem}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryButtonClass} disabled={busy || !type || !firstWork}>{busy ? "Reading your website" : "Continue"}</button>
+        <button type="submit" className={primaryClass} disabled={busy || !type || !firstWork}>{busy ? "Reading your website" : "Continue"}</button>
         <button type="button" className={viewButtonClass} disabled={busy} onClick={onLater}>Not now</button>
       </div>
     </form>

@@ -12,7 +12,7 @@ describe("ShortcutsDialog", () => {
     render(<ShortcutsDialog open onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
     expect(dialog).toBeTruthy();
-    expect(screen.getByText("Next thread")).toBeTruthy();
+    expect(screen.getByText("Next chat")).toBeTruthy();
     expect(screen.getByText("J")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close shortcuts" }));
     expect(onClose).toHaveBeenCalled();

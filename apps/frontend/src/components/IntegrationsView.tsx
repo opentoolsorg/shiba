@@ -1,14 +1,13 @@
 /**
- * IntegrationsView — third-party apps and channels wired into this
- * deployment. Apps (GitHub, and soon Notion/Linear/Jira/Asana), chat &
- * approval channels (Slack, Telegram, Discord), and email. AI-agent
- * providers live on the Agents & MCP page; worker plumbing lives in
- * Settings. Every row is backed by a real API read
- * (`/api/setup/status`, `/api/mailboxes`) or says honestly that it isn't
- * supported yet — no fake toggles.
+ * IntegrationsView — the Apps page. The list of apps comes first
+ * (`MarketplaceApps`). Behind Advanced are the pages for developers and for
+ * setup: accounts, chat channels, MCP servers, custom APIs and packages.
+ * AI-agent providers and worker plumbing live in Settings. Every row is
+ * backed by a real API read (`/api/setup/status`, `/api/mailboxes`) or says
+ * honestly that it isn't supported yet — no fake toggles.
  */
-import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
-import { Search } from "lucide-react";
+import { useContext, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
+import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 import { AGENT_TEMPLATES, type AcpProvidersSnapshot, type AgentPackageTranslationNotice, type EmployeeBundle, type McpCapabilityDirectoryEntry, type McpCapabilityInvocationReceipt, type TeamWorkspaceRole } from "@shiba/shared";
 import { type SetupStatus, useMailboxes, useSetupStatus } from "../live-status";
 import { useSavedSkills } from "../saved";
@@ -44,6 +43,12 @@ import { FounderReconciliationSchedules } from "./FounderReconciliationSchedules
 import { FounderReconciliationAutomaticSlack } from "./FounderReconciliationAutomaticSlack";
 import { FounderStripeAutomaticSlack } from "./FounderStripeAutomaticSlack";
 import { BrowserLoginVault } from "./BrowserLoginVault";
+import { AdvancedApps } from "./apps/AdvancedApps";
+import { appsPartPath, currentAppsPart, type AppsPart } from "./apps/apps-parts";
+import { AppsPartContext, AppsPartLink } from "./apps/AppsPartLink";
+import { FounderSkillLibrary } from "./FounderSkillLibrary";
+import { MarketplaceApps } from "./MarketplaceApps";
+import { SkillMarketplace } from "./SkillMarketplace";
 import { AgentPackageManifestImport } from "./AgentPackageManifestImport";
 import { EmployeeBundleReview } from "./EmployeeBundleReview";
 
@@ -160,23 +165,24 @@ function linearChip(linear: SetupStatus["linear"] | undefined, loading: boolean)
   return <ToneChip tone="neutral" label="Not set up" />;
 }
 
+/** The parts that the personal page shows as tabs. */
 type IntegrationTab = "marketplace" | "skills" | "mcp" | "apis" | "connectors" | "logins" | "templates" | "plugins" | "memory";
 
 interface IntegrationsViewProps {
   onNavigate?: (view: AppNavView) => void;
   onOpenSettings?: (section: "connected-apps") => void;
-  initialTab?: IntegrationTab;
+  /** Opens this part first instead of the one in the address. */
+  initialPart?: AppsPart;
   actorId?: string | null;
   nativeSession?: boolean;
   scope?: Scope;
   workspaceId?: string;
   workspaceName?: string;
   workspaceRole?: TeamWorkspaceRole;
+  /** False for an invited account. The server also keeps MCP servers, MCP tokens and custom APIs from it. */
   allowPersonalScope?: boolean;
   onPersonalScope?: () => void;
   onChooseWorkspace?: () => void;
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
   onAdoptSlackTask?: (task: string) => void;
   onOpenSlackHandoff?: (roomId: string, handoffId: string) => void;
 }
@@ -192,154 +198,219 @@ function localChannelConnectionState(
   return "unknown";
 }
 
-export function IntegrationsView(props: IntegrationsViewProps): JSX.Element {
+/**
+ * Apps: one list of connected apps and apps to add. The developer pages sit behind Advanced at the end,
+ * each with its own address, so old links still open them.
+ */
+export function IntegrationsView({ initialPart, ...props }: IntegrationsViewProps): JSX.Element {
+  const [part, setPart] = useState<AppsPart | null>(() => initialPart ?? currentAppsPart());
+  const page = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    const sync = () => setPart(currentAppsPart());
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  const openPart = (next: AppsPart | null) => {
+    window.history.pushState(null, "", appsPartPath(next));
+    moved.current = true;
+    setPart(next);
+  };
+  // The link that was pressed is gone, so the new page takes focus.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new part is the trigger.
+  useEffect(() => {
+    if (moved.current) page.current?.focus({ preventScroll: true });
+    moved.current = false;
+  }, [part]);
+
   if (!props.workspaceId && props.allowPersonalScope === false) return <section aria-label="Workspace app setup unavailable" className="p-4 text-(--ink)"><h2 className="text-xl">Select a workspace for app setup</h2><p className="mt-2 text-sm">Personal integration setup is unavailable for this session. Choose an active team workspace to view explicitly shared accounts.</p>{props.onChooseWorkspace && <button type="button" className="mt-4 min-h-11 border border-(--line) px-3 text-xs" onClick={props.onChooseWorkspace}>Choose a workspace</button>}</section>;
-  if (props.workspaceId) return <WorkspaceIntegrationSettings key={`${props.actorId}:${props.workspaceId}:${props.workspaceRole}`} {...props} workspaceId={props.workspaceId} />;
-  return <PersonalIntegrationsView {...props} />;
+
+  const scopeKey = `${props.actorId}:${props.workspaceId ?? ""}:${props.workspaceRole}`;
+  const workspaceLabel = props.workspaceId ? props.workspaceName ?? "Workspace" : "Personal";
+  const invited = props.allowPersonalScope === false;
+  return (
+    <AppsPartContext value={openPart}>
+      <div ref={page} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-hidden">
+        {part === null ? (
+          <div className="min-h-0 flex-1 overflow-y-auto bg-(--bg)">
+            <MarketplaceApps actorId={props.actorId?.trim().toLowerCase() ?? null} workspaceId={props.workspaceId} workspaceName={props.workspaceName}
+              workspaceRole={props.workspaceRole} onAddCustom={invited ? undefined : () => openPart("mcp")} operatorSetup={!invited}
+              footer={<AdvancedApps team={Boolean(props.workspaceId)} invited={invited} onNavigate={props.onNavigate} />} />
+          </div>
+        ) : part === "skill-library" ? (
+          <AppsPartPage workspace={workspaceLabel} part={part}>
+            <SkillMarketplace workspaceId={props.workspaceId} canManage={canManageTeam(props.workspaceRole)} onOpenSkills={() => props.onNavigate?.("skills")} />
+            <FounderSkillLibrary workspaceId={props.workspaceId} actorId={props.actorId ?? undefined} canManage={!props.workspaceId || canManageTeam(props.workspaceRole)} />
+          </AppsPartPage>
+        ) : props.workspaceId ? (
+          <WorkspaceAppsPart key={scopeKey} {...props} workspaceId={props.workspaceId} workspaceLabel={workspaceLabel} part={part} />
+        ) : (
+          <PersonalIntegrationsView key={part === "channels" ? "channels" : "tabs"} {...props} initialTab={personalTab(part)} showChannels={part === "channels"} />
+        )}
+      </div>
+    </AppsPartContext>
+  );
 }
 
-function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspaceId: string; onNavigate?: (view: AppNavView) => void }): JSX.Element {
-  const [showPluginImport, setShowPluginImport] = useState(false);
+const canManageTeam = (role: TeamWorkspaceRole | undefined): boolean => role === "owner" || role === "admin";
+
+function personalTab(part: AppsPart): IntegrationTab {
+  // A personal workspace sets up its channels on the Connectors tab, and has no private team reads.
+  return part === "channels" || part === "reads" || part === "skill-library" ? "connectors" : part;
+}
+
+const PART_WORDS: Partial<Record<AppsPart, { title: string; line: string }>> = {
+  connectors: { title: "Accounts and access", line: "Check, reconnect or remove a shared account, and choose who can use it." },
+  channels: { title: "Slack, Teams, Discord and email", line: "Set up the channels where people talk to Shiba." },
+  apis: { title: "Custom APIs", line: "Register a REST API, turn its operations into tools, and choose Ask, Auto or Off for each one." },
+  logins: { title: "Saved logins", line: "Browser sign-ins that approved employee work can use." },
+  "skill-library": { title: "Skill library", line: "Read a skill bundle, then install it for review. Installing gives no app access." },
+  plugins: { title: "Import a package", line: "Paste a declarative manifest. Package code, hooks, scripts, installers, secrets and stdio servers never run." },
+  reads: { title: "Stripe, Meta and HubSpot reads", line: "Private reports that you run and review yourself." },
+};
+
+const BackToApps = (): JSX.Element => (
+  <AppsPartLink part={null} className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-button px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) touch:min-h-11">
+    <ArrowLeft className="size-3.5" aria-hidden="true" />Back to Apps
+  </AppsPartLink>
+);
+
+/** A page behind Advanced: the way back, one title, then its content. */
+function AppsPartPage({ workspace, part, children }: { workspace: string; part: AppsPart; children: ReactNode }): JSX.Element {
+  const words = PART_WORDS[part];
+  return (
+    <>
+      <ViewHeader workspace={workspace} section="Apps" view={words?.title ?? "Advanced"} leading={<BackToApps />} />
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-(--bg)">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8">
+          {words ? <header><h1 className="text-2xl font-semibold text-(--fg)">{words.title}</h1><p className="mt-1 max-w-2xl text-sm text-(--muted-foreground-1)">{words.line}</p></header> : null}
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function WorkspacePluginImport({ workspaceId }: { workspaceId: string }): JSX.Element {
   const [bundleRecipe, setBundleRecipe] = useState<EmployeeBundle | null>(null);
   const [manifestNotice, setManifestNotice] = useState<AgentPackageTranslationNotice | null>(null);
   const [message, setMessage] = useState("");
-  const open = (view: AppNavView) => () => onNavigate?.(view);
-  const scrollToConnectors = () => document.getElementById("workspace-connectors")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  return <section aria-labelledby="workspace-marketplace-title" className="min-w-0">
-    <h2 id="workspace-marketplace-title" className="sr-only">Capability marketplace</h2>
-    <CapabilityMarketplaceCatalog
-      workspaceId={workspaceId}
-      scopeLabel="Workspace"
-      onOpenAgents={open("custom-agents")}
-      onOpenSkills={open("skills")}
-      onOpenMcp={open("agents")}
-      onOpenConnectors={scrollToConnectors}
-      onOpenMemory={open("memory")}
-      onImportPlugin={() => { setShowPluginImport(true); window.requestAnimationFrame(() => document.getElementById("workspace-plugin-import")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
-    />
-    {showPluginImport ? <div id="workspace-plugin-import" className="mx-auto max-w-[920px] px-3.5 pb-8 md:px-6 lg:px-10">
-      <div className="rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold">Import a static agent package</h3>
-            <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">Paste declarative manifest metadata only. Package code, hooks, scripts, installers, secrets, and stdio servers never run.</p>
-          </div>
-          <button type="button" onClick={() => setShowPluginImport(false)} className="min-h-9 border border-(--border-1) px-2.5 text-xs">Close</button>
-        </div>
-        {message ? <p role="status" className="mt-3 border border-(--border-1) bg-(--panel) p-2 text-xs">{message}</p> : null}
-        {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
-        <div className="mt-3"><AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} /></div>
-      </div>
-    </div> : null}
-  </section>;
+  return <>
+    {message ? <p role="status" className="border border-(--border-1) bg-(--panel) p-2 text-xs">{message}</p> : null}
+    {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
+    <AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
+  </>;
 }
 
-function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspaceId: string }): JSX.Element {
+/** A setup panel that reads nothing until someone opens it. */
+function SetupDisclosure({ label, closeLabel = label, defaultOpen = false, children }: { label: string; closeLabel?: string; defaultOpen?: boolean; children: (close: () => void) => ReactNode }): JSX.Element {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="flex flex-col gap-3">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((shown) => !shown)}
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-(--radius-card-sm) border border-(--border-1) bg-(--card) px-4 text-left text-sm font-medium text-(--fg) hover:bg-(--surface-subtle) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
+        {open ? closeLabel : label}
+        <ChevronDown className={`size-4 shrink-0 text-(--muted-foreground-2) transition-transform duration-150 ${open ? "" : "-rotate-90"}`} aria-hidden="true" />
+      </button>
+      {open ? children(() => setOpen(false)) : null}
+    </section>
+  );
+}
+
+/** Slack, Teams and the other chat channels of one team. */
+function WorkspaceChannels(props: IntegrationsViewProps & { workspaceId: string }): JSX.Element {
   const [slackReturn] = useState(() => {
     if (typeof window === "undefined") return null;
     const result = new URLSearchParams(window.location.search).get("slackInstall");
     return result === "pending-review" || result === "cancelled" ? result : null;
   });
-  const [showSlack, setShowSlack] = useState(slackReturn !== null);
-  const slackSetup = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (slackReturn && window.location.hash === "#slack-installations") slackSetup.current?.scrollIntoView();
-  }, [slackReturn]);
-  const [showTeams, setShowTeams] = useState(false);
-  const [showCoworker, setShowCoworker] = useState(false);
-  const [showStripe, setShowStripe] = useState(false);
-  const [showMeta, setShowMeta] = useState(false);
-  const [showHubSpot, setShowHubSpot] = useState(false);
-  const [showReconciliation, setShowReconciliation] = useState(false);
-  const [showFutureComparisons, setShowFutureComparisons] = useState(false);
-  const [showCombinedSlack, setShowCombinedSlack] = useState(false);
-  const [showStripeSlack, setShowStripeSlack] = useState(false);
-  const [showBrowserLogins, setShowBrowserLogins] = useState(false);
-  const [showCustomApis, setShowCustomApis] = useState(false);
-  return <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-4">
-    <WorkspaceCapabilityMarketplace workspaceId={props.workspaceId} onNavigate={props.onNavigate} />
-    <section className="space-y-3 px-4 pt-4">
-      <button type="button" aria-expanded={showBrowserLogins} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" onClick={() => setShowBrowserLogins((shown) => !shown)}>
-        {showBrowserLogins ? "Close browser logins" : "Browser logins"}
-      </button>
-      {showBrowserLogins ? <BrowserLoginVault workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole} /> : null}
-    </section>
-    <section className="space-y-3 px-4">
-      <button type="button" aria-expanded={showCustomApis} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" onClick={() => setShowCustomApis((shown) => !shown)}>
-        {showCustomApis ? "Close custom APIs" : "Custom APIs"}
-      </button>
-      {showCustomApis ? <CustomApisView workspaceId={props.workspaceId} /> : null}
-    </section>
-    <IntegrationsSetupCard workspaceId={props.workspaceId} />
-    <section className="px-4">
-      <ChannelMatrix />
-    </section>
-    <section id="workspace-connectors" aria-label="Workspace connectors">
+  const { workspaceId, actorId, onAdoptSlackTask } = props;
+  const owner = props.workspaceRole === "owner" && Boolean(actorId);
+  return <>
+    {owner && actorId ? (
+      <SetupDisclosure label="Manage Slack installations" closeLabel="Close Slack installation setup" defaultOpen={slackReturn !== null}>
+        {() => <>
+          {slackReturn && <p role="status" className="py-2 text-xs">{slackReturn === "cancelled"
+            ? "Slack authorization was cancelled. Review the bot permissions to start a new request."
+            : "Check for a pending installation below. If you don't see it, select the workspace where you started setup."}</p>}
+          <SlackInstallationsPanel workspaceId={workspaceId} actorId={actorId} />
+        </>}
+      </SetupDisclosure>
+    ) : <p className="text-sm text-(--muted-foreground-1)">A team owner connects Slack and Microsoft Teams.</p>}
+    {owner && props.nativeSession ? (
+      <SetupDisclosure label="Manage Microsoft Teams connection">{() => <TeamsConnectionPanel workspaceId={workspaceId} />}</SetupDisclosure>
+    ) : null}
+    {actorId && onAdoptSlackTask ? (
+      <SetupDisclosure label="Review my Slack task drafts" closeLabel="Close Slack coworker">
+        {() => <SlackCoworkerPanel workspaceId={workspaceId} actorId={actorId} onAdoptTask={onAdoptSlackTask} onOpenHandoff={props.onOpenSlackHandoff} />}
+      </SetupDisclosure>
+    ) : null}
+    <ChannelMatrix />
+  </>;
+}
+
+/** Private founder reports. Each one loads only after a click. */
+function WorkspacePrivateReads({ workspaceId, actorId }: { workspaceId: string; actorId?: string | null }): JSX.Element {
+  if (!actorId) return <p className="text-sm text-(--muted-foreground-1)">Sign in to see your private reads.</p>;
+  const scope = { workspaceId, actorId };
+  return <>
+    <SetupDisclosure label="Review private Stripe reads" closeLabel="Close Stripe read setup">{(close) => <FounderStripeReads {...scope} onClose={close} />}</SetupDisclosure>
+    <SetupDisclosure label="Review private Meta Ads reads" closeLabel="Close Meta read setup">{(close) => <FounderMetaReads {...scope} onClose={close} />}</SetupDisclosure>
+    <SetupDisclosure label="Review private HubSpot reads" closeLabel="Close HubSpot read setup">{(close) => <FounderHubSpotReads {...scope} onClose={close} />}</SetupDisclosure>
+    <SetupDisclosure label="Compare private HubSpot and Stripe captures" closeLabel="Close invoice comparison">{(close) => <FounderReconciliation {...scope} onClose={close} />}</SetupDisclosure>
+    <SetupDisclosure label="Review automatic private comparisons" closeLabel="Close future private comparisons">{(close) => <FounderReconciliationSchedules {...scope} onClose={close} />}</SetupDisclosure>
+    <SetupDisclosure label="Review combined-report Slack sharing" closeLabel="Close combined-report sharing">{(close) => <FounderReconciliationAutomaticSlack {...scope} onClose={close} />}</SetupDisclosure>
+    <SetupDisclosure label="Review Stripe Slack digests" closeLabel="Close Stripe digest sharing">{(close) => <FounderStripeAutomaticSlack {...scope} onClose={close} />}</SetupDisclosure>
+  </>;
+}
+
+function WorkspaceAppsPart({ part, workspaceLabel, ...props }: IntegrationsViewProps & { workspaceId: string; workspaceLabel: string; part: AppsPart }): JSX.Element {
+  const { workspaceId, onNavigate } = props;
+  const openPart = useContext(AppsPartContext);
+  const open = (view: AppNavView) => () => onNavigate?.(view);
+  const page = (children: ReactNode) => <AppsPartPage workspace={workspaceLabel} part={part}>{children}</AppsPartPage>;
+  const invited = props.allowPersonalScope === false;
+  if (invited && (part === "mcp" || part === "apis")) return <>
+    <ViewHeader workspace={workspaceLabel} section="Apps" view={part === "mcp" ? "MCP servers" : "Custom APIs"} leading={<BackToApps />} />
+    <p className="px-4 py-6 text-sm text-(--muted-foreground-1) lg:px-8">Only the person who runs this Shiba can add {part === "mcp" ? "an MCP server" : "a custom API"}. Your team can use the apps on the Apps page.</p>
+  </>;
+  switch (part) {
+    case "connectors": return page(<>
+      {invited ? null : <IntegrationsSetupCard workspaceId={workspaceId} />}
       <WorkspaceConnectorsPanel bindingInputs={UNREAD_PRIVATE_BINDINGS}
-      actorId={props.actorId} workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole}
-      allowPersonalScope={props.allowPersonalScope} onPersonalScope={props.onPersonalScope} />
-    </section>
-    {props.workspaceRole === "owner" && props.actorId && <section ref={slackSetup} id="slack-installations" className="p-4">
-      <button type="button" aria-expanded={showSlack} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowSlack((shown) => !shown)}>
-        {showSlack ? "Close Slack installation setup" : "Manage Slack installations"}
-      </button>
-      {showSlack && <>
-        {slackReturn && <p role="status" className="py-2 text-xs">{slackReturn === "cancelled"
-          ? "Slack authorization was cancelled. Review the bot permissions to start a new request."
-          : "Check for a pending installation below. If you don't see it, select the workspace where you started setup."}</p>}
-        <SlackInstallationsPanel workspaceId={props.workspaceId} actorId={props.actorId} />
-      </>}
-    </section>}
-    {props.nativeSession && props.workspaceRole === "owner" && props.actorId && <section className="space-y-3 p-4">
-      <button type="button" aria-expanded={showTeams} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowTeams((shown) => !shown)}>
-        Manage Microsoft Teams connection
-      </button>
-      {showTeams && <TeamsConnectionPanel workspaceId={props.workspaceId} />}
-    </section>}
-    {props.actorId && props.onAdoptSlackTask && <section className="p-4">
-      <button type="button" aria-expanded={showCoworker} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowCoworker((shown) => !shown)}>{showCoworker ? "Close Slack coworker" : "Review my Slack task drafts"}</button>
-      {showCoworker && <SlackCoworkerPanel workspaceId={props.workspaceId} actorId={props.actorId} onAdoptTask={props.onAdoptSlackTask} onOpenHandoff={props.onOpenSlackHandoff} />}
-    </section>}
-    {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showStripe} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowStripe((shown) => !shown)}>{showStripe ? "Close Stripe read setup" : "Review private Stripe reads"}</button>
-      {showStripe && <FounderStripeReads workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowStripe(false)} />}
-    </section>}
-    {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showMeta} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowMeta((shown) => !shown)}>{showMeta ? "Close Meta read setup" : "Review private Meta Ads reads"}</button>
-      {showMeta && <FounderMetaReads workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowMeta(false)} />}
-    </section>}
-    {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showHubSpot} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowHubSpot((shown) => !shown)}>{showHubSpot ? "Close HubSpot read setup" : "Review private HubSpot reads"}</button>
-      {showHubSpot && <FounderHubSpotReads workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowHubSpot(false)} />}
-    </section>}
-    {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showReconciliation} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowReconciliation((shown) => !shown)}>{showReconciliation ? "Close invoice comparison" : "Compare private HubSpot and Stripe captures"}</button>
-      {showReconciliation && <FounderReconciliation workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowReconciliation(false)} />}
-    </section>}
-    {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showFutureComparisons} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowFutureComparisons((shown) => !shown)}>{showFutureComparisons ? "Close future private comparisons" : "Review automatic private comparisons"}</button>
-      {showFutureComparisons && <FounderReconciliationSchedules workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowFutureComparisons(false)} />}
-    </section>}
-    {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showCombinedSlack} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowCombinedSlack((shown) => !shown)}>{showCombinedSlack ? "Close combined-report sharing" : "Review combined-report Slack sharing"}</button>
-      {showCombinedSlack && <FounderReconciliationAutomaticSlack workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowCombinedSlack(false)} />}
-    </section>}
-    {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showStripeSlack} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowStripeSlack((shown) => !shown)}>{showStripeSlack ? "Close Stripe digest sharing" : "Review Stripe Slack digests"}</button>
-      {showStripeSlack && <FounderStripeAutomaticSlack workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowStripeSlack(false)} />}
-    </section>}</div>;
+        actorId={props.actorId} workspaceId={workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole}
+        allowPersonalScope={props.allowPersonalScope} onPersonalScope={props.onPersonalScope} />
+    </>);
+    case "channels": return page(<WorkspaceChannels {...props} />);
+    case "apis": return page(<CustomApisView workspaceId={workspaceId} />);
+    case "logins": return page(<BrowserLoginVault workspaceId={workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole} />);
+    case "plugins": return page(<WorkspacePluginImport workspaceId={workspaceId} />);
+    case "reads": return page(<WorkspacePrivateReads workspaceId={workspaceId} actorId={props.actorId} />);
+    case "mcp": return <>
+      <ViewHeader workspace={workspaceLabel} section="Apps" view="MCP servers" leading={<BackToApps />} />
+      <ExtensionMcpServersView scope="workspace" workspaceId={workspaceId} />
+    </>;
+    // Templates, skills and memory have pages of their own; for a team the catalog lists them.
+    default: return <>
+      <ViewHeader workspace={workspaceLabel} section="Apps" view="Full catalog" leading={<BackToApps />} />
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+        <CapabilityMarketplaceCatalog workspaceId={workspaceId} scopeLabel="Workspace"
+          onOpenAgents={open("custom-agents")} onOpenSkills={open("skills")} onOpenMemory={open("memory")}
+          onOpenMcp={invited ? undefined : () => openPart?.("mcp")} onOpenConnectors={() => openPart?.("connectors")} onImportPlugin={() => openPart?.("plugins")} />
+      </div>
+    </>;
+  }
 }
 
 function PersonalIntegrationsView({
   onNavigate,
   onOpenSettings,
   initialTab,
+  showChannels,
   actorId,
   scope = "personal",
   onChooseWorkspace,
-  sidebarCollapsed,
-  onToggleSidebar,
-}: IntegrationsViewProps): JSX.Element {
+}: IntegrationsViewProps & { initialTab: IntegrationTab; showChannels: boolean }): JSX.Element {
   const setup = useSetupStatus();
   const mailboxes = useMailboxes();
   const discord = useDiscordConnection();
@@ -349,7 +420,7 @@ function PersonalIntegrationsView({
   );
   const savedSkills = useSavedSkills();
   const [showCapabilityCatalog, setShowCapabilityCatalog] = useState(false);
-  const [showSetupDetails, setShowSetupDetails] = useState(false);
+  const [showSetupDetails, setShowSetupDetails] = useState(showChannels);
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
   const [gmailLoading, setGmailLoading] = useState(true);
   const [externalMcpServerCount, setExternalMcpServerCount] = useState<number | undefined>(undefined);
@@ -369,35 +440,13 @@ function PersonalIntegrationsView({
   const [setupSearch, setSetupSearch] = useState("");
   const [libraryCatalog, setLibraryCatalog] = useState<Array<{ slug: string; name: string; summary: string; installed: boolean }>>([]);
   const [spacesCatalog, setSpacesCatalog] = useState<Array<{ id: string; name: string; template: string }>>([]);
-  const [activeTab, setActiveTab] = useState<IntegrationTab>(() => {
-    if (initialTab) return initialTab;
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const val = params.get("integration") || params.get("view") || params.get("tab");
-      if (val === "skills") return "skills";
-      if (val === "mcp" || val === "mcps") return "mcp";
-      if (val === "apis" || val === "custom-apis") return "apis";
-      if (val === "connectors" || val === "integrations") return "connectors";
-      if (val === "logins") return "logins";
-      if (val === "templates") return "templates";
-      if (val === "plugins") return "plugins";
-      if (val === "memory") return "memory";
-      if (val === "marketplace") return "marketplace";
-    }
-    return "connectors";
-  });
+  const openPart = useContext(AppsPartContext);
+  // The address owns the tab, so Back returns to the one before.
+  const activeTab = initialTab;
   const [bundleRecipe, setBundleRecipe] = useState<EmployeeBundle | null>(null);
   const [manifestNotice, setManifestNotice] = useState<AgentPackageTranslationNotice | null>(null);
   const [marketplaceMessage, setMarketplaceMessage] = useState("");
-  const selectTab = (tab: IntegrationTab) => {
-    setActiveTab(tab);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("integration", tab);
-      if (url.pathname === "/settings/") url.searchParams.set("tab", "integrations");
-      window.history.replaceState(null, "", url.toString());
-    }
-  };
+  const selectTab = (tab: IntegrationTab) => openPart?.(tab);
 
   const setupQuery = setupSearch.trim().toLowerCase();
   const rowVisible = (name: string) => !setupQuery || name.toLowerCase().includes(setupQuery);
@@ -738,13 +787,13 @@ function PersonalIntegrationsView({
 
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
   const tabMeta: Record<IntegrationTab, { crumb: string; title: string; copy: string }> = {
-    marketplace: { crumb: "Marketplace", title: "Capability marketplace", copy: "Browse employee templates, static plugin imports, skills, MCP servers, connectors, and memory without granting authority." },
+    marketplace: { crumb: "Full catalog", title: "Full catalog", copy: "Browse employee templates, static plugin imports, skills, MCP servers, apps, and memory without granting authority." },
     templates: { crumb: "Templates", title: "Employee templates", copy: "Review role briefs here, then open the agent directory to hire and configure the employee. Templates never start work by themselves." },
     plugins: { crumb: "Plugins", title: "Static plugin packages", copy: "Paste Hermes, OpenClaw, Grok, or ChatGPT-style declarative manifests. Shiba translates metadata into a reviewed employee bundle; package code never runs." },
     skills: { crumb: "Skills", title: "Skills", copy: "Review the instructions and saved procedures available to your agents." },
     mcp: { crumb: "MCP Servers", title: "MCP servers", copy: "Review configured MCP servers and their available tools." },
     apis: { crumb: "Custom APIs", title: "Custom APIs", copy: "Register any REST API, turn its operations into employee tools, and choose Ask, Auto or Off for each one." },
-    connectors: { crumb: "Connectors", title: "Connect your workspace", copy: "Connect apps, review their tools, then decide which agents may use them." },
+    connectors: { crumb: "Accounts and access", title: "Accounts and access", copy: "Connect apps, review their tools, then decide which agents may use them." },
     logins: { crumb: "Saved logins", title: "Saved logins", copy: "Review browser login vault entries available to approved employee work." },
     memory: { crumb: "Memory", title: "Memory sources", copy: "Memory is built into Shiba, inspectable, editable, and forgettable. Add facts and private sources in Memory; they are not third-party plugin packages." },
   };
@@ -752,7 +801,7 @@ function PersonalIntegrationsView({
 
   return (
     <MainCard className="bg-(--card)">
-      <ViewHeader workspace={scopeCrumb} section="Apps" view={sectionCrumb} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
+      <ViewHeader workspace={scopeCrumb} section="Apps" view={sectionCrumb} leading={<BackToApps />}>
           {activeTab === "connectors" ? (
             <button
               type="button"
@@ -765,7 +814,7 @@ function PersonalIntegrationsView({
               }}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-button bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:opacity-90"
             >
-              <Search className="size-3.5" aria-hidden="true" /> Search connectors
+              <Search className="size-3.5" aria-hidden="true" /> Search apps
             </button>
           ) : null}
       </ViewHeader>
@@ -815,7 +864,7 @@ function PersonalIntegrationsView({
               className="min-h-11 max-w-full whitespace-normal rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-medium hover:bg-(--card-hover)"
               aria-pressed={showCapabilityCatalog}
             >
-              {showCapabilityCatalog ? "Back to integration catalog" : "Browse capability catalog"}
+              {showCapabilityCatalog ? "Back to the list of apps" : "Browse capability catalog"}
             </button>
           </div> : null}
         </div> : null}
@@ -834,7 +883,7 @@ function PersonalIntegrationsView({
         ) : null}
         {activeTab !== "marketplace" ? <Tabs className="flex min-h-0 flex-1 flex-col" value={activeTab} onValueChange={(next) => { if (next) selectTab(next as typeof activeTab); }}>
           <TabsList aria-label="Integration category" className="shrink-0 gap-1 overflow-x-auto bg-(--panel) px-4 lg:px-8">
-            {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['apis', 'Custom APIs'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
+            {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['apis', 'Custom APIs'], ['connectors', 'Accounts and access'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
               <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-semibold data-selected:text-(--text-link)">
                 {label}
               </TabsTab>

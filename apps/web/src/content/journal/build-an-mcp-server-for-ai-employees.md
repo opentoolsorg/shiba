@@ -128,8 +128,8 @@ enum, so the reviewer and the model both see the allowed values.
 Once the server is running, the owner of the Shiba installation takes it
 through these steps. Each one is a separate decision.
 
-1. **Create a draft.** Open **Apps → Connectors** and choose the **MCP
-   servers** tab. Under **External MCP servers**, add the HTTPS endpoint. Choose
+1. **Create a draft.** Open **Apps → Advanced → MCP
+   servers**. Under **External MCP servers**, add the HTTPS endpoint. Choose
    the authentication: a Worker credential reference, or a custom OAuth public
    client. Then choose **Save draft**.
 2. **Connect.** For OAuth, follow the sign-in link and refresh the connection
@@ -161,7 +161,7 @@ frozen payload. A model retry never dispatches a write.
 ## When MCP is not the right route
 
 - **You only need a read from a supported vendor.** Check the curated presets
-  in **Apps → Connectors**, on the **MCP servers** tab, first. There are
+  in **Apps → Advanced → MCP servers** first. There are
   presets for eight vendors, including read-only GitHub and Linear endpoints.
 - **The tool must run locally.** Shiba does not expose or connect to stdio
   servers from the Worker. A local bridge would be a separate component.

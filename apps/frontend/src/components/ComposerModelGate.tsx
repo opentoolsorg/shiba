@@ -8,6 +8,8 @@ import { createContext, type JSX, useContext } from "react";
  */
 export interface ComposerModelGateValue {
   blocked: boolean;
+  /** The server has not answered yet, so a message that would go out by itself waits. */
+  checking?: boolean;
   /** Opens the place to connect a model. */
   onConnect?: () => void;
   /** What the notice and its button say, when that is not "connect a model". */

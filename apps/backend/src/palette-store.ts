@@ -1,5 +1,5 @@
 import { getAgentByName } from "agents/routing";
-import { COLLAB_TENANT_ID, humanActorId } from "./collaboration-store.js";
+import { COLLAB_TENANT_ID, humanActorId, slackAudienceRoomIds } from "./collaboration-store.js";
 import { listCustomAgents } from "./custom-agents-store.js";
 import type { Env } from "./env.js";
 import { visibleEmployees } from "./governance/employee-access.js";
@@ -29,7 +29,7 @@ export interface PaletteBotHit {
   updatedAt: number | null;
 }
 
-type StoreEnv = Pick<Env, "AGENT_AUDIT" | "WorkOrchestrator">;
+type StoreEnv = Pick<Env, "AGENT_AUDIT" | "WorkOrchestrator" | "SLACK_CANVAS_OWNERS">;
 
 interface ActivityRow {
   actor_id: string;
@@ -77,7 +77,9 @@ async function activityForViewer(env: StoreEnv, workspaceId: string, userId: str
          WHERE m.tenant_id = a.tenant_id AND m.workspace_id = a.workspace_id
            AND m.room_id = a.room_id AND m.user_id = ? AND m.status = 'active')`,
   ).bind(COLLAB_TENANT_ID, workspaceId, userId).all<ActivityRow>();
-  return results;
+  // A preview shows message text, so it follows the same Slack audience rule as the room itself.
+  const readable = await slackAudienceRoomIds(env, { tenantId: COLLAB_TENANT_ID, workspaceId, userId }, results.map((row) => row.room_id));
+  return results.filter((row) => readable.has(row.room_id));
 }
 
 function newestActivity(rows: ActivityRow[]): Map<string, ActivityRow> {

@@ -280,7 +280,7 @@ describe("TaskDetailPanel", () => {
     expect(screen.getByRole("heading", { name: "Waiting for your decision" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Review exact request" }));
     expect(onReviewDecision).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Open linked conversation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
     expect(onOpenConversation).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /approve|reject|decline|allow/i })).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
@@ -295,7 +295,7 @@ describe("TaskDetailPanel", () => {
     expect(screen.queryByRole("button", { name: "Review exact request" })).toBeNull();
     rerender(<TaskDetailPanel task={task({ status: "running", runId: "run-1" })} agents={agents} onChange={vi.fn()} onArchive={vi.fn()} onClose={vi.fn()} onReviewDecision={vi.fn()} />);
     expect(screen.queryByRole("heading", { name: /Waiting for/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Open linked conversation" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open chat" })).toBeNull();
   });
 
   describe("owner conversation", () => {
@@ -313,7 +313,7 @@ describe("TaskDetailPanel", () => {
     it("renders no link when the caller does not authorize one, and keeps the room link separate", () => {
       setup({ onOpenConversation: vi.fn(), task: task({ roomId: "room-1" }) });
       expect(screen.queryByRole("button", { name: "Open employee page" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Open linked conversation" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Open chat" })).toBeDefined();
     });
   });
 

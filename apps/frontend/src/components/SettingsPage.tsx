@@ -1,27 +1,24 @@
 import {
   useCallback,
-  useMemo,
+  useId,
   useState,
   type ComponentType,
   type JSX,
 } from "react";
 import {
-  Activity,
-  ArrowLeft,
+  Archive,
   BarChart3,
+  Bell,
+  Blocks,
   Box,
   Building2,
+  ChevronDown,
   Cpu,
-  CreditCard,
-  Download,
   GitBranch,
-  Inbox,
   Key,
-  Webhook,
   Laptop,
-  LayoutGrid,
-  Bell,
   Mail,
+  MessageSquare,
   Palette,
   Plug,
   Search,
@@ -30,23 +27,28 @@ import {
   Sparkles,
   User,
   Users,
+  Webhook,
   Zap,
 } from "lucide-react";
-import { pathForView, type AppNavView } from "../app-navigation";
+import { useAdvancedSwitch } from "../advanced-switch";
+import type { AppNavView } from "../app-navigation";
 import {
   ContextPanel,
   MainCard,
   PanelGroup,
   PanelNavItem,
-  type Scope,
 } from "./ui/ContextPanel";
 import { lazyView } from "../lazy-view";
 import {
+  advancedGroupsForScope,
   canonicalSection,
-  isSettingsPageSectionId,
+  isTeamScopeSection,
   SCOPED_PAGE_SECTIONS,
-  SETTINGS_SECTION_LABELS,
-  type SettingsPageSectionId,
+  SETTINGS_LINKS,
+  settingsLinkFor,
+  settingsLinkMatches,
+  settingsLinksForScope,
+  type SettingsLink,
   type SettingsSectionId,
 } from "./settings-section-labels";
 import type { TeamWorkspaceViewProps } from "./TeamWorkspaceView";
@@ -55,12 +57,42 @@ import { ViewHeader } from "./ui/ViewChrome";
 const SettingsSectionBody = lazyView(() =>
   import("./settings-sections").then((m) => ({ default: m.SettingsSectionBody })),
 );
+const AiSettings = lazyView(() => import("./settings/AiSettings").then((m) => ({ default: m.AiSettings })));
 const TeamWorkspaceView = lazyView(() =>
   import("./TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })),
 );
 const RemoteAccessView = lazyView(() =>
   import("./RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })),
 );
+
+const LINK_ICONS: Partial<Record<SettingsLink["id"], ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean | "true" }>>> = {
+  workspace: Building2,
+  team: Users,
+  ai: Sparkles,
+  slack: MessageSquare,
+  account: User,
+  notifications: Bell,
+  appearance: Palette,
+  repositories: GitBranch,
+  models: Cpu,
+  sandbox: Box,
+  remote: Laptop,
+  automations: Zap,
+  mailbox: Mail,
+  analytics: BarChart3,
+  connections: Plug,
+  integrations: Blocks,
+  "connected-apps": Plug,
+  "api-keys": Key,
+  webhooks: Webhook,
+  groups: Users,
+  sharing: ShieldCheck,
+  archived: Archive,
+  "workspace-facts": ShieldCheck,
+  environments: Server,
+  deployment: ShieldCheck,
+  admin: ShieldCheck,
+};
 const GroupsSettings = lazyView(() => import("./settings/Groups").then((m) => ({ default: m.GroupsSettings })));
 const SharingSettings = lazyView(() => import("./settings/Sharing").then((m) => ({ default: m.SharingSettings })));
 const ArchivedSettings = lazyView(() => import("./settings/Archived").then((m) => ({ default: m.ArchivedSettings })));
@@ -72,143 +104,67 @@ const MembersSettings = lazyView(() => import("./settings/MembersSettings").then
 const UsageSettings = lazyView(() => import("./settings/UsageSettings").then((m) => ({ default: m.UsageSettings })));
 const WorkspaceSettings = lazyView(() => import("./settings/WorkspaceSettings").then((m) => ({ default: m.WorkspaceSettings })));
 
-export interface SettingsNavGroup {
-  heading: string;
-  items: {
-    id: SettingsPageSectionId;
-    label: string;
-    blurb: string;
-    icon: ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean | "true" }>;
-  }[];
+/** Whether the advanced links show: the person's own choice, or an advanced page that is open now. */
+function useAdvancedLinks(active: string): [boolean, () => void] {
+  const [shown, setShown] = useAdvancedSwitch();
+  const link = settingsLinkFor(active);
+  const onAdvancedPage = link !== undefined && !SETTINGS_LINKS.includes(link);
+  // Closing the list while one of its pages is open holds until another page opens.
+  const [foldedOn, setFoldedOn] = useState<string | null>(null);
+  const open = foldedOn !== active && (shown || onAdvancedPage);
+  return [open, () => {
+    setFoldedOn(open ? active : null);
+    setShown(!open);
+  }];
 }
-
-export const SETTINGS_PAGE_NAV_GROUPS: SettingsNavGroup[] = [
-  {
-    heading: "Settings",
-    items: [
-      { id: "overview", label: "Overview", blurb: "Settings categories & approval boundary", icon: LayoutGrid },
-      { id: "repositories", label: "Repositories", blurb: SETTINGS_SECTION_LABELS.repositories.blurb, icon: GitBranch },
-      { id: "environments", label: "Environments", blurb: SETTINGS_SECTION_LABELS.environments.blurb, icon: Server },
-      { id: "slack", label: "Slack", blurb: SETTINGS_SECTION_LABELS.slack.blurb, icon: Webhook },
-      { id: "slack-import", label: "Slack import", blurb: SETTINGS_SECTION_LABELS["slack-import"].blurb, icon: Download },
-      { id: "models", label: "Models", blurb: SETTINGS_SECTION_LABELS.models.blurb, icon: Cpu },
-      { id: "sandbox", label: "Sandbox", blurb: SETTINGS_SECTION_LABELS.sandbox.blurb, icon: Box },
-    ],
-  },
-  {
-    heading: "Workspace",
-    items: [
-      { id: "workspace", label: "Workspace", blurb: "Name, your role and team workspaces", icon: Building2 },
-      { id: "members", label: "Members", blurb: "Who holds a role in this workspace", icon: Users },
-      { id: "connections", label: "Connections", blurb: "App accounts and their reported state", icon: Plug },
-      { id: "billing", label: "Billing", blurb: "Credit balance and top-up history", icon: CreditCard },
-      { id: "usage", label: "Usage", blurb: "Runs, tokens and cost reported", icon: BarChart3 },
-      { id: "integrations", label: "Integrations", blurb: "Connector service readiness", icon: Server },
-    ],
-  },
-  {
-    heading: "Features",
-    items: [
-      { id: "automations", label: "Automations", blurb: SETTINGS_SECTION_LABELS.automations.blurb, icon: Zap },
-      { id: "mailbox", label: "Mailbox", blurb: SETTINGS_SECTION_LABELS.mailbox.blurb, icon: Mail },
-      { id: "notifications", label: "Notifications", blurb: SETTINGS_SECTION_LABELS.notifications.blurb, icon: Bell },
-    ],
-  },
-  {
-    heading: "Deployment",
-    items: [
-      { id: "deployment", label: "Deployment", blurb: SETTINGS_SECTION_LABELS.deployment.blurb, icon: ShieldCheck },
-    ],
-  },
-  {
-    heading: "Account & access",
-    items: [
-      { id: "account", label: "Account", blurb: SETTINGS_SECTION_LABELS.account.blurb, icon: User },
-      { id: "api-keys", label: "API keys", blurb: SETTINGS_SECTION_LABELS["api-keys"].blurb, icon: Key },
-      { id: "webhooks", label: "Webhooks", blurb: SETTINGS_SECTION_LABELS.webhooks.blurb, icon: Webhook },
-      { id: "connected-apps", label: "Connected apps", blurb: SETTINGS_SECTION_LABELS["connected-apps"].blurb, icon: Plug },
-      { id: "appearance", label: "Appearance", blurb: SETTINGS_SECTION_LABELS.appearance.blurb, icon: Palette },
-    ],
-  },
-  {
-    heading: "Workspace administration",
-    items: [
-      { id: "team", label: "Team", blurb: "Members, invitations & roles", icon: Users },
-      { id: "groups", label: "Groups", blurb: "Authorization groups & grants", icon: Users },
-      { id: "sharing", label: "Sharing", blurb: "Public links & guest policy", icon: ShieldCheck },
-      { id: "archived", label: "Archived", blurb: "Archived skills, tasks & employees", icon: Box },
-      { id: "workspace-facts", label: "Workspace facts", blurb: SETTINGS_SECTION_LABELS["workspace-facts"].blurb, icon: ShieldCheck },
-      { id: "admin", label: "Admin", blurb: "Operator console (deployment admin)", icon: ShieldCheck },
-    ],
-  },
-];
 
 export interface SettingsPanelProps {
   active?: string;
   activeSection?: string;
   onSelect?: (section: string) => void;
   onSelectSection?: (section: string) => void;
-  onBack?: () => void;
+  /** Opens the settings that are app views of their own: Remote access and Analytics. */
+  onOpenView?: (view: AppNavView) => void;
+  /** A team is selected: list only what works for a team. */
+  team?: boolean;
   className?: string;
 }
 
-/**
- * SettingsPanel — Secondary contextual panel for Settings:
- * Title "Settings" with "← Back to app", a search box filtering section names,
- * and grouped PanelNavItems.
- */
+/** The settings list: search, seven links, and the rest behind Advanced. */
 export function SettingsPanel({
   active,
   activeSection,
   onSelect,
   onSelectSection,
-  onBack,
+  onOpenView,
+  team = false,
   className = "",
 }: SettingsPanelProps): JSX.Element {
-  const currentActive = active ?? activeSection ?? "overview";
-  const handleSelect = useCallback(
-    (id: string) => {
-      onSelect?.(id);
-      onSelectSection?.(id);
-    },
-    [onSelect, onSelectSection],
-  );
-
+  const currentActive = active ?? activeSection ?? "workspace";
+  const activeLink = settingsLinkFor(currentActive);
+  const [advancedOpen, toggleAdvanced] = useAdvancedLinks(currentActive);
+  const advancedId = useId();
   const [searchQuery, setSearchQuery] = useState("");
-  const q = searchQuery.trim().toLowerCase();
+  const searching = searchQuery.trim() !== "";
+  const found = searching ? settingsLinksForScope(team).filter((link) => settingsLinkMatches(link, searchQuery)) : [];
 
-  const filteredGroups = useMemo(() => {
-    if (!q) return SETTINGS_PAGE_NAV_GROUPS;
-    return SETTINGS_PAGE_NAV_GROUPS.map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) =>
-          item.label.toLowerCase().includes(q) ||
-          item.blurb.toLowerCase().includes(q) ||
-          item.id.toLowerCase().includes(q),
-      ),
-    })).filter((group) => group.items.length > 0);
-  }, [q]);
+  const open = (link: SettingsLink) => {
+    if (link.view && onOpenView) {
+      onOpenView(link.view);
+      return;
+    }
+    onSelect?.(link.id);
+    onSelectSection?.(link.id);
+  };
+  const item = (link: SettingsLink) => (
+    <PanelNavItem key={link.id} icon={LINK_ICONS[link.id]} label={link.label} active={link === activeLink} onClick={() => open(link)} />
+  );
 
   return (
     <ContextPanel
       title="Settings"
       className={className}
     >
-      {/* Back to app navigation */}
-      <div className="shrink-0 mb-2 pt-1">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to app"
-          className="flex items-center gap-2 text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) py-1.5 px-2.5 rounded-lg hover:bg-(--secondary-hover) transition-colors w-full"
-        >
-          <ArrowLeft className="size-3.5" strokeWidth={2} aria-hidden="true" />
-          <span>Back to app</span>
-        </button>
-      </div>
-
-      {/* Search box filtering section names */}
       <div className="relative shrink-0 mb-3 px-1">
         <Search
           className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-(--muted-foreground-2) pointer-events-none"
@@ -224,29 +180,78 @@ export function SettingsPanel({
         />
       </div>
 
-      {/* Grouped section items */}
-      <div className="flex-1 flex flex-col gap-3 overflow-y-auto">
-        {filteredGroups.length === 0 ? (
-          <p className="text-xs text-(--muted-foreground-2) py-4 text-center">
-            No settings matching &ldquo;{searchQuery}&rdquo;
-          </p>
+      <div className="flex-1 flex flex-col gap-0.5 overflow-y-auto">
+        {searching ? (
+          found.length > 0 ? found.map(item) : (
+            <p className="text-xs text-(--muted-foreground-2) py-4 text-center">
+              No settings match &ldquo;{searchQuery}&rdquo;
+            </p>
+          )
         ) : (
-          filteredGroups.map((group) => (
-            <PanelGroup key={group.heading} label={group.heading}>
-              {group.items.map((item) => (
-                <PanelNavItem
-                  key={item.id}
-                  icon={item.icon}
-                  label={item.label}
-                  active={currentActive === item.id}
-                  onClick={() => handleSelect(item.id)}
-                />
+          <>
+            {SETTINGS_LINKS.map(item)}
+            <button
+              type="button"
+              aria-expanded={advancedOpen}
+              aria-controls={advancedId}
+              onClick={toggleAdvanced}
+              className="mt-3 flex min-h-[34px] touch:min-h-11 w-full items-center gap-1.5 rounded-lg px-2.5 text-left text-[13px] font-medium text-(--muted-foreground-2) transition-colors hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+            >
+              Advanced
+              <ChevronDown className={`size-3 transition-transform duration-150 ${advancedOpen ? "" : "-rotate-90"}`} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <div id={advancedId} hidden={!advancedOpen}>
+              {advancedGroupsForScope(team).map((group) => (
+                <PanelGroup key={group.heading} label={group.heading}>{group.links.map(item)}</PanelGroup>
               ))}
-            </PanelGroup>
-          ))
+            </div>
+          </>
         )}
       </div>
     </ContextPanel>
+  );
+}
+
+/** The same links on a phone, or while the panel is closed. */
+function SettingsSectionSwitcher({ active, team, hiddenOnDesktop, onSelect, onOpenView }: {
+  active: string;
+  team: boolean;
+  hiddenOnDesktop: boolean;
+  onSelect: (section: string) => void;
+  onOpenView?: (view: AppNavView) => void;
+}): JSX.Element {
+  const [advancedOpen, toggleAdvanced] = useAdvancedLinks(active);
+  const activeLink = settingsLinkFor(active);
+  const listed = advancedOpen ? settingsLinksForScope(team) : SETTINGS_LINKS;
+  const option = (link: SettingsLink) => <option key={link.id} value={link.id}>{link.label}</option>;
+  return (
+    <div className={`flex shrink-0 items-center gap-2 border-b border-(--border-1) px-4 py-2 ${hiddenOnDesktop ? "lg:hidden" : ""}`}>
+      <select
+        aria-label="Settings section"
+        value={activeLink?.id ?? active}
+        onChange={(event) => {
+          const link = settingsLinksForScope(team).find((entry) => entry.id === event.target.value);
+          if (link?.view && onOpenView) onOpenView(link.view);
+          else onSelect(event.target.value);
+        }}
+        className="min-h-11 min-w-0 flex-1 rounded-lg border border-(--input-border) bg-(--input-background) px-2 text-sm text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+      >
+        {SETTINGS_LINKS.map(option)}
+        {advancedOpen ? advancedGroupsForScope(team).map((group) => (
+          <optgroup key={group.heading} label={group.heading}>{group.links.map(option)}</optgroup>
+        )) : null}
+        {/* A page that this list leaves out still names itself. */}
+        {activeLink && listed.includes(activeLink) ? null : <option value={activeLink?.id ?? active}>{getSectionLabel(active)}</option>}
+      </select>
+      <button
+        type="button"
+        aria-pressed={advancedOpen}
+        onClick={toggleAdvanced}
+        className="min-h-11 shrink-0 rounded-lg border border-(--border-1) px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) aria-pressed:bg-(--secondary-hover) aria-pressed:text-(--fg)"
+      >
+        Advanced
+      </button>
+    </div>
   );
 }
 
@@ -268,7 +273,9 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   withPanel?: boolean;
   /** Show the section switcher at every width (the context panel is collapsed). Below lg it always shows. */
   showSectionSwitcher?: boolean;
-  /** In a team workspace only Team settings apply; other sections show a notice with this action. */
+  /** The person signed in with a Shiba account, which the Microsoft Teams bot needs. */
+  nativeSession?: boolean;
+  /** A team is selected: a page that belongs to the person or the deployment shows a notice with this action. */
   onOpenPersonalWorkspace?: () => void;
   /** When private data is not available, only Team settings render. */
   personalDataBlocked?: boolean;
@@ -277,13 +284,9 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
 }
 
 function getSectionLabel(id: string): string {
-  if (id === "overview") return "Overview";
-  if (id === "team") return "Team";
-  if (id === "remote") return "Remote access";
-  if (id in SETTINGS_SECTION_LABELS) {
-    return SETTINGS_SECTION_LABELS[id as SettingsSectionId].label;
-  }
-  return id.charAt(0).toUpperCase() + id.slice(1);
+  // A page inside a link keeps its own name, except where the link and the page are the same thing.
+  if (id === "providers" || id === "billing" || id === "usage") return id.charAt(0).toUpperCase() + id.slice(1);
+  return settingsLinkFor(id)?.label ?? id;
 }
 
 function ScopedSettingsPage({
@@ -293,6 +296,9 @@ function ScopedSettingsPage({
   onOpenTeam,
   onOpenIntegrations,
   onSelectWorkspace,
+  onSelectSection,
+  onChanged,
+  onChatWithEmployee,
 }: {
   section: string;
   workspaceId?: string;
@@ -300,10 +306,15 @@ function ScopedSettingsPage({
   onOpenTeam: () => void;
   onOpenIntegrations?: () => void;
   onSelectWorkspace?: (workspaceId: string) => void;
+  onSelectSection: (section: string) => void;
+  onChanged?: () => void;
+  onChatWithEmployee?: () => void;
 }): JSX.Element {
   switch (section) {
     case "workspace":
-      return <WorkspaceSettings workspaceId={workspaceId} onOpenTeam={onOpenTeam} onSelectWorkspace={onSelectWorkspace} />;
+      return <WorkspaceSettings workspaceId={workspaceId} onOpenTeam={onOpenTeam} onSelectWorkspace={onSelectWorkspace} onChanged={onChanged} />;
+    case "ai":
+      return <AiSettings workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} />;
     case "members":
       return <MembersSettings workspaceId={workspaceId} actorId={actorId} onOpenTeam={onOpenTeam} />;
     case "connections":
@@ -319,18 +330,23 @@ function ScopedSettingsPage({
 
 /** Shown in place of personal or deployment settings while a team workspace (or blocked private data) is active. */
 function PersonalWorkspaceNotice({
-  message,
+  label,
+  invited,
   onOpenPersonalWorkspace,
   className,
 }: {
-  message: string;
+  label: string;
+  /** An invited person in a team: the page belongs to the deployment, and there is no personal workspace to go to. */
+  invited: boolean;
   onOpenPersonalWorkspace?: () => void;
   className: string;
 }): JSX.Element {
   return (
     <section aria-label="Personal workspace setting" className={className}>
-      <h2 className="text-base font-medium">Open this setting in your personal workspace</h2>
-      <p className="mt-2 text-(--muted-foreground-2)">{message}</p>
+      <h2 className="text-base font-medium">{invited ? "This setting is not part of a team" : "Open this setting in your personal workspace"}</h2>
+      <p className="mt-2 text-(--muted-foreground-2)">{invited
+        ? `Only the person who runs this Shiba can open ${label}.`
+        : `${label} applies to your account or this deployment, not to the selected team.`}</p>
       {onOpenPersonalWorkspace ? <button
         type="button"
         onClick={onOpenPersonalWorkspace}
@@ -342,221 +358,6 @@ function PersonalWorkspaceNotice({
   );
 }
 
-type OverviewAction = { label: string } & ({ run: () => void } | { href: string });
-
-interface OverviewCategory {
-  id: string;
-  title: string;
-  description: string;
-  icon: SettingsNavGroup["items"][number]["icon"];
-  actions: OverviewAction[];
-  note?: string;
-}
-
-/**
- * Settings overview: one card per supported settings area. Every action reuses an
- * existing section id or app view, so the overview adds no data, endpoints or
- * state of its own. In a team workspace only the Team card applies.
- */
-function SettingsOverview({
-  guarded,
-  providersBlocked,
-  onSelectSection,
-  onNavigate,
-  onOpenPersonalWorkspace,
-}: {
-  guarded: boolean;
-  providersBlocked: boolean;
-  onSelectSection: (section: SettingsPageSectionId) => void;
-  onNavigate?: (view: AppNavView) => void;
-  onOpenPersonalWorkspace?: () => void;
-}): JSX.Element {
-  const section = (label: string, id: SettingsPageSectionId): OverviewAction => ({ label, run: () => onSelectSection(id) });
-  const view = (label: string, target: AppNavView): OverviewAction[] =>
-    onNavigate ? [{ label, run: () => onNavigate(target) }] : [];
-
-  const categories: OverviewCategory[] = guarded
-    ? [
-        {
-          id: "workspace",
-          title: "Workspace",
-          description: "Members, invitations and roles for the selected team.",
-          icon: Building2,
-          actions: [section("Workspace", "workspace"), section("Members", "members"), section("Connections", "connections"), section("Billing", "billing"), section("Usage", "usage"), section("Team settings", "team")],
-        },
-      ]
-    : [
-        {
-          id: "account",
-          title: "Account",
-          description: "Your identity, sign-in method and sign out.",
-          icon: User,
-          actions: [section("Manage account", "account")],
-        },
-        {
-          id: "repositories",
-          title: "Repositories",
-          description: "Saved GitHub repositories that appear as picks in the task composer.",
-          icon: GitBranch,
-          actions: [section("Manage repositories", "repositories")],
-        },
-        {
-          id: "providers-models",
-          title: "Providers & models",
-          description: "Your AI provider accounts, default provider and per-role model routing.",
-          icon: Cpu,
-          note: providersBlocked ? "Provider setup needs an explicit account grant for invited accounts." : undefined,
-          actions: [
-            ...(providersBlocked ? [] : [section("Review providers", "providers")]),
-            section("Review model routing", "models"),
-          ],
-        },
-        {
-          id: "connected-apps",
-          title: "Connected apps",
-          description: "External apps you have authorized to connect to this deployment over MCP.",
-          icon: Plug,
-          actions: [section("Review connected apps", "connected-apps")],
-        },
-        ...(onNavigate ? [{
-          id: "connections",
-          title: "Connections",
-          description: "GitHub repositories, app connectors, Slack and MCP servers.",
-          icon: Webhook,
-          actions: [
-            ...view("Review connections", "integrations"),
-            { label: "Open MCP servers", href: `${pathForView("integrations")}&integration=mcp` },
-          ],
-        }] : []),
-        ...(onNavigate
-          ? [
-              {
-                id: "employee-access",
-                title: "Employee access",
-                description: "Grant tools per employee. A connection never grants access by itself.",
-                icon: ShieldCheck,
-                actions: view("Manage employee access", "employee-tools"),
-              },
-            ]
-          : []),
-        {
-          id: "workspace",
-          title: "Workspace",
-          description: "Manage workspace membership and sandbox configuration.",
-          icon: Building2,
-          actions: [section("Workspace", "workspace"), section("Members", "members"), section("Team", "team"), section("Sandbox", "sandbox")],
-        },
-        {
-          id: "appearance-notifications",
-          title: "Appearance & notifications",
-          description: "Theme, and in-app alerts for mentions, thread replies and approvals.",
-          icon: Palette,
-          actions: [section("Appearance", "appearance"), section("Notifications", "notifications")],
-        },
-        ...(onNavigate
-          ? [
-              {
-                id: "skills",
-                title: "Templates & skills",
-                description: "Reusable employee templates and saved skills available to employees.",
-                icon: Sparkles,
-                actions: [...view("Open agents", "custom-agents"), ...view("Open skills", "skills")],
-              },
-            ]
-          : []),
-      ];
-
-  const controlChips: [SettingsPageSectionId, string][] = guarded ? [] : [
-    ["appearance", "Appearance"], ["notifications", "Notifications"], ["api-keys", "API keys"], ["archived", "Archived"], ["environments", "Environments"],
-    ["sandbox", "Sandbox"], ["slack", "Slack"], ["admin", "Admin"], ["deployment", "Deployment"],
-  ];
-  const actionClass = "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-(--border-1) bg-(--button) px-3 text-xs font-semibold text-(--fg) transition-colors hover:bg-(--button-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
-
-  return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h2 className="text-xl font-semibold text-(--fg)">Settings overview</h2>
-        <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-(--muted-foreground-2)">
-          {guarded
-            ? "Team settings apply to the selected workspace. Other settings belong to your personal workspace."
-            : "Manage your account, connected tools and employee access from one place."}
-        </p>
-      </header>
-
-      {guarded ? (
-        <PersonalWorkspaceNotice
-          message="Account, provider, repository and deployment settings apply to your account or this deployment, not to the selected team."
-          onOpenPersonalWorkspace={onOpenPersonalWorkspace}
-          className="max-w-xl text-sm text-(--fg)"
-        />
-      ) : null}
-
-      <section aria-label="Settings categories">
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,17.5rem),1fr))] gap-3.5 p-0">
-          {categories.map((category) => {
-            const Icon = category.icon;
-            const headingId = `settings-overview-${category.id}`;
-            return (
-              <li key={category.id} className="min-w-0">
-                <article
-                  aria-labelledby={headingId}
-                  className="flex h-full flex-col gap-3 rounded-card border border-(--border-1) bg-(--card) p-5 shadow-card transition-colors hover:border-(--border-3)"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex size-9 touch:size-11 items-center justify-center rounded-button border border-(--border-1) bg-(--panel) text-(--fg)"
-                  >
-                    <Icon className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
-                  </span>
-                  <h3 id={headingId} className="text-sm font-semibold text-(--fg)">{category.title}</h3>
-                  <p className="text-xs leading-relaxed text-(--muted-foreground-2)">{category.description}</p>
-                  {category.note ? (
-                    <p className="text-xs leading-relaxed text-(--muted-foreground-1)">{category.note}</p>
-                  ) : null}
-                  <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    {category.actions.map((action) => "href" in action
-                      ? <a key={action.label} href={action.href} className={actionClass}>{action.label}<span aria-hidden="true">→</span></a>
-                      : <button key={action.label} type="button" onClick={action.run} className={actionClass}>{action.label}<span aria-hidden="true">→</span></button>)}
-                  </div>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {controlChips.length > 0 ? (
-        <section aria-labelledby="settings-overview-controls" className="flex flex-col gap-3">
-          <h3 id="settings-overview-controls" className="text-sm font-semibold text-(--fg)">Workspace controls</h3>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {controlChips.map(([id, label]) => (
-              <li key={id}>
-                <button type="button" onClick={() => onSelectSection(id)} className="inline-flex min-h-11 items-center rounded-full border border-(--border-1) bg-(--button) px-3.5 text-xs font-semibold text-(--fg) hover:bg-(--button-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">{label}</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section
-        role="note"
-        aria-labelledby="settings-approval-boundary"
-        className="flex gap-3 rounded-card border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle) p-4 sm:p-5"
-      >
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-(--warning-fg)" strokeWidth={1.8} aria-hidden="true" />
-        <div className="min-w-0">
-          <h3 id="settings-approval-boundary" className="text-sm font-semibold text-(--fg)">Approval boundary</h3>
-          <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-1)">
-            A connection does not grant any employee access by itself. Read grants allow only the scoped
-            reads you select. Interactive tasks require approval of exact inputs; unattended automations
-            follow their configured allowlists.
-          </p>
-        </div>
-      </section>
-    </div>
-  );
-}
-
 /**
  * SettingsPage — Full page Settings main view:
  * Renders the selected section inside MainCard with breadcrumb "Settings > <Section>",
@@ -564,7 +365,7 @@ function SettingsOverview({
  */
 export function SettingsPage({
   section,
-  initialSection = "overview",
+  initialSection = "workspace",
   onSectionChange,
   onBack,
   sidebarCollapsed,
@@ -581,10 +382,9 @@ export function SettingsPage({
   onInvitationAccepted,
   onSelectWorkspace,
   onChanged,
-  onOpenChat,
-  onOpenWork,
   onChatWithEmployee,
   onOpenApps,
+  nativeSession = false,
   withPanel = false,
   showSectionSwitcher = false,
   onOpenPersonalWorkspace,
@@ -603,6 +403,9 @@ export function SettingsPage({
     [onSectionChange],
   );
 
+  const team = Boolean(workspaceId);
+  const guarded = Boolean(onOpenPersonalWorkspace) || personalDataBlocked;
+  const opensHere = !guarded || activeSection === "team" || (team && isTeamScopeSection(activeSection));
   const currentLabel = getSectionLabel(activeSection);
   const mainCardContent = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -611,47 +414,32 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onBack}
-            className="h-7 touch:min-h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
+            // The computer has the menu beside this page.
+            className="lg:hidden h-7 touch:min-h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
           >
             Back to app
           </button>
         ) : null}
       </ViewHeader>
 
-      {/* Compact section switcher: phones and a collapsed context panel */}
-      <div className={`shrink-0 border-b border-(--border-1) px-4 py-2 ${showSectionSwitcher ? "" : "lg:hidden"}`}>
-        <label className="flex items-center gap-2 text-xs text-(--muted-foreground-2)">
-          <span className="shrink-0">Section</span>
-          <select
-            aria-label="Settings section"
-            value={isSettingsPageSectionId(activeSection) ? activeSection : "overview"}
-            onChange={(event) => handleSectionChange(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-(--input-border) bg-(--input-background) px-2 text-sm text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-          >
-            {SETTINGS_PAGE_NAV_GROUPS.map((group) => (
-              <optgroup key={group.heading} label={group.heading}>
-                {group.items.map((item) => (
-                  <option key={item.id} value={item.id}>{item.label}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-      </div>
+      {/* Phones and a collapsed context panel */}
+      <SettingsSectionSwitcher active={activeSection} team={team} hiddenOnDesktop={!showSectionSwitcher} onSelect={handleSectionChange} onOpenView={onNavigate} />
 
       {/* Body content based on section */}
       <div className="flex-1 overflow-y-auto">
-        {activeSection === "overview" ? (
-          <div className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
-            <SettingsOverview
-              guarded={Boolean(onOpenPersonalWorkspace || personalDataBlocked)}
-              providersBlocked={providersBlocked}
-              onSelectSection={handleSectionChange}
-              onNavigate={onNavigate}
-              onOpenPersonalWorkspace={onOpenPersonalWorkspace}
-            />
-          </div>
-        ) : SCOPED_PAGE_SECTIONS.includes(activeSection) && (workspaceId || !personalDataBlocked) ? (
+        {!opensHere ? (
+          <PersonalWorkspaceNotice
+            label={currentLabel}
+            invited={team && providersBlocked}
+            onOpenPersonalWorkspace={onOpenPersonalWorkspace}
+            className="m-6 max-w-xl text-sm text-(--fg)"
+          />
+        ) : (activeSection === "providers" || (activeSection === "ai" && !team)) && providersBlocked ? (
+          <section aria-label="Personal provider setup unavailable" className="m-6 text-sm text-(--fg)">
+            <h2 className="text-base font-medium">You cannot connect an AI account here</h2>
+            <p className="mt-2">Your account joined by invitation. Your team’s AI key pays for its chats and jobs.</p>
+          </section>
+        ) : SCOPED_PAGE_SECTIONS.includes(activeSection) ? (
           <ScopedSettingsPage
             section={activeSection}
             workspaceId={workspaceId}
@@ -659,12 +447,9 @@ export function SettingsPage({
             onOpenTeam={() => handleSectionChange("team")}
             onOpenIntegrations={onNavigate ? () => onNavigate("integrations") : undefined}
             onSelectWorkspace={onSelectWorkspace}
-          />
-        ) : (onOpenPersonalWorkspace || personalDataBlocked) && activeSection !== "team" ? (
-          <PersonalWorkspaceNotice
-            message={`${currentLabel} applies to your account or this deployment, not to the selected team.`}
-            onOpenPersonalWorkspace={onOpenPersonalWorkspace}
-            className="m-6 max-w-xl text-sm text-(--fg)"
+            onSelectSection={handleSectionChange}
+            onChanged={onChanged}
+            onChatWithEmployee={onChatWithEmployee}
           />
         ) : activeSection === "team" ? (
           <TeamWorkspaceView
@@ -675,16 +460,8 @@ export function SettingsPage({
             onInvitationAccepted={onInvitationAccepted}
             onSelectWorkspace={onSelectWorkspace}
             onChanged={onChanged}
-            onOpenChat={onOpenChat}
-            onOpenWork={onOpenWork}
-            onChatWithEmployee={onChatWithEmployee}
-            onOpenApps={onOpenApps}
+            membersOnly
           />
-        ) : activeSection === "providers" && providersBlocked ? (
-          <section aria-label="Personal provider setup unavailable" className="m-6 text-sm text-(--fg)">
-            <h2 className="text-base font-medium">Personal provider setup needs an explicit account grant</h2>
-            <p className="mt-2">Connecting providers is unavailable for invited accounts until an owned provider and its billing permissions are verified.</p>
-          </section>
         ) : activeSection === "remote" ? (
           <RemoteAccessView workspaceId={workspaceId} actorId={workspaceId ? actorId?.trim().toLowerCase() : undefined} />
         ) : activeSection === "groups" ? (
@@ -705,6 +482,9 @@ export function SettingsPage({
               slackWorkspaceId={slackWorkspaceId}
               slackSyncWorkspaceId={slackSyncWorkspaceId}
               slackActorId={slackActorId}
+              nativeSession={nativeSession}
+              invited={providersBlocked}
+              onOpenChannels={onOpenApps}
             />
           </div>
         )}
@@ -718,7 +498,8 @@ export function SettingsPage({
         <SettingsPanel
           active={activeSection}
           onSelect={handleSectionChange}
-          onBack={onBack}
+          onOpenView={onNavigate}
+          team={team}
         />
         <MainCard className="h-full">{mainCardContent}</MainCard>
       </div>

@@ -35,9 +35,12 @@ function stubDirectory(initial: CustomAgentWire[] = []) {
 
 const change = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const value = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-/** The hire form is its own screen, opened from the roster header. */
-const hire = () => fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
-/** Card actions other than Chat and Open live in the card's ⋯ menu. */
+/** The full hire form is one step behind the short one. */
+const hire = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+  fireEvent.click(screen.getByRole("button", { name: /^(More options|Continue your saved draft)$/ }));
+};
+/** The actions of a row live in its ⋯ menu. */
 async function chooseCardAction(employeeName: string, action: string) {
   const trigger = await screen.findByRole("button", { name: `More actions for ${employeeName}` });
   trigger.focus();

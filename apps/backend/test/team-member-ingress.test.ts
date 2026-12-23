@@ -3,6 +3,7 @@ import { applyAllMigrations } from "./fixtures/all-migrations.js";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
+import { createCustomAgent } from "../src/custom-agents-store.js";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
 import {
@@ -408,6 +409,43 @@ describe("full Worker ingress for restricted native team members", () => {
     expect(await response.json()).toMatchObject({ code: "deployment_operator_required" });
     expect(routing.getAgentByName).not.toHaveBeenCalled();
     expect(routing.routeAgentRequest).not.toHaveBeenCalled();
+  });
+
+  it.each(["admin", "owner"])("refuses an invited workspace %s a run before it saves a handoff or a goal room", async (role) => {
+    const f = fixture(),
+      m = await member(f);
+    const { workspaceId } = m.workspace;
+    f.sqlite.prepare("UPDATE team_workspace_memberships SET role=? WHERE user_id=?").run(role, MEMBER);
+    const headers = { cookie: m.cookie, "X-Shiba-Workspace": workspaceId };
+    const call = (path: string, method = "GET", body?: unknown) =>
+      worker.fetch(request(path, method, body, headers), f.env);
+    const employee = await createCustomAgent(f.env, `team:${workspaceId}`, "writer", {
+      name: "Writer", harness: "opencode", instructions: "Write short briefs.",
+    });
+    const created = await call("/api/collaboration/rooms", "POST", { title: "Launch" });
+    const { room } = await created.json() as { room: { roomId: string } };
+    const added = await call(`/api/collaboration/rooms/${room.roomId}/agents`, "POST", { profileId: employee.id, profileVersion: employee.version });
+    expect(added.status).toBe(201);
+    const ask = { taskId: "launch-brief", task: "Write the launch brief.",
+      executionTarget: { kind: "artifact-workspace", expectedDeliverables: ["reports/brief.md"] } };
+    const refused = await call(`/api/collaboration/rooms/${room.roomId}/handoffs`, "POST",
+      { ...ask, handoffId: "ho_invited_run", recipientActorId: `agent:${employee.id}` });
+    expect(refused.status).toBe(403);
+    const shared = await (await call(`/api/collaboration/rooms/${room.roomId}`)).json() as { handoffs: unknown[] };
+    expect(shared.handoffs).toEqual([]);
+    expect(await refused.json()).toEqual({ code: "deployment_operator_required", error: expect.stringContaining("joined by invitation") });
+
+    const planned = await call("/api/employee-goals", "POST", {
+      leadEmployeeId: employee.id, leadEmployeeVersion: employee.version, outcome: "Publish the brief",
+      deliverableContract: { kind: "workspace-files", requiredPaths: ["reports/brief.md"] },
+      plan: { summary: "Write it, then review it.", executionLaneKind: "artifact-workspace", tasks: [], requiredResources: [], questions: [] },
+    });
+    const { goal } = await planned.json() as { goal: { goalId: string; revision: number } };
+    const run = await call(`/api/employee-goals/${goal.goalId}/execute`, "POST", { expectedRevision: goal.revision });
+    expect(run.status).toBe(403);
+    expect(await run.json()).toMatchObject({ code: "deployment_operator_required" });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_rooms").get()).toEqual({ count: 1 });
+    expect(routing.getAgentByName).not.toHaveBeenCalled();
   });
 
   it("preserves verified Access operator precedence while an invited cookie is also present", async () => {

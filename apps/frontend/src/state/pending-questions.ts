@@ -9,7 +9,7 @@ export interface PendingQuestion {
   updatedAt: number;
 }
 
-function isPendingQuestion(value: unknown): value is PendingQuestion {
+export function isPendingQuestion(value: unknown): value is PendingQuestion {
   const item = value as Partial<PendingQuestion> | null;
   return typeof item?.runId === "string" && typeof item.askId === "string" && typeof item.prompt === "string" && typeof item.updatedAt === "number";
 }

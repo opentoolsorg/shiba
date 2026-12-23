@@ -346,7 +346,7 @@ Mail to an address that is not registered is refused. `GET /api/emails/{emailId}
 1. Create a draft with `POST /api/drafts`. It needs `mailbox`, `to_addr`, `subject`, and `body_text`.
 2. Change it with `PATCH /api/drafts/{draftId}` while its status is `draft`.
 3. Ask to send it with `POST /api/drafts/{draftId}/send`. The answer has `"status": "pending_approval"` and an `approval_id`.
-4. A person approves it in **Approvals** or in the Slack channel that you set up.
+4. A person approves it in **Needs you** or in the Slack channel that you set up.
 
 Shiba sends the mail only after step 4. The draft cannot change while it waits. If the person rejects it, you can edit it again.
 

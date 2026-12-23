@@ -7,7 +7,6 @@ import { useState } from "react";
 import type { EmployeeStatus } from "../agent-status";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { AppNavRail, workspaceLabel } from "./AppNavRail";
-import { navStatusDotClass } from "./navigation-drawer";
 import { RAIL_PARTS } from "./rail-parts";
 import { APP_AREAS, APP_NAV_ITEMS, areaForView, areaViewsForScope, navigationLabel } from "../app-navigation";
 import { AppShell } from "../layouts/AppShell";
@@ -16,18 +15,13 @@ beforeAll(() => Promise.all(RAIL_PARTS.map((part) => part.preload())));
 afterEach(cleanup);
 
 // The rail button's name is its label plus the visually hidden pending count. The test DOM's
-// name computation may insert a space between the two spans; a browser reads "Needs you, 3 pending approvals".
-const NEEDS_YOU_WITH_COUNT = /^Needs you ?, 3 pending approvals$/;
+// name computation may insert a space between the two spans; a browser reads "Needs you, 3 waiting".
+const NEEDS_YOU_WITH_COUNT = /^Needs you ?, 3 waiting$/;
 
 it("does not invent an operator identity", () => {
   expect(workspaceLabel(null)).toEqual({ name: "Signed in", detail: "This workspace" });
   expect(workspaceLabel("ada@example.com")).toEqual({ name: "ada", detail: "ada@example.com" });
   expect(workspaceLabel("operator-7")).toEqual({ name: "operator-7", detail: "This workspace" });
-});
-it("keeps stored unknown and cancelled thread statuses distinct", () => {
-  expect(navStatusDotClass("unknown")).toContain("attention");
-  expect(navStatusDotClass("cancelled")).toContain("destructive");
-  expect(navStatusDotClass("completed")).toContain("success");
 });
 
 const employee = (id: string, name: string, archivedAt?: number) =>
@@ -62,14 +56,14 @@ describe("the desktop menu", () => {
     fireEvent.click(menu().querySelector(`[data-rail-area="${id}"]`)!);
     expect(onNavigate).toHaveBeenLastCalledWith(defaultView);
   });
-  it("counts pending approvals on Needs you, and nowhere else", () => {
+  it("counts what waits on Needs you, and nowhere else", () => {
     const onNavigate = vi.fn();
     render(<AppNavRail activeView="threads" onNavigate={onNavigate} pendingApprovalCount={3} />);
     const needsYou = within(menu()).getByRole("button", { name: NEEDS_YOU_WITH_COUNT });
     expect(within(needsYou).getByText("3").getAttribute("aria-hidden")).toBe("true");
-    expect(within(menu()).getAllByText(", 3 pending approvals")).toHaveLength(1);
+    expect(within(menu()).getAllByText(", 3 waiting")).toHaveLength(1);
     fireEvent.click(needsYou);
-    expect(onNavigate).toHaveBeenLastCalledWith("approvals");
+    expect(onNavigate).toHaveBeenLastCalledWith("operations");
   });
   it("opens More in place, and keeps it open on one of its pages", () => {
     const onNavigate = vi.fn();
@@ -95,6 +89,13 @@ describe("the desktop menu", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" companyBrainAvailable={companyBrainAvailable} />);
     fireEvent.click(within(menu()).getByRole("button", { name: "More" }));
     expect(rows().slice(rows().indexOf("More"))).toEqual(listed);
+  });
+  it("leaves Pages out of Files where hosted pages are off", () => {
+    const pages = () => within(within(menu()).getByRole("navigation", { name: "Files destinations" })).queryByRole("button", { name: "Pages" });
+    const { rerender } = render(<AppNavRail activeView="files" onNavigate={vi.fn()} pagesAvailable={false} />);
+    expect(pages()).toBeNull();
+    rerender(<AppNavRail activeView="files" onNavigate={vi.fn()} pagesAvailable />);
+    expect(pages()).toBeTruthy();
   });
   it("lists the employees with their latest work, and a word only when there is something to say", () => {
     const onOpenEmployee = vi.fn(), onHireEmployee = vi.fn();
@@ -127,9 +128,9 @@ describe("the desktop menu", () => {
     fireEvent.click(within(list).getByRole("button", { name: "All 10 employees" }));
     expect(onOpenRoster).toHaveBeenCalledOnce();
   });
-  it("gives a person a link to all employees, because Employees opens the default employee's chat", () => {
+  it.each([undefined, "workspace-1"])("has a link to all employees, because Employees opens one employee (%s)", (selectedWorkspaceId) => {
     const onOpenRoster = vi.fn();
-    render(<AppNavRail activeView="custom-agents" onNavigate={vi.fn()} onOpenRoster={onOpenRoster} rosterActive />);
+    render(<AppNavRail activeView="custom-agents" onNavigate={vi.fn()} selectedWorkspaceId={selectedWorkspaceId} onOpenRoster={onOpenRoster} rosterActive />);
     const all = within(menu()).getByRole("button", { name: "All employees" });
     expect(all.getAttribute("aria-current")).toBe("page");
     fireEvent.click(all);
@@ -243,81 +244,16 @@ describe("mobile navigation", () => {
     for (const name of ["Automations", "Approvals", "Tasks", "Outputs", "Mailbox", "Analytics"])
       expect(within(drawer).queryByRole("button", { name })).toBeNull();
   });
-  it("filters real sessions and opens a selected thread", () => {
-    const onSelectSession = vi.fn(),
-      onClose = vi.fn();
+  it("shows the same short list as the computer menu, with each employee once", () => {
+    const onOpenEmployee = vi.fn(), onClose = vi.fn();
     render(
-      <AppNavRail
-        activeView="threads"
-        onNavigate={vi.fn()}
-        variant="sheet"
-        onClose={onClose}
-        onSelectSession={onSelectSession}
-        sessions={[
-          {
-            id: "run-1",
-            title: "Fix checkout",
-            repoName: "acme/shop",
-            status: "completed",
-            updatedAt: 1,
-          },
-          {
-            id: "run-2",
-            title: "Add audit",
-            repoName: "acme/api",
-            status: "running",
-            updatedAt: 2,
-          },
-        ]}
-      />,
+      <AppNavRail activeView="work" onNavigate={vi.fn()} variant="sheet" onClose={onClose} selectedWorkspaceId="workspace-1" companyBrainAvailable={false}
+        showEmployees customAgentRecords={[employee("a", "Ada"), employee("s", "Shiba")]} onOpenEmployee={onOpenEmployee} onOpenSearch={vi.fn()} />,
     );
-    const first = screen.getByRole("option", { name: /Fix checkout/ });
-    const second = screen.getByRole("option", { name: /Add audit/ });
-    first.focus();
-    fireEvent.keyDown(first, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(second);
-    expect(onSelectSession).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(second, { key: "Home" });
-    expect(document.activeElement).toBe(first);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search threads" }), {
-      target: { value: "acme/api" },
-    });
-    expect(screen.queryByRole("option", { name: /Fix checkout/ })).toBeNull();
-    fireEvent.click(screen.getByRole("option", { name: /Add audit/ }));
-    expect(onSelectSession).toHaveBeenCalledWith("run-2");
-    expect(onClose).toHaveBeenCalledOnce();
-  });
-  it("reactivates the already selected thread and closes the sheet", () => {
-    const onSelectSession = vi.fn(),
-      onClose = vi.fn();
-    render(
-      <AppNavRail
-        activeView="settings"
-        onNavigate={vi.fn()}
-        variant="sheet"
-        onClose={onClose}
-        onSelectSession={onSelectSession}
-        selectedSessionId="run-2"
-        sessions={[
-          {
-            id: "run-2",
-            title: "Add audit",
-            repoName: "acme/api",
-            status: "running",
-            updatedAt: 2,
-          },
-        ]}
-      />,
-    );
-    const selected = screen.getByRole("option", { name: /Add audit/ });
-    fireEvent.click(selected);
-    expect(onSelectSession).toHaveBeenCalledWith("run-2");
-    expect(onClose).toHaveBeenCalledOnce();
-    onSelectSession.mockClear();
-    onClose.mockClear();
-    fireEvent.keyDown(selected, { key: "Enter" });
-    expect(onSelectSession).toHaveBeenCalledWith("run-2");
+    expect(rows()).toEqual(["Home", "Needs you", "Chats", "Work", "Apps", "Employees", "Ada", "Shiba", "Files", "Skills", "Settings"]);
+    expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+    fireEvent.click(within(menu()).getByRole("button", { name: "Shiba" }));
+    expect(onOpenEmployee).toHaveBeenCalledWith("s");
     expect(onClose).toHaveBeenCalledOnce();
   });
   it("traps drawer focus and lets the account menu consume Escape first", async () => {

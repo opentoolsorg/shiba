@@ -4,6 +4,7 @@ import { botLibraryFileIds, type BotConfigEdit } from "../bot-library";
 import { defaultAgentToolRows, botToolRows, type BotToolPolicy } from "../bot-tools";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { EMPLOYEE_ROLES, employeeRole, employeeRoleLabel } from "../employee-roles";
+import { employeeJob } from "../employee-departments";
 import { AgentAvatar } from "./AgentExperience";
 import { BotNotice, BotTabList, type BotNoticeTone, type BotPanelTab, type BotRunsScope } from "./bot/BotPanel";
 import { QUIET_BUTTON } from "./ui/button-classes";
@@ -223,7 +224,7 @@ export function AgentDetailsPanel({
           <p className="mt-1 truncate text-[12px] text-(--muted-foreground-2)">
             {workspaceName ? `${workspaceName} · ` : ""}
             {ownerName ? `${ownerName} · ` : ""}
-            {agent ? employeeRoleLabel(role) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
+            {agent ? (employeeJob(agent) ?? employeeRoleLabel(role)) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
           </p>
           {directoryLoading ? (
             <div role="status" aria-busy="true" className="mt-2 flex max-w-xs flex-col gap-2"><span className="sr-only">Loading this employee…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-1/2" aria-hidden="true" /></div>

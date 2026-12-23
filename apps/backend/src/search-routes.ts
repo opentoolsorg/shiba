@@ -1,7 +1,7 @@
 import type { Env } from "./env.js";
 import { resolveRequestIdentity } from "./request-auth.js";
 import { isTeamWorkspaceId } from "@shiba/shared";
-import { humanActorId } from "./collaboration-store.js";
+import { COLLAB_TENANT_ID, humanActorId, slackAudienceRoomIds } from "./collaboration-store.js";
 import { getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
 import { searchPaletteBots } from "./palette-store.js";
 import { searchWorkspace, type WorkspaceSearchHit, type WorkspaceSearchKind } from "./workspace-search-store.js";
@@ -85,7 +85,7 @@ export async function handleSearch(request: Request, env: Env): Promise<Response
   const started = Date.now();
   try {
     const orgId = `team:${workspaceId}`;
-    const [hits, bots, knowledgeHits] = await Promise.all([
+    const [found, bots, knowledgeHits] = await Promise.all([
       parsed.kinds.length ? searchWorkspace(env, workspaceId, q, userId, limit, parsed.kinds) : Promise.resolve([]),
       parsed.bots ? searchPaletteBots(env, workspaceId, orgId, userId, q, limit) : Promise.resolve([]),
       // Knowledge is additive: an indexing outage or a slow embedding must not hide or delay task and chat results.
@@ -93,6 +93,9 @@ export async function handleSearch(request: Request, env: Env): Promise<Response
         ? knowledgeWithinDeadline(hybridKnowledgeSearch(env, userId, workspaceId, q, Math.min(limit, 8)).catch(() => []))
         : Promise.resolve([]),
     ]);
+    // The room list hides a room when its Slack channel no longer allows this audience; search does the same.
+    const readable = await slackAudienceRoomIds(env, { tenantId: COLLAB_TENANT_ID, workspaceId, userId }, found.flatMap((hit) => hit.roomId ? [hit.roomId] : []));
+    const hits = found.filter((hit) => !hit.roomId || readable.has(hit.roomId));
     const tookMs = Date.now() - started;
     const tasks = hits.filter((hit) => hit.kind === "task").map((hit) => ({
       taskId: hit.id, title: hit.title, snippet: hit.snippet, updatedAt: hit.updatedAt, status: hit.taskStatus, ownerId: hit.taskOwnerId,

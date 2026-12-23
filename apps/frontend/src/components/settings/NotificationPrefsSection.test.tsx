@@ -18,7 +18,7 @@ describe("NotificationPrefsSection", () => {
     expect(note.textContent).toMatch(/does not approve a run or publish a pull request/);
     fireEvent.click(screen.getByRole("button", { name: "Open notification inbox →" }));
     expect(onNavigate).toHaveBeenLastCalledWith("collaboration");
-    fireEvent.click(screen.getByRole("button", { name: "Review approvals →" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Needs you →" }));
     expect(onNavigate).toHaveBeenLastCalledWith("approvals");
   });
 
@@ -27,6 +27,6 @@ describe("NotificationPrefsSection", () => {
     render(<NotificationPrefsSection />);
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("note", { name: "Preferences do not grant approval" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Review approvals →" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Needs you →" })).toBeNull();
   });
 });

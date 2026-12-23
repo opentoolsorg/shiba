@@ -8,7 +8,7 @@ Workspace behaviour settings guide every AI employee in a workspace. Use them fo
 ## Set the behaviour
 
 1. Select the workspace in the workspace switcher.
-2. Open **Settings → Workspace**.
+2. Open **Settings → General**.
 3. Fill in the instructions, the response style and the brand kit.
 4. Choose **Save behaviour settings**. The logo saves when you upload it.
 

@@ -44,7 +44,7 @@ export const APP_STATE_COPY: Record<AppConnectionState, string> = {
   connected: "The account is connected. Connected is not permitted: only the granted actions can run, and each execute action still waits for exact-payload approval.",
   not_connected: "No connected account matches this grant, so it cannot run. Connect the app, then check the grant.",
   needs_reconnecting: "The account needs to be reconnected before this grant can run.",
-  ambiguous: "More than one account is available for this app. This page cannot tell which one the grant is bound to, so it does not say whether the grant can run. Check the grant in Tool policy.",
+  ambiguous: "More than one account is available for this app. This page cannot tell which one the grant is bound to, so it does not say whether the grant can run. Check the grant under What it may do.",
   unknown: "The account state could not be read. No access is implied.",
 };
 

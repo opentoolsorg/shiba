@@ -19,13 +19,13 @@ describe("Microsoft Teams workspace connection", () => {
     const fetcher = vi.fn(async (path: RequestInfo | URL) => Response.json(String(path) === endpoint
       ? { status: "not_configured", installed: false } : {}));
     vi.stubGlobal("fetch", fetcher);
-    const view = render(<IntegrationsView actorId={owner} nativeSession />);
+    const view = render(<IntegrationsView initialPart="channels" actorId={owner} nativeSession />);
     expect(screen.queryByRole("button", { name: manage })).toBeNull();
-    view.rerender(<IntegrationsView workspaceId={workspaceId} actorId={owner} workspaceRole="member" nativeSession />);
+    view.rerender(<IntegrationsView initialPart="channels" workspaceId={workspaceId} actorId={owner} workspaceRole="member" nativeSession />);
     expect(screen.queryByRole("button", { name: manage })).toBeNull();
-    view.rerender(<IntegrationsView workspaceId={workspaceId} actorId={owner} workspaceRole="owner" />);
+    view.rerender(<IntegrationsView initialPart="channels" workspaceId={workspaceId} actorId={owner} workspaceRole="owner" />);
     expect(screen.queryByRole("button", { name: manage })).toBeNull();
-    view.rerender(<IntegrationsView workspaceId={workspaceId} actorId={owner} workspaceRole="owner" nativeSession />);
+    view.rerender(<IntegrationsView initialPart="channels" workspaceId={workspaceId} actorId={owner} workspaceRole="owner" nativeSession />);
     expect(fetcher.mock.calls.some(([path]) => path === endpoint)).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: manage }));
     const panel = await screen.findByRole("region", { name: "Microsoft Teams connection" });
@@ -33,7 +33,7 @@ describe("Microsoft Teams workspace connection", () => {
     expect(within(panel).getByRole("link", { name: "Teams setup guide" }).getAttribute("href")).toBe("/docs/teams-setup/");
     expect(within(panel).queryByRole("button", { name: /Enable Teams/ })).toBeNull();
     expect(within(panel).queryByRole("textbox")).toBeNull();
-    view.rerender(<IntegrationsView workspaceId={`ws_${"b".repeat(24)}`} actorId={owner} workspaceRole="owner" nativeSession />);
+    view.rerender(<IntegrationsView initialPart="channels" workspaceId={`ws_${"b".repeat(24)}`} actorId={owner} workspaceRole="owner" nativeSession />);
     expect(screen.queryByRole("region", { name: "Microsoft Teams connection" })).toBeNull();
     expect(screen.getByRole("button", { name: manage }).getAttribute("aria-expanded")).toBe("false");
     expect(fetcher.mock.calls.filter(([path]) => path === endpoint)).toHaveLength(1);

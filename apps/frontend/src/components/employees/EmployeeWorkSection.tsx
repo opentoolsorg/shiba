@@ -1,27 +1,20 @@
 import type { JSX } from "react";
-import { agentThreads, type WebThread } from "../../agent-threads";
+import { employeeQueueTasks } from "../../employee-tasks";
 import type { TeamWorkItem } from "../../team-work-items";
 import type { RetainedRun } from "../../types";
 import type { WorkTaskPatch } from "../../work-mutations";
 import { formatTimeAgo, statusLabel } from "../../ui-helpers";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { EmployeeRoutines } from "../RoutinesView";
-import type { EmployeeStatus } from "../../agent-status";
 import { ACTION, MUTED } from "./employee-styles";
-import { EmployeeStatusChip } from "./EmployeeStatusChip";
 import { EmployeeTaskQueue } from "./EmployeeTaskQueue";
 
 export interface EmployeeWorkSectionProps {
   employee: CustomAgentWire;
   employees?: readonly CustomAgentWire[];
   workspaceId?: string;
-  status?: EmployeeStatus;
   /** Hides queue create, reassign and cancel: archived employees and viewers below chat access only read the queue. */
   readOnly?: boolean;
-  threads?: readonly WebThread[];
-  threadsLoading?: boolean;
-  threadsUnavailable?: boolean;
-  onOpenThread?: (threadId: string) => void;
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
   onCreateSharedTask?: (title: string, patch: WorkTaskPatch) => Promise<unknown> | unknown;
@@ -34,11 +27,13 @@ export interface EmployeeWorkSectionProps {
 }
 
 export function EmployeeWorkSection({
-  employee, employees = [], workspaceId, status, readOnly = false, threads, threadsLoading = false, threadsUnavailable = false, onOpenThread,
+  employee, employees = [], workspaceId, readOnly = false,
   sharedTasks = [], sharedTasksLoading = false, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, runs = [], onInspectRun, onOpenOutputs, onOpenMemory,
 }: EmployeeWorkSectionProps): JSX.Element {
   const actorKey = `agent:${employee.id}`;
+  const queued = new Set(employeeQueueTasks(sharedTasks, employee.id));
   const recentWork = sharedTasks
+    .filter((task) => !queued.has(task))
     .filter((task) => task.assigneeActorId === actorKey || task.ownerId === actorKey || task.assigneeName === employee.config.name)
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 5);
@@ -46,44 +41,21 @@ export function EmployeeWorkSection({
     .filter((run) => run.customAgentId === employee.id)
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 5);
-  const employeeThreads = threads ? agentThreads([...threads], employee.id) : [];
   return <div className="flex flex-col gap-5 text-sm">
-    {status ? <div>
-      <h3 className="text-xs font-medium">Status</h3>
-      <div className="mt-1"><EmployeeStatusChip status={status} /></div>
-      <p className={`mt-1 text-xs ${MUTED}`}>{workspaceId ? "Read from this workspace's shared tasks." : "Read from this employee's threads."} It says what is in progress, not whether the employee is available.</p>
-    </div> : null}
-    {onOpenThread ? <div>
-      <h3 className="text-xs font-medium">Recent threads</h3>
-      {threadsLoading ? <p className={`mt-1 text-xs ${MUTED}`}>Loading threads…</p>
-        : threadsUnavailable ? <p className="mt-1 text-xs text-(--warning-fg)">Thread history is unavailable. Try refreshing the page.</p>
-        : employeeThreads.length === 0 ? <p className={`mt-1 text-xs ${MUTED}`}>No threads yet.</p>
-        : <ul aria-label={`${employee.config.name} threads`} className="mt-1 flex flex-col">{employeeThreads.map((thread) => <li key={thread.id}>
-          <button type="button" onClick={() => onOpenThread(thread.id)} className="flex min-h-9 w-full items-center gap-2 rounded-(--radius-button) text-left text-xs text-(--fg) hover:text-(--text-link) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:min-h-11">
-            <span className="truncate">{thread.name}</span>
-            <span className="shrink-0 text-[12px] text-(--muted-foreground-3)">{formatTimeAgo(thread.updatedAt)}</span>
-          </button>
-        </li>)}</ul>}
-    </div> : null}
     {workspaceId ? <EmployeeTaskQueue employee={employee} tasks={sharedTasks} loading={sharedTasksLoading} reassignTargets={employees}
       onCreate={readOnly ? undefined : onCreateSharedTask} onUpdate={readOnly ? undefined : onUpdateSharedTask} onOpen={onOpenSharedTask} /> : null}
-    <div>
+    {recentWork.length ? <div>
       <h3 className="text-xs font-medium">Recent work</h3>
-      {recentWork.length === 0 ? <p className={`mt-1 text-xs ${MUTED}`}>No recent assigned work is visible in this scope.</p>
-        : <ul aria-label="Recent work" className="mt-2 flex flex-col gap-2">{recentWork.map((task) => <li key={task.id} className="rounded-button border border-(--border-1) p-3"><p className="wrap-break-word text-sm font-medium text-(--fg)">{task.title}</p><p className={`mt-1 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>}
-    </div>
-    <div>
+      <ul aria-label="Recent work" className="mt-1 flex flex-col divide-y divide-(--border-1)">{recentWork.map((task) => <li key={task.id} className="py-2"><p className="wrap-break-word text-[13px] font-medium text-(--fg)">{task.title}</p><p className={`mt-0.5 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>
+    </div> : null}
+    {employeeRuns.length ? <div>
       <h3 className="text-xs font-medium">Runs</h3>
-      {employeeRuns.length === 0 ? <p className={`mt-1 text-xs ${MUTED}`}>No runs are visible for this employee in the current scope.</p>
-        : <ul aria-label="Employee runs" className="mt-2 flex flex-col gap-2">{employeeRuns.map((run) => <li key={run.runId} className="rounded-button border border-(--border-1) p-3"><p className="wrap-break-word text-sm font-medium text-(--fg)">{run.task}</p><p className={`mt-1 text-xs ${MUTED}`}>{statusLabel(run.status)} · updated {formatTimeAgo(run.updatedAt)}</p>{onInspectRun ? <button type="button" className={`mt-2 ${ACTION}`} onClick={() => onInspectRun(run.runId)}>Open evidence bundle</button> : null}</li>)}</ul>}
-    </div>
+      <ul aria-label="Employee runs" className="mt-1 flex flex-col divide-y divide-(--border-1)">{employeeRuns.map((run) => <li key={run.runId} className="py-2"><p className="wrap-break-word text-[13px] font-medium text-(--fg)">{run.task}</p><p className={`mt-0.5 text-xs ${MUTED}`}>{statusLabel(run.status)} · updated {formatTimeAgo(run.updatedAt)}</p>{onInspectRun ? <button type="button" className={`mt-2 ${ACTION}`} onClick={() => onInspectRun(run.runId)}>Open evidence bundle</button> : null}</li>)}</ul>
+    </div> : null}
     {!workspaceId ? <EmployeeRoutines key={employee.id} employeeId={employee.id} /> : null}
-    <div className="flex flex-col gap-2">
-      <p className={`text-xs ${MUTED}`}>Outputs and handoffs are listed in the Outputs page. Memory is scoped: this page never widens personal, employee, or team memory access.</p>
-      <div className="flex flex-wrap gap-2">
-        {onOpenOutputs ? <button type="button" className={ACTION} onClick={() => onOpenOutputs(employee.id)}>Open outputs</button> : null}
-        {onOpenMemory ? <button type="button" className={ACTION} onClick={() => onOpenMemory(employee.id)}>Open employee memory</button> : null}
-      </div>
-    </div>
+    {onOpenOutputs || onOpenMemory ? <div className="flex flex-wrap gap-2">
+      {onOpenOutputs ? <button type="button" className={ACTION} onClick={() => onOpenOutputs(employee.id)}>Open outputs</button> : null}
+      {onOpenMemory ? <button type="button" className={ACTION} onClick={() => onOpenMemory(employee.id)}>Open employee memory</button> : null}
+    </div> : null}
   </div>;
 }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as R
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { CommandDialog } from "../ui/command-menu";
 import { KEYBOARD_SHORTCUT_GROUPS } from "../ShortcutsDialog";
-import { BotRow, botOptionName } from "./BotRow";
+import { BotRow, botOptionName, type PaletteFace } from "./BotRow";
 import { detectPlatform, detectStandalone, jumpEventMatches, jumpKeyAria, jumpKeyLabel } from "./jump-keys";
 import { pushRecent, readRecents } from "./palette-recents";
 import { ChatResult, KnowledgeResult, TaskResult } from "./ResultRow";
@@ -33,21 +33,22 @@ function nextSlot(bots: PaletteBot[], bot: PaletteBot): number {
 }
 
 export function CommandPalette({
-  open, onClose, workspaceId, roomThreadOpen, needsYouCount, settings, extraActions = [],
-  onNewTask, newTaskBlockedReason, onNewChannel, onOpenBot, onOpenChat, onOpenTask, onOpenKnowledge, onOpenSettings, onOpenNeedsYou,
+  open, onClose, workspaceId, roomThreadOpen, needsYouCount, settings, employees = [], extraActions = [],
+  onNewTask, newTaskBlockedReason, onOpenBot, onOpenChat, onOpenTask, onOpenKnowledge, onOpenSettings, onOpenNeedsYou,
   onToggleTheme, onOpenShortcuts, onInsertAgentMention, onSearchAll, onMessageAbout,
 }: {
   open: boolean;
   onClose: () => void;
   workspaceId: string | null;
   roomThreadOpen: boolean;
-  needsYouCount?: number | null;
+  needsYouCount?: number;
   settings: PaletteSetting[];
+  /** The looks of the employees, so each one has the same face here as on the other pages. */
+  employees?: readonly PaletteFace[];
   extraActions?: PaletteAction[];
   onNewTask: () => void;
   /** Why no task can be created yet; the action stays listed but inert. */
   newTaskBlockedReason?: string;
-  onNewChannel: () => void;
   onOpenBot: (bot: PaletteBot, focusComposer: boolean) => void;
   onOpenChat: (hit: PaletteChatHit) => void;
   onOpenTask: (hit: PaletteTaskHit) => void;
@@ -63,7 +64,6 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [pick, setPick] = useState<null | "dm" | "mention" | "about">(null);
   const [recents, setRecents] = useState<string[]>([]);
-  const [needs, setNeeds] = useState<number | null>(needsYouCount ?? null);
   const [menu, setMenu] = useState<{ id: string; slot: number } | null>(null);
   const [live, setLive] = useState("");
   const modifier = useRef(false);
@@ -72,32 +72,20 @@ export function CommandPalette({
   const platform = detectPlatform();
   const standalone = detectStandalone();
   const trimmed = query.trim();
+  const faceOf = (id: string) => employees.find((employee) => employee.id === id);
 
   useEffect(() => { if (!open) { setQuery(""); setPick(null); setMenu(null); } }, [open]);
   useEffect(() => { if (open && workspaceId) setRecents(readRecents(workspaceId)); }, [open, workspaceId]);
-  useEffect(() => { setNeeds(needsYouCount ?? null); }, [needsYouCount]);
-  useEffect(() => {
-    if (!open || !workspaceId || needsYouCount != null) return;
-    let cancelled = false;
-    void fetch("/api/needs-you", { credentials: "same-origin", headers: teamWorkspaceHeaders(workspaceId) })
-      .then(async (response) => response.ok ? await response.json() as { approvals?: unknown[]; questions?: unknown[]; mentions?: unknown[]; handoffs?: unknown[]; blocked?: unknown[] } : null)
-      .then((body) => {
-        if (cancelled || !body) return;
-        setNeeds((body.approvals?.length ?? 0) + (body.questions?.length ?? 0) + (body.mentions?.length ?? 0) + (body.handoffs?.length ?? 0) + (body.blocked?.length ?? 0));
-      }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [needsYouCount, open, workspaceId]);
 
   const actions = useMemo<PaletteAction[]>(() => [
     { id: "new-task", label: "New task…", hint: newTaskBlockedReason, disabled: Boolean(newTaskBlockedReason), run: onNewTask },
-    { id: "new-channel", label: "New channel", run: onNewChannel },
     { id: "message-bot", label: "Message an employee…", run: () => setPick("dm") },
     ...(roomThreadOpen ? [{ id: "mention-thread", label: "Mention an employee in this thread", run: () => setPick("mention") }] : []),
-    { id: "needs-you", label: `Open Needs you${needs == null ? "" : ` (${needs})`}`, run: onOpenNeedsYou },
+    { id: "needs-you", label: `Open Needs you${needsYouCount ? ` (${needsYouCount})` : ""}`, run: onOpenNeedsYou },
     { id: "theme", label: "Toggle theme", run: onToggleTheme },
     { id: "shortcuts", label: "Keyboard shortcuts", run: onOpenShortcuts },
     ...extraActions,
-  ], [extraActions, needs, newTaskBlockedReason, onNewChannel, onNewTask, onOpenNeedsYou, onOpenShortcuts, onToggleTheme, roomThreadOpen, trimmed]);
+  ], [extraActions, needsYouCount, newTaskBlockedReason, onNewTask, onOpenNeedsYou, onOpenShortcuts, onToggleTheme, roomThreadOpen, trimmed]);
 
   const remember = (id: string) => { if (workspaceId) setRecents(pushRecent(workspaceId, id)); };
   const openBot = (bot: PaletteBot, focus: boolean) => {
@@ -162,19 +150,19 @@ export function CommandPalette({
     next.click();
   };
 
-  const empty = trimmed.length >= 2 && !pick && !search.loading && visibleBots.length + visibleSettings.length + visibleActions.length + search.chats.length + search.tasks.length + search.knowledge.length === 0;
+  const empty = trimmed.length >= 2 && !pick && !search.loading && !search.unavailable && visibleBots.length + visibleSettings.length + visibleActions.length + search.chats.length + search.tasks.length + search.knowledge.length === 0;
 
   return (
     <CommandDialog open={open} onClose={onClose} wide label="Search">
       <Command key={trimmed ? "query" : visibleBots[0]?.agentId ?? "empty"} label="Search employees, chats, tasks, settings" shouldFilter loop onKeyDownCapture={(event) => { if (event.key === "Enter") modifier.current = event.metaKey || event.ctrlKey; }}>
-        <Command.Input autoFocus placeholder="Search employees, chats, tasks, settings…" value={query} onValueChange={setQuery} className="w-full bg-transparent px-4 py-3 text-base text-(--fg) placeholder:text-(--muted-foreground-2) border-b border-(--border-1) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--ring)" />
+        <Command.Input autoFocus placeholder="Search employees, chats, tasks, settings…" value={query} onValueChange={setQuery} className="w-full bg-transparent px-4 py-3 text-base text-(--fg) placeholder:text-(--muted-foreground-2) border-b border-(--border-1)" />
           {!trimmed && !pick ? <p className="px-4 pt-2 text-xs text-(--muted-foreground-2)">Try a page name such as Providers or Memory</p> : null}
         <Command.List className="max-h-96 overflow-y-auto py-1.5" onKeyDown={onTab}>
           {pick ? <p className="px-4 py-2 text-xs text-(--muted-foreground-2)">Choose an employee</p> : null}
           <Group id="palette-bots" title={pick ? "Employees" : "Employees"} show={visibleBots.length > 0}>
             {visibleBots.map((bot) => (
               <Command.Item key={bot.agentId} value={`bot ${bot.name}`} data-group="bots" data-agent={bot.agentId} className={itemClass} aria-label={botOptionName(bot)} aria-keyshortcuts={bot.pinnedSlot ? jumpKeyAria(bot.pinnedSlot, platform, standalone) : undefined} onContextMenu={(event) => { event.preventDefault(); setMenu({ id: bot.agentId, slot: nextSlot(bots, bot) }); }} onSelect={() => { const focus = modifier.current; modifier.current = false; openBot(bot, focus); }}>
-                <BotRow bot={bot} shortcut={bot.pinnedSlot ? jumpKeyLabel(bot.pinnedSlot, platform, standalone) : null} />
+                <BotRow bot={bot} face={faceOf(bot.agentId)} shortcut={bot.pinnedSlot ? jumpKeyLabel(bot.pinnedSlot, platform, standalone) : null} />
               </Command.Item>
             ))}
           </Group>
@@ -182,7 +170,7 @@ export function CommandPalette({
             {search.chats.map((hit) => <Command.Item key={`${hit.roomId}:${hit.messageId ?? "room"}`} forceMount value={`chat ${hit.roomId}`} data-group="chats" className={itemClass} onSelect={() => { remember(`chat:${hit.roomId}`); onOpenChat(hit); onClose(); }}><ChatResult hit={hit} query={trimmed} /></Command.Item>)}
           </Group> : null}
           {!pick && trimmed ? <Group id="palette-tasks" title="Tasks" show={search.tasks.length > 0} force>
-            {search.tasks.map((hit) => <Command.Item key={hit.taskId} forceMount value={`task ${hit.taskId}`} data-group="tasks" className={itemClass} onSelect={() => { remember(`task:${hit.taskId}`); onOpenTask(hit); onClose(); }}><TaskResult hit={hit} /></Command.Item>)}
+            {search.tasks.map((hit) => <Command.Item key={hit.taskId} forceMount value={`task ${hit.taskId}`} data-group="tasks" className={itemClass} onSelect={() => { remember(`task:${hit.taskId}`); onOpenTask(hit); onClose(); }}><TaskResult hit={hit} face={hit.ownerId ? faceOf(hit.ownerId.replace(/^agent:/, "")) : undefined} /></Command.Item>)}
           </Group> : null}
           {!pick && trimmed ? <Group id="palette-knowledge" title="Files & notes" show={search.knowledge.length > 0} force>
             {search.knowledge.map((hit) => <Command.Item key={hit.chunkId} forceMount value={`knowledge ${hit.chunkId}`} data-group="knowledge" className={itemClass} onSelect={() => { onOpenKnowledge?.(hit); onClose(); }}><KnowledgeResult hit={hit} query={trimmed} /></Command.Item>)}
@@ -197,7 +185,7 @@ export function CommandPalette({
             {visibleActions.map((item) => <Command.Item key={item.id} value={item.label} data-group="actions" disabled={item.disabled} className={`${itemClass} flex items-center justify-between gap-3 data-[disabled=true]:cursor-not-allowed data-[disabled=true]:text-(--muted-foreground-2)`} onSelect={() => { remember(`action:${item.id}`); item.run(); if (item.id !== "message-bot" && item.id !== "mention-thread") onClose(); }}><span>{item.label}</span>{item.hint ? <span className="truncate text-xs text-(--muted-foreground-2)">{item.hint}</span> : null}</Command.Item>)}
           </Group> : null}
           {search.skeleton ? <div data-testid="palette-skeleton" aria-hidden="true"><div className="min-h-11" /><div className="min-h-11" /></div> : null}
-          {search.unavailable ? <p className="px-4 py-2 text-xs text-(--muted-foreground-2)">Message search is unavailable right now</p> : null}
+          {search.unavailable ? <p className="px-4 py-2 text-xs text-(--muted-foreground-2)">Search does not work right now. Try again soon.</p> : null}
           {empty ? <div className="px-4 py-4 text-sm text-(--muted-foreground-2)"><p>No matches for ‘{trimmed}’.</p><button type="button" className="min-h-11" onClick={() => { onSearchAll(trimmed); onClose(); }}>Search all messages for ‘{trimmed}’</button><button type="button" className="min-h-11" onClick={() => setPick("about")}>Message @employee about ‘{trimmed}’</button></div> : null}
         </Command.List>
           {!trimmed && !pick ? <details className="max-h-56 overflow-y-auto border-t border-(--border-1) px-4 py-2"><summary className="min-h-11 cursor-pointer text-xs">Keyboard shortcuts</summary>{KEYBOARD_SHORTCUT_GROUPS.map((group) => <div key={group.group} className="py-1 text-xs"><strong>{group.group}</strong>{group.items.map((row) => <p key={row.id} className="flex justify-between gap-4"><span>{row.label}</span><kbd>{row.keys}</kbd></p>)}</div>)}</details> : null}

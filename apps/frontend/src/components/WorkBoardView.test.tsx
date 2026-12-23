@@ -34,6 +34,7 @@ describe("WorkBoardView", () => {
       { id: "t4", title: "Deploy to staging", status: "needs-approval" },
       { id: "t5", title: "Ship parser", status: "pr-open" },
       { id: "t6", title: "Fix login bug", status: "completed" },
+      { id: "t8", title: "Rejected request", status: "cancelled" },
       { id: "t7", title: "Failed run", status: "error", error: "Connection timed out" },
     ];
     render(<WorkBoardView tasks={tasks} onOpen={vi.fn()} />);
@@ -48,6 +49,7 @@ describe("WorkBoardView", () => {
     expect(text("in_review")).toContain("Deploy to staging");
     expect(text("in_review")).toContain("Ship parser");
     expect(text("done")).toContain("Fix login bug");
+    expect(within(screen.getByTestId("board-card-t8")).getByText("Cancelled")).toBeDefined();
   });
 
   it("opens a task when its card title is clicked", () => {

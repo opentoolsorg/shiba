@@ -493,6 +493,8 @@ async function readOnboardingStatus(request: Request, env: Env): Promise<Onboard
   }
 }
 
+const ENDED_RUN: ReadonlySet<string> = new Set(["completed", "error", "aborted", "cancelled"]);
+
 async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
   if (request.headers.has("Authorization") || !(await isAuthorizedRequest(request, env))) {
@@ -506,6 +508,7 @@ async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
     ? []
     : await ownedWorkspaceRuns(env, storeTarget.agentName, request.headers.get("X-Shiba-Workspace"));
   const runIds = runs.map((run) => run.runId);
+  const endedRunIds = new Set(runs.filter((run) => ENDED_RUN.has(run.status)).map((run) => run.runId));
   const questions = env.AGENT_AUDIT
     ? (await env.AGENT_AUDIT.prepare(
       `SELECT run_id, ask_id, request_json, created_at FROM ask_user_pending
@@ -515,11 +518,12 @@ async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
   // Questions an employee asked through a question card on one of this scope's runs.
   const cardQuestions = env.AGENT_AUDIT
     ? (await env.AGENT_AUDIT.prepare(
-      `SELECT run_id, block_id, fallback_text, created_at FROM ui_block_questions
+      `SELECT run_id, block_id, fallback_text, created_at, json_extract(block_json, '$.type') AS block_type FROM ui_block_questions
        WHERE tenant_id = ? AND owner_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50`,
-    ).bind(COLLAB_TENANT_ID, ownerId).all<{ run_id: string; block_id: string; fallback_text: string; created_at: number }>()).results
+    ).bind(COLLAB_TENANT_ID, ownerId).all<{ run_id: string; block_id: string; fallback_text: string; created_at: number; block_type: string | null }>()).results
       .map((row) => ({ ...row, run_id: row.run_id.split(":ui-task:")[0]! }))
-      .filter((row) => runIds.includes(row.run_id))
+      // A run that ended does not read an answer any more. A connect card still resumes its own paused call.
+      .filter((row) => runIds.includes(row.run_id) && (row.block_type === "connect_app" || !endedRunIds.has(row.run_id)))
     : [];
   let approvals: unknown[] = [];
   try {

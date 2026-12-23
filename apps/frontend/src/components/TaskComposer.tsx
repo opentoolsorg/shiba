@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { Tooltip } from "./Tooltip";
 import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "./ui/Menu";
+import { messageBoxFocusClass } from "./ui/button-classes";
 import { AgentAvatar } from "./AgentAvatar";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "../repository-input";
 import { formatBytes } from "../ui-helpers";
@@ -839,13 +840,13 @@ export function TaskComposer({
   if (appToolsWork) return (
     <div className={hero ? "flex-1 flex items-center justify-center px-4 py-8" : "w-full"}>
       <form data-testid="task-composer" aria-label="Connected app task composer" onSubmit={handleSubmit}
-        className="w-full max-w-[640px] rounded-panel border border-(--border-1) bg-(--card) p-4 flex flex-col gap-3">
+        className={`w-full max-w-[640px] rounded-panel border border-(--border-1) bg-(--card) p-4 flex flex-col gap-3 ${messageBoxFocusClass}`}>
         {workTargetPickerControl}
         <p className="text-xs text-(--muted-foreground-2)">Use this employee’s granted app tools or a linked first-task brief; no repository required. Sends and coding runs still need separate approval.</p>
         <textarea ref={textareaRef} data-composer-input aria-label="Task description" value={task}
           onChange={(event) => onTaskChange(event.target.value)} onKeyDown={handleKeyDown}
           placeholder="Describe the outcome using the app resources granted to this employee"
-          className="min-h-24 w-full resize-y bg-transparent text-base sm:text-sm text-(--fg) focus:outline-hidden focus:ring-1 focus:ring-(--ring)" />
+          className="min-h-24 w-full resize-y bg-transparent text-base sm:text-sm text-(--fg)" />
         {blockedReason || appToolsWorkIssue ? <p role="status" className="text-xs text-(--warning-fg)">{blockedReason ?? appToolsWorkIssue}</p> : null}
         <div className="flex items-center justify-between gap-3">
           {onOpenEmployeeTools ? <button type="button" onClick={onOpenEmployeeTools} className="text-xs text-(--text-link)">Review app permissions</button> : <span />}
@@ -1197,7 +1198,7 @@ export function TaskComposer({
       data-testid="task-composer"
       aria-label="Task composer"
       onSubmit={handleSubmit}
-      className={`w-full min-w-0 rounded-xl border border-(--border-1) bg-(--card) flex flex-col relative group focus-within:border-(--ring) transition-colors ${
+      className={`w-full min-w-0 rounded-xl border border-(--border-1) bg-(--card) flex flex-col relative group ${messageBoxFocusClass} ${
         hero ? "p-4 sm:p-5 gap-3" : "p-3 gap-2.5"
       }`}
     >
@@ -1227,7 +1228,7 @@ export function TaskComposer({
         onKeyDown={handleKeyDown}
 placeholder={executionTargetKind === "artifact-workspace" ? "Describe the document or files to draft" : selectedCustomAgent?.expectedDeliverables?.length ? "Describe the outcome and facts this employee should use" : "What do you want to get done? Share the goal, context, and output you need."}
         rows={1}
-        className={`w-full resize-none bg-transparent text-base lg:text-sm text-(--fg) placeholder-(--muted-foreground-2) focus:outline-hidden overflow-y-auto leading-relaxed focus:ring-1 focus:ring-(--ring) ${
+        className={`w-full resize-none bg-transparent text-base lg:text-sm text-(--fg) placeholder-(--muted-foreground-2) overflow-y-auto leading-relaxed ${
           hero ? "min-h-[96px] max-h-64" : "min-h-[72px] max-h-48"
         }`}
         aria-label="Task description"

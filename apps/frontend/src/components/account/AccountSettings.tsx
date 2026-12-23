@@ -15,7 +15,8 @@ export function AccountSettings({
   identity: WhoamiWire;
   onSignOut?: () => Promise<void>;
 }): JSX.Element {
-  const [name, setName] = useState(identity.agent);
+  // Null until the saved name is known or the person types. Never the email: Save would write it as the name.
+  const [name, setName] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -57,6 +58,12 @@ export function AccountSettings({
     if (identity.auth !== "better-auth") return;
     void loadSessions();
     let cancelled = false;
+    void withAuthTimeout(authClient.getSession({ query: { disableCookieCache: true } }), AUTH_CLIENT_TIMEOUT_MS)
+      .then(({ data }) => {
+        const saved = data?.user.name.trim() ?? "";
+        if (!cancelled) setName((typed) => typed ?? (saved.toLowerCase() === data?.user.email.toLowerCase() ? "" : saved));
+      })
+      .catch(() => {});
     void fetch("/api/auth/social-providers", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => response.ok ? await response.json() as { providers?: { google?: boolean; slack?: boolean } } : null)
       .then((result) => {
@@ -69,6 +76,7 @@ export function AccountSettings({
   }, [identity.auth, loadSessions]);
 
   const saveProfile = async () => {
+    if (!name?.trim()) return;
     setSavingProfile(true);
     setProfileNotice(null);
     try {
@@ -173,10 +181,10 @@ export function AccountSettings({
         <div className="flex flex-col gap-2 px-4 py-3">
           <label className="text-[12px] font-semibold text-(--muted-foreground-2)">
             Display name
-            <input value={name} onChange={(event) => setName(event.target.value)}
+            <input value={name ?? ""} placeholder="Your name" autoComplete="name" onChange={(event) => setName(event.target.value)}
               className="mt-1 w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg)" />
           </label>
-          <button type="button" disabled={savingProfile} onClick={() => void saveProfile()}
+          <button type="button" disabled={savingProfile || !name?.trim()} onClick={() => void saveProfile()}
             className="self-start min-h-11 rounded-button border border-(--border-1) px-3 text-xs font-semibold disabled:opacity-60">
             {savingProfile ? "Saving…" : "Save profile"}
           </button>

@@ -96,7 +96,7 @@ function FounderLibraryContent({ workspaceId, actorId, canManage, savedSkills, o
       if (!current(signal)) return;
       if (!response.ok || !body.skill?.id) throw new Error(body.error ?? `Install failed (${response.status}).`);
       setSkills((previous) => previous?.map((skill) => skill.id === id ? { ...skill, installed: body.skill?.status !== "disabled", installedSkillId: body.skill?.id, installedStatus: body.skill?.status, installedVersion: body.skill?.version } : skill) ?? []);
-      setNotice(`Installed "${id}" as ${body.skill.status ?? "draft"} skill ${body.skill.id}. Review it in your skill list below. No schedule or app permissions were installed.`);
+      setNotice(`Installed "${id}" as ${body.skill.status ?? "draft"} skill ${body.skill.id}. Review it in your saved skills. No schedule or app permissions were installed.`);
       onInstalled?.();
     } catch (cause) {
       if (current(signal)) setError(cause instanceof Error ? cause.message : "Install failed: the backend could not be reached.");

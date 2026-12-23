@@ -63,7 +63,7 @@ describe("FirstRunWizard persisted progress", () => {
     render(<FirstRunWizard open progress={progress} onClose={() => {}} onNavigate={() => {}} onStepChange={onStepChange} onDismiss={onDismiss} />);
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open Integrations →" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Apps →" }));
     expect(onStepChange).toHaveBeenCalledOnce();
     expect(onDismiss).not.toHaveBeenCalled();
     finish?.();

@@ -27,7 +27,7 @@ describe("ExtensionSkillsView", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
     render(<ExtensionSkillsView />);
     await screen.findByText("No skills yet");
-    const opener = screen.getAllByRole("button", { name: "New Skill" })[0]!;
+    const opener = screen.getAllByRole("button", { name: "New skill" })[0]!;
     opener.focus(); fireEvent.click(opener);
     const dialog = await screen.findByRole("dialog");
     const close = within(dialog).getByRole("button", { name: "Close" });
@@ -41,13 +41,11 @@ describe("ExtensionSkillsView", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
-  it("explains employee availability without implying skills grant apps or approvals", async () => {
+  it("says how employees use these skills, and that a skill gives no access", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
     render(<ExtensionSkillsView />);
-    const guide = screen.getByRole("complementary", { name: "Using skills with employees" });
-    expect(guide.textContent).toContain("including connected app tasks");
-    expect(guide.textContent).toContain("Disabled and archived skills are unavailable");
-    expect(guide.textContent).toContain("tool grants and human approvals are configured separately");
+    expect(screen.getByText("An employee reads it when it helps the work. Read it yourself before you enable it.")).toBeTruthy();
+    expect(screen.getByText("A skill gives no access to an app, and it approves nothing.")).toBeTruthy();
     await screen.findByText("No skills yet");
   });
 
@@ -113,7 +111,7 @@ describe("ExtensionSkillsView", () => {
     }));
 
     render(<ExtensionSkillsView />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "New Skill" }))[0]!);
+    fireEvent.click((await screen.findAllByRole("button", { name: "New skill" }))[0]!);
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Research" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "Research notes" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Instructions" }), { target: { value: "Cite sources." } });
@@ -169,12 +167,12 @@ describe("ExtensionSkillsView", () => {
     render(<ExtensionSkillsView />);
     expect(await screen.findByText("Keep responses concise")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), { target: { value: "paragraphs" } });
-    expect(screen.getByText("Writing")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit Writing" })).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), { target: { value: "" } });
     fireEvent.click(screen.getByRole("radio", { name: "Workspace" }));
-    expect(await screen.findByText("Review")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Edit Review" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Archived" }));
-    expect(await screen.findByText("Archive me")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Edit Archive me" })).toBeTruthy();
   });
 
   it("shows shared skills read-only when the viewer cannot manage them", async () => {
@@ -191,7 +189,7 @@ describe("ExtensionSkillsView", () => {
     render(<ExtensionSkillsView />);
     fireEvent.click(screen.getByRole("radio", { name: "Workspace" }));
     fireEvent.click(await screen.findByRole("button", { name: "View Shared" }));
-    expect(screen.getByRole("heading", { name: "View Skill" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "View skill" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveProperty("disabled", true);
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Share to Workspace" })).toBeNull();
@@ -199,28 +197,16 @@ describe("ExtensionSkillsView", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
-  it("renders breadcrumbs and exact empty state contract", async () => {
+  it("has one title, one New skill button and a form that closes", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
     render(<ExtensionSkillsView scope="personal" />);
-    const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(nav).toBeTruthy();
-    expect(nav.textContent).toContain("Personal");
-    expect(nav.textContent).toContain("Skills");
-
     await screen.findByText("No skills yet");
-    expect(
-      screen.getByText(
-        "Create reusable instructions that are automatically injected into every conversation"
-      )
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Skills");
+    expect(screen.getByText("Instructions that your AI employees can follow.")).toBeTruthy();
 
-    const newSkillBtns = screen.getAllByRole("button", { name: "New Skill" });
-    expect(newSkillBtns.length).toBeGreaterThan(0);
-    fireEvent.click(newSkillBtns[0]!);
-
-    expect(screen.getByText("Instructions your agents can use.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "New skill" }));
+    expect(screen.getByRole("dialog", { name: "New skill" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByText("Instructions your agents can use.")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

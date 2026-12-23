@@ -78,7 +78,7 @@ Then choose what each event does in [Automations](/docs/automations/). A pull re
 
 ## Check that it works
 
-1. Open **Apps**, choose the **Connectors** tab, then **Review app setup**.
+1. Open **Apps**, open **Advanced**, choose **Accounts and access**, then **Review app setup**.
 2. Find **GitHub** and choose **Test connection**. This checks the token or App. It does not check each repository.
 3. Request a small task in a private test repository. Approve it and read the diff.
 4. Request a small task with a pull request. Approve the run, then approve the publication.

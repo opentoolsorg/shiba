@@ -80,6 +80,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   );
   const [resetSent, setResetSent] = useState(false);
   const [passwordUpdated, setPasswordUpdated] = useState(false);
+  const [emailVerified] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("email_verified") === "1" && !new URLSearchParams(window.location.search).has("error"));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -88,7 +89,9 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   const [error, setError] = useState<string | null>(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("error") === "sso_domain_not_allowed"
       ? "Your email domain is not allowed to sign in with SSO."
-      : null,
+      : typeof window !== "undefined" && new URLSearchParams(window.location.search).has("email_verified") && new URLSearchParams(window.location.search).has("error")
+        ? "That email link did not work. It can be old or used already. Sign in to get a new one."
+        : null,
   );
   const [pending, setPending] = useState(false);
   const [invitationToken, setInvitationToken] = useState(initialInvitation);
@@ -262,7 +265,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         );
         return;
       }
-      if (mode === "invite") {
+      // No session token means that the address must be confirmed first.
+      if (mode === "invite" || (mode === "signup" && result.data && "token" in result.data && !result.data.token)) {
         setVerificationPending(true);
         return;
       }
@@ -419,6 +423,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             </label>
           ) : null}
           {passwordUpdated ? <p role="status" className="text-sm text-(--muted-foreground-2)">Password updated. Sign in with your new password.</p> : null}
+          {mode === "signin" && emailVerified && !verificationPending ? <p role="status" className="text-sm text-(--muted-foreground-2)">Your email address is confirmed. Sign in to continue.</p> : null}
           {resetSent ? <p role="status" className="text-sm text-(--muted-foreground-2)">If the address exists, a reset link is on its way.</p> : null}
           {error ? (
             <p role="alert" className="text-sm text-(--destructive) ">

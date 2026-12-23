@@ -39,7 +39,7 @@ async function redeem(token: string): Promise<LinkState> {
 
 function resumeText(state: ConnectLinkResumeState, appLabel: string): string {
   if (state === "awaiting_approval") return `${appLabel} is connected. The paused request is waiting for approval again before it runs.`;
-  if (state === "needs_grant") return `${appLabel} is connected, but the employee is not yet allowed to use it. Grant it in Tool policy, then ask again in the chat.`;
+  if (state === "needs_grant") return `${appLabel} is connected, but the employee is not yet allowed to use it. Allow it under What it may do, then ask again in the chat.`;
   if (state === "completed") return `${appLabel} is connected and the paused request finished.`;
   if (state === "unknown") return `${appLabel} is connected. The paused request may have gone through. Check ${appLabel} before you ask for it again.`;
   if (state === "failed") return `${appLabel} is connected, but the paused request could not be queued again. Ask again in the chat.`;

@@ -234,6 +234,14 @@ describe("FilesView", () => {
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("file")).toBe("file-draft.md"));
   });
 
+  it("links to memory sources only where that page opens", async () => {
+    mockApi();
+    const { rerender } = render(<FilesView onNavigate={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Review memory sources" })).toBeTruthy();
+    rerender(<FilesView onNavigate={vi.fn()} memoryAvailable={false} />);
+    expect(screen.queryByRole("button", { name: "Review memory sources" })).toBeNull();
+  });
+
   it("queues note creation when New Note navigates to Notes", async () => {
     mockApi();
     const onNavigate = vi.fn();

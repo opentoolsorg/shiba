@@ -117,7 +117,7 @@ export function WorkOwnerMenuPicker({
           ) : null}
           {ownerAgents.length ? (
             <MenuGroup>
-              <div className={sectionLabel}>Agents</div>
+              <div className={sectionLabel}>AI employees</div>
               {ownerAgents.map((owner) => (
                 <MenuRadioItem key={owner.id} value={owner.id} closeOnSelect className={menuItemClass}>
                   <OwnerAvatar owner={owner} agents={agents} />

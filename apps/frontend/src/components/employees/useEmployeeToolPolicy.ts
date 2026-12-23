@@ -30,8 +30,7 @@ export function useEmployeeToolPolicy(employeeId: string, enabled: boolean): Emp
   return result?.employeeId === employeeId ? result.state : { status: "loading" };
 }
 
-export function toolAuthorityLine(workspaceId: string | undefined, policy: EmployeeToolPolicyState): string {
-  if (workspaceId) return "managed in a personal workspace; no access implied";
+export function toolAuthorityLine(policy: EmployeeToolPolicyState): string {
   if (policy.status === "loading") return "loading";
   if (policy.status === "failed") return "unavailable; no access implied";
   return `${policy.granted} granted, ungranted tools require approval`;

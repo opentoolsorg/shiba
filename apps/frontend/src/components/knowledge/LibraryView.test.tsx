@@ -52,7 +52,7 @@ describe("Library view", () => {
     expect(sidebar().getByRole("button", { name: "Atlas" })).toBeTruthy();
     expect(sidebar().queryByRole("button", { name: "Atlas 1" })).toBeNull();
     expect(sidebar().getByRole("button", { name: "Social media 1" })).toBeTruthy();
-    expect(sidebar().getByRole("button", { name: "Deleted agents 1" })).toBeTruthy();
+    expect(sidebar().getByRole("button", { name: "Deleted AI employees 1" })).toBeTruthy();
     expect(sidebar().getByRole("button", { name: "Deleted files 1" })).toBeTruthy();
     const tabs = within(screen.getByRole("navigation", { name: "File types" }));
     expect(tabs.getByRole("button", { name: "All 8" })).toBeTruthy();
@@ -146,8 +146,8 @@ describe("Library view", () => {
     expect(await screen.findByText("No files here")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
     expect(sidebar().queryByRole("button", { name: /Deleted files/ })).toBeNull();
-    fireEvent.click(sidebar().getByRole("button", { name: "Deleted agents 0" }));
-    expect(screen.getByText("No files from deleted agents")).toBeTruthy();
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted AI employees 0" }));
+    expect(screen.getByText("No files from deleted AI employees")).toBeTruthy();
   });
 
   it("explains an empty search", async () => {
@@ -179,7 +179,7 @@ describe("Library view", () => {
     await screen.findByText("release-notes-v4.md");
     const select = screen.getByRole("combobox", { name: "Library section" }) as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
-      "All files (8)", "Recent (8)", "Not in a folder (7)", "Atlas", "Social media (1)", "Deleted agents (1)", "Deleted files (1)",
+      "All files (8)", "Recent (8)", "Not in a folder (7)", "Atlas", "Social media (1)", "Deleted AI employees (1)", "Deleted files (1)",
     ]);
     fireEvent.change(select, { target: { value: "deleted" } });
     expect(screen.getByText("old-brief.md")).toBeTruthy();
@@ -208,8 +208,8 @@ describe("Library view", () => {
     fireEvent.click(forward);
     expect(screen.getByRole("heading", { name: "Atlas" })).toBeTruthy();
     expect(forward.disabled).toBe(true);
-    fireEvent.click(sidebar().getByRole("button", { name: "Deleted agents 1" }));
-    expect(screen.getByRole("heading", { name: "Deleted agents" })).toBeTruthy();
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted AI employees 1" }));
+    expect(screen.getByRole("heading", { name: "Deleted AI employees" })).toBeTruthy();
   });
 
   it("switches the view and remembers it", async () => {
@@ -262,7 +262,7 @@ describe("Library view", () => {
     fireEvent.click(star);
     expect(star.getAttribute("aria-pressed")).toBe("false");
     expect(localStorage.getItem("shiba.agents.pinned")).toBe("[]");
-    fireEvent.click(sidebar().getByRole("button", { name: "New thread with Atlas" }));
+    fireEvent.click(sidebar().getByRole("button", { name: "New chat with Atlas" }));
     expect(onNewThread).toHaveBeenCalledWith("atlas");
   });
 
@@ -270,7 +270,7 @@ describe("Library view", () => {
     api();
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
-    expect(sidebar().queryByRole("button", { name: /New thread with/ })).toBeNull();
+    expect(sidebar().queryByRole("button", { name: /New chat with/ })).toBeNull();
   });
 
   it("lists files from deleted agents and shows deleted files as metadata only", async () => {
@@ -278,7 +278,7 @@ describe("Library view", () => {
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
     expect(screen.getByText("orphan-report.md")).toBeTruthy();
-    fireEvent.click(sidebar().getByRole("button", { name: "Deleted agents 1" }));
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted AI employees 1" }));
     expect(screen.getByText("orphan-report.md")).toBeTruthy();
     expect(screen.queryByText("release-notes-v4.md")).toBeNull();
     fireEvent.click(sidebar().getByRole("button", { name: "Deleted files 1" }));

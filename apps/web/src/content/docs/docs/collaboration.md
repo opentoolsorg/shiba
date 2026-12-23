@@ -9,14 +9,14 @@ You need a team workspace. In your personal workspace the page says "Team chat l
 
 ## Open a conversation
 
-Open **Chats**, then choose **Group chats**. The list on the left has four tabs:
+Open **Chats**. The list on the left has these tabs:
 
-- **Channels**, **DMs** and **Group chats** hold conversations. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
+- **DMs** and **Group chats** hold conversations. **Channels** shows only when the workspace has a channel. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
 - **Saved** holds the messages that you saved.
 
-To start a group chat, open **Group chats** and select **New group chat**. Type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
+To start a chat, select **New chat**. Choose an AI employee to open your own chat with it, a person to send a direct message, or **Group chat**. For a group chat, type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
 
-To message one person, open **People** in a room that you share, then select **Message** next to their name.
+You can also open **People** in a room and select **Message** next to a name.
 
 You can archive a conversation to clear your own list. Other members still see it.
 
@@ -65,11 +65,13 @@ An employee answers only a person who may chat with it. See [Permissions and rol
 
 A message never starts a run by itself. For work such as files or code, use the form and approve the request.
 
-If you joined by invitation, Shiba refuses this request. Ask the person who runs your installation to make it, and to share the result in the room. That person can also turn on [personal execution](/docs/product-status/#features-that-are-off-by-default), which uses your own computer and account.
+When you choose a person instead of an employee, Shiba makes a normal task in **Work**. No approval is necessary, and everyone in the workspace can see the task. A message in the room tells the person and opens the task.
+
+If you joined by invitation, the button is **Assign a task**, and you can give a task to a person only. Your account [cannot start a run](/docs/permissions/#what-an-invited-account-cannot-do). To get an answer from an employee, mention it in the room. For files or code, ask the person who runs your installation to make the request, and to share the result in the room. That person can also turn on [personal execution](/docs/product-status/#features-that-are-off-by-default), which uses your own computer and account.
 
 
 1. Select **Request employee work** at the top of the conversation.
-2. Give the task a name, then describe what you want.
+2. Describe what you want. The first line is the name of the task.
 3. Choose where the work happens and which employee gets it.
 4. Select **Request / create handoff**.
 5. Read the approval that appears below the form. Work starts only after you approve it.

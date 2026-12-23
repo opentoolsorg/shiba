@@ -83,6 +83,14 @@ describe("palette bots", () => {
     expect(fallback.bots[0]?.roomId).toBeNull();
   });
 
+  it("leaves out the preview of a Slack-linked room whose channel does not allow the audience", async () => {
+    const f = await fixture();
+    f.sqlite.prepare(`INSERT INTO collaboration_slack_room_links (link_id,tenant_id,workspace_id,room_id,owner_user_id,team_id,channel_id,thread_ts,status,created_at)
+      VALUES ('link',?,?,'room_public',?,'T1','C1','1.1','active',1)`).run(COLLAB_TENANT_ID, f.workspace.workspaceId, ADA);
+    const ben = await (await f.call(BEN, "/api/palette/bots"))?.json() as { bots: Array<{ preview: string | null; roomId: string | null }> };
+    expect(ben.bots[0]).toMatchObject({ preview: null, roomId: null });
+  });
+
   it("keeps pin slots unique per viewer", async () => {
     const f = await fixture();
     const other = await createCustomAgent(f.env, `team:${f.workspace.workspaceId}`, "reviewer", { name: "Reviewer", instructions: "Read diffs.", harness: "opencode" });

@@ -18,7 +18,7 @@ Hosted pages are off by default. The person who hosts Shiba turns them on with `
 
 The file picker takes files, not folders, so every file goes at the top level. To use folders, ask an employee to build the page, or use the [API](#api).
 
-An employee in your personal workspace can also build the page for you. **Tool policy** is not available for team employees yet. Give the employee **Save hosted page previews** in **Tool policy**, then ask for the page. By default, you approve each set of files before Shiba saves it.
+An employee in your personal workspace can also build the page for you. **What it may do** is not available for team employees yet. Give the employee **Save hosted page previews** in **What it may do**, then ask for the page. By default, you approve each set of files before Shiba saves it.
 
 ### File types and limits
 
@@ -71,7 +71,7 @@ In your personal scope, you approve your own request. Your account must be in `D
 
 To stop sharing, select **Unpublish**. The link stops at once. If you publish again, the page gets a new link.
 
-A team workspace also has a rule that allows or stops all public page links. The rule allows them by default. The app cannot show it yet, because **Settings → Sharing** does not open in a team workspace. To stop one page now, use **Unpublish**.
+A team workspace also has a rule that allows or stops all public page links. The rule allows them by default. An owner or admin can change it: open **Settings**, turn on **Advanced** and choose **Sharing**. To stop one page, use **Unpublish**.
 
 ## Set up hosted pages
 
@@ -150,7 +150,7 @@ Each file is `{ path, content, encoding? }`. Set `encoding` to `utf8` (the defau
 - A data store for each page. Keep data in a JSON file in the page.
 - A custom domain for one page.
 - Visitor numbers for a page.
-- Page requests in **Needs you** or **Approvals**. An owner or admin must open the page to see a request.
+- Page requests in **Needs you**. An owner or admin must open the page to see a request.
 
 ## Related
 

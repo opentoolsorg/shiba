@@ -1,7 +1,8 @@
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 import { Plus } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
 import type { AppNavView } from "../app-navigation";
+import { useShellWorkspaceMenu } from "../layouts/AppShell";
 import type { MenuTriggerParts } from "../lazy-menu";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
@@ -26,7 +27,7 @@ export function WorkspaceHeaderMenu({ trigger, triggerRef, ...list }: WorkspaceM
 
 export function AccountMenu({
   trigger, triggerRef, identity, connectionTone, connectionLabel, activeSandboxCount, workspaces, selectedWorkspaceId,
-  onSelectWorkspace, onCreateWorkspace, workspaceSwitcher, remoteLabel, onOpenSetup, onNavigate, onSignOut, onDone,
+  onSelectWorkspace, onCreateWorkspace, remoteLabel, onOpenSetup, onNavigate, onSignOut, onDone,
 }: MenuTriggerParts & {
   identity: { name: string; detail: string };
   connectionTone: "ok" | "pending" | "error";
@@ -36,7 +37,6 @@ export function AccountMenu({
   selectedWorkspaceId: string;
   onSelectWorkspace?: (workspaceId: string) => void;
   onCreateWorkspace?: () => void;
-  workspaceSwitcher?: ReactNode;
   remoteLabel?: string;
   onOpenSetup?: () => void;
   onNavigate: (view: AppNavView) => void;
@@ -54,7 +54,7 @@ export function AccountMenu({
           <p className="pt-2" data-tone={connectionTone}>
             {connectionLabel}
           </p>
-          <p>{activeSandboxCount} active sandboxes</p>
+          {activeSandboxCount > 0 ? <p>{activeSandboxCount} cloud {activeSandboxCount === 1 ? "computer" : "computers"} running</p> : null}
         </div>
         {workspaces && onSelectWorkspace ? (
           <WorkspaceMenuList
@@ -66,9 +66,6 @@ export function AccountMenu({
             }}
             onCreate={onCreateWorkspace ?? (() => onNavigate("team"))}
           />
-        ) : null}
-        {!workspaces && workspaceSwitcher ? (
-          <div className="p-2">{workspaceSwitcher}</div>
         ) : null}
         <MenuGroup className="p-1.5">
           <MenuGroupLabel className="sr-only">Account actions</MenuGroupLabel>
@@ -109,20 +106,23 @@ export function AccountMenu({
   );
 }
 
-/** Account-menu WORKSPACES list: personal plus verified workspaces, check on the current one. */
+/** Account-menu WORKSPACES list: personal (when this account has one) plus verified workspaces, check on the current one. */
 function WorkspaceMenuList({
   workspaces,
   selectedWorkspaceId,
   onSelect,
   onCreate,
 }: WorkspaceMenuListProps): JSX.Element {
+  const personalAllowed = useShellWorkspaceMenu()?.personalAllowed !== false;
   return (
     <MenuGroup className="border-b border-(--border-1) p-1.5">
       <MenuGroupLabel className="text-[12px] font-semibold text-(--muted-foreground-3)">Workspaces</MenuGroupLabel>
       <MenuRadioGroup value={selectedWorkspaceId} onValueChange={(workspaceId) => onSelect(workspaceId)}>
-        <MenuRadioItem value="" closeOnSelect className="text-[13px]">
-          <span className="flex-1 truncate">Personal workspace</span>
-        </MenuRadioItem>
+        {personalAllowed ? (
+          <MenuRadioItem value="" closeOnSelect className="text-[13px]">
+            <span className="flex-1 truncate">Personal workspace</span>
+          </MenuRadioItem>
+        ) : null}
         {workspaces.map((item) => (
           <MenuRadioItem key={item.workspaceId} value={item.workspaceId} closeOnSelect className="text-[13px]">
             <span className="flex-1 truncate">{item.name}</span>

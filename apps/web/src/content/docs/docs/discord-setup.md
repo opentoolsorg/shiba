@@ -59,7 +59,7 @@ Discord tests this address when you save it. Deploy the public key first, or the
 ### 3. Connect your server
 
 1. In Shiba, switch to your personal workspace. Discord setup is not in a team workspace.
-2. Open **Apps**, choose the **Connectors** tab, then **Review app setup**.
+2. Open **Apps**, open **Advanced**, choose **Accounts and access**, then **Review app setup**.
 3. Find **Discord** and choose **Connect a server**.
 4. Select the server in Discord and allow the bot.
 

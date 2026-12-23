@@ -7,22 +7,25 @@ import { AppCard, appGridClass, AppGridSkeleton, type AppCardActions } from "./a
 import { AppCategoryChips } from "./apps/AppCategoryChips";
 import { AskForAppDialog, NotNowDialog, ShareAppDialog, type AskTarget } from "./apps/AppDialogs";
 import { MyAppRequests, TeamAppRequests } from "./apps/AppRequests";
+import { AppsPartLink } from "./apps/AppsPartLink";
 import { AppsHeader, AppsMessage, MissingAppHelp } from "./apps/AppsChrome";
-import { appButtonClass, appQuietButtonClass, canSignInAgain, isInterrupted, MANAGE_APPS_URL, nameFromKey, type AppsViewer, type MarketplaceConnectedApp, type MarketplaceConnectionsState } from "./apps/app-state";
+import { appButtonClass, appQuietButtonClass, canSignInAgain, isInterrupted, nameFromKey, type AppsViewer, type MarketplaceConnectedApp } from "./apps/app-state";
 import { useAppRequests } from "./apps/useAppRequests";
 import { useAppLookup, useAppsData } from "./apps/useAppsData";
 import { useKeepFocus } from "./apps/useKeepFocus";
 import { EmptyState } from "./ui/EmptyState";
-
-export type { MarketplaceConnectionsState } from "./apps/app-state";
 
 export interface MarketplaceAppsProps {
   actorId?: string | null;
   workspaceId?: string;
   workspaceName?: string;
   workspaceRole?: TeamWorkspaceRole;
+  /** Absent where this viewer cannot add a custom app. */
   onAddCustom?: () => void;
-  onConnectionsChange?: (state: MarketplaceConnectionsState) => void;
+  /** Whether this viewer runs the deployment and can follow the setup steps. */
+  operatorSetup?: boolean;
+  /** Shown after the list: the developer pages. */
+  footer?: ReactNode;
 }
 
 /** A new actor or workspace gets a fresh page: search, dialogs, accounts and requests never carry over. */
@@ -36,7 +39,7 @@ function viewerFor(workspaceId: string | undefined, actorId: string | null | und
   return actorId && (role === "owner" || role === "admin") ? "manager" : "member";
 }
 
-function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCustom, onConnectionsChange }: MarketplaceAppsProps): JSX.Element {
+function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCustom, operatorSetup = true, footer }: MarketplaceAppsProps): JSX.Element {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -64,7 +67,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
   }, [search]);
 
   const refresh = () => setRevision((value) => value + 1);
-  const data = useAppsData({ actorId, workspaceId, query, category, revision, onConnectionsChange });
+  const data = useAppsData({ actorId, workspaceId, query, category, revision });
   const { list, known } = data;
   const requests = useAppRequests({ workspaceId, actorId, revision, onAlreadyConnected: refresh });
   const allRequests = useMemo(() => requests.state.kind === "ready" ? requests.state.requests : [], [requests.state]);
@@ -165,7 +168,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
   const isManager = viewer === "manager";
   const signedOut = actorId === null;
   const actions: AppCardActions = {
-    busyKey, signedOut, canAsk,
+    busyKey, canConnect: !signedOut && list?.configured !== false, canAsk,
     onConnect: (item) => { if (workspaceId) setShare(item); else startSignIn(item); },
     onAsk: (item) => setAsk({ providerKey: item.providerKey, name: item.name }),
     onWithdraw: (request) => { void save(request, () => requests.withdraw(request)); },
@@ -184,24 +187,27 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
   const categoryName = data.categories.find((entry) => entry.id === category)?.name;
   const appName = (key: string) => known.get(key)?.name ?? nameFromKey(key);
   const requestName = (request: WorkspaceAppRequest) => known.get(request.providerKey ?? "")?.name ?? request.name;
-  const missingHelp = (children?: ReactNode, name = "") => viewer === "unknown" || (viewer === "member" && !canAsk) ? null : (
+  const missingHelp = (children?: ReactNode, name = "") => viewer === "unknown" || (!canAsk && (viewer === "member" || !onAddCustom)) ? null : (
     <MissingAppHelp canAsk={canAsk} suggestToComposio={isManager && list?.provider === "composio"} onAsk={() => setAsk({ providerKey: null, name })} onAddCustom={onAddCustom}>{children}</MissingAppHelp>
   );
 
   return <>
     <div className="@container mx-auto w-full max-w-6xl px-4 py-6 lg:px-8" data-testid="marketplace-apps" {...keepFocus.track}>
       <div className="flex flex-col gap-6">
-        <AppsHeader search={search} titleRef={title} searchRef={searchBox} onSearch={setSearch} onAddCustom={onAddCustom} />
+        <AppsHeader search={search} titleRef={title} searchRef={searchBox} onSearch={setSearch} />
 
         {actionError ? <AppsMessage role="alert">{actionError}</AppsMessage>
           : busyKey ? <AppsMessage role="status">Finish connecting {appName(busyKey)} in the other window, then come back here.</AppsMessage>
           : oauth.error ? <AppsMessage role="alert">{oauth.error}</AppsMessage>
-          : confirmed ? <AppsMessage role="status" action={<a href={MANAGE_APPS_URL} className={appQuietButtonClass}>Choose who can use it</a>}>{appName(confirmed)} is connected.</AppsMessage>
+          : confirmed ? <AppsMessage role="status" action={<AppsPartLink part="connectors" className={appQuietButtonClass}>Choose who can use it</AppsPartLink>}>{appName(confirmed)} is connected.</AppsMessage>
           : oauth.notice ? <AppsMessage role="status">We did not see a finished sign-in. You can try again.</AppsMessage> : null}
         {signedOut ? <AppsMessage>Sign in to Shiba to connect apps.</AppsMessage> : null}
         {list && !list.configured ? (
-          <AppsMessage>App connections are not set up yet. {viewer === "member" || viewer === "unknown" ? "Ask your team owner."
-            : list.provider === "composio" ? "Add COMPOSIO_API_KEY to turn them on." : "They are turned off in this Shiba's settings."}</AppsMessage>
+          viewer === "member" || viewer === "unknown" ? <AppsMessage>App connections are not set up yet. Ask your team owner.</AppsMessage> : (
+            <AppsMessage action={operatorSetup ? <AppsPartLink part="connectors" className={appQuietButtonClass}>See the steps</AppsPartLink> : undefined}>
+              App connections are not set up yet. The person who runs this Shiba {list.provider === "composio" ? "must add a Composio key first." : "must turn them on first."}
+            </AppsMessage>
+          )
         ) : null}
 
         {showTeamRequests ? (
@@ -223,6 +229,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
         ) : null}
 
         <section aria-label="All apps" className="flex flex-col gap-4">
+          {browsing && yourApps.length > 0 ? <h2 className="text-base font-semibold text-(--fg)">Apps to add</h2> : null}
           <AppCategoryChips categories={data.categories} value={category} onChange={setCategory} />
           {data.error ? (
             <EmptyState framed title="We could not load your apps" description={data.error} action={<button type="button" onClick={data.retry} className={appButtonClass}>Try again</button>} />
@@ -235,7 +242,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
                     action={category ? <button type="button" onClick={() => setCategory(null)} className={appButtonClass}>Search all apps</button> : missingHelp(undefined, query)} />
                 ) : category ? (
                   <EmptyState framed title="No apps in this group." action={<button type="button" onClick={() => setCategory(null)} className={appButtonClass}>Show all apps</button>} />
-                ) : yourApps.length === 0 ? <EmptyState framed title="No apps to show yet." /> : null}
+                ) : yourApps.length === 0 ? <EmptyState framed title="No apps to show yet." description="With an app, an AI employee can work in the tools that you use." action={<button type="button" onClick={data.retry} className={appButtonClass}>Try again</button>} /> : null}
               {list.hasMore ? (
                 <div className="flex flex-col items-center gap-2">
                   <button type="button" aria-disabled={data.loadingMore} onClick={() => { void data.loadMore(); }} className={appButtonClass}>{data.loadingMore ? "Loading…" : "Load more apps"}</button>
@@ -246,6 +253,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
             </>
           )}
         </section>
+        {footer}
       </div>
     </div>
 

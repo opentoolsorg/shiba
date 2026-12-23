@@ -4,59 +4,103 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import type { TeamWorkspaceDetail } from "@shiba/shared";
 import { readChecklist } from "../onboarding-checklist";
 import { SettingsPage, SettingsPanel } from "./SettingsPage";
-import { normalizeSettingsSection } from "./settings-section-labels";
+import { isTeamScopeSection, normalizeSettingsSection, settingsLinkFor, settingsLinksForScope, settingsSectionFromSearch } from "./settings-section-labels";
 import { AppShell } from "../layouts/AppShell";
 
 const linkSocial = vi.fn();
-vi.mock("../auth-client", () => ({ authClient: { linkSocial: (...args: unknown[]) => linkSocial(...args), signOut: vi.fn() } }));
+vi.mock("../auth-client", () => ({ authClient: { linkSocial: (...args: unknown[]) => linkSocial(...args), getSession: vi.fn(async () => ({ data: null })), signOut: vi.fn() } }));
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  localStorage.removeItem("shiba.advanced");
 });
 
 beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => Response.json({}))));
 
+const MAIN = ["General", "Members", "AI and spending", "Slack and Teams", "Account", "Notifications", "Appearance"];
+/** The links on screen, without the headings that fold. */
+const links = () => screen.getAllByRole("button").filter((button) => !button.hasAttribute("aria-expanded")).map((button) => button.textContent);
+
 describe("SettingsPanel", () => {
-  it("renders the settings directory, Back to app, search, and grouped settings sections", () => {
-    const onBack = vi.fn();
+  it("shows seven links, and the rest only behind Advanced, which this browser remembers", () => {
     const onSelect = vi.fn();
-    const onNavigate = vi.fn();
-    render(
-      <SettingsPanel
-        active="account"
-        onSelect={onSelect}
-        onBack={onBack}
-      />,
-    );
-
+    const onOpenView = vi.fn();
+    const view = render(<SettingsPanel active="account" onSelect={onSelect} onOpenView={onOpenView} />);
     expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Back to app" })).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Search settings" })).toBeTruthy();
+    expect(links()).toEqual(MAIN);
+    expect(screen.getByRole("button", { name: "Account" }).getAttribute("aria-current")).toBe("page");
 
-    for (const heading of ["Settings", "Features", "Deployment", "Account & access", "Workspace administration"]) {
-      expect(screen.getByRole("region", { name: heading })).toBeTruthy();
-    }
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    for (const heading of ["Work", "Connections and access", "Records and deployment"]) expect(screen.getByRole("region", { name: heading })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Repositories" }));
+    expect(onSelect).toHaveBeenLastCalledWith("repositories");
+    fireEvent.click(screen.getByRole("button", { name: "Analytics" }));
+    expect(onOpenView).toHaveBeenCalledExactlyOnceWith("analytics");
+    expect(onSelect).toHaveBeenCalledOnce();
+
+    view.unmount();
+    render(<SettingsPanel active="account" />);
     expect(screen.getByRole("button", { name: "Repositories" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Environments" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Slack import" })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Back to app" }));
-    expect(onBack).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    expect(links()).toEqual(MAIN);
   });
 
-  it("filters settings sections via the search input", () => {
+  it("opens the advanced list for a direct link without turning the switch on", () => {
+    const view = render(<SettingsPanel active="webhooks" />);
+    expect(screen.getByRole("button", { name: "Webhooks" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    expect(links()).toEqual(MAIN);
+    view.unmount();
+    render(<SettingsPanel active="workspace" />);
+    expect(links()).toEqual(MAIN);
+  });
+
+  it.each([["providers", "AI and spending"], ["billing", "AI and spending"], ["usage", "AI and spending"], ["members", "Members"], ["slack-import", "Slack and Teams"], ["overview", "General"], ["experimental", "Deployment"]])("marks the link that holds %s", (section, label) => {
+    render(<SettingsPanel active={section} />);
+    expect(screen.getAllByRole("button").filter((button) => button.getAttribute("aria-current") === "page").map((button) => button.textContent)).toEqual([label]);
+  });
+
+  it("finds a setting by its name or an older name, also behind Advanced", () => {
     render(<SettingsPanel active="account" onSelect={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Appearance" })).toBeTruthy();
-
     const searchInput = screen.getByRole("searchbox", { name: "Search settings" });
-    fireEvent.change(searchInput, { target: { value: "account" } });
-    expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Appearance" })).toBeNull();
-
+    fireEvent.change(searchInput, { target: { value: "providers" } });
+    expect(links()).toEqual(["AI and spending"]);
+    fireEvent.change(searchInput, { target: { value: "kill switch" } });
+    expect(links()).toEqual(["Automations", "Deployment"]);
     fireEvent.change(searchInput, { target: { value: "no-such-setting" } });
     expect(screen.getByText(/No settings match/)).toBeTruthy();
+  });
+
+  it("lists for a team only what works for a team", () => {
+    localStorage.setItem("shiba.advanced", "1");
+    render(<SettingsPanel active="workspace" team />);
+    expect(links()).toEqual([...MAIN, "Remote access", "Connections", "App service", "Groups", "Sharing", "Archived"]);
+    for (const link of settingsLinksForScope(true)) if (!link.view) expect(isTeamScopeSection(link.id), link.id).toBe(true);
+  });
+});
+
+describe("settings addresses", () => {
+  it.each([
+    ["", "workspace"],
+    ["?section=overview", "workspace"],
+    ["?section=webhooks", "webhooks"],
+    ["?section=team&teamTab=invitations", "team"],
+    // Stripe returns to this address after a payment.
+    ["?section=team&teamTab=settings&billing=success", "ai"],
+    ["?slackSyncMember=connected", "slack-import"],
+    ["?section=not-a-section", "account"],
+  ])("opens the right page for %s", (search, section) => {
+    expect(settingsSectionFromSearch(search)).toBe(section);
+  });
+
+  it("keeps every older section id, each with a link to mark", () => {
+    const ids = ["workspace", "members", "connections", "billing", "usage", "integrations", "providers", "account", "api-keys", "webhooks", "appearance", "connected-apps", "team", "remote", "groups", "sharing", "archived", "admin", "workspace-facts", "models", "sandbox", "repositories", "environments", "slack", "slack-import", "automations", "mailbox", "notifications", "deployment"];
+    for (const id of ids) {
+      expect(normalizeSettingsSection(id)).toBe(id);
+      expect(settingsLinkFor(id), id).toBeDefined();
+    }
   });
 });
 
@@ -78,7 +122,7 @@ describe("SettingsPage", () => {
     })));
     const onSelect = vi.fn();
     render(<SettingsPanel active="slack" onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole("button", { name: "Slack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Slack and Teams" }));
     expect(onSelect).toHaveBeenCalledWith("slack");
     cleanup();
     render(<SettingsPage section="slack" />);
@@ -93,7 +137,8 @@ describe("SettingsPage", () => {
     })));
     const onNavigate = vi.fn();
     const onSectionChange = vi.fn();
-    render(<SettingsPage section="slack" onNavigate={onNavigate} onSectionChange={onSectionChange} />);
+    const onOpenApps = vi.fn();
+    render(<SettingsPage section="slack" onNavigate={onNavigate} onSectionChange={onSectionChange} onOpenApps={onOpenApps} />);
     expect(await screen.findByText("Slack app credentials")).toBeTruthy();
     expect(screen.getByText("Approval access")).toBeTruthy();
     expect(screen.getByText("Repository routing")).toBeTruthy();
@@ -107,10 +152,12 @@ describe("SettingsPage", () => {
       expect(match.closest("details"), `${secretName} must stay inside an operator disclosure`).not.toBeNull();
     }
     expect(screen.queryByRole("button", { name: /install slack/i })).toBeNull();
-    for (const [name, view] of [["Manage employees →", "custom-agents"], ["Open rooms →", "collaboration"], ["Review approvals →", "approvals"], ["Open Mailbox →", "inbox"], ["Review Slack installations in Integrations →", "integrations"]] as const) {
+    for (const [name, view] of [["Manage employees →", "custom-agents"], ["Open rooms →", "collaboration"], ["Review approvals →", "approvals"], ["Open Mailbox →", "inbox"]] as const) {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(onNavigate).toHaveBeenLastCalledWith(view);
     }
+    fireEvent.click(screen.getByRole("button", { name: "Set up Teams, Discord and other channels →" }));
+    expect(onOpenApps).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Import a Slack channel →" }));
     expect(onSectionChange).toHaveBeenCalledWith("slack-import");
   });
@@ -214,29 +261,57 @@ describe("SettingsPage", () => {
     expect(readChecklist("owner@example.com").done).toContain("invite");
   });
 
-  it("forwards Slack setup from Team settings", async () => {
+  it("shows a team its people, chat channels and AI on their own pages", async () => {
     const id = `ws_${"a".repeat(24)}`;
-    const fetcher = vi.fn(async () => Response.json({ workspace: {
-      workspaceId: id, name: "Acme team", version: 1, createdAt: 1,
-      membership: { workspaceId: id, userId: "test@example.com", role: "owner", version: 1, joinedAt: 1 },
-      members: [{ workspaceId: id, userId: "test@example.com", role: "owner", version: 1, joinedAt: 1 }],
-      invitations: [],
-    } }));
-    vi.stubGlobal("fetch", fetcher);
-    const onOpenApps = vi.fn();
+    const membership = { workspaceId: id, userId: "test@example.com", role: "owner", version: 1, joinedAt: 1 };
+    const calls: { path: string; method: string; workspace: string | null; body: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      calls.push({ path, method: init?.method ?? "GET", workspace: new Headers(init?.headers).get("X-Shiba-Workspace"), body: init?.body ? JSON.parse(String(init.body)) : null });
+      if (path === `/api/workspaces/${id}`) return Response.json({ workspace: { workspaceId: id, name: "Acme team", version: 4, createdAt: 1, membership, members: [membership], invitations: [] } });
+      if (path === "/api/org/model-keys/settings") return Response.json({ settings: { configured: false, provider: null, model: null, backgroundModel: null, dailyReplyLimit: 300, repliesToday: 0, keys: [] } });
+      if (path === "/api/workspace-notifications/prefs") return Response.json({ prefs: { mentions: true, threadReplies: true, agentApprovals: true } });
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }));
+    const page = (section: string, props = {}) => <SettingsPage section={section} actorId="test@example.com" workspaceId={id} slackSyncWorkspaceId={id} onOpenPersonalWorkspace={vi.fn()} personalDataBlocked {...props} />;
+    const view = render(page("team"));
+    expect(await screen.findByRole("button", { name: /^Roles & permissions/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "General" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Team coworker launchpad" })).toBeNull();
 
-    render(
-      <SettingsPage
-        section="team"
-        actorId="test@example.com"
-        workspaceId={id}
-        onOpenApps={onOpenApps}
-      />,
-    );
+    view.rerender(page("ai"));
+    expect(await screen.findByRole("heading", { name: "AI for this workspace" })).toBeTruthy();
 
-    expect(screen.getByLabelText("Team workspace settings")).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "Open Slack setup" }));
-    expect(onOpenApps).toHaveBeenCalledOnce();
+    // This page was out of reach for a team before, though it needs one.
+    view.rerender(page("slack"));
+    expect(await screen.findByText("Slack channel sync")).toBeTruthy();
+    expect(screen.getByText("Teams channel sync")).toBeTruthy();
+    expect(screen.getByText("A team owner connects Slack and Microsoft Teams.")).toBeTruthy();
+
+    // The choices of a team are kept under that team.
+    view.rerender(page("notifications"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /^Mentions/ }));
+    expect(await screen.findByText("Preferences saved.")).toBeTruthy();
+    expect(calls.filter((call) => call.path === "/api/workspace-notifications/prefs")).toEqual([
+      { path: "/api/workspace-notifications/prefs", method: "GET", workspace: id, body: null },
+      { path: "/api/workspace-notifications/prefs", method: "PUT", workspace: id, body: { mentions: false } },
+    ]);
+
+    view.rerender(page("appearance"));
+    expect(await screen.findByRole("radiogroup", { name: "Theme" })).toBeTruthy();
+    view.rerender(page("webhooks"));
+    expect(screen.getByRole("region", { name: "Personal workspace setting" }).textContent).toContain("Webhooks applies to your account or this deployment");
+  });
+
+  it("offers an invited person no control that the server refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "unavailable" }, { status: 503 })));
+    const id = `ws_${"a".repeat(24)}`;
+    const view = render(<SettingsPage section="notifications" workspaceId={id} slackSyncWorkspaceId={id} personalDataBlocked providersBlocked />);
+    expect(await screen.findByRole("note", { name: "Preferences do not grant approval" })).toBeTruthy();
+    expect(screen.queryByText(/browser push|push notifications/i)).toBeNull();
+    view.rerender(<SettingsPage section="slack" workspaceId={id} slackSyncWorkspaceId={id} personalDataBlocked providersBlocked />);
+    expect(await screen.findByText("Slack channel sync")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start Slack import" })).toBeNull();
   });
 
   it("renders RemoteAccessView when section is remote", async () => {
@@ -312,6 +387,19 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/Tokens are encrypted for you/)).toBeTruthy();
   });
 
+  it("sends an invited person nowhere for a setting of the deployment, and opens their own settings in the team", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+    const team = `ws_${"a".repeat(24)}`;
+    const { rerender } = render(<SettingsPage section="api-keys" workspaceId={team} personalDataBlocked providersBlocked />);
+    expect(screen.getByRole("heading", { name: "This setting is not part of a team" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Switch to personal workspace" })).toBeNull();
+    for (const [section, title] of [["account", "Account"], ["appearance", "Appearance"], ["notifications", "Notifications"]] as const) {
+      rerender(<SettingsPage section={section} workspaceId={team} personalDataBlocked providersBlocked />);
+      expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "Personal workspace setting" })).toBeNull();
+    }
+  });
+
   it("keeps provider setup unavailable for invited accounts without a grant", () => {
     const fetcher = vi.fn(async () => Response.json({}));
     vi.stubGlobal("fetch", fetcher);
@@ -335,62 +423,6 @@ describe("SettingsPage", () => {
   });
 });
 
-describe("Settings overview", () => {
-  it("shows supported settings categories and routes actions to existing views", () => {
-    const onSectionChange = vi.fn();
-    const onNavigate = vi.fn();
-    const fetcher = vi.fn(async () => Response.json({}));
-    vi.stubGlobal("fetch", fetcher);
-    render(<SettingsPage section="overview" onSectionChange={onSectionChange} onNavigate={onNavigate} />);
-
-    expect(screen.getByRole("heading", { name: "Settings overview" })).toBeTruthy();
-    for (const title of ["Account", "Repositories", "Providers & models", "Connected apps", "Connections", "Employee access", "Workspace", "Appearance & notifications", "Templates & skills"]) {
-      expect(screen.getByRole("heading", { name: title })).toBeTruthy();
-    }
-    expect(screen.queryByText(/plugin|marketplace|purchase|install/i)).toBeNull();
-    const note = screen.getByRole("note", { name: "Approval boundary" });
-    expect(note.textContent).toMatch(/Read grants allow only the scoped\s+reads you select/);
-    fireEvent.click(screen.getByRole("button", { name: "Manage employee access" }));
-    expect(onNavigate).toHaveBeenCalledWith("employee-tools");
-    fireEvent.click(screen.getByRole("button", { name: "Review connected apps" }));
-    expect(onSectionChange).toHaveBeenCalledWith("connected-apps");
-    expect(screen.getByRole("link", { name: "Open MCP servers" }).getAttribute("href")).toBe("/settings/?tab=integrations&integration=mcp");
-    for (const [name, view] of [["Review connections", "integrations"], ["Open agents", "custom-agents"], ["Open skills", "skills"]] as const) {
-      fireEvent.click(screen.getByRole("button", { name }));
-      expect(onNavigate).toHaveBeenLastCalledWith(view);
-    }
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it("links every allowed workspace control from a chip row", () => {
-    const onSectionChange = vi.fn();
-    render(<SettingsPage section="overview" onSectionChange={onSectionChange} />);
-    const chips = within(screen.getByRole("region", { name: "Workspace controls" }));
-    const expected: [string, string][] = [["Appearance", "appearance"], ["Notifications", "notifications"], ["API keys", "api-keys"], ["Archived", "archived"], ["Environments", "environments"], ["Sandbox", "sandbox"], ["Slack", "slack"], ["Admin", "admin"], ["Deployment", "deployment"]];
-    expect(chips.getAllByRole("button").map((button) => button.textContent)).toEqual(expected.map(([label]) => label));
-    for (const [label, id] of expected) {
-      fireEvent.click(chips.getByRole("button", { name: label }));
-      expect(onSectionChange).toHaveBeenLastCalledWith(id);
-    }
-    expect(screen.getByRole("note", { name: "Approval boundary" })).toBeTruthy();
-  });
-
-  it("limits overview to Team while a team workspace is active", () => {
-    render(<SettingsPage section="overview" workspaceId="ws_123" onOpenPersonalWorkspace={vi.fn()} />);
-    expect(screen.getByRole("heading", { name: "Workspace" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Account" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Team settings" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Personal workspace setting" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Workspace controls" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Connections" })).toBeNull();
-  });
-
-  it("hides workspace controls while private data is blocked", () => {
-    render(<SettingsPage section="overview" personalDataBlocked />);
-    expect(screen.queryByRole("region", { name: "Workspace controls" })).toBeNull();
-  });
-});
-
 describe("SettingsPage private data gate", () => {
   it("shows only the notice for personal sections when private data is blocked", () => {
     render(<SettingsPage section="account" personalDataBlocked />);
@@ -409,145 +441,31 @@ describe("hosted models kill switch notice", () => {
   });
 });
 
-describe("SettingsPage overview", () => {
-  const categories = [
-    "Account",
-    "Repositories",
-    "Providers & models",
-    "Connected apps",
-    "Connections",
-    "Employee access",
-    "Workspace",
-    "Appearance & notifications",
-    "Templates & skills",
-  ];
-
-  it("renders the overview heading, one card per supported area, and the approval boundary without requesting data", () => {
-    const fetcher = vi.fn(async () => Response.json({}));
-    vi.stubGlobal("fetch", fetcher);
-    render(<SettingsPage section="overview" onNavigate={vi.fn()} />);
-
-    expect(screen.getByRole("heading", { name: "Settings overview" })).toBeTruthy();
-    const list = within(screen.getByRole("region", { name: "Settings categories" })).getByRole("list");
-    expect(within(list).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(categories);
-
-    const note = screen.getByRole("note", { name: "Approval boundary" });
-    expect(note.textContent).toMatch(/does not grant any employee access by itself/);
-    expect(note.textContent).toMatch(/Interactive tasks require approval of exact inputs/);
-    expect(note.textContent).toMatch(/automations follow their configured allowlists/);
-
-    expect(screen.queryByText(/plugin|marketplace|purchase|install/i)).toBeNull();
-    expect(fetcher).not.toHaveBeenCalled();
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toContain("Overview");
-  });
-
-  it.each([
-    ["Manage account", "account"],
-    ["Manage repositories", "repositories"],
-    ["Review providers", "providers"],
-    ["Review model routing", "models"],
-    ["Review connected apps", "connected-apps"],
-    ["Team", "team"],
-    ["Sandbox", "sandbox"],
-    ["Appearance", "appearance"],
-    ["Notifications", "notifications"],
-  ])("the %s action opens the %s section", (label, sectionId) => {
+describe("the section switcher", () => {
+  it("lists seven sections on a phone, and the rest after Advanced", () => {
     const onSectionChange = vi.fn();
-    render(<SettingsPage section="overview" onSectionChange={onSectionChange} onNavigate={vi.fn()} />);
-    fireEvent.click(within(screen.getByRole("region", { name: "Settings categories" })).getByRole("button", { name: label }));
-    expect(onSectionChange).toHaveBeenCalledExactlyOnceWith(sectionId);
-  });
-
-  it("opens employee access and skills through onNavigate, and omits both cards without it", () => {
     const onNavigate = vi.fn();
-    const { unmount } = render(<SettingsPage section="overview" onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole("button", { name: "Manage employee access" }));
-    expect(onNavigate).toHaveBeenLastCalledWith("employee-tools");
-    fireEvent.click(screen.getByRole("button", { name: "Open skills" }));
-    expect(onNavigate).toHaveBeenLastCalledWith("skills");
-    expect(onNavigate).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(/A connection never grants access by itself/)).toBeTruthy();
+    render(<SettingsPage section="appearance" onSectionChange={onSectionChange} onNavigate={onNavigate} />);
+    const switcher = screen.getByRole("combobox", { name: "Settings section" }) as HTMLSelectElement;
+    const options = () => within(switcher).getAllByRole("option").map((option) => option.textContent);
+    expect(options()).toEqual(MAIN);
+    expect(switcher.value).toBe("appearance");
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    expect(options()).toContain("Webhooks");
+    fireEvent.change(switcher, { target: { value: "webhooks" } });
+    expect(onSectionChange).toHaveBeenCalledWith("webhooks");
+    fireEvent.change(switcher, { target: { value: "analytics" } });
+    expect(onNavigate).toHaveBeenCalledWith("analytics");
+  });
+
+  it("opens General first, and still gates a personal page inside a team", async () => {
+    const { unmount } = render(<SettingsPage />);
+    expect(await screen.findByRole("heading", { name: "General" })).toBeTruthy();
     unmount();
-
-    render(<SettingsPage section="overview" />);
-    expect(screen.queryByRole("heading", { name: "Employee access" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Templates & skills" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Account" })).toBeTruthy();
-  });
-
-  it("is the uncontrolled default and navigates in place to a real section", () => {
-    render(<SettingsPage />);
-    expect(screen.getByRole("heading", { name: "Settings overview" })).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("region", { name: "Settings categories" })).getByRole("button", { name: "Appearance" }));
-    expect(screen.queryByRole("heading", { name: "Settings overview" })).toBeNull();
-    expect(screen.getByRole("radiogroup", { name: "Theme" })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toContain("Appearance");
-  });
-
-  it("keeps provider setup unavailable on the overview for invited accounts", () => {
-    render(<SettingsPage section="overview" providersBlocked onNavigate={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Review providers" })).toBeNull();
-    expect(screen.getByText(/explicit account grant for invited accounts/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Review model routing" })).toBeTruthy();
-  });
-
-  it("limits the overview to Team settings inside a team workspace", () => {
-    const onSectionChange = vi.fn();
     const onOpenPersonalWorkspace = vi.fn();
-    render(
-      <SettingsPage
-        section="overview"
-        onSectionChange={onSectionChange}
-        onOpenPersonalWorkspace={onOpenPersonalWorkspace}
-        onNavigate={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole("region", { name: "Personal workspace setting" })).toBeTruthy();
-    const list = within(screen.getByRole("region", { name: "Settings categories" })).getByRole("list");
-    expect(within(list).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Workspace"]);
-    for (const hidden of ["Manage account", "Review providers", "Manage repositories", "Manage employee access", "Open skills", "Groups", "Sandbox"]) {
-      expect(screen.queryByRole("button", { name: hidden })).toBeNull();
-    }
-    expect(screen.getByRole("note", { name: "Approval boundary" })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Team settings" }));
-    expect(onSectionChange).toHaveBeenCalledExactlyOnceWith("team");
+    render(<SettingsPage section="repositories" onOpenPersonalWorkspace={onOpenPersonalWorkspace} />);
+    expect(screen.getByRole("region", { name: "Personal workspace setting" }).textContent).toContain("Repositories applies to your account or this deployment");
     fireEvent.click(screen.getByRole("button", { name: "Switch to personal workspace" }));
     expect(onOpenPersonalWorkspace).toHaveBeenCalledOnce();
-  });
-
-  it("offers no switch action on the overview when private data is blocked without a personal workspace", () => {
-    render(<SettingsPage section="overview" personalDataBlocked />);
-    expect(screen.getByRole("region", { name: "Personal workspace setting" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Switch to personal workspace" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Manage account" })).toBeNull();
-  });
-
-  it("still gates every non-overview personal section behind the team notice", () => {
-    render(<SettingsPage section="repositories" onOpenPersonalWorkspace={vi.fn()} />);
-    const notice = screen.getByRole("region", { name: "Personal workspace setting" });
-    expect(notice.textContent).toContain("Repositories applies to your account or this deployment");
-    expect(screen.queryByRole("heading", { name: "Settings overview" })).toBeNull();
-  });
-
-  it("lists Overview in the settings navigation and section switcher while keeping existing deep links", () => {
-    const onSelect = vi.fn();
-    const { unmount } = render(<SettingsPanel active="overview" onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
-    expect(onSelect).toHaveBeenCalledWith("overview");
-    unmount();
-
-    render(<SettingsPage section="overview" showSectionSwitcher />);
-    const switcher = screen.getByRole("combobox", { name: "Settings section" }) as HTMLSelectElement;
-    expect(switcher.value).toBe("overview");
-    expect(within(switcher).getByRole("option", { name: "Overview" })).toBeTruthy();
-
-    expect(normalizeSettingsSection("overview")).toBe("overview");
-    for (const id of ["account", "providers", "connected-apps", "team", "repositories", "appearance", "notifications"]) {
-      expect(normalizeSettingsSection(id)).toBe(id);
-    }
-    expect(normalizeSettingsSection(null)).toBe("account");
-    expect(normalizeSettingsSection("not-a-section")).toBe("account");
   });
 });

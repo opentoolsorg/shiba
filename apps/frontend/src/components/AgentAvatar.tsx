@@ -7,13 +7,12 @@ import { SHIBA_BRAND_LOOK } from "./ShibaMark";
 
 export type { AgentAvatarStatus };
 
-const statusColor: Record<AgentAvatarStatus, string> = {
-  idle: "bg-slate-400",
+/** A dot says that something happens or waits. A quiet employee gets none, because a dot reads as "online". */
+const statusColor: Partial<Record<AgentAvatarStatus, string>> = {
   working: "bg-emerald-500",
   waiting: "bg-amber-500",
   "needs-approval": "bg-amber-500",
   failed: "bg-red-500",
-  asleep: "bg-slate-400",
 };
 
 const initialsClass = "inline-flex size-full items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100";
@@ -23,7 +22,7 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "")).toUpperCase();
 }
 
-export function AgentAvatar({ id, name, size = 40, status, role, mascotPreset, look, avatar, live = true, imageSrc, decorative = false, className = "" }: {
+export function AgentAvatar({ id: actorId, name, size = 40, status, role, mascotPreset, look, avatar, live = true, imageSrc, decorative = false, className = "" }: {
   id: string;
   name: string;
   size?: number;
@@ -41,6 +40,8 @@ export function AgentAvatar({ id, name, size = 40, status, role, mascotPreset, l
   className?: string;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // Tasks and rooms name an employee `agent:<id>`. It is the same employee, so it has the same face.
+  const id = actorId.startsWith("agent:") ? actorId.slice("agent:".length) : actorId;
   const known = role ?? employeeRole(id);
   const choice = normalizeAgentAvatar(avatar);
   const resolved = avatarLook(choice) ?? (id === "shiba" && !mascotPreset && !look ? SHIBA_BRAND_LOOK : resolveAgentLook({
@@ -63,7 +64,7 @@ export function AgentAvatar({ id, name, size = 40, status, role, mascotPreset, l
       ) : (
         <AgentMascot look={resolved} expression={expression} live={live} small={size <= 24} label={decorative ? undefined : name} />
       )}
-      {status ? <span role="img" aria-label={status} className={`absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${statusColor[status]} ${status === "working" ? "motion-safe:animate-pulse" : ""}`} /> : null}
+      {status && statusColor[status] ? <span role="img" aria-label={status} className={`absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${statusColor[status]} ${status === "working" ? "motion-safe:animate-pulse" : ""}`} /> : null}
     </span>
   );
 }

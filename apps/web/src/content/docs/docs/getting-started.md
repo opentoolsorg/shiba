@@ -25,7 +25,7 @@ An account that joined by invitation cannot run tasks today. It can chat with em
 
 A team workspace opens on **Home**. An owner or admin must connect the company's AI key first. See [Work with your team](/docs/team-workspaces/#chat-with-an-employee).
 
-1. **Chat with an employee.** Open **Employees**, select an employee, then select **Chat**. Only you can see this chat.
+1. **Chat with an employee.** Open **Employees** and select an employee. Only you can see this chat.
 2. **Try a job.** Open **Employees**, then **Jobs**. Paste a call to get a recap and an email draft, or ask a question about a CSV file. See [Jobs](/docs/jobs/).
 3. **Ask in a group chat.** Open **Chats**, then **Group chats**. Mention an employee with `@`, and it answers in the thread. The employee must be in the room.
 
@@ -42,7 +42,7 @@ New to the workspace? Open the account menu and select **Get started** for the g
 ### 1. Choose an employee
 
 1. Open **Employees**.
-2. Select **Chat** on the employee you want. A thread opens with its saved instructions.
+2. Select the employee you want. In a team workspace, its chat opens. In your personal workspace, select **Chat**. The chat uses the saved instructions of the employee.
 
 If the list is empty, select **Hire employee**. [AI employees](/docs/employees/) explains the form.
 

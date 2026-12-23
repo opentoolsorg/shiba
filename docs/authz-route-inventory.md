@@ -139,7 +139,7 @@ authz on top. Dynamic-import handlers marked †.
 
 | Handler (file) | Paths | Route-local authz |
 |---|---|---|
-| `enforceTeamMemberApiPolicy` (`team-member-auth.ts`) | policy gate, not a route | Denies restricted better-auth "invited" members per-path allowlists; no-op for unauthenticated |
+| `enforceTeamMemberApiPolicy` (`team-member-auth.ts`) | policy gate, not a route | Denies restricted better-auth "invited" members per-path allowlists; no-op for unauthenticated. `refuseRestrictedEmployeeRun` in the same file refuses their runs (`POST /api/collaboration/rooms/{id}/handoffs` to an employee, `POST /api/employee-goals/{id}/execute`) with 403 `deployment_operator_required` before any write |
 | `handleRunOutputArchives` (`run-output-archive-routes.ts`) | `/api/run-output-archives*` | better-auth **bootstrap** session only; 403 otherwise; rejects `authorization`/`X-Shiba-Workspace` headers |
 | `handleSlackInstallations` (`slack-installations-routes.ts`) | `/api/slack/installations*` (non-callback) | native workspace **owner** via `resolveOrgForApiRequest` + membership; CSRF/origin checks |
 | `handleSlackCoworker`† (`slack-coworker-routes.ts`) | `/api/slack/coworker*` | member `verify()` + workspace binding |
@@ -147,10 +147,12 @@ authz on top. Dynamic-import handlers marked †.
 | `handleWorkspaceIntegrations` (`workspace-integrations-routes.ts`) | `/api/workspace-integrations*` | member auth |
 | `handlePersonalExecution` (`personal-execution-routes.ts`) | `/api/personal-execution*` | native owner for stop/unpair; member otherwise; flag-gated 404 |
 | `handleTeamModelSessions`† (`team-model-routes.ts`) | `/api/team-model-sessions*` | workspace member |
-| `handleTeamWork` (`team-work-routes.ts`) | `/api/workspaces/{id}/work*`, `/api/needs-you` | workspace member |
+| `handleTeamWork` (`team-work-routes.ts`) | `/api/workspaces/{id}/work*`, `/api/needs-you` | workspace member; `/api/needs-you` is closed to invited accounts |
 | `handlePrimaryBot` (`collaboration-primary-bot-routes.ts`) | `/api/workspaces/{id}/primary-bot` | workspace member |
-| `handleSearch`† (`search-routes.ts`) | `/api/search` | session |
-| `handlePalette`† (`palette-routes.ts`) | `/api/palette/*` | session |
+| `handleOperationalInbox` (`operational-inbox-routes.ts`) | `/api/operational-inbox` | session; membership via `resolveOrgForApiRequest`; an invited account gets only the work in its own rooms |
+| `handleSearch`† (`search-routes.ts`) | `/api/search` | session + workspace membership |
+| `handlePalette`† (`palette-routes.ts`) | `/api/palette/*` | session + workspace membership; a pin needs view access to the employee |
+| `handleUsageBreakdown` (`usage-breakdown-routes.ts`) | `/api/usage/breakdown` | session + workspace membership for a team; a member reads only their own spend. The gate refuses an invited account whose `?workspace=` and header differ |
 | `handleAskUser`† (`ask-user-routes.ts`) | `/api/runs/{id}/ask-user/*` | session + run ownership |
 | `handleTeamWorkspaces` (`team-workspaces-routes.ts`) | `/api/workspaces*` | session + membership |
 | `handleGovernance` (`governance-routes.ts`) | `/api/governance*` | session; `/admin/*` needs deployment operator |

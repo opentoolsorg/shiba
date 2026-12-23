@@ -10,7 +10,8 @@ vi.mock("../../webpush", () => ({ unsubscribeFromWebPush: webpush.unsubscribe })
 vi.mock("../../auth-client", () => ({
   authClient: {
     listSessions: vi.fn(async () => ({ data: [{ token: "s1", userAgent: "TestAgent", ipAddress: "127.0.0.1" }] })),
-    updateUser: vi.fn(),
+    getSession: vi.fn(async () => ({ data: { user: { name: "Sam Chen", email: "user@example.test" } } })),
+    updateUser: vi.fn(async () => ({})),
     changePassword: vi.fn(),
     revokeSession: vi.fn(),
     linkSocial: vi.fn(),
@@ -44,6 +45,28 @@ describe("AccountSettings", () => {
     expect(screen.getByText("Password")).toBeTruthy();
     expect(await screen.findByText("TestAgent")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Revoke" })).toBeTruthy();
+  });
+
+  it("starts from the saved name and saves the changed one", async () => {
+    stubFetch();
+    render(<AccountSettings identity={identity} />);
+    const field = await screen.findByDisplayValue("Sam Chen");
+    fireEvent.change(field, { target: { value: "Sam C." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(authClient.updateUser).toHaveBeenCalledExactlyOnceWith({ name: "Sam C." });
+  });
+
+  it.each([
+    ["is the email", { data: { user: { name: "User@example.test", email: "user@example.test" } } }],
+    ["cannot be read", { data: null }],
+  ])("never offers the email as the name when the saved name %s", async (_case, session) => {
+    stubFetch();
+    vi.mocked(authClient.getSession).mockResolvedValueOnce(session as never);
+    render(<AccountSettings identity={identity} />);
+    await screen.findByText("TestAgent");
+    expect((screen.getByRole("textbox", { name: "Display name" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("button", { name: "Save profile" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("keeps the linked sign-in card with an honest empty state when no provider is enabled", async () => {

@@ -49,7 +49,7 @@ function CommandDialogOpen({
         initialFocus="input"
         finalFocus={() => (opener?.isConnected ? opener : null)}
         aria-label={label}
-        className={`fixed left-1/2 top-[15vh] z-50 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-button p-0 ${wide ? "max-w-xl" : "max-w-md"}`}
+        className={`shiba-message-box has-[[cmdk-input]:focus-visible]:border-(--ring) fixed left-1/2 top-[15vh] z-50 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-button p-0 ${wide ? "max-w-xl" : "max-w-md"}`}
       >
         {children}
         <DialogClose className="min-h-11 w-full border-t border-(--border-1) px-4 text-left text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
@@ -76,7 +76,7 @@ export function CommandMenu({
       <Command label="Command menu" shouldFilter={onQueryChange === undefined}>
         <Command.Input
           placeholder="Type a command or search…"
-          className="w-full bg-transparent px-4 py-3 text-base text-(--fg) placeholder:text-(--muted-foreground-2) border-b border-(--border-1) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--ring)"
+          className="w-full bg-transparent px-4 py-3 text-base text-(--fg) placeholder:text-(--muted-foreground-2) border-b border-(--border-1)"
           onValueChange={onQueryChange}
         />
         <Command.List className="max-h-72 overflow-y-auto py-1.5">

@@ -42,7 +42,7 @@ function AgentRows({ data, section, onSection, agentLooks = {}, pinned = [], onT
         label={group.name} onClick={() => onSection({ kind: "agent", id: group.id })}
         actions={<>
           <button type="button" aria-label={`Favorite ${group.name}`} title={`Favorite ${group.name}`} aria-pressed={isPinned} onClick={() => onTogglePin?.(group.id)} className={`${actionClass} ${isPinned ? "text-(--fg)!" : ""}`}><Star aria-hidden="true" size={14} className={isPinned ? "fill-current" : ""} /></button>
-          {onNewThread ? <button type="button" aria-label={`New thread with ${group.name}`} title={newThreadDisabledReason ?? `New thread with ${group.name}`} disabled={Boolean(newThreadDisabledReason)} onClick={() => onNewThread(group.id)} className={actionClass}><Plus aria-hidden="true" size={14} /></button> : null}
+          {onNewThread ? <button type="button" aria-label={`New chat with ${group.name}`} title={newThreadDisabledReason ?? `New chat with ${group.name}`} disabled={Boolean(newThreadDisabledReason)} onClick={() => onNewThread(group.id)} className={actionClass}><Plus aria-hidden="true" size={14} /></button> : null}
         </>} />;
     })}
   </div>;
@@ -58,14 +58,14 @@ export function LibrarySidebar({ data, section, onSection, query, onQuery, ...ag
         <Row active={is("recent")} icon={<Clock aria-hidden="true" size={16} />} label="Recent" count={data.counts.recent} onClick={() => onSection({ kind: "recent" })} />
         <Row active={is("unfiled")} icon={<Inbox aria-hidden="true" size={16} />} label="Not in a folder" count={data.counts.notInFolder} onClick={() => onSection({ kind: "unfiled" })} />
       </nav>
-      {data.agents.length ? <section aria-label="Agents"><Heading>Agents</Heading>
+      {data.agents.length ? <section aria-label="AI employees"><Heading>AI employees</Heading>
         <AgentRows data={data} section={section} onSection={onSection} {...agentProps} />
       </section> : null}
       {data.workflows.length ? <section aria-label="Workflows"><Heading>Workflows</Heading><div className="space-y-px">
         {data.workflows.map((workflow) => <Row key={workflow.id} active={is("workflow", workflow.id)} icon={<Workflow aria-hidden="true" size={16} />} label={workflow.name} count={workflow.count} onClick={() => onSection({ kind: "workflow", id: workflow.id })} />)}
       </div></section> : null}
       <div className="space-y-px">
-        <Row active={is("deleted-agents")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted agents" count={data.counts.deletedAgents} onClick={() => onSection({ kind: "deleted-agents" })} />
+        <Row active={is("deleted-agents")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted AI employees" count={data.counts.deletedAgents} onClick={() => onSection({ kind: "deleted-agents" })} />
         {data.counts.deleted > 0 ? <Row active={is("deleted")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted files" count={data.counts.deleted} onClick={() => onSection({ kind: "deleted" })} /> : null}
       </div>
     </>}
@@ -77,9 +77,9 @@ export function SectionSelect({ data, section, onSection }: Omit<Props, "query" 
     ["", { kind: "all" }, "All files", data.counts.all],
     ["", { kind: "recent" }, "Recent", data.counts.recent],
     ["", { kind: "unfiled" }, "Not in a folder", data.counts.notInFolder],
-    ...data.agents.map((agent): [string, Section, string, undefined] => ["Agents", { kind: "agent", id: agent.id }, agent.name, undefined]),
+    ...data.agents.map((agent): [string, Section, string, undefined] => ["AI employees", { kind: "agent", id: agent.id }, agent.name, undefined]),
     ...data.workflows.map((workflow): [string, Section, string, number] => ["Workflows", { kind: "workflow", id: workflow.id }, workflow.name, workflow.count]),
-    ["", { kind: "deleted-agents" }, "Deleted agents", data.counts.deletedAgents],
+    ["", { kind: "deleted-agents" }, "Deleted AI employees", data.counts.deletedAgents],
     ...(data.counts.deleted > 0 ? [["", { kind: "deleted" }, "Deleted files", data.counts.deleted] as [string, Section, string, number]] : []),
   ] : [];
   const option = ([, value, label, count]: (typeof groups)[number]) => <option key={sectionKey(value)} value={sectionKey(value)}>{count === undefined ? label : `${label} (${count})`}</option>;
@@ -87,7 +87,7 @@ export function SectionSelect({ data, section, onSection }: Omit<Props, "query" 
     <span className="sr-only">Library section</span>
     <select value={sectionKey(section)} disabled={!data} onChange={(event) => { const next = groups.find(([, value]) => sectionKey(value) === event.target.value); if (next) onSection(next[1]); }} className="h-11 w-full rounded-lg bg-(--surface-muted) px-3 text-sm text-(--fg) outline-hidden focus-visible:ring-1 focus-visible:ring-(--border-3)">
       {groups.filter(([group]) => !group).slice(0, 3).map(option)}
-      {data?.agents.length ? <optgroup label="Agents">{groups.filter(([group]) => group === "Agents").map(option)}</optgroup> : null}
+      {data?.agents.length ? <optgroup label="AI employees">{groups.filter(([group]) => group === "AI employees").map(option)}</optgroup> : null}
       {data?.workflows.length ? <optgroup label="Workflows">{groups.filter(([group]) => group === "Workflows").map(option)}</optgroup> : null}
       {groups.filter(([group]) => !group).slice(3).map(option)}
     </select>

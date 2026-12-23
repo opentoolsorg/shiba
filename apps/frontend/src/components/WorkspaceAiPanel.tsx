@@ -267,6 +267,12 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
             </button>
           ) : null}
         </div>
+        {!ready ? (
+          <p className={HINT}>
+            {stored === undefined && apiKey === "" ? `Paste your ${label} key` : "Type the name of a model"}
+            {stored === undefined && apiKey === "" && form.model.trim() === "" ? " and type the name of a model" : ""} to save or test.
+          </p>
+        ) : null}
         {result ? (
           <p role={result.ok ? "status" : "alert"} className={`text-xs ${result.ok ? "text-(--fg)" : "text-red-600 dark:text-red-400"}`}>
             {result.message}

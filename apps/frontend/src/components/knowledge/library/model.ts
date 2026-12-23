@@ -64,8 +64,8 @@ export function sectionTitle(section: Section, data: LibraryResponse | null): st
   if (section.kind === "recent") return "Recent";
   if (section.kind === "unfiled") return "Not in a folder";
   if (section.kind === "deleted") return "Deleted files";
-  if (section.kind === "deleted-agents") return "Deleted agents";
-  if (section.kind === "agent") return data?.agents.find((agent) => agent.id === section.id)?.name ?? "Agent";
+  if (section.kind === "deleted-agents") return "Deleted AI employees";
+  if (section.kind === "agent") return data?.agents.find((agent) => agent.id === section.id)?.name ?? "AI employee";
   return data?.workflows.find((workflow) => workflow.id === section.id)?.name ?? "Workflow";
 }
 

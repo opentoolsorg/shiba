@@ -35,7 +35,7 @@ async function readNoteBody(id: string, workspaceId: string | null) {
 
 class NoteVersionConflict extends Error {}
 
-export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavigate }: { workspaceId?: string | null; workspaceRole?: "owner" | "admin" | "member"; actorId?: string; onNavigate?: (view: AppNavView) => void }): JSX.Element {
+export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memoryAvailable = true, onNavigate }: { workspaceId?: string | null; workspaceRole?: "owner" | "admin" | "member"; actorId?: string; /** False where the memory page does not open: a team whose deployment has the Company brain off. */ memoryAvailable?: boolean; onNavigate?: (view: AppNavView) => void }): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
   const [notes, setNotes] = useState<KnowledgeNote[]>([]);
   const copyingNoteIds = useRef(new Set<string>());
@@ -626,7 +626,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
               <p className="mb-4 text-sm text-(--knowledge-muted)">Select a note or create a new one</p>
               <button type="button" disabled={creating} onClick={() => void newNote()} className="inline-flex items-center gap-2 rounded-xl border border-(--border-1) px-3 py-2 text-sm"><Plus size={14} /> New Note</button>
             </div></div>}
-          {onNavigate && <p className="sr-only">
+          {onNavigate && memoryAvailable && <p className="shrink-0 border-t border-(--border-1) py-1 pl-5 pr-20 text-xs text-(--knowledge-muted)">
             Notes are not memory until you add them as a source.{" "}
             <button type="button" disabled={openingMemory} className="min-h-11 font-medium text-(--fg) underline underline-offset-2 disabled:opacity-50" onClick={() => void openMemory()}>Save reviewed text as a memory source</button>
           </p>}

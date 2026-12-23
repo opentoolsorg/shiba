@@ -32,9 +32,9 @@ export const KEYBOARD_SHORTCUT_GROUPS: ShortcutGroup[] = [
       { id: "rail", label: "Go to Employees, Chats, Work, Files, Apps, Automations, Settings", keys: "⌥1–7" },
       { id: "sidebar", label: "Toggle sidebar", keys: "⌘B" },
       { id: "sessions-panel", label: "Collapse or expand the side panel", keys: "[" },
-      { id: "new", label: "New thread", keys: "⌘⇧O" },
-      { id: "next", label: "Next thread", keys: "J" },
-      { id: "prev", label: "Previous thread", keys: "K" },
+      { id: "new", label: "New chat", keys: "⌘⇧O" },
+      { id: "next", label: "Next chat", keys: "J" },
+      { id: "prev", label: "Previous chat", keys: "K" },
     ],
   },
   {

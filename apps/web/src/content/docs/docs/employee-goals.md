@@ -24,7 +24,7 @@ Set the **Role** on the employee before you create the goal. A goal keeps the em
 
 ## Create a goal
 
-1. Open the employee's page and select **Goals**.
+1. Open the employee's page and select **Tasks**, then **Goals**.
 2. Enter the **Outcome**: the result that you want.
 3. In **Deliverable paths**, list the files from the table above. Put a comma between them.
 4. In **Execution lane**, choose **Workspace files**.
@@ -67,7 +67,7 @@ The full request must fit in 3,600 characters. If it is too long, shorten the pl
 
 ### In a personal workspace
 
-The approval card shows in the goal. You can also find it in **Approvals**.
+The approval card shows in the goal. You can also find it in **Needs you**.
 
 ### In a team workspace
 

@@ -4,6 +4,7 @@ import { act, cleanup, render, renderHook, screen, fireEvent, waitFor, within } 
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem("shiba.employees.closed-departments");
   vi.unstubAllGlobals();
 });
 
@@ -12,8 +13,11 @@ import { CustomAgentsView, type CustomAgentWire } from "./CustomAgentsView";
 import { ConfirmHost } from "./ui/ConfirmDialog";
 import { createAgentThread } from "../agent-threads";
 
-/** The hire form is its own screen, opened from the roster header. */
-const hire = () => fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+/** The full hire form is one step behind the short one. */
+const hire = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+  fireEvent.click(screen.getByRole("button", { name: /^(More options|Continue your saved draft)$/ }));
+};
 /** Opens a card's ⋯ menu, where Edit, Archive/Restore and Delete live. */
 async function openCardMenu(employeeName: string) {
   const trigger = await screen.findByRole("button", { name: `More actions for ${employeeName}` });
@@ -24,33 +28,43 @@ async function chooseCardAction(employeeName: string, action: string) {
   await openCardMenu(employeeName);
   await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: action })); });
 }
+/** The names in the open list, by department. */
+const listed = () => Object.fromEntries([...screen.getByRole("list", { name: "Saved employees" }).querySelectorAll("[data-department]")]
+  .map((group) => [group.querySelector("button")?.textContent, [...group.querySelectorAll(":scope > ul .font-medium")].map((name) => name.textContent)]));
 async function closeCardMenu() {
   await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }); });
 }
 
 describe("CustomAgentsView", () => {
-  it("combines department with role and search, including department defaults and reset", async () => {
+  it("lists employees by department, with the default of the role, and searches name, job and department", async () => {
     const agents: CustomAgentWire[] = [
       { id: "eng", slug: "engineer", version: 1, config: { name: "Build reviewer", instructions: "Review.", harness: "opencode", roleTemplateId: "engineering" } },
-      { id: "ops", slug: "release-reviewer", version: 1, config: { name: "Release reviewer", instructions: "Review.", harness: "opencode", roleTemplateId: "engineering", department: "operations" } },
+      { id: "ops", slug: "release-reviewer", version: 1, config: { name: "Release reviewer", title: "Launch lead", instructions: "Review.", harness: "opencode", roleTemplateId: "engineering", department: "operations" } },
       { id: "fin", slug: "auditor", version: 1, config: { name: "Finance auditor", instructions: "Review.", harness: "opencode", roleTemplateId: "finance" } },
     ];
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents })));
     render(<CustomAgentsView />);
-    const roster = await screen.findByRole("list", { name: "Saved employees" });
-    expect(within(roster).getAllByRole("listitem")).toHaveLength(3);
-    const department = screen.getByRole("combobox", { name: "Filter by department" });
-    fireEvent.change(department, { target: { value: "operations" } });
-    expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(roster).getByText("Release reviewer")).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "build" } });
+    await screen.findByRole("list", { name: "Saved employees" });
+    expect(listed()).toEqual({ Operations: ["Release reviewer"], Finance: ["Finance auditor"], Engineering: ["Build reviewer"] });
+    const search = screen.getByRole("searchbox", { name: "Search employees" });
+    fireEvent.change(search, { target: { value: "operations" } });
+    expect(listed()).toEqual({ Operations: ["Release reviewer"] });
+    fireEvent.change(search, { target: { value: "launch lead" } });
+    expect(listed()).toEqual({ Operations: ["Release reviewer"] });
+    fireEvent.change(search, { target: { value: "nobody" } });
     expect(screen.queryByRole("list", { name: "Saved employees" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear employee search" }));
-    expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(3);
-    fireEvent.change(department, { target: { value: "engineering" } });
-    expect(screen.getByRole("list", { name: "Saved employees" }).textContent).toContain("Build reviewer");
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter by role" }), { target: { value: "finance" } });
-    expect(screen.queryByRole("list", { name: "Saved employees" })).toBeNull();
+    expect(Object.keys(listed())).toHaveLength(3);
+  });
+
+  it("leaves the list to the panel beside it on a computer, and shows it when that panel is closed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [{ id: "a", slug: "a", version: 1, config: { name: "Atlas", instructions: "Help." } }] })));
+    const view = render(<CustomAgentsView onToggleSidebar={vi.fn()} sidebarCollapsed={false} />);
+    expect((await screen.findByRole("list", { name: "Saved employees" })).className).toContain("lg:hidden");
+    expect(screen.getByText(/Pick an employee in the list/)).toBeTruthy();
+    view.rerender(<CustomAgentsView onToggleSidebar={vi.fn()} sidebarCollapsed />);
+    expect(screen.getByRole("list", { name: "Saved employees" }).className).not.toContain("lg:hidden");
+    expect(screen.queryByText(/Pick an employee in the list/)).toBeNull();
   });
 
   it.each(["view", "chat", "manage", "error"])("gates card actions with the access endpoint's %s level", async (level) => {
@@ -79,7 +93,7 @@ describe("CustomAgentsView", () => {
     if (level === "manage") expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Finance");
     else expect(screen.queryByLabelText("Name")).toBeNull();
   });
-  it("shows each card's status from the owner and nothing it derives itself", async () => {
+  it("shows each row's status from the owner and nothing it derives itself", async () => {
     const agents: CustomAgentWire[] = [
       { id: "reviewer-1", slug: "reviewer", version: 3, config: { name: "Release reviewer", instructions: "Inspect.", harness: "codex" } },
       { id: "writer-1", slug: "writer", version: 1, config: { name: "Docs writer", instructions: "Write.", harness: "opencode" } },
@@ -88,12 +102,11 @@ describe("CustomAgentsView", () => {
     const statusFor = vi.fn((employee: CustomAgentWire) => employee.id === "reviewer-1" ? { kind: "working" as const, count: 2 } : { kind: "unavailable" as const });
     render(<CustomAgentsView onOpenEmployee={vi.fn()} statusFor={statusFor} />);
     const roster = await screen.findByRole("list", { name: "Saved employees" });
-    const [first, second] = within(roster).getAllByRole("listitem");
-    expect(within(first!).getByText("Working · 2")).toBeTruthy();
-    expect(within(second!).getByText("Status unavailable")).toBeTruthy();
-    expect(screen.queryByText(/Last chat|No chats yet/)).toBeNull();
+    expect(within(roster).getByRole("button", { name: "Release reviewer Working" })).toBeTruthy();
+    // An unknown state says nothing in a list; the employee's page says that it could not be read.
+    expect(within(roster).getByRole("button", { name: "Docs writer" })).toBeTruthy();
   });
-  it("searches persisted employee defaults and opens the employee page without mutating it", async () => {
+  it("searches the roster and opens the employee page without mutating it", async () => {
     const agents: CustomAgentWire[] = [
       { id: "reviewer-1", slug: "reviewer", version: 3, config: { name: "Release reviewer", instructions: "Inspect changes before publication.", harness: "codex", codingModel: "gpt-review", defaultRepoUrl: "https://github.com/example/release" } },
       { id: "writer-1", slug: "writer", version: 1, config: { name: "Docs writer", instructions: "Write project docs.", harness: "opencode" } },
@@ -103,19 +116,18 @@ describe("CustomAgentsView", () => {
     const onOpenEmployee = vi.fn();
     render(<CustomAgentsView onOpenEmployee={onOpenEmployee} />);
     const roster = await screen.findByRole("list", { name: "Saved employees" });
-    expect(within(roster).getAllByRole("listitem")).toHaveLength(2);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "GPT-REVIEW" } });
-    expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
+    expect(listed()).toEqual({ General: ["Docs writer", "Release reviewer"] });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "RELEASE" } });
+    expect(listed()).toEqual({ General: ["Release reviewer"] });
     fireEvent.click(within(roster).getByRole("button", { name: "Release reviewer" }));
     expect(onOpenEmployee).toHaveBeenCalledWith(agents[0]);
     expect(screen.queryByRole("region", { name: "Release reviewer overview" })).toBeNull();
     expect(request.mock.calls.every((call) => !call[1]?.method)).toBe(true);
-    const returned = screen.getByRole("list", { name: "Saved employees" });
-    expect(within(returned).getAllByRole("listitem")).toHaveLength(1);
+    expect(listed()).toEqual({ General: ["Release reviewer"] });
     fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "unknown" } });
     expect(screen.getByText("No employees match your search.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear employee search" }));
-    expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(listed()).toEqual({ General: ["Docs writer", "Release reviewer"] });
   });
 
   it("explains an empty personal workspace only there, never for a team workspace or the archived tab", async () => {
@@ -211,15 +223,15 @@ describe("CustomAgentsView", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     const onInitialHireApplied = vi.fn();
     render(<CustomAgentsView initialHire onInitialHireApplied={onInitialHireApplied} />);
-    expect(await screen.findByRole("button", { name: "Create employee" })).toBeTruthy();
+    expect(await screen.findByLabelText("What takes your time every week?")).toBeTruthy();
     expect(onInitialHireApplied).toHaveBeenCalledTimes(1);
   });
 
-  it("brings the name field into focus for Hire employee and look starters", async () => {
+  it("brings the name field into focus for the full form and look starters", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
-    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    hire();
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
@@ -430,7 +442,7 @@ describe("CustomAgentsView", () => {
     expect(result.current.agents).toEqual([]);
   });
 
-  it("starts a thread from an agent card without submitting a run", async () => {
+  it("starts one new chat from the menu of an employee, without submitting a run", async () => {
     const agent = {
       id: "ag-1", slug: "reviewer", version: 1,
       config: { name: "Reviewer", instructions: "Review carefully.", harness: "codex" },
@@ -440,16 +452,17 @@ describe("CustomAgentsView", () => {
     let finish!: () => void;
     const onStartThread = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    const start = await screen.findByRole("button", { name: "Chat with Reviewer" });
-    fireEvent.click(start);
-    fireEvent.click(start);
-    expect(onStartThread).toHaveBeenCalledOnce();
-    expect(onStartThread).toHaveBeenCalledWith(agent);
-    expect(start.hasAttribute("disabled")).toBe(true);
+    await chooseCardAction("Reviewer", "New chat");
+    expect(onStartThread).toHaveBeenCalledExactlyOnceWith(agent);
+    // A second start waits until the first one ends.
+    await openCardMenu("Reviewer");
+    expect(screen.getByRole("menuitem", { name: "New chat" }).hasAttribute("data-disabled")).toBe(true);
+    await closeCardMenu();
     // The two reads of this page: the employees, and where they work in Slack.
     expect(request.mock.calls.map(([url]) => url)).toEqual(["/api/custom-agents", "/api/custom-agents/surfaces"]);
-    finish();
-    await waitFor(() => expect(start.hasAttribute("disabled")).toBe(false));
+    await act(async () => { finish(); });
+    await openCardMenu("Reviewer");
+    expect(screen.getByRole("menuitem", { name: "New chat" }).hasAttribute("data-disabled")).toBe(false);
   });
 
   it("shows where an employee works in Slack, and no badge for the others", async () => {
@@ -469,9 +482,9 @@ describe("CustomAgentsView", () => {
     }] })));
     const onStartThread = vi.fn().mockRejectedValueOnce(new Error("Session limit reached")).mockResolvedValue(undefined);
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Chat with Reviewer" }));
+    await chooseCardAction("Reviewer", "New chat");
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Session limit reached"));
-    fireEvent.click(screen.getByRole("button", { name: "Chat with Reviewer" }));
+    await chooseCardAction("Reviewer", "New chat");
     await waitFor(() => expect(onStartThread).toHaveBeenCalledTimes(2));
   });
 
@@ -513,7 +526,7 @@ describe("CustomAgentsView", () => {
     expect(screen.getByDisplayValue("Reviewer")).toBeTruthy();
   });
 
-  it("loads an onboarding role, saves it, launches a conversation, and restores its persisted thread", async () => {
+  it("loads an onboarding role, saves it, and launches a conversation", async () => {
     let savedAgent: { id: string; slug: string; version: number; config: { name: string; instructions: string; harness: string; expectedDeliverables: string[] } } | null = null;
     let savedSession: { id: string; name: string; agentName: string; updatedAt: number; metadata: { customAgentId: string } } | null = null;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -532,12 +545,11 @@ describe("CustomAgentsView", () => {
       return Response.json({ agents: savedAgent ? [savedAgent] : [] });
     });
     const onApplied = vi.fn();
-    const onOpenThread = vi.fn();
     const onStartThread = vi.fn(async (profile: CustomAgentWire) => { await createAgentThread(profile); });
     vi.stubGlobal("fetch", fetchMock);
 
-    const props = { initialTemplateId: "research" as const, onInitialTemplateApplied: onApplied, onStartThread, onOpenThread };
-    const view = render(<CustomAgentsView {...props} />);
+    const props = { initialTemplateId: "research" as const, onInitialTemplateApplied: onApplied, onStartThread };
+    render(<CustomAgentsView {...props} />);
 
     await waitFor(() => expect(screen.getByDisplayValue("Research bot")).toBeTruthy());
     expect(screen.getByDisplayValue("research-bot")).toBeTruthy();
@@ -555,26 +567,6 @@ describe("CustomAgentsView", () => {
 
     expect(onStartThread).toHaveBeenCalledWith(savedAgent);
     expect(savedSession).toMatchObject({ metadata: { customAgentId: "research-1" }, id: "research-session" });
-
-    view.rerender(<CustomAgentsView {...props} threads={[savedSession!]} />);
-    expect(await screen.findByText(/Last chat/)).toBeTruthy();
-  });
-
-  it("ignores repeated launch clicks while a conversation request is pending", async () => {
-    let release!: () => void;
-    const request = new Promise<void>((resolve) => { release = resolve; });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ agents: [{
-      id: "agent-1", slug: "research-bot", version: 1,
-      config: { name: "Research bot", instructions: "Research", harness: "opencode" },
-    }] })));
-    const onStartThread = vi.fn(() => request);
-    render(<CustomAgentsView onStartThread={onStartThread} />);
-    const launch = await screen.findByRole("button", { name: "Chat with Research bot" });
-    fireEvent.click(launch);
-    fireEvent.click(launch);
-    expect(onStartThread).toHaveBeenCalledOnce();
-    release();
-    await waitFor(() => expect((screen.getByRole("button", { name: "Chat with Research bot" }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it("shows a skeleton, then an error with retry", async () => {
@@ -854,56 +846,138 @@ function formPreview(): Element | null {
   return heading.parentElement?.parentElement?.querySelector("svg.shiba-agent-mascot") ?? null;
 }
 
+describe("the short hire form", () => {
+  const memberOf = (userId: string, role: "owner" | "admin" | "member", displayName?: string) => ({ workspaceId: designWorkspace, userId, role, version: 1, joinedAt: 1, ...(displayName ? { displayName } : {}) });
+  const open = async () => {
+    await screen.findByText("No employees");
+    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+  };
+  const answer = (value: string) => fireEvent.change(screen.getByLabelText("What takes your time every week?"), { target: { value } });
+  const role = () => (screen.getByRole("combobox", { name: "Role" }) as HTMLSelectElement).value;
+  /** Answers a POST with the saved record, or with the errors given first. */
+  function stubHire(errors: string[] = []) {
+    const bodies: { slug: string; config: CustomAgentWire["config"] }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ agents: [] });
+      const body = JSON.parse(String(init.body));
+      bodies.push(body);
+      const error = errors.shift();
+      return error ? Response.json({ error }, { status: 400 }) : Response.json({ agent: { ...body, id: "new-1", version: 1 } }, { status: 201 });
+    }));
+    return bodies;
+  }
+
+  it("hires from one answer and a name, and opens the chat", async () => {
+    const bodies = stubHire();
+    const onStartThread = vi.fn(async () => undefined);
+    const onRosterChanged = vi.fn();
+    render(<CustomAgentsView workspaceId={designWorkspace} workspaceRole="owner" onStartThread={onStartThread} onRosterChanged={onRosterChanged} />);
+    await open();
+    expect(document.activeElement).toBe(screen.getByLabelText("What takes your time every week?"));
+    // Only the question and the name are there until the answer points to a role.
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    const create = screen.getByRole("button", { name: "Create employee" }) as HTMLButtonElement;
+    answer("I follow up with leads after each demo.");
+    expect(role()).toBe("sales");
+    // Without a name the button stays usable and shows what is missing.
+    expect(create.disabled).toBe(false);
+    fireEvent.click(create);
+    expect(screen.getByRole("alert").textContent).toBe("Give the employee a name.");
+    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+    expect(bodies).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pip" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(create);
+    await waitFor(() => expect(onStartThread).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "new-1" })));
+    expect(onRosterChanged).toHaveBeenCalled();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.slug).toBe("pip");
+    expect(bodies[0]?.config).toMatchObject({ name: "Pip", roleTemplateId: "sales", department: "sales" });
+    expect(bodies[0]?.config.instructions).toMatch(/^Your main job is this work, which takes time every week:\nI follow up with leads after each demo\.\n/);
+    // A hire gives words and a label, never a tool, a model, an app or access.
+    for (const key of ["toolScopes", "connectionId", "model", "harness", "defaultRepoUrl", "approvalPolicy"]) expect(bodies[0]?.config).not.toHaveProperty(key);
+  });
+
+  it("keeps the role that a person picks, and saves none for General", async () => {
+    const bodies = stubHire();
+    render(<CustomAgentsView />);
+    await open();
+    answer("I send invoices.");
+    expect(role()).toBe("finance");
+    fireEvent.change(screen.getByRole("combobox", { name: "Role" }), { target: { value: "" } });
+    answer("I send invoices and check the budget.");
+    expect(role()).toBe("");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
+    expect(bodies[0]?.config).not.toHaveProperty("roleTemplateId");
+    expect(bodies[0]?.config).not.toHaveProperty("department");
+    expect(bodies[0]?.config.instructions).toContain("I send invoices and check the budget.");
+  });
+
+  it("takes a free short name when the name is in use, and keeps the words after another failure", async () => {
+    const bodies = stubHire(["An agent with this slug already exists.", "Try again later."]);
+    render(<CustomAgentsView />);
+    await open();
+    answer("Weekly report");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Try again later.");
+    expect(bodies.map((body) => body.slug)).toEqual(["pip", expect.stringMatching(/^pip-[0-9a-f]{8}$/)]);
+    expect((screen.getByLabelText("What takes your time every week?") as HTMLTextAreaElement).value).toBe("Weekly report");
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByText("Employee created.");
+  });
+
+  it("carries the answer, the role and the name to the full form", async () => {
+    stubHire();
+    render(<CustomAgentsView />);
+    await open();
+    answer("I answer customer tickets.");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Lou" } });
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Lou");
+    expect((screen.getByLabelText("Role") as HTMLSelectElement).value).toBe("support");
+    expect((screen.getByLabelText("Instructions") as HTMLTextAreaElement).value).toContain("I answer customer tickets.");
+  });
+
+  it("keeps a saved draft of the full form when a person leaves the short one", async () => {
+    const key = "shiba-role-draft-v1:owner-a";
+    localStorage.setItem(key, JSON.stringify({ name: "Half done", instructions: "Keep me." }));
+    try {
+      stubHire();
+      render(<CustomAgentsView draftScope="owner-a" />);
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      fireEvent.click(screen.getByRole("button", { name: "Continue your saved draft" }));
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Half done");
+      expect((screen.getByLabelText("Instructions") as HTMLTextAreaElement).value).toBe("Keep me.");
+    } finally { localStorage.removeItem(key); }
+  });
+
+  it("tells a team member who can hire, and saves nothing", async () => {
+    const bodies = stubHire();
+    render(<CustomAgentsView workspaceId={designWorkspace} workspaceRole="member" workspaceMembers={[memberOf("m@example.test", "member", "Mia"), memberOf("a@example.test", "admin", "Ana"), memberOf("o@example.test", "owner", "Olu")]} />);
+    await open();
+    expect(screen.getByRole("status").textContent).toBe("Only an owner or admin of this workspace can hire an employee.Ask Olu or Ana.");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+    expect(bodies).toEqual([]);
+  });
+});
+
 describe("employee directory and hire design", () => {
-  const roster: CustomAgentWire[] = [
-    { id: "eng-1", slug: "builder", version: 1, config: { name: "Builder", instructions: "Build.", harness: "opencode", roleTemplateId: "engineering" } },
-    { id: "fin-1", slug: "auditor", version: 1, config: { name: "Auditor", instructions: "Audit.", harness: "opencode", roleTemplateId: "finance" } },
-    { id: "fin-2", slug: "bookkeeper", version: 1, config: { name: "Bookkeeper", instructions: "Reconcile.", harness: "codex", roleTemplateId: "finance" } },
-  ];
-
-  it("filters saved employees by the roles they carry, combines it with search, and reports the visible count", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: roster })));
-    render(<CustomAgentsView />);
-    const list = await screen.findByRole("list", { name: "Saved employees" });
-    expect(screen.getByText("3 of 3 saved")).toBeTruthy();
-    const filter = screen.getByLabelText("Filter by role") as HTMLSelectElement;
-    // Only roles a saved employee carries are offered, once each, in roster order.
-    expect([...filter.options].map((option) => option.textContent)).toEqual(["All roles", "Engineering", "Finance"]);
-
-    fireEvent.change(filter, { target: { value: "finance" } });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(list).queryByText("Builder")).toBeNull();
-    expect(screen.getByText("2 of 3 saved")).toBeTruthy();
-
-    // Search narrows inside the chosen role; clearing resets both controls.
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "codex" } });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(list).getByText("Bookkeeper")).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "builder" } });
-    expect(screen.getByText("No employees match your search.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear employee search" }));
-    expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(3);
-    expect(filter.value).toBe("all");
-  });
-
-  it("searches by role label and hides the role filter when every employee shares one role", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: roster.slice(1) })));
-    render(<CustomAgentsView />);
-    const list = await screen.findByRole("list", { name: "Saved employees" });
-    expect(screen.queryByLabelText("Filter by role")).toBeNull();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "finance" } });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-  });
-
   it("offers no tool-policy link inside a team workspace hire form", async () => {
     stubWorkspaceDirectory([{ id: "fin-1", slug: "auditor", version: 1, config: { name: "Auditor", instructions: "Audit.", harness: "opencode" } }]);
     render(<CustomAgentsView workspaceId={designWorkspace} />);
     await screen.findByRole("list", { name: "Saved employees" });
     hire();
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
-    expect(within(stage).getAllByText(/available for personal employee profiles only/)).toHaveLength(1);
-    expect(screen.getAllByText(/available for personal employee profiles only/)).toHaveLength(1);
-    expect(screen.queryByRole("link", { name: /employee tool policy/ })).toBeNull();
+    expect(within(stage).getAllByText(/A team cannot change what an employee may do here yet/)).toHaveLength(1);
+    expect(screen.getAllByText(/A team cannot change what an employee may do here yet/)).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /what it may do/ })).toBeNull();
   });
 
   it("shows the personal tool-access setup CTA after hiring without granting access", async () => {
@@ -942,7 +1016,7 @@ describe("employee directory and hire design", () => {
     hire();
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
     expect(within(stage).getByText(/need your approval of the exact task before anything runs/)).toBeTruthy();
-    expect(within(stage).getByRole("link", { name: /Review employee tool policy/ }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
+    expect(within(stage).getByRole("link", { name: /See what it may do/ }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
   });
 
   it("opens the editor's tool policy in a new tab instead of leaving an unsaved edit", async () => {
@@ -955,7 +1029,7 @@ describe("employee directory and hire design", () => {
     fireEvent.change(name, { target: { value: "Unsaved Auditor" } });
 
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
-    const link = within(stage).getByRole("link", { name: /Review employee tool policy/ });
+    const link = within(stage).getByRole("link", { name: /See what it may do/ });
     expect(link).toHaveProperty("target", "_blank");
     expect(link.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
     fireEvent.click(link);
@@ -974,7 +1048,7 @@ describe("employee directory and hire design", () => {
     await screen.findByText("No employees");
     expect(screen.queryByRole("heading", { name: "Define the role" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    hire();
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     expect(screen.getByRole("heading", { name: "Define the role" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Set boundaries" })).toBeTruthy();
@@ -982,7 +1056,7 @@ describe("employee directory and hire design", () => {
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
     expect(screen.getByText("Step 3 of 3")).toBeTruthy();
     const review = screen.getByRole("heading", { name: "Review the hire" }).closest("section") as HTMLElement;
-    expect(within(review).getByText("Not named yet · Custom")).toBeTruthy();
+    expect(within(review).getByText("Not named yet · AI employee")).toBeTruthy();
     expect(within(review).getByText("None required")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create employee" }).hasAttribute("disabled")).toBe(true);
 
@@ -1059,7 +1133,7 @@ describe("employee directory and hire design", () => {
     const list = await screen.findByRole("list", { name: "Saved employees" });
     const drawn = (root: Element) => root.querySelector("svg.shiba-agent-mascot");
     // Variant "coder" draws its own eyes and glyph at the chosen coat, not the stale look.
-    for (const root of [within(list).getByRole("listitem")]) {
+    for (const root of [within(list).getByRole("list", { name: "Engineering" })]) {
       expect(drawn(root)?.getAttribute("data-eyes")).toBe("code");
       expect(drawn(root)?.getAttribute("data-color")).toBe("#2c3e6b");
       expect(drawn(root)?.getAttribute("data-acc")).toBe("wrench");
@@ -1091,54 +1165,30 @@ describe("employee directory and hire design", () => {
     expect(screen.queryByText(/saved avatar, which takes precedence/)).toBeNull();
   });
 
-  it("finds employees by department with real counts and opens the employee", async () => {
+  it("shows a row as text when nothing can open it", async () => {
+    stubWorkspaceDirectory([scopedAgent("Solo")]);
+    render(<CustomAgentsView />);
+    await screen.findByText("Solo");
+    expect(screen.queryByRole("button", { name: /^Solo/ })).toBeNull();
+  });
+
+  it("opens an employee found by department, and never while an edit is in progress", async () => {
     const mk = (id: string, name: string, department: "finance" | "engineering"): CustomAgentWire => ({ id, slug: id, version: 1, config: { name, instructions: "Work.", harness: "opencode", department } });
     stubWorkspaceDirectory([mk("a", "Ledger", "finance"), mk("b", "Tally", "finance"), mk("c", "Builder", "engineering")]);
     const onOpenEmployee = vi.fn();
     render(<CustomAgentsView onOpenEmployee={onOpenEmployee} />);
     await screen.findByText("Ledger");
-    // One role filter only: departments are found through search, not a second row of chips.
-    expect(screen.queryByRole("group", { name: "Filter by department" })).toBeNull();
-    expect(screen.getByText("3 of 3 saved")).toBeTruthy();
-    const search = screen.getByRole("searchbox", { name: "Search employees" });
-    fireEvent.change(search, { target: { value: "finance" } });
-    expect(screen.getByText("2 of 3 saved")).toBeTruthy();
-    expect(screen.queryByText("Builder")).toBeNull();
-    fireEvent.change(search, { target: { value: "engineering" } });
-    expect(screen.getByText("1 of 3 saved")).toBeTruthy();
-    expect(screen.queryByText("Ledger")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Open Builder" }));
-    expect(onOpenEmployee).toHaveBeenCalledWith(expect.objectContaining({ id: "c" }));
-    fireEvent.change(search, { target: { value: "" } });
-    expect(screen.getByText("3 of 3 saved")).toBeTruthy();
-    expect(screen.getByText("Ledger")).toBeTruthy();
-  });
-
-  it("hides Open when no callback is given", async () => {
-    stubWorkspaceDirectory([scopedAgent("Solo")]);
-    render(<CustomAgentsView />);
-    await screen.findByText("Solo");
-    expect(screen.queryByRole("button", { name: /^Open / })).toBeNull();
-  });
-
-  it("keeps Open out of reach while an edit is in progress and counts the searched department", async () => {
-    const mk = (id: string, name: string): CustomAgentWire => ({ id, slug: id, version: 1, config: { name, instructions: "Work.", harness: "opencode", department: "finance" } });
-    const other: CustomAgentWire = { id: "z", slug: "z", version: 1, config: { name: "Builder", instructions: "Work.", harness: "opencode", department: "engineering" } };
-    stubWorkspaceDirectory([mk("a", "Ledger"), mk("b", "Tally"), other]);
-    const onOpenEmployee = vi.fn();
-    render(<CustomAgentsView onOpenEmployee={onOpenEmployee} />);
-    await screen.findByText("Ledger");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "finance" } });
-    expect(screen.getByText("2 of 3 saved")).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "Ledger" } });
-    expect(screen.getByText("1 of 3 saved")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Open Ledger" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "engineering" } });
+    fireEvent.click(screen.getByRole("button", { name: "Builder" }));
+    expect(onOpenEmployee).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "c" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "" } });
+    expect(listed()).toEqual({ Finance: ["Ledger", "Tally"], Engineering: ["Builder"] });
     await chooseCardAction("Ledger", "Edit employee");
-    // The edit form replaces the roster, so no workspace can be opened mid-edit.
+    // The edit form replaces the list, so no employee can be opened in the middle of an edit.
     expect(screen.getByRole("heading", { name: "Edit employee" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open Ledger" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ledger" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
-    expect((screen.getByRole("button", { name: "Open Ledger" }) as HTMLButtonElement).disabled).toBe(false);
-    expect(onOpenEmployee).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: "Ledger" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(onOpenEmployee).toHaveBeenCalledTimes(1);
   });
 });

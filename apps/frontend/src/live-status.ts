@@ -445,7 +445,7 @@ export function useUsageBreakdown(
   workspaceId?: string | null,
 ): { state: LoadState<{ breakdown?: UsageBreakdown | null; reason?: string }>; reload: () => void } {
   const base = billingPath("/api/usage/breakdown", sessionId, sessionApiAvailable, workspaceId);
-  return useApiJson<{ breakdown?: UsageBreakdown | null; reason?: string }>(`${base}${base.includes("?") ? "&" : "?"}days=${days}`);
+  return useApiJson<{ breakdown?: UsageBreakdown | null; reason?: string }>(`${base}${base.includes("?") ? "&" : "?"}days=${days}`, true, workspaceId ?? undefined);
 }
 
 /** POST a billing action and return the Stripe-hosted URL to open. Throws with the Worker's message. */

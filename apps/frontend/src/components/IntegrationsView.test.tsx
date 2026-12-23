@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { INTEGRATION_CATALOG, setupRequiredCatalog } from "@shiba/shared";
+import { readAppsPart } from "./apps/apps-parts";
 import { IntegrationsView } from "./IntegrationsView";
 import { META_ACTOR, META_WORKSPACE, metaScope } from "../founder-meta-fixtures";
 import { slackInstallationFixture } from "../slack-installations-fixtures";
@@ -114,11 +115,122 @@ function stubIntegrationsFetch(setup = defaultSetup(), unconfigured = false) {
   return fetchMock;
 }
 
+describe("the Apps page", () => {
+  const home = window.location.href;
+  const slack = { id: "slack", providerKey: "slack", name: "Slack", description: "Chat", source: "composio", connectable: true, isConnected: false, setupState: "ready" };
+  function stubApps(catalog: Record<string, unknown> = {}) {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.startsWith("/api/integrations/provider/connections")) return Response.json({ ok: true, provider: "composio", connections: [] });
+      if (path.endsWith("/connect")) return Response.json({ ok: true, redirectUrl: "https://oauth.example.test/", authorizationFingerprint: "a".repeat(64) });
+      if (path.startsWith("/api/integrations/provider/catalog")) return Response.json({ provider: "composio", items: [slack], nextCursor: null, hasMore: false, ...catalog });
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }));
+  }
+  afterEach(() => { window.history.replaceState(null, "", home); localStorage.removeItem("shiba.advanced"); });
+
+  it("leaves out what only the deployment operator can set up for an invited person", async () => {
+    stubApps();
+    localStorage.setItem("shiba.advanced", "1");
+    const team = { workspaceId: `ws_${"a".repeat(24)}`, workspaceName: "Acme", workspaceRole: "owner" as const, allowPersonalScope: false };
+    window.history.replaceState(null, "", "/settings/?tab=integrations");
+    const view = render(<IntegrationsView actorId="alice" onNavigate={vi.fn()} {...team} />);
+    await screen.findByRole("heading", { level: 1, name: "Apps" });
+    expect(screen.getByRole("link", { name: /^Skill library/ })).toBeTruthy();
+    for (const name of [/^MCP servers/, /^Custom APIs/]) expect(screen.queryByRole("link", { name })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^MCP clients and tokens|custom app/ })).toBeNull();
+    view.unmount();
+    render(<IntegrationsView actorId="alice" initialPart="mcp" {...team} />);
+    expect(screen.getByText(/Only the person who runs this Shiba can add an MCP server/)).toBeTruthy();
+    const paths = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(paths.filter((path) => path.startsWith("/api/v1/mcp") || path.startsWith("/api/custom-apis"))).toEqual([]);
+  });
+
+  it("opens the list of apps, with the developer pages closed behind Advanced", async () => {
+    stubApps();
+    const onNavigate = vi.fn();
+    window.history.replaceState(null, "", "/settings/?tab=integrations");
+    render(<IntegrationsView actorId="alice" onNavigate={onNavigate} />);
+    expect(screen.getAllByRole("heading", { level: 1 }).map((title) => title.textContent)).toEqual(["Apps"]);
+    expect(await screen.findByTestId("marketplace-app-slack")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^MCP servers/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    fireEvent.click(screen.getByRole("button", { name: /^MCP clients and tokens/ }));
+    expect(onNavigate).toHaveBeenCalledWith("agents");
+    fireEvent.click(screen.getByRole("link", { name: /^Custom APIs/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Custom APIs" })).toBeTruthy();
+    expect(window.location.search).toBe("?tab=integrations&integration=apis");
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to Apps" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Apps" })).toBeTruthy();
+    expect(window.location.search).toBe("?tab=integrations");
+    // The choice stays in this browser.
+    expect(screen.getByRole("button", { name: "Advanced" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("connects a personal app through the existing sign-in", async () => {
+    stubApps();
+    const popup = { opener: {}, location: { replace: vi.fn() }, close: vi.fn(), closed: false } as unknown as Window;
+    vi.spyOn(window, "open").mockReturnValue(popup);
+    render(<IntegrationsView actorId="alice" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Slack" }));
+    await waitFor(() => expect(popup.location.replace).toHaveBeenCalledWith("https://oauth.example.test/"));
+  });
+
+  it("never offers Connect when no sign-in can start, and says what is missing", async () => {
+    stubApps({ configured: false });
+    render(<IntegrationsView actorId="alice" />);
+    await screen.findByTestId("marketplace-app-slack");
+    expect(screen.queryByRole("button", { name: /^Connect/ })).toBeNull();
+    expect(screen.getByText(/App connections are not set up yet\. The person who runs this Shiba must add a Composio key first\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See the steps" }).getAttribute("href")).toBe("/settings/?tab=integrations&integration=connectors");
+    cleanup();
+    stubApps();
+    render(<IntegrationsView />);
+    await screen.findByTestId("marketplace-app-slack");
+    expect(screen.getByText("Sign in to Shiba to connect apps.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Connect/ })).toBeNull();
+  });
+
+  it("follows Back and Forward between the list and a part", async () => {
+    stubApps();
+    window.history.replaceState(null, "", "/settings/?tab=integrations&integration=skill-library");
+    render(<IntegrationsView actorId="alice" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Skill library" })).toBeTruthy();
+    act(() => {
+      window.history.replaceState(null, "", "/settings/?tab=integrations");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "Apps" })).toBeTruthy();
+  });
+
+  it.each([
+    ["/settings/", "?tab=integrations", null],
+    ["/settings/", "?tab=marketplace", null],
+    ["/marketplace/", "", null],
+    ["/settings/", "?tab=integrations&integration=connectors", "connectors"],
+    ["/settings/", "?tab=integrations&integration=mcps", "mcp"],
+    ["/integrations/", "?tab=mcp", "mcp"],
+    ["/settings/", "?tab=marketplace&marketplace=mcps", "mcp"],
+    ["/settings/", "?tab=marketplace&marketplace=skills", "skill-library"],
+    ["/settings/", "?tab=marketplace&marketplace=agents", "templates"],
+    ["/settings/", "?tab=marketplace&marketplace=hooks", null],
+    ["/settings/", "?tab=integrations&slackInstall=pending-review", "channels"],
+    ["/app/", "?view=integrations&discordInstall=connected&discordGuild=1", "channels"],
+    ["/settings/", "?tab=integrations&integration=constructor", null],
+    // Another page is still in the address while this one opens.
+    ["/memory/", "?tab=skills", null],
+  ])("opens the right part for %s%s", (path, search, part) => {
+    expect(readAppsPart(path, search)).toBe(part);
+  });
+});
+
 describe("IntegrationsView native catalog", () => {
   it("opens connector setup in Integrations without routing to external MCP grants", async () => {
     stubIntegrationsFetch();
     const onNavigate = vi.fn();
-    render(<IntegrationsView onNavigate={onNavigate} />);
+    render(<IntegrationsView initialPart="connectors" onNavigate={onNavigate} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review app setup" }));
     expect(screen.getByRole("searchbox", { name: "Search integrations" })).toBeTruthy();
     expect(onNavigate).not.toHaveBeenCalled();
@@ -128,7 +240,7 @@ describe("IntegrationsView native catalog", () => {
 
   it("shows Slack and email as local setup state rather than live delivery", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
 
     const slack = await screen.findByTestId("channel-matrix-row-slack");
     expect(await within(slack).findByText("Configured locally")).toBeTruthy();
@@ -166,20 +278,19 @@ describe("IntegrationsView native catalog", () => {
   });
   it("shows the setup card and the featured apps with Needs setup chips when unconfigured", async () => {
     stubIntegrationsFetch(defaultSetup(), true);
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
     expect(await screen.findByRole("heading", { name: "Set up integrations" })).toBeTruthy();
     for (const id of ["stripe", "hubspot", "google-ads", "meta-ads", "notion", "gmail", "google-calendar"]) {
       expect(screen.getByTestId(`featured-app-${id}`).textContent).toMatch(/Needs setup/);
     }
-    const focus = vi.spyOn(HTMLElement.prototype, "focus");
-    fireEvent.click(screen.getByRole("button", { name: "Connect Stripe" }));
-    expect(focus).toHaveBeenCalled();
+    // Nothing here can start a sign-in, so nothing offers one.
+    expect(screen.queryByRole("button", { name: "Connect Stripe" })).toBeNull();
   });
   it("shows workspace setup using the selected workspace catalog", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => String(input) === "/api/workspace-integrations/catalog"
       ? Response.json(setupRequiredCatalog()) : Response.json({}));
     vi.stubGlobal("fetch", fetchMock);
-    render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
+    render(<IntegrationsView initialPart="connectors" actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
     expect(await screen.findByRole("heading", { name: "Set up integrations" })).toBeTruthy();
     for (const id of ["stripe", "hubspot", "google-ads", "meta-ads", "notion", "gmail", "google-calendar"]) {
       expect(screen.getByTestId(`featured-app-${id}`).textContent).toMatch(/Needs setup/);
@@ -192,9 +303,9 @@ describe("IntegrationsView native catalog", () => {
   it("shows the workspace capability marketplace and routes its entry points", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input) => String(input) === "/api/skills/library" ? Response.json({ ok: true, skills: [{ slug: "review", name: "Review evidence", summary: "Check evidence carefully", installed: false }] }) : Response.json({})));
     const onNavigate = vi.fn();
-    render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" onNavigate={onNavigate} />);
-    expect((await screen.findAllByRole("heading", { name: "Capability marketplace" })).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, connectors and memory/)).toBeTruthy();
+    render(<IntegrationsView initialPart="marketplace" actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" onNavigate={onNavigate} />);
+    expect((await screen.findAllByRole("heading", { name: "Full catalog" })).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, apps and memory/)).toBeTruthy();
     fireEvent.click((await screen.findAllByText("Employees directory"))[0]!);
     fireEvent.click(await screen.findByRole("button", { name: "Open capability" }));
     expect(onNavigate).toHaveBeenCalledWith("custom-agents");
@@ -213,7 +324,7 @@ describe("IntegrationsView native catalog", () => {
       if (url === "/api/skills/library/review/install") return Response.json({ ok: true, status: "active", updated: true, skill: { status: "active", version: 2, activeVersion: 1 } });
       return Response.json({});
     }));
-    render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
+    render(<IntegrationsView initialPart="marketplace" actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
     const row = await screen.findByTestId("marketplace-row-skill-review");
     expect(within(row).getByText("Update")).toBeTruthy();
     expect(within(row).getByRole("button", { name: "Save update draft for Review evidence" })).toBeTruthy();
@@ -229,7 +340,7 @@ describe("IntegrationsView native catalog", () => {
 
   it("hides the setup card when the provider is configured", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
     await screen.findByRole("heading", { name: "Configured connections" });
     expect(screen.queryByRole("heading", { name: "Set up integrations" })).toBeNull();
   });
@@ -237,7 +348,7 @@ describe("IntegrationsView native catalog", () => {
   it("presents connection management separately from app status and links employee permissions", async () => {
     stubIntegrationsFetch();
     const onNavigate = vi.fn();
-    render(<IntegrationsView onNavigate={onNavigate} />);
+    render(<IntegrationsView initialPart="connectors" onNavigate={onNavigate} />);
     expect(await screen.findByRole("heading", { name: "Connection management" })).toBeTruthy();
     expect(screen.getByText(/Connecting an app does not grant any employee access/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Review employee permissions" })[0]!);
@@ -246,29 +357,29 @@ describe("IntegrationsView native catalog", () => {
     expect(screen.getByRole("heading", { name: "Discover and set up" })).toBeTruthy();
   });
 
-  it("focuses discovery rather than account filtering from Search connectors", async () => {
+  it("focuses discovery rather than account filtering from Search apps", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
     await screen.findByLabelText("Search integrations");
-    fireEvent.click(screen.getByRole("button", { name: "Search connectors" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search apps" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Search integrations"));
   });
   it("opens private Meta reads only on request and clears setup on workspace change", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input) === "/api/founder-meta-reads"
       ? Response.json({ ...metaScope, available: false, grants: [] }) : Response.json({}));
     vi.stubGlobal("fetch", fetchMock);
-    const view = render(<IntegrationsView actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
+    const view = render(<IntegrationsView initialPart="reads" actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" />);
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("founder-meta"))).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Review private Meta Ads reads" }));
     expect(await screen.findByText(/Meta reads are disabled or unavailable/)).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/founder-meta-reads")).toBe(true);
-    view.rerender(<IntegrationsView actorId={META_ACTOR} workspaceId={`ws_${"b".repeat(24)}`} workspaceRole="owner" />);
+    view.rerender(<IntegrationsView initialPart="reads" actorId={META_ACTOR} workspaceId={`ws_${"b".repeat(24)}`} workspaceRole="owner" />);
     expect(screen.queryByText(/Meta reads are disabled or unavailable/)).toBeNull();
     expect(screen.getByRole("button", { name: "Review private Meta Ads reads" }).getAttribute("aria-expanded")).toBe("false");
   });
   it("renders Connected and Available sections with search and domain filter", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
     expect(await screen.findByRole("heading", { name: "Configured connections" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Discover and set up" })).toBeTruthy();
     expect(screen.getByText(new RegExp(`${INTEGRATION_CATALOG.length} reference catalog entries`))).toBeTruthy();
@@ -288,7 +399,7 @@ describe("IntegrationsView native catalog", () => {
 
   it("shows live GitHub under Connected and HubSpot under Available", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
     await screen.findByTestId("integration-catalog-row-github");
     const githubRow = screen.getByTestId("integration-catalog-row-github");
     expect(githubRow.textContent).toMatch(/Configured/);
@@ -304,7 +415,7 @@ describe("IntegrationsView native catalog", () => {
 
   it("shows Microsoft Teams in setup details with live deployment presence signals", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
     await screen.findByRole("heading", { name: "Configured connections" });
     fireEvent.click(screen.getByRole("button", { name: "Show setup details" }));
     const row = await screen.findByTestId("integration-teams");
@@ -318,7 +429,7 @@ describe("IntegrationsView native catalog", () => {
     stubIntegrationsFetch();
     const onNavigate = vi.fn();
     const onOpenSettings = vi.fn();
-    render(<IntegrationsView onNavigate={onNavigate} onOpenSettings={onOpenSettings} />);
+    render(<IntegrationsView initialPart="connectors" onNavigate={onNavigate} onOpenSettings={onOpenSettings} />);
     await screen.findByRole("heading", { name: "Configured connections" });
     fireEvent.click(screen.getByRole("button", { name: "Show setup details" }));
     expect(await screen.findByTestId("integration-linear")).toBeTruthy();
@@ -382,7 +493,7 @@ describe("IntegrationsView capability catalog", () => {
     });
 
     const onNavigate = vi.fn();
-    render(<IntegrationsView onNavigate={onNavigate} />);
+    render(<IntegrationsView initialPart="connectors" onNavigate={onNavigate} />);
     fireEvent.click(screen.getByRole("button", { name: "Browse capability catalog" }));
     expect(await screen.findByText("Test passed")).toBeTruthy();
     expect(screen.getByText("ops@example.test")).toBeTruthy();
@@ -453,7 +564,7 @@ describe("IntegrationsView capability catalog", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
 
-    render(<IntegrationsView />);
+    render(<IntegrationsView initialPart="connectors" />);
     fireEvent.click(screen.getByRole("button", { name: "Browse capability catalog" }));
     expect(await screen.findByText("Test stale")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Refresh integration status" }));
@@ -464,17 +575,17 @@ describe("IntegrationsView capability catalog", () => {
 
   it("switches between Skills, MCP servers, and Connectors tabs", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView />);
-    expect(await screen.findByRole("tab", { name: "Connectors" })).toBeTruthy();
+    render(<IntegrationsView initialPart="connectors" />);
+    expect(await screen.findByRole("tab", { name: "Accounts and access" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Skills" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "MCP servers" })).toBeTruthy();
 
     // Switch to Skills tab
     fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
     expect(await screen.findByRole("radiogroup", { name: "Skill scope" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
+    fireEvent.click(screen.getByRole("radio", { name: "For one task" }));
     expect(await screen.findByRole("heading", { name: "Skill library" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Workspace skills" }));
+    fireEvent.click(screen.getByRole("radio", { name: "For all work" }));
     expect(await screen.findByRole("radiogroup", { name: "Skill scope" })).toBeTruthy();
 
     // Switch to MCP servers tab
@@ -482,24 +593,24 @@ describe("IntegrationsView capability catalog", () => {
     expect(await screen.findByRole("heading", { name: "Custom MCP servers" })).toBeTruthy();
 
     // Switch back to Connectors tab
-    fireEvent.click(screen.getByRole("tab", { name: "Connectors" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Accounts and access" }));
     expect(await screen.findByRole("heading", { name: "Configured connections" })).toBeTruthy();
   });
 
-  it("renders breadcrumbs and Search connectors header action", async () => {
+  it("renders breadcrumbs and Search apps header action", async () => {
     stubIntegrationsFetch();
-    render(<IntegrationsView scope="workspace" />);
+    render(<IntegrationsView initialPart="connectors" scope="workspace" />);
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.textContent).toContain("Workspace");
     expect(nav.textContent).toContain("Apps");
-    expect(nav.textContent).toContain("Connectors");
-    expect(screen.getByRole("button", { name: /Search connectors/i })).toBeTruthy();
+    expect(nav.textContent).toContain("Accounts and access");
+    expect(screen.getByRole("button", { name: /Search apps/i })).toBeTruthy();
   });
 
   it("links template marketplace cards into the working Agents catalog", async () => {
     stubIntegrationsFetch();
     const onNavigate = vi.fn();
-    render(<IntegrationsView onNavigate={onNavigate} initialTab="templates" />);
+    render(<IntegrationsView onNavigate={onNavigate} initialPart="templates" />);
     expect(await screen.findByRole("heading", { name: "Hire from reviewed role briefs" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Open in Agents" }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole("button", { name: "Open in Agents" })[0]!);
@@ -522,7 +633,7 @@ describe("IntegrationsView capability catalog", () => {
       return base(input, init);
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<IntegrationsView initialTab="plugins" />);
+    render(<IntegrationsView initialPart="plugins" />);
     expect(await screen.findByText(/local self-hosted Worker and a cloud deployment/)).toBeTruthy();
     fireEvent.click(screen.getByText("Import agent package manifest"));
     fireEvent.change(screen.getByLabelText("Agent package manifest JSON"), { target: { value: JSON.stringify({ name: "Research assistant", instructions: "Research carefully." }) } });
@@ -537,7 +648,7 @@ describe("IntegrationsView capability catalog", () => {
   it("explains built-in memory and routes to the working Memory surface", async () => {
     stubIntegrationsFetch();
     const onNavigate = vi.fn();
-    render(<IntegrationsView onNavigate={onNavigate} initialTab="memory" />);
+    render(<IntegrationsView onNavigate={onNavigate} initialPart="memory" />);
     expect(await screen.findByRole("heading", { name: "Banked facts" })).toBeTruthy();
     expect(screen.getByText(/no third-party memory plugin runtime yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open Memory" }));

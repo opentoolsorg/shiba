@@ -108,7 +108,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
   it("shows the catalog directly instead of burying it beneath MCP credential forms", async () => {
     fixture();
     render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
-    expect(screen.getByRole("heading", { name: "Integration catalog" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "All apps" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Set up MCP servers" }).getAttribute("href")).toBe("/settings/?tab=integrations&integration=mcp");
     expect(screen.queryByText("Custom MCP connections")).toBeNull();
     expect(screen.queryByLabelText("MCP presets for role")).toBeNull();
@@ -120,7 +120,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
     render(<WorkspaceConnectorsPanel actorId="default" bindingInputs={bindingInputs} />);
     expect((await within(screen.getByRole("region", { name: "Your app accounts" })).findByRole("alert")).textContent).toContain("Sign in to Shiba with a verified user session");
     expect(screen.queryByText(/No owned app accounts confirmed/)).toBeNull();
-    expect(screen.getByRole("heading", { name: "Integration catalog" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "All apps" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "GitHub" } });
     expect(screen.getByTestId("integration-catalog-row-github")).toBeTruthy();
   });

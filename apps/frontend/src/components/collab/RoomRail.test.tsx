@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RoomRail } from "./RoomRail";
 
@@ -35,4 +35,25 @@ it("separates archived rooms and exposes archive controls", () => {
   expect(onSetRoomArchived).toHaveBeenCalledWith(expect.objectContaining({ roomId: "room-a" }), true);
   fireEvent.click(screen.getByRole("button", { name: "Unarchive Old planning" }));
   expect(onSetRoomArchived).toHaveBeenCalledWith(expect.objectContaining({ roomId: "room-b" }), false);
+});
+
+it("starts a chat with an AI employee, a person or a group from one New chat button", async () => {
+  const newChat = { employees: [{ id: "cag-1", name: "Ava" }], people: [{ userId: "ben@example.test", label: "Ben" }], onEmployee: vi.fn(), onPerson: vi.fn() };
+  const onTab = vi.fn();
+  render(<RoomRail roomListTab="dm" tabUnread={{ channel: 0, dm: 0, room: 0 }} rooms={[]} savedItems={[]} activeRoomId="" roomTitle="" roomVisibility="private" busy={false}
+    onTab={onTab} onCreate={vi.fn()} onTitle={vi.fn()} onVisibility={vi.fn()} onOpenSaved={vi.fn()} onSelectRoom={vi.fn()} newChat={newChat} />);
+  const pick = async (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+  };
+  await pick("Ava");
+  expect(newChat.onEmployee).toHaveBeenCalledExactlyOnceWith("cag-1");
+  await pick("Ben");
+  expect(newChat.onPerson).toHaveBeenCalledExactlyOnceWith("ben@example.test");
+  expect(screen.queryByRole("textbox", { name: "Group chat name" })).toBeNull();
+  await pick("Group chat");
+  expect(onTab).toHaveBeenCalledWith("room");
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Group chat name" })));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("textbox", { name: "Group chat name" })).toBeNull();
 });

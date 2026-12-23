@@ -22,14 +22,12 @@ import {
   X,
 } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
-import type { SessionItem } from "./SessionsSidebar";
 import type { CustomAgentWire } from "./CustomAgentsView";
-import type { WebThread } from "../agent-threads";
 import type { EmployeeStatus } from "../agent-status";
 import { employeeRole } from "../employee-roles";
 import { AgentAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
-import { AccountMenu, AgentSidebar, DrawerThreads, NavigationDrawer } from "./rail-parts";
+import { AccountMenu, NavigationDrawer } from "./rail-parts";
 import { WorkspaceHeaderSwitcher } from "./WorkspaceSwitcher";
 import {
   APP_AREAS,
@@ -50,6 +48,7 @@ export interface AppNavRailProps {
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
   activeSandboxCount?: number;
+  /** Everything open on the Needs you page. */
   pendingApprovalCount?: number;
   /** Opens the first-run guide. The rail checklist is the one place that counts setup steps. */
   onOpenSetup?: () => void;
@@ -58,10 +57,6 @@ export interface AppNavRailProps {
   onClose?: () => void;
   accountEmail?: string | null;
   onSignOut?: () => void;
-  sessions?: SessionItem[];
-  selectedSessionId?: string | null;
-  onSelectSession?: (id: string) => void;
-  onNewTask?: () => void;
   onOpenSearch?: () => void;
   onToggleCollapse?: () => void;
   /** Get-started checklist control, rendered in the rail footer when supplied. */
@@ -69,18 +64,12 @@ export interface AppNavRailProps {
   connectionLabel?: string;
   connectionTone?: "ok" | "pending" | "error";
   collapsed?: boolean;
-  /** True until the first sessions + runs response. Keeps the list from flashing empty. */
-  threadsLoading?: boolean;
   customAgentRecords?: CustomAgentWire[];
-  agentThreads?: WebThread[];
-  onNewAgentThread?: (agent?: CustomAgentWire) => void;
-  /** Opens one bot's page and panel; falls back to the sheet's own navigation. */
-  onOpenAgent?: (agentId?: string) => void;
-  /** Opens the roster page of every employee (the sheet's "new employee" action). */
+  /** Opens the roster page of every employee. */
   onOpenRoster?: () => void;
   /** The roster is on screen, not the default employee's conversation that Employees opens for a person. */
   rosterActive?: boolean;
-  /** Lists the employees in the desktop menu. Off while the Employees side panel shows the same people. */
+  /** Lists the employees in the menu. Off while the Employees side panel shows the same people. */
   showEmployees?: boolean;
   employeeStatusFor?: (employee: CustomAgentWire) => EmployeeStatus;
   /** Title of the employee's newest thread or task, when there is one. */
@@ -89,7 +78,8 @@ export interface AppNavRailProps {
   onHireEmployee?: () => void;
   /** False hides a team's Company brain link where the deployment has the brain off. */
   companyBrainAvailable?: boolean;
-  workspaceSwitcher?: React.ReactNode;
+  /** False where the deployment has hosted pages off: Files then lists no Pages. */
+  pagesAvailable?: boolean;
   workspaces?: TeamWorkspaceSummary[];
   selectedWorkspaceId?: string;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -124,11 +114,11 @@ const AREA_ICONS: Record<AppArea, typeof Bot> = {
   settings: Settings,
 };
 
-/** The desktop menu lists this many employees; the roster has the rest. */
+/** The menu lists this many employees; the roster has the rest. */
 const MENU_EMPLOYEE_LIMIT = 8;
 
 /** The state shown under an employee's name. Quiet and unknown say nothing, so the menu never claims an employee is ready. */
-function menuStatusWord(status: EmployeeStatus | undefined): string | null {
+export function menuStatusWord(status: EmployeeStatus | undefined): string | null {
   if (status?.kind === "needs-you") return "Needs you";
   if (status?.kind === "working") return "Working";
   return null;
@@ -144,7 +134,6 @@ export function AppNavRail({
   onClose,
   pendingApprovalCount = 0,
   onOpenSearch,
-  onNewTask,
   onOpenSetup,
   onOpenShortcuts,
   theme,
@@ -152,7 +141,6 @@ export function AppNavRail({
   accountEmail,
   onSignOut,
   activeSandboxCount = 0,
-  workspaceSwitcher,
   workspaces,
   selectedWorkspaceId = "",
   onSelectWorkspace,
@@ -160,14 +148,7 @@ export function AppNavRail({
   remoteLabel,
   connectionLabel = "Connecting",
   connectionTone = "pending",
-  sessions = [],
-  selectedSessionId,
-  onSelectSession,
-  threadsLoading = false,
   customAgentRecords = [],
-  agentThreads = [],
-  onNewAgentThread,
-  onOpenAgent,
   onOpenRoster,
   rosterActive = false,
   showEmployees = false,
@@ -176,17 +157,14 @@ export function AppNavRail({
   onOpenEmployee,
   onHireEmployee,
   companyBrainAvailable = true,
+  pagesAvailable = true,
   checklist,
 }: AppNavRailProps): JSX.Element {
-  const [threadQuery, setThreadQuery] = useState("");
   const navigationRef = useRef<HTMLElement>(null);
   const restoreToggleFocus = useRef(false);
   const navigationId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const filteredSessions = sessions.filter((session) =>
-    `${session.title} ${session.repoName}`.toLowerCase().includes(threadQuery.trim().toLowerCase()),
-  );
   const identity = workspaceLabel(accountEmail);
   const activeArea = areaForView(activeView);
   const sheet = variant === "sheet";
@@ -200,10 +178,12 @@ export function AppNavRail({
   const areas = APP_AREAS.filter((area) =>
     areaViewsForScope(area, teamSelected).length > 0 && !(area.id === "memory" && teamSelected && !companyBrainAvailable));
   const employees = customAgentRecords.filter((agent) => agent.archivedAt === undefined);
-  function go(view: AppNavView) {
-    onNavigate(view);
+  /** Runs a menu action. The phone drawer closes after it. */
+  function leave(action: () => void) {
+    action();
     if (sheet) onClose?.();
   }
+  const go = (view: AppNavView) => leave(() => onNavigate(view));
   useEffect(() => {
     if (restoreToggleFocus.current) {
       restoreToggleFocus.current = false;
@@ -215,15 +195,15 @@ export function AppNavRail({
   function areaEntry(area: (typeof APP_AREAS)[number]) {
     const Icon = AREA_ICONS[area.id];
     const inArea = activeArea.id === area.id;
-    // The heading opens the area's own page, so only the area's other pages are listed under it. For a
-    // person, Employees opens the default employee's conversation, so the roster needs its own link.
-    const rosterLink = area.id === "agents" && !teamSelected && onOpenRoster ? onOpenRoster : null;
+    // The heading opens the area's own page, so only the area's other pages are listed under it.
+    // Employees opens one employee, so the roster needs its own link.
+    const rosterLink = area.id === "agents" && onOpenRoster ? onOpenRoster : null;
     const entry = areaEntryView(area, teamSelected);
-    const pages = areaViewsForScope(area, teamSelected).filter((view) => view !== entry);
+    const pages = areaViewsForScope(area, teamSelected).filter((view) => view !== entry && (view !== "pages" || pagesAvailable));
     const onPage = pages.includes(activeView) || (rosterLink !== null && rosterActive);
     const label = area.id === "memory" && teamSelected ? "Company brain" : area.label;
     return (
-      <div key={area.id} className={sheet ? "pb-2" : "pb-px"}>
+      <div key={area.id} className="pb-px">
         <div className="flex items-center">
           <button
             type="button"
@@ -240,27 +220,24 @@ export function AppNavRail({
                 <span className="shiba-app-rail-badge" aria-hidden="true">
                   {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
                 </span>
-                <span className="sr-only">, {pendingApprovalCount} pending approvals</span>
+                <span className="sr-only">, {pendingApprovalCount} waiting</span>
               </>
             ) : null}
           </button>
-          {!sheet && area.id === "agents" && onHireEmployee ? (
-            <button type="button" className="shiba-shell-icon" aria-label="Hire an employee" onClick={onHireEmployee}>
+          {area.id === "agents" && onHireEmployee ? (
+            <button type="button" className="shiba-shell-icon" aria-label="Hire an employee" onClick={() => leave(onHireEmployee)}>
               <Plus className="size-4" />
             </button>
           ) : null}
         </div>
-        {(sheet || inArea) && (pages.length > 0 || rosterLink) ? (
+        {inArea && (pages.length > 0 || rosterLink) ? (
           <nav aria-label={`${area.label} destinations`} className="pl-6">
             {rosterLink ? (
               <button
                 type="button"
                 className="shiba-area-link"
                 aria-current={rosterActive ? "page" : undefined}
-                onClick={() => {
-                  rosterLink();
-                  if (sheet) onClose?.();
-                }}
+                onClick={() => leave(rosterLink)}
               >
                 All employees
               </button>
@@ -278,14 +255,14 @@ export function AppNavRail({
             ))}
           </nav>
         ) : null}
-        {!sheet && area.id === "agents" && showEmployees && onOpenEmployee && employees.length > 0 ? (
+        {area.id === "agents" && showEmployees && onOpenEmployee && employees.length > 0 ? (
           <ul aria-label="AI employees" className="flex flex-col gap-px pt-px">
             {employees.slice(0, MENU_EMPLOYEE_LIMIT).map((employee) => {
               const word = menuStatusWord(employeeStatusFor?.(employee));
               const work = latestWorkFor?.(employee.id);
               return (
                 <li key={employee.id}>
-                  <button type="button" className="shiba-area-link py-1" onClick={() => onOpenEmployee(employee.id)}>
+                  <button type="button" className="shiba-area-link py-1" onClick={() => leave(() => onOpenEmployee(employee.id))}>
                     <AgentAvatar id={employee.id} name={employee.config.name} size={20} role={employeeRole(employee.slug, employee.config.roleTemplateId)} mascotPreset={employee.config.mascotPreset} look={employee.config.look} avatar={employee.config.avatar} decorative />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-(--fg)">{employee.config.name}</span>
@@ -303,7 +280,7 @@ export function AppNavRail({
             })}
             {employees.length > MENU_EMPLOYEE_LIMIT ? (
               <li>
-                <button type="button" className="shiba-area-link" onClick={onOpenRoster ?? (() => go("custom-agents"))}>
+                <button type="button" className="shiba-area-link" onClick={() => (onOpenRoster ? leave(onOpenRoster) : go("custom-agents"))}>
                   All {employees.length} employees
                 </button>
               </li>
@@ -353,7 +330,7 @@ export function AppNavRail({
           restoreToggleFocus.current = false;
       }}
     >
-      <div className={sheet ? "flex w-full shrink-0 items-center gap-2" : "flex w-full shrink-0 items-center gap-0.5 pb-1"}>
+      <div className={sheet ? "flex w-full shrink-0 items-center gap-0.5 pb-2" : "flex w-full shrink-0 items-center gap-0.5 pb-1"}>
         <a
           href={pathForView(selectedWorkspaceId ? "home" : "work")}
           onClick={(event) => {
@@ -373,105 +350,26 @@ export function AppNavRail({
         >
           <ShibaMark className="size-[22px]" small decorative />
         </a>
+        <WorkspaceHeaderSwitcher scope={teamSelected ? "workspace" : "personal"} className="min-w-0 flex-1" />
+        {onOpenSearch ? (
+          <button type="button" className="shiba-shell-icon" aria-label="Search" onClick={() => leave(onOpenSearch)}>
+            <Search className="size-4" />
+          </button>
+        ) : null}
         {sheet ? (
-          <>
-            <span className="mr-auto font-display text-2xl">Shiba</span>
-            <button
-              type="button"
-              className="shiba-shell-icon"
-              aria-label="Close sidebar"
-              onClick={onClose}
-            >
-              <X className="size-5" />
-            </button>
-          </>
-        ) : (
-          <>
-            <WorkspaceHeaderSwitcher scope={teamSelected ? "workspace" : "personal"} className="min-w-0 flex-1" />
-            {onOpenSearch ? (
-              <button type="button" className="shiba-shell-icon" aria-label="Search" onClick={onOpenSearch}>
-                <Search className="size-4" />
-              </button>
-            ) : null}
-          </>
-        )}
+          <button type="button" className="shiba-shell-icon" aria-label="Close menu" onClick={onClose}>
+            <X className="size-5" />
+          </button>
+        ) : null}
       </div>
-      {sheet ? <div className="shrink-0 pb-3">{workspaceSwitcher}</div> : null}
       <nav
         aria-label="Workspace areas"
         className="w-full min-h-0 flex-1 overflow-y-auto"
       >
-        {/* The drawer has no More, so it lists every area with its pages. */}
-        {sheet ? areas.map(areaEntry) : (
-          <>
-            {areas.filter((area) => area.id !== "settings" && !MORE_MENU_AREAS.includes(area.id)).map(areaEntry)}
-            {moreSection}
-            {areas.filter((area) => area.id === "settings").map(areaEntry)}
-          </>
-        )}
-        {sheet && onNewAgentThread ? (
-          <AgentSidebar
-            agents={customAgentRecords}
-            threads={agentThreads}
-            selectedId={selectedSessionId}
-            onOpenThread={(id) => {
-              onSelectSession?.(id);
-              onClose?.();
-            }}
-            onNewThread={(agent) => {
-              onNewAgentThread(agent);
-              onClose?.();
-            }}
-            onManage={() => {
-              if (onOpenRoster) {
-                onOpenRoster();
-                onClose?.();
-              } else go("custom-agents");
-            }}
-            onOpenAgent={onOpenAgent ? (agent) => { onOpenAgent(agent?.id); onClose?.(); } : undefined}
-          />
-        ) : null}
-        {sheet ? (
-          <section aria-label="Threads" className="border-t border-(--border-1) pt-3">
-            <button
-              type="button"
-              className="shiba-area-link"
-              onClick={() => {
-                if (onNewTask) onNewTask();
-                else onNavigate("tasks");
-                onClose?.();
-              }}
-            >
-              New thread
-            </button>
-            <label className="block px-2 text-xs">
-              Search threads
-              <input
-                className="mt-2 min-h-11 w-full border border-(--border-1) bg-(--card) px-2"
-                value={threadQuery}
-                onChange={(event) => setThreadQuery(event.target.value)}
-              />
-            </label>
-            {threadsLoading ? (
-              <p role="status" className="p-2 text-xs">
-                Loading threads…
-              </p>
-            ) : filteredSessions.length === 0 ? (
-              <p className="p-2 text-xs text-(--muted-foreground-2)">
-                {threadQuery.trim() ? "No sessions match your search." : "No threads yet."}
-              </p>
-            ) : (
-              <DrawerThreads
-                sessions={filteredSessions}
-                selectedSessionId={selectedSessionId}
-                onOpen={(id) => {
-                  onSelectSession?.(id);
-                  onClose?.();
-                }}
-              />
-            )}
-          </section>
-        ) : null}
+        {areas.filter((area) => area.id !== "settings" && !MORE_MENU_AREAS.includes(area.id)).map(areaEntry)}
+        {/* More opens the drawer, so inside it the pages behind More are in the list. */}
+        {sheet ? areas.filter((area) => MORE_MENU_AREAS.includes(area.id)).map(areaEntry) : moreSection}
+        {areas.filter((area) => area.id === "settings").map(areaEntry)}
       </nav>
       <div
         className={
@@ -495,19 +393,6 @@ export function AppNavRail({
             }}
           >
             <PanelLeft className="size-4" />
-          </button>
-        ) : null}
-        {sheet && onOpenSearch ? (
-          <button
-            type="button"
-            className="shiba-shell-icon"
-            aria-label="Search"
-            onClick={() => {
-              onOpenSearch();
-              onClose?.();
-            }}
-          >
-            <Search className="size-4" />
           </button>
         ) : null}
         {onToggleTheme ? (
@@ -547,7 +432,6 @@ export function AppNavRail({
           selectedWorkspaceId={selectedWorkspaceId}
           onSelectWorkspace={onSelectWorkspace}
           onCreateWorkspace={onCreateWorkspace}
-          workspaceSwitcher={sheet ? undefined : workspaceSwitcher}
           remoteLabel={remoteLabel}
           onOpenSetup={onOpenSetup}
           onNavigate={go}

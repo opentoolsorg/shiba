@@ -230,7 +230,7 @@ For `GITHUB_TOKEN`, use a fine-grained token with **Contents** and **Pull reques
 
 Do only the steps for the features that you use.
 
-- **Agent mailbox.** In Cloudflare Email Routing, create the address and route it to the Worker `shiba-ai-coworker`. Then register the same address in **Apps → Mailbox**. Shiba rejects mail for an address that is not registered.
+- **Agent mailbox.** In Cloudflare Email Routing, create the address and route it to the Worker `shiba-ai-coworker`. Then register the same address in **Apps → Advanced → Mailbox**. Shiba rejects mail for an address that is not registered.
 - **Slack.** Create the app from `slack-app-manifest.yaml`. Follow [Slack setup](/docs/slack-setup/).
 - **Telegram, Discord and Teams.** Follow [Telegram setup](/docs/telegram-setup/), [Discord setup](/docs/discord-setup/) or [Teams setup](/docs/teams-setup/).
 

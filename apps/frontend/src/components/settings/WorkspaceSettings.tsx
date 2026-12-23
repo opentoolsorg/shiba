@@ -1,6 +1,7 @@
 import type { TeamWorkspaceDetail, TeamWorkspaceSummary } from "@shiba/shared";
-import type { JSX } from "react";
-import { SettingsCard, SettingsFacts, SettingsNote, SettingsPageFrame, ReadBoundary, settingsActionClass } from "./SettingsPageChrome";
+import { useState, type FormEvent, type JSX } from "react";
+import { teamWorkspaceRequest } from "../../team-workspaces-client";
+import { SettingsCard, SettingsFacts, SettingsPageFrame, ReadBoundary, settingsActionClass } from "./SettingsPageChrome";
 import { MemoryControls } from "./MemoryControls";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
 import { WorkspaceBehaviourSettings } from "./WorkspaceBehaviour";
@@ -24,8 +25,42 @@ async function readWorkspaceList(signal: AbortSignal): Promise<TeamWorkspaceSumm
   return Array.isArray(body.workspaces) ? body.workspaces : [];
 }
 
-function TeamWorkspaceFacts({ workspaceId, onOpenTeam }: { workspaceId: string; onOpenTeam: () => void }): JSX.Element {
+function WorkspaceNameForm({ workspace, onSaved }: { workspace: TeamWorkspaceDetail; onSaved: () => void }): JSX.Element {
+  const [name, setName] = useState(workspace.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const next = name.trim();
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await teamWorkspaceRequest(`/api/workspaces/${encodeURIComponent(workspace.workspaceId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: next, expectedVersion: workspace.version }),
+      });
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The name could not be saved. Try again.");
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={(event) => void save(event)} className="flex flex-wrap items-end gap-2 border-b border-(--border-1) px-4 py-4">
+      <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-[12px] font-medium text-(--fg)">
+        Workspace name
+        <input value={name} maxLength={120} required disabled={busy} onChange={(event) => setName(event.target.value)}
+          className="min-h-11 w-full rounded-md border border-(--border-2) bg-(--input) px-3 text-sm font-normal text-(--fg) disabled:opacity-70" />
+      </label>
+      <button type="submit" className={`${settingsActionClass} disabled:opacity-50`} disabled={busy || !next || next === workspace.name}>{busy ? "Saving…" : "Save name"}</button>
+      {error ? <p role="alert" className="basis-full text-xs text-(--destructive)">{error}</p> : null}
+    </form>
+  );
+}
+
+function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceId: string; onOpenTeam: () => void; onChanged?: () => void }): JSX.Element {
   const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
+  const [saved, setSaved] = useState(false);
   return (
     <ReadBoundary state={state} onRetry={reload} what="Workspace">
       {(workspace) => {
@@ -33,6 +68,10 @@ function TeamWorkspaceFacts({ workspaceId, onOpenTeam }: { workspaceId: string; 
         return (
           <>
             <SettingsCard title={workspace.name}>
+              {workspace.membership.role === "member" ? null : (
+                <WorkspaceNameForm workspace={workspace} onSaved={() => { setSaved(true); reload(); onChanged?.(); }} />
+              )}
+              {saved ? <p role="status" className="px-4 pt-3 text-xs text-(--success-fg)">Name saved.</p> : null}
               <SettingsFacts
                 facts={[
                   { label: "Workspace ID", value: <span className="font-mono text-[13px]">{workspace.workspaceId}</span> },
@@ -40,15 +79,11 @@ function TeamWorkspaceFacts({ workspaceId, onOpenTeam }: { workspaceId: string; 
                   { label: "Members", value: workspace.members.length },
                   { label: "Pending invitations", value: pending === undefined ? "Visible to owners and admins" : pending },
                   { label: "Created", value: formatDay(workspace.createdAt) },
-                  { label: "Settings version", value: workspace.version },
                 ]}
               />
             </SettingsCard>
-            <SettingsNote>
-              A role is a human workspace grant. It does not give any employee, app or machine access. Renaming, invitations and role changes are made in Team.
-            </SettingsNote>
             <div>
-              <button type="button" className={settingsActionClass} onClick={onOpenTeam}>Open Team settings<span aria-hidden="true">→</span></button>
+              <button type="button" className={settingsActionClass} onClick={onOpenTeam}>Open Members<span aria-hidden="true">→</span></button>
             </div>
           </>
         );
@@ -91,10 +126,10 @@ function PersonalWorkspaceFacts({ onSelectWorkspace }: { onSelectWorkspace?: (wo
   );
 }
 
-export function WorkspaceSettings({ workspaceId, onOpenTeam, onSelectWorkspace }: { workspaceId?: string; onOpenTeam: () => void; onSelectWorkspace?: (workspaceId: string) => void }): JSX.Element {
+export function WorkspaceSettings({ workspaceId, onOpenTeam, onSelectWorkspace, onChanged }: { workspaceId?: string; onOpenTeam: () => void; onSelectWorkspace?: (workspaceId: string) => void; onChanged?: () => void }): JSX.Element {
   return (
-    <SettingsPageFrame title="Workspace" description="The workspace this session is acting in, how its employees write, and your own memory.">
-      {workspaceId ? <TeamWorkspaceFacts workspaceId={workspaceId} onOpenTeam={onOpenTeam} /> : <PersonalWorkspaceFacts onSelectWorkspace={onSelectWorkspace} />}
+    <SettingsPageFrame title="General" description="This workspace, how its employees write, and your own memory.">
+      {workspaceId ? <TeamWorkspaceFacts workspaceId={workspaceId} onOpenTeam={onOpenTeam} onChanged={onChanged} /> : <PersonalWorkspaceFacts onSelectWorkspace={onSelectWorkspace} />}
       <WorkspaceBehaviourSettings workspaceId={workspaceId} />
       <CompanyBrainSettings workspaceId={workspaceId} />
       <MemoryControls />

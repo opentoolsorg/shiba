@@ -63,7 +63,7 @@ Your administrator must turn on posting outside Shiba. Ask them if Shiba refuses
 ## Test a routine first
 
 1. Choose **Start test run** on the routine.
-2. Open **Approvals** and approve the test run.
+2. Open **Needs you** and approve the test run.
 3. Read the result under **Test runs**.
 
 The test run does the task once and refuses every write: repository changes, pull requests and connector writes. Shiba lists each refused write, so you see what the routine tried to do. A test run posts no report outside Shiba and does not change the schedule. You can test a paused routine.

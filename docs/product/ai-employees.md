@@ -78,7 +78,7 @@ without sending, posting, deploying or changing an external system.
   the name of an artifact workspace when one was supplied. Repository-free work
   does not imply an unknown repository.
 - An employee's open question on a run appears in Needs you and on that run in
-  Work ("Question for you"). The owner answers it from the Work task panel;
+  Work ("Question for you"). The owner answers it there or from the Work task panel;
   answering never approves execution or publication.
 - A workspace task can name a workspace member or an employee as its owner.
   Choosing an owner records who intends to do the work; it starts no run,

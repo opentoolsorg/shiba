@@ -195,7 +195,7 @@ describe("connect app card", () => {
   it("links to the paused employee's app grants without leaving the paused run", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, provider: "openconnector", configured: true, connections: [] })));
     render(<UiBlockCard {...props} block={connectApp} />);
-    const link = await screen.findByRole("link", { name: /Review this employee's app grants in Tool policy/ });
+    const link = await screen.findByRole("link", { name: /See what this employee may do/ });
     expect(link.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools&employee=employee-one");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noopener");

@@ -31,7 +31,8 @@ test('run approval and publication approval stay distinct in user guides', async
 test('skills distinguish account storage, instruction skills and reviewed run versions', async () => {
   const skills = await readDoc('skills.md');
   assert.match(skills, /signed-in account or selected workspace/);
-  assert.match(skills, /\*\*Run-attached skills\*\*/);
+  assert.match(skills, /\*\*For all work\*\*/);
+  assert.match(skills, /\*\*For one task\*\*/);
   assert.match(skills, /\*\*Mark reviewed\*\*/);
   assert.match(skills, /\*\*Activate reviewed version\*\*/);
   assert.match(skills, /\*\*Import legacy skills as drafts\*\*/);
@@ -58,7 +59,7 @@ test('employee goal guide states approval, team room, retry, and non-goal bounda
 test('connections explain availability without enabling disabled operator execution', async () => {
   const connections = await readDoc('connections.md');
   assert.match(connections, /OpenConnector/);
-  assert.match(connections, /\*\*Tool policy\*\*/);
+  assert.match(connections, /\*\*What it may do\*\*/);
   assert.match(connections, /API-key\/custom-account execution/i);
   assert.match(connections, /review-only enrollment/i);
   assert.match(connections, /starting configuration/i);

@@ -155,7 +155,7 @@ function BundleDetailPanel({ selected, busy, canInstall, onInstall, onUninstall,
       <button type="button" className={button} onClick={onClose}>Close</button>
     </div>
     <p className="text-sm text-(--fg)">{detail.summary}</p>
-    {detail.requiredIntegrations.length > 0 ? <p className="text-xs text-(--muted-foreground-2)">Expects these integrations: {detail.requiredIntegrations.join(", ")}. Installing does not connect them.</p> : null}
+    {detail.requiredIntegrations.length > 0 ? <p className="text-xs text-(--muted-foreground-2)">Expects these apps: {detail.requiredIntegrations.join(", ")}. Installing does not connect them.</p> : null}
     {detail.riskNotes.length > 0 ? <ul className="list-disc pl-5 text-xs text-(--muted-foreground-2)">{detail.riskNotes.map((note) => <li key={note}>{note}</li>)}</ul> : null}
     {upload && upload.ignoredFiles.length > 0 ? <p className="text-xs text-(--warning-fg)">Not installed (only SKILL.md instructions are kept): {upload.ignoredFiles.join(", ")}</p> : null}
     {detail.changes ? <div className="flex flex-col gap-2"><h4 className="text-sm font-semibold text-(--fg)">Changes from your installed copy</h4>{detail.changes.map((change) => <div key={change.slug} className="rounded-button border border-(--border-1) p-2">

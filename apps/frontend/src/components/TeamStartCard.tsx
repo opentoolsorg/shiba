@@ -3,15 +3,15 @@
  * order; a member gets the places to begin. A step is done when the server
  * finds the record behind it, never because somebody clicked.
  */
-import { type AgentJobKind, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
+import { type AgentJobKind, type BusinessType, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
 import { Check } from "lucide-react";
-import { type JSX, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type JSX, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { BusinessSetup } from "./BusinessSetup";
 import { FIRST_WORK } from "./first-work";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
-interface Saved { first?: FirstWorkId; hidden?: true; later?: true }
+interface Saved { first?: FirstWorkId; hidden?: true; later?: true; business?: BusinessType }
 const storageKey = (workspaceId: string, actorId: string) => `shiba:team-start:${workspaceId}:${encodeURIComponent(actorId)}`;
 function readSaved(key: string): Saved {
   try {
@@ -20,6 +20,7 @@ function readSaved(key: string): Saved {
       ...(value?.first && Object.hasOwn(FIRST_WORK, value.first) ? { first: value.first } : {}),
       ...(value?.hidden === true ? { hidden: true } : {}),
       ...(value?.later === true ? { later: true } : {}),
+      ...(value?.business && Object.hasOwn(STARTER_PACKS, value.business) ? { business: value.business } : {}),
     };
   } catch {
     return {};
@@ -27,6 +28,15 @@ function readSaved(key: string): Saved {
 }
 
 interface Step { id: string; title: string; detail: string; done: boolean; action?: { label: string; run: () => void } }
+
+/** What the card shows now. Home has one main button and never offers the same jobs twice. */
+export interface TeamStartShown {
+  /** The card has the main button of the page. */
+  main: boolean;
+  /** The card asks what to do first, with the ready-made jobs as answers. */
+  jobs: boolean;
+}
+export const NOTHING_SHOWN: TeamStartShown = { main: false, jobs: false };
 
 export interface TeamStartCardProps {
   workspaceId: string;
@@ -36,16 +46,20 @@ export interface TeamStartCardProps {
   onOpenAiSettings: () => void;
   onOpenJob: (kind: AgentJobKind) => void;
   onOpenApps: () => void;
-  onOpenEmployees: () => void;
+  onHireEmployee: () => void;
   onOpenInvitations: () => void;
   onOpenGroupChats: () => void;
   onEmployeesAdded: () => void;
   /** Absent while the workspace has no employee to talk to. */
   onChatWithEmployee?: () => void;
+  /** Another button on Home is the main one now, so the card keeps its own quiet. */
+  quiet?: boolean;
+  onShown?: (shown: TeamStartShown) => void;
+  onBusiness?: (type: BusinessType | undefined) => void;
 }
 
 export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
-  const { workspaceId, actorId } = props;
+  const { workspaceId, actorId, onBusiness } = props;
   const key = storageKey(workspaceId, actorId);
   const [saved, setSaved] = useState(() => readSaved(key));
   const [status, setStatus] = useState<TeamStartStatus | null>(null);
@@ -71,6 +85,9 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
       window.removeEventListener("focus", read);
     };
   }, [workspaceId, hidden]);
+  // A hidden card reads nothing, so it remembers the type of business.
+  const business = status ? status.business?.type : saved.business;
+  useLayoutEffect(() => onBusiness?.(business), [onBusiness, business]);
   const save = (next: Saved) => {
     setSaved(next);
     try {
@@ -83,7 +100,7 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
   // The pressed button goes away with the card, so the keyboard goes on from the page title.
   const hide = () => {
     document.getElementById("dashboard-title")?.focus();
-    save({ ...saved, hidden: true });
+    save({ ...saved, hidden: true, ...(business ? { business } : {}) });
   };
   return props.viewerRole === "member"
     ? <MemberStart {...props} status={status} onHide={hide} />
@@ -118,7 +135,7 @@ function StartFrame({ title, detail, onHide, headingRef, children }: { title: st
 
 const linkClass = "min-h-11 font-medium text-(--text-link) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring)";
 
-function ManagerStart({ status, saved, onSave, onStatus, onHide, ...props }: TeamStartCardProps & {
+function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, onShown, ...props }: TeamStartCardProps & {
   status: TeamStartStatus;
   saved: Saved;
   onSave: (change: Saved) => void;
@@ -130,6 +147,9 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, ...props }: Tea
   // A new workspace starts with this question. One that already works gets it as a step.
   const [asking, setAsking] = useState(business === null && !saved.later && !status.firstResult && !status.employeeAnswered);
   const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<string>();
+  const [listed, setListed] = useState(false);
+  const listId = useId();
   const pack = business ? STARTER_PACKS[business.type] : undefined;
   const first = choosing ? undefined : (saved.first ?? business?.firstWork);
   // Each choice removes the button that was pressed.
@@ -144,7 +164,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, ...props }: Tea
   };
   const employee = props.onChatWithEmployee
     ? { label: "Chat with an employee", run: props.onChatWithEmployee }
-    : { label: "Add an employee", run: props.onOpenEmployees };
+    : { label: "Hire an employee", run: props.onHireEmployee };
   // Without a choice there is nothing to start yet, and without a key every start would be refused.
   const result = !first || !status.aiReady ? undefined
     : first === "chat" ? employee : { label: "Start the job", run: () => props.onOpenJob(first) };
@@ -153,7 +173,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, ...props }: Tea
       action: { label: "Start", run: () => showSetup(true) } }]),
     { id: "ai", title: "Connect your company's AI key", detail: "Your company pays its own AI provider. You set a daily limit.", done: status.aiReady,
       action: { label: "Connect a key", run: props.onOpenAiSettings } },
-    { id: "result", title: "Get your first result", detail: first ? FIRST_WORK[first].result : "Choose a first job above.",
+    { id: "result", title: "Get your first result", detail: first ? `${FIRST_WORK[first].result}${status.aiReady ? "" : " Connect the AI key first."}` : "What should Shiba do first?",
       done: status.firstResult || (first === "chat" && status.employeeAnswered), ...(result ? { action: result } : {}) },
     { id: "app", title: "Connect one app", detail: `Start with ${pack?.firstApp ?? "the app that holds the work"}.`, done: status.appConnected,
       action: { label: "Open apps", run: props.onOpenApps } },
@@ -163,12 +183,27 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, ...props }: Tea
       action: { label: "Invite people", run: props.onOpenInvitations } },
   ];
   const done = steps.filter((step) => step.done).length;
+  // The question about the business does not bring the card back to a workspace that finished the rest.
+  const finished = steps.every((step) => step.done || step.id === "business");
+  // One step is open: the one that a person pressed, or the next one. A person who said "Not now" goes on with the rest.
+  const waiting = steps.filter((step) => !step.done);
+  const open = waiting.find((step) => step.id === picked) ?? waiting.find((step) => step.id !== "business" || !saved.later);
+  const asksJob = open?.id === "result" && !first;
+  const main = asking || (!finished && Boolean(open?.action));
+  const jobs = asking || (!finished && asksJob);
+  // Before the paint, so Home never shows two main buttons.
+  useLayoutEffect(() => {
+    onShown?.({ main, jobs });
+    return () => onShown?.(NOTHING_SHOWN);
+  }, [onShown, main, jobs]);
+  const mainClass = quiet ? viewButtonClass : primaryButtonClass;
   if (asking)
     return (
       <StartFrame title={`Set up ${props.workspaceName}`} detail="Three questions. Then Shiba prepares your first jobs and AI employees." onHide={onHide} headingRef={heading}>
         <BusinessSetup
           workspaceId={props.workspaceId}
           status={status}
+          primaryClass={mainClass}
           onLater={() => {
             showSetup(false);
             onSave({ later: true });
@@ -182,48 +217,59 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, ...props }: Tea
         />
       </StartFrame>
     );
-  // The question about the business does not bring the card back to a workspace that finished the rest.
-  if (steps.every((step) => step.done || step.id === "business")) return null;
-  const jobs = Object.keys(FIRST_WORK) as FirstWorkId[];
-  const choices = pack ? [...pack.jobs, ...jobs.filter((id) => !pack.jobs.some((job) => job === id))] : jobs;
-  const next = steps.find((step) => !step.done && step.action)?.id;
+  if (finished) return null;
+  const kinds = Object.keys(FIRST_WORK) as FirstWorkId[];
+  const choices = pack ? [...pack.jobs, ...kinds.filter((id) => !pack.jobs.some((job) => job === id))] : kinds;
   return (
     <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done`} onHide={onHide} headingRef={heading}>
       <>
-        {first || status.firstResult ? null : (
-          <fieldset className="border-t border-(--border-1) px-4 py-4 sm:px-5">
-            <legend className="float-left mb-3 w-full text-sm font-medium text-(--fg)">What should Shiba do first?</legend>
-            <div className="clear-both flex flex-wrap gap-2">
-              {choices.map((id) => (
-                <button key={id} type="button" className={viewButtonClass} onClick={() => choose(id)}>{FIRST_WORK[id].choice}</button>
-              ))}
-            </div>
-          </fieldset>
-        )}
-        <ol className="divide-y divide-(--border-1) border-t border-(--border-1)">
-          {steps.map((step, index) => (
-            <li key={step.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
-              <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px] tabular-nums ${step.done ? "border-transparent bg-(--primary) text-(--primary-text)" : "border-(--border-1) text-(--muted-foreground-1)"}`}>
+        <ol id={listId} className="border-t border-(--border-1) py-1">
+          {steps.map((step, index) => {
+            if (step !== open && !listed) return null;
+            const mark = (
+              <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px] tabular-nums ${step.done ? "border-transparent text-(--success-fg)" : "border-(--border-1) text-(--muted-foreground-1)"}`}>
                 {step.done ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
               </span>
-              <span className="min-w-48 flex-1">
-                <span className="block text-sm font-medium text-(--fg)">
-                  {step.title}{step.done ? <span className="sr-only"> (done)</span> : null}
+            );
+            if (step.done)
+              return (
+                <li key={step.id} className="flex min-h-9 items-center gap-3 px-4 text-[13px] text-(--muted-foreground-2) sm:px-5">
+                  {mark}<span>{step.title}<span className="sr-only"> (done)</span></span>
+                </li>
+              );
+            if (step !== open)
+              return (
+                <li key={step.id}>
+                  <button type="button" onClick={() => { heading.current?.focus(); setPicked(step.id); setListed(false); }}
+                    className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-[13px] text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) sm:px-5">
+                    {mark}{step.title}
+                  </button>
+                </li>
+              );
+            return (
+              <li key={step.id} aria-current="step" className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:px-5">
+                {mark}
+                <span className="min-w-48 flex-1">
+                  <span className="block text-sm font-medium text-(--fg)">{step.title}</span>
+                  <span className="block text-[13px] text-(--muted-foreground-1)">{step.detail}</span>
+                  {step.id === "result" && first ? <span className="block text-[13px] text-(--muted-foreground-1)">First job: {FIRST_WORK[first].choice}. <button type="button" className={linkClass} onClick={() => choose(undefined)}>Change</button></span> : null}
                 </span>
-                {step.done ? null : <span className="block text-[13px] text-(--muted-foreground-1)">{step.detail}</span>}
-              </span>
-              {!step.done && step.action ? (
-                <button type="button" className={step.id === next ? primaryButtonClass : viewButtonClass} onClick={step.action.run}>{step.action.label}</button>
-              ) : null}
-            </li>
-          ))}
+                {step.action ? <button type="button" className={`${mainClass} max-sm:ml-9`} onClick={step.action.run}>{step.action.label}</button> : null}
+                {asksJob ? (
+                  <div role="group" aria-label="What should Shiba do first?" className="flex w-full flex-wrap gap-2 sm:pl-9">
+                    {choices.map((id) => (
+                      <button key={id} type="button" className={viewButtonClass} onClick={() => choose(id)}>{FIRST_WORK[id].choice}</button>
+                    ))}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ol>
-        {pack || (first && !status.firstResult) ? (
-          <div className="flex flex-wrap gap-x-6 border-t border-(--border-1) px-4 py-1 text-[13px] text-(--muted-foreground-1) sm:px-5">
-            {first && !status.firstResult ? <p>First job: {FIRST_WORK[first].choice}. <button type="button" className={linkClass} onClick={() => choose(undefined)}>Change</button></p> : null}
-            {pack ? <p>Type of business: {pack.name}. <button type="button" aria-label="Change the type of business" className={linkClass} onClick={() => showSetup(true)}>Change</button></p> : null}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-x-5 border-t border-(--border-1) px-4 py-1 text-[13px] text-(--muted-foreground-1) sm:px-5">
+          <button type="button" aria-expanded={listed} aria-controls={listId} className={linkClass} onClick={() => setListed(!listed)}>{listed ? "Show only the next step" : `Show all ${steps.length} steps`}</button>
+          {pack ? <p>Type of business: {pack.name}. <button type="button" aria-label="Change the type of business" className={linkClass} onClick={() => showSetup(true)}>Change</button></p> : null}
+        </div>
       </>
     </StartFrame>
   );

@@ -19,7 +19,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
   onOpenItem: (id: ChecklistItemId) => void;
   /** The one-time floating tip sits beside the rail; in the mobile sheet it would cover neighboring controls. */
   tipEnabled?: boolean;
-  /** Display order and scope; team workspaces lead with inviting a teammate and omit steps that cannot finish there. */
+  /** Display order; steps that the viewer cannot finish are left out. */
   items?: readonly typeof CHECKLIST_ITEMS[number][];
   firstRun?: {
     steps: readonly OnboardingStepStatus[];
@@ -100,7 +100,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
         </div>
       ) : null}
       {showTooltip ? (
-        <div role="status" className="pointer-events-none absolute bottom-0 left-full z-50 ml-3 w-60 rounded-(--radius-panel) border border-(--border-1) bg-(--card) p-3 text-xs shadow-lg">
+        <div role="status" className="pointer-events-none absolute bottom-0 left-(--shiba-menu-w) z-50 w-60 rounded-(--radius-panel) border border-(--border-1) bg-(--card) p-3 text-xs shadow-lg">
           <p className="text-[13px] font-medium text-(--fg)">Your setup checklist lives here</p>
           <p className="mt-1 text-(--muted-foreground-2)">Finish the remaining setup steps whenever you are ready.</p>
           <button type="button" className="pointer-events-auto mt-2 rounded-md border border-(--border-1) px-2 py-1 text-(--fg)"

@@ -6,7 +6,7 @@ import { MentionMenu, useMentionAutocomplete, type MentionMember } from "./Menti
 
 const MAX_HEIGHT = 160;
 
-export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, input, fileInput, file, onFile, onScreenshot, replying, onStopReplying, busy, hint }: {
+export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, input, fileInput, file, onFile, onScreenshot, replying, onStopReplying, busy, hint, placeholder = "Message this group…" }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent) => void;
@@ -23,6 +23,7 @@ export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, i
   busy: boolean;
   /** Who reads the message, and what an AI employee does with it. */
   hint: string;
+  placeholder?: string;
 }): JSX.Element {
   const form = useRef<HTMLFormElement>(null);
   const mentions = useMentionAutocomplete({ members, selfUserId, value, setValue: onChange, input });
@@ -49,7 +50,7 @@ export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, i
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] @3xl:px-4">
+    <div className="mx-auto w-full max-w-3xl shrink-0 px-2 pb-[max(0.5rem,var(--shiba-page-bottom))] @3xl:px-4">
       <form ref={form} onSubmit={onSubmit} className={`${composerBoxClass} relative flex flex-col gap-1 px-2.5 py-2`}>
         <MentionMenu options={mentions.options} active={mentions.active} onPick={mentions.insert} />
         {replying ? (
@@ -76,7 +77,7 @@ export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, i
           }}
           maxLength={5000}
           rows={1}
-          placeholder={replying ? "Reply in this thread…" : "Message this group…"}
+          placeholder={replying ? "Reply in this thread…" : placeholder}
           className="max-h-40 min-h-10 w-full min-w-0 resize-none bg-transparent px-2 pb-1 pt-2 text-base leading-6 text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden sm:text-[15px]"
         />
         <div className="flex min-w-0 items-center gap-1">

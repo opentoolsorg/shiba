@@ -319,13 +319,14 @@ export function CapabilityMarketplaceCatalog({
       onOpen: () => onOpenSkills?.(),
       onAdd: () => { void installSkill(skill.slug); },
     }));
-    const mcpEntries: MarketplaceEntry[] = CURATED_MCP_VENDORS.map((vendor) => ({
+    // Without a handler this viewer cannot add a server, so the list leaves them out.
+    const mcpEntries: MarketplaceEntry[] = !onOpenMcp ? [] : CURATED_MCP_VENDORS.map((vendor) => ({
       id: `mcp-${vendor.catalogId}`,
       name: vendor.name,
       description: vendor.setupNotice,
       logo: { kind: "node", node: <IntegrationLogo providerKey={vendor.catalogId} /> } as const,
       status: vendor.connectionMethods.includes("oauth") ? "OAuth" : "Bearer",
-      onOpen: () => onOpenMcp?.(),
+      onOpen: onOpenMcp,
     }));
     const connectorEntries: MarketplaceEntry[] = INTEGRATION_CATALOG.map((entry) => ({
       id: `connector-${entry.id}`,
@@ -356,7 +357,7 @@ export function CapabilityMarketplaceCatalog({
       { id: "plugins", title: "Plugin packages", entries: pluginEntries },
       { id: "skills", title: "Skills", entries: skillEntries },
       { id: "mcp", title: "MCP servers", entries: mcpEntries },
-      { id: "connectors", title: "Connectors", entries: connectorEntries },
+      { id: "connectors", title: "Apps", entries: connectorEntries },
       { id: "memory", title: "Memory", entries: memoryEntries },
     ].filter((section) => section.entries.length > 0);
   }, [installing, installSkill, onImportPlugin, onOpenAgents, onOpenConnectors, onOpenMemory, onOpenMcp, onOpenSkills, skills]);
@@ -378,7 +379,7 @@ export function CapabilityMarketplaceCatalog({
   const addActions = [
     { id: "plugin", label: "Import plugin package", icon: Box, run: () => onImportPlugin?.() },
     { id: "skill", label: "Review skills", icon: Sparkles, run: () => onOpenSkills?.() },
-    { id: "mcp", label: "Add MCP server", icon: Server, run: () => onOpenMcp?.() },
+    ...(onOpenMcp ? [{ id: "mcp", label: "Add MCP server", icon: Server, run: onOpenMcp }] : []),
   ];
 
   let body: ReactNode;
@@ -420,13 +421,13 @@ export function CapabilityMarketplaceCatalog({
       <div className="mb-[18px] flex flex-col items-start gap-3.5 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
         <div className="flex min-w-0 items-start gap-1.5">
           {inCategory ? (
-            <button type="button" aria-label="Back to marketplace" onClick={() => setCategory(null)} className="-ml-2.5 inline-flex size-8 items-center justify-center rounded-md text-(--muted-foreground-2) hover:bg-(--panel) hover:text-(--fg)">
+            <button type="button" aria-label="Back to the full catalog" onClick={() => setCategory(null)} className="-ml-2.5 inline-flex size-8 items-center justify-center rounded-md text-(--muted-foreground-2) hover:bg-(--panel) hover:text-(--fg)">
               <ArrowLeft className="size-[18px]" aria-hidden="true" />
             </button>
           ) : null}
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold leading-8 text-(--fg)">{inCategory ? openSection!.title : "Capability marketplace"}</h1>
-            <p className="mt-0.5 text-sm text-(--muted-foreground-2)">{inCategory ? `${openSection!.entries.length} entries` : `${scopeLabel} discovery for employees, skills, MCP servers, connectors and memory.`}</p>
+            <h1 className="text-[22px] font-semibold leading-8 text-(--fg)">{inCategory ? openSection!.title : "Full catalog"}</h1>
+            <p className="mt-0.5 text-sm text-(--muted-foreground-2)">{inCategory ? `${openSection!.entries.length} entries` : `${scopeLabel} discovery for employees, skills, MCP servers, apps and memory.`}</p>
           </div>
         </div>
         <div className="flex w-full shrink-0 items-center gap-2 pt-0.5 lg:w-auto">
@@ -450,7 +451,7 @@ export function CapabilityMarketplaceCatalog({
         </div>
       </div>
       {!q && !inCategory ? (
-        <SegmentedControlRoot aria-label="Marketplace views" value={tab} onValueChange={(next) => { if (next) setTab(next as typeof tab); }} className="-ml-0.5 mb-1.5">
+        <SegmentedControlRoot aria-label="Catalog views" value={tab} onValueChange={(next) => { if (next) setTab(next as typeof tab); }} className="-ml-0.5 mb-1.5">
           <SegmentedControlSelection />
           {(["browse", "added"] as const).map((id) => (
             <SegmentedControlItem key={id} value={id} className="h-8 px-3.5 text-sm font-medium">

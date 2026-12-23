@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
-import type { CollabRoomKind } from "@shiba/shared";
-import { Archive, Hash, Lock, Plus, RotateCcw, Users, X } from "../../icons";
+import type { AgentAvatarChoice, AgentMascotLook, CollabRoomKind, CustomAgentMascotPreset } from "@shiba/shared";
+import type { EmployeeRole } from "../../employee-roles";
+import { Archive, Hash, Lock, Plus, RotateCcw, Users } from "../../icons";
+import { AgentAvatar } from "../AgentAvatar";
+import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "../ui/Menu";
 import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "../ui/Tabs";
-import { primaryButtonClass } from "../ui/button-classes";
+import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
 import { PersonAvatar } from "./PersonAvatar";
 
 type RoomListTab = CollabRoomKind | "saved";
@@ -14,6 +17,12 @@ const SECTION_LABELS: Record<RoomListTab, string> = {
   saved: "Saved messages",
 };
 
+const EMPTY_LABELS: Record<CollabRoomKind, string> = {
+  channel: "No channels yet.",
+  dm: "No direct messages yet.",
+  room: "Talk with people and AI employees here. Start with New chat, then choose who can join.",
+};
+
 interface RailRoom {
   roomId: string;
   title: string;
@@ -21,6 +30,14 @@ interface RailRoom {
   memberCount?: number;
   unreadCount?: number;
   archivedAt?: number | null;
+}
+
+/** Who a new chat can be with, beside a group. Given only in a team. */
+export interface NewChatTargets {
+  employees: { id: string; name: string; role?: EmployeeRole; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice | null }[];
+  people: { userId: string; label: string }[];
+  onEmployee(id: string): void;
+  onPerson(userId: string): void;
 }
 
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)";
@@ -36,6 +53,7 @@ interface SavedRef {
 
 export function RoomRail({
   roomListTab,
+  hasChannels = true,
   tabUnread,
   rooms,
   savedItems,
@@ -51,8 +69,11 @@ export function RoomRail({
   onOpenSaved,
   onSetRoomArchived,
   onSelectRoom,
+  newChat,
 }: {
   roomListTab: RoomListTab;
+  /** False hides the Channels tab: nobody can make a channel here, so the tab shows only when one exists. */
+  hasChannels?: boolean;
   tabUnread: Record<CollabRoomKind, number>;
   rooms: RailRoom[];
   savedItems: SavedRef[];
@@ -68,10 +89,17 @@ export function RoomRail({
   onOpenSaved: (roomId: string, messageId: string) => void;
   onSetRoomArchived?: (room: RailRoom, archived: boolean) => void;
   onSelectRoom: (roomId: string) => void;
+  newChat?: NewChatTargets;
 }): JSX.Element {
   const [creating, setCreating] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (creating) titleInput.current?.focus(); }, [creating]);
+  // After the New chat menu has given focus back to its button.
+  useEffect(() => {
+    if (!creating) return;
+    const timer = window.setTimeout(() => titleInput.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [creating]);
+  const startGroup = () => { onTab("room"); setCreating(true); };
   // A title that came back after a failed create opens the form again, so the text is not lost.
   const formOpen = creating || roomTitle !== "";
   const visibleRooms = rooms.filter((room) => !room.archivedAt);
@@ -107,7 +135,7 @@ export function RoomRail({
                 ) : null}
               </span>
               <span className="block truncate text-[12px] leading-4 text-(--muted-foreground-2)">
-                {room.visibility} · {room.memberCount ?? 0} members
+                {room.visibility === "private" ? "Private" : "Shared"} · {room.memberCount ?? 0} {room.memberCount === 1 ? "member" : "members"}
               </span>
             </span>
           </button>
@@ -129,6 +157,66 @@ export function RoomRail({
   };
   return (
     <aside aria-label="Conversations" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-(--card) p-3">
+      {newChat ? (
+        <Menu>
+          <MenuTrigger disabled={busy} className={`${viewButtonClass} w-full shrink-0 disabled:opacity-50`}>
+            <Plus aria-hidden="true" className="size-4" />New chat
+          </MenuTrigger>
+          <MenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+            <MenuItem value="group" onSelect={startGroup}><Users aria-hidden="true" className="size-4 text-(--icon-muted)" />Group chat</MenuItem>
+            {newChat.employees.length ? (
+              <MenuGroup>
+                <MenuGroupLabel>AI employees</MenuGroupLabel>
+                {newChat.employees.map(({ id, ...face }) => (
+                  <MenuItem key={id} value={`employee:${id}`} onSelect={() => newChat.onEmployee(id)}>
+                    <AgentAvatar id={id} {...face} size={24} decorative /><span className="min-w-0 truncate">{face.name}</span>
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+            ) : null}
+            {newChat.people.length ? (
+              <MenuGroup>
+                <MenuGroupLabel>People</MenuGroupLabel>
+                {newChat.people.map(({ userId, label }) => (
+                  <MenuItem key={userId} value={`person:${userId}`} onSelect={() => newChat.onPerson(userId)}>
+                    <PersonAvatar label={label} className="size-6 text-[11px]" /><span className="min-w-0 truncate" title={userId}>{label}</span>
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+            ) : null}
+          </MenuContent>
+        </Menu>
+      ) : (
+        <button type="button" onClick={startGroup} className={`${viewButtonClass} w-full shrink-0`}>
+          <Plus aria-hidden="true" className="size-4" />New chat
+        </button>
+      )}
+      {formOpen ? (
+        <form onSubmit={(event) => { setCreating(false); onCreate(event); }} className="flex shrink-0 flex-col gap-2">
+          <input
+            ref={titleInput}
+            aria-label="Group chat name"
+            value={roomTitle}
+            onChange={(event) => onTitle(event.target.value)}
+            placeholder="Name a group chat"
+            maxLength={120}
+            className={FIELD}
+          />
+          <select
+            aria-label="Group chat visibility"
+            value={roomVisibility}
+            onChange={(event) => onVisibility(event.target.value as "private" | "shared")}
+            className={FIELD}
+          >
+            <option value="private">Private</option>
+            <option value="shared">Shared (membership required)</option>
+          </select>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => { setCreating(false); onTitle(""); }} className={viewButtonClass}>Cancel</button>
+            <button type="submit" disabled={busy || !roomTitle.trim()} className={primaryButtonClass}>Create</button>
+          </div>
+        </form>
+      ) : null}
       <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex w-full shrink-0 overflow-x-auto [scrollbar-width:none]">
         <SegmentedControlSelection />
           {(
@@ -138,7 +226,7 @@ export function RoomRail({
               { id: "room" as const, label: SECTION_LABELS.room },
               { id: "saved" as const, label: "Saved" },
             ] as const
-          ).map((tab) => {
+          ).filter((tab) => tab.id !== "channel" || hasChannels || roomListTab === "channel").map((tab) => {
             const unread = tab.id === "saved" ? 0 : tabUnread[tab.id] ?? 0;
             return (
               <SegmentedControlItem
@@ -152,56 +240,6 @@ export function RoomRail({
             );
           })}
       </SegmentedControlRoot>
-      <div className="flex min-h-9 items-center gap-2">
-        <h2 className="min-w-0 truncate text-xs font-medium text-(--muted-foreground-2)">
-          {SECTION_LABELS[roomListTab]}
-        </h2>
-        <span className="text-xs tabular-nums text-(--muted-foreground-2)">
-          {roomListTab === "saved" ? savedItems.length : visibleRooms.length}
-        </span>
-        {roomListTab !== "saved" ? (
-          <button
-            type="button"
-            aria-expanded={formOpen}
-            onClick={() => { setCreating(!formOpen); if (formOpen) onTitle(""); }}
-            className={`ml-auto inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-(--text-link) hover:bg-(--primary-soft) touch:min-h-11 ${FOCUS}`}
-          >
-            {formOpen ? <X aria-hidden="true" className="size-3.5" /> : <Plus aria-hidden="true" className="size-3.5" />}
-            {formOpen ? "Cancel" : "New group chat"}
-          </button>
-        ) : null}
-      </div>
-      {roomListTab !== "saved" && formOpen ? (
-        <form onSubmit={(event) => { setCreating(false); onCreate(event); }} className="flex flex-col gap-2">
-          <input
-            ref={titleInput}
-            aria-label="Group chat name"
-            value={roomTitle}
-            onChange={(event) => onTitle(event.target.value)}
-            placeholder="Name a group chat"
-            maxLength={120}
-            className={FIELD}
-          />
-          <div className="flex gap-2">
-            <select
-              aria-label="Group chat visibility"
-              value={roomVisibility}
-              onChange={(event) => onVisibility(event.target.value as "private" | "shared")}
-              className={`${FIELD} flex-1`}
-            >
-              <option value="private">Private</option>
-              <option value="shared">Shared (membership required)</option>
-            </select>
-            <button
-              type="submit"
-              disabled={busy || !roomTitle.trim()}
-              className={primaryButtonClass}
-            >
-              Create
-            </button>
-          </div>
-        </form>
-      ) : null}
       {roomListTab === "saved" ? (
         <ul aria-label="Saved messages" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
           {savedItems.map((item) => (
@@ -227,7 +265,7 @@ export function RoomRail({
         <ul aria-label={SECTION_LABELS[roomListTab]} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
           {visibleRooms.map((room) => renderRoom(room, false))}
           {visibleRooms.length === 0 ? (
-            <li className="px-2 py-4 text-xs text-(--muted-foreground-2)">Create a group chat, then choose who can join.</li>
+            <li className="px-2 py-4 text-xs text-(--muted-foreground-2)">{EMPTY_LABELS[roomListTab]}</li>
           ) : null}
         </ul>
         {archivedRooms.length > 0 ? (

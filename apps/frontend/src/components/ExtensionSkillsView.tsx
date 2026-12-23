@@ -2,16 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type Mouse
 import {
   Archive,
   Check,
-  ChevronRight,
-  Eye,
   Loader2,
   Pencil,
-  Plus,
   RotateCcw,
   Search,
   Sparkles,
-  ToggleLeft,
-  ToggleRight,
   Trash2,
   Users,
   UserRound,
@@ -30,7 +25,10 @@ import {
   restoreExtensionSkill,
   updateExtensionSkill,
 } from "../extension-skills";
+import { SkillsPage, type SkillsPageFrame } from "./SkillsPage";
+import { primaryButtonClass } from "./ui/button-classes";
 import { EmptyState, type Scope } from "./ui/ContextPanel";
+import { ListGroup, ListRow } from "./ui/ListRow";
 import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
 
 const VIEWS: Array<{ id: ExtensionSkillView; label: string }> = [
@@ -38,6 +36,8 @@ const VIEWS: Array<{ id: ExtensionSkillView; label: string }> = [
   { id: "workspace", label: "Workspace" },
   { id: "archived", label: "Archived" },
 ];
+
+const QUIET = "inline-flex min-h-11 items-center rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 interface FormValues {
   name: string;
@@ -53,14 +53,12 @@ interface DialogState {
 
 
 export function ExtensionSkillsView({
-  onOpenRunSkills,
-  embedded = false,
+  page,
   scope = "personal",
   workspaceId,
   canManage = true,
 }: {
-  onOpenRunSkills?: () => void;
-  embedded?: boolean;
+  page?: SkillsPageFrame;
   scope?: Scope;
   workspaceId?: string;
   canManage?: boolean;
@@ -193,157 +191,87 @@ export function ExtensionSkillsView({
   };
 
   const canCreate = view !== "archived" && canManage;
-  const scopeCrumb = scope === "workspace" || view === "workspace" ? "Workspace" : "Personal";
-  const crumbs = [scopeCrumb, "Skills"];
+  const newSkillButton = canCreate ? (
+    <button type="button" onClick={() => { setMutationError(null); setDialog({ mode: "create" }); }} className={primaryButtonClass}>
+      New skill
+    </button>
+  ) : null;
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-(--border-1) px-4 select-none">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-          <ol className="flex items-center gap-1.5 min-w-0">
-            {crumbs.map((crumb, idx) => {
-              const isLast = idx === crumbs.length - 1;
-              return (
-                <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
-                  {idx > 0 ? (
-                    <ChevronRight className="size-3.5 text-(--muted-foreground-1) shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                  ) : null}
-                  <span
-                    className={isLast ? "truncate text-[14px] font-medium text-(--fg)" : "truncate text-[14px] text-(--muted-foreground-1)"}
-                    aria-current={isLast ? "page" : undefined}
-                  >
-                    {crumb}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+    <SkillsPage {...page} kind="work" canManage={canManage} action={newSkillButton}>
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControlRoot
+            aria-label="Skill scope"
+            value={view}
+            onValueChange={(next) => {
+              if (!next) return;
+              setView(next as ExtensionSkillView);
+              setNotice(null);
+              setMutationError(null);
+            }}
+            className="flex-wrap"
+          >
+            <SegmentedControlSelection />
+            {VIEWS.map((item) => (
+              <SegmentedControlItem key={item.id} value={item.id} className="text-[13px]">
+                {item.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControlRoot>
 
-        <div className="flex items-center gap-2">
-          {onOpenRunSkills ? (
-            <button
-              type="button"
-              onClick={onOpenRunSkills}
-              className="inline-flex min-h-11 items-center rounded-md border border-(--border-1) px-2.5 text-xs font-medium text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-            >
-              Run-attached skills
-            </button>
-          ) : null}
-          {canCreate ? (
-            <button
-              type="button"
-              onClick={() => {
-                setMutationError(null);
-                setDialog({ mode: "create" });
-              }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-xs hover:bg-zinc-800 dark:hover:bg-zinc-200 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-            >
-              <Plus className="size-3.5" /> New Skill
-            </button>
-          ) : null}
-        </div>
-      </header>
-
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-(--border-1) px-4 py-2.5">
-        <SegmentedControlRoot
-          aria-label="Skill scope"
-          value={view}
-          onValueChange={(next) => {
-            if (!next) return;
-            setView(next as ExtensionSkillView);
-            setNotice(null);
-            setMutationError(null);
-          }}
-          className="flex-wrap rounded-md bg-(--panel)"
-        >
-          <SegmentedControlSelection />
-          {VIEWS.map((item) => (
-            <SegmentedControlItem key={item.id} value={item.id} className="rounded px-3 text-xs font-medium data-checked:bg-white data-checked:shadow-xs dark:data-checked:bg-zinc-900">
-              {item.label}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControlRoot>
-
-        <div className="relative ml-auto flex min-w-0 flex-[1_1_12rem] items-center sm:grow-0">
-          <Search className="pointer-events-none absolute left-2.5 size-3.5 text-(--muted-foreground-1)" />
-          <input
-            aria-label="Search skills"
-            placeholder="Search skills…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="min-h-11 w-full min-w-0 rounded-md border border-(--border-1) bg-(--panel) pl-8 pr-2.5 text-xs text-(--fg) placeholder:text-(--muted-foreground-3) focus:border-(--border-3) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-          />
-        </div>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-          <aside aria-label="Using skills with employees" className="rounded-lg border border-(--border-1) bg-(--surface-subtle) p-3.5 text-xs text-(--muted-foreground-1)">
-            <p className="font-medium text-(--fg)">Skills for your employees</p>
-            <p className="mt-1">
-              Enabled skills can be discovered and read during Work, including connected app tasks. Personal skills stay with your account; Workspace skills are shared with workspace members. Disabled and archived skills are unavailable to agents.
-            </p>
-            <p className="mt-1.5">
-              Review instructions before enabling them. Skills provide guidance; app connections, tool grants and human approvals are configured separately. For an approved coding run, use Run-attached skills to review, activate and pin a specific version.
-            </p>
-          </aside>
-
-          {notice ? <p role="status" className="text-xs font-medium text-emerald-600 dark:text-emerald-400">{notice}</p> : null}
-          {mutationError ? <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{mutationError}</p> : null}
-          {loadError ? (
-            <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-              <p role="alert" className="flex-1">{loadError}</p>
-              <button type="button" className="font-semibold underline min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" disabled={loading} onClick={() => void load()}>Retry</button>
-            </div>
-          ) : null}
-
-          {loading ? (
-            <div role="status" className="flex min-h-52 items-center justify-center text-(--muted-foreground-1)">
-              <Loader2 className="size-5 animate-spin" />
-              <span className="sr-only">Loading skills…</span>
-            </div>
-          ) : filteredSkills.length === 0 ? (
-            <EmptyState
-              icon={Sparkles}
-              title={skills.length === 0 ? "No skills yet" : "No matching skills"}
-              description={
-                skills.length === 0
-                  ? "Create reusable instructions that are automatically injected into every conversation"
-                  : "Try another name, description, or instruction keyword."
-              }
-              action={
-                skills.length === 0 && canCreate ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMutationError(null);
-                      setDialog({ mode: "create" });
-                    }}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-xs hover:bg-zinc-800 dark:hover:bg-zinc-200 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-                  >
-                    <Plus className="size-3.5" /> New Skill
-                  </button>
-                ) : null
-              }
+          <div className="relative ml-auto flex min-w-0 flex-[1_1_12rem] items-center sm:grow-0">
+            <Search className="pointer-events-none absolute left-2.5 size-3.5 text-(--muted-foreground-1)" />
+            <input
+              aria-label="Search skills"
+              placeholder="Search skills…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="min-h-11 w-full min-w-0 rounded-md border border-(--border-1) bg-(--panel) pl-8 pr-2.5 text-xs text-(--fg) placeholder:text-(--muted-foreground-3) focus:border-(--border-3) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
             />
-          ) : (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredSkills.map((skill) => (
-                <SkillCard
-                  key={skill._id}
-                  skill={skill}
-                  busy={busyId === skill._id}
-                  onEdit={() => {
-                    setMutationError(null);
-                    setDialog({ mode: "edit", skill });
-                  }}
-                  onToggle={(event) => void toggle(skill, event)}
-                />
-              ))}
-            </ul>
-          )}
+          </div>
         </div>
+
+        {notice ? <p role="status" className="text-[13px] text-(--success-fg)">{notice}</p> : null}
+        {mutationError ? <p role="alert" className="text-[13px] text-(--destructive-fg)">{mutationError}</p> : null}
+        {loadError ? (
+          <div className="flex items-center gap-3 rounded-(--radius-card-sm) border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft) p-3 text-[13px] text-(--destructive-fg)">
+            <p role="alert" className="flex-1">{loadError}</p>
+            <button type="button" className="font-semibold underline min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" disabled={loading} onClick={() => void load()}>Retry</button>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div role="status" className="flex min-h-52 items-center justify-center text-(--muted-foreground-1)">
+            <Loader2 className="size-5 animate-spin" />
+            <span className="sr-only">Loading skills…</span>
+          </div>
+        ) : filteredSkills.length === 0 ? loadError ? null : (
+          <EmptyState
+            icon={Sparkles}
+            title={skills.length === 0 ? "No skills yet" : "No matching skills"}
+            description={
+              skills.length === 0
+                ? view === "archived" ? "A skill that you archive comes here." : canCreate ? "Write down one way of working, such as how to answer a complaint." : "Nothing is shared with you now."
+                : "Try another name, description, or instruction keyword."
+            }
+          />
+        ) : (
+          <ListGroup aria-label="Skills">
+            {filteredSkills.map((skill) => (
+              <SkillRow
+                key={skill._id}
+                skill={skill}
+                busy={busyId === skill._id}
+                onEdit={() => {
+                  setMutationError(null);
+                  setDialog({ mode: "edit", skill });
+                }}
+                onToggle={(event) => void toggle(skill, event)}
+              />
+            ))}
+          </ListGroup>
+        )}
       </div>
 
       {dialog ? (
@@ -360,11 +288,11 @@ export function ExtensionSkillsView({
           onRestore={(skill) => perform(skill, () => restoreExtensionSkill(skill._id, requestScope()), "Skill restored.")}
         />
       ) : null}
-    </div>
+    </SkillsPage>
   );
 }
 
-function SkillCard({
+function SkillRow({
   skill,
   busy,
   onEdit,
@@ -376,63 +304,21 @@ function SkillCard({
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
 }): JSX.Element {
   const archivedScope = skill.archivedAt !== undefined ? skill.archivedFromScope ?? skill.scope ?? "personal" : skill.scope ?? "personal";
-  const scopeLabel = skill.archivedAt !== undefined ? `Archived · ${archivedScope}` : archivedScope === "workspace" ? "Workspace" : "Personal";
+  const readOnly = skill.permissions?.canEdit === false;
+  const state = skill.archivedAt !== undefined ? `Archived · ${archivedScope}` : skill.enabled ? "Enabled" : "Disabled";
   return (
-    <li className="group relative flex min-h-48 flex-col rounded-xl border border-(--border-1) bg-(--card) p-4 shadow-xs transition hover:border-(--border-3)">
-      <div className="flex min-w-0 items-start gap-3">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
-          <Sparkles className="size-4" strokeWidth={1.75} />
-        </div>
-        <button
-          type="button"
-          onClick={onEdit}
-          className="min-w-0 flex-1 text-left min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-        >
-          <span className="block truncate text-sm font-semibold text-(--fg)">{skill.name || "Untitled"}</span>
-          <span className="mt-0.5 line-clamp-2 block text-xs text-(--muted-foreground-1)">{skill.description || "No description provided."}</span>
-        </button>
-        <span
-          title={skill.enabled ? "Enabled" : "Disabled"}
-          className={`mt-1 size-2 shrink-0 rounded-full ${skill.enabled ? "bg-emerald-500" : "bg-(--border-3)"}`}
-        />
-      </div>
-
-      <div className="mt-3 flex-1 rounded-md bg-(--panel) p-2.5">
-        <p className="line-clamp-3 whitespace-pre-wrap wrap-break-word font-mono text-[12px] leading-relaxed text-(--muted-foreground-1)">
-          {skill.instructions || "No instructions yet."}
-        </p>
-      </div>
-
-      <div className="mt-3 flex items-center justify-between border-t border-(--border-1) pt-2.5">
-        <span className="truncate text-[12px] text-(--muted-foreground-1)">
-          {scopeLabel}
-          {skill.version > 1 ? ` · v${skill.version}` : ""}
-        </span>
-        <div className="flex shrink-0 items-center gap-1">
-          {skill.archivedAt === undefined && skill.permissions?.canEdit !== false ? (
-            <button
-              type="button"
-              aria-label={`${skill.enabled ? "Disable" : "Enable"} ${skill.name}`}
-              title={skill.enabled ? "Disable" : "Enable"}
-              disabled={busy}
-              onClick={onToggle}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-            >
-              {skill.enabled ? <ToggleRight className="size-4 text-emerald-600 dark:text-emerald-400" /> : <ToggleLeft className="size-4" />}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            aria-label={`${skill.permissions?.canEdit === false ? "View" : "Edit"} ${skill.name}`}
-            title={skill.permissions?.canEdit === false ? "View" : "Edit"}
-            onClick={onEdit}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
-          >
-            {skill.permissions?.canEdit === false ? <Eye className="size-3.5" /> : <Pencil className="size-3.5" />}
-          </button>
-        </div>
-      </div>
-    </li>
+    <ListRow
+      onClick={onEdit}
+      title={skill.name || "Untitled"}
+      description={skill.description || skill.instructions || "No instructions yet."}
+      meta={<span className={`max-sm:hidden ${skill.enabled && skill.archivedAt === undefined ? "text-(--success-fg)" : ""}`}>{state}</span>}
+      actions={<>
+        {skill.archivedAt === undefined && !readOnly ? (
+          <button type="button" disabled={busy} onClick={onToggle} className={QUIET}>{skill.enabled ? "Disable" : "Enable"}<span className="sr-only"> {skill.name}</span></button>
+        ) : null}
+        <button type="button" onClick={onEdit} className={`${QUIET} max-sm:hidden`}>{readOnly ? "View" : "Edit"}<span className="sr-only"> {skill.name}</span></button>
+      </>}
+    />
   );
 }
 
@@ -532,10 +418,10 @@ function SkillDialog({
             </div>
             <div>
               <DialogTitle className="text-sm text-(--fg)">
-                {!canEdit ? "View Skill" : state.mode === "edit" ? "Edit Skill" : "New Skill"}
+                {!canEdit ? "View skill" : state.mode === "edit" ? "Edit skill" : "New skill"}
               </DialogTitle>
               <DialogDescription className="text-[12px] text-(--muted-foreground-1)">
-                Instructions your agents can use.
+                What the skill is for, and what the employee must do.
               </DialogDescription>
             </div>
           </div>
@@ -636,7 +522,7 @@ function SkillDialog({
             <div>
               <span className="text-xs font-medium text-(--fg)">Active</span>
               <p className="text-[12px] text-(--muted-foreground-1)">
-                Make this skill available to your agents.
+                Let your AI employees use this skill.
               </p>
             </div>
             {canEdit ? (
@@ -684,7 +570,7 @@ function SkillDialog({
                 aria-label={state.mode === "edit" ? "Save" : "Create"}
                 onClick={() => void submit()}
                 disabled={saving}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-xs hover:bg-zinc-800 disabled:opacity-50 dark:hover:bg-zinc-200 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-(--primary) px-4 text-[13px] font-medium text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
               >
                 {saving ? <Loader2 className="size-3.5 animate-spin" /> : saved ? <Check className="size-3.5" /> : null}
                 {saving ? "Saving…" : saved ? "Saved" : state.mode === "edit" ? "Save" : "Create skill"}

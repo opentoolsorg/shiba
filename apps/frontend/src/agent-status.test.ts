@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { employeeStatus, summarizeAgentStatus, type EmployeeStatusSources } from "./agent-status";
+import { employeeStatus, latestEmployeeWork, summarizeAgentStatus, type EmployeeStatusSources } from "./agent-status";
 import type { TeamWorkItem } from "./team-work-items";
 import type { WebThread } from "./agent-threads";
 
@@ -56,10 +56,15 @@ describe("employeeStatus", () => {
   it("lets the live state of the open thread override stored metadata", () => {
     expect(employeeStatus(employee, { ...personal([owned("a", "running")]), threadStates: { a: "waiting" } })).toEqual({ kind: "needs-you", count: 1 });
   });
-  it("reads shared tasks in a team workspace: approval is needs-you, running and in-progress are working, queued is not", () => {
+  it("reads shared tasks in a team workspace: approval is needs-you, a run is working, queued is not", () => {
     expect(employeeStatus(employee, team([task("a", "needs-approval"), task("b", "running")]))).toEqual({ kind: "needs-you", count: 1 });
-    expect(employeeStatus(employee, team([task("a", "running"), task("b", "in-progress"), task("c", "queued"), task("d", "todo")]))).toEqual({ kind: "working", count: 2 });
+    expect(employeeStatus(employee, team([task("a", "running"), task("b", "in-progress", { roomId: "room" }), task("c", "queued"), task("d", "todo")]))).toEqual({ kind: "working", count: 2 });
     expect(employeeStatus(employee, team([task("a", "running", { assigneeActorId: "agent:emp-2" })]))).toMatchObject({ kind: "quiet" });
+  });
+  it("does not count a saved task that nobody asked the employee to do", () => {
+    const saved = task("a", "in-progress", { ownerId: "agent:emp-1" });
+    expect(employeeStatus(employee, team([saved]))).toEqual({ kind: "quiet", lastActiveAt: null });
+    expect(latestEmployeeWork("emp-1", [], [saved])).toBeNull();
   });
   it("says there is no active work, with the last activity when known, and never claims idle or available", () => {
     expect(employeeStatus(employee, personal([owned("a", "completed", 50), owned("b", undefined, 90)]))).toEqual({ kind: "quiet", lastActiveAt: 90 });

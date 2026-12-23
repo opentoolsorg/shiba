@@ -14,7 +14,9 @@ describe("team first task draft", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input) === "/api/custom-agents" ? Response.json({ agents: [] }) : Response.json(snapshot())));
     render(<TeamOnboardingDraft workspaceId={workspaceId} actorId="member@example.test" onStageTask={vi.fn()} onClose={vi.fn()} onOpenRooms={vi.fn()} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Save team draft" })).toHaveProperty("disabled", false));
+    expect(screen.getByText("Fill in Goal, Audience and Acceptance to continue.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Goal"), { target: { value: "x".repeat(4000) } });
+    expect(screen.getByText("Fill in Audience and Acceptance to continue.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Audience"), { target: { value: "Team" } });
     fireEvent.change(screen.getByLabelText("Acceptance"), { target: { value: "Accurate" } });
     expect(screen.getByRole("button", { name: "Review saved task in team rooms" })).toHaveProperty("disabled", true);

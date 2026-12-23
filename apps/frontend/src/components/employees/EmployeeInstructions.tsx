@@ -20,10 +20,7 @@ export function EmployeeInstructions({ instructions, version, savedAt, onEdit }:
   const long = text.length > COLLAPSE_ABOVE_CHARS || text.split("\n").length > COLLAPSED_LINES;
   return <section aria-label="Instructions" className="flex flex-col gap-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h3 className="text-xs font-medium">Instructions</h3>
-        <p className={`text-[12px] ${MUTED}`}>Version {version}{savedAt !== undefined ? ` · updated ${formatTimeAgo(savedAt)}` : ""}</p>
-      </div>
+      <p className={`text-[12px] ${MUTED}`}>Version {version}{savedAt !== undefined ? ` · updated ${formatTimeAgo(savedAt)}` : ""}</p>
       {onEdit ? <button type="button" className={ACTION} onClick={onEdit}>Edit instructions</button> : null}
     </div>
     {text === "" ? <p className={`text-sm ${MUTED}`}>This employee has no instructions.</p> : <>

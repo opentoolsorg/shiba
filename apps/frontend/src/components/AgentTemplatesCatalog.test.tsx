@@ -164,7 +164,7 @@ describe("AgentTemplatesCatalog", () => {
     const list = within(screen.getByRole("region", { name: "MCP servers" }));
     expect(list.getAllByRole("listitem")).toHaveLength(CURATED_MCP_VENDORS.length);
     expect(list.getAllByRole("link", { name: /^Docs for / })[0]?.getAttribute("href")).toBe(CURATED_MCP_VENDORS[0]?.docsUrl);
-    expect(screen.getByText(/Connecting a server does not give any employee access/).textContent).toBe("Connecting a server does not give any employee access. Grant access separately in Tool policy.");
+    expect(screen.getByText(/Connecting a server does not give any employee access/).textContent).toBe("Connecting a server does not give any employee access. Grant access separately in What it may do.");
     expect(request).not.toHaveBeenCalled();
     fireEvent.click(employees);
     expect(document.querySelectorAll(".agent-template-card")).toHaveLength(AGENT_TEMPLATES.length);
@@ -237,14 +237,14 @@ describe("AgentTemplatesCatalog", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search templates" }), { target: { value: "Sales report" } });
     fireEvent.click(screen.getByRole("button", { name: "Hire" }));
     await screen.findByText("Sales report starts with zero tool access.");
-    fireEvent.click(screen.getByRole("button", { name: "Review grants in Tool policy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose what it may do" }));
     expect(onReview).toHaveBeenCalledWith("emp-9");
     unmount();
     render(<AgentTemplatesCatalog onUse={onUse} />);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search templates" }), { target: { value: "Sales report" } });
     fireEvent.click(screen.getByRole("button", { name: "Hire" }));
     await screen.findByText("Sales report starts with zero tool access.");
-    expect(screen.queryByRole("button", { name: "Review grants in Tool policy" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose what it may do" })).toBeNull();
   });
 
   it("shows no zero-access notice when the hire fails", async () => {

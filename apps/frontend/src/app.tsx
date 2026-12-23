@@ -15,7 +15,7 @@ import {
 } from "@shiba/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
-import { ArrowLeft, BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, BookOpen, FlaskConical, PanelLeft, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -46,7 +46,9 @@ import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-li
 import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
-import { RAIL_PARTS } from "./components/rail-parts";
+import { PhoneTabBar } from "./components/PhoneTabBar";
+import { appsPartPath, currentAppsPart, type AppsPart } from "./components/apps/apps-parts";
+import { ChatListDrawer, RAIL_PARTS } from "./components/rail-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
@@ -72,16 +74,15 @@ import type { MailboxCounts, MailboxPanelItem } from "./components/MailboxPanel"
 import type { MemoryCounts } from "./components/MemoryPanel";
 import type { SessionItem } from "./components/SessionsSidebar";
 import { ShibaFigure } from "./components/ShibaMark";
-import { isTeamScopeSection, normalizeSettingsSection, SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
+import { isTeamScopeSection, settingsLinksForScope, settingsSectionFromSearch } from "./components/settings-section-labels";
 import type { TaskHistoryItem } from "./components/TaskHistory";
 import { useTheme } from "./components/ThemeProvider";
 import { Tooltip } from "./components/Tooltip";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
-import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import type { WorkViewMode } from "./components/WorkView";
-import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
+import { contextForEmployee, taskConversationContext, taskRequest, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
   readConversationMode,
@@ -97,7 +98,8 @@ import {
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
 import { createEmployeeAgent, employeeExamples, ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import type { EmployeeTemplate } from "./employee-templates";
-import { employeeRole, employeeRoleLabel, starterTasks } from "./employee-roles";
+import { employeeRole, starterTasks } from "./employee-roles";
+import { employeeJob } from "./employee-departments";
 import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
@@ -130,6 +132,7 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
+import { useHostedPagesAvailable } from "./hosted-pages-menu";
 import { latestEmployeeWork } from "./agent-status";
 import { useEmployeeStatusReader } from "./employee-status";
 import { useCompanyBrainAvailable } from "./company-brain-available";
@@ -159,6 +162,8 @@ import {
 import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { readLastEmployee, rememberLastEmployee } from "./last-employee";
+import { leaveRuntimeDraft, queueRuntimeMessage } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
 import {
   CHAT_ATTACHMENT_NOTICE,
@@ -172,10 +177,11 @@ import {
 } from "./composer-submission";
 import { PERSONAL_APPROVAL_SCOPE, useApprovalsState } from "./state/approvals";
 import { type ComposerDraft, useComposerDraft } from "./state/composer-draft";
+import type { NeedsYouActions } from "./components/NeedsYouEntry";
+import { buildNeedsYouItems, countOpen, useNeedsYouSources } from "./state/needs-you";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
 import {
-  lastTeamWorkspace,
   rememberLastTeamWorkspace,
   teamWorkspaceHeaders,
   teamWorkspaceRequest,
@@ -188,7 +194,7 @@ import {
   resolveLinkedThread,
   withThreadLink,
 } from "./thread-links";
-import type { AgentPrincipal, RetainedRun, ToolRunRecord } from "./types";
+import type { RetainedRun, ToolRunRecord } from "./types";
 import { normalizeRunStatus, type VMRun } from "./types";
 import {
   extractCompletedDiff,
@@ -204,6 +210,9 @@ import { useWorkTasks } from "./work-mutations";
 import { invitationFromHash } from "./auth-next";
 import { takeWhoamiBootstrap } from "./whoami-bootstrap";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
+
+/** From this width, a page has room for its list beside it (`lg`). */
+const LIST_BESIDE_PAGE = "(min-width: 64rem)";
 
 // Heavy views nobody opens first: kept out of the main chunk.
 const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
@@ -234,15 +243,13 @@ const SpacesView = lazyView(() => import("./components/SpacesView").then((m) => 
 const SwarmDeskView = lazyView(() => import("./components/SwarmDeskView").then((m) => ({ default: m.SwarmDeskView })));
 const ActivityReportView = lazyView(() => import("./components/ActivityReportView").then((m) => ({ default: m.ActivityReportView })));
 const ActivityView = lazyView(() => import("./components/ActivityView").then((m) => ({ default: m.ActivityView })));
-const ApprovalsView = lazyView(() => import("./components/ApprovalsView").then((m) => ({ default: m.ApprovalsView })));
+const NeedsYouView = lazyView(() => import("./components/NeedsYouView").then((m) => ({ default: m.NeedsYouView })));
 const DashboardView = lazyView(() => import("./components/DashboardView").then((m) => ({ default: m.DashboardView })));
 const ChiefOfStaffView = lazyView(() => import("./components/ChiefOfStaffView").then((m) => ({ default: m.ChiefOfStaffView })));
 const AgentsView = lazyView(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
-const MarketplaceView = lazyView(() => import("./components/MarketplaceView").then((m) => ({ default: m.MarketplaceView })));
 const RemoteAccessView = lazyView(() => import("./components/RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })));
 const SkillsView = lazyView(() => import("./components/SkillsView").then((m) => ({ default: m.SkillsView })));
 const ProvidersView = lazyView(() => import("./components/ProvidersView").then((m) => ({ default: m.ProvidersView })));
-const OperationalInboxView = lazyView(() => import("./components/OperationalInboxView").then((m) => ({ default: m.OperationalInboxView })));
 const TeamWorkspaceView = lazyView(() => import("./components/TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })));
 const TasksHomeView = lazyView(() => import("./components/TasksHomeView").then((m) => ({ default: m.TasksHomeView })));
 const RoomApprovalReview = lazyView(() => import("./components/RoomApprovalReview").then((m) => ({ default: m.RoomApprovalReview })));
@@ -320,9 +327,9 @@ const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
   tasks: [TasksHomeView, AgentsPanel],
   team: [TeamWorkspaceView],
   inbox: [InboxTab, MailboxPanel],
-  operations: [OperationalInboxView],
+  operations: [NeedsYouView],
   collaboration: [CollaborationView, ChatsPanel],
-  approvals: [ApprovalsView],
+  approvals: [NeedsYouView],
   analytics: [AnalyticsView],
   activity: [ActivityView],
   diff: [DiffView],
@@ -464,48 +471,6 @@ function useRetainedRuns(
   };
 }
 
-// Registered MCP-token principals, polled on the same cadence as stored
-// approvals. No error surface: a failed poll just keeps the last list —
-// the sidebar Agents group is informational, not a decision surface.
-function useAgentPrincipals(refreshToken: number, enabled: boolean, workspaceId?: string): AgentPrincipal[] {
-  const [principals, setPrincipals] = useState<AgentPrincipal[]>([]);
-
-  useEffect(() => {
-    // Same gating as the approvals poll — no view rendering this data,
-    // no interval; re-entering a view refreshes immediately.
-    if (!enabled) return;
-    let cancelled = false;
-    let sent = 0;
-    let applied = 0;
-    const load = () => {
-      const seq = ++sent;
-      return fetchSharedGet("/api/agents", undefined, { generation: sharedGetGeneration("refresh", refreshToken), headers: teamWorkspaceHeaders(workspaceId) })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(`Agents request failed: ${response.status}`);
-          }
-          const body = (await response.json()) as { principals?: AgentPrincipal[] };
-          if (!cancelled && seq > applied) {
-            applied = seq;
-            setPrincipals(Array.isArray(body.principals) ? body.principals : []);
-          }
-        })
-        .catch(() => {});
-    };
-    const poll = createCompletionDrivenPoll({
-      intervalMs: 30_000,
-      load,
-      pause: documentVisibilityPause(),
-    });
-    return () => {
-      cancelled = true;
-      poll.stop();
-    };
-  }, [refreshToken, enabled, workspaceId]);
-
-  return principals;
-}
-
 // A 404 is ambiguous: an older backend answers an unknown route with a bare
 // (often non-JSON) 404, while the current Worker answers a real not-found
 // with JSON {error:"Session not found."}. Only the JSON signal may be treated
@@ -599,13 +564,6 @@ function toolRunInput(run: ToolRunRecord): Record<string, unknown> {
 
 type MainView = AppNavView;
 const DEFAULT_VIEW: MainView = "custom-agents";
-/**
- * A bare /settings/ lands on Overview; an explicit ?section= deep-link keeps its section.
- * normalizeSettingsSection validates the requested section against the settings nav.
- */
-function settingsSectionFromSearch(search: string): string {
-  return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
-}
 /** Views that carry no header of their own; the app renders the shared view header above them. */
 const AREA_HEADER_VIEWS: readonly MainView[] = [
   "files",
@@ -637,7 +595,9 @@ function viewFromUrl(): AppNavView | null {
   const toRoom = link === "invalid" || Boolean(link?.roomId);
   if (toRoom || params.has("run") || readPromptParam(search).prompt !== null)
     return "threads";
-  return readNavigationView(window.location.pathname, search);
+  const view = readNavigationView(window.location.pathname, search);
+  // Marketplace is part of Apps now. Its links keep their query, which picks the part to open.
+  return view === "marketplace" ? "integrations" : view;
 }
 
 // WorkView writes ?view=/?task= itself; app state only seeds from them and follows back/forward.
@@ -827,7 +787,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
   const [newAgentRequest, setNewAgentRequest] = useState(0);
   /** Set when the rail asked to hire from inside the page editor; the form opens once the editor is gone. */
-  const [hireAfterEdit, setHireAfterEdit] = useState(false);
+  const [hireRequested, setHireRequested] = useState(false);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
     scope: string;
     employeeId: string;
@@ -848,8 +808,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // A hire that waited on the page editor opening only makes sense on the roster;
   // leaving for another view drops it instead of surprising the reader later.
   useEffect(() => {
-    if (hireAfterEdit && mainView !== "custom-agents") setHireAfterEdit(false);
-  }, [hireAfterEdit, mainView]);
+    if (hireRequested && mainView !== "custom-agents") setHireRequested(false);
+  }, [hireRequested, mainView]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Queued chat follow-ups, scoped to the conversation they were typed in.
@@ -920,6 +880,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const [settingsSection, setSettingsSection] = useState<string>(() =>
     settingsSectionFromSearch(typeof window === "undefined" ? "" : window.location.search),
   );
+  // An address may name a page that this workspace cannot use. It stays, and the page offers the switch.
+  const settingsLinked = useRef(true);
   const [teamWorkspaceCreateOpen, setTeamWorkspaceCreateOpen] = useState(false);
   const previousViewRef = useRef<MainView>(DEFAULT_VIEW);
   const clearRoomIntentRef = useRef<() => void>(() => {});
@@ -935,7 +897,14 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // to the area of the view on screen, so Chats is current when Chats was chosen.
   const [employeePageOpen, setEmployeePageOpen] = useState(landing === "conversation");
   const teamWorkspaceSelectedRef = useRef(false);
-  const openView = useCallback((view: AppNavView) => {
+  // Apps reads its part from the address when it mounts, so a visit that keeps the view needs a new mount.
+  const [appsVisit, setAppsVisit] = useState(0);
+  const openView = useCallback((target: AppNavView) => {
+    const view = target === "marketplace" ? "integrations" : target;
+    if (view === "integrations" && currentNavigation.current.view === view && currentAppsPart() !== null) {
+      window.history.pushState(null, "", appsPartPath(null));
+      setAppsVisit((visit) => visit + 1);
+    }
     // A team shares only the Company brain; the other memory views are personal.
     if (view === "memory" && teamWorkspaceSelectedRef.current) setMemoryView("brain");
     if (view !== "threads") nonThreadNavigationSeq.current += 1;
@@ -947,11 +916,13 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       employeesLandingPending.current = false;
       closeEmployeeLinkRef.current();
     }
-    if (view === "settings")
+    if (view === "settings") {
+      settingsLinked.current = false;
       previousViewRef.current =
         currentNavigation.current.view === "settings"
           ? previousViewRef.current
           : currentNavigation.current.view;
+    }
     setMainView(view);
   }, []);
   const openTeamWorkspaceCreate = useCallback(() => {
@@ -1140,9 +1111,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  // Return focus to the hamburger after the sheet unmounts, so Esc/backdrop
+  // Return focus to More after the sheet unmounts, so Esc/backdrop
   // closes don't strand keyboard users on a removed element. Skip the first
-  // run — the sheet never opened — or the hamburger steals focus on load.
+  // run — the sheet never opened — or More steals focus on load.
   const mobileNavWasOpen = useRef(false);
   useEffect(() => {
     if (mobileNavOpen) {
@@ -1161,30 +1132,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       ? localStorage.getItem("shiba:personal-threads-sidebar-collapsed") === "true"
       : false,
   );
-  const [workPanelCollapsed, setWorkPanelCollapsed] = useState(() =>
-    typeof window !== "undefined"
-      ? localStorage.getItem("shiba:work-panel-collapsed") === "true"
-      : false,
-  );
   const [workViewMode, setWorkViewMode] = useState<WorkViewMode>(workViewFromUrl);
   const [workInspectionRequest, setWorkInspectionRequest] = useState<WorkSearchState>();
+  const [focusNewTask, setFocusNewTask] = useState(false);
+  const newTaskFocused = useCallback(() => setFocusNewTask(false), []);
   useEffect(() => {
-    if (mainView !== "work") setWorkInspectionRequest(undefined);
+    if (mainView === "work") return;
+    setWorkInspectionRequest(undefined);
+    setFocusNewTask(false);
   }, [mainView]);
-
-  const toggleWorkPanelCollapsed = useCallback(() => {
-    setWorkPanelCollapsed((current) => {
-      const next = !current;
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("shiba:work-panel-collapsed", String(next));
-        } catch {
-          // Ignore storage quota or access errors in private mode
-        }
-      }
-      return next;
-    });
-  }, []);
 
   // The view itself is read in the useState initializers; only the run pick needs an effect.
   useEffect(() => {
@@ -1278,6 +1234,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const teamDirectory = useTeamWorkspaceDirectory({
     actorId: teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
     enabled: teamIdentityAvailable,
+    personalAllowed: !restrictedTeamMember,
   });
   const roomRoute = useRoomLinkRoute(
     teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
@@ -1376,9 +1333,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       return next;
     });
   }, [personalThreads]);
-  // The rail toggle and the keyboard shortcut collapse whichever sidebar the current view shows.
-  const toggleActiveSidebar =
-    mainView === "work" ? toggleWorkPanelCollapsed : toggleSessionsCollapsed;
   const urlSynced = useRef(landing === "roster");
   const syncedView = useRef<MainView | null>(null);
   const historyTraversal = useRef(false);
@@ -1510,8 +1464,10 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         setMainView(nextView);
       }
       if (view === "analytics") return;
-      if (view === "settings")
+      if (view === "settings") {
+        settingsLinked.current = true;
         setSettingsSection(settingsSectionFromSearch(window.location.search));
+      }
       if (readRoomLink(window.location.search) !== null) return;
       const linked = readThreadLink(window.location.search);
       // A dead link — deleted, or never ours to open — restores the default
@@ -1549,9 +1505,10 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     // The personal task queue must never execute in a team workspace.
     if (teamWorkspaceId && mainView === "tasks") setMainView("work");
   }, [teamWorkspaceId, mainView]);
-  // Entering Settings inside a team workspace lands on Team unless the link names a page that reads team state, so it never shows a personal-only notice.
+  // Settings opened from a menu, or kept open while the workspace changes, moves to General when the last page is not for a team.
   useEffect(() => {
-    if (mainView === "settings" && teamWorkspaceId) setSettingsSection((section) => (isTeamScopeSection(section) ? section : "team"));
+    if (mainView === "settings" && teamWorkspaceId && !settingsLinked.current)
+      setSettingsSection((section) => (isTeamScopeSection(section) ? section : "workspace"));
   }, [mainView, teamWorkspaceId]);
   // The directory forgets its selection when switching to Personal; keep the last team separately for the Workspace tab.
   useEffect(() => {
@@ -1587,36 +1544,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     if (accessVerified && teamIdentityAvailable && orchestratorName) rememberSignedInAccount(orchestratorName.trim().toLowerCase());
   }, [accessVerified, teamIdentityAvailable, orchestratorName]);
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
-  const handleScopeChange = (next: Scope) => {
-    if (teamDirectory.loading) return;
-    if (next === "personal") {
-      flushDraft();
-      setTeamWorkspaceCreateOpen(false);
-      roomRoute.clearForWorkspaceSelection("");
-      employeeRoute.clearForWorkspaceSelection("");
-      teamDirectory.selectWorkspace("");
-      return;
-    }
-    const rememberedId = orchestratorName
-      ? lastTeamWorkspace(orchestratorName.trim().toLowerCase())
-      : "";
-    const remembered = rememberedId
-      ? teamDirectory.workspaces.find((item) => item.workspaceId === rememberedId)
-      : undefined;
-    const target =
-      remembered ??
-      (teamDirectory.workspaces.length === 1 ? teamDirectory.workspaces[0] : undefined);
-    if (target) {
-      flushDraft();
-      setTeamWorkspaceCreateOpen(false);
-      roomRoute.clearForWorkspaceSelection(target.workspaceId);
-      employeeRoute.clearForWorkspaceSelection(target.workspaceId);
-      teamDirectory.selectWorkspace(target.workspaceId);
-    } else {
-      roomRoute.clear();
-      openView("team");
-    }
-  };
   setSavedLibraryActor(privateDataEnabled ? orchestratorName : null);
   const savedRepos = useSavedRepos(privateDataEnabled ? orchestratorName : null);
   const savedSkills = useSavedSkills(privateDataEnabled ? orchestratorName : null);
@@ -1672,9 +1599,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     setMainView("threads");
     setConversationMode("work");
   };
-  const enableTeamChecklist = (firstTaskStarted: boolean) => {
-    if (teamWorkspaceId) enableChecklist(teamWorkspaceId, firstTaskStarted);
-  };
   const stageTeamSetupTask = (draft: TeamOnboardingTask) => {
     if (
       activeSurfaceScopeRef.current !== slackTaskSurface ||
@@ -1686,7 +1610,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       draft.expiresAt <= Date.now()
     )
       return;
-    enableTeamChecklist(true);
     setIncomingSlackTask({
       id: crypto.randomUUID(),
       workspaceId: draft.workspaceId,
@@ -1700,8 +1623,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     });
     setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
-    // A staged team task is the completed first-task step; the checklist carries what remains.
-    enableChecklist(draft.workspaceId, true);
     setShowFirstRun(false);
     setMainView("threads");
     setConversationMode("work");
@@ -1956,8 +1877,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   );
   const employeeSection =
     employeeRoute.link && employeeRoute.link !== "invalid"
-      ? (employeeRoute.link.section ?? "profile")
-      : "profile";
+      ? (employeeRoute.link.section ?? "chat")
+      : "chat";
   const employeeLinkTarget = resolveEmployeeLink(employeeRoute.link, {
     actorId: teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
     directory: teamDirectory,
@@ -2019,7 +1940,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         id: record.id,
         name: record.config.name,
         role:
-          employeeRoleLabel(employeeRole(record.slug, record.config.roleTemplateId)) || "Employee",
+          employeeJob(record) ?? "AI employee",
         emoji: record.config.emoji,
         slug: record.slug,
         config: record.config,
@@ -2873,15 +2794,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       poll.stop();
     };
   }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView, threadOpening]);
-  const approvalsEnabled =
-    privateDataEnabled &&
-    (mainView === "approvals" ||
-      mainView === "tasks" ||
-      mainView === "threads" ||
-      mainView === "dashboard" ||
-      mainView === "home" ||
-      mainView === "work" ||
-      mainView === "diff");
+  // The menu counts what needs the person on every page, so the approvals are read on every page.
+  const approvalsEnabled = privateDataEnabled;
   const workspaceEventsEnabled =
     Boolean(teamWorkspaceId) &&
     (mainView === "tasks" || mainView === "work" || mainView === "threads");
@@ -2981,16 +2895,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     }
     return map;
   }, [storedApprovals]);
-  const agentPrincipals = useAgentPrincipals(
-    refreshToken,
-    privateDataEnabled &&
-      (mainView === "tasks" ||
-        mainView === "threads" ||
-        mainView === "dashboard" ||
-        mainView === "home" ||
-        mainView === "work"),
-    teamWorkspaceId || undefined,
-  );
 
   const toolRuns = useMemo(
     () => (toolEventsCurrent && toolSocketMatches ? (Object.values(runsById) as ToolRunRecord[]) : []),
@@ -3100,6 +3004,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     [teamWorkspaceId, visibleWebSessions, sharedWork.tasks],
   );
   const companyBrainAvailable = useCompanyBrainAvailable(signedIn ? teamWorkspaceId : "");
+  // Only the open Files menu and the command menu name Pages, so only they ask.
+  const pagesAvailable = useHostedPagesAvailable(signedIn && (commandMenuOpen || areaForView(mainView).id === "files"), teamWorkspaceId || undefined);
 
   // One synchronous guard per approvalId: duplicate clicks are inert, and the
   // guard clears when the part leaves "waiting-approval".
@@ -4016,7 +3922,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         handleNewTaskRef.current();
       } else if ((e.metaKey || e.ctrlKey) && (e.key === "b" || e.key === "B")) {
         e.preventDefault();
-        toggleActiveSidebar();
+        toggleSessionsCollapsed();
       } else if ((e.metaKey || e.ctrlKey) && e.key === ",") {
         e.preventDefault();
         if (currentNavigation.current.view === "settings") closeSettings();
@@ -4041,7 +3947,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     conversationMode,
     appToolsWork,
     teamWorkspaceId,
-    toggleActiveSidebar,
     toggleSessionsCollapsed,
     toggleTheme,
     closeSettings,
@@ -4154,6 +4059,30 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
 
   const threadHasWork = chat.messages.length > 0 || reviewThreadId !== null;
   const pendingApprovalCount = pendingApprovals.length + visibleStoredApprovals.length;
+  const needsYouShown = mainView === "operations" || mainView === "approvals";
+  const homeShown = mainView === "dashboard" || mainView === "home";
+  const needsYouSources = useNeedsYouSources(
+    signedIn && workspaceAuthorityReady && !teamDirectory.error && (Boolean(teamWorkspaceId) || privateDataEnabled),
+    teamWorkspaceId,
+    orchestratorName,
+    needsYouShown || homeShown,
+    !restrictedTeamMember,
+  );
+  const { requests: needsYouRequests, questions: needsYouQuestions, problems: needsYouProblems } = needsYouSources;
+  const needsYouItems = useMemo(
+    () =>
+      buildNeedsYouItems({
+        actorId: orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined,
+        toolApprovals: teamWorkspaceId ? [] : pendingApprovals,
+        toolDecisions: decisions,
+        storedApprovals: teamWorkspaceId ? [] : visibleStoredApprovals,
+        storedDecisions: storedApprovalDecisions.decisions,
+        tasks: teamWorkspaceId ? sharedWork.tasks : [],
+        sources: { requests: needsYouRequests, questions: needsYouQuestions, problems: needsYouProblems },
+      }),
+    [orchestratorName, teamWorkspaceId, pendingApprovals, decisions, visibleStoredApprovals, storedApprovalDecisions.decisions, sharedWork.tasks, needsYouRequests, needsYouQuestions, needsYouProblems],
+  );
+  const needsYouCount = countOpen(needsYouItems);
   const hasSignInApproval = pendingApprovals.some(
     (approval) => approval.tool === "browser_sign_in",
   );
@@ -4234,7 +4163,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       mainView === "threads" ||
       mainView === "work" ||
       mainView === "custom-agents" ||
-      mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
       revalidateCustomAgents();
@@ -4448,6 +4376,25 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     },
     [teamWorkspaceId, selectedSessionId, visibleWebSessions, handleSelectSession, inspectWork],
   );
+  const openRoomTask = (roomId: string, handoffId: string) => {
+    roomRoute.clear();
+    setSharedRoomId(roomId);
+    setSharedHandoffId(handoffId);
+    setSharedEmployeeId(undefined);
+    openView("threads");
+  };
+  const openTeamTask = (taskId: string) => {
+    roomRoute.clear();
+    applyWorkSelection({ view: "list", task: taskId, tab: "steps" }, "push");
+    setMainView("work");
+  };
+  /** A team keeps a run in the room that asked for it, so the Work list opens only when no room is known. */
+  const openNeedsYouRun = (runId: string, sessionId?: string) => {
+    const shared = teamWorkspaceId ? sharedWork.tasks.find((item) => item.runId === runId && item.roomId) : undefined;
+    if (shared) openRoomTask(shared.roomId, shared.id);
+    else if (teamWorkspaceId) openView("work");
+    else void openOperationalRun(runId, sessionId);
+  };
 
   sessionsNavRef.current = sessions;
   selectedNavIdRef.current = selectedRunId ?? selectedSessionId;
@@ -4472,10 +4419,10 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             : null;
   const handleNewTask = useCallback(async () => {
     if (teamWorkspaceId) {
-      setSharedRoomId(undefined);
-      setSharedHandoffId(undefined);
-      setSharedEmployeeId(undefined);
-      setMainView("threads");
+      // Organization has no task box, and an open task would cover it.
+      applyWorkSelection({ view: workViewMode === "organization" ? "list" : workViewMode, task: null, tab: "steps" }, "push");
+      openView("work");
+      setFocusNewTask(true);
       return null;
     }
     if (threadCreationPending.current) return null;
@@ -4529,7 +4476,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     } finally {
       threadCreationPending.current = false;
     }
-  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl, updateWorkDraft]);
+  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl, updateWorkDraft, applyWorkSelection, openView, workViewMode]);
   handleNewTaskRef.current = () => {
     void handleNewTask();
   };
@@ -4632,12 +4579,38 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
 
   const firstTeamEmployee = teamWorkspaceId ? customAgentRecords[0] : undefined;
   const chatWithFirstEmployee = firstTeamEmployee && (() => void handleStartAgentThread(firstTeamEmployee));
-  const openTeamTab = useCallback((tab: "settings" | "invitations") => {
+  /** Opens an employee's chat and sends `text` there. With `review`, and in a person's own workspace, the text waits in the message box. */
+  const askEmployee = (employeeId: string, text: string, review = false) => {
+    const employee = customAgentRecords.find((record) => record.id === employeeId);
+    if (!employee) return Promise.resolve();
+    if (teamWorkspaceId) (review ? leaveRuntimeDraft : queueRuntimeMessage)(teamWorkspaceId, employeeId, text);
+    return handleStartAgentThread(employee).then((sessionId) => {
+      if (!sessionId || !orchestratorName) return;
+      // The new thread restores its own saved draft when it opens, which would replace a plain setTask.
+      const scope = composerDraftScope(orchestratorName, sessionId);
+      quickDraft.current = { scope, text };
+      writeDraft(scope, text);
+      setTask(text);
+    }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The chat did not open. Try again."));
+  };
+  const chatWithEmployee = (employeeId: string) => {
+    const employee = customAgentRecords.find((record) => record.id === employeeId);
+    if (employee) void startSidebarAgentThread(employee);
+  };
+  const openTeamTab = useCallback((tab: "invitations") => {
     router.history.push(`${pathForView("team")}&teamTab=${tab}`);
     openView("team");
   }, [openView, router]);
-  /** "AI for this workspace" is on the General tab of the team's settings. */
-  const openTeamAiSettings = useCallback(() => openTeamTab("settings"), [openTeamTab]);
+  const openAppsPart = useCallback((part: AppsPart) => {
+    openView("integrations");
+    router.history.push(appsPartPath(part));
+    setAppsVisit((visit) => visit + 1);
+  }, [openView, router]);
+  /** The AI key of the team is under Settings, AI and spending. */
+  const openTeamAiSettings = useCallback(() => {
+    setSettingsSection("ai");
+    openView("settings");
+  }, [openView]);
   const startSidebarAgentThread = async (profile?: CustomAgentWire) => {
     const creationScope = activeSurfaceScopeRef.current;
     try {
@@ -4648,7 +4621,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       setNotice(
         error instanceof Error
           ? error.message
-          : "Could not start a thread. Try again from the sidebar.",
+          : "Could not start a chat. Try again from the sidebar.",
       );
     }
   };
@@ -4705,8 +4678,18 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     signedIn && privateDataEnabled && sessionRegistryOwner === orchestratorName && !teamWorkspaceId;
   employeesLandingRef.current = () => {
     if (employeesLandingEligible) openBotPanel(undefined, { showDetails: false });
-    else openView("custom-agents");
+    else {
+      // A team opens the employee used last, beside the list. A phone has no room for both, so it shows the list.
+      const last = teamWorkspaceId && orchestratorName ? readLastEmployee(orchestratorName, teamWorkspaceId) : null;
+      const employee = customAgentRecords.find((record) => record.id === last) ?? customAgentRecords[0];
+      if (teamWorkspaceId && employee && window.matchMedia(LIST_BESIDE_PAGE).matches) openEmployeePage(employee.id);
+      else openView("custom-agents");
+    }
   };
+  const openedEmployee = teamWorkspaceId && customAgentRecords.some((record) => record.id === linkedEmployeeId) ? linkedEmployeeId : null;
+  useEffect(() => {
+    if (openedEmployee && orchestratorName && teamWorkspaceId) rememberLastEmployee(orchestratorName, teamWorkspaceId, openedEmployee);
+  }, [openedEmployee, orchestratorName, teamWorkspaceId]);
   useEffect(() => {
     if (!employeesLandingPending.current) return;
     if (mainView !== "threads" || botPage === "chat") {
@@ -4752,7 +4735,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       dismissEmployeeOnboarding();
       setMainView("threads");
       setNotice(
-        `Agent created. Start a new thread from its sidebar row. ${error instanceof Error ? error.message : "Thread creation failed."}`,
+        `Agent created. Start a new chat from its row. ${error instanceof Error ? error.message : "Thread creation failed."}`,
       );
       refreshCustomAgents();
     }
@@ -5264,28 +5247,90 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const personalOnlyNotice =
     Boolean(teamWorkspaceId) &&
     !TEAM_WORKSPACE_VIEWS.has(mainView) &&
-    !(mainView === "memory" && memoryView === "brain");
+    !(mainView === "memory" && memoryView === "brain") ||
+    // MCP clients and tokens belong to the deployment; the server keeps them from an invited account.
+    (Boolean(teamWorkspaceId) && restrictedTeamMember && mainView === "agents");
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
+  const openStartJob = (kind: AgentJobKind) => {
+    setStartJobKind(kind);
+    openView("jobs");
+  };
+  // In a team workspace only owners and admins hire employees.
+  const canHire =
+    !teamWorkspaceId ||
+    teamWorkspace?.membership.role === "owner" ||
+    teamWorkspace?.membership.role === "admin";
   const hireEmployee = () => {
     // The page editor owns the address while it is open: it has to settle any
     // unsaved draft before the roster can show the hire form.
-    if (mainView === "custom-agents" && !CustomAgentsView.isLoaded()) {
-      // The roster cannot hear the request yet, so the form opens with its first render.
-      if (pageEditorId) employeeRoute.close("replace");
-      setHireAfterEdit(true);
+    if (pageEditorId) {
+      setNewAgentRequest((request) => request + 1);
       return;
     }
-    if (!pageEditorId) openView("custom-agents");
-    setNewAgentRequest((request) => request + 1);
+    openView("custom-agents");
+    setHireRequested(true);
+  };
+  /** Needs you and Home show the same entries with the same actions. */
+  const needsYouFailed = [
+    ...(!teamWorkspaceId && storedApprovalsError !== null ? ["approvals"] : []),
+    ...(teamWorkspaceId && sharedWork.error ? ["approvals", "tasks"] : []),
+    ...needsYouSources.failed,
+  ];
+  const needsYouActions: NeedsYouActions = {
+    onRefresh: () => {
+      needsYouSources.reload();
+      if (teamWorkspaceId) sharedWork.reload();
+      else refreshRuns();
+    },
+    workspaceId: teamWorkspaceId || undefined,
+    workspaceName: teamWorkspace?.name,
+    actorEmail: orchestratorName,
+    employeeName: (id) => customAgentRecords.find((record) => record.id === id)?.config.name,
+    onOpenProblem: (problem) => {
+      const { surface, automationId, runId, sessionId, roomId, handoffId } = problem.target;
+      if (surface === "automations") {
+        setSelectedAutomationId(automationId ?? null);
+        openView("automations");
+      } else if (surface === "work" && runId) openNeedsYouRun(runId, sessionId);
+      else if (surface === "threads" && roomId && handoffId) openRoomTask(roomId, handoffId);
+      else openView("activity");
+    },
+    onOpenTask: (item) => {
+      if (item.roomId) {
+        openRoomTask(item.roomId, item.id);
+        return;
+      }
+      applyWorkSelection({ view: "list", task: item.id, tab: "steps" }, "push");
+      setMainView("work");
+    },
+    onOpenRun: (runId) => openNeedsYouRun(runId),
+    onOpenToolPolicy: () => openView("employee-tools"),
+    approvals: teamWorkspaceId ? null : {
+      decisions,
+      onDecide: decideApproval,
+      stored: storedApprovalDecisions,
+      decided: decidedStoredApprovals,
+      orchestratorName,
+      reviewAfterPublishById,
+      onOpenInWork: (approval) => inspectWork(approval.approvalId, "approval", "approval"),
+      onInspectRunDiff: (runId) => {
+        applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "diff" }, "push");
+        setMainView("work");
+      },
+      onOpenRunEvidence: (runId) => inspectWork(runId, "run", "steps"),
+      liveHarness: true,
+    },
   };
   // The page's own list, beside the menu. Pages that have none use the full width.
   let destinationPanel: React.ReactNode = null;
   let employeesPanelShown = false;
-  if (personalOnlyNotice || mainView === "marketplace") {
+  if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
-    mainView === "custom-agents" ||
+    // A team's page of all employees is a list itself, so the list beside it comes with one employee.
+    // For a person, the list beside the page also holds the chats.
+    (mainView === "custom-agents" && (linkedEmployeeId !== null || !teamWorkspaceId)) ||
     mainView === "employee-tools" ||
     mainView === "jobs" ||
     mainView === "swarm" ||
@@ -5302,6 +5347,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               ? (selectedRunId ?? selectedSessionId)
               : mainView
         }
+        activeAgentId={mainView === "custom-agents" ? linkedEmployeeId : mainView === "threads" ? customAgentId || null : null}
+        statusFor={employeeStatusFor}
+        latestWorkFor={latestWorkFor}
         agents={
           signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []
         }
@@ -5348,7 +5396,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
         showDefault={!teamWorkspaceId}
-        onNewAgent={hireEmployee}
+        onNewAgent={canHire && mainView !== "threads" ? hireEmployee : undefined}
       />
     );
   } else if (!teamWorkspaceId && (mainView === "collaboration" || mainView === "threads")) {
@@ -5370,17 +5418,18 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         onSearchClick={() => setCommandMenuOpen(true)}
       />
     );
-  } else if (mainView === "providers" || mainView === "remote") {
-    // Providers and Remote Access are Settings views: keep the Settings panel; picking a section opens Settings there.
+  } else if (mainView === "providers" || mainView === "remote" || mainView === "team" || mainView === "analytics") {
+    // These are Settings views: keep the Settings panel; picking a section opens Settings there.
     destinationPanel = (
       <SettingsPanel
         active={mainView}
+        team={Boolean(teamWorkspaceId)}
+        onOpenView={openView}
         onSelect={(section) => {
           if (section === mainView) return;
           setSettingsSection(section);
           openView("settings");
         }}
-        onBack={() => openView(DEFAULT_VIEW)}
       />
     );
   } else if (mainView === "inbox") {
@@ -5415,8 +5464,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     destinationPanel = (
       <SettingsPanel
         active={settingsSection}
+        team={Boolean(teamWorkspaceId)}
         onSelect={setSettingsSection}
-        onBack={closeSettings}
+        onOpenView={openView}
       />
     );
   }
@@ -5435,39 +5485,29 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // A paired machine is the installed desktop/companion app; pairing is real state, a click is not.
   // Inside the desktop shell the step is already satisfied by definition.
   if (pairedLocalComputers.length > 0 || isDesktopShell()) checklistDerived.push("desktop");
-  const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRunFlow();
     else if (id === "invite") openView("team");
     else if (id === "provider") openView("providers");
     else if (id === "employee") openView("custom-agents");
-    else if (id === "slack") openView("integrations");
+    else if (id === "slack") openAppsPart("channels");
     else if (id === "automations") openView("automations");
     else openView("remote");
   };
   const selectWorkspaceFromMenu = (id: string) => {
     flushDraft();
+    setMobileNavOpen(false);
     setTeamWorkspaceCreateOpen(false);
     roomRoute.clearForWorkspaceSelection(id);
     employeeRoute.clearForWorkspaceSelection(id);
     teamDirectory.selectWorkspace(id);
   };
-  // Omit steps the viewer could never finish: automations and Remote Access pairing are
-  // team-hidden, Slack installation is owner-only, invitations are owner/admin-only,
-  // and invited members cannot use the personal provider setup surface.
-  const checklistItems = orderChecklistItems(teamFirstChecklist).filter((item) => {
-    if (!teamWorkspaceId) {
-      if (item.id === "slack") return false;
-    } else {
-      if (item.id === "automations" || item.id === "desktop") return false;
-      if (item.id === "slack") return teamWorkspace?.membership.role === "owner";
-      if (item.id === "invite") return teamWorkspace?.membership.role === "owner" || teamWorkspace?.membership.role === "admin";
-    }
-    if (item.id === "provider" && restrictedTeamMember) return false;
-    return true;
-  });
+  // Slack needs a team, and an invited account cannot use the personal provider setup.
+  const checklistItems = orderChecklistItems(firstRunProgress?.draftTask?.team === "With a team").filter((item) =>
+    item.id !== "slack" && !(item.id === "provider" && restrictedTeamMember));
+  // Only the personal workspace has this ring: a team has its setup card on Home (TeamStartCard).
   // One checklist rendering for both rails; the mobile sheet skips the floating tip, which would cover its footer controls.
-  const renderOnboardingChecklist = (tipEnabled: boolean, closeSheetOnOpen = false) => nativePersonalSetup && setupDone === null ? null : (
+  const renderOnboardingChecklist = (tipEnabled: boolean, closeSheetOnOpen = false) => teamWorkspaceId || (nativePersonalSetup && setupDone === null) ? null : (
     <OnboardingChecklist
       scope={checklistScope}
       derivedDone={checklistDerived}
@@ -5494,42 +5534,37 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         selectedWorkspaceId: teamWorkspaceId,
         authorityReady: workspaceAuthorityReady,
         onSelect: selectWorkspaceFromMenu,
-        onCreate: openTeamWorkspaceCreate,
+        onCreate: () => {
+          setMobileNavOpen(false);
+          openTeamWorkspaceCreate();
+        },
+        personalAllowed: !restrictedTeamMember || !hasTeamWorkspaces,
       }}
     >
-      <ChromeBrowserBridge sessionId={selectedSessionId} />
+      {/* The server refuses the Chrome helper to an invited account, so it does not ask each second. */}
+      {signedIn && !restrictedTeamMember ? <ChromeBrowserBridge sessionId={selectedSessionId} /> : null}
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
-        workspaceSwitcher={
-          <WorkspaceSwitcher
-            workspaces={teamDirectory.workspaces}
-            selectedWorkspaceId={teamWorkspaceId}
-            loading={!workspaceAuthorityReady || teamDirectory.loading}
-            onSelect={selectWorkspaceFromMenu}
-            onManage={() => openView("team")}
-          />
-        }
         workspaces={teamDirectory.workspaces}
         selectedWorkspaceId={teamWorkspaceId}
         onSelectWorkspace={selectWorkspaceFromMenu}
         onCreateWorkspace={openTeamWorkspaceCreate}
-        collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
-        sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
+        collapsed={sessionsCollapsed}
+        sidebarPanelId="app-context-panel"
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
-        rosterActive={mainView === "custom-agents"}
+        rosterActive={mainView === "custom-agents" && !linkedEmployeeId}
         // The Employees side panel lists the same people, so the menu leaves them out beside it.
         showEmployees={!employeesPanelShown || sessionsCollapsed}
         employeeStatusFor={employeeStatusFor}
         latestWorkFor={latestWorkFor}
         onOpenEmployee={openEmployeePage}
-        onHireEmployee={hireEmployee}
+        onHireEmployee={canHire ? hireEmployee : undefined}
         companyBrainAvailable={companyBrainAvailable}
+        pagesAvailable={pagesAvailable}
         checklist={renderOnboardingChecklist(true)}
-        pendingApprovalCount={
-          teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
-        }
+        pendingApprovalCount={needsYouCount}
         theme={theme}
         onToggleTheme={toggleTheme}
         activeSandboxCount={activeSandboxCount}
@@ -5537,17 +5572,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         onOpenShortcuts={() => setShowShortcutsModal(true)}
         accountEmail={orchestratorName}
         onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
-        sessions={privateDataEnabled && sessionRegistryOwner === orchestratorName ? sessions : []}
-        selectedSessionId={selectedRunId ?? selectedSessionId}
-        onSelectSession={handleSelectSession}
-        onNewTask={handleNewTask}
         onOpenSearch={() => setCommandMenuOpen(true)}
-        onToggleCollapse={mainView === "work" ? toggleWorkPanelCollapsed : mainView === "library" ? undefined : togglePagePanel}
-        threadsLoading={threadsLoading}
+        onToggleCollapse={mainView === "library" ? undefined : togglePagePanel}
         customAgentRecords={customAgentRecords}
-        agentThreads={visibleWebSessions}
-        onNewAgentThread={startSidebarAgentThread}
-        onOpenAgent={openBotPanel}
         connectionLabel={teamWorkspaceId ? "Shared workspace" : connectionState}
         connectionTone={
           identityError || agent.connectionError
@@ -5568,22 +5595,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
           />
           <div className="absolute inset-y-0 left-0 shadow-overlay animate-enter-x">
             <AppNavRail
-              workspaceSwitcher={
-                <WorkspaceSwitcher
-                  workspaces={teamDirectory.workspaces}
-                  selectedWorkspaceId={teamWorkspaceId}
-                  loading={teamDirectory.loading}
-                  onSelect={selectWorkspaceFromMenu}
-                  onManage={() => {
-                    openView("team");
-                    setMobileNavOpen(false);
-                  }}
-                />
-              }
               variant="sheet"
               selectedWorkspaceId={teamWorkspaceId}
-              rosterActive={mainView === "custom-agents"}
+              rosterActive={mainView === "custom-agents" && !linkedEmployeeId}
               companyBrainAvailable={companyBrainAvailable}
+              pagesAvailable={pagesAvailable}
               checklist={renderOnboardingChecklist(false, true)}
               onOpenRoster={() => {
                 openView("custom-agents");
@@ -5595,9 +5611,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 openArea(view);
                 setMobileNavOpen(false);
               }}
-              pendingApprovalCount={
-                teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
-              }
+              pendingApprovalCount={needsYouCount}
               theme={theme}
               onToggleTheme={toggleTheme}
               activeSandboxCount={activeSandboxCount}
@@ -5612,29 +5626,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               accountEmail={orchestratorName}
               onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
               onClose={() => setMobileNavOpen(false)}
-              sessions={
-                privateDataEnabled && sessionRegistryOwner === orchestratorName ? sessions : []
-              }
-              selectedSessionId={selectedRunId ?? selectedSessionId}
-              onSelectSession={(id) => {
-                handleSelectSession(id);
-                setMobileNavOpen(false);
-              }}
-              onNewTask={() => {
-                handleNewTask();
-                setMobileNavOpen(false);
-              }}
-              threadsLoading={threadsLoading}
               customAgentRecords={customAgentRecords}
-              agentThreads={visibleWebSessions}
-              onNewAgentThread={(profile) => {
-                startSidebarAgentThread(profile);
-                setMobileNavOpen(false);
-              }}
-              onOpenAgent={(agentId) => {
-                openBotPanel(agentId);
-                setMobileNavOpen(false);
-              }}
+              showEmployees
+              employeeStatusFor={employeeStatusFor}
+              latestWorkFor={latestWorkFor}
+              onOpenEmployee={openEmployeePage}
+              onHireEmployee={canHire ? hireEmployee : undefined}
               onOpenSearch={() => {
                 mobileNavWasOpen.current = false;
                 mobileNavTriggerRef.current?.focus();
@@ -5662,29 +5659,21 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
 
       <div className="shiba-shell-main flex-1 flex flex-col min-w-0 min-h-0" data-frame={mainView === "work" ? "none" : "panel"}>
         {/* TOP BAR — mobile chrome; desktop surfaces own their screen header. */}
-        <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-(--fg) flex items-center gap-2.5 pl-2 pr-3 lg:hidden z-20">
-          <button
-            type="button"
-            ref={mobileNavTriggerRef}
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation"
-            aria-expanded={mobileNavOpen}
-            className="lg:hidden size-11 -my-1 shrink-0 rounded-(--radius-button) flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) transition-colors"
-          >
-            <svg
-              aria-hidden="true"
-              className="size-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
+        <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-(--fg) flex items-center gap-2.5 px-3 lg:hidden z-20">
+          {mainView === "threads" && !teamWorkspaceId && privateData ? (
+            <button
+              type="button"
+              onClick={() => setMobileSessionsOpen(true)}
+              aria-label="All chats"
+              aria-expanded={mobileSessionsOpen}
+              className="size-11 -my-1 shrink-0 rounded-(--radius-button) flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) transition-colors"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
+              <PanelLeft className="size-5" aria-hidden="true" />
+            </button>
+          ) : null}
           <div className="flex min-w-0 items-center gap-2 text-[13px]">
             <span className="shiba-workspace-indicator" aria-hidden="true">
-              {teamWorkspaceId ? "T" : "P"}
+              {(teamWorkspaceId ? (teamWorkspace?.name ?? "Team") : "Personal").slice(0, 1).toUpperCase()}
             </span>
             <span
               className="truncate font-medium"
@@ -5818,7 +5807,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 onConfigureEmployee={
                   teamWorkspace && ["owner", "admin"].includes(teamWorkspace.membership.role)
                     ? (templateId) => {
-                        enableTeamChecklist(false);
                         setInitialEmployeeTemplateId(templateId);
                         setShowFirstRun(false);
                         openView("custom-agents");
@@ -5912,7 +5900,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                           teamDirectory.selectWorkspace("");
                         }}
                       >
-                        Open personal workspace
+                        {restrictedTeamMember ? "Open my workspaces" : "Open personal workspace"}
                       </button>
                     )}
                   </>
@@ -5953,26 +5941,29 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 aria-label="Personal workspace feature"
               >
                 <h1 className="text-xl font-medium">
-                  Open this feature in your personal workspace
+                  {restrictedTeamMember ? "This page is not part of a team" : "Open this feature in your personal workspace"}
                 </h1>
                 <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
-                  This view uses personal or deployment settings. Team messages, context and results
-                  stay in the selected team’s shared chat and Work views.
+                  {restrictedTeamMember
+                    ? "Only the person who runs this Shiba can use this page. Your team’s messages, tasks and results are in Chats and Work."
+                    : "This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views."}
                 </p>
+                {restrictedTeamMember ? null : (
+                  <button
+                    type="button"
+                    className="mr-3 mt-4 min-h-11 border border-(--border-1) px-4"
+                    onClick={() => {
+                      roomRoute.clear();
+                      employeeRoute.clearForWorkspaceSelection("");
+                      teamDirectory.selectWorkspace("");
+                    }}
+                  >
+                    Switch to personal workspace
+                  </button>
+                )}
                 <button
                   type="button"
                   className="mt-4 min-h-11 border border-(--border-1) px-4"
-                  onClick={() => {
-                    roomRoute.clear();
-                    employeeRoute.clearForWorkspaceSelection("");
-                    teamDirectory.selectWorkspace("");
-                  }}
-                >
-                  Switch to personal workspace
-                </button>
-                <button
-                  type="button"
-                  className="ml-3 min-h-11 border border-(--border-1) px-4"
                   onClick={() => openView("threads")}
                 >
                   Open team chat
@@ -5988,48 +5979,19 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   </button>
                 ) : null}
               </section>
-            ) : mainView === "operations" ? (
-              <OperationalInboxView
+            ) : needsYouShown ? (
+              <NeedsYouView
                 key={teamWorkspaceId || "personal"}
-                workspaceId={teamWorkspaceId || undefined}
-                onOpenApprovals={() => openView("approvals")}
-                onOpenAutomation={(automationId) => {
-                  setSelectedAutomationId(automationId ?? null);
-                  openView("automations");
-                }}
-                onOpenRun={(runId, sessionId) => {
-                  void openOperationalRun(runId, sessionId);
-                }}
-                onOpenHandoff={(roomId, handoffId) => {
-                  roomRoute.clear();
-                  setSharedRoomId(roomId);
-                  setSharedHandoffId(handoffId);
-                  setSharedEmployeeId(undefined);
-                  openView("threads");
-                }}
-                onOpenActivity={() => openView("activity")}
+                items={needsYouItems}
+                // A team-only member has no personal data to wait for.
+                loading={(Boolean(teamWorkspaceId) || !restrictedTeamMember) && (needsYouSources.loading || (teamWorkspaceId ? sharedWork.loading : !storedApprovalsSettled))}
+                failed={needsYouFailed}
+                truncated={needsYouSources.truncated || Boolean(teamWorkspaceId && sharedWork.truncated)}
+                {...needsYouActions}
               />
             ) : mainView === "inbox" ? null : mainView === "work" ? (
               <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3 lg:gap-2 lg:p-0">
                 <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                  {teamWorkspaceId ? (
-                    <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-(--line) bg-(--card) px-4 py-3 text-xs">
-                      <p>
-                        Plan your first team task with optional role and employee choices. Saved
-                        drafts start no work.
-                      </p>
-                      <button
-                        type="button"
-                        disabled={authMode !== "better-auth"}
-                        className="min-h-11 border border-(--line) px-3 disabled:opacity-50"
-                        onClick={() => setShowFirstRun(true)}
-                      >
-                        {authMode === "better-auth"
-                          ? "Set up a team task"
-                          : "Saved setup requires email sign-in"}
-                      </button>
-                    </aside>
-                  ) : null}
                   {showEmployeeOnboarding ? (
                     <EmployeeOnboarding
                       onSelect={setupEmployee}
@@ -6048,15 +6010,16 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     }
                     view={workViewMode}
                     onViewChange={setWorkViewMode}
-                    sidebarCollapsed={workPanelCollapsed}
-                    onToggleSidebar={toggleWorkPanelCollapsed}
-                    onScopeChange={handleScopeChange}
+                    focusNewTask={focusNewTask}
+                    onNewTaskFocused={newTaskFocused}
+                    // The guided setup keeps its draft with an email sign-in.
+                    onSetUpTeamTask={teamWorkspaceId && authMode === "better-auth" ? () => setShowFirstRun(true) : undefined}
                     employees={workEmployees}
                     // Browsing the org chart must not rewrite the composer's bot or model settings.
                     onOpenEmployee={openEmployeePage}
                     // The approvals queue is personal-only; team workspaces would land on a notice.
                     onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
-                    onOpenInbox={() => openView("operations")}
+                    problems={{ count: needsYouProblems.length, onOpen: () => openView("operations") }}
                     onOpenChief={
                       teamWorkspaceId
                         ? undefined
@@ -6066,14 +6029,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                           }
                     }
                     onOpenChiefPage={teamWorkspaceId ? undefined : () => openView("chief-of-staff")}
-                    // In a team workspace only owners and admins configure employees.
-                    onHireEmployee={
-                      teamWorkspaceId &&
-                      teamWorkspace?.membership.role !== "owner" &&
-                      teamWorkspace?.membership.role !== "admin"
-                        ? undefined
-                        : () => openView("custom-agents")
-                    }
+                    onHireEmployee={canHire ? hireEmployee : undefined}
                     onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceName={teamWorkspace?.name}
@@ -6101,6 +6057,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                         : mentionableAgents
                     }
                     onOpenTeam={() => openView("team")}
+                    onAskOwner={(item, employeeId) => askEmployee(employeeId, taskRequest(item), true)}
                     onOpenOwnerConversation={(item, employeeId) => {
                       taskConversation.open(taskConversationContext(item, employeeId));
                       openView("custom-agents");
@@ -6311,87 +6268,54 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   agentsOpen={!sessionsCollapsed}
                 />
               </div>
-            ) : mainView === "dashboard" || mainView === "home" ? (
+            ) : homeShown ? (
               <DashboardView
-                start={teamWorkspace && orchestratorName ? (
-                  <TeamStartCard
-                    key={`${teamWorkspace.workspaceId}:${orchestratorName}`}
-                    workspaceId={teamWorkspace.workspaceId}
-                    workspaceName={teamWorkspace.name}
-                    actorId={orchestratorName.trim().toLowerCase()}
-                    viewerRole={teamWorkspace.membership.role}
-                    onOpenAiSettings={openTeamAiSettings}
-                    onOpenJob={(kind) => {
-                      setStartJobKind(kind);
-                      openView("jobs");
-                    }}
-                    onOpenApps={() => openView("marketplace")}
-                    onOpenEmployees={() => openView("custom-agents")}
-                    onOpenInvitations={() => openTeamTab("invitations")}
-                    onOpenGroupChats={() => openView("collaboration")}
-                    onChatWithEmployee={chatWithFirstEmployee}
-                    onEmployeesAdded={refreshCustomAgents}
-                  />
-                ) : !teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
-                runs={retainedRuns}
-                pendingApprovals={pendingApprovals}
-                storedApprovals={visibleStoredApprovals}
-                decisions={decisions}
-                onDecideApproval={decideApproval}
-                storedApprovalDecisions={storedApprovalDecisions}
-                orchestratorName={orchestratorName}
+                key={teamWorkspaceId || "personal"}
                 workspaceId={teamWorkspaceId || undefined}
-                currentActorId={
-                  orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined
-                }
-                sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
-                scope={teamWorkspaceId ? "workspace" : "personal"}
-                launchBlocked={launchBlocked}
-                // A team has no personal agent connection, so it has nothing to wait for.
-                connectionLabel={teamWorkspaceId ? "Shared workspace" : connectionState}
-                connectionTone={
-                  teamWorkspaceId && !identityError ? "ok" : identityError || agent.connectionError
-                    ? "error"
-                    : launchBlocked || !agent.identified
-                      ? "pending"
-                      : "ok"
-                }
-                runsError={runsError}
+                needsYou={{ items: needsYouItems, failed: needsYouFailed.length > 0, actions: needsYouActions }}
+                teamStart={teamWorkspace && orchestratorName ? {
+                  workspaceId: teamWorkspace.workspaceId,
+                  workspaceName: teamWorkspace.name,
+                  actorId: orchestratorName.trim().toLowerCase(),
+                  viewerRole: teamWorkspace.membership.role,
+                  onOpenAiSettings: openTeamAiSettings,
+                  onOpenJob: openStartJob,
+                  onOpenApps: () => openView("marketplace"),
+                  onHireEmployee: hireEmployee,
+                  onOpenInvitations: () => openTeamTab("invitations"),
+                  onOpenGroupChats: () => openView("collaboration"),
+                  onChatWithEmployee: chatWithFirstEmployee,
+                  onEmployeesAdded: refreshCustomAgents,
+                } : undefined}
+                start={!teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
+                // A team has no personal agent connection and no personal provider.
+                connectionError={!teamWorkspaceId && (identityError || agent.connectionError) ? connectionState : null}
+                launchBlocked={!teamWorkspaceId && launchBlocked}
                 onNavigate={openView}
-                onNewTask={handleNewTask}
-                onInspectRun={openRunInAnalytics}
                 employees={workEmployees}
-                workspaceName={teamWorkspace?.name}
-                sharedTasks={sharedWork.tasks}
                 employeesLoading={customAgentsLoading}
                 employeesError={customAgentsError}
                 onRetryEmployees={refreshCustomAgents}
-                canCreateEmployees={teamWorkspace?.membership.role !== "member"}
+                employeeStatusFor={employeeStatusFor}
+                latestWorkFor={latestWorkFor}
+                onHireEmployee={teamWorkspace?.membership.role === "member" ? undefined : hireEmployee}
                 onOpenEmployee={openEmployeePage}
-                onChatWithEmployee={(id) => {
-                  const employee = customAgentRecords.find((record) => record.id === id);
-                  if (employee) void handleStartAgentThread(employee);
-                }}
+                onChatWithEmployee={chatWithEmployee}
                 onOpenEmployeeSlack={(id) => {
                   openView("custom-agents");
                   employeeRoute.open(id, "slack");
                 }}
-                onOpenSharedTask={(item) => {
-                  if (!item.roomId) {
-                    applyWorkSelection({ view: workViewMode, task: item.id, tab: "steps" }, "push");
-                    setMainView("work");
-                    return;
-                  }
-                  roomRoute.clear();
-                  setSharedRoomId(item.roomId);
-                  setSharedHandoffId(item.id);
-                  setMainView("threads");
-                }}
+                onAskEmployee={askEmployee}
+                onStartJob={openStartJob}
               />
             ) : teamLanding ? null : mainView === "threads" && teamWorkspaceId ? (
               <CollaborationView
                 key={`${orchestratorName}:${teamWorkspaceId}`}
                 workspaceId={teamWorkspaceId}
+                canStartRuns={!restrictedTeamMember}
+                viewerUserId={orchestratorName?.trim().toLowerCase()}
+                onChatWithEmployee={chatWithEmployee}
+                onOpenTask={openTeamTask}
                 initialRoomId={roomRoute.roomId ?? sharedRoomId}
                 initialHandoffId={sharedHandoffId}
                 initialEmployeeId={sharedEmployeeId}
@@ -6440,35 +6364,36 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               />
             ) : mainView === "threads" ? (
               <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
-                {/* Mobile sessions drawer (below lg) */}
+                {/* Phone list of a person's chats, opened from the top bar (below lg) */}
                 {mobileSessionsOpen ? (
-                  <div className="fixed inset-0 z-40 lg:hidden">
+                  <div className="fixed inset-0 z-50 lg:hidden">
                     <button
                       type="button"
-                      aria-label="Close sessions"
+                      aria-label="Close chat list"
                       className="absolute inset-0 bg-(--overlay)"
                       onClick={() => setMobileSessionsOpen(false)}
                     />
-                    <div className="absolute inset-y-0 left-0 shadow-overlay bg-(--bg) pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-enter-x">
-                      <SessionsSidebar
-                        variant="sessions"
-                        sessions={sessions}
-                        agents={agentPrincipals}
-                        selectedId={selectedRunId ?? selectedSessionId}
-                        onSelect={handleSelectSession}
-                        onNewTask={handleNewTask}
-                        connectionLabel={connectionState}
-                        connectionTone={
-                          identityError || agent.connectionError
-                            ? "error"
-                            : launchBlocked || !agent.identified
-                              ? "pending"
-                              : "ok"
-                        }
-                        isMobileDrawer={true}
-                        onToggleCollapse={() => setMobileSessionsOpen(false)}
-                      />
-                    </div>
+                    <ChatListDrawer onClose={() => setMobileSessionsOpen(false)}>
+                        <SessionsSidebar
+                          variant="sessions"
+                          sessions={sessions}
+                          agents={[]}
+                          selectedId={selectedRunId ?? selectedSessionId}
+                          onSelect={handleSelectSession}
+                          onNewTask={handleNewTask}
+                          connectionLabel={connectionState}
+                          connectionTone={
+                            identityError || agent.connectionError
+                              ? "error"
+                              : launchBlocked || !agent.identified
+                                ? "pending"
+                                : "ok"
+                          }
+                          isMobileDrawer={true}
+                          onToggleCollapse={() => setMobileSessionsOpen(false)}
+                          className="rounded-none border-0"
+                        />
+                    </ChatListDrawer>
                   </div>
                 ) : null}
 
@@ -6859,7 +6784,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                         className={
                           chat.messages.length === 0 && !reviewThreadId
                             ? `flex flex-col min-h-0 ${conversationMode === "chat" ? "flex-auto xl:flex-1" : "flex-1"}`
-                            : "shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+                            : "shrink-0 pb-[max(0.75rem,var(--shiba-page-bottom))] sm:pb-[max(1rem,var(--shiba-page-bottom))]"
                         }
                         style={runtimeMainEmployee ? { display: "none" } : undefined}
                       >
@@ -6980,7 +6905,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                             className={
                               chat.messages.length === 0 && !reviewThreadId
                                 ? "flex min-h-0 flex-auto flex-col items-center justify-center-safe gap-5 px-3 sm:px-5 xl:flex-1 xl:overflow-y-auto xl:px-8 py-5"
-                                : "shrink-0 px-3 sm:px-5 xl:px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                                : "shrink-0 px-3 sm:px-5 xl:px-8 pt-3 pb-[max(0.75rem,var(--shiba-page-bottom))]"
                             }
                           >
                             {chat.messages.length === 0 ? (
@@ -7289,47 +7214,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 error={runsError}
                 liveHarness
               />
-            ) : mainView === "approvals" ? (
-              <ApprovalsView
-                pendingApprovals={pendingApprovals}
-                decisions={decisions}
-                onDecideApproval={decideApproval}
-                storedApprovals={visibleStoredApprovals}
-                storedApprovalDecisions={storedApprovalDecisions}
-                decidedStoredApprovals={decidedStoredApprovals}
-                storedApprovalsError={storedApprovalsError}
-                storedApprovalsLoading={approvalsEnabled && !storedApprovalsSettled}
-                orchestratorName={orchestratorName}
-                onRefresh={refreshRuns}
-                reviewAfterPublishById={reviewAfterPublishById}
-                onOpenInWork={(approval) => {
-                  applyWorkSelection(
-                    {
-                      view: "board",
-                      task: approval.approvalId,
-                      taskKind: "approval",
-                      tab: "approval",
-                    },
-                    "push",
-                  );
-                  setMainView("work");
-                }}
-                onInspectRunDiff={(runId) => {
-                  applyWorkSelection(
-                    { view: "board", task: runId, taskKind: "run", tab: "diff" },
-                    "push",
-                  );
-                  setMainView("work");
-                }}
-                onOpenRunEvidence={(runId) => {
-                  applyWorkSelection(
-                    { view: "board", task: runId, taskKind: "run", tab: "steps" },
-                    "push",
-                  );
-                  setMainView("work");
-                }}
-                liveHarness
-              />
             ) : mainView === "memory" ? (
               <MemoryTab
                 activeView={memoryView}
@@ -7363,6 +7247,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     ? orchestratorName?.trim().toLowerCase()
                     : undefined
                 }
+                memoryAvailable={!teamWorkspaceId || companyBrainAvailable}
                 onNavigate={(view) => {
                   if (view === "memory") setMemoryView("sources");
                   openView(view);
@@ -7373,6 +7258,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 workspaceId={teamWorkspaceId || null}
                 workspaceRole={teamWorkspace?.membership.role}
                 actorId={orchestratorName?.trim().toLowerCase()}
+                memoryAvailable={!teamWorkspaceId || companyBrainAvailable}
                 onNavigate={(view) => {
                   if (view === "memory") setMemoryView("sources");
                   openView(view);
@@ -7461,6 +7347,10 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               <CollaborationView
                 key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`}
                 workspaceId={teamWorkspaceId || undefined}
+                canStartRuns={!restrictedTeamMember}
+                viewerUserId={orchestratorName?.trim().toLowerCase()}
+                onChatWithEmployee={chatWithEmployee}
+                onOpenTask={openTeamTask}
                 teamWorkspaceAction={teamWorkspaceChoice(teamDirectory.workspaces, selectWorkspaceFromMenu, () => openView("team"), openTeamWorkspaceCreate)}
                 initialRoomId={sharedRoomId}
                 initialHandoffId={sharedHandoffId}
@@ -7534,7 +7424,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 }}
                 onOpenChat={() => openView("threads")}
                 onOpenWork={() => openView("work")}
-                onOpenApps={() => openView("integrations")}
+                onOpenApps={() => openAppsPart("channels")}
               />
             ) : mainView === "providers" ? (
               restrictedTeamMember ? (
@@ -7543,18 +7433,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   aria-label="Personal provider setup unavailable"
                 >
                   <h1 className="text-xl font-medium">
-                    Personal provider setup needs an explicit account grant
+                    You cannot connect an AI account here
                   </h1>
                   <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
-                    Your invitation gives you team collaboration access. Connecting Claude or Codex
-                    and launching employee execution are unavailable for invited accounts until an
-                    owned provider and its billing permissions are verified. A deployment operator
-                    can request approved work and share its results in your team room.
-                  </p>
-                  <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
-                    Your account will not fall back to a deployment credential. You can continue
-                    using shared chat, selected context, workspace membership and permitted employee
-                    recipes.
+                    Your account joined by invitation. Your team’s AI key pays for its chats and jobs.
+                    A team owner or admin can add the key in Settings, AI and spending.
                   </p>
                 </section>
               ) : (
@@ -7628,6 +7511,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                       status={employeeStatusFor(employeeLinkTarget.employee)}
                       actorId={orchestratorName?.trim().toLowerCase() || undefined}
                       workspaceId={teamWorkspaceId || undefined}
+                      canStartRuns={!restrictedTeamMember}
                       workspaceName={teamWorkspace?.name}
                       workspaceMembers={employeeWorkspaceMembers}
                       onOpenEmployee={employeeRoute.open}
@@ -7647,10 +7531,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                         refreshCustomAgents();
                         archivedAgents.refresh();
                       }}
+                      onRemoved={() => {
+                        employeeRoute.close("replace");
+                        refreshCustomAgents();
+                      }}
                       onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
                       onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
-                      onOpenMemory={() => openView("memory")}
-                      onInspectRun={openRunInAnalytics}
+                      onOpenMemory={teamWorkspaceId && !companyBrainAvailable ? undefined : () => openView("memory")}
+                      // The run page belongs to the personal workspace.
+                      onInspectRun={teamWorkspaceId ? undefined : openRunInAnalytics}
                       threads={visibleWebSessions}
                       threadsLoading={!sessionsLoaded}
                       threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
@@ -7714,10 +7603,13 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}:${pageEditorId ?? "roster"}`}
                     onOpenEmployee={(employee) => employeeRoute.open(employee.id)}
                     statusFor={employeeStatusFor}
+                    latestWorkFor={latestWorkFor}
+                    onRosterChanged={refreshCustomAgents}
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={togglePagePanel}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceMembers={employeeWorkspaceMembers}
+                    workspaceRole={teamWorkspace?.membership.role}
                     actorId={orchestratorName ?? undefined}
                     draftScope={
                       orchestratorName
@@ -7741,11 +7633,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                         // Leave the page and its editor entry so the roster can show the
                         // hire form; Back still returns to the employee page underneath.
                         employeeRoute.close("replace");
-                        setHireAfterEdit(true);
+                        setHireRequested(true);
                       },
                     } : undefined}
-                    initialHire={hireAfterEdit}
-                    onInitialHireApplied={() => setHireAfterEdit(false)}
+                    initialHire={hireRequested}
+                    onInitialHireApplied={() => setHireRequested(false)}
                     newAgentRequest={newAgentRequest}
                     connections={modelConnections}
                     modelSuggestions={
@@ -7758,13 +7650,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                             )
                         : []
                     }
-                    threads={visibleWebSessions}
-                    threadsLoading={!sessionsLoaded}
-                    threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
                     onOpenToolPolicy={openEmployeeToolPolicy}
-                    onOpenThread={(id) => {
-                      void handleSelectSession(id);
-                    }}
                   />
                 )}
               </div>
@@ -7804,6 +7690,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               />
             ) : mainView === "integrations" ? (
               <IntegrationsView
+                key={appsVisit}
                 onNavigate={openView}
                 onAdoptSlackTask={adoptSlackTask}
                 onOpenSlackHandoff={openSlackHandoff}
@@ -7818,18 +7705,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   teamDirectory.selectWorkspace("");
                 }}
                 onChooseWorkspace={() => openView("team")}
-                sidebarCollapsed={sessionsCollapsed}
-                onToggleSidebar={togglePagePanel}
-              />
-            ) : mainView === "marketplace" ? (
-              <MarketplaceView
-                actorId={orchestratorName?.trim().toLowerCase() ?? null}
-                workspaceId={teamWorkspaceId || undefined}
-                workspaceName={teamWorkspace?.name}
-                workspaceRole={teamWorkspace?.membership.role}
-                onNavigate={(view) => openView(view as never)}
-                onOpenAgents={() => openView("custom-agents")}
-                onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView
@@ -7842,7 +7717,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 withPanel={false}
                 showSectionSwitcher={sessionsCollapsed}
                 onOpenPersonalWorkspace={
-                  teamWorkspaceId
+                  teamWorkspaceId && !restrictedTeamMember
                     ? () => {
                         employeeRoute.clearForWorkspaceSelection("");
                         teamDirectory.selectWorkspace("");
@@ -7858,6 +7733,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 onToggleSidebar={togglePagePanel}
                 onNavigate={openView}
                 onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
+                nativeSession={authMode === "better-auth"}
                 actorId={orchestratorName ?? null}
                 checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceId || undefined}
@@ -7883,9 +7759,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 onChanged={() => {
                   void teamDirectory.refresh();
                 }}
-                onOpenChat={() => openView("threads")}
-                onOpenWork={() => openView("work")}
-                onOpenApps={() => openView("integrations")}
+                onOpenApps={() => openAppsPart("channels")}
                 onChatWithEmployee={chatWithFirstEmployee}
               />
             ) : null}
@@ -7982,36 +7856,30 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 sharedRoomId &&
                   (mainView === "collaboration" || (mainView === "threads" && teamWorkspaceId)),
               )}
-              settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({
-                id,
-                label: item.label,
-              }))}
+              settings={settingsLinksForScope(Boolean(teamWorkspaceId)).map(({ id, label }) => ({ id, label }))}
+              employees={mentionableAgents}
               extraActions={[
                 ...(teamWorkspaceId
                   ? [
                       {
                         id: "connect-app",
                         label: "Connect app",
-                        run: () => {
-                          setSettingsSection("integrations");
-                          openView("settings");
-                        },
+                        run: () => openView("integrations"),
                       },
                     ]
                   : []),
-                ...APP_NAV_DESTINATIONS.filter((item) => isViewListedForScope(item.id, Boolean(teamWorkspaceId))).map((item) => ({
+                ...APP_NAV_DESTINATIONS.filter((item) => isViewListedForScope(item.id, Boolean(teamWorkspaceId)) && (item.id !== "pages" || pagesAvailable)).map((item) => ({
                   id: `nav-${item.id}`,
                   label: `Go to ${item.label}`,
                   run: () => openView(item.id),
                 })),
-                { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
+                { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleSessionsCollapsed },
                 { id: "setup-guide", label: "Open setup guide", run: openFirstRunFlow },
               ]}
               onNewTask={() => {
                 void handleNewTask();
               }}
               newTaskBlockedReason={taskCreationBlocker ?? undefined}
-              onNewChannel={() => openView("threads")}
               onOpenBot={(bot, focusComposer) => {
                 withViewsFromHere(focusComposer ? THREAD_CODE : [], () => {
                   if (bot.roomId) setSharedRoomId(bot.roomId);
@@ -8035,10 +7903,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               }}
               onOpenKnowledge={() => openView("files")}
               onOpenSettings={(section) => {
+                if (section === "remote" || section === "analytics") {
+                  openView(section);
+                  return;
+                }
                 setSettingsSection(section);
                 openView("settings");
               }}
-              onOpenNeedsYou={() => openView("work")}
+              needsYouCount={needsYouCount}
+              onOpenNeedsYou={() => openView("operations")}
               onToggleTheme={toggleTheme}
               onOpenShortcuts={() => setShowShortcutsModal(true)}
               onInsertAgentMention={(agentId) => {
@@ -8064,6 +7937,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             />
           ) : null}
         </div>
+        <PhoneTabBar
+          activeView={railActiveView}
+          teamSelected={Boolean(teamWorkspaceId)}
+          needsYouCount={needsYouCount}
+          moreOpen={mobileNavOpen}
+          moreRef={mobileNavTriggerRef}
+          onNavigate={openArea}
+          onOpenMore={() => setMobileNavOpen(true)}
+        />
       </div>
     </AppShell>
   );

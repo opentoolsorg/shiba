@@ -144,6 +144,16 @@ describe("writable shared Work tasks", () => {
     expect(created.body.task.activity?.map((entry) => entry.kind)).toEqual(["created", "change", "change", "change", "change"]);
   });
 
+  it("lets the person who got a task from a chat work on it and finish it", async () => {
+    const f = await fixture();
+    state.userId = OWNER;
+    const { body: { task } } = await f.send("POST", "", { title: "Call the hotel", ownerId: humanActorId(MEMBER), objective: "Call the hotel\nAsk for two rooms." });
+    expect(task).toMatchObject({ ownerId: humanActorId(MEMBER), assigneeUserId: MEMBER, roomId: "", objective: "Call the hotel\nAsk for two rooms." });
+    state.userId = MEMBER;
+    expect((await f.send("POST", `/${task.id}/comments`, { text: "Booked" })).status).toBe(200);
+    expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } })).body.task.status).toBe("done");
+  });
+
   it("rejects non-members with 403 on every write and hides the workspace on read", async () => {
     const f = await fixture();
     const task = await f.create();

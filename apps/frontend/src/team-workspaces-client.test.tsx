@@ -115,6 +115,18 @@ describe("team workspace client", () => {
     expect(second.result.current.verified).toBe(true);
     expect(localStorage.getItem("shiba:personal-workspace:a%40example.com")).toBe("1");
   });
+  it("never leaves an invited account without a team while one exists", async () => {
+    const other = `ws_${"b".repeat(24)}`;
+    const second = { ...workspace(), workspaceId: other, membership: { ...workspace().membership, workspaceId: other } };
+    localStorage.setItem("shiba:personal-workspace:a%40example.com", "1");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ workspaces: [workspace(), second] })));
+    const { result } = renderHook(() => useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true, personalAllowed: false }));
+    expect(result.current.verified).toBe(false);
+    await waitFor(() => expect(result.current.selectedWorkspaceId).toBe(id));
+    act(() => result.current.selectWorkspace(other));
+    act(() => result.current.selectWorkspace(""));
+    expect(result.current.selectedWorkspaceId).toBe(other);
+  });
   it("synchronously hides old actor data and ignores an old late response", async () => {
     let resolveOld!: (response: Response) => void;
     const fetcher = vi

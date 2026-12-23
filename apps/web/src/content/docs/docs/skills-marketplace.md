@@ -9,7 +9,7 @@ A bundle holds instructions only. When you install one, Shiba does not connect a
 
 ## Find a bundle
 
-Open **Marketplace** and choose **Skills**. Search by name, skill, author or tag. You can filter by source, by tag, or by **Installed only**.
+Open **Apps → Advanced → Skill library**. Search by name, skill, author or tag. You can filter by source, by tag, or by **Installed only**.
 
 | Source | What it is |
 | --- | --- |
@@ -21,7 +21,7 @@ Open **Marketplace** and choose **Skills**. Search by name, skill, author or tag
 1. In a team workspace, choose **Team workspace** or **Personal** first. Only an owner or admin can install for the team. Members can read every bundle.
 2. Choose **View contents**. Read every instruction, the expected apps and the risk notes.
 3. Tick **I have read these instructions**, and choose **Install for review**.
-4. Open **Skills → Run-attached skills**. Each new skill has the status `review`.
+4. Open **Skills → For one task**. Each new skill is reviewed and not active.
 5. Choose **Activate reviewed version** for each skill that you want to use.
 
 In a team workspace, the person who installs a bundle must also activate its skills. Another admin cannot activate them.

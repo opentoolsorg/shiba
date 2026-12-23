@@ -69,6 +69,9 @@ const sharedTask: TeamWorkItem = {
   assigneeName: "Alex", status: "queued", updatedAt: 100,
 };
 
+/** A task of the workspace store. Its room fields are always empty. */
+const savedTask: TeamWorkItem = { ...sharedTask, id: "task_saved", roomId: "", roomTitle: "" };
+
 describe("WorkView", () => {
   it("flags a run waiting on an employee question and lets the owner answer it from Work", async () => {
     const fetchMock = vi.fn(async () => Response.json({ ok: true, questions: [{
@@ -182,7 +185,7 @@ describe("WorkView", () => {
     const failed = screen.getByRole("region", { name: "Failed - 1" });
     expect(within(failed).getByText("Sync the changelog")).toBeTruthy();
     expect(within(failed).getByText("Error")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "In review - 0" }).textContent).not.toContain("Sync the changelog");
+    expect(screen.queryByRole("region", { name: /^In review/ })).toBeNull();
   });
 
   it("hides the Failed group when nothing failed", () => {
@@ -205,10 +208,9 @@ describe("WorkView", () => {
     }
     expect(screen.queryByText("repository")).toBeNull();
   });
-  it("renders breadcrumb and counts open tasks", () => {
+  it("renders one title and counts open tasks", () => {
     render(<WorkView runs={mockRuns} storedApprovals={mockApprovals} />);
-    expect(screen.getByText("Personal")).toBeTruthy();
-    expect(screen.getByText("Work")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["Work"]);
     expect(screen.getByText(/3 open/)).toBeTruthy();
     const running = screen.getByRole("region", { name: "In progress - 1" });
     expect(running.querySelector("summary")?.textContent).toBe("In progress1 item");
@@ -336,11 +338,9 @@ describe("WorkView", () => {
     expect(screen.queryByText(sharedTask.title)).toBeNull();
 
     rerender(<WorkView runs={mockRuns} storedApprovals={mockApprovals} workspaceId="workspace-1" workspaceName="Launch workspace" sharedTasks={[sharedTask]} />);
-    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("Workspace")).toBeTruthy();
     expect(screen.getByText(sharedTask.title)).toBeTruthy();
     expect(screen.queryByText("Retry webhook handler")).toBeNull();
     expect(screen.queryByText("Add pagination to audit log API")).toBeNull();
-    expect(screen.queryByText("Personal")).toBeNull();
   });
 
   it("renders centered empty state when there are zero tasks", () => {
@@ -391,7 +391,7 @@ describe("WorkView", () => {
     render(<WorkView sessions={sessions} onReviewApproval={onReviewApproval} />);
     const waiting = screen.getByRole("region", { name: /^In review - 1$/ });
     expect(waiting.textContent).toContain("Connect a provider");
-    expect(screen.getByRole("region", { name: /^Done - 0$/ }).textContent).not.toContain("Connect a provider");
+    expect(screen.queryByRole("region", { name: /^Done/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Review/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Board" }));
     expect(screen.queryByRole("button", { name: /^Review/ })).toBeNull();
@@ -429,51 +429,25 @@ describe("WorkView", () => {
     expect(onOpenEmployee).toHaveBeenCalledWith("emp-1");
   });
 
-  it("handles sidebarCollapsed, onToggleSidebar, and onNewTask", () => {
-    const onToggleSidebar = vi.fn();
+  it("shows no side panel, and New task calls its handler", () => {
     const onNewTask = vi.fn();
-    const { rerender } = render(
-      <WorkView
-        sidebarCollapsed={false}
-        onToggleSidebar={onToggleSidebar}
-        onNewTask={onNewTask}
-      />
-    );
-
-    const collapseBtn = screen.getByRole("button", { name: "Collapse sidebar" });
-    fireEvent.click(collapseBtn);
-    expect(onToggleSidebar).toHaveBeenCalledOnce();
-
-    const newTaskBtn = screen.getByRole("button", { name: "New task" });
-    fireEvent.click(newTaskBtn);
+    render(<WorkView runs={mockRuns} storedApprovals={mockApprovals} onNewTask={onNewTask} />);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New task" }));
     expect(onNewTask).toHaveBeenCalledOnce();
-
-    rerender(
-      <WorkView
-        sidebarCollapsed={true}
-        onToggleSidebar={onToggleSidebar}
-        onNewTask={onNewTask}
-      />
-    );
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
   });
 
-  it("renders the left panel only with a scope handler and leaves workspace switching global", () => {
-    const onScopeChange = vi.fn();
-    const { rerender } = render(<WorkView runs={mockRuns} storedApprovals={mockApprovals} />);
-    expect(screen.queryByRole("complementary", { name: "Work" })).toBeNull();
-    rerender(<WorkView runs={mockRuns} storedApprovals={mockApprovals} onScopeChange={onScopeChange} />);
-    const panel = screen.getByRole("complementary", { name: "Work" });
-    expect(within(panel).queryByRole("button", { name: "Personal" })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Workspace" })).toBeNull();
-    expect(onScopeChange).not.toHaveBeenCalled();
-    expect(within(screen.getByRole("region", { name: "Needs you" })).getByRole("button", { name: "Add pagination to audit log API" })).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Assigned to me" })).getByText("Nothing assigned to you")).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Everything" })).queryByText("Bump Node to 22")).toBeNull();
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Work pages" })).getByRole("button", { name: "Timeline" }));
-    expect(screen.getByRole("region", { name: "Timeline view" })).toBeTruthy();
-    rerender(<WorkView runs={mockRuns} onScopeChange={onScopeChange} sidebarCollapsed />);
-    expect(screen.queryByRole("complementary", { name: "Work" })).toBeNull();
+  it("filters personal work to what needs the viewer, in each view, and has no Assigned to me", () => {
+    render(<WorkView runs={mockRuns} storedApprovals={mockApprovals} />);
+    const filters = within(screen.getByRole("group", { name: "Show tasks" }));
+    expect(filters.queryByRole("button", { name: /Assigned to me/ })).toBeNull();
+    expect(screen.getByText("Bump Node to 22")).toBeTruthy();
+    fireEvent.click(filters.getByRole("button", { name: /Needs you/ }));
+    expect(screen.getByText("Add pagination to audit log API")).toBeTruthy();
+    expect(screen.queryByText("Bump Node to 22")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Board" }));
+    expect(screen.getByText("Add pagination to audit log API")).toBeTruthy();
+    expect(screen.queryByText("Bump Node to 22")).toBeNull();
   });
 
   it("syncs the view with ?view= and adopts a deep link over the controlled default", () => {
@@ -491,8 +465,8 @@ describe("WorkView", () => {
     expect(window.location.search).toBe("?view=organization");
   });
 
-  it("lists workspace tasks in the panel sections by exact viewer identity", () => {
-    render(<WorkView workspaceId="workspace-1" currentActorId="human-1" onScopeChange={vi.fn()} sharedTasks={[
+  it("filters workspace tasks by exact viewer identity", () => {
+    render(<WorkView workspaceId="workspace-1" currentActorId="human-1" sharedTasks={[
       sharedTask,
       { ...sharedTask, id: "employee", title: "Employee task", assigneeKind: "agent", assigneeActorId: "human-1" },
       { ...sharedTask, id: "owned", title: "Owned by me", assigneeActorId: "human-2", ownerId: "human-1" },
@@ -500,48 +474,48 @@ describe("WorkView", () => {
       { ...sharedTask, id: "unproved", title: "Another owner review", status: "needs-approval", approvalRequired: true, assigneeActorId: "human-2" },
       { ...sharedTask, id: "settled", title: "Already completed", status: "completed" },
     ]} />);
-    const assigned = screen.getByRole("region", { name: "Assigned to me" });
-    expect(within(assigned).getByRole("button", { name: sharedTask.title })).toBeTruthy();
-    expect(within(assigned).getByRole("button", { name: "Owned by me" })).toBeTruthy();
-    expect(within(assigned).queryByText("Employee task")).toBeNull();
-    const needsYou = screen.getByRole("region", { name: "Needs you" });
-    expect(within(needsYou).getByRole("button", { name: "Authorized review" })).toBeTruthy();
-    expect(within(needsYou).queryByText("Another owner review")).toBeNull();
-    expect(within(screen.getByRole("region", { name: "Everything" })).queryByText("Already completed")).toBeNull();
+    const list = within(screen.getByRole("region", { name: "List view" }));
+    expect(list.getByText("Employee task")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Assigned to me 3" }));
+    expect(list.getByText(sharedTask.title)).toBeTruthy();
+    expect(list.getByText("Owned by me")).toBeTruthy();
+    expect(list.queryByText("Employee task")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Needs you 1" }));
+    expect(list.getByText("Authorized review")).toBeTruthy();
+    expect(list.queryByText("Another owner review")).toBeNull();
     expect(screen.getByText("5 open")).toBeTruthy();
   });
 
   it("opens a task in the detail panel via ?task=, highlights it and closes it", () => {
     const onUpdateTask = vi.fn();
-    render(<WorkView workspaceId="workspace-1" onScopeChange={vi.fn()} sharedTasks={[sharedTask]} onUpdateTask={onUpdateTask} />);
+    render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onUpdateTask={onUpdateTask} />);
     expect(screen.queryByRole("complementary", { name: "Task details" })).toBeNull();
     fireEvent.click(within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: new RegExp(`^${sharedTask.title}`) }));
     expect(new URLSearchParams(window.location.search).get("task")).toBe(sharedTask.id);
     expect(screen.getByLabelText("Task details")).toBeTruthy();
-    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText(sharedTask.title)).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Everything" })).getByRole("button", { name: sharedTask.title }).getAttribute("aria-current")).toBe("true");
+    expect(document.querySelector(`[data-task-id="${sharedTask.id}"]`)?.getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Close task" }));
     expect(screen.queryByLabelText("Task details")).toBeNull();
     expect(window.location.search).toBe("");
   });
 
   it("restores a deep-linked task and archives it", async () => {
-    window.history.replaceState(null, "", `/work?task=${sharedTask.id}`);
+    window.history.replaceState(null, "", `/work?task=${savedTask.id}`);
     const onArchiveTask = vi.fn();
-    render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onArchiveTask={onArchiveTask} />);
+    render(<WorkView workspaceId="workspace-1" sharedTasks={[savedTask]} onArchiveTask={onArchiveTask} />);
     expect(screen.getByLabelText("Task details")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Archive task" }));
-    expect(onArchiveTask).toHaveBeenCalledWith(sharedTask.id);
+    expect(onArchiveTask).toHaveBeenCalledWith(savedTask.id);
     await waitFor(() => expect(screen.queryByLabelText("Task details")).toBeNull());
   });
 
   it("marks workspace tasks done and creates them from the quick-add bar", async () => {
     const onUpdateTask = vi.fn();
-    const onCreateTask = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ ...sharedTask, id: "new" });
-    render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onUpdateTask={onUpdateTask} onCreateTask={onCreateTask} />);
-    fireEvent.click(screen.getByRole("button", { name: `Status of ${sharedTask.title}: Todo` }));
+    const onCreateTask = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ ...savedTask, id: "new" });
+    render(<WorkView workspaceId="workspace-1" sharedTasks={[savedTask]} onUpdateTask={onUpdateTask} onCreateTask={onCreateTask} />);
+    fireEvent.click(screen.getByRole("button", { name: `Status of ${savedTask.title}: Todo` }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Done" }));
-    expect(onUpdateTask).toHaveBeenCalledWith(sharedTask.id, { status: "done" });
+    expect(onUpdateTask).toHaveBeenCalledWith(savedTask.id, { status: "done" });
     const input = screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Draft the launch post" } });
     await act(async () => { fireEvent.submit(input.closest("form")!); });
@@ -561,6 +535,23 @@ describe("WorkView", () => {
     expect(screen.getByRole("alert").textContent).toContain("Workspace access is unavailable.");
     expect(screen.queryByText(sharedTask.title)).toBeNull();
     expect(screen.getByText("0 open")).toBeTruthy();
+  });
+
+  it("shows work from a chat read-only, with its owner and the way to the chat", () => {
+    const onOpenSharedTask = vi.fn();
+    const props = { workspaceId: "workspace-1", sharedTasks: [sharedTask], onUpdateTask: vi.fn(), onArchiveTask: vi.fn(), onCommentTask: vi.fn(), onOpenSharedTask };
+    render(<WorkView {...props} />);
+    const list = within(screen.getByRole("region", { name: "List view" }));
+    expect(list.queryByRole("button", { name: /^(Status of|Owner of|Mark)/ })).toBeNull();
+    fireEvent.click(list.getByRole("button", { name: sharedTask.title }));
+    const panel = within(screen.getByLabelText("Task details"));
+    expect(panel.getByText("Open")).toBeTruthy();
+    expect(panel.getByText("Alex")).toBeTruthy();
+    expect(panel.queryAllByRole("combobox")).toHaveLength(0);
+    expect(panel.queryAllByRole("textbox")).toHaveLength(0);
+    expect(panel.queryByRole("button", { name: "Archive task" })).toBeNull();
+    fireEvent.click(panel.getByRole("button", { name: "Open chat" }));
+    expect(onOpenSharedTask).toHaveBeenCalledExactlyOnceWith(sharedTask);
   });
 
   it("captions the editable team board and offers scheduling, details and the new-task footer", async () => {
@@ -600,7 +591,7 @@ describe("WorkView", () => {
     window.history.replaceState(null, "", `/work?task=${pendingTask.id}`);
     render(<WorkView workspaceId="workspace-1" sharedTasks={[pendingTask]} onOpenSharedTask={onOpenSharedTask} />);
     fireEvent.click(screen.getByRole("button", { name: "Review exact request" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open linked conversation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
     expect(onOpenSharedTask).toHaveBeenCalledTimes(2);
     expect(onOpenSharedTask).toHaveBeenCalledWith(pendingTask);
     expect(screen.queryByRole("button", { name: /^(approve|reject)/i })).toBeNull();
@@ -608,7 +599,7 @@ describe("WorkView", () => {
 
   describe("owner conversation", () => {
     const owned = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
-      ...sharedTask, id: "task_owned", title: "Draft launch notes", status: "in-progress", ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa",
+      ...savedTask, id: "task_owned", title: "Draft launch notes", status: "in-progress", ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa",
       assigneeKind: "agent", objective: "Write the notes", ...over,
     });
     const link = { ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa", employeeId: "cag-aaaaaaaaaaaaaaaaaaaaaaaa" };
@@ -637,28 +628,107 @@ describe("WorkView", () => {
     });
   });
 
+  describe("a task of an AI employee that nobody asked yet", () => {
+    const owner = "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa";
+    const owned = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
+      ...savedTask, id: "task_owned", title: "Draft launch notes", status: "todo", ownerId: owner, assigneeActorId: owner, assigneeKind: "agent",
+      ownerConversation: { ownerId: owner, employeeId: "cag-aaaaaaaaaaaaaaaaaaaaaaaa" }, ...over,
+    });
+    const mount = (tasks: TeamWorkItem[], props: Record<string, unknown> = {}) =>
+      render(<WorkView workspaceId="workspace-1" sharedTasks={tasks} agents={[{ id: owner, name: "Shiba" }]} onUpdateTask={vi.fn()} {...props} />);
+    const note = "Shiba does not start this by itself.";
+
+    it("says so in the task and opens the chat with it", () => {
+      const onAskOwner = vi.fn();
+      const task = owned();
+      window.history.replaceState(null, "", `/work?task=${task.id}`);
+      mount([task], { onAskOwner });
+      expect(screen.getByText(note)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Ask Shiba" }));
+      expect(onAskOwner).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: task.id }), "cag-aaaaaaaaaaaaaaaaaaaaaaaa");
+    });
+
+    it("keeps the line but not the button when the viewer may not chat with the owner", () => {
+      window.history.replaceState(null, "", "/work?task=task_owned");
+      mount([owned({ ownerConversation: undefined })], { onAskOwner: vi.fn() });
+      expect(screen.getByText(note)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Ask Shiba" })).toBeNull();
+    });
+
+    it.each([["chat", true], ["view", false]])("reads the viewer's own access (%s) while a live row has no chat link yet", async (access, offered) => {
+      const fetchMock = vi.fn(async () => Response.json({ employees: [{ employeeId: "cag-aaaaaaaaaaaaaaaaaaaaaaaa", access, places: [] }] }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const onAskOwner = vi.fn();
+        window.history.replaceState(null, "", "/work?task=task_owned");
+        mount([owned({ ownerConversation: undefined })], { onAskOwner });
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        await act(async () => { await Promise.resolve(); });
+        if (!offered) return void expect(screen.queryByRole("button", { name: "Ask Shiba" })).toBeNull();
+        fireEvent.click(await screen.findByRole("button", { name: "Ask Shiba" }));
+        expect(onAskOwner).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "task_owned" }), "cag-aaaaaaaaaaaaaaaaaaaaaaaa");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("says nothing for a run, a finished task or a person's task", () => {
+      for (const over of [{ roomId: "room", runId: "run", status: "running" }, { status: "done" }, { ownerId: "human:me", assigneeActorId: "human:me", assigneeKind: "human" }] as Partial<TeamWorkItem>[]) {
+        window.history.replaceState(null, "", "/work?task=task_owned");
+        mount([owned(over)]);
+        expect(screen.getByLabelText("Task details")).toBeTruthy();
+        expect(screen.queryByText(/does not start this by itself/)).toBeNull();
+        cleanup();
+      }
+    });
+
+    it("says it once above the task box after such a task is made", async () => {
+      const task = owned();
+      const onCreateTask = vi.fn(async () => task);
+      mount([task], { onCreateTask, onAskOwner: vi.fn() });
+      expect(screen.queryByText(note)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Needs you/ }));
+      const input = screen.getByRole("textbox", { name: "Describe a task" });
+      fireEvent.change(input, { target: { value: task.title } });
+      await act(async () => { fireEvent.submit(input.closest("form")!); });
+      expect(screen.getByText(note)).toBeTruthy();
+      // The new task is on screen, whatever filter was chosen.
+      expect(within(screen.getByRole("region", { name: "List view" })).getByText(task.title)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Close this note" }));
+      expect(screen.queryByText(note)).toBeNull();
+    });
+  });
+
+  it("puts the cursor in the task box for a New task from another page", async () => {
+    const onNewTaskFocused = vi.fn();
+    render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onCreateTask={vi.fn()} focusNewTask onNewTaskFocused={onNewTaskFocused} />);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Describe a task" })));
+    expect(onNewTaskFocused).toHaveBeenCalledOnce();
+  });
+
   describe("reviewer decisions", () => {
     const reviewed = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
-      ...sharedTask, id: "task_review", title: "Pricing page copy", status: "in-review", ownerId: "human:owner", assigneeActorId: "human:owner",
+      ...savedTask, id: "task_review", title: "Pricing page copy", status: "in-review", ownerId: "human:owner", assigneeActorId: "human:owner",
       reviewerId: "human:me", version: 1, ...over,
     });
     const open = (tasks: TeamWorkItem[], actor = "human:me") => {
       window.history.replaceState(null, "", "/work?task=task_review");
-      return render(<WorkView workspaceId="workspace-1" currentActorId={actor} onScopeChange={vi.fn()} sharedTasks={tasks} />);
+      return render(<WorkView workspaceId="workspace-1" currentActorId={actor} sharedTasks={tasks} />);
     };
 
     it("lists in-review tasks you review and blocked tasks you own or review in Needs you", () => {
-      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" onScopeChange={vi.fn()} sharedTasks={[
+      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" sharedTasks={[
         reviewed(),
         reviewed({ id: "t2", title: "Someone else reviews", reviewerId: "human:you" }),
         reviewed({ id: "t3", title: "Stuck on legal", status: "in-progress", blocked: true, ownerId: "human:me", reviewerId: undefined }),
         reviewed({ id: "t4", title: "Stuck but not mine", status: "in-progress", blocked: true, ownerId: "human:you", reviewerId: "human:you" }),
       ]} />);
-      const needsYou = screen.getByRole("region", { name: "Needs you" });
-      expect(within(needsYou).getByRole("button", { name: "Pricing page copy In review" })).toBeTruthy();
-      expect(within(needsYou).getByRole("button", { name: "Stuck on legal Blocked" })).toBeTruthy();
-      expect(within(needsYou).queryByText("Someone else reviews")).toBeNull();
-      expect(within(needsYou).queryByText("Stuck but not mine")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Needs you 2" }));
+      const list = within(screen.getByRole("region", { name: "List view" }));
+      expect(list.getByText("Pricing page copy")).toBeTruthy();
+      expect(list.getByText("Stuck on legal")).toBeTruthy();
+      expect(list.queryByText("Someone else reviews")).toBeNull();
+      expect(list.queryByText("Stuck but not mine")).toBeNull();
     });
 
     it("shows the decision buttons only to the named reviewer", () => {
@@ -685,7 +755,7 @@ describe("WorkView", () => {
         expect(init.method).toBe("POST");
         expect(JSON.parse(String(init.body))).toEqual({ decision: "send-back", reason: "Add pricing", expectedVersion: 1 });
         expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-        expect(within(screen.getByRole("region", { name: "Needs you" })).queryByText("Pricing page copy")).toBeNull();
+        expect(screen.getByRole("button", { name: "Needs you", hidden: true })).toBeTruthy();
       } finally {
         vi.unstubAllGlobals();
       }
@@ -706,13 +776,13 @@ describe("WorkView", () => {
 
   describe("marking a reviewed task done", () => {
     const reviewedTask = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
-      ...sharedTask, id: "task_locked", title: "Locked copy", status: "in-progress", ownerId: "human:me", assigneeActorId: "human:me",
+      ...savedTask, id: "task_locked", title: "Locked copy", status: "in-progress", ownerId: "human:me", assigneeActorId: "human:me",
       reviewerId: "human:you", ...over,
     });
     const mount = (task: TeamWorkItem, extra: Record<string, unknown> = {}) => {
       const onUpdateTask = vi.fn();
       window.history.replaceState(null, "", "/work");
-      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" onScopeChange={vi.fn()} sharedTasks={[task]} onUpdateTask={onUpdateTask} {...extra} />);
+      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" sharedTasks={[task]} onUpdateTask={onUpdateTask} {...extra} />);
       return onUpdateTask;
     };
 
@@ -726,7 +796,7 @@ describe("WorkView", () => {
         return present;
       };
       expect(await menuHasDone()).toBe(false);
-      fireEvent.click(within(screen.getByRole("navigation", { name: "Work pages" })).getByRole("button", { name: "Board" }));
+      fireEvent.click(screen.getByRole("button", { name: "Board" }));
       expect(await menuHasDone()).toBe(false);
       const store = new Map<string, string>();
       const dataTransfer = { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" };

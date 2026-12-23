@@ -278,7 +278,7 @@ describe("the list of apps", () => {
     catalogExtra = { configured: false };
     items = [item({ providerKey: "slack", name: "Slack", connectable: false, source: "static" })];
     show({ workspaceRole: "owner" });
-    expect(await screen.findByText("App connections are not set up yet. Add COMPOSIO_API_KEY to turn them on.")).toBeTruthy();
+    expect(await screen.findByText("App connections are not set up yet. The person who runs this Shiba must add a Composio key first.")).toBeTruthy();
     cleanup();
     show();
     expect(await screen.findByText("App connections are not set up yet. Ask your team owner.")).toBeTruthy();

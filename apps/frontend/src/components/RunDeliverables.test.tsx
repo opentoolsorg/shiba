@@ -213,7 +213,7 @@ describe("run deliverables", () => {
     expect(screen.getByRole("button", { name: "Create revision approval" })).toBeTruthy();
     expect(calls).toHaveLength(2); // Saving a review never creates/approves work automatically.
     fireEvent.click(screen.getByRole("button", { name: "Create revision approval" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Review it in Approvals before work starts."));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Review it in Needs you before work starts."));
     expect(calls[2]?.url).toBe("/api/runs/latest-run/deliverables/0/revision?session=session+one");
     expect(JSON.parse(String(calls[2]?.init?.body)).commandId).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.parse(String(calls[2]?.init?.body))).toMatchObject({

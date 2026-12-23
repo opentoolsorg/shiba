@@ -17,13 +17,13 @@ To install ready-made skills or upload a `SKILL.md` file, use the [skills market
 
 | Kind | When employees use it | What must happen first |
 | --- | --- | --- |
-| Instruction skill | During **Work**, when an employee finds it useful for the task | Someone enables it. |
-| **Run-attached skills** | In one run, when you attach it to the task | Its owner reviews and activates it, and you approve the run. |
+| **For all work** | During **Work**, when an employee finds it useful for the task | Someone enables it. |
+| **For one task** | In one run, when you add it to the task | Its owner reviews and activates it, and you approve the run. |
 
 ## Reuse instructions during work
 
-1. Open **Skills**. In a team workspace, select **Team instruction skills**.
-2. Choose **New Skill**.
+1. Open **Skills**, and select **For all work**.
+2. Choose **New skill**.
 3. Add a clear name, a description and the instructions. Then save.
 4. Read the instructions again, and enable the skill. A new team skill starts disabled.
 
@@ -33,10 +33,10 @@ A **Personal** skill belongs to your account. A **Workspace** skill is shared wi
 
 ## Attach a reviewed version to a run
 
-Use a run-attached skill when an approval must record the exact instructions.
+Use a skill of the kind **For one task** when an approval must record the exact instructions.
 
-1. Open **Skills → Run-attached skills**.
-2. Save a draft, or install a template as a draft.
+1. Open **Skills**, and select **For one task**.
+2. Choose **New skill** and save a draft, or add a template as a draft.
 3. Read the instructions and choose **Mark reviewed**.
 4. Choose **Activate reviewed version**.
 5. In the task composer, open the **+** menu, choose **Skills**, and select the skills.
@@ -52,7 +52,7 @@ In a team workspace, a member can save and edit private drafts. Only that member
 
 An active skill is visible to everyone in the workspace.
 
-> **Personal workspaces share skills.** All personal workspaces on one Shiba installation share **Workspace** skills and active run-attached skills. Other people who use a personal workspace there can read and use them. Do not put private information in one.
+> **Personal workspaces share skills.** All personal workspaces on one Shiba installation share **Workspace** skills and active skills of the kind **For one task**. Other people who use a personal workspace there can read and use them. Do not put private information in one.
 
 ## Save a completed run as a draft
 
@@ -71,7 +71,7 @@ The saved skill is a template. When you attach it, the new run needs its own app
 
 Skills are saved to your signed-in account or selected workspace. If you cannot find one, check the account, the workspace and the kind of skill. Then check whether it is disabled or archived.
 
-Your browser can still hold skills from an old version of Shiba. **Run-attached skills** then shows **Import legacy skills as drafts**. The import keeps the old copies and creates drafts for review.
+Your browser can still hold skills from an old version of Shiba. **Skills → For one task** then shows **Import legacy skills as drafts**. The import keeps the old copies and creates drafts for review.
 
 Disable a skill when employees must stop using it. This does not cancel a run that already started, so check the task as well.
 

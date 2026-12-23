@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { ApprovalsView } from "./ApprovalsView";
+import { NeedsYouView } from "./NeedsYouView";
 import { WorkView } from "./WorkView";
 
 afterEach(() => {
@@ -18,20 +18,10 @@ describe("a failed load is not an empty list", () => {
     expect(screen.queryByText("0 open")).toBeNull();
   });
 
-  it("Approvals hides the pending count when the queue failed to load", () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ entries: [] }) })));
-    render(
-      <ApprovalsView
-        pendingApprovals={[]}
-        decisions={{}}
-        onDecideApproval={vi.fn()}
-        storedApprovals={[]}
-        storedApprovalDecisions={{ decisions: {}, conflicts: {}, receipts: {}, decide: vi.fn() }}
-        decidedStoredApprovals={[]}
-        storedApprovalsError="Approvals request failed: 500"
-      />,
-    );
+  it("Needs you says which list failed instead of claiming that nothing waits", () => {
+    render(<NeedsYouView items={[]} failed={["approvals"]} onRefresh={vi.fn()} onOpenProblem={vi.fn()} onOpenTask={vi.fn()} onOpenRun={vi.fn()} approvals={null} />);
+    expect(screen.getByRole("alert").textContent).toContain("We could not load your approvals.");
+    expect(screen.queryByText("Nothing needs you")).toBeNull();
     expect(screen.queryByText("0 open")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Needs approval" })).toBeTruthy();
   });
 });

@@ -84,7 +84,8 @@ describe("employee link selector", () => {
       expect(readEmployeeLink(search)).toEqual({ employeeId, workspaceId: null });
     }
     expect(employeeLinkHref({ employeeId, workspaceId, section: "tools" })).toBe(`/custom-agents/?employee=${employeeId}&workspace=${workspaceId}&section=tools`);
-    expect(employeeLinkHref({ employeeId, workspaceId: null, section: "profile" })).toBe(`/custom-agents/?employee=${employeeId}`);
+    expect(employeeLinkHref({ employeeId, workspaceId: null, section: "profile" })).toBe(`/custom-agents/?employee=${employeeId}&section=profile`);
+    expect(employeeLinkHref({ employeeId, workspaceId: null })).toBe(`/custom-agents/?employee=${employeeId}`);
   });
 
   it("is not mistaken for a malformed room link", () => {
@@ -120,9 +121,16 @@ describe("resolving an employee link", () => {
     expect(resolveEmployeeLink(link, { ...context(), directory: { ...directory(), loading: true } })).toEqual({ kind: "loading" });
     expect(resolveEmployeeLink({ employeeId, workspaceId }, context())).toEqual({ kind: "loading" });
     expect(resolveEmployeeLink({ employeeId, workspaceId }, context({}, workspaceId))).toEqual({ kind: "found", employee });
-    expect(resolveEmployeeLink(link, context({}, workspaceId))).toEqual({ kind: "loading" });
     expect(resolveEmployeeLink(link, context({ agents: { enabled: true, loading: true, error: null, records: [] } }))).toEqual({ kind: "loading" });
     expect(resolveEmployeeLink(link, context({ agents: { enabled: false, loading: false, error: null, records: [] } }))).toEqual({ kind: "loading" });
+  });
+
+  it("reads a link without a workspace as the open team, and says the same for every employee that is not in its list", () => {
+    expect(resolveEmployeeLink(link, context({}, workspaceId))).toEqual({ kind: "found", employee });
+    expect(resolveEmployeeLink(link, context({ personalAllowed: false }, workspaceId))).toEqual({ kind: "found", employee });
+    const elsewhere = { employeeId: otherId, workspaceId: null };
+    expect(resolveEmployeeLink(elsewhere, context({}, workspaceId))).toEqual({ kind: "unavailable" });
+    expect(resolveEmployeeLink(link, context({}, foreignWorkspaceId))).toEqual({ kind: "unavailable" });
   });
 
   it("reports a failed roster load separately from an unavailable employee", () => {
@@ -153,11 +161,19 @@ describe("employee link route", () => {
     expect(result.current.link).toEqual({ employeeId, workspaceId: foreignWorkspaceId });
   });
 
-  it("returns a team-scoped personal link to the personal workspace", async () => {
-    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}`);
-    const value = directory(workspaceId);
-    renderHook(() => useEmployeeLinkRoute(actor, value));
-    await waitFor(() => expect(value.selectWorkspace).toHaveBeenCalledWith(""));
+  it("never switches the workspace on a link that names none, and drops it when the reader switches", async () => {
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&section=tools`);
+    let value = directory(workspaceId);
+    const { result, rerender } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(value.selectWorkspace).not.toHaveBeenCalled();
+    expect(result.current.link).toEqual({ employeeId, workspaceId: null, section: "tools" });
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+    expect(result.current.link).not.toBeNull();
+    value = { ...value, selectedWorkspaceId: "" };
+    rerender();
+    await waitFor(() => expect(result.current.link).toBeNull());
+    expect(value.selectWorkspace).not.toHaveBeenCalled();
   });
 
   it("opens an address without a workspace in the workspace that is open, and never switches it", async () => {
@@ -257,7 +273,8 @@ describe("employee link route", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(value.selectWorkspace).not.toHaveBeenCalled();
     expect(result.current.link).toEqual({ employeeId, workspaceId: null });
-    expect(resolveEmployeeLink(result.current.link, context({ personalAllowed: false }, workspaceId))).toEqual({ kind: "unavailable" });
+    const noneListed = { enabled: true, loading: false, error: null, records: [] };
+    expect(resolveEmployeeLink(result.current.link, context({ personalAllowed: false, agents: noneListed }, workspaceId))).toEqual({ kind: "unavailable" });
   });
 
   it("reads the selector only on the Employees route", async () => {

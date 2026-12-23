@@ -187,14 +187,7 @@ export function ChatsPanel({
       {scope === "personal" ? (
         <PanelGroup
           label="Recents"
-          emptyText={normalizedQuery ? "No chats match your search" : loading ? "Loading threads…" : "No personal chats yet"}
-          action={
-            onNewChat ? (
-              <PanelIconButton label="New chat" onClick={onNewChat}>
-                <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
-              </PanelIconButton>
-            ) : undefined
-          }
+          emptyText={normalizedQuery ? "No chats match your search" : loading ? "Loading chats…" : "No personal chats yet"}
         >
           {filteredSessions.map((session) => {
             const isSelected = session.id === active;

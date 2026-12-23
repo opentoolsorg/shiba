@@ -51,9 +51,9 @@ export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "threads", label: "Chats", description: "Conversations, rooms, and live sessions" },
   { id: "work", label: "Work", description: "Tasks, board, timeline, and runs" },
   { id: "files", label: "Files", description: "Files, notes, projects, and outputs" },
-  { id: "integrations", label: "Apps", description: "Connected apps, marketplace, MCP, spaces, and mailbox" },
+  { id: "integrations", label: "Apps", description: "Connected apps and apps to add" },
   { id: "automations", label: "Automations", description: "Automations & Triggers" },
-  { id: "settings", label: "Settings", description: "Members, providers, and operator settings" },
+  { id: "settings", label: "Settings", description: "Members, AI and spending, your account and more" },
 ];
 
 /** Canonical flat destinations: one per area. */
@@ -64,12 +64,12 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   ...APP_NAV_ITEMS,
   { id: "home", label: "Home", description: "Needs you, working now, and recent completions" },
   { id: "memory", label: "Memory", description: "Facts, sources, sessions and wiki" },
-  { id: "operations", label: "Inbox", description: "Operational approvals, stalls and orphaned work" },
+  { id: "operations", label: "Needs you", description: "Approvals, questions and problems" },
   { id: "tasks", label: "Tasks", description: "Agent task queues & handoff" },
   { id: "diff", label: "Pull requests", description: "Code Changes & Git Diffs" },
   { id: "activity", label: "Activity", description: "Workspace activity & event log" },
   { id: "analytics", label: "Analytics", description: "Usage & Run Insights" },
-  { id: "approvals", label: "Approvals", description: "Review & Decision Queue" },
+  { id: "approvals", label: "Needs you", description: "Approvals, questions and problems" },
   { id: "swarm", label: "Swarm", description: "Run Lanes, Modes & Share Links" },
   { id: "collaboration", label: "Collaboration", description: "Group chats for people and AI employees" },
   { id: "team", label: "Team", description: "Workspaces, members and invitations" },
@@ -77,7 +77,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "skills", label: "Skills", description: "Your Saved Skills" },
   { id: "spaces", label: "Spaces", description: "Hosted coworker mini-apps" },
   { id: "jobs", label: "Jobs", description: "Ready-made work: give Shiba a call, get a draft" },
-  { id: "employee-tools", label: "Tool policy", description: "Employee tool grants & approvals" },
+  { id: "employee-tools", label: "What it may do", description: "The tools that each AI employee may use" },
   { id: "agents", label: "MCP", description: "Client configuration, gateway & agent tokens" },
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
   { id: "library", label: "Library", description: "Files, attachments, deliverables and generated outputs" },
@@ -85,7 +85,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "pages", label: "Pages", description: "Hosted pages, dashboards and reports" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
-  { id: "marketplace", label: "Marketplace", description: "Apps, agents, skills and extension types" },
+  { id: "marketplace", label: "Apps", description: "Old address of the Apps page" },
   { id: "remote", label: "Remote Access", description: "Paired Local Computers & Daemon Fleet" },
 ];
 
@@ -115,12 +115,16 @@ interface AppAreaDefinition {
 }
 // Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
 // console, so coding-run pull requests are not a navigation destination.
-const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff"]);
+// `approvals` is the older address of the Needs you page, which the menu opens as `operations`.
+// Apps is one page: the old Marketplace address opens it, and its Advanced list opens MCP, Spaces and Mailbox.
+// Settings lists its own pages beside itself, so the menu shows only the heading.
+// Group chats are a tab of a team's Chats page, so their own address opens the same page.
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "approvals", "collaboration", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
 // Menu order. Home to Apps are always visible, then the employees, then More, then Settings.
 // The heading opens `defaultView`; the menu lists the other views under it. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "home", label: "Home", defaultView: "home", views: ["home"] },
-  { id: "needs-you", label: "Needs you", defaultView: "approvals", views: ["approvals", "operations"] },
+  { id: "needs-you", label: "Needs you", defaultView: "operations", views: ["operations", "approvals"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "tasks", "swarm", "diff"] },
   { id: "extensions", label: "Apps", defaultView: "integrations", views: ["integrations", "marketplace", "agents", "spaces", "inbox"] },
@@ -147,6 +151,7 @@ export const TEAM_WORKSPACE_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>
   "team",
   "work",
   "operations",
+  "approvals",
   "threads",
   "collaboration",
   "custom-agents",
@@ -287,7 +292,6 @@ export function readNavigationView(pathname: string, search: string): AppNavView
 /** Destination labels distinguish a surface from its containing area. */
 export function navigationLabel(view: AppNavView): string {
   const labels: Partial<Record<AppNavView, string>> = {
-    work: "Board & timeline",
     settings: "General",
     team: "Members",
     collaboration: "Group chats",

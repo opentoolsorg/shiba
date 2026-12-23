@@ -37,7 +37,7 @@ function renderPalette(onOpenBot = vi.fn()) {
   render(
     <CommandPalette
       open workspaceId={workspaceId} roomThreadOpen={false} needsYouCount={1} settings={settings}
-      onClose={() => {}} onNewTask={() => {}} onNewChannel={() => {}} onOpenBot={onOpenBot}
+      onClose={() => {}} onNewTask={() => {}} onOpenBot={onOpenBot}
       onOpenChat={() => {}} onOpenTask={() => {}} onOpenSettings={() => {}} onOpenNeedsYou={() => {}}
       onToggleTheme={() => {}} onOpenShortcuts={() => {}} onInsertAgentMention={() => {}}
       onSearchAll={() => {}} onMessageAbout={() => {}}
@@ -73,6 +73,27 @@ describe("CommandPalette", () => {
     expect(screen.getByRole("group", { name: "Employees" })).toBeTruthy();
   });
 
+  it("gives an employee the role and look that the other pages use", async () => {
+    render(
+      <CommandPalette
+        open workspaceId={workspaceId} roomThreadOpen={false} settings={settings} employees={[{ id: "fixer", name: "Talia", role: "design" }]}
+        onClose={() => {}} onNewTask={() => {}} onOpenBot={() => {}}
+        onOpenChat={() => {}} onOpenTask={() => {}} onOpenSettings={() => {}} onOpenNeedsYou={() => {}}
+        onToggleTheme={() => {}} onOpenShortcuts={() => {}} onInsertAgentMention={() => {}}
+        onSearchAll={() => {}} onMessageAbout={() => {}}
+      />,
+    );
+    const row = await screen.findByRole("option", { name: /^Talia/ });
+    expect(row.querySelector("[data-employee-role]")?.getAttribute("data-employee-role")).toBe("design");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "ta" } });
+    await vi.waitFor(() => expect(searches.length).toBe(1));
+    const task = { snippet: "", updatedAt: Date.now(), status: "todo" };
+    searches[0]?.resolve({ chats: [], tasks: [{ ...task, taskId: "t1", title: "target one", ownerId: "agent:fixer" }, { ...task, taskId: "t2", title: "target two", ownerId: "human:sam@example.test" }] });
+    expect((await screen.findByRole("option", { name: /target one/ })).querySelector("[data-employee-role]")?.getAttribute("data-employee-role")).toBe("design");
+    // A person never gets the face of an employee.
+    expect(screen.getByRole("option", { name: /target two/ }).querySelector("[data-employee-role]")).toBeNull();
+  });
+
   it("lists extra navigation actions before the user types a query", async () => {
     render(
       <CommandPalette
@@ -84,7 +105,7 @@ describe("CommandPalette", () => {
         extraActions={[{ id: "nav-collaboration", label: "Go to Collaboration", run: () => {} }]}
         onClose={() => {}}
         onNewTask={() => {}}
-        onNewChannel={() => {}}
+       
         onOpenBot={() => {}}
         onOpenChat={() => {}}
         onOpenTask={() => {}}
@@ -167,7 +188,7 @@ describe("CommandPalette", () => {
     render(
       <CommandPalette
         open workspaceId={workspaceId} roomThreadOpen={false} needsYouCount={0} settings={settings}
-        onClose={() => {}} onNewTask={() => {}} onNewChannel={() => {}} onOpenBot={() => {}}
+        onClose={() => {}} onNewTask={() => {}} onOpenBot={() => {}}
         onOpenChat={() => {}} onOpenTask={() => {}} onOpenKnowledge={onOpenKnowledge} onOpenSettings={() => {}} onOpenNeedsYou={() => {}}
         onToggleTheme={() => {}} onOpenShortcuts={() => {}} onInsertAgentMention={() => {}}
         onSearchAll={() => {}} onMessageAbout={() => {}}

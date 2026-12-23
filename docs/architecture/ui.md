@@ -98,10 +98,21 @@ The exact route names can change during implementation. The required property is
 that approvals, employees, goals, runs, deliverables, and publication receipts
 are independently addressable.
 
-Settings pages are addressable today as `/settings/?section=<id>`. Six sections read
+Settings opens on seven links: General, Members, AI and spending, Slack and Teams, Account,
+Notifications and Appearance. Everything else is behind the Advanced switch, which Apps shares
+(`advanced-switch.ts`). `settings-section-labels.ts` is the one owner of the section ids, the links, the
+older ids (`overview` and `experimental`) and which section works in a team. A team's menu lists only
+sections that work for a team. A direct link to an advanced section always opens it and marks its link. A
+direct link to a personal section in a team shows the personal-workspace notice. An invited person has no
+personal workspace, so the notice says that only the person who runs this Shiba can open the page, and has no
+button. Account, Notifications and Appearance belong to the person and open in every team. Some sections have no link
+of their own: Billing, Usage and Providers mark AI and spending, and Slack import marks Slack and Teams.
+
+Settings pages are addressable today as `/settings/?section=<id>`. A bare `/settings/` opens General. Six sections read
 real state in the scope the app is in (`components/settings/`): `workspace`, `members`,
-`connections`, `billing`, `usage` and `integrations`. Each page makes authorized GET
-reads only and holds no credential, grant or purchase control. `workspace` and
+`connections`, `billing`, `usage` and `integrations`. They hold no credential, grant or purchase
+control. In a team, `workspace` (General) can also rename the workspace. `ai` (AI and spending) puts the AI key or the personal
+providers, the credits and the usage breakdown on one page, from the existing cards. `workspace` and
 `members` read `GET /api/workspaces/:id`; a record or member that names another
 workspace is refused. `connections` reads `GET /api/workspace-integrations/connections`
 for a team and `GET /api/integrations/provider/connections` for a personal scope; it
@@ -117,11 +128,41 @@ renders a retryable error.
 
 The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
 holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work and Apps;
-Employees with up to eight people; More with Files, Skills, Memory and Automations; then Settings.
-A heading opens the area's own page, and the current area unfolds its other pages under it. There is
+Employees with up to eight people, and a `+` to hire where the person may; More with Files, Skills, Memory and Automations; then Settings.
+A heading opens the area's own page, and the current area unfolds its other pages under it. Employees
+opens one employee, so **All employees** is a page under it. A second
+address of the same page (`approvals`, or `collaboration` for a team's group chats) is in no menu. There is
 no second menu beside the page: a side panel exists only where a page has a list of its own
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
 sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
+
+Below `lg` (1024px) `PhoneTabBar` takes the place of the menu: Home (teams only), Needs you with its
+count, Chats, Work and More. A person has no Home, so Chats is first. It is the last row of the page
+column, so it never covers content, and it keeps the safe area of the phone. A page that ends with a
+message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`. The bar goes away
+while the on-screen keyboard is open. It is not drawn at all beside the computer menu. More opens the
+same `AppNavRail` list as a drawer, with Files, Skills and the rest directly in it. On a person's Chats
+page, the top bar opens the list of chats (`SessionsSidebar`).
+
+Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
+apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
+cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is
+signed out or the connector service is not set up. A team member asks for an app from the tile, and an
+owner or admin sees the open requests above the list. Everything for a developer or for setup is behind
+Advanced at the end (`AdvancedApps`). The switch is off at first and stays as the person left it in that
+browser (`advanced-switch.ts`). Each part has its own address, `/settings/?tab=integrations&integration=<part>`,
+and `apps-parts.ts` is the one owner of those names and of the older ones (`?marketplace=`, `mcps`, the
+Slack and Discord install returns). An invited person does not see MCP servers, MCP clients and tokens,
+Custom APIs or **Add it as a custom app**, also as a team owner: the server keeps these for the person who
+runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
+keep their own views and addresses, but only the Advanced list links to them.
+
+One thing has one name on screen: Apps (not extensions, connectors or integrations), Needs you (not
+inbox or approvals), Work, Chats with **New chat** (not thread), and What it may do (not tool policy).
+Harness, sandbox and slug are words for Advanced only. An employee without a role or title is an "AI
+employee", never "Custom". An empty Chats, Files, Skills or Apps page says in one line what it is for
+and has one button. The Channels tab shows only when the workspace has a channel, because nothing in
+the dashboard can make one. A room task takes its name from the first line of its text.
 
 An employee row shows the face, the name, "Needs you" or "Working" when that is known, and the title
 of the newest thread or task. It says nothing for a quiet or unknown state. The rows are left out
@@ -130,42 +171,168 @@ team workspace polls it on every page.
 
 Menus list only pages that open in the selected workspace. `isViewListedForScope`
 (`apps/frontend/src/app-navigation.ts`) is the one rule, and the menu, the phone drawer, search and
-the Alt+number shortcuts all read it. A team does not see Approvals,
-Tasks, Swarm, Activity, Tool policy, Chief of staff, Automations, Outputs, Spaces,
+the Alt+number shortcuts all read it. A team does not see
+Tasks, Swarm, Activity, What it may do (`employee-tools`), Chief of staff, Automations, Outputs, Spaces,
 Mailbox or Analytics until each one works for a team: add the view to
 `TEAM_WORKSPACE_VIEWS` when it does. For a team, Memory is named Company brain. The menu shows it only
 after `GET /api/brain/settings` answers, and hides it on a 404, which means that the deployment has
-the brain off. An unlisted page keeps its address, and a direct link in a team shows the
+the brain off. In the same way, Files lists Pages only when `GET /api/pages` does not answer 404
+(`hosted-pages-menu.ts`). An unlisted page keeps its address, and a direct link in a team shows the
 personal-workspace notice.
 
+Home (`components/DashboardView.tsx`) is one narrow column in a personal and a team workspace. Its only
+title is a greeting from the clock of the device. The blocks have a fixed order, and an empty block does
+not show:
+
+1. Needs you: the newest three entries of the Needs you list, then "N more in Needs you". Home and the
+   page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
+   team approval starts closed: **Review** opens the exact content, and Approve is only there.
+2. Setup (`TeamStartCard`) while a team is new. Only the next step shows, with the count of done
+   steps. **Show all steps** lists the others, and a press on one opens that step. The first-job choices belong to the step "Get your first result". A team has no other checklist: the ring
+   at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
+3. The message box (`AskEmployee.tsx`). In a team it sends: the text waits in `runtime-drafts.ts`, and the
+   employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
+   Without an AI key, or after 30 seconds, the text goes in the message box of the chat. A person's own
+   workspace only opens the chat with the text in place, because the model and the computer are chosen there. It offers only employees that the person may chat with, and the browser remembers
+   the last one for each workspace. Without an employee, one line says how to hire or who to ask.
+4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
+   of its starter pack first. They hide while the setup asks for the first job.
+5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A
+   Slack problem replaces the work and puts the row first.
+
+One button is blue: the open setup step, until the message box has text; then the send button. Without an
+open setup step it is always the send button, or **Hire an employee** when there is nobody to write to.
+An approval card keeps its own Approve button. Home shows no counts, no run history and no
+connection chip; one line appears when the personal connection fails or no provider is connected.
+
+Needs you is one page (`components/NeedsYouView.tsx`) in a personal and a team workspace. The menu
+opens it as `operations`; `approvals` is its older address and shows the same page. It is one list,
+newest first, built by `buildNeedsYouItems` (`state/needs-you.ts`), and the menu, search and the page
+count that same list. The sources are:
+
+| Entry | Source | Where it is decided |
+| --- | --- | --- |
+| Personal approval | chat tool calls and `GET /api/approvals` | On the card |
+| Team approval | shared tasks with `viewerCanApprove` | On the card (`RoomApprovalReview`), only by the requester |
+| Request of an AI employee | `GET /api/employee-tools/approvals` | On the card; an MCP request opens What it may do |
+| Question | `questions` of `GET /api/needs-you` | On the card (`UiBlockQuestions`) |
+| Team task to approve, review or unblock | `teamWorkNeedsYouReason` | In Work |
+| Problem | `GET /api/operational-inbox`, without its approvals | On the page that owns it |
+
+A problem is listed only when its page opens in the selected workspace, so a team does not see failed
+automations. A source that fails is named above the list with Try again, and then the page never says
+"Nothing needs you". An answered card stays with its result until the page closes, but it is not
+counted. Stopped runs (`blocked` of `GET /api/needs-you`), mentions and suggestions are not listed:
+nothing marks a stopped run as seen, and the bell owns mentions. The sources are read every 15 seconds
+on the page and on Home, and every minute elsewhere. An invited account owns no runs, so its Needs you does not read
+questions. The server leaves out the question of a run that ended, because nothing reads the answer; an
+app connection card stays, because it resumes its own paused call. Personal decisions and the audit log are under History.
+
+Work is one page (`WorkView`) with one title, a view switch (List, Board, Timeline, Organization, saved as
+`?view=`) and three filters: All, Assigned to me (teams only) and Needs you. The filters belong to the
+page, not to the address, and hold in List, Board and Timeline. Work has no side panel. **New task** in a
+team, from any page, opens Work with the cursor in "Describe a task" (`handleNewTask`).
+
+Skills is one page (`SkillsPage`): the title, one line, a switch for the two kinds, the saved skills, then the
+templates. **For one task** is a versioned skill of `/api/skills`: a person adds it to a task after **Mark
+reviewed** and **Activate reviewed version**, and its exact text is always open beside these two buttons.
+**For all work** is an instruction skill of `/api/v1/extensions/skills`: an employee finds it by itself once it
+is enabled. **New skill** is the only blue button, and the form is closed until a person opens it.
+
+Chats has one title and one **New chat** button. In a team, `CollaborationView` lists the rooms itself, and
+New chat (`RoomRail`) offers a group chat, the AI employees that the viewer may chat with (their own chat on
+the employee page) and the other members (a direct message). In the personal workspace the list is
+`AgentsPanel` under the title Chats: New chat starts a chat with Shiba, and each employee row has its own +.
+
+In a team, **Assign a task** in a chat makes a normal saved task when a person gets it (`createTaskRequest`, the
+same route as Work's own box). A chat message names the task, and `work-task-link.ts` shows the address in its last
+line as **Open in Work**. The whole workspace sees the task, so messages and notes of the chat are not copied into it.
+Only work for an AI employee is a handoff with an approval. A row in Work that comes from a handoff has a `roomId`
+(`isRoomTask`). The Work routes refuse every change of it, so the list and the panel show it read-only, with its owner
+and **Open chat**. Cancelled work, also a rejected request, has its own group in the list and a mark on the board.
+A direct message shows the other person's name. The stored title names both people, so `directMessagePeer` derives it.
+
+An AI employee that owns a saved team task does not start it: the owner is only a name on the row.
+`teamWorkWaitsForAsk` (`team-work-items.ts`) is the one rule for "nobody asked yet". The task says so and
+offers **Ask**, which opens the employee's chat with the task in the message box (`askEmployee`,
+`taskRequest`); the person sends it. The server's `ownerConversation` says who may ask. A live event has no
+such field, so until the next full read the viewer's access from `GET /api/custom-agents/surfaces` answers. Such a task never counts as "Working", whatever its planning status.
+The server stores a change of a task with field names and ids; `TaskActivity` shows them as words and names.
+
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
-`&workspace=ws_<id>` for a team workspace and `&section=profile|work|goals|tools|access`
-for one section of the page (`employee-links.ts`; no `section` means Profile, an
-unknown or repeated one is read as Profile). The selector is a request, not a
-grant: verified membership may select the workspace, and the employee opens only
+`&workspace=ws_<id>` for a team workspace and
+`&section=chat|result|work|goals|profile|tools|slack|access` for one part of the page
+(`employee-links.ts`; no `section` means the chat, and an unknown or repeated one is
+read as no section). A link without a workspace opens from the list of the workspace that is
+open and never switches it. The selector is a request, not a grant: verified membership may select the workspace, and the employee opens only
 if it is in the roster the reader already loads. Unknown, unauthorized and
 other-workspace ids share one "Employee unavailable" state. An archived employee
 the reader may list opens read-only (Chat and edit controls absent, Restore for a
 manager; queue create, reassign and cancel are hidden); it is looked up only after
 the active roster misses, with the same workspace headers. If that lookup fails the
 link shows "Employees could not be loaded" with Try again, not "unavailable". Queue
-controls on the Work section need chat or manage access and an active employee.
+controls in Tasks need chat or manage access and an active employee.
 The selector is read only on the Employees route. Opening pushes history; moving between sections replaces the entry, so Back returns to the
 roster; a workspace the reader picks always wins and drops the employee (replace),
 and a link never switches into a workspace the reader may not use.
 
-There is one employee page (`components/employees/EmployeePage.tsx`). The roster
-name and **Open** are real links to it; the roster has no second detail screen.
-Chat, Edit profile and Edit avatar are header actions, so a team workspace never
-opens on a dead end. A team page also has Start a room, which makes a shared
-room, and a Chat section: the member's own chat, paid by the company's AI key. Its
-composer waits only when the server says that no key or no reply is left.
-Sections: Profile (identity, instructions, boundaries), Chat (teams only), Work
-(threads, team task queue, recent work, runs, routines, outputs and memory
-links), Goals, Tools (read-only grants, Manage link) and Access (acts-as line, tool
-authority, team access editor).
+The Employees page has three columns. `AgentsPanel` at the left is the one list of
+employees: departments in a fixed order (`employee-departments.ts`), each active employee
+once, "Needs you" first, then "Working", then pinned people, then the latest work. A
+department without people does not show. The browser remembers which departments are closed,
+and a search (name, job, department) opens them. The menu opens the employee that the person
+used last (`last-employee.ts`), or the first one, in a team. Below `lg` there is no room for both, so it
+opens the page of all employees (`CustomAgentsView`). In a team that page is the same list in full, so
+it has no panel beside it. For a person the panel also holds the chats, so it stays, and the page hides
+its own list while the panel is open. Archived employees are only in its
+Archived tab, and Templates and Import are there too.
 
-Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The roster card and the page header only render the result (`EmployeeStatusChip`, text plus glyph). A source that cannot be read gives "Status unavailable", never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Profile shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
+There is one employee page (`components/employees/EmployeePage.tsx`): the chat in the
+middle and a panel with three tabs at the right. The address says which part is open:
+
+| Tab | Sections | What it holds |
+| --- | --- | --- |
+| Result | `result` | The last finished work that has something in it (`employee-result.ts`). The tab does not exist without one. |
+| Tasks | `work`, `goals` | Assigned tasks, recent work, runs, routines and goals. A list without rows does not show. |
+| Setup | `profile`, `tools`, `slack`, `access` | Rows that open in place: Instructions, Apps, Slack, Who can use it, Department, Advanced. |
+
+Slug, version, harness, coding model, sandbox, repository and deliverables are only in
+Advanced. The page measures its own width, because the menu and the list take a part of the
+window. From 880px the panel is always open. From 660px a button opens it beside the chat.
+Below that, the tabs are above the chat and the panel takes its place; a chat that was on
+screen stays mounted, so its text is kept.
+
+In a team the middle is the member's own chat, paid by the company's AI key. Its composer
+waits only when the server says that no key or no reply is left. In the personal workspace
+the middle lists the employee's chats, and **Chat** opens the newest one on the thread page,
+where the conversation and its run tools are. The chat shows no
+status while it is quiet. While it works it says "Working…" with **Stop**, and near a limit it says how many
+characters are left or that the chat is long. The tools it used and its context are under "Steps and
+context". An archived team employee has no chat. Edit
+profile, Edit avatar, New chat (teams: a room with the employee), Archive and Delete are in the header menu,
+and a department saves from its row with the same versioned PATCH.
+
+Hiring starts with one question, "What takes your time every week?", then a name
+(`HireForm.tsx`, `employee-hire.ts`). The answer picks a role by whole words, with no model, and
+the person can change it. The answer goes to the top of the instructions, before the rules of the
+role. Nothing else is saved: no tool, app, model or access, and no work starts. A name that is in
+use gets a free slug, because this form never shows one. **Create employee** stays usable: when a word is
+missing, it puts the cursor in that field and says so. **More options** opens the full form with
+the same words, or the draft that the browser kept. The hire button, the `+` of the menu and the
+`+` of the list open the same question. In a team only an owner or admin can create an employee
+(the server decides), so a member has no `+`, and **Hire employee** on the page says who to ask.
+
+Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; a run and an `in-progress` room task are working; a saved task that nobody asked for is not). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim (`AgentAvatar` draws a dot only for work, a wait or a failure). Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
+
+A person who joined by invitation cannot start a run, whatever their workspace role
+(`refuseRestrictedEmployeeRun`; the reason is in [security-model.md](security-model.md)).
+`/api/whoami` answers `teamMember`, and `app.tsx` passes `canStartRuns`. Without it, a
+room shows **Assign a task** for people only and offers funded text sessions or the shared computer only when
+somebody set them up, Goals has no request button, and both say
+who can request the run (`run-access.ts`). Chat, mentions and Jobs stay open.
+An invited person also has no personal workspace. While they have a team, one is always selected
+(`personalAllowed` in `useTeamWorkspaceDirectory`), no switcher lists Personal, and a page that is not
+for teams says so without a button to leave.
 
 Edit profile opens the form from the employee page without leaving its address: the
 page pushes a marked history entry with the same URL, and Save or Cancel pops it so
@@ -182,14 +349,16 @@ the page depends on that read alone. An opened employee belongs
 to the scope it opened in: after a workspace switch the page shows a notice and
 reads nothing under the new workspace.
 
-Profile separates Reporting from Ownership. Manager links and direct reports
+Setup separates Reporting (in Department) from Ownership (in Who can use it). Manager links and direct reports
 come only from the visible active roster in the selected scope. A saved
 employee manager outside that roster reads “Manager unavailable”; “Not set”
 means there is no saved edge. Human manager names come from the existing team
 workspace member detail read, which attaches a display name only for an active
 member with one verified native account. Unresolved names use a neutral label,
-never an account ID. The roster's department filter uses the saved department
-or the role template's default and combines with search and role.
+never an account ID. A department is the saved one, or the role template's
+default when none is saved. It shows only as the group and in Setup. The row and the page show the job
+(`employeeJob`): the title, else the role. When the role names another department than the saved one, the
+first words of the hire answer replace it.
 
 Ownership names the workspace and the invoking member, not an inferred owner.
 Only a manager's authoritative employee access read can supply explicit manage
@@ -308,7 +477,7 @@ First make the product objects legible. Then polish the interface.
 
 ## 11. Accessibility and touch on the employee surfaces
 
-The Employees roster, the employee page and its sections are usable by keyboard
+The Employees list, the employee page and its sections are usable by keyboard
 and by touch alone.
 
 - Every pointer target is at least 24×24 CSS px, and controls reach 44 px under
@@ -318,9 +487,10 @@ and by touch alone.
 - Section and tab lists use the `ui-sdk` tab pattern, so arrow keys, Home and End
   move the selection and `aria-selected` follows it.
 - A focusable control always shows its 2 px outline; the page heading takes focus
-  on open so the reader lands at the top of the page.
+  on open so the reader lands at the top of the page. A message box is the exception: the rounded
+  box shows the focus (`messageBoxFocusClass`), so the text in it has no second outline.
 - Status changes surface through `role="status"`/`role="alert"` notices rather
-  than through live region on every card, so a refresh does not announce the
+  than through live region on every row, so a refresh does not announce the
   whole grid.
 - Motion stays under 150 ms and stops under `prefers-reduced-motion: reduce`.
 

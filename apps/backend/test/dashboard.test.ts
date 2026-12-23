@@ -58,7 +58,7 @@ import { AnalyticsView } from "../../frontend/src/components/AnalyticsView";
 import { AutomationsView } from "../../frontend/src/components/AutomationsView";
 import { DashboardView } from "../../frontend/src/components/DashboardView";
 import { DiffView } from "../../frontend/src/components/DiffView";
-import { ApprovalsView } from "../../frontend/src/components/ApprovalsView";
+import { NeedsYouView } from "../../frontend/src/components/NeedsYouView";
 import { OnboardingModal, ONBOARDING_STEPS } from "../../frontend/src/components/OnboardingModal";
 import { TaskForm } from "../../web/src/components/TaskForm";
 import { Tooltip } from "../../frontend/src/components/Tooltip";
@@ -102,28 +102,19 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Checking workspace access");
     expect(markup).not.toContain('data-testid="task-composer"');
   });
-  it("renders the dashboard overview and links to real capability surfaces", () => {
+  it("renders Home with a greeting and the way to a first employee", () => {
     const markup = renderToStaticMarkup(React.createElement(DashboardView, {
-      runs: [],
-      pendingApprovals: [],
-      storedApprovals: [],
-      connectionLabel: "Connected",
-      connectionTone: "ok",
-      runsError: null,
+      needsYou: { items: [], actions: { onRefresh: vi.fn(), onOpenProblem: vi.fn(), onOpenTask: vi.fn(), onOpenRun: vi.fn(), approvals: null } },
       onNavigate: vi.fn(),
-      onNewTask: vi.fn(),
-      onInspectRun: vi.fn(),
+      onHireEmployee: vi.fn(),
+      onOpenEmployee: vi.fn(),
+      onAskEmployee: vi.fn(),
+      onStartJob: vi.fn(),
     }));
 
-    expect(markup).toContain("Your work, decisions, and agents.");
-    expect(markup).toContain("Add useful context");
-    expect(markup).toContain("Meet your agents");
-    expect(markup).toContain("No runs yet");
-    // Retain capability-surface coverage alongside the shared overview copy.
-    expect(markup).toMatch(/<h1 id="dashboard-title"[^>]*>Home<\/h1>/);
-    expect(markup).toContain("Your AI employees");
-    expect(markup).toContain("No employees yet.");
-    expect(markup).toContain("Connect your tools");
+    expect(markup).toMatch(/<h1 id="dashboard-title"[^>]*>Good (morning|afternoon|evening)<\/h1>/);
+    expect(markup).toContain("Hire an employee");
+    expect(markup).toContain("Follow up after a call");
   });
 
   it("lands bare / on Employees, not the retired Home overview", () => {
@@ -269,7 +260,7 @@ describe("dashboard rendering", () => {
     expect(markup).not.toContain("Usage, Costs &amp; Run Metrics");
   });
 
-  it("renders standalone DiffView and ApprovalsView with empty states", () => {
+  it("renders standalone DiffView and NeedsYouView with empty states", () => {
     const diffMarkup = renderToStaticMarkup(
       React.createElement(DiffView, {
         runs: [],
@@ -281,24 +272,28 @@ describe("dashboard rendering", () => {
     expect(diffMarkup).not.toContain('aria-label="Select run for diff inspection"');
 
     const approvalsMarkup = renderToStaticMarkup(
-      React.createElement(ApprovalsView, {
-        pendingApprovals: [],
-        decisions: {},
-        onDecideApproval: vi.fn(),
-        storedApprovals: [],
-        storedApprovalDecisions: {
+      React.createElement(NeedsYouView, {
+        items: [],
+        onRefresh: vi.fn(),
+        onOpenProblem: vi.fn(),
+        onOpenTask: vi.fn(),
+        onOpenRun: vi.fn(),
+        approvals: {
           decisions: {},
-          conflicts: {},
-          receipts: {},
-          decide: async () => ({ status: "ignored" as const }),
+          onDecide: vi.fn(),
+          stored: {
+            decisions: {},
+            conflicts: {},
+            receipts: {},
+            decide: async () => ({ status: "ignored" as const }),
+          },
+          decided: [],
         },
-        decidedStoredApprovals: [],
-        storedApprovalsError: null,
       })
     );
-    expect(approvalsMarkup).toContain("Approvals");
-    expect(approvalsMarkup).toContain("No approvals waiting");
-    expect(approvalsMarkup).toContain("0 open");
+    expect(approvalsMarkup).toContain("Needs you");
+    expect(approvalsMarkup).toContain("Nothing needs you");
+    expect(approvalsMarkup).not.toContain("0 open");
     expect(approvalsMarkup).toContain("Audit log");
     expect(approvalsMarkup).not.toContain("Zero-Trust");
   });
@@ -356,11 +351,12 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Operator &amp; Self-Hosting Setup");
     expect(markup).toContain('role="checkbox"');
   });
-  it("renders the board sidebar toggle, task search, and chat control at its explicit route", () => {
+  it("renders the Work views, task filters, and chat control at its explicit route", () => {
     const markup = renderApp("work");
-    expect(markup).toContain('aria-label="Collapse sidebar"');
-    expect(markup).toContain('aria-expanded="true"');
-    expect(markup).toContain('aria-label="Search tasks"');
+    expect(markup).toContain('aria-label="Work views"');
+    expect(markup).toContain('aria-label="Show tasks"');
+    expect(markup).toContain('aria-label="Filter tasks"');
+    expect(markup).not.toContain('aria-label="Collapse sidebar"');
     expect(markup).toMatch(railArea("Work", true));
     expect(markup).toMatch(railArea("Chats"));
   });

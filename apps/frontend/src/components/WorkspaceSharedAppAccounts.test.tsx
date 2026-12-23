@@ -217,7 +217,7 @@ describe("workspace-shared app fixture flows", () => {
 
   it("mounts the team integrations branch without personal hooks and clears rows when access is revoked", async () => {
     const f = fixture(); f.seed();
-    render(<IntegrationsView workspaceId={workspaceA} workspaceRole="owner" actorId={owner} />);
+    render(<IntegrationsView initialPart="connectors" workspaceId={workspaceA} workspaceRole="owner" actorId={owner} />);
     await screen.findByText("Shared CRM fixture");
     expect(f.calls.every((call) => call.path.startsWith("/api/workspace-integrations/") || call.path === "/api/custom-agents" || call.path.startsWith("/api/skills/library"))).toBe(true);
     f.remove(); fireEvent.click(screen.getByRole("button", { name: "Refresh workspace accounts" }));
@@ -227,8 +227,7 @@ describe("workspace-shared app fixture flows", () => {
 
   it("loads owner Slack management only after an explicit request in the selected workspace", async () => {
     const f = fixture(); f.seed();
-    render(<IntegrationsView workspaceId={workspaceA} workspaceRole="owner" actorId={owner} />);
-    await screen.findByText("Shared CRM fixture");
+    render(<IntegrationsView initialPart="channels" workspaceId={workspaceA} workspaceRole="owner" actorId={owner} />);
     const open = screen.getByRole("button", { name: "Manage Slack installations" });
     expect(open.getAttribute("aria-expanded")).toBe("false");
     expect(f.calls.some((call) => call.path === "/api/slack/installations")).toBe(false);

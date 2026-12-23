@@ -51,7 +51,7 @@ Results do not go back to Linear. You read the result and any pull request link 
 ## Check that it works
 
 1. Delegate a small test issue to the agent.
-2. Open **Approvals** in Shiba. Check the task text and the repository.
+2. Open **Needs you** in Shiba. Check the task text and the repository.
 3. Reject it. No work should start.
 4. Delegate a second issue, approve it and read the result in Shiba.
 
