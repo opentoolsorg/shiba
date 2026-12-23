@@ -114,6 +114,9 @@ if(progress.activatedAt===null&&progress.dismissedAt===null&&!progress.draftTask
   passed('Dismiss the disposable account setup through the real UI');
 }
 await openAppView(page, "Integrations");
+// The catalog is behind Advanced on Apps, on the page with the accounts.
+await page.getByRole('button',{name:/^Advanced/}).click();
+await page.getByRole('link',{name:/^Accounts and access/}).click();
 await page.getByRole('button',{name:'Browse capability catalog',exact:true}).click();
 const catalog=await api('/api/capabilities?limit=50');
 assert(catalog.res.ok,'Authenticated capability directory returns '+catalog.res.status);
@@ -136,6 +139,8 @@ passed('Browse the authenticated registry-backed catalog, inspect required scope
 await openAppView(page, "Roster");
 // The hire form is its own screen, opened from the roster header.
 await page.getByRole('button',{name:'Hire employee',exact:true}).click();
+// The short form asks one question; the full form has the role templates and the coding fields.
+await page.getByRole('button',{name:'More options',exact:true}).click();
 await page.getByRole('button',{name:'Create employee',exact:true}).waitFor();
 if(marketing){
   await page.getByText('Use a role template',{exact:true}).click();
@@ -206,7 +211,7 @@ async function queue(task){
 }
 async function approveInUi(pointer){
   await openAppView(page, "Approvals");
-  const card=page.locator('div').filter({has:page.getByRole('button',{name:'Approve',exact:true})}).filter({hasText:pointer.task}).last();
+  const card=page.locator('[data-approval-id="'+pointer.approvalId+'"]');
   await card.getByText('Employee profile v1',{exact:true}).waitFor();
   if(marketing){
     const frozen=card.getByRole('list',{name:'Frozen required deliverables',exact:true});
