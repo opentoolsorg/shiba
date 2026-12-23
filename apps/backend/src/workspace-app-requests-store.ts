@@ -79,7 +79,7 @@ export async function readWorkspaceAppRequests(env: Env, reader: Pick<WorkspaceN
   ]);
   const membership = current?.results[0] as Pick<WorkspaceNativeMember, "role" | "version"> | undefined;
   if (!membership) return null;
-  const member = { workspaceId: reader.workspaceId, userId: reader.userId, ...membership };
+  const member = { ...reader, ...membership };
   return { member, answer: listAnswer(member, rows, voters) };
 }
 

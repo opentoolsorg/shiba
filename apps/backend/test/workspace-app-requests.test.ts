@@ -115,14 +115,15 @@ describe("workspace app requests with real routes and SQLite", { timeout: 20_000
     expect(manager.body).toMatchObject({ canManage: true });
     expect(manager.body.requests[0]!.requesters).toEqual([MEMBER, PEER]);
   });
-  it("reads the list and its own access check in one database call, beside the membership check", async () => {
+  it("reads the list beside the membership check, then checks the member once more", async () => {
     const f = await fixture();
     await f.ask(MEMBER);
     const trips = countD1Trips(f.env);
     for (const [email, requesters] of [[OWNER, [MEMBER]], [MEMBER, null]] as const) {
       const before = trips();
       expect((await f.call(email, "/requests")).body.requests).toMatchObject([{ voteCount: 1, requesters }]);
-      expect(trips() - before).toBe(2);
+      // The membership beside the list with its own check, then the membership beside the account.
+      expect(trips() - before).toBe(4);
     }
   });
   it.each([["removed", "status='removed'"], ["demoted", "role='member'"]])("returns no list to a manager %s while the list is read", async (_what, change) => {
@@ -135,6 +136,21 @@ describe("workspace app requests with real routes and SQLite", { timeout: 20_000
     });
     const refused = await f.call(ADMIN, "/requests");
     expect([refused.status, refused.body.error, refused.body.requests]).toEqual([403, "workspace_authority_changed", undefined]);
+  });
+  it.each([["removed", "status='removed'"], ["demoted", "role='member'"]])("returns no list to a manager %s after the list was read", async (_what, change) => {
+    const f = await fixture();
+    await f.ask(MEMBER);
+    const batch = f.env.AGENT_AUDIT.batch.bind(f.env.AGENT_AUDIT);
+    vi.spyOn(f.env.AGENT_AUDIT, "batch").mockImplementationOnce(async (statements) => {
+      const list = await batch(statements);
+      // The membership check beside the list ends first, so both saw a manager.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      f.sqlite.exec(`UPDATE team_workspace_memberships SET ${change},version=version+1 WHERE user_id='${ADMIN}'`);
+      return list as never;
+    });
+    const refused = await f.call(ADMIN, "/requests");
+    expect([403, 404]).toContain(refused.status);
+    expect(refused.body.requests).toBeUndefined();
   });
   it("answers from the ordinary checks when the early read fails", async () => {
     const f = await fixture();

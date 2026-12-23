@@ -12,7 +12,7 @@ import {
 } from "./workspace-integrations-store.js";
 import { closeAppRequestsForConnection, createWorkspaceAppRequest, decideWorkspaceAppRequest, listWorkspaceAppRequests, readWorkspaceAppRequests, withdrawWorkspaceAppRequest } from "./workspace-app-requests-store.js";
 import { decideWorkspaceAction, discoverWorkspaceActions, executeWorkspaceAction, listWorkspaceApprovals, requestWorkspaceAction } from "./workspace-integration-actions.js";
-import { resolveWorkspaceNativeAccount, resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
+import { isWorkspaceNativeAccountCurrent, resolveWorkspaceNativeAccount, resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { membersCanShareInWorkspace } from "./governance/governance-store.js";
 
 const BASE = "/api/workspace-integrations";
@@ -47,7 +47,7 @@ async function parse<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
   if (!result.success) throw new WorkspaceIntegrationError("workspace_request_invalid", 400);
   return result.data;
 }
-function sameMember(left: WorkspaceNativeMember, right: WorkspaceNativeMember | null) {
+function sameMember(left: Omit<WorkspaceNativeMember, "joinedAt">, right: WorkspaceNativeMember | null) {
   return right && left.accountId === right.accountId && left.workspaceId === right.workspaceId && left.userId === right.userId && left.role === right.role && left.version === right.version;
 }
 /** The app request list, read while the ordinary checks run. Null sends the request down the ordinary path, with its own errors. */
@@ -70,10 +70,18 @@ export async function handleWorkspaceIntegrations(request: Request, env: Env): P
   const auth = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
   if (auth instanceof Response) return auth;
   if (!auth.workspace || auth.principal || auth.orgId !== `team:${auth.workspace.workspaceId}`) return json({ error: "native_workspace_session_required" }, 403);
-  // Both reads must name the same member, role and version. The list came with its own check, so it needs none after it.
+  // Both reads must name the same member, role and version.
   const list = await early;
-  if (list && list.member.workspaceId === auth.workspace.workspaceId && list.member.userId === auth.workspace.userId
-    && list.member.role === auth.workspace.role && list.member.version === auth.workspace.version) return json(list.answer);
+  if (list && sameMember(list.member, { ...auth.workspace, accountId: list.member.accountId })) {
+    // Checked again after the list, like every other answer here, so a person who lost access meanwhile gets nothing.
+    const { accountId } = list.member;
+    const [latest, accountIsCurrent] = await Promise.all([
+      resolveOrgForApiRequest(request, env, { allowMemberWrite: true }), isWorkspaceNativeAccountCurrent(env, { ...auth.workspace, accountId }),
+    ]);
+    if (latest instanceof Response) return latest;
+    const current = accountIsCurrent && latest.workspace && !latest.principal ? { ...latest.workspace, accountId } : null;
+    return sameMember(list.member, current) ? json(list.answer) : json({ error: "workspace_authority_changed" }, 403);
+  }
   const member = await resolveWorkspaceNativeMember(request, env, auth.workspace);
   if (!member) return json({ error: "workspace_native_session_required", detail: "Workspace-shared accounts currently require a verified native account. Access-only identities are unavailable for this scope." }, 403);
   try {
