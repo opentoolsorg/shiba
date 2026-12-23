@@ -39,12 +39,15 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 /** The tables come with a database step that a person applies by hand, so they can be missing for a while. */
 const tablesMissing = (error: unknown) => /no such table: team_routine/.test(String(error));
 
-/** Hands a run to its employee, which works in the background. A copy that arrives again is dropped there. */
+/** The object of the employee drops a copy of the same attempt. */
+const ATTEMPT_MS = 30 * 60 * 1000;
+
+/** Hands a run to its employee, which works in the background. */
 async function dispatch(env: Env, run: RunToStart): Promise<void> {
   const response = await employeeRuntimeStub(env, run.orgId, run.employeeId).fetch("https://internal/internal/employee-runtime/surfaces/routine", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ routineId: run.routineId, runId: run.id }),
+    body: JSON.stringify({ routineId: run.routineId, runId: run.id, attempt: Math.floor(Date.now() / ATTEMPT_MS) }),
   });
   if (!response.ok) throw new Error(`routine run was not accepted: ${response.status}`);
 }

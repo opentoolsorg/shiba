@@ -49,10 +49,10 @@ describe("the routines of an employee", () => {
   });
 
   it("shows the newest result, and why the last start gave none", async () => {
-    server([routine({ enabled: false, nextRunAt: null, pausedReason: "This AI employee is archived.", runs: [run({ id: "2", status: "failed", result: null, error: "An owner needs to connect an AI key." }), run()] })]);
+    server([routine({ enabled: false, nextRunAt: null, pausedReason: "This AI employee was archived.", runs: [run({ id: "2", status: "failed", result: null, error: "An owner needs to connect an AI key." }), run()] })]);
     const list = await screen.findByRole("list", { name: "Routines" });
     expect(list.textContent).toContain("Off.");
-    expect(list.textContent).toContain("This AI employee is archived. Shiba turned the routine off.");
+    expect(list.textContent).toContain("This AI employee was archived. Shiba turned the routine off.");
     expect(list.textContent).toContain("No result, just now. An owner needs to connect an AI key.");
     expect(within(list).getByText("ideas").tagName).toBe("STRONG");
   });
@@ -85,6 +85,17 @@ describe("the routines of an employee", () => {
       { method: "DELETE", path: at, body: undefined },
     ]);
   });
+
+  it("saves with the version that the form opened with, so another person's change is not overwritten", async () => {
+    const { calls, state } = server([routine({ runs: [run({ id: "2" }), run({ status: "running", finishedAt: null, result: null })] })]);
+    await click("Edit Post ideas");
+    state.routines = [routine({ version: 4, prompt: "Ben's words.", enabled: false })];
+    // The page reads fast while a run is open.
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3), { timeout: 9_000 });
+    await click("Save routine");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toMatchObject({ expectedVersion: 3, routine: { prompt: "Write three ideas." } });
+  }, 12_000);
 
   it("is only a view for a member, waits while a run is open, and is absent without routines", async () => {
     server([routine({ runs: [run({ status: "running", result: null, finishedAt: null })] })], false);

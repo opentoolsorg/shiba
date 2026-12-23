@@ -10,7 +10,7 @@ import { ACTION, FIELD, MUTED, PRIMARY } from "./employee-styles";
 const LABEL = "flex min-w-0 flex-col gap-1 text-xs font-medium text-(--fg)";
 const CONTROL = `${FIELD} min-h-11 font-normal`;
 const moment = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const isOpen = (run: TeamRoutineRun | undefined) => run?.status === "queued" || run?.status === "running";
+const isOpen = (run: TeamRoutineRun) => run.status === "queued" || run.status === "running";
 const failure = (error: unknown) => error instanceof Error && !(error instanceof TypeError) ? error.message : "Shiba could not be reached. Try again.";
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
@@ -94,13 +94,13 @@ function RunRow({ run, open }: { run: TeamRoutineRun; open: boolean }): JSX.Elem
 export function TeamRoutines({ employeeId, employeeName, workspaceId }: { employeeId: string; employeeName: string; workspaceId: string }): JSX.Element | null {
   const [waiting, setWaiting] = useState(false);
   const { data, failed, refresh } = useTeamRoutines(employeeId, workspaceId, waiting);
-  /** The routine in the form, "new" for one that does not exist yet. */
-  const [editing, setEditing] = useState<string | null>(null);
+  /** The routine as it was when the form opened, so a change by another person is not overwritten. */
+  const [editing, setEditing] = useState<TeamRoutine | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
   const add = useRef<HTMLButtonElement>(null);
   const routines = data?.routines ?? [];
-  const open = routines.some(({ runs }) => isOpen(runs[0]));
+  const open = routines.some(({ runs }) => runs.some(isOpen));
   useEffect(() => setWaiting(open), [open]);
   // Without a routine, only a person who can add one sees this part.
   if (!data?.canChange && !routines.length) return null;
@@ -126,23 +126,23 @@ export function TeamRoutines({ employeeId, employeeName, workspaceId }: { employ
 
   return <section aria-label={`Routines of ${employeeName}`} className="rounded-(--radius-button) border border-(--border-1) bg-(--panel) p-3">
     <h3 className="text-xs font-medium text-(--fg)">Routines</h3>
-    <p className={`mt-0.5 text-[12px] ${MUTED}`}>{employeeName} starts these by itself at the set time. Each run uses one AI reply of your company. Everyone who can see {employeeName} can read the results.</p>
+    <p className={`mt-0.5 text-[12px] ${MUTED}`}>{employeeName} starts these by itself, within five minutes after the set time. Each run uses one AI reply of your company. Everyone who can see {employeeName} can read the results.</p>
     {failed ? <p role="status" className="mt-2 text-xs text-(--warning-fg)">The routines are not up to date.</p> : null}
     {routines.length ? <ul aria-label="Routines" className="mt-3 flex flex-col gap-2">
       {routines.map((routine) => <li key={routine.id} className="min-w-0 rounded-(--radius-button) border border-(--border-1) bg-(--card) p-3">
-        {editing === routine.id ? <RoutineForm employeeName={employeeName} start={routineInput(routine)} onCancel={close}
-          onSave={async (next) => { await saveRoutine(routine, workspaceId, next); refresh(); close(); }} /> : <>
+        {editing !== "new" && editing?.id === routine.id ? <RoutineForm employeeName={employeeName} start={routineInput(editing)} onCancel={close}
+          onSave={async (next) => { await saveRoutine(editing, workspaceId, next); refresh(); close(); }} /> : <>
           <p className="wrap-anywhere text-[13px] font-medium text-(--fg)">{routine.name}</p>
           <p className={`mt-0.5 text-xs ${MUTED}`}>{scheduleText(routine)}. {routine.enabled ? routine.nextRunAt === null ? "" : `Next: ${moment.format(routine.nextRunAt)}.` : "Off."}</p>
           {routine.pausedReason ? <p className="mt-1 text-xs text-(--warning-fg)">{routine.pausedReason} Shiba turned the routine off.</p> : null}
           {routine.runs.length ? <div className="mt-2 flex flex-col gap-1">
             {/* A refused start is newer than the last result, so both show. */}
-            {routine.runs.filter((run, index) => index === 0 || run.status === "ready").slice(0, 3).map((run, index) => <RunRow key={run.id} run={run} open={index === 0} />)}
+            {routine.runs.filter((run, index) => index === 0 || run.status !== "failed").slice(0, 3).map((run, index) => <RunRow key={run.id} run={run} open={index === 0} />)}
           </div> : null}
           {error?.id === routine.id ? <p role="alert" className="mt-2 text-xs text-(--destructive)">{error.text}</p> : null}
           {data?.canChange ? <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy !== null || isOpen(routine.runs[0])} onClick={() => void act(routine, () => runRoutine(routine, workspaceId))} aria-label={`Run ${routine.name} now`} className={ACTION}>Run now</button>
-            <button type="button" disabled={busy !== null} onClick={() => setEditing(routine.id)} aria-label={`Edit ${routine.name}`} className={ACTION}>Edit</button>
+            <button type="button" disabled={busy !== null || routine.runs.some(isOpen)} onClick={() => void act(routine, () => runRoutine(routine, workspaceId))} aria-label={`Run ${routine.name} now`} className={ACTION}>Run now</button>
+            <button type="button" disabled={busy !== null} onClick={() => setEditing(routine)} aria-label={`Edit ${routine.name}`} className={ACTION}>Edit</button>
             <button type="button" disabled={busy !== null} onClick={() => void act(routine, () => saveRoutine(routine, workspaceId, { ...routineInput(routine), enabled: !routine.enabled }))} aria-label={`Turn ${routine.name} ${routine.enabled ? "off" : "on"}`} className={ACTION}>{routine.enabled ? "Turn off" : "Turn on"}</button>
             <button type="button" disabled={busy !== null} onClick={() => void remove(routine)} aria-label={`Delete ${routine.name}`} className={ACTION}>Delete</button>
           </div> : null}

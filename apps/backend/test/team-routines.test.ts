@@ -40,22 +40,22 @@ const daily: TeamRoutineInput = { name: "Morning ideas", prompt: "Write three po
 const NINE = Date.UTC(2026, 11, 24, 3, 30);
 
 /** The provider that the company's own key pays for. */
-function provider(answer: () => string | Promise<string>) {
+function provider(answer: () => string | Promise<string>, stop: string) {
   const asked: { system: string; message: string; tools: number }[] = [];
   vi.stubGlobal("fetch", async (_input: unknown, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as { system: unknown; tools?: unknown[]; messages: Array<{ content: string | Array<{ text: string }> }> };
     const last = body.messages.at(-1)!.content;
     asked.push({ system: JSON.stringify(body.system), message: typeof last === "string" ? last : last.map(({ text }) => text).join(""), tools: body.tools?.length ?? 0 });
     return Response.json({
-      id: "msg_1", type: "message", role: "assistant", model: "reply-model", stop_reason: "end_turn", stop_sequence: null,
+      id: "msg_1", type: "message", role: "assistant", model: "reply-model", stop_reason: stop, stop_sequence: null,
       usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: await answer() }],
     });
   });
   return asked;
 }
 
-async function fixture({ answer = () => "Three ideas." as string | Promise<string>, key = true } = {}) {
-  const asked = provider(answer);
+async function fixture({ answer = () => "Three ideas." as string | Promise<string>, key = true, stop = "end_turn" } = {}) {
+  const asked = provider(answer, stop);
   const { database, sqlite } = customAgentD1();
   const secrets = new Map<string, string>();
   const runtimes = new Map<string, { runtime: EmployeeRuntime; db: DatabaseSync }>();
@@ -127,7 +127,11 @@ describe("the time of a routine", () => {
     ["daily, already past", daily, NINE, NINE + DAY],
     ["weekdays, after Friday", { ...daily, mode: "weekdays" as const }, NINE + DAY, NINE + 4 * DAY],
     ["weekly on Sunday", { ...daily, mode: "weekly" as const, weekday: 0 }, NOW, NINE + 3 * DAY],
-    ["the clock change in New York", { ...daily, timezone: "America/New_York" }, Date.UTC(2026, 2, 7, 15), Date.UTC(2026, 2, 8, 13)],
+    ["the day after the clocks change in New York", { ...daily, timezone: "America/New_York" }, Date.UTC(2026, 2, 7, 15), Date.UTC(2026, 2, 8, 13)],
+    ["a time that comes twice, the first time", { ...daily, hour: 1, minute: 30, timezone: "America/New_York" }, Date.UTC(2026, 9, 31, 12), Date.UTC(2026, 10, 1, 5, 30)],
+    ["a time that comes twice, only once", { ...daily, hour: 1, minute: 30, timezone: "America/New_York" }, Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 2, 6, 30)],
+    ["a time that does not exist, one hour later", { ...daily, mode: "weekly" as const, weekday: 0, hour: 2, minute: 30, timezone: "America/New_York" }, Date.UTC(2026, 2, 7, 12), Date.UTC(2026, 2, 8, 7, 30)],
+    ["a zone with half an hour", { ...daily, hour: 0, timezone: "Australia/Lord_Howe" }, Date.UTC(2026, 6, 1), Date.UTC(2026, 6, 1, 13, 30)],
   ])("finds the next start: %s", (_, routine, from, next) => expect(nextRoutineRun(routine, from)).toBe(next));
 });
 
@@ -174,7 +178,7 @@ describe("a due routine", () => {
     await f.create();
     await setCustomAgentArchived(f.env, f.orgId, f.mia, true);
     await f.tick(NINE);
-    expect(await f.routines()).toEqual([expect.objectContaining({ enabled: false, pausedReason: "This AI employee is archived." })]);
+    expect(await f.routines()).toEqual([expect.objectContaining({ enabled: false, pausedReason: "This AI employee was archived." })]);
     expect((await f.send(ASHA, "DELETE", f.mia)).status).toBe(200);
     expect(f.sqlite.prepare("SELECT (SELECT COUNT(*) FROM team_routines)+(SELECT COUNT(*) FROM team_routine_runs) AS n").get()).toEqual({ n: 0 });
   });
@@ -194,6 +198,52 @@ describe("a due routine", () => {
     expect((await f.routines())[0]!.runs).toMatchObject([{ status: "failed", error: expect.stringContaining("stopped before it finished") }]);
   });
 
+  it("tries again later when the storage failed at the start", async () => {
+    const f = await fixture();
+    await f.create();
+    const database = f.env.AGENT_AUDIT;
+    let broken = false;
+    f.env.AGENT_AUDIT = new Proxy(database, { get: (target, name) => {
+      if (name === "prepare") return (sql: string) => { if (broken && /status='queued'"?$|SET status=\?/.test(sql)) throw new Error("D1 is busy"); return target.prepare(sql); };
+      const value: unknown = Reflect.get(target, name);
+      return typeof value === "function" ? value.bind(target) : value;
+    } });
+    broken = true;
+    await f.tick(NINE);
+    broken = false;
+    expect((await f.routines())[0]!.runs).toMatchObject([{ status: "queued" }]);
+    await f.tick(NINE + 31 * 60_000);
+    expect(f.asked).toHaveLength(1);
+    expect((await f.routines())[0]!.runs).toMatchObject([{ status: "ready" }]);
+  });
+
+  it("keeps a start that is due when only the words change, and marks an answer that was cut", async () => {
+    const f = await fixture({ stop: "max_tokens" });
+    const { id, version } = await f.create();
+    vi.setSystemTime(NINE + 60_000);
+    await f.send(ASHA, "PATCH", `${f.mia}/team-routines/${id}`, { expectedVersion: version, routine: { ...daily, name: "Ideas" } });
+    await f.tick(NINE + 2 * 60_000);
+    expect(await f.routines()).toMatchObject([{ name: "Ideas", nextRunAt: NINE + DAY, runs: [{ status: "ready", result: "Three ideas.\n\n(The answer was too long, so it stops here.)" }] }]);
+  });
+
+  it("works on its routines one after the other, and keeps the 30 newest results", async () => {
+    const waiting: ((text: string) => void)[] = [];
+    const f = await fixture({ answer: () => new Promise<string>((resolve) => { waiting.push(resolve); }) });
+    const { id } = await f.create();
+    await f.create({ name: "Second" });
+    for (let count = 0; count < 31; count++) f.sqlite.prepare("INSERT INTO team_routine_runs VALUES(?,?,?,?,?,'ready','Old',NULL,?,?)").run(`old_${count}`, id, f.orgId, f.mia, count, count, count);
+    vi.setSystemTime(NINE);
+    await tickTeamRoutines(f.env, NINE);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(waiting).toHaveLength(1);
+    waiting[0]!("One.");
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]!("Two.");
+    await f.quiet();
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM team_routine_runs WHERE routine_id=?").get(id)).toEqual({ n: 30, oldest: 2 });
+  });
+
   it("does nothing before the database step", async () => {
     const f = await fixture();
     f.sqlite.exec("DROP TABLE team_routines; DROP TABLE team_routine_runs");
@@ -210,7 +260,7 @@ describe("after a restart of the employee", () => {
     const routine = await f.create();
     f.sqlite.prepare("INSERT INTO team_routine_runs VALUES('rrn_1',?,?,?,?,?,NULL,NULL,?,?)").run(routine.id, f.orgId, f.mia, NOW, sign === null ? "queued" : "running", NOW, NOW);
     const { db } = f.runtime();
-    db.prepare("INSERT INTO employee_surface_messages(event_id,surface,payload_json,sign,state,created_at) VALUES('x','routine',?,?,'open',?)").run(JSON.stringify({ routineId: routine.id, runId: "rrn_1" }), sign, NOW);
+    db.prepare("INSERT INTO employee_surface_messages(event_id,surface,payload_json,sign,state,created_at) VALUES('x','routine',?,?,'open',?)").run(JSON.stringify({ routineId: routine.id, runId: "rrn_1", attempt: 0 }), sign, NOW);
     f.start(db);
     await f.quiet();
     expect((await f.routines())[0]!.runs).toMatchObject([{ status }]);

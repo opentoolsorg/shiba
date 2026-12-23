@@ -106,7 +106,8 @@ D1 owns these routines (`team_routines`, `team_routine_runs`), and the employee'
 The five-minute scheduler job `team-routines.tick` takes each due routine once: one D1 transaction adds the run
 and moves the next start. It then posts the run to the `routine` surface of the employee, beside Slack and group
 chats (`employee-surface-inbox.ts`). That surface drops a copy, answers in the background and settles after a
-restart. A run that did not reach its employee is sent again at the next tick, for two hours. The result stays in
+restart. A run that did not reach its employee is sent again at the next tick, for two hours. An employee does its
+routines one after the other, so Slack and group chats keep their places. The result stays in
 the run, and the employee's own storage erases its copy. A routine keeps its 30 newest runs.
 
 The personal workspace still uses the older interval schedules inside `EmployeeRuntime`.

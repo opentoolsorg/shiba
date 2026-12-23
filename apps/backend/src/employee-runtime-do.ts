@@ -749,7 +749,7 @@ ${input.prompt}`, mode: "chat" };
     // A conversation that is erased after this answer needs no summary.
     if (!body.history) void this.consolidateAfterTurn(body, settled, turn.controller.signal);
     const text = settled.message?.content;
-    return text ? { text, ok: true } : { text: settled.error || employeeRuntimeErrorSentence("failed", body.profile.orgId), ok: false };
+    return text ? { text, ok: true, cut: settled.code === "cut_off" } : { text: settled.error || employeeRuntimeErrorSentence("failed", body.profile.orgId), ok: false };
   }
 
   private async streamChat(request: Request): Promise<Response> {

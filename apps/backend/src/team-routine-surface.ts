@@ -13,7 +13,7 @@ import { redactSecrets } from "./security.js";
 import { deleteRoutinesOfEmployee, finishRun, markRunStarted, pauseTeamRoutine, readQueuedRun } from "./team-routines-store.js";
 import { getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 
-const routineMessageSchema = z.object({ routineId: z.string().min(1).max(64), runId: z.string().min(1).max(64) }).strict();
+const routineMessageSchema = z.object({ routineId: z.string().min(1).max(64), runId: z.string().min(1).max(64), attempt: z.number().int() }).strict();
 export type TeamRoutineMessage = z.infer<typeof routineMessageSchema>;
 
 const INTERRUPTED = "Shiba restarted before this run finished. Press Run now to start it again.";
@@ -27,13 +27,16 @@ const NOTE = [
 export const routineSurface: EmployeeSurface<TeamRoutineMessage> = {
   parse: (raw) => routineMessageSchema.parse(raw),
   sourceId: (message) => message.routineId,
-  eventId: (message) => message.runId,
+  // A copy of one attempt is dropped. A later attempt passes, for a run that a storage fault kept waiting.
+  eventId: (message) => `${message.runId}:${message.attempt}`,
   conversationId: (message) => `routine:${message.runId}`,
-  lineId: (message) => message.routineId,
+  // One at a time, so the routines of 9:00 leave the employee free for Slack and group chats.
+  lineId: () => "routine",
   // The run keeps the result. A second copy in the employee's own storage would outlive the routine.
   forgetAfterAnswer: true,
 
-  async prepare(env, { runId }) {
+  async prepare(env, message) {
+    const { runId } = message;
     const found = await readQueuedRun(env, runId);
     const workspaceId = found ? teamWorkspaceFromOrgId(found.routine.org_id) : null;
     if (!found || !workspaceId) return null;
@@ -46,15 +49,15 @@ export const routineSurface: EmployeeSurface<TeamRoutineMessage> = {
       await deleteRoutinesOfEmployee(env, routine.org_id, routine.employee_id);
       return null;
     }
-    const stop = agent.archivedAt ? "This AI employee is archived." : !owner || owner.role === "member" ? "The person who saved this routine is no longer an owner or admin." : null;
+    const stop = agent.archivedAt ? "This AI employee was archived." : !owner || owner.role === "member" ? "The person who saved this routine is no longer an owner or admin." : null;
     if (stop) {
-      await pauseTeamRoutine(env, routine.id, stop);
+      await pauseTeamRoutine(env, routine, stop);
       return { problem: `${stop} The routine is off now.` };
     }
     const today = new Intl.DateTimeFormat("en-GB", { timeZone: routine.timezone, dateStyle: "full" }).format(run.scheduled_for);
     return {
       profile: surfaceProfile(routine.org_id, agent),
-      conversationId: this.conversationId({ routineId: routine.id, runId }),
+      conversationId: this.conversationId(message),
       history: [],
       message: `Scheduled routine "${routine.name}". Today is ${today} (${routine.timezone}).\n\n${routine.prompt}`,
       surfaceNote: NOTE,
@@ -62,7 +65,7 @@ export const routineSurface: EmployeeSurface<TeamRoutineMessage> = {
         await markRunStarted(env, runId);
         return runId;
       },
-      finish: (_sign, answer, ok) => finishRun(env, runId, ok ? { result: redactSecrets(answer) } : { error: redactSecrets(answer) }),
+      finish: (_sign, answer, { ok, cut }) => finishRun(env, runId, ok ? { result: `${redactSecrets(answer)}${cut ? "\n\n(The answer was too long, so it stops here.)" : ""}` } : { error: redactSecrets(answer) }),
       giveUp: (_sign, reason) => finishRun(env, runId, { error: reason }),
     };
   },

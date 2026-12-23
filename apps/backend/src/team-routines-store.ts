@@ -7,7 +7,6 @@ import {
   type TeamRoutineRun,
   type TeamRoutineRunStatus,
 } from "@shiba/shared";
-import { computeNextRunAt, type StructuredSchedule } from "./automation-schedules.js";
 import type { AuditEnv } from "./audit.js";
 import { randomHex } from "./mailbox-store.js";
 
@@ -18,7 +17,7 @@ export const ROUTINE_RESULT_MAX_CHARS = 20_000;
 /** A run that waits or works longer than this has no live work any more. */
 const QUEUED_LIMIT_MS = 2 * 60 * 60 * 1000;
 const RUNNING_LIMIT_MS = 60 * 60 * 1000;
-const STOPPED = "This run stopped before it finished. The next one starts at its usual time.";
+const STOPPED = "This run stopped before it finished. Press Run now to start it again.";
 
 export class TeamRoutineError extends Error {
   constructor(message: string, readonly status: number) {
@@ -57,13 +56,34 @@ export interface TeamRoutineRunRow {
   updated_at: number;
 }
 
-/** The next start after `from`, in the routine's own time zone. */
-export function nextRoutineRun(routine: Pick<TeamRoutineInput, "mode" | "hour" | "minute" | "weekday" | "timezone">, from: number): number | null {
-  const { mode, hour, minute, timezone } = routine;
-  const structured: StructuredSchedule = mode === "weekly"
-    ? { mode, weekday: routine.weekday ?? 1, hour, minute, timezone }
-    : { mode, hour, minute, timezone };
-  return computeNextRunAt({ kind: "schedule", cron: "", structured }, from);
+type Schedule = Pick<TeamRoutineInput, "mode" | "hour" | "minute" | "weekday" | "timezone">;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * The next start after `from`, in the routine's own time zone. When the clocks go
+ * back, a time that comes twice counts once. When they go forward, a time that
+ * does not exist that day moves by the same hour.
+ */
+export function nextRoutineRun({ mode, hour, minute, weekday, timezone }: Schedule, from: number): number {
+  const format = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+  /** What a clock in this zone shows, as if it were UTC. */
+  const clock = (at: number) => {
+    const part = Object.fromEntries(format.formatToParts(at).map(({ type, value }) => [type, Number(value)]));
+    return Date.UTC(part.year!, part.month! - 1, part.day, part.hour, part.minute);
+  };
+  /** The offset of the zone, on a full minute. */
+  const offset = (at: number) => clock(at) - Math.floor(at / 60_000) * 60_000;
+  const today = Math.floor(clock(from) / DAY_MS) * DAY_MS;
+  for (let day = today; day <= today + 8 * DAY_MS; day += DAY_MS) {
+    const name = new Date(day).getUTCDay();
+    if (mode === "weekly" ? name !== weekday : mode === "weekdays" && (name === 0 || name === 6)) continue;
+    const wanted = day + hour * HOUR_MS + minute * 60_000;
+    const before = wanted - offset(wanted - DAY_MS), after = wanted - offset(wanted + DAY_MS);
+    const start = clock(before) !== wanted && clock(after) === wanted ? after : before;
+    if (start > from) return start;
+  }
+  throw new Error("A routine has no next start.");
 }
 
 export const publicRun = (row: TeamRoutineRunRow): TeamRoutineRun => ({
@@ -100,16 +120,16 @@ export async function listTeamRoutines(env: AuditEnv, orgId: string, employeeId:
   const [routines, runs] = await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare("SELECT * FROM team_routines WHERE org_id=? AND employee_id=? ORDER BY created_at").bind(orgId, employeeId),
     env.AGENT_AUDIT.prepare(
-      `SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY routine_id ORDER BY scheduled_for DESC) AS place
-         FROM team_routine_runs r WHERE org_id=? AND employee_id=?) WHERE place<=? ORDER BY scheduled_for DESC`,
+      `SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY routine_id ORDER BY created_at DESC) AS place
+         FROM team_routine_runs r WHERE org_id=? AND employee_id=?) WHERE place<=? ORDER BY created_at DESC`,
     ).bind(orgId, employeeId, SHOW_RUNS),
   ]);
   const all = (runs?.results ?? []) as TeamRoutineRunRow[];
   return ((routines?.results ?? []) as TeamRoutineRow[]).map((row) => publicRoutine(row, all.filter((run) => run.routine_id === row.id)));
 }
 
-const scheduleValues = (input: TeamRoutineInput, now: number) =>
-  [input.name, input.prompt, input.mode, input.hour, input.minute, input.weekday, input.timezone, input.enabled ? 1 : 0, input.enabled ? nextRoutineRun(input, now) : null] as const;
+const savedValues = (input: TeamRoutineInput, nextRunAt: number) =>
+  [input.name, input.prompt, input.mode, input.hour, input.minute, input.weekday, input.timezone, input.enabled ? 1 : 0, input.enabled ? nextRunAt : null] as const;
 
 /** The limits are part of the insert, so two requests at the same time cannot pass them together. */
 export async function createTeamRoutine(env: AuditEnv, orgId: string, employeeId: string, ownerId: string, input: TeamRoutineInput, now = Date.now()): Promise<string> {
@@ -118,7 +138,7 @@ export async function createTeamRoutine(env: AuditEnv, orgId: string, employeeId
     `INSERT INTO team_routines (id,org_id,employee_id,name,prompt,mode,hour,minute,weekday,timezone,enabled,next_run_at,owner_id,created_at,updated_at)
      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
      WHERE (SELECT COUNT(*) FROM team_routines WHERE org_id=?)<? AND (SELECT COUNT(*) FROM team_routines WHERE org_id=? AND employee_id=?)<?`,
-  ).bind(id, orgId, employeeId, ...scheduleValues(input, now), ownerId, now, now, orgId, TEAM_ROUTINES_PER_TEAM, orgId, employeeId, TEAM_ROUTINES_PER_EMPLOYEE).run();
+  ).bind(id, orgId, employeeId, ...savedValues(input, nextRoutineRun(input, now)), ownerId, now, now, orgId, TEAM_ROUTINES_PER_TEAM, orgId, employeeId, TEAM_ROUTINES_PER_EMPLOYEE).run();
   if (saved.meta.changes !== 1)
     throw new TeamRoutineError(`An AI employee can have ${TEAM_ROUTINES_PER_EMPLOYEE} routines, and a workspace ${TEAM_ROUTINES_PER_TEAM}. Delete one first.`, 409);
   return id;
@@ -126,10 +146,13 @@ export async function createTeamRoutine(env: AuditEnv, orgId: string, employeeId
 
 /** The person who saves a routine is responsible for it from then on. */
 export async function updateTeamRoutine(env: AuditEnv, row: TeamRoutineRow, ownerId: string, input: TeamRoutineInput, expectedVersion: number, now = Date.now()): Promise<void> {
+  // A start that is due now stays due when a person changes only the words.
+  const sameTime = (["mode", "hour", "minute", "weekday", "timezone"] as const).every((field) => row[field] === input[field]);
+  const next = row.enabled === 1 && row.next_run_at !== null && sameTime ? row.next_run_at : nextRoutineRun(input, now);
   const saved = await env.AGENT_AUDIT.prepare(
     `UPDATE team_routines SET name=?,prompt=?,mode=?,hour=?,minute=?,weekday=?,timezone=?,enabled=?,next_run_at=?,paused_reason=NULL,owner_id=?,version=version+1,updated_at=?
      WHERE id=? AND org_id=? AND version=?`,
-  ).bind(...scheduleValues(input, now), ownerId, now, row.id, row.org_id, expectedVersion).run();
+  ).bind(...savedValues(input, next), ownerId, now, row.id, row.org_id, expectedVersion).run();
   if (saved.meta.changes !== 1) throw new TeamRoutineError("Another person changed this routine. Load it again.", 409);
 }
 
@@ -145,8 +168,9 @@ export async function deleteRoutinesOfEmployee(env: AuditEnv, orgId: string, emp
     env.AGENT_AUDIT.prepare(`DELETE FROM ${table} WHERE org_id=? AND employee_id=?`).bind(orgId, employeeId)));
 }
 
-export async function pauseTeamRoutine(env: AuditEnv, id: string, reason: string, now = Date.now()): Promise<void> {
-  await env.AGENT_AUDIT.prepare("UPDATE team_routines SET enabled=0,next_run_at=NULL,paused_reason=?,version=version+1,updated_at=? WHERE id=?").bind(reason, now, id).run();
+/** Turns off the version that was checked. A version that a person saved in the meantime stays on. */
+export async function pauseTeamRoutine(env: AuditEnv, row: TeamRoutineRow, reason: string, now = Date.now()): Promise<void> {
+  await env.AGENT_AUDIT.prepare("UPDATE team_routines SET enabled=0,next_run_at=NULL,paused_reason=?,version=version+1,updated_at=? WHERE id=? AND version=?").bind(reason, now, row.id, row.version).run();
 }
 
 export interface RunToStart { id: string; routineId: string; orgId: string; employeeId: string }
@@ -170,8 +194,9 @@ export async function startRunNow(env: AuditEnv, row: TeamRoutineRow, now = Date
   const id = `rrn_${randomHex(12)}`;
   const saved = await env.AGENT_AUDIT.prepare(
     `INSERT OR IGNORE INTO team_routine_runs (id,routine_id,org_id,employee_id,scheduled_for,status,created_at,updated_at)
-     SELECT ?,?,?,?,?,'queued',?,? WHERE NOT EXISTS (SELECT 1 FROM team_routine_runs WHERE routine_id=? AND status IN ('queued','running'))`,
-  ).bind(id, row.id, row.org_id, row.employee_id, now, now, now, row.id).run();
+     SELECT ?,id,org_id,employee_id,?,'queued',?,? FROM team_routines t WHERE id=? AND org_id=?
+       AND NOT EXISTS (SELECT 1 FROM team_routine_runs WHERE routine_id=t.id AND status IN ('queued','running'))`,
+  ).bind(id, now, now, now, row.id, row.org_id).run();
   if (saved.meta.changes !== 1) throw new TeamRoutineError("This routine is running now. Wait for its result.", 409);
   return { id, routineId: row.id, orgId: row.org_id, employeeId: row.employee_id };
 }
@@ -214,7 +239,7 @@ export async function finishRun(env: AuditEnv, runId: string, end: { result: str
       .bind("result" in end ? "ready" : "failed", kept, now, runId),
     env.AGENT_AUDIT.prepare(
       `DELETE FROM team_routine_runs WHERE status IN ('ready','failed') AND routine_id=(SELECT routine_id FROM team_routine_runs WHERE id=?)
-       AND id NOT IN (SELECT id FROM team_routine_runs WHERE routine_id=(SELECT routine_id FROM team_routine_runs WHERE id=?) ORDER BY scheduled_for DESC LIMIT ?)`,
+       AND id NOT IN (SELECT id FROM team_routine_runs WHERE routine_id=(SELECT routine_id FROM team_routine_runs WHERE id=?) ORDER BY created_at DESC LIMIT ?)`,
     ).bind(runId, runId, KEEP_RUNS),
   ]);
 }
@@ -222,7 +247,7 @@ export async function finishRun(env: AuditEnv, runId: string, end: { result: str
 /** The newest finished run of each routine of a team, before the reader's access is checked. */
 export async function recentResults(env: AuditEnv, orgId: string, since: number): Promise<(TeamRoutineRunRow & { routine_name: string })[]> {
   const rows = await env.AGENT_AUDIT.prepare(
-    `SELECT r.*,t.name AS routine_name,MAX(r.scheduled_for) FROM team_routine_runs r JOIN team_routines t ON t.id=r.routine_id
+    `SELECT r.*,t.name AS routine_name,MAX(r.created_at) FROM team_routine_runs r JOIN team_routines t ON t.id=r.routine_id
      WHERE r.org_id=? AND r.updated_at>? AND r.status IN ('ready','failed') GROUP BY r.routine_id ORDER BY r.updated_at DESC`,
   ).bind(orgId, since).all<TeamRoutineRunRow & { routine_name: string }>();
   return rows.results ?? [];
