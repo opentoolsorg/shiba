@@ -5556,7 +5556,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         onOpenRoster={() => openView("custom-agents")}
         rosterActive={mainView === "custom-agents" && !linkedEmployeeId}
         // The Employees side panel lists the same people, so the menu leaves them out beside it.
-        showEmployees={mainView === "custom-agents" && !linkedEmployeeId ? false : !employeesPanelShown || sessionsCollapsed}
+        showEmployees={!employeesPanelShown || sessionsCollapsed}
         employeeStatusFor={employeeStatusFor}
         latestWorkFor={latestWorkFor}
         onOpenEmployee={openEmployeePage}
