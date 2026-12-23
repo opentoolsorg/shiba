@@ -148,6 +148,8 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const [asking, setAsking] = useState(business === null && !saved.later && !status.firstResult && !status.employeeAnswered);
   const [choosing, setChoosing] = useState(false);
   const [picked, setPicked] = useState<string>();
+  const [listed, setListed] = useState(false);
+  const listId = useId();
   const pack = business ? STARTER_PACKS[business.type] : undefined;
   const first = choosing ? undefined : (saved.first ?? business?.firstWork);
   // Each choice removes the button that was pressed.
@@ -221,8 +223,9 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   return (
     <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done`} onHide={onHide} headingRef={heading}>
       <>
-        <ol className="border-t border-(--border-1) py-1">
+        <ol id={listId} className="border-t border-(--border-1) py-1">
           {steps.map((step, index) => {
+            if (step !== open && !listed) return null;
             const mark = (
               <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px] tabular-nums ${step.done ? "border-transparent text-(--success-fg)" : "border-(--border-1) text-(--muted-foreground-1)"}`}>
                 {step.done ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
@@ -237,7 +240,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
             if (step !== open)
               return (
                 <li key={step.id}>
-                  <button type="button" onClick={() => { heading.current?.focus(); setPicked(step.id); }}
+                  <button type="button" onClick={() => { heading.current?.focus(); setPicked(step.id); setListed(false); }}
                     className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-[13px] text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) sm:px-5">
                     {mark}{step.title}
                   </button>
@@ -263,9 +266,10 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
             );
           })}
         </ol>
-        {pack ? (
-          <p className="border-t border-(--border-1) px-4 py-1 text-[13px] text-(--muted-foreground-1) sm:px-5">Type of business: {pack.name}. <button type="button" aria-label="Change the type of business" className={linkClass} onClick={() => showSetup(true)}>Change</button></p>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-x-5 border-t border-(--border-1) px-4 py-1 text-[13px] text-(--muted-foreground-1) sm:px-5">
+          <button type="button" aria-expanded={listed} aria-controls={listId} className={linkClass} onClick={() => setListed(!listed)}>{listed ? "Show only the next step" : `Show all ${steps.length} steps`}</button>
+          {pack ? <p>Type of business: {pack.name}. <button type="button" aria-label="Change the type of business" className={linkClass} onClick={() => showSetup(true)}>Change</button></p> : null}
+        </div>
       </>
     </StartFrame>
   );

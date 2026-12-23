@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef,
 import { Activity, Bot, Check, Copy, Eraser, ListChecks, LoaderCircle, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
-import { runtimeDraftKey, runtimeDrafts } from "../../runtime-drafts";
+import { joinDraft, runtimeDraftKey, runtimeDrafts, takeQueuedMessage } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { employeeRole, employeeRoleLabel, starterTasks, type EmployeeRole } from "../../employee-roles";
 import { AgentAvatar } from "../AgentAvatar";
@@ -96,6 +96,10 @@ function StepsFold({ fold, children }: { fold: boolean; children: ReactNode }) {
     <div className="max-h-60 overflow-y-auto">{children}</div>
   </details>;
 }
+
+/** A reply that still runs on the server, and that this chat follows again when it opens. */
+const resumes = (execution: EmployeeRuntimeExecution): boolean =>
+  execution.status === "running" && execution.recoverable !== true && execution.resumable === true;
 
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
 export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = chatStarters(employee?.role), beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
@@ -296,7 +300,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   useEffect(() => {
     if (loading || busy || activeExecution) return;
-    const running = executions.find((execution) => execution.status === "running" && execution.recoverable !== true && execution.resumable === true);
+    const running = executions.find(resumes);
     if (!running || autoResumeAttempts.current.has(running.id)) return;
     autoResumeAttempts.current.add(running.id);
     setBusy(true);
@@ -319,8 +323,9 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     })();
   }, [activeExecution, busy, consumeExecutionStream, conversationId, displayName, executions, finishTurn, loading]);
 
-  const send = async () => {
-    const text = draft.trim();
+  /** Sends the text of the message box, or `queued`: a message that the person sent from another page. */
+  const send = async (queued?: string) => {
+    const text = (queued ?? draft).trim();
     if (!text || busy || activeExecution) return;
     // The notice above the composer already says what to do; nothing is sent.
     if (modelGate.blocked) return;
@@ -332,14 +337,16 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     setError(null);
     setReplyAnnouncement("");
     atNewest.current = true;
-    setDraft("");
+    if (queued === undefined) setDraft("");
     setPendingUser(runtimeMessage(`local-user-${Date.now()}`, "user", text));
     onSent?.(text);
     setStreamingText("");
     setToolEvents([]);
     // A transport failure hands the typed text back unless the person already started a new draft.
     const restoreDraft = () => {
-      if (mounted.current && currentDraftKey.current === draftKey && !latestDraft.current.trim()) setDraft(text);
+      if (!mounted.current || currentDraftKey.current !== draftKey) return;
+      if (queued !== undefined) setDraft(joinDraft(latestDraft.current, text));
+      else if (!latestDraft.current.trim()) setDraft(text);
     };
     try {
       const streamError = await consumeExecutionStream({ path: "/chat/stream", body: { conversationId, message: text, mode: "chat" } });
@@ -358,6 +365,15 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
       onTurnEnd?.();
     }
   };
+  // A message sent on Home goes out once, when the chat is ready for it. Otherwise it waits in the message box.
+  // No dependency list: each render has a new `send`, and an empty queue makes this free.
+  useEffect(() => {
+    if (loading || busy || activeExecution || modelGate.checking || executions.some(resumes)) return;
+    const queued = takeQueuedMessage(draftKey);
+    if (!queued) return;
+    if (queued.late || loadError || modelGate.blocked) setDraft(joinDraft(latestDraft.current, queued.text));
+    else void send(queued.text);
+  });
 
   const recover = async () => {
     setRecovering(true);

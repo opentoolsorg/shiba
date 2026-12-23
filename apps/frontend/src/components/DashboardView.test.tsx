@@ -40,7 +40,7 @@ function show(props: Partial<DashboardViewProps> = {}) {
 }
 const needsYou = (input: Partial<NeedsYouInput>, failed = false) => ({ items: items(input), failed, actions: {} as DashboardViewProps["needsYou"]["actions"] });
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "What do you need done?" });
-const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Open the chat with this message" });
+const send = () => screen.getByRole<HTMLButtonElement>("button", { name: /^(Send|Open the chat with this message)$/ });
 const isMain = (button: HTMLElement) => button.className.includes("bg-(--primary)");
 
 describe("Home", () => {
@@ -89,9 +89,11 @@ describe("Home", () => {
     expect(onNavigate).toHaveBeenCalledWith("operations");
   });
 
-  it("opens the chat of the chosen employee with the text, and remembers the employee", async () => {
+  it("gives the text to the chosen employee, and remembers the employee", async () => {
     const { onAskEmployee } = show({ workspaceId: WORKSPACE });
     expect(send().disabled).toBe(true);
+    // A team's box sends. A person's own box opens the chat, where the model and the computer are chosen.
+    expect(send().getAttribute("aria-label")).toBe("Send");
     fireEvent.click(screen.getByRole("button", { name: "To: Rex. Choose an AI employee" }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Mia" }));
     fireEvent.change(box(), { target: { value: "  Write a reply " } });
@@ -106,6 +108,7 @@ describe("Home", () => {
     cleanup();
     show();
     expect(screen.getByRole("button", { name: /^To: Rex/ })).toBeTruthy();
+    expect(send().getAttribute("aria-label")).toBe("Open the chat with this message");
   });
 
   it("opens one chat for a double press", async () => {

@@ -128,9 +128,9 @@ describe("the desktop menu", () => {
     fireEvent.click(within(list).getByRole("button", { name: "All 10 employees" }));
     expect(onOpenRoster).toHaveBeenCalledOnce();
   });
-  it("gives a person a link to all employees, because Employees opens the default employee's chat", () => {
+  it.each([undefined, "workspace-1"])("has a link to all employees, because Employees opens one employee (%s)", (selectedWorkspaceId) => {
     const onOpenRoster = vi.fn();
-    render(<AppNavRail activeView="custom-agents" onNavigate={vi.fn()} onOpenRoster={onOpenRoster} rosterActive />);
+    render(<AppNavRail activeView="custom-agents" onNavigate={vi.fn()} selectedWorkspaceId={selectedWorkspaceId} onOpenRoster={onOpenRoster} rosterActive />);
     const all = within(menu()).getByRole("button", { name: "All employees" });
     expect(all.getAttribute("aria-current")).toBe("page");
     fireEvent.click(all);

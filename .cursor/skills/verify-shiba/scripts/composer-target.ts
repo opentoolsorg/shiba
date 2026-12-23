@@ -45,9 +45,8 @@ export async function openAppView(page, view) {
     return;
   }
   if (view === "Roster") {
-    // Employees opens the default employee's chat, or the roster while the account still loads.
-    // All employees, under it, opens the roster (and its create form) from both. A team has no such
-    // link, because Employees opens the roster there.
+    // Employees opens one employee, or the roster while the account still loads.
+    // All employees, under it, opens the roster (and its create form) from both.
     await rail.getByRole("button", { name: "Employees", exact: true }).click();
     const all = rail.getByRole("button", { name: "All employees", exact: true });
     await all.or(page.getByRole("heading", { level: 1, name: "Employees", exact: true })).first().waitFor();

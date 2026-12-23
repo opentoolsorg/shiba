@@ -9,6 +9,7 @@ import type { CustomAgentWire } from "../CustomAgentsView";
 import { MUTED } from "./employee-styles";
 
 const OPEN: ComposerModelGateValue = { blocked: false };
+const CHECKING: ComposerModelGateValue = { blocked: false, checking: true };
 
 /** Why the composer waits. Only the server's answer blocks it: while the status is unknown, the send itself reports a failure. */
 function aiGate(status: WorkspaceAiStatus | null, members: readonly TeamWorkspaceMember[], onOpenAiSettings?: () => void): ComposerModelGateValue {
@@ -38,12 +39,15 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
   onOpenAiSettings?: () => void;
 }): JSX.Element {
   const [status, setStatus] = useState<WorkspaceAiStatus | null>(null);
+  const [checked, setChecked] = useState(false);
   const refresh = useCallback(async () => {
     try {
       const { settings } = await teamWorkspaceRequest<{ settings: WorkspaceAiStatus }>("/api/org/model-keys/settings", { headers: teamWorkspaceHeaders(workspaceId) });
       setStatus(settings);
     } catch {
       setStatus(null);
+    } finally {
+      setChecked(true);
     }
   }, [workspaceId]);
   useEffect(() => {
@@ -53,7 +57,7 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
-  const gate = useMemo(() => aiGate(status, workspaceMembers, onOpenAiSettings), [status, workspaceMembers, onOpenAiSettings]);
+  const gate = useMemo(() => checked ? aiGate(status, workspaceMembers, onOpenAiSettings) : CHECKING, [checked, status, workspaceMembers, onOpenAiSettings]);
   const names = useMemo(() => Object.fromEntries(employees.map((item) => [item.id, item.config.name])), [employees]);
   const { config, slug, id } = employee;
   return (

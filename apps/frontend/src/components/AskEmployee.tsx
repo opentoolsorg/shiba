@@ -1,4 +1,4 @@
-/** The message box on Home. It opens the chat of one employee with the text in place; the person presses Send there. */
+/** The message box on Home. In a team it sends the message to one employee. For a person it opens the chat with the text in place, because the model and the computer are chosen there. */
 import { ArrowUp, ChevronDown } from "lucide-react";
 import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { employeeRole } from "../employee-roles";
@@ -42,6 +42,7 @@ export function AskEmployee({ workspaceId, employees, quiet = false, onAsk, onDr
   const input = useRef<HTMLTextAreaElement>(null);
   const employee = employees.find(({ id }) => id === picked) ?? employees[0];
   const message = text.trim();
+  const label = workspaceId ? "Send" : "Open the chat with this message";
   // biome-ignore lint/correctness/useExhaustiveDependencies: the box grows with its text.
   useEffect(() => {
     const area = input.current;
@@ -109,12 +110,12 @@ export function AskEmployee({ workspaceId, employees, quiet = false, onAsk, onDr
               </MenuContent>
             </Menu>
           ) : <span />}
-          <button type="submit" aria-label="Open the chat with this message" title="Open the chat with this message" disabled={!employee || !message || busy} className={quiet ? composerSendQuietButtonClass : composerSendButtonClass}>
+          <button type="submit" aria-label={label} title={label} disabled={!employee || !message || busy} className={quiet ? composerSendQuietButtonClass : composerSendButtonClass}>
             <ArrowUp aria-hidden="true" className="size-4" strokeWidth={2.5} />
           </button>
         </div>
       </div>
-      <p id={hintId} className="mt-1.5 px-3 text-[12px] leading-5 text-(--muted-foreground-2)">This opens the chat with your message in it. You press Send there.</p>
+      <p id={hintId} className="mt-1.5 px-3 text-[12px] leading-5 text-(--muted-foreground-2)">{workspaceId ? `${employee?.name ?? "The employee"} answers in a chat that only you can see.` : "This opens the chat with your message in it. You press Send there."}</p>
     </form>
   );
 }

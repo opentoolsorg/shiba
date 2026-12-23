@@ -162,7 +162,8 @@ import {
 import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
-import { leaveRuntimeDraft } from "./runtime-drafts";
+import { readLastEmployee, rememberLastEmployee } from "./last-employee";
+import { leaveRuntimeDraft, queueRuntimeMessage } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
 import {
   CHAT_ATTACHMENT_NOTICE,
@@ -209,6 +210,9 @@ import { useWorkTasks } from "./work-mutations";
 import { invitationFromHash } from "./auth-next";
 import { takeWhoamiBootstrap } from "./whoami-bootstrap";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
+
+/** From this width, a page has room for its list beside it (`lg`). */
+const LIST_BESIDE_PAGE = "(min-width: 64rem)";
 
 // Heavy views nobody opens first: kept out of the main chunk.
 const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
@@ -4575,11 +4579,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
 
   const firstTeamEmployee = teamWorkspaceId ? customAgentRecords[0] : undefined;
   const chatWithFirstEmployee = firstTeamEmployee && (() => void handleStartAgentThread(firstTeamEmployee));
-  /** Opens an employee's chat with `text` in the message box. The person reads it and presses Send. */
-  const askEmployee = (employeeId: string, text: string) => {
+  /** Opens an employee's chat and sends `text` there. With `review`, and in a person's own workspace, the text waits in the message box. */
+  const askEmployee = (employeeId: string, text: string, review = false) => {
     const employee = customAgentRecords.find((record) => record.id === employeeId);
     if (!employee) return Promise.resolve();
-    if (teamWorkspaceId) leaveRuntimeDraft(teamWorkspaceId, employeeId, text);
+    if (teamWorkspaceId) (review ? leaveRuntimeDraft : queueRuntimeMessage)(teamWorkspaceId, employeeId, text);
     return handleStartAgentThread(employee).then((sessionId) => {
       if (!sessionId || !orchestratorName) return;
       // The new thread restores its own saved draft when it opens, which would replace a plain setTask.
@@ -4674,8 +4678,18 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     signedIn && privateDataEnabled && sessionRegistryOwner === orchestratorName && !teamWorkspaceId;
   employeesLandingRef.current = () => {
     if (employeesLandingEligible) openBotPanel(undefined, { showDetails: false });
-    else openView("custom-agents");
+    else {
+      // A team opens the employee used last, beside the list. A phone has no room for both, so it shows the list.
+      const last = teamWorkspaceId && orchestratorName ? readLastEmployee(orchestratorName, teamWorkspaceId) : null;
+      const employee = customAgentRecords.find((record) => record.id === last) ?? customAgentRecords[0];
+      if (teamWorkspaceId && employee && window.matchMedia(LIST_BESIDE_PAGE).matches) openEmployeePage(employee.id);
+      else openView("custom-agents");
+    }
   };
+  const openedEmployee = teamWorkspaceId && customAgentRecords.some((record) => record.id === linkedEmployeeId) ? linkedEmployeeId : null;
+  useEffect(() => {
+    if (openedEmployee && orchestratorName && teamWorkspaceId) rememberLastEmployee(orchestratorName, teamWorkspaceId, openedEmployee);
+  }, [openedEmployee, orchestratorName, teamWorkspaceId]);
   useEffect(() => {
     if (!employeesLandingPending.current) return;
     if (mainView !== "threads" || botPage === "chat") {
@@ -5314,7 +5328,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
-    mainView === "custom-agents" ||
+    // The page of all employees is a list itself, so the list beside it comes with one employee.
+    (mainView === "custom-agents" && linkedEmployeeId !== null) ||
     mainView === "employee-tools" ||
     mainView === "jobs" ||
     mainView === "swarm" ||
@@ -5538,7 +5553,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
-        rosterActive={mainView === "custom-agents"}
+        rosterActive={mainView === "custom-agents" && !linkedEmployeeId}
         // The Employees side panel lists the same people, so the menu leaves them out beside it.
         showEmployees={!employeesPanelShown || sessionsCollapsed}
         employeeStatusFor={employeeStatusFor}
@@ -5581,7 +5596,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             <AppNavRail
               variant="sheet"
               selectedWorkspaceId={teamWorkspaceId}
-              rosterActive={mainView === "custom-agents"}
+              rosterActive={mainView === "custom-agents" && !linkedEmployeeId}
               companyBrainAvailable={companyBrainAvailable}
               pagesAvailable={pagesAvailable}
               checklist={renderOnboardingChecklist(false, true)}
@@ -6041,7 +6056,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                         : mentionableAgents
                     }
                     onOpenTeam={() => openView("team")}
-                    onAskOwner={(item, employeeId) => askEmployee(employeeId, taskRequest(item))}
+                    onAskOwner={(item, employeeId) => askEmployee(employeeId, taskRequest(item), true)}
                     onOpenOwnerConversation={(item, employeeId) => {
                       taskConversation.open(taskConversationContext(item, employeeId));
                       openView("custom-agents");
@@ -7589,8 +7604,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     statusFor={employeeStatusFor}
                     latestWorkFor={latestWorkFor}
                     onRosterChanged={refreshCustomAgents}
-                    sidebarCollapsed={sessionsCollapsed}
-                    onToggleSidebar={togglePagePanel}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceMembers={employeeWorkspaceMembers}
                     workspaceRole={teamWorkspace?.membership.role}

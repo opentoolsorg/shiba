@@ -10,6 +10,7 @@ import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./employee-setup";
+import { rememberLastEmployee } from "./last-employee";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { writeConversationMode } from "./conversation-mode";
 import { composerDraftScope, readDraft, readSubmittedDraft, writeDraft, writeSubmittedDraft, setSavedLibraryActor } from "./saved";
@@ -3370,8 +3371,32 @@ describe("app Work and Threads routing", () => {
     // A team's employees answer when somebody asks them, so a primary employee changes nothing here.
     expect(screen.queryByRole("region", { name: "Primary employee" })).toBeNull();
     expect(screen.queryByText("Default session")).toBeNull();
-    expect(screen.queryByRole("button", { name: "All employees" })).toBeNull();
+    expect(screen.getByRole("button", { name: "All employees" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("button", { name: "Jobs" })).toHaveLength(1);
+  });
+
+  it.each([[true, "Nova"], [false, "Employees"]])("opens the employee that a teammate used last, when the list fits beside it (%s)", async (wide, title) => {
+    window.history.replaceState(null, "", "/work/");
+    const actor = "teammate@example.com";
+    const id = `ws_${"a".repeat(24)}`;
+    const people = ["Atlas", "Nova"].map((name, index) => ({ id: `cag-${String(index + 1).repeat(24)}`, slug: name.toLowerCase(), version: 1, config: { name, instructions: "Help.", harness: "opencode" } }));
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    rememberLastEmployee(actor, id, people[1].id);
+    const media = window.matchMedia.bind(window);
+    const width = vi.spyOn(window, "matchMedia").mockImplementation((query) => query === "(min-width: 64rem)" ? { matches: wide } as MediaQueryList : media(query));
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "admin", version: 1, joinedAt: 1 } }] });
+      if (path === "/api/custom-agents") return Response.json({ agents: people });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("list", { name: "AI employees" });
+    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeTruthy();
+    width.mockRestore();
   });
 
   it("removes invitation secrets from the address before sign-in without submitting them", async () => {

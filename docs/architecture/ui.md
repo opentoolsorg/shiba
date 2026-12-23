@@ -129,7 +129,8 @@ renders a retryable error.
 The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
 holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work and Apps;
 Employees with up to eight people, and a `+` to hire where the person may; More with Files, Skills, Memory and Automations; then Settings.
-A heading opens the area's own page, and the current area unfolds its other pages under it. A second
+A heading opens the area's own page, and the current area unfolds its other pages under it. Employees
+opens one employee, so **All employees** is a page under it. A second
 address of the same page (`approvals`, or `collaboration` for a team's group chats) is in no menu. There is
 no second menu beside the page: a side panel exists only where a page has a list of its own
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
@@ -186,11 +187,13 @@ not show:
 1. Needs you: the newest three entries of the Needs you list, then "N more in Needs you". Home and the
    page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
-2. Setup (`TeamStartCard`) while a team is new. One step is open; the others are one line each, and a
-   press on a line opens that step. The first-job choices belong to the step "Get your first result". A team has no other checklist: the ring
+2. Setup (`TeamStartCard`) while a team is new. Only the next step shows, with the count of done
+   steps. **Show all steps** lists the others, and a press on one opens that step. The first-job choices belong to the step "Get your first result". A team has no other checklist: the ring
    at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
-3. The message box (`AskEmployee.tsx`). It opens the chat of the chosen employee with the text in place
-   and sends nothing. It offers only employees that the person may chat with, and the browser remembers
+3. The message box (`AskEmployee.tsx`). In a team it sends: the text waits in `runtime-drafts.ts`, and the
+   employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
+   Without an AI key, or after 30 seconds, the text goes in the message box of the chat. A person's own
+   workspace only opens the chat with the text in place, because the model and the computer are chosen there. It offers only employees that the person may chat with, and the browser remembers
    the last one for each workspace. Without an employee, one line says how to hire or who to ask.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
    of its starter pack first. They hide while the setup asks for the first job.
@@ -277,9 +280,10 @@ The Employees page has three columns. `AgentsPanel` at the left is the one list 
 employees: departments in a fixed order (`employee-departments.ts`), each active employee
 once, "Needs you" first, then "Working", then pinned people, then the latest work. A
 department without people does not show. The browser remembers which departments are closed,
-and a search (name, job, department) opens them. Below `lg` that panel does not exist, so the
-page without an employee (`CustomAgentsView`) shows the same list. At `lg` it hides its own
-list while the panel is open, so nobody is listed twice. Archived employees are only in its
+and a search (name, job, department) opens them. The menu opens the employee that the person
+used last (`last-employee.ts`), or the first one. Below `lg` there is no room for both, so it opens
+the page of all employees (`CustomAgentsView`). That page is the same list in full, so it has no
+panel beside it. Archived employees are only in its
 Archived tab, and Templates and Import are there too.
 
 There is one employee page (`components/employees/EmployeePage.tsx`): the chat in the

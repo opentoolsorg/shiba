@@ -6,7 +6,6 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Me
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { confirmAction } from "./ui/ConfirmDialog";
 import { EmployeeImportDialog } from "./EmployeeImportDialog";
-import { SidebarToggle } from "./ui/ViewChrome";
 import { pathForView } from "../app-navigation";
 import { LoadErrorState } from "./LoadErrorState";
 import { EmptyPersonalWorkspaceNotice } from "./employees/EmptyPersonalWorkspaceNotice";
@@ -180,8 +179,6 @@ export interface CustomAgentsViewProps {
   /** After a hire, an archive, a restore or a delete, so the other lists of employees read again. */
   onRosterChanged?: () => void;
   /** True when the employee list beside this page is closed, so this page lists the people itself. */
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
 }
 
 /** Keep drafts and async callbacks in the account/workspace that created them. */
@@ -200,8 +197,6 @@ function ScopedCustomAgentsView({
   statusFor,
   latestWorkFor,
   onRosterChanged,
-  sidebarCollapsed = false,
-  onToggleSidebar,
   connections = [],
   modelSuggestions = [],
   initialTemplateId = null,
@@ -804,8 +799,6 @@ function ScopedCustomAgentsView({
       <ArrowLeft className="size-4" aria-hidden="true" />{label}
     </button>
   );
-  // On a computer the list beside this page already shows the same people.
-  const listBeside = !showArchived && !sidebarCollapsed && Boolean(onToggleSidebar);
   /** One person: the row opens the employee, and the menu holds the rest. */
   const employeeRow = (agent: CustomAgentWire) => {
     const manageable = canManage(agent.id);
@@ -1249,7 +1242,6 @@ function ScopedCustomAgentsView({
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
-                  {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
                   <h1 className="min-w-0 font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">Employees</h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1290,9 +1282,8 @@ function ScopedCustomAgentsView({
                     }} onReviewToolPolicy={onOpenToolPolicy ? (employeeId) => onOpenToolPolicy(employeeId) : undefined} />
                   ) : (
                     <>
-                      {listBeside && agents && agents.length > 0 ? <p className="hidden text-sm text-(--muted-foreground-1) lg:block">Pick an employee in the list to open its chat, its work and its setup.</p> : null}
                       {agents && agents.length > 0 ? (
-                        <label className={`relative flex min-w-0 max-w-xl items-center ${listBeside ? "lg:hidden" : ""}`}>
+                        <label className="relative flex min-w-0 max-w-xl items-center">
                           <span className="sr-only">Search employees</span>
                           <Search className="pointer-events-none absolute left-3 size-4 text-(--muted-foreground-3)" aria-hidden="true" />
                           <input type="search" value={directoryQuery} onChange={(event) => setDirectoryQuery(event.target.value)}
@@ -1321,7 +1312,7 @@ function ScopedCustomAgentsView({
                         </div>
                       ) : null}
                       {visibleAgents && visibleAgents.length > 0 ? (
-                        <ul aria-label={showArchived ? "Archived employees" : "Saved employees"} className={`flex max-w-xl flex-col gap-1 ${listBeside ? "lg:hidden" : ""}`}>
+                        <ul aria-label={showArchived ? "Archived employees" : "Saved employees"} className="flex max-w-xl flex-col gap-1">
                           {showArchived ? visibleAgents.map(employeeRow) : (
                             <EmployeeDepartments groups={groupByDepartment(visibleAgents, statusFor)} openAll={Boolean(directoryQuery.trim())}>{employeeRow}</EmployeeDepartments>
                           )}

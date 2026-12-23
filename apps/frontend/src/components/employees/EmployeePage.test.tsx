@@ -4,8 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { EmployeePage, type EmployeePageProps } from "./EmployeePage";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { ConfirmHost } from "../ui/ConfirmDialog";
+import { queueRuntimeMessage, runtimeDrafts } from "../../runtime-drafts";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); runtimeDrafts.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const teamWorkspace = `ws_${"c".repeat(24)}`;
 
@@ -321,6 +322,29 @@ describe("EmployeePage", () => {
       expect(sent).toHaveLength(1);
       await waitFor(() => expect(screen.getByTestId("composer-model-notice").textContent).toContain("daily limit of AI replies"));
       expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("hello");
+    });
+
+    it("sends a message from Home once, when the server has said that the AI answers", async () => {
+      const sent = team({ settings: connected });
+      queueRuntimeMessage(teamWorkspace, linked.id, "Write a reply");
+      chat();
+      expect(sent).toEqual([]);
+      // The refused message is not lost: the text is in the box, with the reason.
+      expect((await screen.findByRole("alert")).textContent).toContain("daily limit of AI replies");
+      expect(sent).toHaveLength(1);
+      expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("Write a reply");
+    });
+
+    it.each([["there is no AI key", noKey, 0], ["it waited too long", connected, 31_000]])("leaves a message from Home in the box when %s", async (_reason, settings, waited) => {
+      const sent = team({ settings });
+      const now = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now - waited);
+      queueRuntimeMessage(teamWorkspace, linked.id, "Write a reply");
+      clock.mockRestore();
+      runtimeDrafts.set(`${teamWorkspace}:${linked.id}:default`, "Not finished");
+      chat();
+      await waitFor(() => expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("Not finished\n\nWrite a reply"));
+      expect(sent).toEqual([]);
     });
 
     it("keeps the typed text when a person looks at another tab", async () => {

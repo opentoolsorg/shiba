@@ -195,9 +195,9 @@ export function AppNavRail({
   function areaEntry(area: (typeof APP_AREAS)[number]) {
     const Icon = AREA_ICONS[area.id];
     const inArea = activeArea.id === area.id;
-    // The heading opens the area's own page, so only the area's other pages are listed under it. For a
-    // person, Employees opens the default employee's conversation, so the roster needs its own link.
-    const rosterLink = area.id === "agents" && !teamSelected && onOpenRoster ? onOpenRoster : null;
+    // The heading opens the area's own page, so only the area's other pages are listed under it.
+    // Employees opens one employee, so the roster needs its own link.
+    const rosterLink = area.id === "agents" && onOpenRoster ? onOpenRoster : null;
     const entry = areaEntryView(area, teamSelected);
     const pages = areaViewsForScope(area, teamSelected).filter((view) => view !== entry && (view !== "pages" || pagesAvailable));
     const onPage = pages.includes(activeView) || (rosterLink !== null && rosterActive);

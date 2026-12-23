@@ -14,6 +14,8 @@ function open(start: TeamStartStatus | null, props: Partial<TeamStartCardProps> 
   return actions;
 }
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+/** The other steps are folded away until a person asks for them. */
+const openStep = (name: string) => { fireEvent.click(screen.getByRole("button", { name: /^Show all \d steps$/ })); press(name); };
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
 describe("the first steps of a workspace", () => {
@@ -21,13 +23,15 @@ describe("the first steps of a workspace", () => {
     const waiting = open(EMPTY);
     await screen.findByRole("heading", { name: "Set up Acme" });
     screen.getByText("0 of 5 steps done");
-    // Only the next step has its text and its button.
+    // Only the next step shows.
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByText("What should Shiba do first?")).toBeNull();
     expect(screen.queryByText(/^Start with/)).toBeNull();
     press("Connect a key");
     expect(waiting.onOpenAiSettings).toHaveBeenCalledOnce();
     // A person can open a later step first.
-    press("Get your first result");
+    openStep("Get your first result");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Set up Acme" }));
     expect(screen.queryByRole("button", { name: "Connect a key" })).toBeNull();
     press("Write posts and newsletters");
@@ -48,8 +52,8 @@ describe("the first steps of a workspace", () => {
 
   it("offers a new employee when the workspace has none", async () => {
     const actions = open({ ...EMPTY, aiReady: true }, { onChatWithEmployee: undefined });
-    await screen.findByText("Test an AI employee");
-    press("Test an AI employee");
+    await screen.findByText("1 of 5 steps done");
+    openStep("Test an AI employee");
     press("Hire an employee");
     expect(actions.onHireEmployee).toHaveBeenCalledOnce();
   });
@@ -116,7 +120,7 @@ describe("the first steps of a workspace", () => {
     expect(actions.onEmployeesAdded).toHaveBeenCalledOnce();
     press("Start the job");
     expect(actions.onOpenJob).toHaveBeenCalledWith("ad_report");
-    press("Connect one app");
+    openStep("Connect one app");
     screen.getByText("Start with Slack or Google Drive.");
   });
 
@@ -173,9 +177,9 @@ describe("the first steps of a workspace", () => {
     screen.getByText("0 of 6 steps done");
     cleanup();
     open(NEW);
-    // "Not now" leaves the question as a line, and the next step is open.
+    // "Not now" leaves the question in the folded list, and the next step is open.
     await screen.findByRole("button", { name: "Connect a key" });
-    press("Tell Shiba about your business");
+    openStep("Tell Shiba about your business");
     press("Start");
     screen.getByText("What kind of business is it?");
     cleanup();
