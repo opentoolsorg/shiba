@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { JSX } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CollaborationView } from "./components/CollaborationView";
@@ -9,8 +9,10 @@ import { MarketplaceApps } from "./components/MarketplaceApps";
 import { MembersSettings } from "./components/settings/MembersSettings";
 import { SkillsView } from "./components/SkillsView";
 import { TeamWorkspaceView } from "./components/TeamWorkspaceView";
+import { WorkspaceAiPanel } from "./components/WorkspaceAiPanel";
 import { confirmEarlyReads, forgetSignedInAccount } from "./early-reads";
 import { keepAnswer, recallAnswer } from "./last-answers";
+import { readPagesAhead } from "./read-ahead";
 
 const me = "owner@example.com";
 const team = `ws_${"a".repeat(24)}`;
@@ -22,6 +24,8 @@ const roomDetail = { room, currentUserId: me, members: [{ actorId: `human:${me}`
 const app = (name: string) => ({ id: name, providerKey: name, name, description: "", connectable: true, isConnected: false, source: "composio" });
 const file = { id: "f1", name: "Plan.md", mimeType: "text/markdown", size: 4, version: 1, scope: "personal", folderId: null, createdAt: 1, updatedAt: 1, ingestion: { state: "ready" } };
 
+const aiSettings = { provider: null, model: null, backgroundModel: null, dailyReplyLimit: 100, repliesToday: 7, keys: [] };
+
 /** Path to answer. The longest path that starts the request wins. */
 type Answers = Record<string, () => unknown>;
 const answers: Answers = {
@@ -32,6 +36,8 @@ const answers: Answers = {
   "/api/skills": () => ({ skills: [{ id: "s1", version: 1, status: "draft", owned: true, name: "Brief writing", instructions: "Keep it short", createdAt: 1, updatedAt: 1 }] }),
   "/api/v1/extensions/skills": () => [{ _id: "e1", name: "Weekly report", description: "", instructions: "", enabled: true, scope: "personal", version: 1 }],
   [`/api/workspaces/${team}`]: () => ({ workspace }),
+  "/api/org/model-keys/settings": () => ({ settings: aiSettings }),
+  "/api/workspace-behaviour": () => ({ settings: { version: 1, instructions: "", responseStyle: "balanced", brand: {} }, canEdit: true }),
   "/api/collaboration/rooms": () => ({ rooms: [room] }),
   "/api/collaboration/rooms/room-1": () => roomDetail,
 };
@@ -54,6 +60,7 @@ const pages: Array<[string, () => JSX.Element, string]> = [
   ["Files", () => <FilesView />, "Plan.md"],
   ["team Skills", () => <SkillsView actorId={me} workspaceId={team} workspaceRole="owner" />, "Brief writing"],
   ["Skills", () => <ExtensionSkillsView />, "Weekly report"],
+  ["AI settings", () => <WorkspaceAiPanel workspaceId={team} canManage managers={[]} />, "7 used today. The count restarts at midnight UTC."],
   ["Members", () => <TeamWorkspaceView actorId={me} workspaceId={team} membersOnly />, "sam@example.com"],
   ["a settings section", () => <MembersSettings actorId={me} workspaceId={team} onOpenTeam={() => {}} />, "sam@example.com"],
   ["Chats", () => <CollaborationView workspaceId={team} viewerUserId={me} initialRoomId="room-1" />, "text a"],
@@ -87,7 +94,7 @@ describe("coming back to a page", () => {
     expect(screen.queryByText("Slack")).toBeNull();
   });
 
-  it.each([pages[0]!, pages[4]!, pages[5]!])("removes the last %s when access ended, also for the next visit", async (_name, page, text) => {
+  it.each([pages[0]!, pages[5]!, pages[6]!])("removes the last %s when access ended, also for the next visit", async (_name, page, text) => {
     serve();
     render(page());
     await screen.findAllByText(text);
@@ -104,13 +111,13 @@ describe("coming back to a page", () => {
 
   it("marks a chat as read only after the server shows it again", async () => {
     serve();
-    render(pages[6]![1]());
+    render(pages[7]![1]());
     await screen.findByText("text a");
     cleanup();
     asked.mockClear();
     let answer = (_detail: unknown) => {};
     serve({ "/api/collaboration/rooms/room-1": () => new Promise((resolve) => { answer = resolve; }) });
-    render(pages[6]![1]());
+    render(pages[7]![1]());
     await waitFor(() => expect(asked.mock.calls.filter(([path]) => path === "/api/collaboration/rooms").length).toBeGreaterThan(2));
     expect(screen.getByText("text a")).toBeTruthy();
     expect(asked).not.toHaveBeenCalledWith("/api/collaboration/read-cursors", "PUT");
@@ -120,9 +127,68 @@ describe("coming back to a page", () => {
   });
 });
 
+describe("the first visit to a page", () => {
+  const ahead = (signal = new AbortController().signal) => readPagesAhead({ actorId: me, workspaceId: team, signal });
+
+  it.each([
+    pages[0]!, ["Files", () => <FilesView workspaceId={team} />, "Plan.md"] as const, pages[2]!, pages[4]!, pages[6]!,
+    ["Chats", () => <CollaborationView workspaceId={team} viewerUserId={me} />, "text a"] as const,
+  ])("shows %s at once when the browser had time to read ahead", async (_name, page, text) => {
+    serve();
+    await ahead();
+    expect(asked.mock.calls.every(([, method]) => method === "GET")).toBe(true);
+    silent();
+    render(page());
+    expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+  });
+
+  it("shows a person's own skills at once", async () => {
+    serve();
+    await readPagesAhead({ actorId: me, signal: new AbortController().signal });
+    silent();
+    render(<ExtensionSkillsView />);
+    expect(screen.getAllByText("Weekly report").length).toBeGreaterThan(0);
+  });
+
+  it("goes on after a refused read, and that page asks again", async () => {
+    serve({ "/api/workspace-integrations/catalog": () => new Response("{}", { status: 500 }) });
+    await ahead();
+    expect(asked).toHaveBeenCalledWith("/api/files", "GET");
+    serve();
+    render(pages[0]![1]());
+    expect(screen.queryByText("Slack")).toBeNull();
+    await screen.findAllByText("Slack");
+  });
+
+  it("keeps nothing and stops after the workspace changed", async () => {
+    const workspaceChanged = new AbortController();
+    serve({ "/api/workspace-integrations/catalog": () => { workspaceChanged.abort(); return answers["/api/workspace-integrations/catalog"]!(); } });
+    await ahead(workspaceChanged.signal);
+    expect(asked).not.toHaveBeenCalledWith("/api/files", "GET");
+    silent();
+    render(pages[0]![1]());
+    expect(screen.queryByText("Slack")).toBeNull();
+  });
+});
+
+it("does not replace what a person types in the AI settings with an answer that comes later", async () => {
+  serve();
+  render(pages[4]![1]());
+  await screen.findByText(/7 used today/);
+  cleanup();
+  let answer = (_body: unknown) => {};
+  serve({ "/api/org/model-keys/settings": () => new Promise((resolve) => { answer = resolve; }) });
+  render(pages[4]![1]());
+  const key = screen.getByPlaceholderText<HTMLInputElement>(/^Paste your/);
+  fireEvent.change(key, { target: { value: "typed-by-hand" } });
+  answer({ settings: { ...aiSettings, repliesToday: 8 } });
+  await screen.findByText(/8 used today/);
+  expect(key.value).toBe("typed-by-hand");
+});
+
 it("opens a chat without waiting for the list of chats", async () => {
   serve({ "/api/collaboration/rooms": () => new Promise(() => {}) });
-  render(pages[6]![1]());
+  render(pages[7]![1]());
   await waitFor(() => expect(asked).toHaveBeenCalledWith("/api/collaboration/rooms/room-1", "GET"));
 });
 

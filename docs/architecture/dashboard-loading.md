@@ -46,12 +46,18 @@ On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a
 
 The app keeps at most 40 answers and drops the oldest first.
 
+## Read ahead
+
+`src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens.
+
+This costs about 11 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
+
 ## View code
 
 `lazyView` in `src/lazy-view.tsx` puts a view in its own file. Three rules decide when that file loads:
 
 - **The first view.** `VIEW_CODE` in `src/app.tsx` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
-- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus and the run cards when the browser is idle. It waits until the person's access is verified.
+- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus, the run cards and the pages of the menu when the browser is idle. It waits until the person's access is verified.
 - **Everything else.** The file loads when the view first shows.
 
 A view that is already loaded renders at once, without "Loading…". Pass `quiet` for a piece that often shows nothing, such as a dialog. Use `withViews` for a step that needs the view on screen, such as a move of the focus.

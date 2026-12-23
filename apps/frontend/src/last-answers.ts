@@ -17,6 +17,13 @@ export function keepAnswer(key: string, answer: unknown): void {
   if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
 }
 
+/** Asks for a page's first answer before a person opens it. An answer that the page kept itself is newer, so it stays. */
+export async function readAhead<T>(key: string, signal: AbortSignal, read: () => Promise<T>): Promise<void> {
+  if (recallAnswer(key) !== undefined) return;
+  const answer = await read();
+  if (!signal.aborted && recallAnswer(key) === undefined) keepAnswer(key, answer);
+}
+
 /** Without a key, forgets every page. */
 export function forgetAnswers(key?: string): void {
   if (key === undefined) answers.clear();

@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSprea
 import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeFilePage, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
-import { forgetAnswers, keepAnswer, recallAnswer } from "../../last-answers";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
@@ -21,6 +21,20 @@ type FilePage = { hasMore: boolean; nextCursor: string | null };
 type KeptFiles = { files: KnowledgeFile[]; filePage: FilePage; folders: FolderRow[] };
 /** The list that every visit opens on: personal scope, no folder, not archived. */
 const OPENING_LIST = "personal||live";
+const memoryKeyOf = (workspaceId: string | null | undefined) => `files:${workspaceId ?? "personal"}`;
+
+/** Reads that list before the person opens Files. */
+export function readFilesAhead(workspaceId: string | undefined, signal: AbortSignal): Promise<void> {
+  return readAhead(memoryKeyOf(workspaceId), signal, async (): Promise<KeptFiles> => {
+    const [page, tree] = await Promise.all(["/api/files?scope=personal", "/api/files/folders?scope=personal"].map(async (path) => {
+      const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId), signal });
+      if (!response.ok) throw new Error(`Files unavailable (${response.status}).`);
+      return await response.json() as Partial<KnowledgeFilePage> & { folders?: FolderRow[] };
+    }));
+    if (!Array.isArray(page?.files) || !Array.isArray(tree?.folders)) throw new Error("Files unavailable.");
+    return { files: page.files, filePage: { hasMore: page.hasMore === true, nextCursor: page.nextCursor ?? null }, folders: tree.folders };
+  });
+}
 
 function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): string {
   if (!folder.parent_id || depth > 12) return folder.name;
@@ -208,7 +222,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   onSignIn?: () => void;
 } = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
-  const memoryKey = `files:${workspaceId ?? "personal"}`;
+  const memoryKey = memoryKeyOf(workspaceId);
   const [kept] = useState(() => recallAnswer<KeptFiles>(memoryKey));
   const [files, setFiles] = useState<KnowledgeFile[]>(kept?.files ?? []);
   const filesRef = useRef<KnowledgeFile[]>([]);

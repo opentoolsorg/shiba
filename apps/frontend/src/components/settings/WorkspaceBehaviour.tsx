@@ -10,7 +10,7 @@ import {
   type WorkspaceBehaviourSettings as BehaviourSettings,
 } from "@shiba/shared";
 import { type JSX, useEffect, useId, useState } from "react";
-import { keepAnswer } from "../../last-answers";
+import { keepAnswer, readAhead } from "../../last-answers";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { ReadBoundary, SettingsCard, SettingsNote, settingsActionClass } from "./SettingsPageChrome";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
@@ -26,6 +26,9 @@ async function readBehaviour(workspaceId: string | undefined, signal: AbortSigna
   if (!body.settings || typeof body.canEdit !== "boolean") throw new SettingsReadError("Workspace behaviour settings are unavailable.", 502);
   return body as WorkspaceBehaviourResponse;
 }
+
+export const readBehaviourAhead = (workspaceId: string | undefined, signal: AbortSignal) =>
+  readAhead(memoryKeyOf(workspaceId), signal, () => readBehaviour(workspaceId, signal));
 
 interface Draft {
   instructions: string;

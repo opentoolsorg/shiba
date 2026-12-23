@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
 import { useLiveRead, useWorkspaceEvents } from "../state/workspace-events";
-import { forgetAnswers, keepAnswer, recallAnswer } from "../last-answers";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
 import { roomLinkUrl } from "../room-links";
 import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
@@ -59,7 +59,7 @@ import { SharedComputerSessions } from "./SharedComputerSessions";
 import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
 import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
-import { memberIdentityLabel } from "../team-workspaces-client";
+import { memberIdentityLabel, teamWorkspaceHeaders } from "../team-workspaces-client";
 import { employeeRole } from "../employee-roles";
 import { INVITED_RUN_NOTICE } from "../run-access";
 import { SharedComputerClient } from "../shared-computer-client";
@@ -87,6 +87,20 @@ interface SavedMessageRef {
 
 /** `fromLastVisit`: the server has not answered for this room yet. */
 type ShownRoomDetail = RoomDetail & { fromLastVisit?: true };
+
+const memoryKeyOf = (viewerUserId: string | undefined, workspaceId: string | undefined) => `chats:${viewerUserId ?? ""}:${workspaceId ?? "personal"}`;
+const listKeyOf = (memoryKey: string) => `${memoryKey}:list:room`;
+/** The room that opens when the address names none. */
+const firstRoomId = (rooms: readonly Room[]) => rooms.find((room) => !room.archivedAt)?.roomId ?? "";
+
+/** Reads the list and its first room before the person opens Chats. Unread and read marks do not change. */
+export async function readChatsAhead(viewerUserId: string, workspaceId: string, signal: AbortSignal): Promise<void> {
+  const memoryKey = memoryKeyOf(viewerUserId, workspaceId);
+  const api = <T,>(path: string) => collaborationApi<T>(path, { signal, headers: teamWorkspaceHeaders(workspaceId) });
+  await readAhead(listKeyOf(memoryKey), signal, () => loadRoomsForTab<{ rooms: Room[] }>(api, "room"));
+  const roomId = signal.aborted ? "" : firstRoomId(recallAnswer<Room[]>(listKeyOf(memoryKey)) ?? []);
+  if (roomId) await readAhead(`${memoryKey}:${roomId}`, signal, () => api<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`));
+}
 
 async function loadRoomsForTab<T extends { rooms: Room[] }>(
   api: <R>(path: string, init?: RequestInit) => Promise<R>,
@@ -930,13 +944,13 @@ function ScopedCollaborationView({
       }),
     [workspaceId],
   );
-  const memoryKey = `chats:${viewerUserId ?? ""}:${workspaceId ?? "personal"}`;
+  const memoryKey = memoryKeyOf(viewerUserId, workspaceId);
   /** The room as it was last on screen. It is shown while the room is read again. */
   const keptRoom = useCallback((roomId: string): ShownRoomDetail | null => {
     const kept = roomId ? recallAnswer<RoomDetail>(`${memoryKey}:${roomId}`) : undefined;
     return kept ? { ...kept, fromLastVisit: true } : null;
   }, [memoryKey]);
-  const [rooms, setRooms] = useState<Room[]>(() => recallAnswer<Room[]>(`${memoryKey}:list:room`) ?? []);
+  const [rooms, setRooms] = useState<Room[]>(() => recallAnswer<Room[]>(listKeyOf(memoryKey)) ?? []);
   const [roomListTab, setRoomListTab] = useState<RoomListTab>("room");
   const [tabUnread, setTabUnread] = useState<Record<CollabRoomKind, number>>({
     channel: 0,
@@ -945,7 +959,7 @@ function ScopedCollaborationView({
   });
   const [hasChannels, setHasChannels] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedMessageRef[]>([]);
-  const [activeRoomId, setActiveRoomId] = useState(initialRoomId ?? "");
+  const [activeRoomId, setActiveRoomId] = useState(() => initialRoomId ?? firstRoomId(rooms));
   const [detail, setDetail] = useState<ShownRoomDetail | null>(() => keptRoom(activeRoomId));
   const shownDetail = useRef(detail);
   shownDetail.current = detail;
@@ -1185,7 +1199,7 @@ function ScopedCollaborationView({
       roomPatches.current.delete(roomId);
       messagePatches.current.delete(roomId);
       forgetAnswers(`${memoryKey}:${roomId}`);
-      forgetAnswers(`${memoryKey}:list:room`);
+      forgetAnswers(listKeyOf(memoryKey));
       setPendingMessages((current) => current.filter((message) => message.roomId !== roomId));
       setOlderHistory(null);
       activeRoomRef.current = "";
@@ -1287,7 +1301,7 @@ function ScopedCollaborationView({
         if (roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        if (roomListTab === "room") keepAnswer(`${memoryKey}:list:room`, availableRooms);
+        if (roomListTab === "room") keepAnswer(listKeyOf(memoryKey), availableRooms);
         setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
         setTabUnread((current) => ({
           ...current,
@@ -1447,7 +1461,7 @@ function ScopedCollaborationView({
         if (cancelled || roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        if (roomListTab === "room") keepAnswer(`${memoryKey}:list:room`, availableRooms);
+        if (roomListTab === "room") keepAnswer(listKeyOf(memoryKey), availableRooms);
         setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
         setTabUnread((current) => ({
           ...current,

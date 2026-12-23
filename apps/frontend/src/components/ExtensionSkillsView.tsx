@@ -25,7 +25,7 @@ import {
   restoreExtensionSkill,
   updateExtensionSkill,
 } from "../extension-skills";
-import { forgetAnswers, keepAnswer, recallAnswer } from "../last-answers";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
 import { SkillsPage, type SkillsPageFrame } from "./SkillsPage";
 import { primaryButtonClass } from "./ui/button-classes";
 import { EmptyState, type Scope } from "./ui/ContextPanel";
@@ -52,6 +52,11 @@ interface DialogState {
   skill?: ExtensionSkillRecord;
 }
 
+const memoryKeyOf = (workspaceId: string | undefined, view: ExtensionSkillView) => `extension-skills:${workspaceId ?? "personal"}:${view}`;
+
+/** Reads a person's own skills before they open Skills. */
+export const readSkillsAhead = (signal: AbortSignal) =>
+  readAhead(memoryKeyOf(undefined, "personal"), signal, () => fetchExtensionSkills("personal", { signal }));
 
 export function ExtensionSkillsView({
   page,
@@ -65,7 +70,7 @@ export function ExtensionSkillsView({
   canManage?: boolean;
 } = {}): JSX.Element {
   const [view, setView] = useState<ExtensionSkillView>(workspaceId || scope === "workspace" ? "workspace" : "personal");
-  const memoryKey = `extension-skills:${workspaceId ?? "personal"}:${view}`;
+  const memoryKey = memoryKeyOf(workspaceId, view);
   const [skills, setSkills] = useState<ExtensionSkillRecord[]>(() => recallAnswer(memoryKey) ?? []);
   const [loading, setLoading] = useState(() => !recallAnswer(memoryKey));
   const [loadError, setLoadError] = useState<string | null>(null);

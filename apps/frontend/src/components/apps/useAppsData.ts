@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { integrationProviderCatalogItemSchema, integrationsProviderIdSchema, type IntegrationProviderCatalogItem } from "@shiba/shared";
 import { z } from "zod";
 import { ownedAppConnections } from "../../integration-oauth";
-import { forgetAnswers, keepAnswer, recallAnswer } from "../../last-answers";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { workspaceAccessChanged, workspaceAppConnections, WorkspaceIntegrationRequestError, workspaceIntegrationFailure } from "../../workspace-integrations-client";
 import { connectionStatusLabel, type MarketplaceConnectedApp } from "./app-state";
@@ -99,6 +99,25 @@ interface KeptApps {
   categories: readonly AppCategory[];
 }
 
+const memoryKeyOf = (actorId: string | null | undefined, workspaceId: string | undefined) => `apps:${actorId ?? ""}:${workspaceId ?? "personal"}`;
+const viewOf = (query: string, category: string | null) => `${query}\0${category ?? ""}`;
+
+function firstPage(view: string, page: CatalogPage): LoadedList {
+  return {
+    view, items: byKey(page.items), nextCursor: page.nextCursor ?? null, hasMore: Boolean(page.hasMore && page.nextCursor),
+    total: page.total ?? null, provider: page.provider ?? null, configured: page.configured !== false,
+  };
+}
+
+/** Reads the first page and the accounts before the person opens Apps. */
+export function readAppsAhead(actorId: string, workspaceId: string | undefined, signal: AbortSignal): Promise<void> {
+  return readAhead(memoryKeyOf(actorId, workspaceId), signal, async (): Promise<KeptApps> => {
+    const [page, connections] = await Promise.all([readCatalog(workspaceId, {}, signal), readConnections(workspaceId, signal)]);
+    const list = firstPage(viewOf("", null), page);
+    return { list, connections, known: new Map(list.items.map((item) => [item.providerKey, item])), categories: mergeCategories([], page.items) };
+  });
+}
+
 /**
  * Apps and accounts for one actor and one workspace. The caller remounts this
  * hook when either changes, and every read is aborted on unmount, so one
@@ -107,8 +126,8 @@ interface KeptApps {
 export function useAppsData({ actorId, workspaceId, query, category, revision }: {
   actorId?: string | null; workspaceId?: string; query: string; category: string | null; revision: number;
 }) {
-  const view = `${query}\0${category ?? ""}`;
-  const memoryKey = `apps:${actorId ?? ""}:${workspaceId ?? "personal"}`;
+  const view = viewOf(query, category);
+  const memoryKey = memoryKeyOf(actorId, workspaceId);
   const [kept] = useState(() => {
     const last = recallAnswer<KeptApps>(memoryKey);
     return last?.list.view === view ? last : undefined;
@@ -166,10 +185,7 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
         fromLastVisit.current = false;
         setList((shown) => !replace && shown?.view === view && shown.configured === configured ? {
           ...shown, items: shown.items.map((item) => fresh.get(item.providerKey) ?? item),
-        } : {
-          view, items: [...fresh.values()], nextCursor: page.nextCursor ?? null, hasMore: Boolean(page.hasMore && page.nextCursor),
-          total: page.total ?? null, provider: page.provider ?? null, configured,
-        });
+        } : firstPage(view, page));
         remember(page.items);
         setCategories((current) => mergeCategories(current, page.items));
       }

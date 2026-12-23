@@ -104,6 +104,11 @@ const MembersSettings = lazyView(() => import("./settings/MembersSettings").then
 const UsageSettings = lazyView(() => import("./settings/UsageSettings").then((m) => ({ default: m.UsageSettings })));
 const WorkspaceSettings = lazyView(() => import("./settings/WorkspaceSettings").then((m) => ({ default: m.WorkspaceSettings })));
 
+/** Loads the code of the sections that people open most, so a switch between them has no wait. */
+export function preloadSettingsSections(): Promise<unknown> {
+  return Promise.all([WorkspaceSettings, AiSettings, TeamWorkspaceView, SettingsSectionBody].map((section) => section.preload()));
+}
+
 /** Whether the advanced links show: the person's own choice, or an advanced page that is open now. */
 function useAdvancedLinks(active: string): [boolean, () => void] {
   const [shown, setShown] = useAdvancedSwitch();

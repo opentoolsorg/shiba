@@ -1,5 +1,6 @@
 import type { TeamWorkspaceDetail, TeamWorkspaceSummary } from "@shiba/shared";
 import { useState, type FormEvent, type JSX } from "react";
+import { readAhead } from "../../last-answers";
 import { teamWorkspaceRequest } from "../../team-workspaces-client";
 import { SettingsCard, SettingsFacts, SettingsPageFrame, ReadBoundary, settingsActionClass } from "./SettingsPageChrome";
 import { MemoryControls } from "./MemoryControls";
@@ -19,6 +20,15 @@ export async function readWorkspaceDetail(workspaceId: string, signal: AbortSign
     throw new SettingsReadError("The member list belongs to another workspace.", 404);
   return workspace;
 }
+
+const memoryKeyOf = (workspaceId: string) => `settings-workspace:${workspaceId}`;
+
+/** The people and facts of a team. General, Members, and AI and spending share one read. */
+export function useWorkspaceDetail(workspaceId: string) {
+  return useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId, memoryKeyOf(workspaceId));
+}
+export const readWorkspaceAhead = (workspaceId: string, signal: AbortSignal) =>
+  readAhead(memoryKeyOf(workspaceId), signal, () => readWorkspaceDetail(workspaceId, signal));
 
 async function readWorkspaceList(signal: AbortSignal): Promise<TeamWorkspaceSummary[]> {
   const body = (await readSettingsJson("/api/workspaces", undefined, signal)) as { workspaces?: TeamWorkspaceSummary[] };
@@ -59,7 +69,7 @@ function WorkspaceNameForm({ workspace, onSaved }: { workspace: TeamWorkspaceDet
 }
 
 function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceId: string; onOpenTeam: () => void; onChanged?: () => void }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId, `settings-workspace:${workspaceId}`);
+  const { state, reload } = useWorkspaceDetail(workspaceId);
   const [saved, setSaved] = useState(false);
   return (
     <ReadBoundary state={state} onRetry={reload} what="Workspace">

@@ -1,7 +1,7 @@
 /** Authenticated, versioned skill library. Source URLs are provenance only. */
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
-import { forgetAnswers, keepAnswer, recallAnswer } from "../last-answers";
-import { teamWorkspaceHeaders, TeamWorkspaceRequestError } from "../team-workspaces-client";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
+import { teamWorkspaceHeaders, teamWorkspaceRequest, TeamWorkspaceRequestError } from "../team-workspaces-client";
 import type { LibrarySkillCard, SavedSkill } from "../saved";
 import { SkillLibraryCards } from "./SkillLibraryCards";
 import {
@@ -82,11 +82,23 @@ function teamSkillState(skill: SavedSkill): string {
   ].join(" · ");
 }
 
+interface KeptSkills { skills: SavedSkill[]; cursor: string | null }
+const memoryKeyOf = (actorId: string | undefined, workspaceId: string) => `team-skills:${actorId ?? ""}:${workspaceId}`;
+
+/** Reads the first page before the person opens a team's Skills. */
+export function readTeamSkillsAhead(actorId: string, workspaceId: string, signal: AbortSignal): Promise<void> {
+  return readAhead(memoryKeyOf(actorId, workspaceId), signal, async (): Promise<KeptSkills> => {
+    const body = await teamWorkspaceRequest<{ skills: SavedSkill[]; nextCursor?: string }>(`/api/skills?limit=${PAGE_SIZE}`, { headers: teamWorkspaceHeaders(workspaceId), signal });
+    if (!Array.isArray(body.skills)) throw new Error("Invalid skill response.");
+    return { skills: body.skills, cursor: body.nextCursor ?? null };
+  });
+}
+
 /** Team drafts never enter the legacy module-global personal skill cache. */
 function TeamSkillReview({ page, workspaceId, actorId, isCurrent, canManage }: { page: SkillsPageFrame; workspaceId: string; actorId?: string; isCurrent: () => boolean; canManage: boolean }): JSX.Element {
   const nameInput = useRef<HTMLInputElement>(null);
-  const memoryKey = `team-skills:${actorId ?? ""}:${workspaceId}`;
-  const [kept] = useState(() => recallAnswer<{ skills: SavedSkill[]; cursor: string | null }>(memoryKey));
+  const memoryKey = memoryKeyOf(actorId, workspaceId);
+  const [kept] = useState(() => recallAnswer<KeptSkills>(memoryKey));
   const [skills, setSkills] = useState<SavedSkill[]>(kept?.skills ?? []);
   const [cursor, setCursor] = useState<string | null>(kept?.cursor ?? null);
   const [loading, setLoading] = useState(true);
