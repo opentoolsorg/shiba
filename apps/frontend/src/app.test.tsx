@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode, Suspense, type ComponentProps } from "react";
+import { Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { fetchSharedGet } from "./live-status";
@@ -1500,6 +1501,45 @@ describe("app Work and Threads routing", () => {
     expect(readDraft(composerDraftScope("another-operator", "new-thread"))).toBe("");
   });
 
+  it("puts the text from the Home box in the message box of the employee's new chat", async () => {
+    const originalFetch = fetch;
+    const profile = { id: "research-agent", slug: "research-bot", version: 1, config: { ...EMPLOYEE_TEMPLATES.find((item) => item.id === "research")!.config, harness: "opencode" } };
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/custom-agents") return Response.json({ agents: [profile] });
+      if (String(url) === "/api/sessions" && options?.method === "POST") return Response.json({ session: { id: "research-thread", name: profile.config.name, agentName: "research-chat", updatedAt: 1, metadata: { customAgentId: profile.id } } });
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/home/");
+    render(<App />);
+    const box = await screen.findByRole("textbox", { name: "What do you need done?" });
+    fireEvent.change(box, { target: { value: "Compare three vendors" } });
+    const send = screen.getByRole("button", { name: "Open the chat with this message" });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
+    expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Runtime message" })).value).toBe("Compare three vendors");
+    expect(mocks.chat.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("says why a chat did not open from an employee row on Home", async () => {
+    const originalFetch = fetch;
+    const profile = { id: "research-agent", slug: "research-bot", version: 1, config: { ...EMPLOYEE_TEMPLATES.find((item) => item.id === "research")!.config, harness: "opencode" } };
+    let creates = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/custom-agents") return Response.json({ agents: [profile] });
+      if (String(url) === "/api/sessions" && options?.method === "POST") { creates += 1; return Response.json({ error: "No room for one more chat." }, { status: 503 }); }
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/home/");
+    render(<><App /><Toaster /></>);
+    const chat = await screen.findByRole("button", { name: /^Chat.*Research bot/ });
+    await waitFor(() => { fireEvent.click(chat); expect(creates).toBeGreaterThan(0); });
+    expect(await screen.findByText(/No room for one more chat|Could not/)).toBeTruthy();
+    expect(window.location.pathname).toBe("/home/");
+  });
+
   it("keeps a quick-add draft when browser storage rejects draft writes", async () => {
     const originalFetch = fetch;
     let finishSessions!: (response: Response) => void;
@@ -2887,6 +2927,7 @@ describe("app Work and Threads routing", () => {
   });
 
   it("gives an invited member only controls that work: no hire, no personal workspace, no Chrome helper", async () => {
+    showPhoneScreen();
     const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
     // This choice was saved before; an invited account has no personal workspace to open.
     localStorage.setItem(`shiba:personal-workspace:${encodeURIComponent(actor)}`, "1");
@@ -2906,6 +2947,11 @@ describe("app Work and Threads routing", () => {
     expect(screen.getByRole("button", { name: "Open team chat" })).toBeTruthy();
     for (const name of [/personal workspace/i, "Hire an employee", "New employee"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(paths.some((path) => path.startsWith("/api/chrome-browser/") || path === "/api/needs-you")).toBe(false);
+    // The phone menu follows the same rule as the computer menu.
+    await openPhoneMenu();
+    const phoneMenu = within(await screen.findByRole("dialog", { name: "Workspace navigation" }));
+    expect(phoneMenu.getByRole("button", { name: "Employees" })).toBeTruthy();
+    expect(phoneMenu.queryByRole("button", { name: "Hire an employee" })).toBeNull();
   });
 
   it("shows the Chief of Staff page in personal scope and the personal-only notice in a team workspace", async () => {

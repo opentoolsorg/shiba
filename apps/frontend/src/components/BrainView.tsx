@@ -702,8 +702,8 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
           title="Company brain is off for this workspace"
           description={
             gate.canEdit
-              ? "Turn it on to let Shiba learn facts from this workspace's files, notes and synced chats. People review every fact before it is used. You can turn it off in Settings → Workspace."
-              : "Ask a workspace owner or admin to turn it on in Settings → Workspace."
+              ? "Turn it on to let Shiba learn facts from this workspace's files, notes and synced chats. People review every fact before it is used. You can turn it off in Settings → General."
+              : "Ask a workspace owner or admin to turn it on in Settings → General."
           }
           action={
             gate.canEdit ? (

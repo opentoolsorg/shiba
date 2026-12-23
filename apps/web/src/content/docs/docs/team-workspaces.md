@@ -7,7 +7,7 @@ A team workspace holds the people, AI employees and shared work of one team. Use
 
 Joining a workspace gives a person membership only. Rooms, app accounts, computers and approvals each have their own access.
 
-Some features work only in your personal workspace today: **Turn into task**, **What it may do**, automations, notification settings and personal memory. In a team, use employee chat, [Jobs](/docs/jobs/), group chats and work requests from a room.
+Some features work only in your personal workspace today: **Turn into task**, **What it may do**, automations and personal memory. In a team, use employee chat, [Jobs](/docs/jobs/), group chats and work requests from a room.
 
 ## Choose the right workspace
 

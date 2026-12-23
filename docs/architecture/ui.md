@@ -221,7 +221,8 @@ automations. A source that fails is named above the list with Try again, and the
 counted. Stopped runs (`blocked` of `GET /api/needs-you`), mentions and suggestions are not listed:
 nothing marks a stopped run as seen, and the bell owns mentions. The sources are read every 15 seconds
 on the page and on Home, and every minute elsewhere. An invited account owns no runs, so its Needs you does not read
-questions. Personal decisions and the audit log are under History.
+questions. The server leaves out the question of a run that ended, because nothing reads the answer; an
+app connection card stays, because it resumes its own paused call. Personal decisions and the audit log are under History.
 
 Work is one page (`WorkView`) with one title, a view switch (List, Board, Timeline, Organization, saved as
 `?view=`) and three filters: All, Assigned to me (teams only) and Needs you. The filters belong to the
@@ -292,7 +293,7 @@ where the conversation and its run tools are. The chat shows no
 status while it is quiet. While it works it says "Working…" with **Stop**, and near a limit it says how many
 characters are left or that the chat is long. The tools it used and its context are under "Steps and
 context". An archived team employee has no chat. Edit
-profile, Edit avatar, Start a group chat (teams), Archive and Delete are in the header menu,
+profile, Edit avatar, New chat (teams: a room with the employee), Archive and Delete are in the header menu,
 and a department saves from its row with the same versioned PATCH.
 
 Hiring starts with one question, "What takes your time every week?", then a name

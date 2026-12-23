@@ -4458,7 +4458,12 @@ export function App(): React.JSX.Element {
     if (!employee) return Promise.resolve();
     if (teamWorkspaceId) leaveRuntimeDraft(teamWorkspaceId, employeeId, text);
     return handleStartAgentThread(employee).then((sessionId) => {
-      if (sessionId) setTask(text);
+      if (!sessionId || !orchestratorName) return;
+      // The new thread restores its own saved draft when it opens, which would replace a plain setTask.
+      const scope = composerDraftScope(orchestratorName, sessionId);
+      quickDraft.current = { scope, text };
+      writeDraft(scope, text);
+      setTask(text);
     }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The chat did not open. Try again."));
   };
   const chatWithEmployee = (employeeId: string) => {
@@ -5471,7 +5476,7 @@ export function App(): React.JSX.Element {
               employeeStatusFor={employeeStatusFor}
               latestWorkFor={latestWorkFor}
               onOpenEmployee={openEmployeePage}
-              onHireEmployee={hireEmployee}
+              onHireEmployee={canHire ? hireEmployee : undefined}
               onOpenSearch={() => {
                 mobileNavWasOpen.current = false;
                 mobileNavTriggerRef.current?.focus();
@@ -6140,10 +6145,7 @@ export function App(): React.JSX.Element {
                 latestWorkFor={latestWorkFor}
                 onHireEmployee={teamWorkspace?.membership.role === "member" ? undefined : hireEmployee}
                 onOpenEmployee={openEmployeePage}
-                onChatWithEmployee={(id) => {
-                  const employee = customAgentRecords.find((record) => record.id === id);
-                  if (employee) void handleStartAgentThread(employee);
-                }}
+                onChatWithEmployee={chatWithEmployee}
                 onOpenEmployeeSlack={(id) => {
                   openView("custom-agents");
                   employeeRoute.open(id, "slack");
