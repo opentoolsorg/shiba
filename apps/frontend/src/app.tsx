@@ -5328,8 +5328,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
-    // The page of all employees is a list itself, so the list beside it comes with one employee.
-    (mainView === "custom-agents" && linkedEmployeeId !== null) ||
+    // A team's page of all employees is a list itself, so the list beside it comes with one employee.
+    // For a person, the list beside the page also holds the chats.
+    (mainView === "custom-agents" && (linkedEmployeeId !== null || !teamWorkspaceId)) ||
     mainView === "employee-tools" ||
     mainView === "jobs" ||
     mainView === "swarm" ||
@@ -7604,6 +7605,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     statusFor={employeeStatusFor}
                     latestWorkFor={latestWorkFor}
                     onRosterChanged={refreshCustomAgents}
+                    sidebarCollapsed={sessionsCollapsed}
+                    onToggleSidebar={togglePagePanel}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceMembers={employeeWorkspaceMembers}
                     workspaceRole={teamWorkspace?.membership.role}

@@ -57,6 +57,16 @@ describe("CustomAgentsView", () => {
     expect(Object.keys(listed())).toHaveLength(3);
   });
 
+  it("leaves the list to the panel beside it on a computer, and shows it when that panel is closed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [{ id: "a", slug: "a", version: 1, config: { name: "Atlas", instructions: "Help." } }] })));
+    const view = render(<CustomAgentsView onToggleSidebar={vi.fn()} sidebarCollapsed={false} />);
+    expect((await screen.findByRole("list", { name: "Saved employees" })).className).toContain("lg:hidden");
+    expect(screen.getByText(/Pick an employee in the list/)).toBeTruthy();
+    view.rerender(<CustomAgentsView onToggleSidebar={vi.fn()} sidebarCollapsed />);
+    expect(screen.getByRole("list", { name: "Saved employees" }).className).not.toContain("lg:hidden");
+    expect(screen.queryByText(/Pick an employee in the list/)).toBeNull();
+  });
+
   it.each(["view", "chat", "manage", "error"])("gates card actions with the access endpoint's %s level", async (level) => {
     const agent: CustomAgentWire = { id: "finance", slug: "finance", version: 1, config: { name: "Finance", instructions: "Finance tasks", harness: "opencode" } };
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {

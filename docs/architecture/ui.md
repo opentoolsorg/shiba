@@ -281,9 +281,10 @@ employees: departments in a fixed order (`employee-departments.ts`), each active
 once, "Needs you" first, then "Working", then pinned people, then the latest work. A
 department without people does not show. The browser remembers which departments are closed,
 and a search (name, job, department) opens them. The menu opens the employee that the person
-used last (`last-employee.ts`), or the first one. Below `lg` there is no room for both, so it opens
-the page of all employees (`CustomAgentsView`). That page is the same list in full, so it has no
-panel beside it. Archived employees are only in its
+used last (`last-employee.ts`), or the first one, in a team. Below `lg` there is no room for both, so it
+opens the page of all employees (`CustomAgentsView`). In a team that page is the same list in full, so
+it has no panel beside it. For a person the panel also holds the chats, so it stays, and the page hides
+its own list while the panel is open. Archived employees are only in its
 Archived tab, and Templates and Import are there too.
 
 There is one employee page (`components/employees/EmployeePage.tsx`): the chat in the

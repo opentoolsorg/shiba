@@ -458,9 +458,9 @@ describe("the section switcher", () => {
     expect(onNavigate).toHaveBeenCalledWith("analytics");
   });
 
-  it("opens General first, and still gates a personal page inside a team", () => {
+  it("opens General first, and still gates a personal page inside a team", async () => {
     const { unmount } = render(<SettingsPage />);
-    expect(screen.getByRole("heading", { name: "General" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "General" })).toBeTruthy();
     unmount();
     const onOpenPersonalWorkspace = vi.fn();
     render(<SettingsPage section="repositories" onOpenPersonalWorkspace={onOpenPersonalWorkspace} />);

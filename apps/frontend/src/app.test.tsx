@@ -2501,6 +2501,9 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/threads/");
     render(<App />);
     await screen.findByRole("complementary", { name: "Primary Left Rail" });
+    // Before the chats load, Employees opens the list of all employees.
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions", expect.objectContaining({ cache: "no-store" })));
+    await act(async () => {});
     fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true });
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
     await waitFor(() => expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page"));
@@ -3381,7 +3384,7 @@ describe("app Work and Threads routing", () => {
     const id = `ws_${"a".repeat(24)}`;
     const people = ["Atlas", "Nova"].map((name, index) => ({ id: `cag-${String(index + 1).repeat(24)}`, slug: name.toLowerCase(), version: 1, config: { name, instructions: "Help.", harness: "opencode" } }));
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
-    rememberLastEmployee(actor, id, people[1].id);
+    rememberLastEmployee(actor, id, people[1]!.id);
     const media = window.matchMedia.bind(window);
     const width = vi.spyOn(window, "matchMedia").mockImplementation((query) => query === "(min-width: 64rem)" ? { matches: wide } as MediaQueryList : media(query));
     const originalFetch = fetch;
