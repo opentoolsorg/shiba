@@ -54,9 +54,9 @@ export function LibrarySidebar({ data, section, onSection, query, onQuery, ...ag
     <SearchInput query={query} onQuery={onQuery} />
     {data === null ? <div aria-hidden="true" className="space-y-px">{["a", "b", "c", "d", "e", "f", "g"].map((key) => <div key={key} className="h-[30px] rounded-lg bg-(--surface-muted) motion-safe:animate-pulse" />)}</div> : <>
       <nav aria-label="Library" className="space-y-px">
-        <Row active={is("all")} icon={<Layers aria-hidden="true" size={16} />} label="All files" count={data.counts.all} onClick={() => onSection({ kind: "all" })} />
+        <Row active={is("all")} icon={<Layers aria-hidden="true" size={16} />} label="Everything" count={data.counts.all} onClick={() => onSection({ kind: "all" })} />
         <Row active={is("recent")} icon={<Clock aria-hidden="true" size={16} />} label="Recent" count={data.counts.recent} onClick={() => onSection({ kind: "recent" })} />
-        <Row active={is("unfiled")} icon={<Inbox aria-hidden="true" size={16} />} label="Not in a folder" count={data.counts.notInFolder} onClick={() => onSection({ kind: "unfiled" })} />
+        <Row active={is("unfiled")} icon={<Inbox aria-hidden="true" size={16} />} label="Files not in a folder" count={data.counts.notInFolder} onClick={() => onSection({ kind: "unfiled" })} />
       </nav>
       {data.agents.length ? <section aria-label="AI employees"><Heading>AI employees</Heading>
         <AgentRows data={data} section={section} onSection={onSection} {...agentProps} />
@@ -65,7 +65,7 @@ export function LibrarySidebar({ data, section, onSection, query, onQuery, ...ag
         {data.workflows.map((workflow) => <Row key={workflow.id} active={is("workflow", workflow.id)} icon={<Workflow aria-hidden="true" size={16} />} label={workflow.name} count={workflow.count} onClick={() => onSection({ kind: "workflow", id: workflow.id })} />)}
       </div></section> : null}
       <div className="space-y-px">
-        <Row active={is("deleted-agents")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted AI employees" count={data.counts.deletedAgents} onClick={() => onSection({ kind: "deleted-agents" })} />
+        {data.counts.deletedAgents > 0 ? <Row active={is("deleted-agents")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted AI employees" count={data.counts.deletedAgents} onClick={() => onSection({ kind: "deleted-agents" })} /> : null}
         {data.counts.deleted > 0 ? <Row active={is("deleted")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted files" count={data.counts.deleted} onClick={() => onSection({ kind: "deleted" })} /> : null}
       </div>
     </>}
@@ -74,12 +74,12 @@ export function LibrarySidebar({ data, section, onSection, query, onQuery, ...ag
 
 export function SectionSelect({ data, section, onSection }: Omit<Props, "query" | "onQuery">): JSX.Element {
   const groups: Array<[string, Section, string, number | undefined]> = data ? [
-    ["", { kind: "all" }, "All files", data.counts.all],
+    ["", { kind: "all" }, "Everything", data.counts.all],
     ["", { kind: "recent" }, "Recent", data.counts.recent],
-    ["", { kind: "unfiled" }, "Not in a folder", data.counts.notInFolder],
+    ["", { kind: "unfiled" }, "Files not in a folder", data.counts.notInFolder],
     ...data.agents.map((agent): [string, Section, string, undefined] => ["AI employees", { kind: "agent", id: agent.id }, agent.name, undefined]),
     ...data.workflows.map((workflow): [string, Section, string, number] => ["Workflows", { kind: "workflow", id: workflow.id }, workflow.name, workflow.count]),
-    ["", { kind: "deleted-agents" }, "Deleted AI employees", data.counts.deletedAgents],
+    ...(data.counts.deletedAgents > 0 ? [["", { kind: "deleted-agents" }, "Deleted AI employees", data.counts.deletedAgents] as [string, Section, string, number]] : []),
     ...(data.counts.deleted > 0 ? [["", { kind: "deleted" }, "Deleted files", data.counts.deleted] as [string, Section, string, number]] : []),
   ] : [];
   const option = ([, value, label, count]: (typeof groups)[number]) => <option key={sectionKey(value)} value={sectionKey(value)}>{count === undefined ? label : `${label} (${count})`}</option>;
