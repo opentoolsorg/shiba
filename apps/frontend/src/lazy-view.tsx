@@ -7,10 +7,12 @@ import { type ComponentProps, type ComponentType, lazy, type ReactElement, Suspe
  * the chunk ahead of the first render when the view is likely to be next. A
  * view that is already loaded renders at once, without the placeholder. Pass
  * `quiet` for a piece that often shows nothing, so its load shows nothing too.
+ * Pass `failed` for a piece beside the page: when its chunk does not load, this
+ * shows in its place. Without it, the error page replaces the whole dashboard.
  */
 export function lazyView<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>,
-  { quiet = false }: { quiet?: boolean } = {},
+  { quiet = false, failed }: { quiet?: boolean; failed?: ComponentType<ComponentProps<T>> } = {},
 ): ((props: ComponentProps<T>) => ReactElement) & { preload: () => Promise<unknown>; isLoaded: () => boolean } {
   let ready: ComponentType<ComponentProps<T>> | null = null;
   const preload = async () => {
@@ -18,7 +20,8 @@ export function lazyView<T extends ComponentType<any>>(
     ready = module.default as unknown as ComponentType<ComponentProps<T>>;
     return module;
   };
-  const Loaded = lazy(preload) as unknown as ComponentType<ComponentProps<T>>;
+  const show = () => failed ? preload().catch(() => ({ default: failed })) : preload();
+  const Loaded = lazy(show as typeof preload) as unknown as ComponentType<ComponentProps<T>>;
   function LazyView(props: ComponentProps<T>): ReactElement {
     // Chosen once per mount: a change of component type would drop the view's state.
     const [Ready] = useState(() => ready);

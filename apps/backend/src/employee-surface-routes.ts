@@ -56,13 +56,12 @@ async function checkInTime(check: Promise<EmployeeAccessLevel>): Promise<Employe
 const channelKey = (place: SlackEmployeeConnectionRow) => `${place.team_id}:${place.channel_id}`;
 const countedSince = () => Date.now() - DAYS * 24 * 60 * 60 * 1000;
 
-/** All that the overview reads before it knows the reader's access, in one D1 call. It never rejects: each result says how its own read ended. */
+/** The employees and their places, read in one D1 call before the reader's access is known. It never rejects: each result says how its own read ended. */
 async function readSurfaces(env: Env, orgId: string) {
   const reads = { ...env, AGENT_AUDIT: readTogether(env.AGENT_AUDIT) };
-  return { orgId, results: await Promise.allSettled([
-    listCustomAgents(reads, orgId), listSlackPlaces(reads, orgId), listPublicSlackChannels(reads, orgId), countSlackThreads(reads, orgId, countedSince()),
-  ]) };
+  return { orgId, results: await Promise.allSettled([listCustomAgents(reads, orgId), listSlackPlaces(reads, orgId)]) };
 }
+
 type SurfaceReads = Awaited<ReturnType<typeof readSurfaces>>;
 
 /** Starts the reads of a team's overview beside the membership check. The handler uses them only for the company that this check returns. */
@@ -83,7 +82,7 @@ function resultOf<T>(result: PromiseSettledResult<T>): T {
 
 /** The names of the shared app's channels that are public now. Without an answer, the overview has no names. */
 async function channelNames(
-  env: Env, orgId: string, places: readonly SlackEmployeeConnectionRow[], known: SurfaceReads["results"][2],
+  env: Env, orgId: string, places: readonly SlackEmployeeConnectionRow[], known: PromiseSettledResult<Awaited<ReturnType<typeof listPublicSlackChannels>>>,
 ): Promise<{ names: ReadonlyMap<string, string | null>; asked: boolean }> {
   const channels = new Map(places.flatMap((row): Array<[string, SlackChannelPlace]> =>
     row.kind === "channel" && row.channel_id ? [[channelKey(row), { row, channelId: row.channel_id }]] : []));
@@ -101,11 +100,21 @@ async function channelNames(
   }
 }
 
+/** The public channel names and the recent threads of the places that the reader may see. */
+async function namesAndThreads(env: Env, orgId: string, places: readonly SlackEmployeeConnectionRow[]) {
+  if (places.length === 0) return { names: new Map<string, string | null>(), threads: new Map<string, { all: number; public: number }>() };
+  const reads = { ...env, AGENT_AUDIT: readTogether(env.AGENT_AUDIT) };
+  const [known, counted] = await Promise.allSettled([listPublicSlackChannels(reads, orgId), countSlackThreads(reads, orgId, countedSince())]);
+  const { names, asked } = await channelNames(env, orgId, places, known);
+  // Counted again after Slack was asked, so a channel that Slack now calls private does not count.
+  return { names, threads: asked ? await countSlackThreads(env, orgId, countedSince()) : resultOf(counted) };
+}
+
 export async function handleEmployeeSurfacesOverview(request: Request, env: Env, auth: ResolvedOrgAuth, early?: Promise<SurfaceReads | null>): Promise<Response> {
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
   if (auth.principal) return json({ error: "API keys cannot read where employees work. Sign in to do it." }, 403);
   const started = await early;
-  const [{ results: [agentsRead, placesRead, channelsRead, threadsRead] }, accessTo] = await Promise.all([
+  const [{ results: [agentsRead, placesRead] }, accessTo] = await Promise.all([
     started?.orgId === auth.orgId ? started : readSurfaces(env, auth.orgId), accessReader(request, env, auth),
   ]);
   const agents = resultOf(agentsRead), places = resultOf(placesRead);
@@ -118,9 +127,8 @@ export async function handleEmployeeSurfacesOverview(request: Request, env: Env,
     if (access === null) incomplete = true;
     else if (access !== "none") visible.set(id, access);
   }
-  const { names, asked } = await channelNames(env, auth.orgId, places.filter((place) => visible.has(place.employee_id)), channelsRead);
-  // Counted again after Slack was asked, so a channel that Slack now calls private does not count.
-  const threads = asked ? await countSlackThreads(env, auth.orgId, countedSince()) : resultOf(threadsRead);
+  // Read after the access checks, so a channel that became private during them has no name and does not count.
+  const { names, threads } = await namesAndThreads(env, auth.orgId, places.filter((place) => visible.has(place.employee_id)));
   const employees = [...visible].map(([employeeId, access]): EmployeeSurfaceSummary => {
     const own = places.filter((place) => place.employee_id === employeeId);
     return {

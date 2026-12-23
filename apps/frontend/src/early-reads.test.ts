@@ -68,6 +68,18 @@ it.each([
   expect(await text("/api/sessions")).toBe("asked again");
 });
 
+it("gives no early answer to a caller that stopped its request, before or during the wait", async () => {
+  const stopped = vi.fn(async (_path: string, init?: RequestInit) => { init?.signal?.throwIfAborted(); return new Response("asked again"); });
+  vi.stubGlobal("fetch", stopped);
+  early({ "/api/sessions": answer("early") });
+  confirmEarlyReads(account);
+  await expect(fetchEarly("/api/sessions", { signal: AbortSignal.abort() })).rejects.toThrow();
+  const caller = new AbortController();
+  const waiting = fetchEarly("/api/sessions", { signal: caller.signal });
+  caller.abort();
+  await expect(waiting).rejects.toThrow();
+});
+
 it("does not use an answer that is too old, or one from before a drop", async () => {
   early({ "/api/sessions": answer("old") }, Date.now() - 16_000);
   confirmEarlyReads(account);

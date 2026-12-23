@@ -40,17 +40,18 @@ export function confirmEarlyReads(account: string): void {
  * Like fetch, but the first read of a path takes the answer that the page asked
  * for before this code loaded. Each answer is used once, for the same workspace
  * only. A failed one is asked again, so the caller sees the server's answer now.
+ * A caller that stopped its request gets no early answer: fetch ends it.
  */
 export function fetchEarly(path: string, init: RequestInit = {}): Promise<Response> {
   const workspaceId = new Headers(init.headers).get("X-Shiba-Workspace");
   const key = workspaceId ? `${path}@${workspaceId}` : path;
   const early = init.method === undefined ? confirmed?.reads[key] : undefined;
-  if (!confirmed || !early) return fetch(path, init);
+  if (!confirmed || !early || init.signal?.aborted) return fetch(path, init);
   delete confirmed.reads[key];
   if (Date.now() - confirmed.createdAt > MAX_AGE_MS) return fetch(path, init);
   // The body is read here, because the page script's time limit also ends a body that waits.
   return early
     .then(async (response) => (response.ok ? new Response(await response.text(), response) : null))
     .catch(() => null)
-    .then((response) => response ?? fetch(path, init));
+    .then((response) => (response && !init.signal?.aborted ? response : fetch(path, init)));
 }

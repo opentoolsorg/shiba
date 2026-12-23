@@ -930,8 +930,8 @@ describe("the overview of where employees work", () => {
     }), f.env) as Promise<Response>;
     const trips = countD1Trips(f.env);
     const answer = await read(MEMBER);
-    // The membership, the four lists together, and the access to every employee.
-    expect(trips()).toBe(3);
+    // The membership, the two lists together, the access to every employee, and the channels.
+    expect(trips()).toBe(4);
     expect(await answer.json()).toEqual(await overview(f, as(MEMBER)));
     expect((await read("stranger@acme.example")).status).toBe(404);
     await f.env.AGENT_AUDIT.prepare("UPDATE team_workspace_memberships SET status = 'removed' WHERE user_id = ?").bind(MEMBER).run();
@@ -960,6 +960,20 @@ describe("the overview of where employees work", () => {
     settings.channels.CSUPPORT = { is_private: true };
     await routeSlackChannelEmployee(event({ text: "<@USHARED> hi" }, { api_app_id: "ASHARED", authorizations: [{ is_bot: true, user_id: "USHARED" }] }) as unknown as SlackEventCallbackBody, f.env);
     await vi.waitFor(async () => expect((await place())!.channelName).toBeNull());
+  });
+
+  it("does not name or count a channel that became private while access was checked", async () => {
+    slackApi();
+    const f = await fixture();
+    expect((await setup(f, "/channel", "POST", { channelId: "CSUPPORT" })).status).toBe(201);
+    expect((await overview(f)).employees[0]!.places[0]!.channelName).toBe("#support");
+    const batch = f.env.AGENT_AUDIT.batch.bind(f.env.AGENT_AUDIT);
+    vi.spyOn(f.env.AGENT_AUDIT, "batch").mockImplementationOnce(async (statements) => {
+      const first = await batch(statements);
+      await f.env.AGENT_AUDIT.prepare("UPDATE slack_employee_channels SET is_public = 0").run();
+      return first as never;
+    });
+    expect((await overview(f)).employees[0]!.places[0]!.channelName).toBeNull();
   });
 
   it("asks Slack again about an old channel name, once for all readers, and shows none without an answer", async () => {
