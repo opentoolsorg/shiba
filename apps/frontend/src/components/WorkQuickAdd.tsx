@@ -3,6 +3,7 @@ import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { isImeComposing } from "../ime";
 import type { WorkTaskPatch } from "../work-mutations";
+import { messageBoxFocusClass } from "./ui/button-classes";
 import { addDays, toWorkDate } from "./work-dates";
 import { OwnerAvatar } from "./work-pickers";
 import type { TaskDetailAgent } from "./TaskDetailPanel";
@@ -141,7 +142,7 @@ function ComposerAssignee({ draft, owners, disabled, patch }: { draft: Draft; ow
             </button>
             {people.length ? <p className="px-2 pb-1 pt-2 text-[11px] text-(--muted-foreground-2)">People</p> : null}
             {people.map((owner) => ownerRow(owner, close))}
-            {agents.length ? <p className="px-2 pb-1 pt-2 text-[11px] text-(--muted-foreground-2)">Agents</p> : null}
+            {agents.length ? <p className="px-2 pb-1 pt-2 text-[11px] text-(--muted-foreground-2)">AI employees</p> : null}
             {agents.map((owner) => ownerRow(owner, close))}
             {!filtered.length ? <p className="px-2 py-3 text-xs text-(--muted-foreground-2)">No one found.</p> : null}
           </div>
@@ -493,7 +494,7 @@ export function WorkQuickAdd({
   return (
     <div className={`@container mx-auto w-full min-w-0 max-w-4xl ${className}`.trim()} data-testid="work-task-composer">
       <form
-        className="rounded-2xl border border-(--border-1) bg-(--card) px-3 py-2 shadow-card"
+        className={`rounded-2xl border border-(--border-1) bg-(--card) px-3 py-2 shadow-card ${messageBoxFocusClass}`}
         onSubmit={(event) => {
           event.preventDefault();
           void submit();

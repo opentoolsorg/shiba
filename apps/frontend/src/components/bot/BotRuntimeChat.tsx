@@ -6,6 +6,7 @@ import { runtimeDraftKey, runtimeDrafts } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { employeeRole, employeeRoleLabel, starterTasks, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
+import { messageBoxFocusClass } from "../ui/button-classes";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "./BotPanel";
 import { DelegationExchangeCard } from "./DelegationExchangeCard";
@@ -575,7 +576,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           <RuntimeApprovals agentId={agentId} name={displayName} workspaceId={workspaceId} executionIds={executions.map((item) => item.id)} revision={`${conversationId}:${executions[0]?.id ?? ""}:${executions[0]?.status ?? ""}`} />
           {beforeComposer ? <div className="mt-2 shrink-0">{beforeComposer}</div> : null}
           <ComposerModelNotice id={modelReasonId} className="mt-2 shrink-0" />
-          <div className="sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-(--input-border) bg-(--input) shadow-overlay transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]">
+          <div className={`sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-(--input-border) bg-(--input) shadow-overlay ${messageBoxFocusClass}`}>
             <div className="flex shrink-0 items-end gap-1 px-2 py-2">
               <label htmlFor={draftId} className="sr-only">Runtime message</label>
               <textarea

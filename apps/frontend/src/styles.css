@@ -406,6 +406,15 @@ select:focus-visible,
   }
 }
 
+/* A message box shows the focus on the rounded box itself, so the text in it has no second outline.
+   The outline is transparent, not gone: a high-contrast screen still draws it. */
+.shiba-message-box > textarea:focus-visible,
+.shiba-message-box > label > textarea:focus-visible,
+.shiba-message-box [data-composer-input]:focus-visible,
+.shiba-message-box [cmdk-input]:focus-visible {
+  outline-color: transparent;
+}
+
 /* Animations */
 @keyframes pulse-subtle {
   0%, 100% {
@@ -1243,8 +1252,8 @@ select:focus-visible,
 .shiba-command-trigger { min-width: 44px; }
 .shiba-app-rail-badge { flex-shrink: 0; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--warning-subtle); color: var(--warning-fg); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 1px solid var(--border-1); border-radius: 0; }
-.shiba-app-rail { width: 224px; background: transparent; }
-@media (max-width: 1279px) { .shiba-app-rail { width: 200px; } }
+.shiba-app-rail { --shiba-menu-w: 224px; width: var(--shiba-menu-w); background: transparent; }
+@media (max-width: 1279px) { .shiba-app-rail { --shiba-menu-w: 200px; } }
 .shiba-content-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .shiba-app-shell { --shiba-context-w: 232px; --shiba-shell-gap: 8px; }
 .shiba-app-shell .shiba-context-panel { background: var(--sidebar-surface); box-shadow: none; }
