@@ -2538,7 +2538,8 @@ describe("app Work and Threads routing", () => {
     expect(drawer.queryByRole("button", { name: "Automations" })).toBeNull();
     fireEvent.click(drawer.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(await screen.findByText("Go to Files")).toBeTruthy();
+    expect(await screen.findByText("Go to Library")).toBeTruthy();
+    expect(screen.getByText("Go to Files")).toBeTruthy();
     expect(screen.queryByText("Go to Automations")).toBeNull();
   });
 
