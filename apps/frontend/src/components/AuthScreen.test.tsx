@@ -344,6 +344,7 @@ describe("AuthScreen", () => {
     render(<AuthScreen onSignedIn={vi.fn()} />); await act(async () => {});
     expect(window.location.hash).toBe("");
     expect(screen.getByRole("heading", { name: "Join your team" })).toBeTruthy();
+    expect(screen.queryByLabelText(/invitation token/i)).toBeNull();
     signUp.mockResolvedValue({ data: { user: { emailVerified: false } } });
     fillSignIn();
     fireEvent.click(screen.getByRole("button", { name: "Create team account" }));

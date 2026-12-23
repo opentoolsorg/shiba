@@ -107,6 +107,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   );
   const [pending, setPending] = useState(false);
   const [invitationToken, setInvitationToken] = useState(initialInvitation);
+  // A link from the email holds the token. A person types it only without the link. The address loses it at once, so this is kept.
+  const [asksToken] = useState(initialInvitation === "");
   const [invitationPolicy, setInvitationPolicy] = useState<{ enabled: boolean; reason?: string } | null>(null);
   const [verificationPending, setVerificationPending] = useState(false);
   const [verificationResent, setVerificationResent] = useState(false);
@@ -310,8 +312,6 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
 
   // The account is made, so the form gives way to the one thing that is left to do.
   const checkEmail = verificationPending && mode !== "signin";
-  // A link from the email holds the token. A person types it only without the link.
-  const asksToken = mode === "invite" && !initialInvitation;
 
   return (
     <div className="h-dvh overflow-y-auto bg-(--bg) text-(--fg) font-sans flex p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
