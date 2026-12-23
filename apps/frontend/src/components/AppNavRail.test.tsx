@@ -33,11 +33,11 @@ const rows = () => within(menu()).getAllByRole("button").map((button) => button.
 describe("the desktop menu", () => {
   it("shows one list of words for a team: the five items, Employees, More and Settings", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" />);
-    expect(rows()).toEqual(["Home", "Needs you", "Chats", "Work", "Apps", "Employees", "More", "Settings"]);
+    expect(rows()).toEqual(["Home", "Needs you", "Chats", "Work", "Library", "Apps", "Employees", "More", "Settings"]);
   });
   it("leaves Home out for a person, whose own chat is the first page", () => {
     render(<AppNavRail activeView="threads" onNavigate={vi.fn()} />);
-    expect(rows()).toEqual(["Needs you", "Chats", "Activity", "Work", "Apps", "Employees", "More", "Settings"]);
+    expect(rows()).toEqual(["Needs you", "Chats", "Activity", "Work", "Library", "Apps", "Employees", "More", "Settings"]);
   });
   it.each(APP_AREAS)("unfolds only the current area's pages for $id", ({ id, defaultView, views }) => {
     const onNavigate = vi.fn();
@@ -71,7 +71,7 @@ describe("the desktop menu", () => {
     const more = within(menu()).getByRole("button", { name: "More" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(more);
-    expect(rows().slice(rows().indexOf("More"))).toEqual(["More", "Files", "Skills", "Memory", "Automations", "Settings"]);
+    expect(rows().slice(rows().indexOf("More"))).toEqual(["More", "Skills", "Memory", "Automations", "Settings"]);
     fireEvent.click(within(menu()).getByRole("button", { name: "Skills" }));
     expect(onNavigate).toHaveBeenLastCalledWith("skills");
     fireEvent.click(more);
@@ -83,15 +83,15 @@ describe("the desktop menu", () => {
     expect(within(menu()).getByRole("button", { name: "Skills" }).getAttribute("aria-current")).toBe("page");
   });
   it.each([
-    { companyBrainAvailable: true, listed: ["More", "Files", "Skills", "Company brain", "Settings"] },
-    { companyBrainAvailable: false, listed: ["More", "Files", "Skills", "Settings"] },
+    { companyBrainAvailable: true, listed: ["More", "Skills", "Company brain", "Settings"] },
+    { companyBrainAvailable: false, listed: ["More", "Skills", "Settings"] },
   ])("offers a team Company brain only when the deployment has it: $companyBrainAvailable", ({ companyBrainAvailable, listed }) => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" companyBrainAvailable={companyBrainAvailable} />);
     fireEvent.click(within(menu()).getByRole("button", { name: "More" }));
     expect(rows().slice(rows().indexOf("More"))).toEqual(listed);
   });
-  it("leaves Pages out of Files where hosted pages are off", () => {
-    const pages = () => within(within(menu()).getByRole("navigation", { name: "Files destinations" })).queryByRole("button", { name: "Pages" });
+  it("leaves Pages out of the Library where hosted pages are off", () => {
+    const pages = () => within(within(menu()).getByRole("navigation", { name: "Library destinations" })).queryByRole("button", { name: "Pages" });
     const { rerender } = render(<AppNavRail activeView="files" onNavigate={vi.fn()} pagesAvailable={false} />);
     expect(pages()).toBeNull();
     rerender(<AppNavRail activeView="files" onNavigate={vi.fn()} pagesAvailable />);
@@ -250,7 +250,7 @@ describe("mobile navigation", () => {
       <AppNavRail activeView="work" onNavigate={vi.fn()} variant="sheet" onClose={onClose} selectedWorkspaceId="workspace-1" companyBrainAvailable={false}
         showEmployees customAgentRecords={[employee("a", "Ada"), employee("s", "Shiba")]} onOpenEmployee={onOpenEmployee} onOpenSearch={vi.fn()} />,
     );
-    expect(rows()).toEqual(["Home", "Needs you", "Chats", "Work", "Apps", "Employees", "Ada", "Shiba", "Files", "Skills", "Settings"]);
+    expect(rows()).toEqual(["Home", "Needs you", "Chats", "Work", "Library", "Apps", "Employees", "Ada", "Shiba", "Skills", "Settings"]);
     expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
     fireEvent.click(within(menu()).getByRole("button", { name: "Shiba" }));
     expect(onOpenEmployee).toHaveBeenCalledWith("s");

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Editor } from "@tiptap/react";
 import { toast } from "sonner";
 import { ConfirmHost } from "../ui/ConfirmDialog";
+import { queueLibraryTarget, takeLibraryTarget } from "./library-open-intent";
 import { NotesEditor } from "./NotesEditor";
 import { NEW_NOTE_INTENT_KEY } from "./new-note-intent";
 import type { UseWorkspaceEventsOptions } from "../../state/workspace-events";
@@ -79,6 +80,13 @@ async function typeTrigger(text: string) {
 }
 
 describe("NotesEditor", () => {
+  it("opens the note that a person chose in the Library", async () => {
+    queueLibraryTarget({ view: "notes", id: "note-2", scope: "workspace" });
+    render(<StrictMode><NotesEditor /></StrictMode>);
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Note title" }) as HTMLInputElement).value).toBe("Research"));
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain("/api/notes?scope=workspace");
+    expect(takeLibraryTarget("notes")).toBeNull();
+  });
   it("re-renders the word count on every edit, not only on save", async () => {
     await openNote();
     const wordCount = () => current.editor!.getText().trim().split(/\s+/).filter(Boolean).length;

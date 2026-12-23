@@ -130,8 +130,8 @@ renders "not available to you", a 501 or 503 renders unavailable, and anything e
 renders a retryable error.
 
 The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
-holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work and Apps;
-Employees with up to eight people, and a `+` to hire where the person may; More with Files, Skills, Memory and Automations; then Settings.
+holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work, Library and Apps;
+Employees with up to eight people, and a `+` to hire where the person may; More with Skills, Memory and Automations; then Settings.
 A heading opens the area's own page, and the current area unfolds its other pages under it. Employees
 opens one employee, so **All employees** is a page under it. A second
 address of the same page (`approvals`, or `collaboration` for a team's group chats) is in no menu. There is
@@ -144,7 +144,7 @@ count, Chats, Work and More. A person has no Home, so Chats is first. It is the 
 column, so it never covers content, and it keeps the safe area of the phone. A page that ends with a
 message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`. The bar goes away
 while the on-screen keyboard is open. It is not drawn at all beside the computer menu. More opens the
-same `AppNavRail` list as a drawer, with Files, Skills and the rest directly in it. On a person's Chats
+same `AppNavRail` list as a drawer, with Library, Skills and the rest directly in it. On a person's Chats
 page, the top bar opens the list of chats (`SessionsSidebar`).
 
 Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
@@ -160,10 +160,16 @@ Custom APIs or **Add it as a custom app**, also as a team owner: the server keep
 runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
 keep their own views and addresses, but only the Advanced list links to them.
 
+Library (`LibraryView`, `GET /api/library`) is the one place for what a person or a team saved: files, media,
+notes, pages, finished jobs and the output of runs. Each source keeps the rule of its own page, so a private
+note or a job shows only to its owner. A file downloads from there. A note, a page or a job has `open` in the
+response, and `library-open-intent.ts` carries it to its own page. Files (folders and uploads), Notes, Pages
+and Projects are under Library in the menu. A type tab shows only when it has something.
+
 One thing has one name on screen: Apps (not extensions, connectors or integrations), Needs you (not
 inbox or approvals), Work, Chats with **New chat** (not thread), and What it may do (not tool policy).
 Harness, sandbox and slug are words for Advanced only. An employee without a role or title is an "AI
-employee", never "Custom". An empty Chats, Files, Skills or Apps page says in one line what it is for
+employee", never "Custom". An empty Chats, Library, Files, Skills or Apps page says in one line what it is for
 and has one button. The Channels tab shows only when the workspace has a channel, because nothing in
 the dashboard can make one. A room task takes its name from the first line of its text.
 

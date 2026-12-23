@@ -5,7 +5,7 @@ export type TypeFilter = "all" | LibraryFileType;
 
 export const TYPE_TABS: Array<[TypeFilter, string]> = [
   ["all", "All"], ["images", "Images"], ["documents", "Documents"], ["code", "Code"],
-  ["spreadsheets", "Spreadsheets"], ["audio-video", "Audio and video"], ["other", "Other"],
+  ["spreadsheets", "Spreadsheets"], ["audio-video", "Audio and video"], ["notes", "Notes"], ["pages", "Pages"], ["results", "Results"], ["other", "Other"],
 ];
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -21,7 +21,7 @@ export function itemText(item: LibraryItem): string {
 export function inSection(item: LibraryItem, section: Section, now: number): boolean {
   if (section.kind === "all") return !item.deletedAt;
   if (section.kind === "recent") return !item.deletedAt && (item.updatedAt ?? item.createdAt) >= now - WEEK_MS;
-  if (section.kind === "unfiled") return !item.deletedAt && !item.folderId;
+  if (section.kind === "unfiled") return !item.deletedAt && item.source.kind === "knowledge-file" && !item.folderId;
   if (section.kind === "deleted") return Boolean(item.deletedAt);
   if (section.kind === "deleted-agents") return Boolean(item.source.agentDeleted);
   if (section.kind === "agent") return item.source.agentId === section.id;
@@ -37,9 +37,11 @@ export function imagePreview(item: LibraryItem): string | null {
   return inlineUrl(item.previewPath);
 }
 
-const FALLBACK_LABEL: Record<LibraryFileType, string> = { images: "IMG", documents: "DOC", code: "CODE", spreadsheets: "SHEET", "audio-video": "AV", other: "FILE" };
+const FALLBACK_LABEL: Record<LibraryFileType, string> = { images: "IMG", documents: "DOC", code: "CODE", spreadsheets: "SHEET", "audio-video": "AV", notes: "NOTE", pages: "PAGE", results: "WORK", other: "FILE" };
 
 export function badgeLabel(item: LibraryItem): string {
+  // The title of a note, a page or a result is a sentence, not a file name.
+  if (item.open) return FALLBACK_LABEL[item.type];
   const name = item.title.toLowerCase();
   const dot = name.lastIndexOf(".");
   const ext = dot > 0 ? name.slice(dot + 1) : "";
@@ -60,9 +62,9 @@ export function badgeTone(item: LibraryItem): BadgeTone {
 
 
 export function sectionTitle(section: Section, data: LibraryResponse | null): string {
-  if (section.kind === "all") return "All files";
+  if (section.kind === "all") return "Library";
   if (section.kind === "recent") return "Recent";
-  if (section.kind === "unfiled") return "Not in a folder";
+  if (section.kind === "unfiled") return "Files not in a folder";
   if (section.kind === "deleted") return "Deleted files";
   if (section.kind === "deleted-agents") return "Deleted AI employees";
   if (section.kind === "agent") return data?.agents.find((agent) => agent.id === section.id)?.name ?? "AI employee";
