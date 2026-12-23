@@ -52,7 +52,7 @@ A view that is already loaded renders at once, without "Loading…". Pass `quiet
 The first page shows without the menu, dialog and list library (`@ui-sdk`). Each piece that needs it loads later:
 
 - **The two menus of the dashboard frame.** `lazyMenu` in `src/lazy-menu.tsx` shows a plain button with the same look. The menu's code loads in idle time, or when the pointer or the focus reaches the button. The button keeps an early press, and the menu opens when its code arrives.
-- **The drawer for small screens.** It is a `lazyView` in `src/components/rail-parts.ts`.
+- **The drawer for small screens.** It is a `lazyView` in `src/components/rail-parts.ts`. When its code does not load, `DrawerNotLoaded` shows in its place with a **Reload** button, and the page behind it stays.
 - **The confirmation dialog.** `dashboard-start.tsx` mounts it in idle time. `confirmAction` waits for it, so an early question is not lost.
 
 ## Chunk groups
@@ -113,5 +113,6 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 - Do not import `components/ui/Menu`, `Dialog`, `Listbox` or `ConfirmDialog` in `src/app.tsx` or in a file that it imports without a lazy view. One such import puts about 70 KB back in the first page.
 - The first page needs the names of the employee roles from `src/employee-roles.ts`. The long instructions are in `src/employee-templates.ts`. Do not import them in the frame.
 - `src/icon-sets/dashboard.tsx` holds only the icons that the frame shows. Put an icon of a view in another set.
-- Send D1 reads that do not depend on each other in one `batch`, or start them together. Keep the access check in the same call or before it.
+- Send D1 reads that do not depend on each other in one `batch`, or start them together. A read can start beside the access check. When the answer depends on who may see it, check once more after the read.
+- Give a `lazyView` that shows beside a page a `failed` part. Without one, a file that does not load replaces the whole dashboard with the error page.
 - `Server-Timing` on `/api/` answers shows the total time, the sign-in time, the database time and the number of statements.
