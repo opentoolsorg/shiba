@@ -154,6 +154,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A task that a person gets from **Assign a task** in a chat is a normal task in **Work**. Its owner can change its status, comment on it and finish it. A message in the chat names the task and opens it. Work that was handed over in a chat before, and work for an AI employee, opens read-only in Work with **Open chat**. A rejected request is no longer under Done. A direct message shows the other person's name.
 - A person who joined by invitation can use their whole team workspace. **Needs you**, search and the usage of the team answer instead of an error. Account, Notifications and Appearance open in the team. The choice "Personal workspace", the `+` to hire for a member, and the setup of MCP servers and custom APIs no longer show where they cannot work. Needs you never shows items of the person who runs the installation.
 - Search and employee previews leave out a room whose linked Slack channel does not allow its audience, as the room list does.
 - After you make the first account, the page says to check your email. After you open the email link, the sign-in page says that the address is confirmed, or that the link did not work.
