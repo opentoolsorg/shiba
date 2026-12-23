@@ -2,6 +2,7 @@ import { readAppsAhead } from "./components/apps/useAppsData";
 import { readChatsAhead } from "./components/CollaborationView";
 import { readSkillsAhead } from "./components/ExtensionSkillsView";
 import { readFilesAhead } from "./components/knowledge/FilesView";
+import { readLibraryAhead } from "./components/knowledge/LibraryView";
 import { readBehaviourAhead } from "./components/settings/WorkspaceBehaviour";
 import { readWorkspaceAhead } from "./components/settings/WorkspaceSettings";
 import { preloadSettingsSections } from "./components/SettingsPage";
@@ -22,6 +23,7 @@ export async function readPagesAhead({ actorId, workspaceId, signal }: { actorId
       () => readWorkspaceAiAhead(workspaceId, signal),
       () => readTeamSkillsAhead(actorId, workspaceId, signal),
     ] : [() => readSkillsAhead(signal)]),
+    () => readLibraryAhead(workspaceId, signal),
     () => readFilesAhead(workspaceId, signal),
     () => readBehaviourAhead(workspaceId, signal),
     preloadSettingsSections,

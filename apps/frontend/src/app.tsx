@@ -357,7 +357,7 @@ export function preloadAppViews(): Promise<void> {
   return preloadViews([
     AccessRequestsCard, AgentDetailsPanel, AgentsPanel, BotRuntimeChat, ChatsPanel, ConnectModelDialog,
     CustomAgentsView, DashboardView, EmployeeOnboarding, FilesView, FirstRunSetup, FirstRunThreadGuide,
-    IntegrationsView, InviteTeamCard, MailboxPanel, MemoryPanel, NeedsYouView, PullRequestCard, ReviewFindings,
+    IntegrationsView, InviteTeamCard, LibraryView, MailboxPanel, MemoryPanel, NeedsYouView, PullRequestCard, ReviewFindings,
     RunProgressCard, SessionsSidebar, SettingsPage, SettingsPanel, ShortcutsDialog, SkillsView, StepTimeline,
     TaskComposer, TaskConversationCard, TaskHistory, TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
   ]);

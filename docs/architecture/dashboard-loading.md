@@ -37,7 +37,7 @@ On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a
 
 ## Coming back to a page
 
-`src/last-answers.ts` keeps what a page last showed. Apps, Chats, Files, Skills, Members and most Settings sections use it. On the next visit the page shows that answer at once and asks the server again. These rules keep it safe:
+`src/last-answers.ts` keeps what a page last showed. Apps, Chats, the Library, Files, Skills, Members and most Settings sections use it. On the next visit the page shows that answer at once and asks the server again. These rules keep it safe:
 
 - **Memory only.** The answers live in the open tab. A reload starts empty.
 - **Same account.** The session check names the account. Another account, or the sign-in screen, removes all answers. Each key also names the workspace.
@@ -48,9 +48,9 @@ The app keeps at most 40 answers and drops the oldest first.
 
 ## Read ahead
 
-`src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens.
+`src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, the Library, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens.
 
-This costs about 10 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
+This costs about 11 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
 
 ## View code
 

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CollaborationView } from "./components/CollaborationView";
 import { ExtensionSkillsView } from "./components/ExtensionSkillsView";
 import { FilesView } from "./components/knowledge/FilesView";
+import { LibraryView } from "./components/knowledge/LibraryView";
 import { MarketplaceApps } from "./components/MarketplaceApps";
 import { MembersSettings } from "./components/settings/MembersSettings";
 import { SkillsView } from "./components/SkillsView";
@@ -26,11 +27,18 @@ const file = { id: "f1", name: "Plan.md", mimeType: "text/markdown", size: 4, ve
 
 const aiSettings = { provider: null, model: null, backgroundModel: null, dailyReplyLimit: 100, repliesToday: 7, keys: [] };
 
+const library = {
+  generatedAt: 2, agents: [], workflows: [], deletedItems: [], truncated: false, incomplete: false,
+  counts: { all: 1, recent: 1, notInFolder: 1, deleted: 0, deletedAgents: 0, types: { images: 0, documents: 1, code: 0, spreadsheets: 0, "audio-video": 0, notes: 0, pages: 0, results: 0, other: 0 } },
+  items: [{ id: "l1", title: "Launch plan", type: "documents", mime: "text/markdown", createdAt: 1, updatedAt: 1, source: { kind: "knowledge-file", label: "File" } }],
+};
+
 /** Path to answer. The longest path that starts the request wins. */
 type Answers = Record<string, () => unknown>;
 const answers: Answers = {
   "/api/workspace-integrations/catalog": () => ({ items: [app("Slack")], hasMore: false, total: 1 }),
   "/api/workspace-integrations/connections": () => ({ ok: true, workspaceId: team, canManage: true, connections: [] }),
+  "/api/library": () => library,
   "/api/files": () => ({ files: [file] }),
   "/api/files/folders": () => ({ folders: [] }),
   "/api/skills": () => ({ skills: [{ id: "s1", version: 1, status: "draft", owned: true, name: "Brief writing", instructions: "Keep it short", createdAt: 1, updatedAt: 1 }] }),
@@ -64,6 +72,7 @@ const pages: Array<[string, () => JSX.Element, string]> = [
   ["Members", () => <TeamWorkspaceView actorId={me} workspaceId={team} membersOnly />, "sam@example.com"],
   ["a settings section", () => <MembersSettings actorId={me} workspaceId={team} onOpenTeam={() => {}} />, "sam@example.com"],
   ["Chats", () => <CollaborationView workspaceId={team} viewerUserId={me} initialRoomId="room-1" />, "text a"],
+  ["the Library", () => <LibraryView workspaceId={team} />, "Launch plan"],
 ];
 
 beforeEach(() => { asked.mockClear(); vi.stubGlobal("WebSocket", undefined); });
@@ -94,13 +103,13 @@ describe("coming back to a page", () => {
     expect(screen.queryByText("Slack")).toBeNull();
   });
 
-  it.each([pages[0]!, pages[5]!, pages[6]!])("removes the last %s when access ended, also for the next visit", async (_name, page, text) => {
+  it.each([pages[0]!, pages[5]!, pages[6]!, pages[8]!])("removes the last %s when access ended, also for the next visit", async (_name, page, text) => {
     serve();
     render(page());
     await screen.findAllByText(text);
     cleanup();
     const refused = () => Response.json({ error: "Not found." }, { status: 404 });
-    serve({ "/api/workspace-integrations/catalog": refused, "/api/workspace-integrations/connections": refused, [`/api/workspaces/${team}`]: refused });
+    serve({ "/api/workspace-integrations/catalog": refused, "/api/workspace-integrations/connections": refused, "/api/library": refused, [`/api/workspaces/${team}`]: refused });
     render(page());
     await waitFor(() => expect(screen.queryByText(text)).toBeNull());
     cleanup();
@@ -131,7 +140,7 @@ describe("the first visit to a page", () => {
   const ahead = (signal = new AbortController().signal) => readPagesAhead({ actorId: me, workspaceId: team, signal });
 
   it.each([
-    pages[0]!, ["Files", () => <FilesView workspaceId={team} />, "Plan.md"] as const, pages[2]!, pages[4]!, pages[6]!,
+    pages[0]!, ["Files", () => <FilesView workspaceId={team} />, "Plan.md"] as const, pages[2]!, pages[4]!, pages[6]!, pages[8]!,
     ["Chats", () => <CollaborationView workspaceId={team} viewerUserId={me} />, "text a"] as const,
   ])("shows %s at once when the browser had time to read ahead", async (_name, page, text) => {
     serve();
