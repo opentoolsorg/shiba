@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage } from "@shiba/shared";
+import { queueRuntimeMessage } from "../../runtime-drafts";
 import { BotRuntimeChat } from "./BotRuntimeChat";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -248,6 +249,36 @@ describe("BotRuntimeChat", () => {
     expect(await screen.findByText("Hello there")).toBeTruthy();
     expect(screen.queryByText(sentence)).toBeNull();
     expect(box.value).toBe("second question");
+  });
+
+  it("holds a message from Home until the running reply ends, then sends it once", async () => {
+    let endRunningReply: () => void = () => undefined;
+    let ended = false;
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) return json({ conversationId: "default", messages: [], memories: [], executions: ended ? [] : [{ ...execution, resumable: true }] });
+      if (path.includes("/runtime/chat/stream/resume")) return new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          endRunningReply = () => {
+            ended = true;
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done", execution, message: assistant, answer: "" })}\n\n`));
+            controller.close();
+          };
+        },
+      }), { headers: { "content-type": "text/event-stream" } });
+      sent.push(JSON.parse(String(init?.body)));
+      return streamResponse([{ type: "done", execution, message: assistant, answer: assistant.content }]);
+    }));
+    queueRuntimeMessage(undefined, "agent-1", "second question");
+    render(<BotRuntimeChat agentId="agent-1" conversationId="default" />);
+    await screen.findByRole("button", { name: "Stop generating" });
+    expect(sent).toEqual([]);
+    endRunningReply();
+    await waitFor(() => expect(sent).toEqual([{ conversationId: "default", message: "second question", mode: "chat" }]));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop generating" })).toBeNull());
+    expect(sent).toHaveLength(1);
+    expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("");
   });
 
   it("shows a cut answer with its sentence, also after a reload", async () => {

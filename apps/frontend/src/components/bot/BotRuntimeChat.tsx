@@ -97,10 +97,6 @@ function StepsFold({ fold, children }: { fold: boolean; children: ReactNode }) {
   </details>;
 }
 
-/** A reply that still runs on the server, and that this chat follows again when it opens. */
-const resumes = (execution: EmployeeRuntimeExecution): boolean =>
-  execution.status === "running" && execution.recoverable !== true && execution.resumable === true;
-
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
 export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = chatStarters(employee?.role), beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
   agentId: string;
@@ -297,12 +293,15 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   }, [conversationId, replyFailedMessage, runtimePath, workspaceId]);
 
   const autoResumeAttempts = useRef(new Set<string>());
+  /** True from the moment that this chat follows a reply again, so a queued message waits for its end. */
+  const resuming = useRef(false);
 
   useEffect(() => {
     if (loading || busy || activeExecution) return;
-    const running = executions.find(resumes);
+    const running = executions.find((execution) => execution.status === "running" && execution.recoverable !== true && execution.resumable === true);
     if (!running || autoResumeAttempts.current.has(running.id)) return;
     autoResumeAttempts.current.add(running.id);
+    resuming.current = true;
     setBusy(true);
     // An error stays until this reply ends: after a refused second send it says why the text is back in the composer.
     setStreamingText("");
@@ -318,6 +317,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         setError(cause instanceof Error ? cause.message : "Runtime stream could not be resumed.");
         await finishTurn();
       } finally {
+        resuming.current = false;
         setBusy(false);
       }
     })();
@@ -368,7 +368,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   // A message sent on Home goes out once, when the chat is ready for it. Otherwise it waits in the message box.
   // No dependency list: each render has a new `send`, and an empty queue makes this free.
   useEffect(() => {
-    if (loading || busy || activeExecution || modelGate.checking || executions.some(resumes)) return;
+    if (loading || busy || activeExecution || modelGate.checking || resuming.current) return;
     const queued = takeQueuedMessage(draftKey);
     if (!queued) return;
     if (queued.late || loadError || modelGate.blocked) setDraft(joinDraft(latestDraft.current, queued.text));
