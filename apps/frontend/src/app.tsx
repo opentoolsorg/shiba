@@ -4567,6 +4567,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         updateWorkDraft({ customAgentId: profile.id });
         applyThreadProfile(profile);
         setNotice(null);
+        // A new employee joins the list now. Without it, the page first shows Shiba's message box and then changes it.
+        applyCustomAgentRecord(profile, true);
         refreshCustomAgents();
         setMainView("threads");
         setMobileSessionsOpen(false);
@@ -4577,6 +4579,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       }
     },
     [
+      applyCustomAgentRecord,
       applyThreadProfile,
       orchestratorName,
       refreshCustomAgents,
