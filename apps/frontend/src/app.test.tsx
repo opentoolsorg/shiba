@@ -1797,46 +1797,31 @@ describe("app Work and Threads routing", () => {
     expect(fetch).toHaveBeenCalledWith("/api/collaboration/rooms", expect.objectContaining({ headers: expect.objectContaining({ "X-Shiba-Workspace": id }) }));
   });
 
-  it("lets an Access user finish the team first-task step through real Work", async () => {
+  it.each(["owner", "member"] as const)("keeps the setup of a team on Home, with no second checklist in the menu (%s)", async (role) => {
     const id = `ws_${"a".repeat(24)}`;
-    const actor = "owner@example.com";
-    const taskId = `task_${"d".repeat(24)}`;
+    const actor = `${role}@example.com`;
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
-    writeChecklist(id, { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
-    window.history.replaceState(null, "", "/threads/");
+    // Earlier versions saved this for a team, with the hint not seen yet.
+    writeChecklist(id, { enabled: true, dismissed: false, tooltipSeen: false, done: [] });
+    window.history.replaceState(null, "", "/home/");
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const path = String(url);
-      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
-      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
-      if (path === `/api/workspaces/${id}/work`) {
-        return Response.json({
-          workspaceId: id,
-          currentActorId: `human:${actor}`,
-          tasks: [{
-            id: taskId, workspaceId: id, roomId: "", roomTitle: "", title: "Access-created team task",
-            assigneeKind: "human", status: "todo", updatedAt: 1,
-            activity: [{ id: "act_abcdef123456", at: 1, kind: "created", actorId: `human:${actor}`, text: "Created the task" }],
-          }],
-          truncated: false,
-        });
-      }
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access", teamMember: role === "member" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role, version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/start`) return Response.json({ start: {
+        aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false,
+        managers: ["owner@example.com"], guidance: { instructions: false, voice: false }, starterEmployees: {},
+      } });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
       if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
       return originalFetch(url, options);
     }));
     render(<App />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 5 done" }));
-    fireEvent.click(screen.getByRole("button", { name: /Prepare your first task/ }));
-    await waitFor(() => expect(window.location.pathname).toBe("/work/"));
-    await screen.findByRole("textbox", { name: "Describe a task" });
-    await screen.findByRole("button", { name: "Get started, 1 of 5 done" });
-    await waitFor(() => expect(readChecklist(id).done).toContain("first-task"));
-
-    await act(async () => { window.history.pushState(null, "", "/threads/"); window.dispatchEvent(new PopStateEvent("popstate")); });
-    await screen.findByText(/Chat with your team/);
-    await screen.findByRole("button", { name: "Get started, 1 of 5 done" });
+    await screen.findByRole("region", { name: role === "owner" ? "Set up Design team" : "Welcome to Design team" });
+    expect(screen.queryByRole("button", { name: /^Get started,/ })).toBeNull();
+    expect(screen.queryByText("Your setup checklist lives here")).toBeNull();
   });
 
   it("does not carry personal first-task completion into a team checklist", async () => {
@@ -1971,7 +1956,7 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("heading", { name: "Create a team workspace" })).toBeNull();
   });
 
-  it("enables the team checklist when team setup is closed without a prepared task", async () => {
+  it("closes team setup without a second checklist in the menu", async () => {
     const id = `ws_${"a".repeat(24)}`;
     const actor = "owner@example.com";
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
@@ -1987,39 +1972,10 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Set up a team task" }));
     await screen.findByRole("heading", { name: "First task in Design team" });
-    expect(readChecklist(id).enabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
-    await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "First task in Design team" })).toBeNull());
     expect(readChecklist(id).done).not.toContain("first-task");
-    await screen.findByRole("button", { name: /Get started, 0 of 5 done/ });
-  });
-
-  it("omits owner-only Slack and blocked provider steps for invited team members", async () => {
-    const id = `ws_${"a".repeat(24)}`;
-    const actor = "member@example.com";
-    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
-    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
-    writeChecklist(id, { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
-    window.history.replaceState(null, "", "/threads/");
-    const originalFetch = fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-      const path = String(url);
-      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access", teamMember: true });
-      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
-      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
-      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
-      return originalFetch(url, options);
-    }));
-    render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 2 done" }));
-    const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
-    expect(within(dialog).getByRole("button", { name: /Prepare your first task/ })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: /Set up an employee/ })).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: /Invite a teammate/ })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: /Connect Slack/ })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: /Connect a provider/ })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: /Create an automation/ })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: /Connect a computer/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Get started,/ })).toBeNull();
   });
 
   it("uses workspace actor IDs to assign and edit a team task with employee profiles", async () => {

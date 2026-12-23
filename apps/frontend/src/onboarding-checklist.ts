@@ -44,7 +44,7 @@ export function enableChecklist(scope: string, firstTaskStarted: boolean) {
     done: firstTaskStarted ? [...new Set<ChecklistItemId>([...current.done, "first-task"])] : current.done });
 }
 
-/** Team workspaces lead with inviting people; solo accounts start with the first task. */
+/** A person who works with a team starts with the invitation; anybody else starts with the first task. */
 export function orderChecklistItems(teamFirst: boolean): readonly typeof CHECKLIST_ITEMS[number][] {
   if (!teamFirst) return CHECKLIST_ITEMS;
   const invite = CHECKLIST_ITEMS.find((item) => item.id === "invite")!;

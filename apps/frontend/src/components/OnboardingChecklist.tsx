@@ -19,7 +19,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
   onOpenItem: (id: ChecklistItemId) => void;
   /** The one-time floating tip sits beside the rail; in the mobile sheet it would cover neighboring controls. */
   tipEnabled?: boolean;
-  /** Display order and scope; team workspaces lead with inviting a teammate and omit steps that cannot finish there. */
+  /** Display order; steps that the viewer cannot finish are left out. */
   items?: readonly typeof CHECKLIST_ITEMS[number][];
   firstRun?: {
     steps: readonly OnboardingStepStatus[];

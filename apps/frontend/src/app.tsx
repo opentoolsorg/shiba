@@ -1515,9 +1515,6 @@ export function App(): React.JSX.Element {
     setMainView("threads");
     setConversationMode("work");
   };
-  const enableTeamChecklist = (firstTaskStarted: boolean) => {
-    if (teamWorkspaceId) enableChecklist(teamWorkspaceId, firstTaskStarted);
-  };
   const stageTeamSetupTask = (draft: TeamOnboardingTask) => {
     if (
       activeSurfaceScopeRef.current !== slackTaskSurface ||
@@ -1529,7 +1526,6 @@ export function App(): React.JSX.Element {
       draft.expiresAt <= Date.now()
     )
       return;
-    enableTeamChecklist(true);
     setIncomingSlackTask({
       id: crypto.randomUUID(),
       workspaceId: draft.workspaceId,
@@ -1543,8 +1539,6 @@ export function App(): React.JSX.Element {
     });
     setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
-    // A staged team task is the completed first-task step; the checklist carries what remains.
-    enableChecklist(draft.workspaceId, true);
     setShowFirstRun(false);
     setMainView("threads");
     setConversationMode("work");
@@ -5333,7 +5327,6 @@ export function App(): React.JSX.Element {
   // A paired machine is the installed desktop/companion app; pairing is real state, a click is not.
   // Inside the desktop shell the step is already satisfied by definition.
   if (pairedLocalComputers.length > 0 || isDesktopShell()) checklistDerived.push("desktop");
-  const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRunFlow();
     else if (id === "invite") openView("team");
@@ -5351,22 +5344,12 @@ export function App(): React.JSX.Element {
     employeeRoute.clearForWorkspaceSelection(id);
     teamDirectory.selectWorkspace(id);
   };
-  // Omit steps the viewer could never finish: automations and Remote Access pairing are
-  // team-hidden, Slack installation is owner-only, invitations are owner/admin-only,
-  // and invited members cannot use the personal provider setup surface.
-  const checklistItems = orderChecklistItems(teamFirstChecklist).filter((item) => {
-    if (!teamWorkspaceId) {
-      if (item.id === "slack") return false;
-    } else {
-      if (item.id === "automations" || item.id === "desktop") return false;
-      if (item.id === "slack") return teamWorkspace?.membership.role === "owner";
-      if (item.id === "invite") return teamWorkspace?.membership.role === "owner" || teamWorkspace?.membership.role === "admin";
-    }
-    if (item.id === "provider" && restrictedTeamMember) return false;
-    return true;
-  });
+  // Slack needs a team, and an invited account cannot use the personal provider setup.
+  const checklistItems = orderChecklistItems(firstRunProgress?.draftTask?.team === "With a team").filter((item) =>
+    item.id !== "slack" && !(item.id === "provider" && restrictedTeamMember));
+  // Only the personal workspace has this ring: a team has its setup card on Home (TeamStartCard).
   // One checklist rendering for both rails; the mobile sheet skips the floating tip, which would cover its footer controls.
-  const renderOnboardingChecklist = (tipEnabled: boolean, closeSheetOnOpen = false) => nativePersonalSetup && setupDone === null ? null : (
+  const renderOnboardingChecklist = (tipEnabled: boolean, closeSheetOnOpen = false) => teamWorkspaceId || (nativePersonalSetup && setupDone === null) ? null : (
     <OnboardingChecklist
       scope={checklistScope}
       derivedDone={checklistDerived}
@@ -5664,7 +5647,6 @@ export function App(): React.JSX.Element {
                 onConfigureEmployee={
                   teamWorkspace && ["owner", "admin"].includes(teamWorkspace.membership.role)
                     ? (templateId) => {
-                        enableTeamChecklist(false);
                         setInitialEmployeeTemplateId(templateId);
                         setShowFirstRun(false);
                         openView("custom-agents");
