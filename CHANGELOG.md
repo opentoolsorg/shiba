@@ -184,6 +184,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- **Skills** is one page: what a skill is, one switch (**For one task** or **For all work**), your saved skills, then the templates. **New skill** opens the form. The steps **Mark reviewed** and **Activate reviewed version** are the same as before.
+- The chat with an AI employee shows its status only while the employee works, and a counter only near a limit. The add button that never worked is gone.
 - **Chats** has one title and one **New chat** button. In a team it starts a chat with an AI employee, a direct message to a person, or a group chat.
 - **Work** is one list of tasks with one title. The side panel is gone: **All**, **Assigned to me** and **Needs you** are filters above the tasks, and List, Board, Timeline and Organization are one switch. A task that you give to an AI employee says that the employee does not start it by itself, and **Ask** opens the chat with the task in the message box. Such a task does not count as "Working". The history of a task shows names, not ids. **New task** in a team opens Work with the cursor in the task box.
 - On a phone, a bar at the bottom opens Home (teams only), Needs you with its count, Chats and Work. **More** opens the same short menu as on a computer, with each AI employee once, in place of a list of about 30 pages. In the personal workspace, a button at the top of Chats opens your list of chats.
@@ -215,6 +217,8 @@ How to use this file:
   account-local migration helper rather than the checked-in upstream database id.
 
 ### Removed
+- A team workspace has one setup list, on **Home**. The second checklist at the bottom of the menu is only in the personal workspace. The menu of a team no longer lists **Group chats** under **Chats**, because both open the same page.
+- **Settings** shows no second way back beside the menu, and **General** shows no settings version. A quiet AI employee has no dot on its picture, and an app card without a button is no longer half empty.
 - **New channel** is gone from search, and **Chats** shows the **Channels** tab only when a channel exists, because the dashboard cannot make one.
 - **Customize rail** and the pins in the More menu are gone, because the menu shows every area. Saved rail orders are no longer read.
 - **Pause motion** is gone from the website footer. The website stays still when the device asks for less motion, and a saved "off" from before has no effect.

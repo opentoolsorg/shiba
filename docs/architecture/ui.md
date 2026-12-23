@@ -129,7 +129,8 @@ renders a retryable error.
 The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
 holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work and Apps;
 Employees with up to eight people, and a `+` to hire where the person may; More with Files, Skills, Memory and Automations; then Settings.
-A heading opens the area's own page, and the current area unfolds its other pages under it. There is
+A heading opens the area's own page, and the current area unfolds its other pages under it. A second
+address of the same page (`approvals`, or `collaboration` for a team's group chats) is in no menu. There is
 no second menu beside the page: a side panel exists only where a page has a list of its own
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
 sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
@@ -185,7 +186,8 @@ not show:
    page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
 2. Setup (`TeamStartCard`) while a team is new. One step is open; the others are one line each, and a
-   press on a line opens that step. The first-job choices belong to the step "Get your first result".
+   press on a line opens that step. The first-job choices belong to the step "Get your first result". A team has no other checklist: the ring
+   at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace.
 3. The message box (`AskEmployee.tsx`). It opens the chat of the chosen employee with the text in place
    and sends nothing. It offers only employees that the person may chat with, and the browser remembers
    the last one for each workspace. Without an employee, one line says how to hire or who to ask.
@@ -225,6 +227,12 @@ Work is one page (`WorkView`) with one title, a view switch (List, Board, Timeli
 `?view=`) and three filters: All, Assigned to me (teams only) and Needs you. The filters belong to the
 page, not to the address, and hold in List, Board and Timeline. Work has no side panel. **New task** in a
 team, from any page, opens Work with the cursor in "Describe a task" (`handleNewTask`).
+
+Skills is one page (`SkillsPage`): the title, one line, a switch for the two kinds, the saved skills, then the
+templates. **For one task** is a versioned skill of `/api/skills`: a person adds it to a task after **Mark
+reviewed** and **Activate reviewed version**, and its exact text is always open beside these two buttons.
+**For all work** is an instruction skill of `/api/v1/extensions/skills`: an employee finds it by itself once it
+is enabled. **New skill** is the only blue button, and the form is closed until a person opens it.
 
 Chats has one title and one **New chat** button. In a team, `CollaborationView` lists the rooms itself, and
 New chat (`RoomRail`) offers a group chat, the AI employees that the viewer may chat with (their own chat on
@@ -280,7 +288,10 @@ screen stays mounted, so its text is kept.
 In a team the middle is the member's own chat, paid by the company's AI key. Its composer
 waits only when the server says that no key or no reply is left. In the personal workspace
 the middle lists the employee's chats, and **Chat** opens the newest one on the thread page,
-where the conversation and its run tools are. An archived team employee has no chat. Edit
+where the conversation and its run tools are. The chat shows no
+status while it is quiet. While it works it says "Working…" with **Stop**, and near a limit it says how many
+characters are left or that the chat is long. The tools it used and its context are under "Steps and
+context". An archived team employee has no chat. Edit
 profile, Edit avatar, Start a group chat (teams), Archive and Delete are in the header menu,
 and a department saves from its row with the same versioned PATCH.
 
@@ -293,7 +304,7 @@ the same words, or the draft that the browser kept. The hire button, the `+` of 
 `+` of the list open the same question. In a team only an owner or admin can create an employee
 (the server decides), so a member has no `+`, and **Hire employee** on the page says who to ask.
 
-Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; a run and an `in-progress` room task are working; a saved task that nobody asked for is not). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
+Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; a run and an `in-progress` room task are working; a saved task that nobody asked for is not). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim (`AgentAvatar` draws a dot only for work, a wait or a failure). Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
 
 A person who joined by invitation cannot start a run, whatever their workspace role
 (`refuseRestrictedEmployeeRun`; the reason is in [security-model.md](security-model.md)).
