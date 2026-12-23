@@ -85,10 +85,13 @@ async function hashToken(token: string): Promise<string> {
 }
 const changed = (result: D1Result | undefined) => Number(result?.meta?.changes ?? 0) === 1;
 
+const membershipStatement = (env: StoreEnv, workspaceId: string, user: string) =>
+  env.AGENT_AUDIT.prepare(`SELECT workspace_id,user_id,role,version,joined_at FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active'`).bind(COLLAB_TENANT_ID, workspaceId, user);
+
 export async function getTeamWorkspaceMembership(env: StoreEnv, workspaceId: string, userId: string): Promise<TeamWorkspaceMembership | null> {
   if (!isTeamWorkspaceId(workspaceId)) return null;
   await ensureTeamWorkspacesSchema(env);
-  const row = await env.AGENT_AUDIT.prepare(`SELECT workspace_id,user_id,role,version,joined_at FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active'`).bind(COLLAB_TENANT_ID, workspaceId, human(userId)).first<MemberRow>();
+  const row = await membershipStatement(env, workspaceId, human(userId)).first<MemberRow>();
   return row ? memberDto(row) : null;
 }
 export async function isTeamWorkspaceMember(env: StoreEnv, workspaceId: string, userId: string): Promise<boolean> {
@@ -112,23 +115,27 @@ export async function createTeamWorkspace(env: StoreEnv, userId: string, input: 
 export async function getTeamWorkspace(env: StoreEnv, workspaceId: string, userId: string, now = Date.now(), { displayNames = false } = {}): Promise<TeamWorkspaceDetail | null> {
   await ensureTeamWorkspacesSchema(env);
   const workspace = id(workspaceId), user = human(userId);
-  const membership = await getTeamWorkspaceMembership(env, workspace, user);
-  if (!membership) return null;
   const access = `EXISTS(SELECT 1 FROM team_workspace_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.user_id=? AND reader.status='active')`;
-  const row = await env.AGENT_AUDIT.prepare(`SELECT * FROM team_workspaces WHERE tenant_id=? AND workspace_id=? AND ${access}`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user).first<WorkspaceRow>();
-  if (!row) return null;
   const displayNameColumn = displayNames ? `,${teamDisplayNameSql("m.user_id")} AS display_name` : "";
-  const members = await env.AGENT_AUDIT.prepare(`SELECT m.workspace_id,m.user_id,m.role,m.version,m.joined_at${displayNameColumn}
+  // One D1 call. Each statement checks the reader itself, so a person outside the workspace gets no rows.
+  const results = await env.AGENT_AUDIT.batch([
+    membershipStatement(env, workspace, user),
+    env.AGENT_AUDIT.prepare(`SELECT * FROM team_workspaces WHERE tenant_id=? AND workspace_id=? AND ${access}`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user),
+    env.AGENT_AUDIT.prepare(`SELECT m.workspace_id,m.user_id,m.role,m.version,m.joined_at${displayNameColumn}
     FROM team_workspace_memberships m
     WHERE m.tenant_id=? AND m.workspace_id=? AND m.status='active' AND ${access}
-    ORDER BY m.joined_at,m.user_id LIMIT 100`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user).all<MemberRow>();
-  const detail: TeamWorkspaceDetail = { workspaceId: workspace, name: row.name, version: row.version, createdAt: row.created_at, membership, members: members.results.map((member) => {
+    ORDER BY m.joined_at,m.user_id LIMIT 100`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user),
+    env.AGENT_AUDIT.prepare(`SELECT i.*,issuer.version AS issuer_current_version,issuer.role AS issuer_role,issuer.status AS issuer_status FROM team_workspace_invitations i LEFT JOIN team_workspace_memberships issuer ON issuer.tenant_id=i.tenant_id AND issuer.workspace_id=i.workspace_id AND issuer.user_id=i.issuer_user_id WHERE i.tenant_id=? AND i.workspace_id=? AND EXISTS(SELECT 1 FROM team_workspace_memberships manager WHERE manager.tenant_id=i.tenant_id AND manager.workspace_id=i.workspace_id AND manager.user_id=? AND manager.status='active' AND manager.role IN ('owner','admin')) ORDER BY i.created_at DESC LIMIT 100`).bind(COLLAB_TENANT_ID, workspace, user),
+  ]);
+  const [reader, row] = [results[0]?.results[0] as MemberRow | undefined, results[1]?.results[0] as WorkspaceRow | undefined];
+  if (!reader || !row) return null;
+  const membership = memberDto(reader), members = (results[2]?.results ?? []) as MemberRow[];
+  const detail: TeamWorkspaceDetail = { workspaceId: workspace, name: row.name, version: row.version, createdAt: row.created_at, membership, members: members.map((member) => {
     const displayName = member.display_name?.trim();
     return { ...memberDto(member), ...(displayName ? { displayName } : {}) };
   }) };
   if (membership.role !== "member") {
-    const invites = await env.AGENT_AUDIT.prepare(`SELECT i.*,issuer.version AS issuer_current_version,issuer.role AS issuer_role,issuer.status AS issuer_status FROM team_workspace_invitations i LEFT JOIN team_workspace_memberships issuer ON issuer.tenant_id=i.tenant_id AND issuer.workspace_id=i.workspace_id AND issuer.user_id=i.issuer_user_id WHERE i.tenant_id=? AND i.workspace_id=? AND EXISTS(SELECT 1 FROM team_workspace_memberships manager WHERE manager.tenant_id=i.tenant_id AND manager.workspace_id=i.workspace_id AND manager.user_id=? AND manager.status='active' AND manager.role IN ('owner','admin')) ORDER BY i.created_at DESC LIMIT 100`).bind(COLLAB_TENANT_ID, workspace, user).all<InvitationRow>();
-    detail.invitations = invites.results.map((r) => invitationDto(r, now));
+    detail.invitations = ((results[3]?.results ?? []) as InvitationRow[]).map((r) => invitationDto(r, now));
   }
   return detail;
 }

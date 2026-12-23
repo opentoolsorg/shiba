@@ -7,6 +7,7 @@ import { ensureBetterAuthSchema } from "../src/better-auth.js";
 import type { Env } from "../src/env.js";
 import { createWebSession } from "../src/web-sessions.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 function context(bare = false) {
   const { database, sqlite } = customAgentD1({ bare });
@@ -60,6 +61,29 @@ describe("server-owned onboarding progress", () => {
     expect(progress.status).toEqual(deriveOnboardingStatus(progress));
     expect(progress.status).toMatchObject({ complete: false, nextStep: { id: "goal" } });
     expect(progress.status.remaining.map((step) => step.id)).toContain("accept-deliverable");
+  });
+
+  it("reads progress in two D1 trips and saves a step in four", async () => {
+    const ctx = context();
+    const trips = countD1Trips(ctx.env);
+    expect(await (await call(ctx)).json()).toMatchObject({ currentStep: "channels", revision: 0 });
+    expect(trips()).toBe(2);
+    const saved = await call(ctx, "POST", { action: "step", currentStep: "agent", expectedRevision: 0 });
+    expect(await saved.json()).toMatchObject({ currentStep: "agent", revision: 1 });
+    expect(trips()).toBe(6);
+  });
+
+  it("starts the evidence reads beside the progress read, but after a saved action", async () => {
+    const ctx = context();
+    const order: string[] = [];
+    const batch = ctx.env.AGENT_AUDIT.batch.bind(ctx.env.AGENT_AUDIT);
+    ctx.env.AGENT_AUDIT.batch = (async (statements: D1PreparedStatement[]) => { const rows = await batch(statements); order.push("progress"); return rows; }) as D1Database["batch"];
+    ctx.deps.readSuccessfulRun = async () => { order.push("evidence"); return false; };
+    await call(ctx);
+    expect(order.slice(0, 2)).toEqual(["evidence", "progress"]);
+    order.length = 0;
+    await call(ctx, "POST", { action: "step", currentStep: "agent", expectedRevision: 0 });
+    expect(order.slice(0, 2)).toEqual(["progress", "evidence"]);
   });
 
   it("dismisses setup without completing the reminder checklist", async () => {
@@ -213,6 +237,42 @@ describe("server-owned onboarding progress", () => {
     });
     expect(evidence).toBe(true);
     expect(requested).toContain(session.agentName);
+  });
+
+  describe("finished run evidence across thread stores", () => {
+    const email = "threads@example.test";
+    // Thread 0 is the oldest. Each store holds one run with the given status; null is a store that fails.
+    const read = async (mainStatus: string, threadStatus: (index: number) => string | null) => {
+      const sessions = Array.from({ length: 12 }, (_, index) => ({ ...createWebSession(email, { name: `Thread ${index}` }), updatedAt: 1_000 + index }));
+      const asked: number[] = [];
+      const evidence = await readSuccessfulRunEvidence(context().env, email, async (_env, name) => ({
+        fetch: async (input) => {
+          if (String(input).endsWith("/internal/web-sessions")) return Response.json({ sessions });
+          const index = sessions.findIndex((session) => session.agentName === name);
+          if (index >= 0) asked.push(index);
+          const status = index < 0 ? mainStatus : threadStatus(index);
+          return status === null ? new Response(null, { status: 503 }) : Response.json({ runs: [{ status }] });
+        },
+      }));
+      return { evidence, asked: asked.sort((a, b) => a - b) };
+    };
+
+    it("asks no thread when the main store holds a finished run", async () => {
+      expect(await read("completed", () => "failed")).toEqual({ evidence: true, asked: [] });
+    });
+
+    it("asks only the most recent threads when one of them holds a finished run", async () => {
+      expect(await read("failed", (index) => index === 11 ? "completed" : "failed")).toEqual({ evidence: true, asked: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] });
+    });
+
+    it("still finds a finished run in the oldest thread, past a store that fails", async () => {
+      expect((await read("failed", (index) => index === 11 ? null : index === 0 ? "completed" : "failed")).evidence).toBe(true);
+    });
+
+    it("answers false only when every store answers, and null when one fails", async () => {
+      expect(await read("failed", () => "failed")).toEqual({ evidence: false, asked: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] });
+      expect((await read("failed", (index) => index === 5 ? null : "failed")).evidence).toBeNull();
+    });
   });
 
   it("requires a completed run with an approved deliverable, not just any completed run", async () => {

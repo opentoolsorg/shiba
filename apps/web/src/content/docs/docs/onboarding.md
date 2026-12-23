@@ -138,6 +138,8 @@ For the two model cards, open **Settings → Providers**. Sign in with ChatGPT o
 | `toolSetup` | The state of each tool in the table above |
 | `channels.slack`, `channels.email` | `localConfiguration` shows if the settings are there. `missingPieces` lists the ones that are not. |
 
+Shiba keeps a passed check of the model gateway or of GitHub for up to one minute. A failed check runs again each time, so a fix shows on the next request.
+
 `liveConnection` for Slack and `liveDelivery` for email are always `unverified`. Shiba does not test them here. Send a real message or email to test each one.
 
 ## Run one test task

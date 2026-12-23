@@ -15,6 +15,7 @@ import { resolveSandboxProviderForId } from "./ports/sandbox/registry.js";
 import { sandboxFeatureMatrix } from "@shiba/shared";
 import { defaultCodingFromConnection, soleReadyConnection } from "./model-defaults.js";
 import { readModelConfig, resolveCodingRoute, type ModelConfigSnapshot } from "./model-policy.js";
+import { cacheHealthyProbe } from "./probe-cache.js";
 import { attachDoctorFixes, type DoctorFixAction } from "./setup-fixes.js";
 import { describeEmailTaskIntake } from "./email-task-validation.js";
 
@@ -41,6 +42,8 @@ export interface DoctorRoleRow {
   fix?: string;
 }
 
+type GatewayReachable = "yes" | "unauthorized" | "error" | "unknown";
+
 export interface SetupDoctorReport {
   ok: boolean;
   checkedAt: number;
@@ -58,7 +61,8 @@ function push(
   findings.push({ id, severity, message, ...(fix !== undefined ? { fix } : {}) });
 }
 
-async function probeGitHub(env: Env, findings: DoctorFinding[]): Promise<void> {
+const probeGitHub = cacheHealthyProbe(async (env: Env): Promise<DoctorFinding[]> => {
+  const findings: DoctorFinding[] = [];
   if (!isGitHubPublishConfigured(env)) {
     push(
       findings,
@@ -67,7 +71,7 @@ async function probeGitHub(env: Env, findings: DoctorFinding[]): Promise<void> {
       "No GitHub credential configured (clone/PR flows need GITHUB_TOKEN or a GitHub App).",
       "Set GITHUB_TOKEN in .dev.vars locally or wrangler secrets in production, or configure GITHUB_APP_* vars.",
     );
-    return;
+    return findings;
   }
   const cred = await resolveGitHubCredential(env).catch(() => null);
   if (cred === null) {
@@ -78,7 +82,7 @@ async function probeGitHub(env: Env, findings: DoctorFinding[]): Promise<void> {
       "GitHub App env is present but no installation token could be minted.",
       "Check GITHUB_APP_INSTALLATION_ID or GITHUB_APP_REPO_INSTALLATIONS for the target repo.",
     );
-    return;
+    return findings;
   }
   if (cred.mode === "pat") {
     const response = await fetch(`${cred.apiBase}/user`, {
@@ -98,7 +102,7 @@ async function probeGitHub(env: Env, findings: DoctorFinding[]): Promise<void> {
         `GitHub token rejected (${response?.status ?? "network error"}).`,
         "Mint a new fine-grained or classic PAT with repo access and update GITHUB_TOKEN.",
       );
-      return;
+      return findings;
     }
     const scopes = (response.headers.get("x-oauth-scopes") ?? "")
       .split(",")
@@ -118,13 +122,17 @@ async function probeGitHub(env: Env, findings: DoctorFinding[]): Promise<void> {
   } else {
     push(findings, "github.app", "ok", "GitHub App installation token minted successfully.");
   }
-}
+  return findings;
+}, (findings) => findings.every((finding) => finding.severity === "ok"));
 
 async function roleRows(env: Env, snapshot: ModelConfigSnapshot, initiatorUserId?: string): Promise<DoctorRoleRow[]> {
   const rolePins = snapshot.policy.rolePins;
   const described = describeRoleModels(env, rolePins, snapshot);
   const sole = soleReadyConnection(snapshot);
   const rows: DoctorRoleRow[] = [];
+  // Roles that share one route share one check. Different routes stay in turn,
+  // because a check can renew a stored sign-in.
+  const checks = new Map<string, Promise<void>>();
   for (const role of AGENT_ROLES) {
     const row = described.find((r) => r.role === role);
     if (row === undefined) continue;
@@ -161,7 +169,13 @@ async function roleRows(env: Env, snapshot: ModelConfigSnapshot, initiatorUserId
       ...(initiatorUserId ? { initiatorUserId } : {}),
     };
     try {
-      await assertRunPreflight(env, preflight, snapshot);
+      const key = JSON.stringify([row.harness, row.model, route]);
+      let check = checks.get(key);
+      if (!check) {
+        check = assertRunPreflight(env, preflight, snapshot);
+        checks.set(key, check);
+      }
+      await check;
       rows.push({
         role,
         harness: row.harness,
@@ -223,7 +237,7 @@ function checkEmailTaskIntake(env: Env, findings: DoctorFinding[]): void {
 }
 
 function checkGateway(
-  gateway: { token: boolean; reachable: "yes" | "unauthorized" | "error" | "unknown" },
+  gateway: { token: boolean; reachable: GatewayReachable },
   findings: DoctorFinding[],
 ): void {
   if (!gateway.token) {
@@ -249,7 +263,8 @@ function checkGateway(
   }
 }
 
-async function checkSandboxProvider(env: Env, findings: DoctorFinding[]): Promise<void> {
+async function checkSandboxProvider(env: Env): Promise<DoctorFinding[]> {
+  const findings: DoctorFinding[] = [];
   try {
     const selection = await resolveSandboxSelection(env, { orgId: "self-hosted" });
     const provider = resolveSandboxProviderForId(env, selection.providerId);
@@ -289,6 +304,7 @@ async function checkSandboxProvider(env: Env, findings: DoctorFinding[]): Promis
       "Fix SHIBA_SANDBOX_PROVIDER and provider secrets (see docs/sandbox-providers.md).",
     );
   }
+  return findings;
 }
 
 function checkContainers(env: Env, findings: DoctorFinding[]): void {
@@ -322,10 +338,24 @@ function checkSecretsCatalog(env: Env, findings: DoctorFinding[]): void {
 
 export async function runSetupDoctor(
   env: Env,
-  hints: { gateway: { token: boolean; reachable: "yes" | "unauthorized" | "error" | "unknown" }; initiatorUserId?: string },
+  hints: {
+    gateway: { token: boolean; reachable: GatewayReachable | Promise<GatewayReachable> };
+    initiatorUserId?: string;
+    modelSnapshot?: ModelConfigSnapshot;
+  },
 ): Promise<SetupDoctorReport> {
   const checkedAt = Date.now();
   const findings: DoctorFinding[] = [];
+  // These reads do not depend on each other. The findings keep a fixed order below.
+  const [reachable, sandboxFindings, githubFindings, { snapshot, roles }] = await Promise.all([
+    hints.gateway.reachable,
+    checkSandboxProvider(env),
+    probeGitHub(env),
+    (async () => {
+      const snapshot = hints.modelSnapshot ?? await readModelConfig(env);
+      return { snapshot, roles: await roleRows(env, snapshot, hints.initiatorUserId) };
+    })(),
+  ]);
   if (!env.INTERNAL_SIGNING_KEY?.trim()) {
     push(findings, "internal.signing", "error", "INTERNAL_SIGNING_KEY not set", "Run wrangler secret put INTERNAL_SIGNING_KEY with a random 32-byte hex value.");
   }
@@ -345,13 +375,12 @@ export async function runSetupDoctor(
     }
   }
   checkEmailTaskIntake(env, findings);
-  checkGateway(hints.gateway, findings);
-  await checkSandboxProvider(env, findings);
+  checkGateway({ token: hints.gateway.token, reachable }, findings);
+  findings.push(...sandboxFindings);
   checkContainers(env, findings);
   checkSecretsCatalog(env, findings);
-  await probeGitHub(env, findings);
+  findings.push(...githubFindings);
 
-  const snapshot = await readModelConfig(env);
   const sole = soleReadyConnection(snapshot);
   if (sole !== null) {
     push(
@@ -362,7 +391,6 @@ export async function runSetupDoctor(
     );
   }
 
-  const roles = await roleRows(env, snapshot, hints.initiatorUserId);
   for (const row of roles) {
     if (!row.ok) {
       push(findings, `role.${row.role}`, "error", `Role ${row.role}: ${row.message ?? "not runnable"}`, row.fix);

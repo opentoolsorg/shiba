@@ -5,7 +5,7 @@ import {
   ensureCollaborationSchema,
   removeCollaborationMember,
 } from "../src/collaboration-store.js";
-import { createChannel } from "../src/collaboration-v2-store.js";
+import { createChannel, ensureCollabV2Migrated } from "../src/collaboration-v2-store.js";
 import { handleCollaboration } from "../src/collaboration-routes.js";
 import { handleNotifications } from "../src/notifications/notifications-routes.js";
 import { handleCollaborationMentions, parseCollaborationMentions } from "../src/collaboration-mentions.js";
@@ -14,6 +14,7 @@ import type { Env } from "../src/env.js";
 import { COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID } from "../src/collaboration-store.js";
 import { applyCollabV2Migrations } from "./fixtures/collab-v2-migrations.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 const authState = vi.hoisted(() => ({ userId: "owner@example.test", authorized: true }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
@@ -109,6 +110,22 @@ describe("mentions and notifications", () => {
     expect(body.notifications.some((item) => item.kind === "needs_you")).toBe(false);
     const handoffCount = sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_handoffs").get() as { count: number };
     expect(handoffCount.count).toBe(1);
+  });
+
+  it("checks the chat tables once per database, and again while they are missing", async () => {
+    const env = { AGENT_AUDIT: customAgentD1().database } as unknown as Env;
+    const trips = countD1Trips(env);
+    const list = () => handleNotifications(new Request("https://worker.test/api/workspace-notifications"), env);
+    expect((await list())?.status).toBe(200);
+    expect(trips()).toBe(2);
+    expect((await list())?.status).toBe(200);
+    expect(trips()).toBe(3);
+
+    const { database, sqlite } = customAgentD1({ bare: true });
+    const late = { AGENT_AUDIT: database } as unknown as Env;
+    await expect(ensureCollabV2Migrated(late)).rejects.toThrow("not migrated");
+    sqlite.exec("CREATE TABLE collaboration_task_threads(id TEXT); CREATE TABLE collaboration_room_archives(id TEXT)");
+    await expect(ensureCollabV2Migrated(late)).resolves.toBeUndefined();
   });
 
   it("saves a member's own check-in times and keeps the weekly digest and assumption to owners and admins", async () => {

@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { governanceD1Fixture } from "./fixtures/governance-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 import { addWorkspaceGroupMember, createWorkspaceGroup, removeWorkspaceGroupMember } from "../src/governance/governance-store.js";
 import { createCustomAgent, deleteCustomAgent, setCustomAgentArchived } from "../src/custom-agents-store.js";
-import { employeeAccessDenial, filterEmployeesByAccess, listEmployeeAccess, resolveEmployeeAccess, setEmployeeAccess, visibleEmployees } from "../src/governance/employee-access.js";
+import { employeeAccessDenial, filterEmployeesByAccess, listEmployeeAccess, resolveEmployeeAccess, setEmployeeAccess, visibleEmployees, visibleEmployeesWithAccess } from "../src/governance/employee-access.js";
 import { enforceEmployeeRouteAccess } from "../src/governance/employee-route-auth.js";
 import { handleEmployeeAccess } from "../src/governance/employee-access-routes.js";
 import { resolveOrgForApiRequest } from "../src/org-request-auth.js";
@@ -182,9 +183,11 @@ describe("employee access", () => {
     const record = { principal: member, orgId: `team:${workspaceId}`, kind: "api_key" as const, scopes: ["api:write" as const], created: 1, revoked: false };
     vi.mocked(verifyToken).mockResolvedValue(record);
     vi.mocked(resolveOrgForApiRequest).mockClear();
+    vi.mocked(verifyToken).mockClear();
     const request = new Request(`https://app.test/api/v1/org-agents/${employee.id}/runtime/memory/update`, { method: "POST", headers: { authorization: "Bearer human-key" }, body: "{}" });
     expect(await enforceEmployeeRouteAccess(request, env)).toBeNull();
     expect(resolveOrgForApiRequest).not.toHaveBeenCalled();
+    expect(verifyToken).toHaveBeenCalledTimes(1);
     const withWorkspaceSelector = new Request(request.url, { method: "POST", headers: { authorization: "Bearer human-key", "X-Shiba-Workspace": workspaceId }, body: "{}" });
     expect((await enforceEmployeeRouteAccess(withWorkspaceSelector, env))?.status).toBe(403);
   });
@@ -321,6 +324,31 @@ describe("employee access", () => {
     await expect(set("user", "missing@example.test", "chat")).rejects.toThrow("Member not found");
     await expect(set("everyone", "*", "invalid")).rejects.toThrow("Invalid employee access");
     expect(await listEmployeeAccess(env, workspaceId, employee.id)).toHaveLength(1);
+  });
+  it("lists each visible employee with its level in one D1 trip", async () => {
+    const { env, workspaceId, employee, set } = await fixture();
+    const second = await createCustomAgent({ AGENT_AUDIT: env.AGENT_AUDIT! }, employee.orgId, "legal", { name: "Legal", instructions: "Legal tasks", harness: "opencode" });
+    await set("everyone", "*", "none");
+    const list = (actor: string) => visibleEmployeesWithAccess(env, workspaceId, actor, [employee, second]);
+    expect(await list(member)).toEqual([{ employee: second, access: "chat" }]);
+    expect(await list("eve@example.test")).toEqual([]);
+    const trips = countD1Trips(env);
+    expect((await list(owner)).map(({ access }) => access)).toEqual(["manage", "manage"]);
+    expect(trips()).toBe(1);
+    expect(await list(member)).toHaveLength(1);
+    expect(trips()).toBe(2);
+    expect(await filterEmployeesByAccess(env, { workspaceId, userId: member }, [employee.slug, `agent:${second.slug}`, "missing", null], "chat", (reference) => reference)).toEqual([`agent:${second.slug}`, null]);
+    expect(trips()).toBe(3);
+  });
+
+  it("leaves a session or run list to its own route, but still checks an explicit credential", async () => {
+    const { env, workspaceId, auth } = await fixture(); auth();
+    const headers = { "X-Shiba-Workspace": workspaceId };
+    vi.mocked(resolveOrgForApiRequest).mockClear();
+    for (const path of ["sessions", "runs"]) expect(await enforceEmployeeRouteAccess(new Request(`https://app.test/api/${path}`, { headers }), env)).toBeNull();
+    expect(resolveOrgForApiRequest).not.toHaveBeenCalled();
+    vi.mocked(resolveOrgForApiRequest).mockResolvedValueOnce(Response.json({ error: "Unauthorized." }, { status: 401 }));
+    expect((await enforceEmployeeRouteAccess(new Request("https://app.test/api/runs", { headers: { authorization: "Bearer unknown" } }), env))?.status).toBe(401);
   });
   it("filters hidden employees and gates reads, writes and approvals in the route table", async () => {
     const { env, workspaceId, employee, set, auth } = await fixture(); auth();

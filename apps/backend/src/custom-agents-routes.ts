@@ -27,7 +27,7 @@ import {
 } from "./employee-surface-routes.js";
 import { handleEmployeeRuntimeRequest } from "./employee-runtime-routes.js";
 import type { Env } from "./env.js";
-import { creatorManageRule, resolveEmployeeAccess, visibleEmployees } from "./governance/employee-access.js";
+import { creatorManageRule, resolveEmployeeAccess, visibleEmployeesWithAccess } from "./governance/employee-access.js";
 import { resolveHarness } from "./harness/index.js";
 import { type ResolvedOrgAuth, resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
@@ -373,17 +373,11 @@ export async function handleCustomAgents(
     const workspaceId =
       auth.workspace?.workspaceId ?? /^team:(ws_[a-f0-9]{24})$/.exec(auth.orgId)?.[1];
     const callerId = auth.principal?.principal ?? auth.workspace?.userId;
-    const visible = workspaceId
-      ? await visibleEmployees(env, workspaceId, callerId!, agents)
-      : agents;
     const listed = workspaceId
-      ? await Promise.all(
-          visible.map(async (agent) => ({
-            ...publicAgent(agent),
-            access: await resolveEmployeeAccess(env, workspaceId, agent.id, callerId!),
-          })),
+      ? (await visibleEmployeesWithAccess(env, workspaceId, callerId!, agents)).map(
+          ({ employee, access }) => ({ ...publicAgent(employee), access }),
         )
-      : visible.map(publicAgent);
+      : agents.map(publicAgent);
     return Response.json({ ok: true, agents: listed }, { headers: { "cache-control": "no-store" } });
   }
 

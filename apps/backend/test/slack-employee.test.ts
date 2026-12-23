@@ -31,6 +31,7 @@ import type { SlackEventCallbackBody } from "../src/slack-events.js";
 import { slackEmployeeIdentity } from "../src/slack-persona.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 const ORG = "self-hosted";
 const TEAM = "TACME01";
@@ -898,7 +899,7 @@ describe("the overview of where employees work", () => {
       prepare: (sql: string) => {
         const statement = database.prepare(sql);
         return { ...statement, bind: (...values: unknown[]) => {
-          if (sql.includes("FROM employee_access") && values.includes(broken.id)) throw new Error("D1 is busy");
+          if (sql.includes("FROM employee_access") && values.some((value) => String(value).includes(broken.id))) throw new Error("D1 is busy");
           return statement.bind(...values);
         } };
       },
@@ -907,6 +908,19 @@ describe("the overview of where employees work", () => {
     expect(answer.incomplete).toBe(true);
     expect(answer.employees.map(({ employeeId }) => employeeId)).toEqual([f.employee.id]);
     expect((await overview(f, as(MEMBER))).employees).toHaveLength(2);
+  });
+
+  it("checks the access of every employee in the same number of database calls", async () => {
+    const { f, as, hire, allow } = await company();
+    const trips = countD1Trips(f.env);
+    await overview(f, as(MEMBER));
+    const one = trips();
+    const hired = [];
+    for (let index = 0; index < 20; index++) hired.push(await hire(`e${index}`, `Employee ${index}`));
+    await allow(hired[0]!.id, "none");
+    const before = trips();
+    expect((await overview(f, as(MEMBER))).employees).toHaveLength(20);
+    expect(trips() - before).toBe(one);
   });
 
   it("does not wait long for one slow check", async () => {

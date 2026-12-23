@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
 import { TEST_ACCESS_AUD } from "./fixtures/access-identity.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,7 +37,7 @@ vi.mock("../src/agents/orchestrator.js", () => ({ WorkOrchestrator: class {} }))
 
 class FakeKV {
   rows = new Map<string, string>();
-  async get(key: string) { return this.rows.get(key) ?? null; }
+  readonly get = kvGet((key) => this.rows.get(key));
   async put(key: string, value: string) { this.rows.set(key, value); }
   async delete(key: string) { this.rows.delete(key); }
   async list() {

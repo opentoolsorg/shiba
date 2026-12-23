@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { App } from "./app";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { App, preloadAppViews } from "./app";
 import { writeConversationMode, writeRememberedSessionId } from "./conversation-mode";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 
@@ -29,6 +29,7 @@ const thread = { id: "11111111-1111-4111-8111-111111111111", name: "Another conv
 // worker, so the ~25 startup requests of a whole-App render stretched the
 // per-test budget. These resolve in microtasks, like FilesView.test.tsx.
 const json = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ "Content-Type": "application/json" }), json: async () => data }) as Response;
+beforeAll(preloadAppViews);
 beforeEach(() => {
   window.history.replaceState(null, "", "/threads/");
   localStorage.clear();
@@ -205,4 +206,30 @@ it("hands off an unsent Video draft to the remembered thread and opts in only wh
   expect(await send(text)).toEqual({ text, metadata: { shibaMode: "chat", shibaRoomViewerId: "viewer", shibaChatCreate: "video" } });
   await waitFor(() => expect(activeCreate()).toBe(""));
   expect((await send("Continue")).metadata).not.toHaveProperty("shibaChatCreate");
+});
+
+it("focuses the task composer from chat when its code arrives after the click", async () => {
+  let arrive!: () => void;
+  const code = new Promise<void>((resolve) => { arrive = resolve; });
+  vi.resetModules();
+  vi.doMock("./components/TaskComposer", async (importOriginal) => { await code; return importOriginal(); });
+  try {
+    const { App: ColdApp } = await import("./app");
+    render(<ColdApp />);
+    await waitForComposerReady();
+    await edit("Next draft");
+    fireEvent.click(composer().getByRole("button", { name: "Turn into task" }));
+    // The chat stays usable until the task composer can take the focus.
+    expect(composer().getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("value", "Next draft");
+    arrive();
+    const field = await waitFor(() => {
+      const input = screen.getByTestId("task-composer").querySelector("textarea");
+      expect(input).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+      return input;
+    });
+    expect(field?.value).toBe("Next draft");
+  } finally {
+    vi.doUnmock("./components/TaskComposer");
+  }
 });

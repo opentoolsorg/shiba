@@ -6,7 +6,7 @@ import type { DashboardRunProvenance, PersonalExecutionSnapshot } from "@shiba/s
  */
 import { readRoutines, routineForRecord } from "./routine-metadata.js";
 import { getAgentByName } from "agents/routing";
-import { orchestratorNameFor } from "./platform/do-resolver.js";
+import { orchestratorNameFor, orchestratorStub } from "./platform/do-resolver.js";
 import { AGENT_PRINCIPAL_HEADER, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, deliverableByteLimit, isSafeDeliverablePath, type ExecutionTarget } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { isBetterAuthConfigured } from "./better-auth.js";
@@ -79,7 +79,7 @@ export async function resolveRunStoreTarget(
     if (!isValidSessionId(sessionParam)) {
       return { error: Response.json({ error: "Invalid session id." }, { status: 400 }) };
     }
-    const userStub = await getAgentByName(env.WorkOrchestrator, effectiveUserId);
+    const userStub = orchestratorStub(env.WorkOrchestrator, effectiveUserId);
     const sessionCheck = await userStub.fetch(
       `https://internal/internal/web-sessions/${encodeURIComponent(sessionParam)}`,
     );
@@ -120,22 +120,18 @@ const collaborationHandoffPins = new WeakMap<Request, string>();
  * own DO, so one user's runs never leak into another's list.
  */
 async function withSharedRuns(
-  env: Env,
   own: Response,
   runId: string | null,
   limitParam: string | null,
-  agentName = ORCHESTRATOR_NAME,
+  readShared: () => Promise<Response>,
 ): Promise<Response> {
-  const shared = await getAgentByName(env.WorkOrchestrator, agentName);
   if (runId !== null) {
     if (own.status !== 404) return own;
-    const fallback = await shared.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`);
+    const fallback = await readShared();
     return fallback.ok ? fallback : own;
   }
   if (!own.ok) return own;
-  const sharedRes = await shared.fetch(
-    `https://internal/api/runs${limitParam !== null ? `?limit=${encodeURIComponent(limitParam)}` : ""}`,
-  );
+  const sharedRes = await readShared();
   if (!sharedRes.ok) return own;
   const mine = ((await own.json().catch(() => ({}))) as { runs?: RunSummary[] }).runs ?? [];
   const theirs = ((await sharedRes.json().catch(() => ({}))) as { runs?: RunSummary[] }).runs ?? [];
@@ -154,7 +150,8 @@ async function withSharedRuns(
 }
 
 export async function handleRuns(request: Request, env: Env): Promise<Response | null> {
-  let res = await handleRunsInner(request, env);
+  const early: { routines?: ReturnType<typeof readRoutines> } = {};
+  let res = await handleRunsInner(request, env, () => { early.routines = readRoutines(env); });
   if (res === null) return null;
   // Team results require the room's current membership/source fence, including
   // for deployment operators whose user DO also retains private legacy work.
@@ -166,7 +163,7 @@ export async function handleRuns(request: Request, env: Env): Promise<Response |
       res = Response.json({ ...body, runs: body.runs.filter((run) => !isTeamScopedRecord(run)) }, { status: res.status, headers });
     }
     if (res.ok) {
-      const routines = await readRoutines(env);
+      const routines = await (early.routines ?? readRoutines(env));
       if (routines.length) {
         type Run = import("@shiba/shared").DelegatedRun;
         const visible = await res.clone().json() as { runs?: Run[]; run?: Run };
@@ -211,7 +208,8 @@ export async function queueCollaborationRun(
   return handleRuns(forwarded, env);
 }
 
-async function handleRunsInner(request: Request, env: Env): Promise<Response | null> {
+/** `onRegistryRead` runs once, after every access check and before the first store read of the run registry. */
+async function handleRunsInner(request: Request, env: Env, onRegistryRead?: () => void): Promise<Response | null> {
   const url = new URL(request.url);
   // /api/spine rides this lane: the orchestrator's P9 event log + outbox
   // live on the same DO, behind the same dashboard auth and session scope.
@@ -496,9 +494,34 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
   // Edge identity: sign the stamped intake voucher so the DO can verify the
   // Worker minted it (no-op until INTERNAL_SIGNING_KEY is configured).
   await signInternalRequest(rewritten, env);
+  const registryRead = request.method === "GET" ? url.pathname.match(/^\/api\/runs(?:\/([^/]+))?$/) : null;
+  const taskList = request.method === "GET" && url.pathname === "/api/tasks";
+  // Shared stores answer only an approver who reads their own store. Session reads
+  // stay scoped to their selected conversation.
+  const sharedNames = (registryRead || taskList) &&
+      targetAgentName === resolved.userId && targetAgentName !== ORCHESTRATOR_NAME &&
+      isApprover(resolved.userId, parseApproverAllowlist(env.DASHBOARD_APPROVERS))
+    ? [...new Set([orchestratorNameFor(env, { workspaceId: orgAuth.orgId }), ORCHESTRATOR_NAME])] : [];
+  const limitParam = url.searchParams.get("limit");
+  const sharedReads = sharedNames.map((name) => {
+    const read = async () => {
+      const shared = orchestratorStub(env.WorkOrchestrator, name);
+      if (taskList) return shared.fetch("https://internal/api/tasks");
+      const path = registryRead?.[1] ? `/${encodeURIComponent(decodeURIComponent(registryRead[1]))}` : limitParam !== null ? `?limit=${encodeURIComponent(limitParam)}` : "";
+      return shared.fetch(`https://internal/api/runs${path}`);
+    };
+    // One run is read from a shared store only when the own store does not have it.
+    if (registryRead?.[1]) return read;
+    // A list always needs the shared stores, so it reads them beside the own store.
+    const started = read();
+    started.catch(() => undefined);
+    return () => started;
+  });
+  const taskRoutines = taskList ? readRoutines(env, orgAuth.orgId) : null;
+  if (registryRead) onRegistryRead?.();
   // A new isolated team DO is not touched until all current handoff/source
   // checks pass. The address is intentionally absent from the private registry.
-  const stub = await getAgentByName(env.WorkOrchestrator, targetAgentName);
+  const stub = orchestratorStub(env.WorkOrchestrator, targetAgentName);
   // Internal drafts belong only to this authenticated owner/session. Never
   // search the shared registry or another session for missing artifacts.
   if (employeeDraftPath) return stub.fetch(rewritten);
@@ -581,23 +604,17 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
     return deliverableResponse(item.path, body, deliverableViewOptions(url));
   }
   const response = await stub.fetch(rewritten);
-  if (url.pathname === "/api/tasks" && request.method === "GET" && response.ok) {
+  if (taskRoutines && response.ok) {
     type TaskDto = ReturnType<typeof import("./task-attempts.js").taskHistoryDto>;
     const body = await response.json() as { tasks: TaskDto[] };
-    const routines = await readRoutines(env, orgAuth.orgId);
+    const routines = await taskRoutines;
     const tasks = body.tasks ?? [];
-    // Use the same shared-read authority as the run registry. Session reads
-    // stay scoped to their selected conversation.
-    if (targetAgentName === resolved.userId && targetAgentName !== ORCHESTRATOR_NAME &&
-        isApprover(resolved.userId, parseApproverAllowlist(env.DASHBOARD_APPROVERS))) {
-      for (const name of new Set([orchestratorNameFor(env, { workspaceId: orgAuth.orgId }), ORCHESTRATOR_NAME])) {
-      const shared = await getAgentByName(env.WorkOrchestrator, name);
-      const sharedResponse = await shared.fetch("https://internal/api/tasks");
+    for (const readShared of sharedReads) {
+      const sharedResponse = await readShared();
       if (sharedResponse.ok) {
         const sharedBody = await sharedResponse.json() as { tasks: TaskDto[] };
         const seen = new Set(tasks.map((task) => task.taskId));
         tasks.push(...sharedBody.tasks.filter((task) => !seen.has(task.taskId) && routineForRecord(task, routines)));
-      }
       }
     }
     return Response.json({ tasks: tasks.sort((a, b) => b.updatedAt - a.updatedAt).map((task) => {
@@ -605,23 +622,14 @@ async function handleRunsInner(request: Request, env: Env): Promise<Response | n
       return { ...task, ...(routine ? { routine } : {}) };
     }) });
   }
-  const runMatch = url.pathname.match(/^\/api\/runs(?:\/([^/]+))?$/);
-  if (
-    !isSpine &&
-    request.method === "GET" &&
-    runMatch &&
-    targetAgentName === resolved.userId &&
-    targetAgentName !== ORCHESTRATOR_NAME &&
-    isApprover(resolved.userId, parseApproverAllowlist(env.DASHBOARD_APPROVERS))
-  ) {
-    let runId: string | null;
-    try {
-      runId = runMatch[1] ? decodeURIComponent(runMatch[1]) : null;
-    } catch {
-      return response;
-    }
-    const scoped = await withSharedRuns(env, response, runId, url.searchParams.get("limit"), orchestratorNameFor(env, { workspaceId: orgAuth.orgId }));
-    return env.SHIBA_SCOPED_DO === "1" ? withSharedRuns(env, scoped, runId, url.searchParams.get("limit")) : scoped;
+  if (!registryRead || sharedReads.length === 0) return response;
+  let runId: string | null;
+  try {
+    runId = registryRead[1] ? decodeURIComponent(registryRead[1]) : null;
+  } catch {
+    return response;
   }
-  return response;
+  let merged = response;
+  for (const readShared of sharedReads) merged = await withSharedRuns(merged, runId, limitParam, readShared);
+  return merged;
 }

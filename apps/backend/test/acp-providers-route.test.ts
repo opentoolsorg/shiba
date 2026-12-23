@@ -34,11 +34,10 @@ vi.mock("agents/mcp", () => ({
 
 import worker from "../src/index.js";
 import type { Env } from "../src/env.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 class FakeKV {
-  async get() {
-    return null;
-  }
+  readonly get = kvGet(() => null);
   async put() {}
   async delete() {}
 }

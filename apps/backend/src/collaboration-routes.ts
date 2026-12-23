@@ -36,7 +36,7 @@ import {
   getActiveCollaborationMembership,
   getCollaborationHandoff,
   getCollaborationMembership,
-  getCollaborationRoom,
+  readCollaborationRoomAccess,
   humanActorId,
   createCollaborationAgentReply,
   deleteOwnCollaborationMessage,
@@ -57,6 +57,7 @@ import {
   listCollaborationSlackDeliveryIntents,
   listCollaborationSlackLinks,
   listCollaborationSlackSources,
+  filterSlackAudienceAuthorizedRooms,
   isCollaborationSlackRoomAudienceAuthorized,
   removeCollaborationMember,
   revokeCollaborationSlackLink,
@@ -320,10 +321,8 @@ async function authorizeRoomAction(
     | "approval.decide"
     | "membership.manage",
 ) {
-  if (!await isCollaborationWorkspaceMember(env, scope)) return { response: json({ error: "Room not found." }, 404) } as const;
-  const room = await getCollaborationRoom(env, scope, roomId);
-  if (!room) return { response: json({ error: "Room not found." }, 404) } as const;
-  const memberRow = await getCollaborationMembership(env, scope, roomId, actorId);
+  const { workspaceMember, room, membership: memberRow, audienceAuthorized } = await readCollaborationRoomAccess(env, scope, roomId, actorId);
+  if (!workspaceMember || !room) return { response: json({ error: "Room not found." }, 404) } as const;
   const actor = memberRow
     ? actorFor(scope, memberRow.actorKind, memberRow.actorId)
     : actorFor(scope, "human", actorId);
@@ -336,7 +335,7 @@ async function authorizeRoomAction(
   if (!result.allowed)
     return { response: json({ error: "Forbidden.", reason: result.reason }, 403) } as const;
   if (!memberRow) return { response: json({ error: "Forbidden." }, 403) } as const;
-  if (action !== "membership.manage" && action !== "task.cancel" && !await isCollaborationSlackRoomAudienceAuthorized(env, scope, roomId)) {
+  if (action !== "membership.manage" && action !== "task.cancel" && !audienceAuthorized) {
     return { response: json({ error: "The room's retained Slack source grant is no longer valid." }, 403) } as const;
   }
   return { room, membership: memberRow } as const;
@@ -424,15 +423,18 @@ async function withMessageAttachments<T extends { messageId: string }>(
   return messages.map((message) => ({ ...message, attachments: attachmentsByMessage.get(message.messageId) ?? [] }));
 }
 
-async function withMessageMarks<T extends { messageId: string; deletedAt?: number | null }>(
+/** Adds the attachments, reactions and pin of each message. The two reads run at the same time. */
+async function withMessageDetails<T extends { messageId: string; deletedAt?: number | null }>(
   env: Env,
   scope: CollaborationScope,
   roomId: string,
   messages: T[],
 ): Promise<Array<T & CollabMessageMarks>> {
-  const marks = await listMessageMarks(env, scope, roomId,
-    messages.flatMap((message) => message.deletedAt ? [] : [message.messageId]));
-  return messages.map((message) => ({ ...message, ...marks.get(message.messageId) }));
+  const [attached, marks] = await Promise.all([
+    withMessageAttachments(env, scope, roomId, messages),
+    listMessageMarks(env, scope, roomId, messages.flatMap((message) => message.deletedAt ? [] : [message.messageId])),
+  ]);
+  return attached.map((message) => ({ ...message, ...marks.get(message.messageId) }));
 }
 
 /** Internal Shiba task rooms. Identity and workspace scope are derived server-side. */
@@ -703,9 +705,7 @@ export async function handleCollaboration(
 
     if (path.length === 1 && path[0] === "rooms" && request.method === "GET") {
       const rooms = await listCollaborationRooms(env, scope);
-      const visible = await Promise.all(rooms.map(async (room) =>
-        await isCollaborationSlackRoomAudienceAuthorized(env, scope, room.roomId) ? room : null));
-      return json({ rooms: visible.filter((room) => room !== null) });
+      return json({ rooms: await filterSlackAudienceAuthorizedRooms(env, scope, rooms) });
     }
     if (path.length === 1 && path[0] === "rooms" && request.method === "POST") {
       const body = await bodyObject(request);
@@ -733,15 +733,13 @@ export async function handleCollaboration(
         "room.read",
       );
       if ("response" in access && access.response) return access.response;
-      const [members, handoffs, slackLinks, slackDeliveryIntents] = await Promise.all([
+      const [members, handoffs, slackLinks, slackDeliveryIntents, slackSources] = await Promise.all([
         listCollaborationMemberships(env, scope, roomId),
         listCollaborationHandoffs(env, scope, roomId),
         listCollaborationSlackLinks(env, scope, roomId),
         listCollaborationSlackDeliveryIntents(env, scope, roomId),
+        access.membership.role === "owner" ? listCollaborationSlackSources(env, scope, roomId) : [],
       ]);
-      const slackSources = access.membership.role === "owner"
-        ? await listCollaborationSlackSources(env, scope, roomId)
-        : [];
       const handoffsWithExecution = await Promise.all(
         handoffs.map(async (handoff) => {
           if (!await isCollaborationContextCurrent(env, handoff.handoffId)) {
@@ -877,23 +875,28 @@ export async function handleCollaboration(
           }
         }),
       );
-      // Read before the messages, so this number never covers a message that the page misses.
-      const lastMessageSeq = await latestCollaborationMessageSeq(env, scope, roomId);
-      const retained = await listCollaborationMessagePage(env, scope, roomId, { limit: COLLAB_MESSAGE_LIMIT });
-      const memory = await listCollaborationMemory(env, scope, roomId);
+      const readMessages = async () => {
+        // Read before the messages, so this number never covers a message that the page misses.
+        const lastMessageSeq = await latestCollaborationMessageSeq(env, scope, roomId);
+        return { lastMessageSeq, retained: await listCollaborationMessagePage(env, scope, roomId, { limit: COLLAB_MESSAGE_LIMIT }) };
+      };
+      const [{ lastMessageSeq, retained }, memory] = await Promise.all([readMessages(), listCollaborationMemory(env, scope, roomId)]);
       // Recheck after every output/body read, including previously cached replies.
       const readableHandoffs = new Set((await Promise.all(handoffs.map(async (handoff) =>
         await isCollaborationContextCurrent(env, handoff.handoffId) ? handoff.handoffId : null))).filter((id) => id !== null));
-      const messages = await withMessageMarks(env, scope, roomId, await withMessageAttachments(env, scope, roomId,
-        retained.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId))));
+      const messages = await withMessageDetails(env, scope, roomId,
+        retained.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId)));
       const currentHandoffs = handoffsWithExecution.map((handoff) => readableHandoffs.has(handoff.handoffId) ? handoff :
         { ...handoff, humanRequest: undefined, execution: { unavailable: true, runStatus: "unknown", error: "A selected shared source was revoked or changed." } });
-      const latestAccess = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
+      const [latestAccess, canManageMembers] = await Promise.all([
+        authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read"),
+        canManageCollaborationRoom(env, scope, roomId),
+      ]);
       if ("response" in latestAccess && latestAccess.response) return latestAccess.response;
       return json({
         room: access.room,
         currentUserId: scope.userId,
-        canManageMembers: await canManageCollaborationRoom(env, scope, roomId),
+        canManageMembers,
         members,
         messages,
         olderCursor: retained.olderCursor,
@@ -1272,8 +1275,8 @@ export async function handleCollaboration(
         const handoff = await getCollaborationHandoff(env, scope, handoffId);
         return handoff?.roomId === roomId && await isCollaborationContextCurrent(env, handoffId) ? handoffId : null;
       }))).filter((id) => id !== null));
-      const messages = await withMessageMarks(env, scope, roomId, await withMessageAttachments(env, scope, roomId,
-        page.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId))));
+      const messages = await withMessageDetails(env, scope, roomId,
+        page.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId)));
       const latestAccess = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
       if ("response" in latestAccess && latestAccess.response) return latestAccess.response;
       return json({ messages, olderCursor: page.olderCursor });

@@ -880,11 +880,11 @@ describe("dashboard approval routes", () => {
       expect(body.approvals.map((a) => a.approvalId).sort()).toEqual(
         ["apv-user-1", "apv-default-1"].sort(),
       );
-      // Registry read, then both instances probed, caller first.
-      expect(probes()).toEqual([
-        "dev@example.com /internal/web-sessions",
-        "dev@example.com /api/approvals",
+      // One registry read and one probe of each instance, all at the same time.
+      expect(probes().sort()).toEqual([
         "default /api/approvals",
+        "dev@example.com /api/approvals",
+        "dev@example.com /internal/web-sessions",
       ]);
     } finally {
       orchestratorCalls.handlers = {};
@@ -903,7 +903,7 @@ describe("dashboard approval routes", () => {
       const body = (await response.json()) as { approvals: Array<{ approvalId: string }> };
       expect(body.approvals.map((a) => a.approvalId)).toEqual(["apv-default-1"]);
       // Without an identity the caller *is* "default": one registry read, one probe.
-      expect(probes()).toEqual(["default /internal/web-sessions", "default /api/approvals"]);
+      expect(probes().sort()).toEqual(["default /api/approvals", "default /internal/web-sessions"]);
     } finally {
       orchestratorCalls.handlers = {};
     }
@@ -1160,11 +1160,11 @@ describe("dashboard approval routes", () => {
       expect(response.status).toBe(200);
       const body = (await response.json()) as { approvals: Array<{ approvalId: string }> };
       expect(body.approvals.map((a) => a.approvalId).sort()).toEqual(["apv-default-1", "apv-session-1"]);
-      expect(probes()).toEqual([
-        "dev@example.com /internal/web-sessions",
-        "dev@example.com /api/approvals",
-        `${session.agentName} /api/approvals`,
+      expect(probes().sort()).toEqual([
         "default /api/approvals",
+        "dev@example.com /api/approvals",
+        "dev@example.com /internal/web-sessions",
+        `${session.agentName} /api/approvals`,
       ]);
     } finally {
       orchestratorCalls.handlers = {};

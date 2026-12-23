@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { makeSignature } from "better-auth/crypto";
 import { describe, expect, it, vi } from "vitest";
 import { betterAuthFor, ensureBetterAuthSchema, handleBetterAuth, resolveBetterAuthSessionAccount, resolveBetterAuthUserId, type BetterAuthLaneEnv } from "../src/better-auth.js";
 import { applyAuthMigrations } from "./fixtures/auth-migrations.js";
@@ -278,7 +279,68 @@ describe("request session resolution", () => {
     expect(userId).toBe("local@example.test");
     expect(await resolveBetterAuthUserId(f.request, f.env)).toBe(userId);
     expect(f.getSession).toHaveBeenCalledTimes(1);
-    expect(prepare.mock.calls.filter(([sql]) => sql.includes("FROM shiba_auth_account_policy WHERE"))).toHaveLength(1);
+    expect(prepare.mock.calls.filter(([sql]) => sql.includes("JOIN shiba_auth_account_policy"))).toHaveLength(1);
+  });
+
+  /** The cookie without Better Auth's five-minute cache, as a tab sends it after that. */
+  function withoutCookieCache(request: Request, edit = (cookie: string) => cookie) {
+    const cookie = (request.headers.get("cookie") ?? "").split("; ").filter(pair => pair.includes("session_token=")).join("; ");
+    return new Request(request.url, { headers: { cookie: edit(cookie) } });
+  }
+
+  it("reads the session, user and policy in two D1 calls when the cookie cache has expired", async () => {
+    const f = await signedIn();
+    const prepare = vi.spyOn(f.db, "prepare");
+    expect(await resolveBetterAuthUserId(withoutCookieCache(f.request), f.env)).toBe("local@example.test");
+    expect(prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a cookie with a wrong signature without a D1 read", async () => {
+    const f = await signedIn();
+    const prepare = vi.spyOn(f.db, "prepare");
+    const forged = withoutCookieCache(f.request, cookie => cookie.replace(/\.[^.]*$/, `.${encodeURIComponent(`${"A".repeat(43)}=`)}`));
+    expect(await resolveBetterAuthUserId(forged, f.env)).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("rejects an accepted session that is not the session of the signed token", async () => {
+    const f = await signedIn();
+    const accepted = await f.auth.api.getSession({ headers: f.request.headers });
+    f.getSession.mockResolvedValueOnce({ ...accepted, session: { ...accepted?.session, id: "another-session" } } as never);
+    expect(await resolveBetterAuthUserId(f.request, f.env)).toBeNull();
+  });
+
+  it("reports the new expiry when Better Auth extends the session during the check", async () => {
+    const f = await signedIn();
+    f.sqlite.prepare('UPDATE "session" SET expiresAt=?').run(new Date(Date.now() + 86_400_000).toISOString());
+    // Hold the extension until the parallel read has started, as with a real D1 delay.
+    const prepare = vi.spyOn(f.db, "prepare");
+    f.getSession.mockImplementationOnce(async input => {
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+      return f.auth.api.getSession(input);
+    });
+    const account = await resolveBetterAuthSessionAccount(withoutCookieCache(f.request), f.env);
+    const stored = Date.parse(String(f.sqlite.prepare('SELECT expiresAt FROM "session"').get()?.expiresAt));
+    expect(stored).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    expect(account?.sessionExpiresAt).toBe(stored);
+  });
+
+  it.each([
+    ["the same name", (cookie: string) => cookie],
+    ["the secure prefix", (cookie: string) => `__Secure-${cookie}`],
+  ])("keeps the session Better Auth accepts when a second cookie with %s holds another token", async (_name, rename) => {
+    const f = await signedIn();
+    const other = `better-auth.session_token=${encodeURIComponent(`ended.${await makeSignature("ended", "s".repeat(32))}`)}`;
+    const request = withoutCookieCache(f.request, cookie => `${cookie}; ${rename(other)}`);
+    expect(await resolveBetterAuthUserId(request, f.env)).toBe("local@example.test");
+  });
+
+  it("falls back to the session id when the token cannot be read from a cookie", async () => {
+    const f = await signedIn();
+    const session = await f.auth.api.getSession({ headers: f.request.headers });
+    f.getSession.mockResolvedValueOnce(session as never);
+    const bearer = new Request(f.request.url, { headers: { authorization: "Bearer fixture-session" } });
+    expect(await resolveBetterAuthUserId(bearer, f.env)).toBe("local@example.test");
   });
 
   it("resolves new and cloned requests independently and rechecks revoked sessions", async () => {

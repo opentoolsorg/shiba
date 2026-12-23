@@ -11,6 +11,7 @@ import {
   isTeamWorkspaceMember, listTeamWorkspaces, renameTeamWorkspace, revokeTeamWorkspaceInvitation,
 } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 const auth = vi.hoisted(() => ({ userId: "alice@example.test", authorized: true }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
@@ -100,6 +101,10 @@ describe("explicit team workspace grants", () => {
     await createTeamWorkspaceInvitation(f.env, f.workspaceId, alice, { email: eve, role: "member" }, 400);
     const memberView = await getTeamWorkspace(f.env, f.workspaceId, bob, 500);
     expect(memberView?.invitations).toBeUndefined();
+    const trips = countD1Trips(f.env);
+    expect((await getTeamWorkspace(f.env, f.workspaceId, alice, 500))?.invitations).toHaveLength(2);
+    expect(trips()).toBe(1);
+    expect(await getTeamWorkspace(f.env, f.workspaceId, eve, 500)).toBeNull();
     expect(JSON.stringify(memberView)).not.toContain(eve);
     expect(JSON.stringify(await getTeamWorkspace(f.env, f.workspaceId, alice, 500))).not.toContain(invite.token);
   });

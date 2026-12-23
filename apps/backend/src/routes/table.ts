@@ -1225,10 +1225,23 @@ export const ROUTES: readonly RouteEntry[] = [
   route("assets", "model", "*", "^/", "session", handlers.assets),
 ];
 
-export function matchesRoute(route: RouteEntry, request: Request): boolean {
+const compiledPatterns = new Map<string, RegExp>();
+
+/** Every request tests most of the table, so each pattern is compiled once. No flags: test() keeps no state. */
+function compiledPattern(pattern: string): RegExp {
+  let compiled = compiledPatterns.get(pattern);
+  if (!compiled) compiledPatterns.set(pattern, (compiled = new RegExp(pattern)));
+  return compiled;
+}
+
+export function matchesRoute(
+  route: RouteEntry,
+  request: Request,
+  pathname = new URL(request.url).pathname,
+): boolean {
   return (
     (route.method === "*" || route.method === request.method) &&
-    new RegExp(route.pattern).test(new URL(request.url).pathname)
+    compiledPattern(route.pattern).test(pathname)
   );
 }
 
@@ -1237,8 +1250,9 @@ export async function dispatchRoutes(
   context: RequestContext,
   onResponse?: (routeId: string) => void,
 ): Promise<Response | null> {
+  const { pathname } = new URL(context.request.url);
   for (const entry of ROUTES) {
-    if (entry.phase !== phase || !matchesRoute(entry, context.request)) continue;
+    if (entry.phase !== phase || !matchesRoute(entry, context.request, pathname)) continue;
     const response = await entry.handler(context);
     if (response) {
       onResponse?.(entry.id);

@@ -1,4 +1,5 @@
 import { type JSX, useCallback, useEffect, useState } from "react";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 
 interface HarnessApproval {
   requestId: string;
@@ -34,7 +35,7 @@ export function HarnessSessionPanel({
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/computers/harness");
+      const response = await fetch("/api/computers/harness", { signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS) });
       if (response.status === 404) {
         setHidden(true);
         return;
@@ -48,9 +49,8 @@ export function HarnessSessionPanel({
 
   useEffect(() => {
     if (!enabled) return;
-    void load();
-    const timer = setInterval(() => void load(), 2000);
-    return () => clearInterval(timer);
+    const poll = createCompletionDrivenPoll({ intervalMs: 2_000, load, pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [enabled, load]);
 
   if (!enabled || hidden || board === null) return null;

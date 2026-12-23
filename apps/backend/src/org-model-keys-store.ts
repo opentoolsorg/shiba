@@ -61,11 +61,7 @@ export async function listOrgModelKeyStatuses(
   env: AuditEnv,
   orgId: string,
 ): Promise<OrgModelKeyStatus[]> {
-  const results: OrgModelKeyStatus[] = [];
-  for (const provider of ORG_MODEL_PROVIDERS) {
-    results.push(await getOrgModelKeyStatus(env, orgId, provider));
-  }
-  return results;
+  return Promise.all(ORG_MODEL_PROVIDERS.map((provider) => getOrgModelKeyStatus(env, orgId, provider)));
 }
 
 export async function getDecryptedOrgModelKey(

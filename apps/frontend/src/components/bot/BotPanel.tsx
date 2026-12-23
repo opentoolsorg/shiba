@@ -2,9 +2,6 @@ import { useId, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Tabs, TabsList, TabsTab } from "../ui/Tabs";
 
-export const QUIET_BUTTON =
-  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-(--muted-foreground-2) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
-
 export const FIELD_CLASS =
   "min-h-9 w-full border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg) placeholder:text-(--muted-foreground-2) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 

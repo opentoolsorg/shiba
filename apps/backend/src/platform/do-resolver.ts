@@ -38,6 +38,33 @@ export async function orchestratorFor(env: Env, scope: DoScope) {
   return getAgentByName(env.WorkOrchestrator, orchestratorNameFor(env, scope));
 }
 
+/**
+ * One named orchestrator, for callers that only send requests. `getAgentByName` waits for a separate
+ * start call first, but the SDK also starts the object inside `fetch`, so a read needs one trip.
+ * A read that fails goes through `getAgentByName`: it repeats a start that the runtime interrupted
+ * and reports a start that cannot work. A write always does, because it must not be sent twice.
+ */
+export function orchestratorStub(
+  namespace: Env["WorkOrchestrator"],
+  name: string,
+): Pick<DurableObjectStub, "fetch"> {
+  const startThenFetch: DurableObjectStub["fetch"] = async (input, init) =>
+    (await getAgentByName(namespace, name)).fetch(input, init);
+  return {
+    async fetch(input, init) {
+      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+      if (method !== "GET") return startThenFetch(input, init);
+      try {
+        const response = await namespace.get(namespace.idFromName(name)).fetch(input, init);
+        if (response.status !== 500) return response;
+      } catch (error) {
+        if ((error as { overloaded?: boolean } | null)?.overloaded) throw error;
+      }
+      return startThenFetch(input, init);
+    },
+  };
+}
+
 export function automationsFor(env: Env, scope: DoScope) {
   return env.Automations.get(env.Automations.idFromName(automationsNameFor(env, scope)));
 }

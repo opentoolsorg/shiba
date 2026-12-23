@@ -12,6 +12,7 @@ import {
 import { LoadErrorState } from "./LoadErrorState";
 import { createLatest, shouldShowConnect, useDesktopStatus } from "../desktop-status";
 import { ago } from "../computers-inventory";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { BrowserProfileRow, SharedComputerRow, useComputerInventory } from "./ComputerInventoryRows";
 import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogIconClose, DialogTitle } from "./ui/Dialog";
 
@@ -119,7 +120,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
         computers: prev.kind === "ready" || prev.kind === "error" ? prev.computers : [],
       }));
     try {
-      const res = await fetch("/api/computers", { cache: "no-store" });
+      const res = await fetch("/api/computers", { cache: "no-store", signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS) });
       if (res.status === 404) return apply({ kind: "disabled" });
       if (res.status === 403) {
         const denied = (await res.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
@@ -138,11 +139,10 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
 
   useEffect(() => {
     mounted.current = true;
-    void load();
-    const poll = window.setInterval(() => void load(), POLL_MS);
+    const poll = createCompletionDrivenPoll({ intervalMs: POLL_MS, load, pause: documentVisibilityPause() });
     return () => {
       mounted.current = false;
-      window.clearInterval(poll);
+      poll.stop();
     };
   }, [load]);
 

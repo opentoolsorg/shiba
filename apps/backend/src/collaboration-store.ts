@@ -51,8 +51,66 @@ export async function isCollaborationSlackRoomAudienceAuthorized(
 ): Promise<boolean> {
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
-  if (!await isCollaborationWorkspaceMember(env, scope)) return false;
-  const invalid = await env.AGENT_AUDIT.prepare(
+  if (scope.workspaceId === COLLAB_WORKSPACE_ID) return !await slackAudienceViolation(env, scope, roomId, proposedUserId).first();
+  const [member, violation] = await env.AGENT_AUDIT.batch([
+    workspaceMemberStatement(env, scope), slackAudienceViolation(env, scope, roomId, proposedUserId),
+  ]);
+  return member?.results.length === 1 && violation?.results.length === 0;
+}
+
+/**
+ * Everything that decides what this person may do in one room, from one D1 call. Each part means the
+ * same as its own function: `isCollaborationWorkspaceMember`, `getCollaborationRoom`,
+ * `getCollaborationMembership` and `isCollaborationSlackRoomAudienceAuthorized`.
+ */
+export async function readCollaborationRoomAccess(
+  env: SlackCollaborationEnv,
+  scope: CollaborationScope,
+  roomId: string,
+  actorId: string,
+): Promise<{ workspaceMember: boolean; room: CollaborationRoomRow | null; membership: CollaborationMembershipRow | null; audienceAuthorized: boolean }> {
+  await ensureCollaborationSchema(env);
+  await ensureCollaborationScopeSchema(env, scope);
+  const [room, membership, violation, member] = await env.AGENT_AUDIT.batch<Record<string, unknown>>([
+    roomStatement(env, scope, roomId),
+    membershipStatement(env, scope, roomId, actorId),
+    slackAudienceViolation(env, scope, roomId),
+    ...(scope.workspaceId === COLLAB_WORKSPACE_ID ? [] : [workspaceMemberStatement(env, scope)]),
+  ]);
+  const workspaceMember = scope.workspaceId === COLLAB_WORKSPACE_ID || member?.results.length === 1;
+  const [roomRow] = room?.results ?? [], [membershipRow] = membership?.results ?? [];
+  return {
+    workspaceMember,
+    room: roomRow ? rowRoom(roomRow) : null,
+    membership: membershipRow ? rowMembership(membershipRow) : null,
+    audienceAuthorized: workspaceMember && violation?.results.length === 0,
+  };
+}
+
+/** The rooms this member may still read, checked in one D1 call for the whole list. */
+export async function filterSlackAudienceAuthorizedRooms<T extends { roomId: string }>(
+  env: SlackCollaborationEnv,
+  scope: CollaborationScope,
+  rooms: T[],
+): Promise<T[]> {
+  await ensureCollaborationSchema(env);
+  await ensureCollaborationScopeSchema(env, scope);
+  if (rooms.length === 0) return [];
+  const [member, violations] = await Promise.all([
+    isCollaborationWorkspaceMember(env, scope),
+    env.AGENT_AUDIT.batch(rooms.map((room) => slackAudienceViolation(env, scope, room.roomId))),
+  ]);
+  return member ? rooms.filter((_, index) => violations[index]?.results.length === 0) : [];
+}
+
+/** Returns a row when the room has a Slack link whose audience is no longer allowed. */
+function slackAudienceViolation(
+  env: SlackCollaborationEnv,
+  scope: CollaborationScope,
+  roomId: string,
+  proposedUserId?: string,
+): D1PreparedStatement {
+  return env.AGENT_AUDIT.prepare(
     `SELECT 1 FROM collaboration_slack_room_links l
      WHERE l.tenant_id=? AND l.workspace_id=? AND l.room_id=?
        AND (NOT ${slackSourceAuthoritySql("l", "l", true, isTeamWorkspaceId(scope.workspaceId))}
@@ -61,8 +119,7 @@ export async function isCollaborationSlackRoomAudienceAuthorized(
              AND (json_extract(policy.value,'$.ownerId')=? OR EXISTS (SELECT 1 FROM json_each(json_extract(policy.value,'$.viewerIds')) viewer WHERE viewer.value=?)))))
      LIMIT 1`,
   ).bind(scope.tenantId, scope.workspaceId, roomId, slackPolicies(env), proposedUserId ?? null,
-    slackPolicies(env), proposedUserId ?? null, proposedUserId ?? null).first();
-  return !invalid;
+    slackPolicies(env), proposedUserId ?? null, proposedUserId ?? null);
 }
 
 export const COLLAB_TENANT_ID = "self-hosted";
@@ -136,8 +193,12 @@ export async function isCollaborationWorkspaceMember(env: Pick<Env, "AGENT_AUDIT
   if (scope.workspaceId === COLLAB_WORKSPACE_ID) return true;
   if (!isTeamWorkspaceId(scope.workspaceId)) return false;
   await ensureCollaborationScopeSchema(env, scope);
-  return Boolean(await env.AGENT_AUDIT.prepare(`SELECT 1 FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active'`)
-    .bind(scope.tenantId, scope.workspaceId, userId.trim().toLowerCase()).first());
+  return Boolean(await workspaceMemberStatement(env, scope, userId).first());
+}
+
+function workspaceMemberStatement(env: Pick<Env, "AGENT_AUDIT">, scope: CollaborationScope, userId = scope.userId): D1PreparedStatement {
+  return env.AGENT_AUDIT.prepare(`SELECT 1 FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active'`)
+    .bind(scope.tenantId, scope.workspaceId, userId.trim().toLowerCase());
 }
 
 export interface CollaborationRoomRow {
@@ -549,12 +610,14 @@ export async function getCollaborationRoom(
 ): Promise<CollaborationRoomRow | null> {
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
-  const row = await env.AGENT_AUDIT.prepare(
-    `SELECT r.* FROM collaboration_rooms r WHERE r.tenant_id=? AND r.workspace_id=? AND r.room_id=? AND EXISTS (SELECT 1 FROM collaboration_memberships m WHERE m.tenant_id=r.tenant_id AND m.workspace_id=r.workspace_id AND m.room_id=r.room_id AND m.user_id=? AND m.status='active' AND ${teamMemberSql(scope, 'm')})`,
-  )
-    .bind(scope.tenantId, scope.workspaceId, roomId, scope.userId)
-    .first<Record<string, unknown>>();
+  const row = await roomStatement(env, scope, roomId).first<Record<string, unknown>>();
   return row ? rowRoom(row) : null;
+}
+
+function roomStatement(env: Pick<Env, "AGENT_AUDIT">, scope: CollaborationScope, roomId: string): D1PreparedStatement {
+  return env.AGENT_AUDIT.prepare(
+    `SELECT r.* FROM collaboration_rooms r WHERE r.tenant_id=? AND r.workspace_id=? AND r.room_id=? AND EXISTS (SELECT 1 FROM collaboration_memberships m WHERE m.tenant_id=r.tenant_id AND m.workspace_id=r.workspace_id AND m.room_id=r.room_id AND m.user_id=? AND m.status='active' AND ${teamMemberSql(scope, 'm')})`,
+  ).bind(scope.tenantId, scope.workspaceId, roomId, scope.userId);
 }
 
 export async function getCollaborationMembership(
@@ -565,12 +628,14 @@ export async function getCollaborationMembership(
 ): Promise<CollaborationMembershipRow | null> {
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
-  const row = await env.AGENT_AUDIT.prepare(
-    `SELECT * FROM collaboration_memberships WHERE tenant_id=? AND workspace_id=? AND room_id=? AND actor_id=? AND user_id=? AND status='active' AND ${teamMemberSql(scope, 'collaboration_memberships')}`,
-  )
-    .bind(scope.tenantId, scope.workspaceId, roomId, actorId, scope.userId)
-    .first<Record<string, unknown>>();
+  const row = await membershipStatement(env, scope, roomId, actorId).first<Record<string, unknown>>();
   return row ? rowMembership(row) : null;
+}
+
+function membershipStatement(env: Pick<Env, "AGENT_AUDIT">, scope: CollaborationScope, roomId: string, actorId: string): D1PreparedStatement {
+  return env.AGENT_AUDIT.prepare(
+    `SELECT * FROM collaboration_memberships WHERE tenant_id=? AND workspace_id=? AND room_id=? AND actor_id=? AND user_id=? AND status='active' AND ${teamMemberSql(scope, 'collaboration_memberships')}`,
+  ).bind(scope.tenantId, scope.workspaceId, roomId, actorId, scope.userId);
 }
 
 export async function getActiveCollaborationMembership(

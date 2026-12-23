@@ -60,7 +60,7 @@ function fixture() {
     bind: (...next: SQLInputValue[]) => prepare(sql, next),
     all: async () => ({ results: db.prepare(sql).all(...values) }),
     first: async () => db.prepare(sql).get(...values) ?? null,
-    run: async () => ({ meta: db.prepare(sql).run(...values) }),
+    run: async () => /^\s*SELECT\b/i.test(sql) ? { results: db.prepare(sql).all(...values), meta: {} } : { meta: db.prepare(sql).run(...values) },
   });
   const table = new Map<string, unknown>();
   const storage = {

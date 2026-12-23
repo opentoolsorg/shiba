@@ -13,6 +13,7 @@ import type { Env } from "../src/env.js";
 import { handleTeamWork, TEAM_WORK_LIMITS, type TeamWorkItemDto } from "../src/team-work-routes.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 import { buildSessionAgentName } from "../src/web-sessions.js";
 
 const state = vi.hoisted(() => ({
@@ -79,9 +80,9 @@ async function fixture() {
   await createCollaborationRoom(env, scope, { roomId: ROOM, title: "Release room", visibility: "shared", createdAt: 4 });
   await addCollaborationMember(env, scope, ROOM, { userId: MEMBER, actorId: humanActorId(MEMBER), kind: "human", displayName: "Morgan", createdAt: 5 });
   await addCollaborationMember(env, scope, ROOM, { userId: OWNER, actorId: `agent:${profile.id}`, kind: "agent", displayName: "Writer", profileVersion: 1, createdAt: 5 });
-  async function handoff(id = "handoff-task", kind: "human" | "agent" = "agent", selectedSource = false) {
+  async function handoff(id = "handoff-task", kind: "human" | "agent" = "agent", selectedSource = false, roomId = ROOM) {
     const approvalId = `approval-${id}`, runId = `agent-tool:${approvalId}`;
-    const value: CollaborationHandoffRow = { ...scope, handoffId: id, roomId: ROOM, taskId: `Task ${id}`, senderUserId: OWNER,
+    const value: CollaborationHandoffRow = { ...scope, handoffId: id, roomId, taskId: `Task ${id}`, senderUserId: OWNER,
       senderActorId: humanActorId(OWNER), recipientUserId: kind === "human" ? MEMBER : OWNER,
       recipientActorId: kind === "human" ? humanActorId(MEMBER) : `agent:${profile.id}`, parentHandoffId: null, rootHandoffId: id,
       depth: 0, ancestorHandoffIds: [], remainingBudget: 0, grantedCapabilities: ["room.read"],
@@ -204,6 +205,64 @@ describe("authorized shared Work projection", () => {
       await createCollaborationRoom(f.env, { ...f.scope, userId: MEMBER }, { roomId: `room_${index.toString(16).padStart(24, "0")}`, title: "Other authorized room", visibility: "shared", createdAt: index + 20 });
     }
     expect((await workBody(await f.send())).truncated).toBe(true);
+  });
+
+  it("makes the same number of database calls for one room as for twenty", async () => {
+    const f = await fixture(), owner = f.scope;
+    f.sqlite.prepare("INSERT INTO team_work_tasks (tenant_id,workspace_id,task_id,title,status,priority,owner_id,created_by,version,created_at,updated_at) VALUES ('self-hosted',?,?,'Stored','todo','low',?,'human:x',1,1,1)")
+      .run(f.workspace.workspaceId, `task_${"1".repeat(24)}`, `agent:${f.profile.id}`);
+    await f.handoff("human-0", "human");
+    const trips = countD1Trips(f.env);
+    expect((await workBody(await f.send())).tasks).toHaveLength(2);
+    const oneRoom = trips();
+    for (let index = 1; index < TEAM_WORK_LIMITS.rooms; index++) {
+      const roomId = `room_${index.toString(16).padStart(24, "0")}`;
+      await createCollaborationRoom(f.env, owner, { roomId, title: "More work", visibility: "shared", createdAt: index + 20 });
+      await addCollaborationMember(f.env, owner, roomId, { userId: MEMBER, actorId: humanActorId(MEMBER), kind: "human", displayName: "Morgan", createdAt: 21 });
+      await f.handoff(`human-${index}`, "human", false, roomId);
+    }
+    const before = trips();
+    expect((await workBody(await f.send())).tasks).toHaveLength(TEAM_WORK_LIMITS.rooms + 1);
+    expect(trips() - before).toBe(oneRoom);
+    expect(oneRoom).toBeLessThan(25);
+  });
+
+  it("leaves out only the rooms this member may not read", async () => {
+    const f = await fixture(); await f.handoff("open", "human");
+    for (const [index, id] of ["no-read", "slack-closed"].entries()) {
+      const roomId = `room_${String(index + 1).padStart(24, "0")}`;
+      await createCollaborationRoom(f.env, f.scope, { roomId, title: id, visibility: "shared", createdAt: 20 });
+      await addCollaborationMember(f.env, f.scope, roomId, { userId: MEMBER, actorId: humanActorId(MEMBER), kind: "human", displayName: "Morgan", createdAt: 21 });
+      await f.handoff(id, "human", false, roomId);
+      if (id === "no-read") f.sqlite.prepare("UPDATE collaboration_memberships SET capabilities_json='[]' WHERE room_id=? AND user_id=?").run(roomId, MEMBER);
+      else f.sqlite.prepare(`INSERT INTO collaboration_slack_room_links (link_id,tenant_id,workspace_id,room_id,owner_user_id,team_id,channel_id,thread_ts,status,created_at)
+        VALUES ('link','self-hosted',?,?,?,'T1','C1','1.1','active',1)`).run(f.workspace.workspaceId, roomId, OWNER);
+    }
+    expect((await workBody(await f.send())).tasks.map((task) => task.id)).toEqual(["open"]);
+    f.env.SLACK_CANVAS_OWNERS = JSON.stringify([{ teamId: "T1", channelId: "C1", ownerId: OWNER, viewerIds: [MEMBER] }]);
+    expect((await workBody(await f.send())).tasks.map((task) => task.id).sort()).toEqual(["open", "slack-closed"]);
+  });
+
+  it("drops a room that the member left while the final checks ran", async () => {
+    const f = await fixture(); await f.handoff("human", "human");
+    const database = f.env.AGENT_AUDIT, prepare = database.prepare.bind(database);
+    f.env.AGENT_AUDIT = { ...database, prepare: (sql: string) => {
+      if (sql.includes("FROM team_work_tasks")) f.sqlite.prepare("UPDATE collaboration_memberships SET status='removed' WHERE user_id=?").run(MEMBER);
+      return prepare(sql);
+    } } as D1Database;
+    expect((await workBody(await f.send())).tasks).toEqual([]);
+  });
+
+  it("keeps the other tasks when one shared read fails", async () => {
+    const f = await fixture(); await f.handoff("human", "human");
+    const database = f.env.AGENT_AUDIT, batch = database.batch.bind(database);
+    let failures = 0;
+    f.env.AGENT_AUDIT = { ...database, batch: async (statements: D1PreparedStatement[]) => {
+      if (failures === 0) { failures += 1; throw new Error("batch failed"); }
+      return batch(statements);
+    } } as D1Database;
+    expect((await workBody(await f.send())).tasks).toHaveLength(1);
+    expect(failures).toBe(1);
   });
 
   it("requires a human session and same-origin bounded route, without allowing unsupported methods", async () => {

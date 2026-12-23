@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { handleMeta } from "../src/meta-routes.js";
+import { cacheHealthyProbe } from "../src/probe-cache.js";
 import { readSetupStatus } from "../src/setup-status.js";
 import type { Connection } from "../src/model-connections.js";
+import { kvGet } from "./fixtures/kv-get.js";
 
 function setupStatusEnv(overrides: Partial<Env> = {}): Env {
   return {
@@ -300,7 +302,7 @@ describe("GET /api/setup/status subscription diagnostics", () => {
       INTERNAL_SIGNING_KEY: "fixture-internal-key-at-least-32-characters",
       MODEL_CREDENTIAL_KEY: "ab".repeat(32),
       AGENT_TOKENS: {
-        get: async () => null,
+        get: kvGet(() => null),
         put: async () => undefined,
         delete: async () => undefined,
         list: async () => ({ keys: [] }),
@@ -413,5 +415,42 @@ describe("readSetupStatus SSO diagnostics", () => {
     for (const name of ["SSO_OIDC_ISSUER", "SSO_OIDC_CLIENT_ID", "SSO_OIDC_CLIENT_SECRET"] as const) {
       expect(JSON.stringify(status)).not.toContain(configured[name]);
     }
+  });
+});
+
+describe("cacheHealthyProbe", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function probe(results: boolean[]) {
+    const run = vi.fn(async () => ({ ok: results.shift() ?? true }));
+    return { run, read: cacheHealthyProbe(run, (result) => result.ok) };
+  }
+
+  it("reuses a passed check for one minute", async () => {
+    const { run, read } = probe([true]);
+    const env = {} as Env;
+    expect(await read(env)).toEqual({ ok: true });
+    vi.advanceTimersByTime(59_999);
+    expect(await read(env)).toEqual({ ok: true });
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    await read(env);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not keep a failed check", async () => {
+    const { run, read } = probe([false, true]);
+    const env = {} as Env;
+    expect(await read(env)).toEqual({ ok: false });
+    expect(await read(env)).toEqual({ ok: true });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not share a passed check with another environment", async () => {
+    const { run, read } = probe([true, false]);
+    await read({} as Env);
+    expect(await read({} as Env)).toEqual({ ok: false });
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

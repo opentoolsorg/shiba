@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode, Suspense, type ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "./app";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { App, preloadAppViews } from "./app";
 import { fetchSharedGet } from "./live-status";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
@@ -127,6 +127,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
   );
 } }));
 
+beforeAll(preloadAppViews);
 beforeEach(() => {
   window.history.replaceState(null, "", "/work/");
   mocks.agent.reconnect.mockClear();
@@ -376,6 +377,64 @@ describe("app Work and Threads routing", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+  });
+
+  it("opens the roster at a clean address after a sign-in at the bare address", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/app/?access=request");
+    render(<App signedInHere />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe("/custom-agents/");
+  });
+
+  /** One employee-less thread, newest first on the landing, with the answer to its resume. */
+  const stubLandingThread = (resume: () => Promise<Response>) => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [{ id: "thread-new", name: "Weekly plan", agentName: "web:test-operator:thread-new", updatedAt: 200 }] });
+      if (path === "/api/sessions/thread-new/resume") return resume();
+      return originalFetch(url, options);
+    }));
+  };
+
+  it("shows the landing thread and reads its history while the resume still runs", async () => {
+    stubLandingThread(() => new Promise<Response>(() => {}));
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Rename thread" })).toBeTruthy();
+    const taskReads = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((path) => path.startsWith("/api/tasks"));
+    await waitFor(() => expect(taskReads()).toEqual(["/api/tasks?session=thread-new&refresh=0"]));
+  });
+
+  it("replaces the landing thread with its own message when the resume says that it is gone", async () => {
+    stubLandingThread(async () => Response.json({ error: "Session not found." }, { status: 404 }));
+    render(<App />);
+    expect(await screen.findByText(/That thread was removed from this workspace/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rename thread" })).toBeNull();
+  });
+
+  it("lands a team member on Home without a read for the shared rooms", async () => {
+    const id = `ws_${"b".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect(window.location.pathname).toBe("/home/"));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/work"))).toBe(true));
+    const paths = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(paths.filter((path) => path.startsWith("/api/collaboration/"))).toEqual([]);
+    expect(paths.filter((path) => path === "/api/custom-agents")).toHaveLength(1);
+    expect(paths).not.toContain("/api/model-config");
+    expect(paths).not.toContain("/api/custom-endpoints");
   });
 
   it("keeps the roster open when a landing thread resume finishes after navigation", async () => {
@@ -4812,6 +4871,66 @@ describe("boot reads shared between loaders", () => {
     });
   }, 20_000);
 
+  it("stops the tasks poll in a hidden tab and reads again when the tab is shown", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const show = async (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    };
+    try {
+      window.history.replaceState(null, "", "/threads/");
+      await settleBoot();
+      const shown = fetched(isTasks);
+      await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
+      expect(fetched(isTasks)).toBeGreaterThan(shown);
+      await show("hidden");
+      const hidden = fetched(isTasks);
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(fetched(isTasks)).toBe(hidden);
+      await show("visible");
+      expect(fetched(isTasks)).toBeGreaterThan(hidden);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  }, 20_000);
+
+  it("reads each list once when a hidden tab returns with both events", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      window.history.replaceState(null, "", "/threads/");
+      await settleBoot();
+      visibility.mockReturnValue("hidden");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(20_000); });
+      const paths = [isRuns, isTasks, isApprovals, isAgents, (path: string) => path === "/api/providers", (path: string) => path === "/api/setup/status"];
+      const before = paths.map(fetched);
+      visibility.mockReturnValue("visible");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(20); });
+      await act(async () => { window.dispatchEvent(new Event("focus")); await vi.advanceTimersByTimeAsync(200); });
+      expect(paths.map(fetched)).toEqual(before.map((count) => count + 1));
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  }, 20_000);
+
+  it("reads the model settings and projects when a thread first opens, not on Home", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/dashboard/");
+    render(<App />);
+    await waitFor(() => expect(fetched(isApprovals)).toBeGreaterThan(0));
+    const picker = (path: string) => ["/api/model-config", "/api/memory/projects", "/api/custom-endpoints"].includes(path);
+    expect(fetched(picker)).toBe(0);
+    await act(async () => {
+      window.history.pushState(null, "", "/threads/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await waitFor(() => expect(fetched(picker)).toBe(3));
+    expect(fetched((path) => path === "/api/model-config")).toBe(1);
+  }, 20_000);
+
   it("rechecks setup status and providers when the window regains focus right after boot", async () => {
     window.history.replaceState(null, "", "/threads/");
     await settleBoot();
@@ -4918,4 +5037,67 @@ describe("boot reads shared between loaders", () => {
       expect(probeReads()).toBe(2);
     }, 20_000);
   });
+});
+
+describe("view code that arrives late or never", () => {
+  /** An app whose `file` loads only when the returned `arrive` runs. */
+  const appWithLate = async (file: string) => {
+    let arrive!: () => void;
+    const code = new Promise<void>((resolve) => { arrive = resolve; });
+    vi.resetModules();
+    vi.doMock(file, async (importOriginal) => { await code; return importOriginal(); });
+    const { App: ColdApp } = await import("./app");
+    return { ColdApp, arrive };
+  };
+  beforeEach(() => localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"));
+
+  it("opens the hire form when New employee is pressed before the roster code arrives", async () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    const { ColdApp, arrive } = await appWithLate("./components/CustomAgentsView");
+    try {
+      render(<ColdApp />);
+      fireEvent.click(await screen.findByRole("button", { name: "New employee" }));
+      arrive();
+      expect(await screen.findByLabelText("Name")).toBeTruthy();
+    } finally {
+      vi.doUnmock("./components/CustomAgentsView");
+    }
+  }, 20_000);
+
+  it("does not pull a person back to the conversation from the view they opened meanwhile", async () => {
+    window.history.replaceState(null, "", "/work/?tab=swarm");
+    const { ColdApp, arrive } = await appWithLate("./components/StepTimeline");
+    try {
+      render(<ColdApp />);
+      fireEvent.change(await screen.findByLabelText(/Linear link, Sentry link/), { target: { value: "Fix the login bug" } });
+      fireEvent.click(screen.getByRole("button", { name: "Use as task" }));
+      await act(async () => {
+        window.history.pushState(null, "", "/files/");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      const address = window.location.pathname;
+      await act(async () => {
+        arrive();
+        await import("./components/StepTimeline");
+      });
+      expect(window.location.pathname).toBe(address);
+      expect(address).not.toBe("/threads/");
+    } finally {
+      vi.doUnmock("./components/StepTimeline");
+    }
+  }, 20_000);
+
+  it("keeps the page when the code of the closed model dialog cannot load", async () => {
+    vi.resetModules();
+    vi.doMock("./components/ConnectModelDialog", () => { throw new Error("chunk failed"); });
+    try {
+      const { App: ColdApp } = await import("./app");
+      render(<ColdApp />);
+      expect(await screen.findByRole("group", { name: "Work views" })).toBeTruthy();
+      await act(async () => { await import("./components/ConnectModelDialog").catch(() => {}); });
+      expect(screen.getByRole("group", { name: "Work views" })).toBeTruthy();
+    } finally {
+      vi.doUnmock("./components/ConnectModelDialog");
+    }
+  }, 20_000);
 });

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isTeamScopeSection, SettingsPage } from "../SettingsPage";
+import { SettingsPage } from "../SettingsPage";
+import { isTeamScopeSection } from "../settings-section-labels";
 import { BillingSettings } from "./BillingSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { IntegrationsSettings } from "./IntegrationsSettings";

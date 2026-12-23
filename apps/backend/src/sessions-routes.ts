@@ -8,6 +8,7 @@ import { getCustomAgentById } from "./custom-agents-store.js";
 import { filterEmployeesByAccess } from "./governance/employee-access.js";
 import type { Env } from "./env.js";
 import { resolveHarness } from "./harness/index.js";
+import { orchestratorStub } from "./platform/do-resolver.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-auth.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { isRestrictedTeamMember } from "./team-member-auth.js";
@@ -104,7 +105,7 @@ export async function handleWebSessions(request: Request, env: Env): Promise<Res
   if (auth.principal) return Response.json({ error: "Human session required." }, { status: 403 });
 
   const userId = (await resolveUserId(request, env)) ?? "default";
-  const stub = await getAgentByName(env.WorkOrchestrator, userId);
+  const stub = orchestratorStub(env.WorkOrchestrator, userId);
   // Team selectors cannot expose the caller's legacy/base DO or another team's sessions.
   {
     const encodedId = roomAlias?.[1] ?? url.pathname.match(/^\/api\/sessions\/([^/]+)/)?.[1];

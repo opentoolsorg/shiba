@@ -184,7 +184,9 @@ dashboard tab mediates `/api/chrome-browser/*` same-origin routes, validates
 `sender.url` before forwarding commands to the extension, and posts results
 back. The backend Durable Object relay binds commands to the private session
 actor and thread and deliberately refuses API-key, automation, Slack, team,
-and agent-to-agent surfaces.
+and agent-to-agent surfaces. A read of `/api/chrome-browser/pending` claims
+the waiting commands, so a dashboard tab reads it only while the extension in
+its own browser answers.
 
 The extension declares broad HTTP(S) scripting capability because Chrome host
 permissions cannot express the port-sensitive exact-host boundary and native
