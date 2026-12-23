@@ -11,7 +11,7 @@ function More({ children }: { children: ReactNode }): JSX.Element {
   return <div className="flex flex-wrap gap-2">{children}</div>;
 }
 
-function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee }: { workspaceId: string; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void }): JSX.Element {
+function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee, onOpenHome }: { workspaceId: string; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void; onOpenHome?: () => void }): JSX.Element {
   const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
   return (
     <ReadBoundary state={state} onRetry={reload} what="AI and spending">
@@ -24,6 +24,7 @@ function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee }: { workspac
               canManage={canManage}
               managers={workspace.members.filter((member) => member.role !== "member").map((member) => member.userId).slice(0, 3)}
               onChatWithEmployee={onChatWithEmployee}
+              onOpenHome={onOpenHome}
             />
             <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={canManage} />
             <UsageBreakdownCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} />
@@ -36,10 +37,10 @@ function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee }: { workspac
 }
 
 /** Which AI pays for the work, and what it costs. A team has its own key; a person has their own providers. */
-export function AiSettings({ workspaceId, onSelectSection, onChatWithEmployee }: { workspaceId?: string; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void }): JSX.Element {
+export function AiSettings({ workspaceId, onSelectSection, onChatWithEmployee, onOpenHome }: { workspaceId?: string; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void; onOpenHome?: () => void }): JSX.Element {
   return (
     <SettingsPageFrame title="AI and spending" description={workspaceId ? "The AI key of this team, its credits, and where the money goes." : "Your AI accounts, your credits, and where the money goes."}>
-      {workspaceId ? <TeamAi key={workspaceId} workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} /> : (
+      {workspaceId ? <TeamAi key={workspaceId} workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} /> : (
         <>
           <SettingsSectionBody section="providers" />
           <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} />

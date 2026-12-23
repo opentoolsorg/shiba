@@ -5,6 +5,7 @@ import { startAdReport } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
 import { primaryButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
+import { EXAMPLE_ADS } from "./examples";
 import { FilePicker } from "./FilePicker";
 import { CopyButton, DataGrid, Field, fieldClass } from "./job-ui";
 
@@ -43,7 +44,7 @@ export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
           void submit();
         }}
       >
-        <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} uploading={uploading} onFileId={onFileId} onUploading={setUploading} onError={setError}
+        <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} uploading={uploading} example={EXAMPLE_ADS} onFileId={onFileId} onUploading={setUploading} onError={setError}
           hint="A CSV from one ad account, split by day, with campaign and spend. Include twice as many days as you compare." />
         <Field label="Compare" hint="Your AI provider gets the campaign names and the totals, not the full file.">
           {(control) => (
