@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { libraryFileTypeFor } from "@shiba/shared";
+import { type LibraryResponse, libraryFileTypeFor } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { handleLibrary } from "../src/library-routes.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -37,7 +37,8 @@ afterEach(() => { for (const db of databases.splice(0)) db.close(); });
 function fixture() {
   const { database, sqlite } = customAgentD1({ bare: true });
   databases.push(sqlite);
-  sqlite.exec(readFileSync(new URL("../migrations/0050_files_notes.sql", import.meta.url), "utf8"));
+  for (const file of ["0050_files_notes.sql", "0051_knowledge_indexes.sql", "0109_agent_jobs.sql"])
+    sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   const env = { AGENT_AUDIT: database } as unknown as Env;
   return { env, sqlite };
 }
@@ -96,6 +97,33 @@ describe("GET /api/library", () => {
     expect(body.counts).toMatchObject({ all: 2, recent: 2, notInFolder: 2, deleted: 1 });
     expect(body.counts.types).toMatchObject({ images: 1, spreadsheets: 1, documents: 0 });
     expect(body.items.find((item) => item.title === "chart.png")).toMatchObject({ downloadPath: "/api/files/file_image/download", source: { kind: "knowledge-file" } });
+  });
+
+  it("adds notes, pages and finished jobs under the rule of each page", async () => {
+    const { env, sqlite } = fixture();
+    sqlite.exec(readFileSync(new URL("../migrations/0103_hosted_pages.sql", import.meta.url), "utf8"));
+    const note = sqlite.prepare("INSERT INTO notes (id,workspace_id,scope,title,r2_key,sha256,version,created_by,created_at,updated_at,archived_at) VALUES (?,?,?,?,'k','s',1,?,1,1,?)");
+    note.run("n1", "ws", "personal", "My plan", "alice", null);
+    note.run("n2", "ws", "workspace", "House style", "bob", null);
+    note.run("n3", "ws", "personal", "Bob's private note", "bob", null);
+    note.run("n4", "ws", "personal", "Archived", "alice", 2);
+    note.run("n5", "other", "workspace", "Another team", "alice", null);
+    const job = sqlite.prepare("INSERT INTO agent_jobs (id,org_id,created_by,kind,title,status,result_json,created_at,updated_at) VALUES (?,?,?,'ad_report',?,?,?,1,1)");
+    job.run("j1", "team:ws", "alice", "Ads in May", "ready", "{}");
+    job.run("j2", "team:ws", "bob", "Bob's report", "ready", "{}");
+    job.run("j3", "team:ws", "alice", "Failed one", "failed", null);
+    sqlite.prepare("INSERT INTO hosted_pages (page_id,workspace_id,title,created_by,created_at,updated_at) VALUES ('p1','ws','Launch page','bob',1,1)").run();
+    const read = async (pages: string) => await (await handleLibrary(request(), { ...env, SHIBA_HOSTED_PAGES: pages } as Env))!.json() as LibraryResponse;
+    const library = await read("1");
+    expect(library.items.map((item) => item.open)).toHaveLength(4);
+    expect(library.items.map((item) => [item.type, item.title, item.open])).toEqual(expect.arrayContaining([
+      ["notes", "My plan", { view: "notes", id: "n1", scope: "personal" }],
+      ["notes", "House style", { view: "notes", id: "n2", scope: "workspace" }],
+      ["pages", "Launch page", { view: "pages", id: "p1" }],
+      ["results", "Ads in May", { view: "jobs", id: "j1" }],
+    ]));
+    expect(library.counts).toMatchObject({ all: 4, notInFolder: 0, types: { notes: 2, pages: 1, results: 1 } });
+    expect((await read("0")).counts.types.pages).toBe(0);
   });
 
   it("aggregates run attachments and deliverables and groups them by agent without offering team byte downloads", async () => {

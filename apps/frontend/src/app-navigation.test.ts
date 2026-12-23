@@ -21,9 +21,9 @@ describe("deployed navigation contracts", () => {
       "Needs you",
       "Chats",
       "Work",
+      "Library",
       "Apps",
       "Employees",
-      "Files",
       "Skills",
       "Memory",
       "Automations",
@@ -70,12 +70,12 @@ describe("deployed navigation contracts", () => {
       expect(navigationLabel(view)).not.toBe(view);
     }
   });
-  it("maps Alt+1..7 to Employees, Chats, Work, Files, Apps, Automations, Settings", () => {
+  it("maps Alt+1..7 to Employees, Chats, Work, Library, Apps, Automations, Settings", () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(areaShortcutTarget)).toEqual([
       "custom-agents",
       "threads",
       "work",
-      "files",
+      "library",
       "integrations",
       "automations",
       "settings",
@@ -100,7 +100,7 @@ describe("deployed navigation contracts", () => {
       chat: ["threads"],
       work: ["work"],
       agents: ["custom-agents", "jobs"],
-      files: ["files", "library", "notes", "pages", "projects"],
+      files: ["library", "files", "notes", "pages", "projects"],
       extensions: ["integrations"],
       skills: ["skills"],
       // Memory stays because it opens the team's shared Company brain.
