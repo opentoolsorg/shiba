@@ -32,26 +32,47 @@ function api(status: WorkspaceAiStatus, answers: Record<string, () => Response> 
   }));
   return writes;
 }
-const panel = (canManage: boolean, onChatWithEmployee?: () => void) =>
-  render(<><WorkspaceAiPanel workspaceId={WORKSPACE} canManage={canManage} managers={["owner@example.test"]} onChatWithEmployee={onChatWithEmployee} /><ConfirmHost /></>);
+const panel = (canManage: boolean, onChatWithEmployee?: () => void, onOpenHome?: () => void) =>
+  render(<><WorkspaceAiPanel workspaceId={WORKSPACE} canManage={canManage} managers={["owner@example.test"]} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} /><ConfirmHost /></>);
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 
-it("saves a new key first, then the choice, and clears the key field", async () => {
-  const writes = api(none, { "/settings": () => Response.json({ ok: true, settings: anthropic }) });
-  panel(true);
+it("saves a new key first, then the choice, checks the key, and goes on at Home", async () => {
+  const writes = api(none, {
+    "/settings": () => Response.json({ ok: true, settings: anthropic }),
+    "/test": () => Response.json({ ok: true, message: "Anthropic accepted the key and the models." }),
+  });
+  const onOpenHome = vi.fn();
+  panel(true, undefined, onOpenHome);
   await screen.findByLabelText("API key");
+  expect(screen.getByRole("link", { name: /^Get a key from Anthropic/ }).getAttribute("href")).toBe("https://platform.claude.com/settings/keys");
   expect(field("Model for replies").value).toBe("claude-sonnet-5-6");
   expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(field("API key"), { target: { value: " sk-new " } });
   fireEvent.change(field("AI replies allowed each day"), { target: { value: "40" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect((await screen.findByText("Saved.")).getAttribute("role")).toBe("status");
+  expect((await screen.findByText("Saved. Anthropic accepted the key and the models.")).getAttribute("role")).toBe("status");
   expect(writes).toEqual([
     { method: "PUT", path: "/anthropic", body: { apiKey: "sk-new" } },
     { method: "PUT", path: "/settings", body: { provider: "anthropic", model: "claude-sonnet-5-6", backgroundModel: "claude-haiku-5-5", dailyReplyLimit: 40 } },
+    { method: "POST", path: "/test", body: { provider: "anthropic", apiKey: "sk-new", model: "claude-sonnet-5-6", backgroundModel: "claude-haiku-5-5" } },
   ]);
+  fireEvent.click(screen.getByRole("button", { name: "Go on at Home" }));
+  expect(onOpenHome).toHaveBeenCalledOnce();
   expect(field("API key").value).toBe("");
   expect(field("API key").placeholder).toBe("Saved. Ends in 4321");
+});
+
+it("keeps a new key that the provider refuses, says so, and offers no chat with it", async () => {
+  api(none, {
+    "/settings": () => Response.json({ ok: true, settings: anthropic }),
+    "/test": () => Response.json({ ok: false, message: "Anthropic refused this key." }),
+  });
+  panel(true, vi.fn(), vi.fn());
+  fireEvent.change(await screen.findByLabelText("API key"), { target: { value: "sk-wrong" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Saved, but it does not work yet. Anthropic refused this key.");
+  expect(field("API key").placeholder).toBe("Saved. Ends in 4321");
+  expect(screen.queryByRole("button", { name: /Chat with|Go on/ })).toBeNull();
 });
 
 it("shows a stored key as saved when the choice after it is refused", async () => {

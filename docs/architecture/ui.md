@@ -112,7 +112,10 @@ Settings pages are addressable today as `/settings/?section=<id>`. A bare `/sett
 real state in the scope the app is in (`components/settings/`): `workspace`, `members`,
 `connections`, `billing`, `usage` and `integrations`. They hold no credential, grant or purchase
 control. In a team, `workspace` (General) can also rename the workspace. `ai` (AI and spending) puts the AI key or the personal
-providers, the credits and the usage breakdown on one page, from the existing cards. `workspace` and
+providers, the credits and the usage breakdown on one page, from the existing cards. A first key shows
+only the provider, the key and a link to the page where the provider makes one. **Models and daily limit**
+holds the rest. **Save** also tests a new key. A key that works offers the way back to the setup on Home,
+and a refused key stays saved with the reason. `workspace` and
 `members` read `GET /api/workspaces/:id`; a record or member that names another
 workspace is refused. `connections` reads `GET /api/workspace-integrations/connections`
 for a team and `GET /api/integrations/provider/connections` for a personal scope; it
@@ -194,9 +197,12 @@ not show:
    employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
    Without an AI key, or after 30 seconds, the text goes in the message box of the chat. A person's own
    workspace only opens the chat with the text in place, because the model and the computer are chosen there. It offers only employees that the person may chat with, and the browser remembers
-   the last one for each workspace. Without an employee, one line says how to hire or who to ask.
+   the last one for each workspace. Without an employee, one line says how to hire or who to ask. That line
+   hides while the setup asks its questions, because the answer adds the first employees.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
-   of its starter pack first. They hide while the setup asks for the first job.
+   of its starter pack first. They hide while the setup asks for the first job. Each job page says when the
+   team has no AI key (`team-ai-gate.ts`, shared with the chat). Every job but SEO can fill in an example
+   (`jobs/examples.ts`), so a person without a file or a call still gets a first result.
 5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A
    Slack problem replaces the work and puts the row first.
 
@@ -283,7 +289,7 @@ department without people does not show. The browser remembers which departments
 and a search (name, job, department) opens them. The menu opens the employee that the person
 used last (`last-employee.ts`), or the first one, in a team. Below `lg` there is no room for both, so it
 opens the page of all employees (`CustomAgentsView`). In a team that page is the same list in full, so
-it has no panel beside it. For a person the panel also holds the chats, so it stays, and the page hides
+it has no panel beside it. The Jobs page of a team has none either. For a person the panel also holds the chats, so it stays, and the page hides
 its own list while the panel is open. Archived employees are only in its
 Archived tab, and Templates and Import are there too.
 

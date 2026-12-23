@@ -177,7 +177,7 @@ AI employees go to that provider.
 | Storage | Encrypted in `org_secrets` under `team:<workspaceId>`. No route returns the key |
 | Choices | `workspace_ai_settings`: provider, reply model, background model, daily reply limit |
 | Daily count | `workspace_ai_daily_usage`, one row for each UTC day |
-| Owner or admin | Saves, tests and removes the key, and changes the choices |
+| Owner or admin | Saves, tests and removes the key, and changes the choices. Saving a new key also tests it, and a refused key stays saved |
 | Member | Reads the provider, model, limit and count. Never the last four characters |
 | No key | Team chat is refused in plain words. It never uses Shiba's model or a member's key |
 | What counts | Each reply, delegated reply and recovered reply. Summaries and memory do not count |

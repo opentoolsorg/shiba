@@ -8,9 +8,10 @@ import {
 import { type JSX, useState } from "react";
 import { startMeetingPrep } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
-import { primaryButtonClass } from "../ui/button-classes";
+import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { BriefActions } from "./BriefActions";
+import { EXAMPLE_MEETING } from "./examples";
 import { cardClass, Field, fieldClass, Lines, WebLink } from "./job-ui";
 import { useJobStart } from "./use-job-start";
 
@@ -128,10 +129,22 @@ export function MeetingPrepForm({
           {error}
         </p>
       ) : null}
-      <div>
+      <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryButtonClass} disabled={busy || !invite.trim()}>
           {busy ? "Writing the brief" : "Write the brief"}
         </button>
+        {invite || notes ? null : (
+          <button
+            type="button"
+            className={viewButtonClass}
+            onClick={() => {
+              setInvite(EXAMPLE_MEETING.invite);
+              setNotes(EXAMPLE_MEETING.notes);
+            }}
+          >
+            Use an example
+          </button>
+        )}
       </div>
       {busy ? (
         <p role="status" className="text-[13px] text-(--muted-foreground-2)">

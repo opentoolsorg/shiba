@@ -3,6 +3,7 @@ import { type JSX, useId, useRef, useState } from "react";
 import { startCallFollowup } from "../../jobs-client";
 import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
+import { EXAMPLE_CALL } from "./examples";
 import { cardClass, CopyButton, Field, fieldClass } from "./job-ui";
 
 /** Paste one call, get a draft. The text stays in the form until the draft arrives. */
@@ -62,6 +63,12 @@ export function CallFollowupForm({ workspaceId, onDone }: {
         <button type="button" className={viewButtonClass} disabled={busy} onClick={() => fileInput.current?.click()}>
           Open a text file
         </button>
+        {title || transcript ? null : (
+          <button type="button" className={viewButtonClass} onClick={() => {
+            setTitle(EXAMPLE_CALL.title);
+            setTranscript(EXAMPLE_CALL.transcript);
+          }}>Use an example</button>
+        )}
         <input ref={fileInput} type="file" accept=".txt,.vtt,.md,text/plain,text/vtt" className="hidden" aria-label="Text file"
           onChange={(event) => {
             const file = event.target.files?.[0];

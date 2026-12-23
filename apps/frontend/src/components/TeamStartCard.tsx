@@ -171,7 +171,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const steps: Step[] = [
     ...(business === undefined ? [] : [{ id: "business", title: "Tell Shiba about your business", detail: "Get first jobs and AI employees for your type of business.", done: business !== null,
       action: { label: "Start", run: () => showSetup(true) } }]),
-    { id: "ai", title: "Connect your company's AI key", detail: "Your company pays its own AI provider. You set a daily limit.", done: status.aiReady,
+    { id: "ai", title: "Connect your company's AI key", detail: "The key lets AI employees answer. It comes from your company's account at Anthropic, OpenAI or another AI provider.", done: status.aiReady,
       action: { label: "Connect a key", run: props.onOpenAiSettings } },
     { id: "result", title: "Get your first result", detail: first ? `${FIRST_WORK[first].result}${status.aiReady ? "" : " Connect the AI key first."}` : "What should Shiba do first?",
       done: status.firstResult || (first === "chat" && status.employeeAnswered), ...(result ? { action: result } : {}) },

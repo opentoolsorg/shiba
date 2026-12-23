@@ -72,6 +72,18 @@ export function SessionProblem({
   );
 }
 
+/** The address of a new account, so the email link comes back to a filled sign-in form. The first sign-in removes it. */
+const NEW_ACCOUNT_KEY = "shiba:new-account-email";
+function newAccountEmail(change?: string | null): string {
+  try {
+    if (change === null) localStorage.removeItem(NEW_ACCOUNT_KEY);
+    else if (change !== undefined) localStorage.setItem(NEW_ACCOUNT_KEY, change);
+    return localStorage.getItem(NEW_ACCOUNT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: { onSignedIn: () => void; invitationToken?: string }): JSX.Element {
   const initialInvitation = suppliedInvitation && /^[a-f0-9]{64}$/.test(suppliedInvitation) ? suppliedInvitation : invitationFromHash();
   const [mode, setMode] = useState<AuthMode>(() => initialAuthMode(suppliedInvitation));
@@ -82,7 +94,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [emailVerified] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("email_verified") === "1" && !new URLSearchParams(window.location.search).has("error"));
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => (emailVerified ? newAccountEmail() : ""));
   const [password, setPassword] = useState("");
   const [setupToken, setSetupToken] = useState("");
   const [policy, setPolicy] = useState<BootstrapPolicy | null>(null);
@@ -95,6 +107,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   );
   const [pending, setPending] = useState(false);
   const [invitationToken, setInvitationToken] = useState(initialInvitation);
+  // A link from the email holds the token. A person types it only without the link. The address loses it at once, so this is kept.
+  const [asksToken] = useState(initialInvitation === "");
   const [invitationPolicy, setInvitationPolicy] = useState<{ enabled: boolean; reason?: string } | null>(null);
   const [verificationPending, setVerificationPending] = useState(false);
   const [verificationResent, setVerificationResent] = useState(false);
@@ -267,6 +281,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
       }
       // No session token means that the address must be confirmed first.
       if (mode === "invite" || (mode === "signup" && result.data && "token" in result.data && !result.data.token)) {
+        newAccountEmail(email.trim());
         setVerificationPending(true);
         return;
       }
@@ -276,6 +291,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         const status = await statusResponse.json() as { restricted?: boolean; emailVerified?: boolean };
         if (status.restricted && !status.emailVerified) { setVerificationPending(true); return; }
       }
+      newAccountEmail(null);
       // Back to the OAuth consent screen that sent us here, if any.
       const next = signInReturnPath(window.location.search, window.location.origin);
       if (next !== null) {
@@ -294,12 +310,16 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
     }
   }
 
+  // The account is made, so the form gives way to the one thing that is left to do.
+  const checkEmail = verificationPending && mode !== "signin";
+
   return (
     <div className="h-dvh overflow-y-auto bg-(--bg) text-(--fg) font-sans flex p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="m-auto flex w-full max-w-104 flex-col items-center gap-4 rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) p-7 text-center shadow-sheet sm:p-8">
         <ShibaFigure state={passwordUpdated ? "done" : "idle"} className="size-28" />
         <h1 className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15]">
-          {mode === "invite" ? "Join your team"
+          {checkEmail ? "Check your email"
+            : mode === "invite" ? "Join your team"
             : mode === "request" ? "Ask for access"
             : mode === "signup" ? "Create account"
             : mode === "forgot" ? "Forgot your password?"
@@ -307,8 +327,10 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             : "Sign in to continue"}
         </h1>
         <p className="text-sm text-(--muted-foreground-2) leading-relaxed">
-          {mode === "invite"
-            ? "Use your invitation and verify its exact email address. Team membership does not grant deployment administration."
+          {checkEmail
+            ? <>We sent a link to <strong className="font-medium text-(--fg) wrap-anywhere">{email.trim()}</strong>. Open it, then sign in, and your workspace opens.</>
+            : mode === "invite"
+            ? "Make your account with the email address that got the invitation."
             : mode === "request"
             ? "Shiba is open by invitation. Tell us who you are."
             : mode === "signup"
@@ -351,7 +373,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           </>
         ) : null}
         {mode === "request" ? <AccessRequestForm /> : <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
-          {mode !== "signin" && mode !== "forgot" && mode !== "reset" ? (
+          {!checkEmail && mode !== "signin" && mode !== "forgot" && mode !== "reset" ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Name
               <input
@@ -363,7 +385,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               />
             </label>
           ) : null}
-          {mode !== "reset" ? <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
+          {!checkEmail && mode !== "reset" ? <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
             Email
             <input
               type="email"
@@ -382,20 +404,20 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)" />
             </label>
           ) : null}
-          {mode === "invite" ? (
+          {mode === "invite" && !checkEmail ? (
             <>
-              <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
+              {asksToken ? <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
                 Invitation token
                 <input type="password" required autoComplete="off" value={invitationToken}
                   onChange={(event) => setInvitationToken(event.target.value)}
                   className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)" />
-              </label>
+              </label> : null}
               {!invitationPolicy?.enabled ? <p role="status" className="text-sm text-(--muted-foreground-2)">
                 {invitationPolicy?.reason ?? "Checking invitation enrollment availability…"}
               </p> : null}
             </>
           ) : null}
-          {mode === "signup" && policy !== null && !policy.ownerExists && (policy.requiresToken || policy.locked) ? (
+          {!checkEmail && mode === "signup" && policy !== null && !policy.ownerExists && (policy.requiresToken || policy.locked) ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Setup token
               <input
@@ -407,9 +429,9 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               />
             </label>
           ) : null}
-          {mode !== "forgot" ? (
+          {!checkEmail && mode !== "forgot" ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
-              Password
+              {mode === "signin" ? "Password" : "Password (at least 8 characters)"}
               <input
                 type="password"
                 required
@@ -434,7 +456,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           {verificationPending ? <p role="status" className="text-sm text-(--muted-foreground-2)">
             {mode === "signin"
               ? "Check your email and open the verification link, then return here and sign in. Use the button below if no email arrived."
-              : "Check your email and open the verification link. Then sign in, and your workspace opens."}
+              : "No email after a few minutes? Look in your spam folder, or send it again."}
           </p> : null}
           {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm text-(--text-link) transition-colors hover:bg-(--secondary) disabled:opacity-60"
             onClick={() => {
@@ -446,7 +468,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 .finally(() => setPending(false));
             }}>Resend verification email</button> : null}
           {verificationPending && verificationResent ? <p role="status" className="text-sm text-(--muted-foreground-2)">If this address needs verification, an email is on its way.</p> : null}
-          <button
+          {checkEmail ? <button type="button" disabled={pending} className="min-h-11 text-xs text-(--text-link) hover:underline"
+            onClick={() => { setVerificationPending(false); setVerificationResent(false); setError(null); }}>Use another email address</button> : <button
             type="submit"
             disabled={pending || (mode === "signup" && policy?.locked === true) || (mode === "invite" && !invitationPolicy?.enabled) || (mode === "forgot" && resetSent)}
             className="w-full min-h-11 rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--button-primary-hover) active:scale-[0.99] disabled:opacity-60"
@@ -458,7 +481,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               : mode === "forgot" ? "Send reset link"
               : mode === "reset" ? "Update password"
               : "Sign in"}
-          </button>
+          </button>}
         </form>}
         {mode === "signin" ? (
           <div className="flex flex-col gap-2 w-full">
