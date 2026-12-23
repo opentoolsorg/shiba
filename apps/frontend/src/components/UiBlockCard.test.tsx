@@ -148,6 +148,21 @@ describe("UiBlockQuestions", () => {
     await screen.findByRole("button", { name: "Next" });
     expect(fetcher).toHaveBeenCalledWith("/api/runs/web%3Aowner%3Asession/ui-blocks?session=session", expect.any(Object));
   });
+  it("reads once on mount, and polls only while it shows", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetcher = mockFetch(200, { questions: [] });
+      const { rerender } = render(<UiBlockQuestions runId="thread" shown={false} />);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      rerender(<UiBlockQuestions runId="thread" />);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("handles an empty question list and errors", async () => {
     mockFetch(200, { questions: [] });
     const { unmount } = render(<UiBlockQuestions runId="empty" />);

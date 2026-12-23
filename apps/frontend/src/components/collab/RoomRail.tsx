@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import type { AgentAvatarChoice, AgentMascotLook, CollabRoomKind, CustomAgentMascotPreset } from "@shiba/shared";
-import type { EmployeeRole } from "../../employee-templates";
+import type { EmployeeRole } from "../../employee-roles";
 import { Archive, Hash, Lock, Plus, RotateCcw, Users } from "../../icons";
 import { AgentAvatar } from "../AgentAvatar";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "../ui/Menu";

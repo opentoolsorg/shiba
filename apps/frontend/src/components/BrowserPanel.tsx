@@ -33,6 +33,7 @@ const BUTTON = "inline-flex min-h-9 touch:min-h-11 items-center justify-center r
 const FIELD = "min-h-9 touch:min-h-11 min-w-0 rounded-(--radius-control) border border-(--input-border) bg-(--input) px-2 text-xs text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const KEYS = ["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"] as const;
 const POLL_MS = 1750;
+const QUIET_POLL_MS = 10_000;
 
 async function requestFrame(endpoint: string, signal: AbortSignal, action?: BrowserAction): Promise<BrowserFrame> {
   const response = await fetch(endpoint, {
@@ -62,11 +63,12 @@ function viewportPoint(image: HTMLImageElement | null, frame: BrowserFrame, clie
   };
 }
 
-export function BrowserPanel({ sessionId }: { sessionId: string }): JSX.Element {
-  return <SessionBrowserPanel key={sessionId} sessionId={sessionId} />;
+/** `quiet` says that no response runs in this chat, so a browser that is not open is checked less often. */
+export function BrowserPanel({ sessionId, quiet = false }: { sessionId: string; quiet?: boolean }): JSX.Element {
+  return <SessionBrowserPanel key={sessionId} sessionId={sessionId} quiet={quiet} />;
 }
 
-function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element {
+function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: boolean }): JSX.Element {
   const titleId = useId();
   const previewId = useId();
   const endpoint = sessionId === "default" ? "/api/sessions/browser" : `/api/sessions/browser?session=${encodeURIComponent(sessionId)}`;
@@ -79,12 +81,18 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
   const poll = useRef<AbortController | null>(null);
   const pending = useRef(false);
   const viewport = useRef<HTMLImageElement>(null);
+  const active = frame?.state === "live" || frame?.state === "paused";
+  const idleAndQuiet = useRef(false);
+  idleAndQuiet.current = quiet && !active && !offline;
 
   useEffect(() => {
     const current = new AbortController();
     lifecycle.current = current;
+    let lastRead = 0;
+    let closeUntil = 0;
     const refresh = async () => {
       if (pending.current || poll.current) return;
+      lastRead = Date.now();
       const request = new AbortController();
       poll.current = request;
       try {
@@ -103,11 +111,20 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
       }
     };
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, POLL_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      // A response can end before its new browser shows here, so look closely for a while after it.
+      if (!idleAndQuiet.current) closeUntil = now + QUIET_POLL_MS;
+      if (now < closeUntil || now - lastRead >= QUIET_POLL_MS) void refresh();
+    }, POLL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       current.abort();
       poll.current = null;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [endpoint]);
 
@@ -161,7 +178,6 @@ function SessionBrowserPanel({ sessionId }: { sessionId: string }): JSX.Element 
     field.value = "";
     if (text) void send({ action: "input", input: { kind: "text", text } });
   };
-  const active = frame?.state === "live" || frame?.state === "paused";
   const image = hasImage && frame ? (
     <img
       ref={viewport}

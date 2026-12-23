@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import type { EmployeeStatus } from "../agent-status";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { AppNavRail, workspaceLabel } from "./AppNavRail";
+import { RAIL_PARTS } from "./rail-parts";
 import { APP_AREAS, APP_NAV_ITEMS, areaForView, areaViewsForScope, navigationLabel } from "../app-navigation";
 import { AppShell } from "../layouts/AppShell";
 
+beforeAll(() => Promise.all(RAIL_PARTS.map((part) => part.preload())));
 afterEach(cleanup);
 
 // The rail button's name is its label plus the visually hidden pending count. The test DOM's

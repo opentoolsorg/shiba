@@ -1,6 +1,6 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   workspaceVerified: true,
@@ -53,7 +53,7 @@ vi.mock("ai", () => ({
     typeof part.type === "string" && part.type.startsWith("tool-"),
 }));
 
-import { App } from "../../frontend/src/app";
+import { App, preloadAppViews } from "../../frontend/src/app";
 import { AnalyticsView } from "../../frontend/src/components/AnalyticsView";
 import { AutomationsView } from "../../frontend/src/components/AutomationsView";
 import { DashboardView } from "../../frontend/src/components/DashboardView";
@@ -62,6 +62,9 @@ import { NeedsYouView } from "../../frontend/src/components/NeedsYouView";
 import { OnboardingModal, ONBOARDING_STEPS } from "../../frontend/src/components/OnboardingModal";
 import { TaskForm } from "../../web/src/components/TaskForm";
 import { Tooltip } from "../../frontend/src/components/Tooltip";
+
+// A static render cannot wait for view code, so load it first.
+beforeAll(preloadAppViews);
 
 afterEach(() => {
   mocks.workspaceVerified = true;

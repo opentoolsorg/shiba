@@ -105,6 +105,46 @@ describe("BrowserPanel", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("checks a closed browser less often in a quiet chat, and closely again once a response runs", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async (_path: string) => Response.json({ state: "none" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = render(<BrowserPanel sessionId="default" quiet />);
+    await act(async () => vi.advanceTimersByTimeAsync(9_000));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTimeAsync(1_750));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    view.rerender(<BrowserPanel sessionId="default" quiet={false} />);
+    await act(async () => vi.advanceTimersByTimeAsync(1_750));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    fetchMock.mockImplementation(async () => Response.json(live));
+    view.rerender(<BrowserPanel sessionId="default" quiet />);
+    await act(async () => vi.advanceTimersByTimeAsync(1_750));
+    expect(screen.getByText("Live")).toBeTruthy();
+    await act(async () => vi.advanceTimersByTimeAsync(17_500));
+    expect(fetchMock).toHaveBeenCalledTimes(14);
+  });
+
+  it("asks for no frame in a hidden tab and asks at once on return", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      const fetchMock = vi.fn(async (_path: string) => Response.json(live));
+      vi.stubGlobal("fetch", fetchMock);
+      render(<BrowserPanel sessionId="default" />);
+      await act(async () => {});
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      await act(async () => vi.advanceTimersByTimeAsync(20_000));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      visibility.mockReturnValue("visible");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
   it("does not let a poll begun before takeover override the action result", async () => {
     vi.useFakeTimers();
     let stale!: (response: Response) => void;

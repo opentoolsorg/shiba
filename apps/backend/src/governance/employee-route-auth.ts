@@ -38,6 +38,9 @@ export async function enforceEmployeeRouteAccess(request: Request, env: Env): Pr
   const path = new URL(request.url).pathname;
   const route = employeeRouteAuth.find((entry) => entry.path.test(path));
   if (!route) return null;
+  // A read of these lists names no employee, so there is nothing to add here. Their routes check the
+  // session and the workspace themselves, and the surfaces list checks each employee. An explicit credential still takes the full path below.
+  if (request.method === "GET" && /^\/api\/(?:sessions|runs|custom-agents\/surfaces\/?)$/.test(path) && !request.headers.has("authorization")) return null;
   if (request.method === "GET" && /^\/api\/collaboration\/rooms\/[^/]+\/handoffs\/[^/]+\/artifacts\/[^/]+$/.test(path)) {
     const scope = await resolveTeamCollaborationScope(request, env);
     if (!scope) return Response.json({ error: "Not found." }, { status: 404 });
@@ -49,11 +52,12 @@ export async function enforceEmployeeRouteAccess(request: Request, env: Env): Pr
   }
   // Agent credentials retain their existing capability-based tool authority.
   const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  if (bearer && (await verifyToken(env, bearer))?.kind === "agent") return null;
+  const bearerRecord = bearer ? await verifyToken(env, bearer) : null;
+  if (bearerRecord?.kind === "agent") return null;
   // This is additional authorization, not primary authentication. Reusing the
   // bearer record avoids charging the public API-key minute budget a second
   // time before the owning route authenticates the same request.
-  const apiKeyRecord = bearer ? await verifyToken(env, bearer) : null;
+  const apiKeyRecord = bearerRecord;
   if (apiKeyRecord?.kind === "api_key" && request.headers.has("X-Shiba-Workspace")) {
     return Response.json({ error: "Workspace selectors cannot override an API credential." }, { status: 403 });
   }

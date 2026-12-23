@@ -1,7 +1,7 @@
 import { Lock, Pin, Users } from "lucide-react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId } from "@shiba/shared";
 import type { JSX } from "react";
-import { employeeRole, employeeRoleLabel } from "../employee-templates";
+import { employeeRole, employeeRoleLabel } from "../employee-roles";
 import { avatarStatusFromTask } from "../agent-mascots";
 import { AgentAvatar } from "./AgentAvatar";
 import { SHIBA_BRAND_LOOK } from "./ShibaMark";

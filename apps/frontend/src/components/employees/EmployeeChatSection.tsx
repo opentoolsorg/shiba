@@ -1,7 +1,7 @@
 /** One member's private chat with a team employee. The company's own AI key pays, so this asks for the key, never for the member's models. */
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import type { TeamWorkspaceMember, WorkspaceAiStatus } from "@shiba/shared";
-import { employeeRole } from "../../employee-templates";
+import { employeeRole } from "../../employee-roles";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
 import { BotRuntimeChat } from "../bot/BotRuntimeChat";
 import { ComposerModelGateProvider, type ComposerModelGateValue } from "../ComposerModelGate";

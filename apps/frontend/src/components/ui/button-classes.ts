@@ -18,3 +18,6 @@ export const composerSendButtonClass = "inline-flex size-11 shrink-0 items-cente
 
 /** The same submit control while another button on the screen is the main one. */
 export const composerSendQuietButtonClass = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-(--border-1) bg-(--secondary) text-(--fg) transition hover:bg-(--secondary-hover) active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+/** Borderless control inside employee panels and chat cards. */
+export const QUIET_BUTTON =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-(--muted-foreground-2) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";

@@ -1,6 +1,6 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
-import { QUIET_BUTTON } from "./BotPanel";
+import { QUIET_BUTTON } from "../ui/button-classes";
 
 export interface RuntimeApproval {
   approvalId: string;

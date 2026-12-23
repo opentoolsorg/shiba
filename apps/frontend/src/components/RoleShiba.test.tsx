@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { EMPLOYEE_TEMPLATES, employeeRole } from "../employee-templates";
+import { employeeRole } from "../employee-roles";
+import { EMPLOYEE_TEMPLATES } from "../employee-templates";
 import { RoleShiba } from "./RoleShiba";
 
 afterEach(cleanup);

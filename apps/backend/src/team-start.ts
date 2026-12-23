@@ -1,5 +1,6 @@
 import { STARTER_PACKS, type TeamStartStatus } from "@shiba/shared";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
+import { readTogether } from "./d1-read-together.js";
 import type { Env } from "./env.js";
 import { readWorkspaceBusiness } from "./workspace-business.js";
 import { getWorkspaceAiSettings } from "./workspace-ai-settings-store.js";
@@ -15,11 +16,14 @@ export async function readTeamStart(
   now = Date.now(),
 ): Promise<TeamStartStatus> {
   const orgId = `team:${workspaceId}`;
+  const database = readTogether(env.AGENT_AUDIT);
+  const reads = { AGENT_AUDIT: database };
   const [settings, business, behaviour, facts, managers, starters] = await Promise.all([
-    getWorkspaceAiSettings(env, orgId),
+    getWorkspaceAiSettings(reads, orgId),
+    // Its table can be missing. In the shared call that would fail the other reads and send them again.
     readWorkspaceBusiness(env, workspaceId),
-    getWorkspaceBehaviour(env, orgId),
-    env.AGENT_AUDIT.prepare(
+    getWorkspaceBehaviour(reads, orgId),
+    database.prepare(
       `SELECT
         EXISTS(SELECT 1 FROM agent_jobs WHERE org_id = ?1 AND created_by = ?3 AND status = 'ready') AS first_result,
         (EXISTS(SELECT 1 FROM workspace_app_connections WHERE workspace_id = ?2 AND state = 'active')
@@ -35,14 +39,14 @@ export async function readTeamStart(
     )
       .bind(orgId, workspaceId, viewer, COLLAB_TENANT_ID, now)
       .first<Record<"first_result" | "app_connected" | "has_employee" | "employee_answered" | "invited", number>>(),
-    env.AGENT_AUDIT.prepare(
+    database.prepare(
       `SELECT user_id FROM team_workspace_memberships
        WHERE tenant_id = ? AND workspace_id = ? AND status = 'active' AND role IN ('owner', 'admin')
        ORDER BY role = 'owner' DESC, joined_at LIMIT 3`,
     )
       .bind(COLLAB_TENANT_ID, workspaceId)
       .all<{ user_id: string }>(),
-    env.AGENT_AUDIT.prepare(
+    database.prepare(
       `SELECT slug, deleted_at IS NULL AND archived_at IS NULL AS active FROM org_custom_agents
        WHERE org_id = ? AND slug IN (${STARTER_IDS.map(() => "?").join(",")})`,
     )

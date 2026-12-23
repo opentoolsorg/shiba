@@ -8,7 +8,7 @@ const canvas = vi.hoisted(() => vi.fn());
 const verification = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => vi.fn());
 const lazyControl = vi.hoisted(() => ({ canvas: false, quickPanel: false }));
-vi.mock("./app", () => ({ App: () => { dashboard(); return <main>Dashboard chat</main>; } }));
+vi.mock("./app", () => ({ App: () => { dashboard(); return <main>Dashboard chat</main>; }, ThemedToaster: () => null }));
 vi.mock("./components/SlackRunCanvas", () => ({
   SlackRunCanvas: (props: { search: string }) => {
     if (lazyControl.canvas) throw new Promise(() => {});
@@ -91,9 +91,9 @@ describe("Slack canvas route", () => {
     expect(navigate).toHaveBeenCalledWith("/app/");
   });
 
-  it("preserves the existing dashboard for other routes", () => {
+  it("preserves the existing dashboard for other routes", async () => {
     render(<DashboardContent pathname="/threads/" search="" />);
-    expect(screen.getByText("Dashboard chat")).toBeTruthy();
+    expect(await screen.findByText("Dashboard chat")).toBeTruthy();
     expect(canvas).not.toHaveBeenCalled();
   });
 
@@ -105,11 +105,11 @@ describe("Slack canvas route", () => {
     expect(canvas).not.toHaveBeenCalled();
   });
 
-  it("does not select the verification callback from unrelated paths or query values", () => {
+  it("does not select the verification callback from unrelated paths or query values", async () => {
     const view = render(<DashboardContent pathname="/threads/" search="?verify=bootstrap" />);
-    expect(screen.getByText("Dashboard chat")).toBeTruthy();
+    expect(await screen.findByText("Dashboard chat")).toBeTruthy();
     view.rerender(<DashboardContent pathname="/app/" search="?verify=unrecognized" />);
-    expect(screen.getByText("Dashboard chat")).toBeTruthy();
+    expect(await screen.findByText("Dashboard chat")).toBeTruthy();
     expect(verification).not.toHaveBeenCalled();
   });
 });

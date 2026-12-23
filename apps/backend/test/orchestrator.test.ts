@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkOrchestrator, delegateInputSchema } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
+import { kvGet } from "./fixtures/kv-get.js";
 import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, newRunOutputArchivePolicy, runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
@@ -3044,7 +3045,7 @@ describe("personal provider routing", () => {
     }
     const identities: string[] = [];
     Object.assign(instance.env, {
-      AGENT_TOKENS: { get: async (key: string) => records.get(key) ?? null },
+      AGENT_TOKENS: { get: kvGet((key) => records.get(key)) },
       ChatGptAuth: {
         idFromName: (name: string) => { identities.push(name); return name; },
         get: () => ({ fetch: async () => Response.json({ connected }) }),

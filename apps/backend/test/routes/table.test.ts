@@ -1154,6 +1154,21 @@ describe("reviewed route table", () => {
     }
   });
 
+  it("compiles a pattern once however many requests it tests", () => {
+    const NativeRegExp = RegExp;
+    const compile = vi.fn((pattern: string) => new NativeRegExp(pattern));
+    vi.stubGlobal("RegExp", function RegExp(pattern: string) { return compile(pattern); });
+    try {
+      const entry = { ...(ROUTES[0] as (typeof ROUTES)[number]), pattern: "^/api/compiled-once$" };
+      expect(matchesRoute(entry, request("/api/compiled-once"))).toBe(true);
+      expect(matchesRoute(entry, request("/api/compiled-once/other"))).toBe(false);
+      expect(matchesRoute(entry, request("/api/compiled-once"))).toBe(true);
+      expect(compile.mock.calls.filter(([pattern]) => pattern === entry.pattern)).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("dispatches phase and method before touching handlers", async () => {
     const fetch = vi.fn(async () => new Response("shell"));
     const env = { ASSETS: { fetch } } as unknown as Env;

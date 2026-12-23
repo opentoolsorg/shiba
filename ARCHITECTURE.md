@@ -223,6 +223,7 @@ Open the row that matches the task. Do not preload the full set.
 | Employee Runtime migration | [Employee Runtime migration](docs/architecture/employee-runtime-migration.md) | Moving employee state and behavior into the runtime boundary |
 | Credential broker behavior | [Credential broker](docs/architecture/credential-broker.md) | Brokered credential design and boundaries |
 | Infra, auth, harness, and monorepo runtime detail | [Runtime architecture](docs/architecture/runtime.md) | Measured runtime companions outside this short index |
+| Dashboard start, view code, chunk groups, session check cost, or setup status speed | [Dashboard loading](docs/architecture/dashboard-loading.md) | What the first screen loads and which server reads it waits for |
 | Dashboard/UI structure | [UI architecture](docs/architecture/ui.md) | Frontend surfaces and UI ownership |
 | Visual tokens or interface design | `design.md` | Machine-readable visual system |
 | Current product contract | [AI employees product contract](docs/product/ai-employees.md) | Product roles, promises, and non-goals |

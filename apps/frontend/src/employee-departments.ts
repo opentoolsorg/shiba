@@ -1,7 +1,7 @@
 import { CUSTOM_AGENT_DEPARTMENTS, departmentForRoleTemplate, type CustomAgentConfig, type CustomAgentDepartment } from "@shiba/shared";
 import type { EmployeeStatus } from "./agent-status";
 import { hiredJob } from "./employee-hire";
-import { employeeRole, employeeRoleLabel } from "./employee-templates";
+import { employeeRole, employeeRoleLabel } from "./employee-roles";
 
 /** The part of an employee record that the lists read. */
 export interface DepartmentMember {

@@ -4,11 +4,11 @@ import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_M
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { runtimeDraftKey, runtimeDrafts } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
-import { employeeRole, employeeRoleLabel, starterTasks, type EmployeeRole } from "../../employee-templates";
+import { employeeRole, employeeRoleLabel, starterTasks, type EmployeeRole } from "../../employee-roles";
 import { AgentAvatar } from "../AgentAvatar";
 import { messageBoxFocusClass } from "../ui/button-classes";
 import { MarkdownPreview } from "../TaskDetailSections";
-import { QUIET_BUTTON } from "./BotPanel";
+import { QUIET_BUTTON } from "../ui/button-classes";
 import { DelegationExchangeCard } from "./DelegationExchangeCard";
 import { RuntimeApprovals } from "./RuntimeApprovals";
 import { ComposerModelNotice, useComposerModelGate } from "../ComposerModelGate";

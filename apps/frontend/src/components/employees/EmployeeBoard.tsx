@@ -3,7 +3,7 @@ import type { EmployeeSurfacesOverview, EmployeeSurfaceSummary } from "@shiba/sh
 import { AlertTriangle, Plus } from "lucide-react";
 import type { EmployeeStatus } from "../../agent-status";
 import { surfacePlacesText } from "../../employee-surfaces";
-import { employeeRole } from "../../employee-templates";
+import { employeeRole } from "../../employee-roles";
 import { AgentAvatar } from "../AgentAvatar";
 import { menuStatusWord } from "../AppNavRail";
 import { CardSkeleton } from "../surface";

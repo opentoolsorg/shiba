@@ -390,7 +390,11 @@ async function readRecord(
   } catch {
     throw new ProviderFlowError("Provider connection store is unreachable.", 503);
   }
-  if (raw === null) return null;
+  return parseRecord(raw);
+}
+
+function parseRecord(raw: string | null | undefined): StoredConnection | null {
+  if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as StoredConnection;
     if (parsed.phase !== "disconnected" && parsed.phase !== "waiting" && parsed.phase !== "connected" && parsed.phase !== "failed") {
@@ -400,6 +404,32 @@ async function readRecord(
   } catch {
     return null;
   }
+}
+
+/**
+ * Every stored connection of one person and their default provider, from one KV read. Single reads
+ * wait for each other: a Worker request may hold only six open connections.
+ */
+async function readStoredConnections(
+  env: Env,
+  org: string,
+): Promise<{ record: (id: AcpProviderId) => StoredConnection | null; defaultId: AcpProviderId | null }> {
+  const kv = kvOf(env);
+  if (kv === null) return { record: () => null, defaultId: null };
+  let values: Map<string, string | null>;
+  try {
+    values = await kv.get([...ACP_PROVIDER_REGISTRY.map(({ id }) => recordKey(org, id)), defaultKey(org)], { type: "text" });
+  } catch {
+    throw new ProviderFlowError("Provider connection store is unreachable.", 503);
+  }
+  return {
+    record: (id) => parseRecord(values.get(recordKey(org, id))),
+    defaultId: parseDefault(values.get(defaultKey(org))),
+  };
+}
+
+function parseDefault(raw: string | null | undefined): AcpProviderId | null {
+  return raw && isAcpProviderId(raw) ? raw : null;
 }
 
 async function writeRecord(
@@ -443,7 +473,7 @@ async function readDefault(env: Env, org: string): Promise<AcpProviderId | null>
   } catch {
     throw new ProviderFlowError("Provider connection store is unreachable.", 503);
   }
-  return raw !== null && isAcpProviderId(raw) ? raw : null;
+  return parseDefault(raw);
 }
 
 export function providerLaneAllowed(env: Env, id: AcpProviderId, mode: string | null = "oauth"): boolean {
@@ -678,22 +708,21 @@ export async function readProviderSnapshot(
   deps: ProviderDeps = {},
 ): Promise<AcpProvidersSnapshot> {
   const now = nowMs(deps);
+  const stored = await readStoredConnections(env, org);
+  let changed = false;
   const records = await Promise.all(
     ACP_PROVIDER_REGISTRY.map(async (provider) => {
-      let record = await maybeRefreshStaleFailure(
-        env,
-        org,
-        provider,
-        await readRecord(env, org, provider.id),
-        deps,
-      );
+      const saved = stored.record(provider.id);
+      let record = await maybeRefreshStaleFailure(env, org, provider, saved, deps);
       if (record !== null && expiredSignIn(record, now)) {
         record = await clearExpiredSignIn(env, org, provider.id, record, now);
       }
+      if (record !== saved) changed = true;
       return { provider, record };
     }),
   );
-  const defaultId = await readDefault(env, org);
+  // A repaired connection can become the default.
+  const defaultId = changed ? await readDefault(env, org) : stored.defaultId;
   const providers = records.map(({ provider, record }) =>
     toCard(provider, providerLaneAllowed(env, provider.id, record?.authMode ?? "oauth") ? record : null, defaultId, now));
   return { org, defaultProviderId: defaultId, providers };

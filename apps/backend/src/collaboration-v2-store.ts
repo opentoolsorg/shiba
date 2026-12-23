@@ -26,8 +26,12 @@ export class CollabV2StoreError extends Error {
 
 const V2_MARKERS = ["collaboration_task_threads", "collaboration_room_archives"] as const;
 
+/** Databases that have the marker tables. Migrations never drop them, so only a missing table is read again. */
+const migrated = new WeakSet<D1Database>();
+
 export async function ensureCollabV2Migrated(env: Pick<Env, "AGENT_AUDIT">): Promise<void> {
   if (!env.AGENT_AUDIT) throw new CollabV2StoreError("Collaboration storage is unavailable.", 503);
+  if (migrated.has(env.AGENT_AUDIT)) return;
   const names = new Set(
     (await env.AGENT_AUDIT.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?)",
@@ -38,6 +42,7 @@ export async function ensureCollabV2Migrated(env: Pick<Env, "AGENT_AUDIT">): Pro
   if (V2_MARKERS.some((table) => !names.has(table))) {
     throw new CollabV2StoreError("Multiplayer chat storage is not migrated.", 503);
   }
+  migrated.add(env.AGENT_AUDIT);
 }
 
 export interface CollabV2RoomRow {

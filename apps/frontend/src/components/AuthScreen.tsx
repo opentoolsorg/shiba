@@ -9,18 +9,14 @@
  */
 import { useEffect, useState, type FormEvent, type JSX } from "react";
 import { authClient } from "../auth-client";
-import { signInReturnPath } from "../auth-next";
+import { invitationFromHash, signInReturnPath } from "../auth-next";
 import { AUTH_CLIENT_TIMEOUT_MS, AuthTimeoutError, withAuthTimeout } from "../auth-timeout";
+import { forgetSignedInAccount } from "../early-reads";
 import { AccessRequestForm } from "./AccessRequestForm";
 import { ShibaFigure } from "./ShibaMark";
 
 const BOOTSTRAP_HEADER = "x-shiba-bootstrap-token";
 const INVITATION_HEADER = "x-shiba-workspace-invitation";
-function invitationFromHash(): string {
-  if (typeof window === "undefined") return "";
-  const token = new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? "";
-  return /^[a-f0-9]{64}$/.test(token) ? token : "";
-}
 
 type AuthMode = "signin" | "signup" | "invite" | "request" | "forgot" | "reset";
 
@@ -108,6 +104,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
 
   useEffect(() => {
     let cancelled = false;
+    forgetSignedInAccount();
     if (invitationFromHash()) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     void fetch("/api/auth/bootstrap", { cache: "no-store" })
       .then(async (response) => (response.ok ? ((await response.json()) as BootstrapPolicy) : null))

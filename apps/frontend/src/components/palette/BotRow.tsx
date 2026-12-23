@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 import { AgentAvatar } from "../AgentAvatar";
-import type { EmployeeRole } from "../../employee-templates";
+import type { EmployeeRole } from "../../employee-roles";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { PaletteBot } from "./usePaletteBots";
 

@@ -9,6 +9,7 @@ import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, PaidWorkspacePlan
 import { MAX_SPINE_EVENTS } from "@shiba/shared";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
+import { fetchEarly } from "./early-reads";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 /** Wire shape of `GET /api/setup/status` (backend `setup-status.ts`): presence facts and counts, never secret values. */
@@ -154,7 +155,8 @@ export function fetchSharedGet(path: string, signal?: AbortSignal, options: Shar
   const key = sharedGetKey(path, options);
   let shared = inflightGets.get(key);
   if (!shared) {
-    const request = fetch(path, {
+    // A generation says that the data may have changed, so only a first read takes the early answer.
+    const request = (options.generation === undefined ? fetchEarly : fetch)(path, {
       credentials: "same-origin",
       cache: "no-store",
       ...(options.headers ? { headers: options.headers } : {}),
@@ -584,6 +586,7 @@ export interface ModelConfigWire {
 export function useModelConfig(enabled = true): {
   state: LoadState<ModelConfigWire>;
   reload: () => void;
+  revalidate: () => void;
   inFlight: boolean;
 } {
   return useApiJson<ModelConfigWire>("/api/model-config", enabled);

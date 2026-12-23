@@ -52,16 +52,6 @@ import {
   type SettingsSectionId,
 } from "./settings-section-labels";
 import type { TeamWorkspaceViewProps } from "./TeamWorkspaceView";
-import { GroupsSettings } from "./settings/Groups";
-import { SharingSettings } from "./settings/Sharing";
-import { ArchivedSettings } from "./settings/Archived";
-import { AdminSettings } from "./settings/Admin";
-import { BillingSettings } from "./settings/BillingSettings";
-import { ConnectionsSettings } from "./settings/ConnectionsSettings";
-import { IntegrationsSettings } from "./settings/IntegrationsSettings";
-import { MembersSettings } from "./settings/MembersSettings";
-import { UsageSettings } from "./settings/UsageSettings";
-import { WorkspaceSettings } from "./settings/WorkspaceSettings";
 import { ViewHeader } from "./ui/ViewChrome";
 
 const SettingsSectionBody = lazyView(() =>
@@ -103,6 +93,16 @@ const LINK_ICONS: Partial<Record<SettingsLink["id"], ComponentType<{ className?:
   deployment: ShieldCheck,
   admin: ShieldCheck,
 };
+const GroupsSettings = lazyView(() => import("./settings/Groups").then((m) => ({ default: m.GroupsSettings })));
+const SharingSettings = lazyView(() => import("./settings/Sharing").then((m) => ({ default: m.SharingSettings })));
+const ArchivedSettings = lazyView(() => import("./settings/Archived").then((m) => ({ default: m.ArchivedSettings })));
+const AdminSettings = lazyView(() => import("./settings/Admin").then((m) => ({ default: m.AdminSettings })));
+const BillingSettings = lazyView(() => import("./settings/BillingSettings").then((m) => ({ default: m.BillingSettings })));
+const ConnectionsSettings = lazyView(() => import("./settings/ConnectionsSettings").then((m) => ({ default: m.ConnectionsSettings })));
+const IntegrationsSettings = lazyView(() => import("./settings/IntegrationsSettings").then((m) => ({ default: m.IntegrationsSettings })));
+const MembersSettings = lazyView(() => import("./settings/MembersSettings").then((m) => ({ default: m.MembersSettings })));
+const UsageSettings = lazyView(() => import("./settings/UsageSettings").then((m) => ({ default: m.UsageSettings })));
+const WorkspaceSettings = lazyView(() => import("./settings/WorkspaceSettings").then((m) => ({ default: m.WorkspaceSettings })));
 
 /** Whether the advanced links show: the person's own choice, or an advanced page that is open now. */
 function useAdvancedLinks(active: string): [boolean, () => void] {

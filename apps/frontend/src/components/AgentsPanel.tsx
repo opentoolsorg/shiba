@@ -3,7 +3,7 @@ import { type JSX, useId, useState } from "react";
 import { readPinned, writePinned } from "../agent-pins";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
-import { employeeRole } from "../employee-templates";
+import { employeeRole } from "../employee-roles";
 import { employeeStatus, type EmployeeStatus } from "../agent-status";
 import { employeeMatches, groupByDepartment } from "../employee-departments";
 import { AgentAvatar } from "./AgentAvatar";

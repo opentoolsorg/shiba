@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { dashboardPreload, isDashboardRoot } from "./dashboard-preload.ts";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -42,14 +43,22 @@ const browserScript = (source: string) =>
   stripTypeScriptTypes(readFileSync(resolve(rootDir, "browser", source), "utf8"));
 
 type ModuleLookup = (id: string) => { isEntry: boolean; importers: readonly string[] } | null;
-const entryReachability = new Map<string, boolean>();
+// The dashboard is loaded by src/dashboard-start.tsx, so its static imports are
+// a second start group: the sign-in screen does not need them.
+// The router loads each page component as its own module right after the entry.
+const isPageComponent = (id: string) => id.includes("?tsr-split=component");
+const isSharedPackage = (id: string) => id.includes("/packages/shared/") || id.includes("/node_modules/zod/")
+  || id.includes("/node_modules/@hugeicons/core-free-icons/") || id.includes("/src/icon-sets/");
 
-// True when the module is statically imported (directly or transitively) by an
-// entry. Those modules ship on the cold path whatever happens, so they are
-// grouped into one app chunk and one vendor chunk instead of being scattered
-// over dozens of tiny shared chunks that each cost a request.
-function entryReachable(id: string, getModuleInfo: ModuleLookup): boolean {
-  const known = entryReachability.get(id);
+const reachability = { start: new Map<string, boolean>(), dashboard: new Map<string, boolean>() };
+
+// True when the module is statically imported (directly or transitively) by a
+// root of the group. Those modules ship with the group whatever happens, so
+// they go into one chunk instead of being scattered over dozens of tiny shared
+// chunks that each cost a request.
+function reachable(id: string, getModuleInfo: ModuleLookup, group: keyof typeof reachability): boolean {
+  const cache = reachability[group];
+  const known = cache.get(id);
   if (known !== undefined) return known;
   const seen = new Set<string>([id]);
   const queue = [id];
@@ -57,13 +66,13 @@ function entryReachable(id: string, getModuleInfo: ModuleLookup): boolean {
     const current = queue.pop() as string;
     const info = getModuleInfo(current);
     if (!info) continue;
-    if (info.isEntry) {
-      entryReachability.set(id, true);
+    if (group === "start" ? info.isEntry || isPageComponent(current) : isDashboardRoot(current)) {
+      cache.set(id, true);
       return true;
     }
     for (const importer of info.importers) {
-      if (entryReachability.get(importer) === true) {
-        entryReachability.set(id, true);
+      if (cache.get(importer) === true) {
+        cache.set(id, true);
         return true;
       }
       if (!seen.has(importer)) {
@@ -72,8 +81,27 @@ function entryReachable(id: string, getModuleInfo: ModuleLookup): boolean {
       }
     }
   }
-  for (const visited of seen) entryReachability.set(visited, false);
+  for (const visited of seen) cache.set(visited, false);
   return false;
+}
+
+// The entry and the Start client import Shiba's router, and a group takes the
+// imports of its files. In a library group they would pull in Shiba's own code.
+const importsOwnCode = (id: string) => /[\\/]@tanstack[\\/](?:react-start|react-start-client|start-client-core)[\\/]/.test(id);
+
+// Vite's import() helper: every start file with a lazy import needs it.
+const isBundlerHelper = (id: string) => id.endsWith("vite/preload-helper.js");
+
+/** Names the chunk for a file that a start group needs, or null to leave it to the bundler. */
+function startGroup(group: keyof typeof reachability, name: string, files: "library" | "own" = "library") {
+  return (id: string, context: { getModuleInfo: ModuleLookup }) => {
+    // Everything imports the @shiba/shared index, so its import graph says
+    // nothing; the bundler places these files by real use.
+    if (isSharedPackage(id)) return null;
+    const isLibrary = isBundlerHelper(id) || (id.includes("node_modules") && !importsOwnCode(id));
+    if (isLibrary !== (files === "library")) return null;
+    return reachable(id, (moduleId) => context.getModuleInfo(moduleId), group) ? name : null;
+  };
 }
 
 export default defineConfig({
@@ -100,12 +128,22 @@ export default defineConfig({
           output: {
             entryFileNames: "assets/build/[name]-[hash].js",
             chunkFileNames: "assets/build/[name]-[hash].js",
-            manualChunks(id, { getModuleInfo }) {
-              if (!id.includes("node_modules")) return entryReachable(id, getModuleInfo) ? "app" : undefined;
-              if (/\.(?:m?js|cjs)$/.test(id) && id.includes("/@xterm/")) return "xterm";
-              if (id.includes("@git-diff-view") || id.includes("diff-match-patch"))
-                return "diff-viewer";
-              return entryReachable(id, getModuleInfo) ? "vendor" : undefined;
+            codeSplitting: {
+              // Highest priority first: a file that two groups match, and its
+              // imports, go to the earlier one. Library chunks are separate
+              // because a release that changes only Shiba keeps them cached.
+              groups: [
+                { name: "xterm", priority: 6, test: /[\\/]@xterm[\\/].*\.(?:m?js|cjs)$/ },
+                { name: "diff-viewer", priority: 5, test: /@git-diff-view|diff-match-patch/ },
+                { name: startGroup("start", "start-lib"), debugName: "start-lib", priority: 4 },
+                { name: startGroup("dashboard", "app-lib"), debugName: "app-lib", priority: 3 },
+                { name: startGroup("start", "start", "own"), debugName: "start", priority: 2 },
+                { name: startGroup("dashboard", "app", "own"), debugName: "app", priority: 1 },
+                // Without a group, the parts that several views share become dozens of tiny files.
+                { name: "ui-lib", test: /node_modules[\\/]@ui-sdk[\\/]/, minShareCount: 4 },
+                { name: "ui", test: /[\\/]src[\\/]components[\\/]ui[\\/]/, minShareCount: 4 },
+                { name: "editor-lib", test: /node_modules[\\/](?:@tiptap|prosemirror-|linkifyjs|mdast-util-|micromark)/ },
+              ],
             },
           },
         },
@@ -128,6 +166,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     viteReact(),
+    dashboardPreload(),
     {
       name: "pwa-shell",
       applyToEnvironment: (env) => env.name === "client",

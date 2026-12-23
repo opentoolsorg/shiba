@@ -17,6 +17,7 @@ import {
 import { TaskComposer } from "../../frontend/src/components/TaskComposer";
 import { createComposerDraft } from "../../frontend/src/state/composer-draft";
 import { AppNavRail } from "../../frontend/src/components/AppNavRail";
+import { AgentSidebar, DrawerThreads, NavigationDrawer } from "../../frontend/src/components/rail-parts";
 import { DiffView } from "../../frontend/src/components/DiffView";
 import { NeedsYouView } from "../../frontend/src/components/NeedsYouView";
 import { buildNeedsYouItems } from "../../frontend/src/state/needs-you";
@@ -175,7 +176,9 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("send_email");
   });
 
-  it("AppNavRail renders promoted views without the retired Architecture entry", () => {
+  it("AppNavRail renders promoted views without the retired Architecture entry", async () => {
+    // The drawer has its own files, and a static render does not wait for them.
+    await Promise.all([NavigationDrawer.preload(), DrawerThreads.preload(), AgentSidebar.preload()]);
     const html = renderToStaticMarkup(
       React.createElement(AppNavRail, {
         variant: "sheet",

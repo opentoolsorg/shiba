@@ -8,7 +8,7 @@ import { jsonObjectBody } from "./route-utils.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approval.js";
 import { ORCHESTRATOR_NAME } from "./slack-routes.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest } from "./org-request-auth.js";
-import { orchestratorNameFor } from "./platform/do-resolver.js";
+import { orchestratorNameFor, orchestratorStub } from "./platform/do-resolver.js";
 import { claimRepoWork, freshBranchName, peekRepoClaim } from "./repo-work-claims.js";
 import { appendRunMilestone } from "./run-milestones.js";
 import {
@@ -21,6 +21,19 @@ import {
 import { log } from "./obs/log.js";
 import { approvalIndexActive } from "./approval-index.js";
 import { type ApprovalIndexShadowContext, scheduleApprovalIndexShadow } from "./approval-index-shadow.js";
+
+/** One store's approvals. Null when the store answers with an error: the other stores still count. */
+async function readApprovals(
+  env: Env,
+  name: string,
+): Promise<{ approvals?: PendingApproval[]; decided?: PendingApproval[] } | null> {
+  const response = await orchestratorStub(env.WorkOrchestrator, name).fetch(new Request("https://internal/api/approvals"));
+  if (!response.ok) {
+    log.warn(`GET /api/approvals probe failed (${response.status})`);
+    return null;
+  }
+  return await response.json().catch(() => ({})) as { approvals?: PendingApproval[]; decided?: PendingApproval[] };
+}
 
 /**
  * Approval pointers live on the orchestrator Durable Object, not the
@@ -60,8 +73,16 @@ export async function handleApprovals(
   const teamScope = workspaceId !== DASHBOARD_ORG_ID;
   const sharedName = orchestratorNameFor(env, { workspaceId });
   const userId = (await resolveUserId(request, env)) ?? ORCHESTRATOR_NAME;
-  const userStub = await getAgentByName(env.WorkOrchestrator, teamScope ? sharedName : userId);
+  const userStub = orchestratorStub(env.WorkOrchestrator, teamScope ? sharedName : userId);
   const legacyStarted = Date.now();
+  const reading = request.method === "GET";
+  // Only the session list tells which session stores exist. Every other read starts now, beside that list.
+  const knownNames = teamScope ? [sharedName] : [...new Set([userId, ORCHESTRATOR_NAME, sharedName])];
+  const knownReads = new Map(reading
+    ? knownNames.map((name) => [name, readApprovals(env, name)] as const) : []);
+  // They are awaited after the list. Until then a failed read must not count as unhandled.
+  for (const read of knownReads.values()) read.catch(() => undefined);
+  const routinesRead = reading ? readRoutines(env, workspaceId) : [];
   let sessionAgentNames: string[] = [];
   try {
     if (!teamScope) {
@@ -83,26 +104,16 @@ export async function handleApprovals(
     // Non-fatal if listing fails
   }
   const names = teamScope ? [sharedName] : [...new Set([userId, ...sessionAgentNames, ORCHESTRATOR_NAME, sharedName])];
-  const stubs = await Promise.all(
-    names.map((name) => getAgentByName(env.WorkOrchestrator, name)),
-  );
-  if (request.method === "GET") {
+  if (reading) {
     const seen = new Map<string, PendingApproval>();
     const decidedSeen = new Map<string, PendingApproval>();
-    for (const stub of stubs) {
-      const response = await stub.fetch(new Request("https://internal/api/approvals"));
-      if (!response.ok) {
-        log.warn(`GET /api/approvals probe failed (${response.status})`);
-        continue;
-      }
-      const body = (await response.json().catch(() => ({}))) as {
-        approvals?: PendingApproval[];
-        decided?: PendingApproval[];
-      };
-      for (const approval of body.approvals ?? []) {
+    const pages = await Promise.all(names.map((name) => knownReads.get(name) ?? readApprovals(env, name)));
+    // Merged in the order of `names`, so a later store still wins for a repeated id.
+    for (const page of pages) {
+      for (const approval of page?.approvals ?? []) {
         seen.set(approval.approvalId, approval);
       }
-      for (const approval of body.decided ?? []) {
+      for (const approval of page?.decided ?? []) {
         decidedSeen.set(approval.approvalId, approval);
       }
     }
@@ -119,12 +130,12 @@ export async function handleApprovals(
           userId,
           userStub,
           sharedName,
-          legacy: { approvals, decided, probes: 1 + stubs.length, ms: Date.now() - legacyStarted },
+          legacy: { approvals, decided, probes: 1 + names.length, ms: Date.now() - legacyStarted },
         },
         ctx,
       );
     }
-    const routines = await readRoutines(env, workspaceId);
+    const routines = await routinesRead;
     const decorate = (approval: PendingApproval) => {
       const routine = routineForRecord(approval, routines);
       return { ...approval, ...(routine ? { routine } : {}) };
@@ -132,6 +143,9 @@ export async function handleApprovals(
     return Response.json({ approvals: approvals.map(decorate), decided: decided.map(decorate) }, { headers: { "Cache-Control": "no-store" } });
   }
   if (request.method === "POST") {
+    const stubs = await Promise.all(
+      names.map((name) => getAgentByName(env.WorkOrchestrator, name)),
+    );
     let body: Record<string, unknown>;
     try {
       body = await jsonObjectBody(request);
@@ -145,7 +159,7 @@ export async function handleApprovals(
       return Response.json({ error: "Invalid approval payload." }, { status: 400 });
     }
     const decidedBy = (await resolveUserId(request, env)) ?? "default";
-    let decisionStubs = stubs;
+    let decisionStubs: Pick<DurableObjectStub, "fetch">[] = stubs;
     if (!teamScope && decidedBy !== ORCHESTRATOR_NAME && body.threadKey === decidedBy) {
       // Personal run intake stamps this exact authenticated owner key.
       // Resolve only its user DO: a matching label on a shared approval

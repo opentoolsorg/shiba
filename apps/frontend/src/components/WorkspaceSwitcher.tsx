@@ -1,17 +1,8 @@
 import type { JSX } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
 import { useShellWorkspaceMenu } from "../layouts/AppShell";
-import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "./ui/Menu";
+import { WorkspaceHeaderMenu } from "./rail-parts";
 
 /**
  * The workspace at the top of the menu. Inside the app shell it opens the account menu's workspace list;
@@ -48,66 +39,20 @@ export function WorkspaceHeaderSwitcher({
   return (
     <div className={`shrink-0 ${className}`.trim()}>
       {menu && !checking ? (
-        <Menu>
-          <MenuTrigger
-            aria-haspopup="menu"
-            aria-label={`Switch workspace, current: ${name}`}
-            className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-1 text-(--fg) hover:bg-(--shiba-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) sm:min-h-9 touch:min-h-11"
-          >
-            {label}
-            <ChevronDown
-              className="size-3.5 shrink-0 text-(--muted-foreground-2)"
-              aria-hidden="true"
-            />
-          </MenuTrigger>
-          <MenuContent flush side="bottom" align="start" className="w-60">
-            <WorkspaceMenuList
-              workspaces={menu.workspaces}
-              selectedWorkspaceId={menu.selectedWorkspaceId}
-              onSelect={menu.onSelect}
-              onCreate={menu.onCreate}
-            />
-          </MenuContent>
-        </Menu>
+        <WorkspaceHeaderMenu
+          trigger={{
+            "aria-label": `Switch workspace, current: ${name}`,
+            className: "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-1 text-(--fg) hover:bg-(--shiba-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) sm:min-h-9 touch:min-h-11",
+            children: <>{label}<ChevronDown className="size-3.5 shrink-0 text-(--muted-foreground-2)" aria-hidden="true" /></>,
+          }}
+          workspaces={menu.workspaces}
+          selectedWorkspaceId={menu.selectedWorkspaceId}
+          onSelect={menu.onSelect}
+          onCreate={menu.onCreate}
+        />
       ) : (
         <div className="flex min-w-0 items-center gap-2 px-1">{label}</div>
       )}
     </div>
-  );
-}
-
-/** Account-menu WORKSPACES list: personal (when this account has one) plus verified workspaces, check on the current one. */
-export function WorkspaceMenuList({
-  workspaces,
-  selectedWorkspaceId,
-  onSelect,
-  onCreate,
-}: {
-  workspaces: TeamWorkspaceSummary[];
-  selectedWorkspaceId: string;
-  onSelect: (workspaceId: string) => void;
-  onCreate: () => void;
-}): JSX.Element {
-  const personalAllowed = useShellWorkspaceMenu()?.personalAllowed !== false;
-  return (
-    <MenuGroup className="border-b border-(--border-1) p-1.5">
-      <MenuGroupLabel className="text-[12px] font-semibold text-(--muted-foreground-3)">Workspaces</MenuGroupLabel>
-      <MenuRadioGroup value={selectedWorkspaceId} onValueChange={(workspaceId) => onSelect(workspaceId)}>
-        {personalAllowed ? (
-          <MenuRadioItem value="" closeOnSelect className="text-[13px]">
-            <span className="flex-1 truncate">Personal workspace</span>
-          </MenuRadioItem>
-        ) : null}
-        {workspaces.map((item) => (
-          <MenuRadioItem key={item.workspaceId} value={item.workspaceId} closeOnSelect className="text-[13px]">
-            <span className="flex-1 truncate">{item.name}</span>
-          </MenuRadioItem>
-        ))}
-      </MenuRadioGroup>
-      <MenuItem value="create-workspace" className="text-[13px]" onSelect={onCreate}>
-        <Plus className="size-3.5" aria-hidden="true" />
-        <span>Create workspace</span>
-      </MenuItem>
-    </MenuGroup>
   );
 }

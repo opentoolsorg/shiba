@@ -59,7 +59,7 @@ import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
 import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
 import { memberIdentityLabel } from "../team-workspaces-client";
-import { employeeRole } from "../employee-templates";
+import { employeeRole } from "../employee-roles";
 import { INVITED_RUN_NOTICE } from "../run-access";
 import { SharedComputerClient } from "../shared-computer-client";
 import { TeamModelClient } from "../team-model-client";

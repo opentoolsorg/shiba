@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ExternalLink } from "lucide-react";
-import { BotNotice, Disclosure, FIELD_CLASS, QUIET_BUTTON } from "./BotPanel";
+import { BotNotice, Disclosure, FIELD_CLASS } from "./BotPanel";
+import { QUIET_BUTTON } from "../ui/button-classes";
 import { BOT_TOOL_STATE_LABEL, type BotToolRow } from "../../bot-tools";
 import type { EmployeeRuntimeMemory, EmployeeRuntimeMemoryFile, EmployeeRuntimeRoutine, EmployeeRuntimeState } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";

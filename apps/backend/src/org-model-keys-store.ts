@@ -57,15 +57,16 @@ export async function getOrgModelKeyStatus(
   };
 }
 
+/** The names of the providers that have a key, as a statement for a shared call. */
+export function orgModelKeyNames(env: AuditEnv, orgId: string): D1PreparedStatement {
+  return env.AGENT_AUDIT.prepare("SELECT name FROM org_secrets WHERE org_id = ? AND kind = 'model_key'").bind(orgId);
+}
+
 export async function listOrgModelKeyStatuses(
   env: AuditEnv,
   orgId: string,
 ): Promise<OrgModelKeyStatus[]> {
-  const results: OrgModelKeyStatus[] = [];
-  for (const provider of ORG_MODEL_PROVIDERS) {
-    results.push(await getOrgModelKeyStatus(env, orgId, provider));
-  }
-  return results;
+  return Promise.all(ORG_MODEL_PROVIDERS.map((provider) => getOrgModelKeyStatus(env, orgId, provider)));
 }
 
 export async function getDecryptedOrgModelKey(

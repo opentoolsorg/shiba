@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type JSX } from "react";
-import { visibleComposerInput } from "../composer-focus";
 
 export function chatSuggestionsUrl(agentName: string): string {
   return `/agents/work-orchestrator/${encodeURIComponent(agentName)}/chat-suggestions`;
@@ -50,14 +49,4 @@ export function ChatSuggestions({ agentName, refreshKey, busy = false, hidden = 
       ))}
     </section>
   );
-}
-
-/** Puts a picked prompt in the composer, focused at its end, without sending it. */
-export function focusComposerDraft(setDraft: (prompt: string) => void, prompt: string): void {
-  setDraft(prompt);
-  window.setTimeout(() => {
-    const composer = visibleComposerInput();
-    composer?.focus();
-    composer?.setSelectionRange(prompt.length, prompt.length);
-  }, 0);
 }

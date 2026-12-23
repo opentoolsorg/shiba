@@ -1,13 +1,13 @@
 import type { JSX } from "react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
-import { EMPLOYEE_TEMPLATES, employeeRole, type EmployeeRole } from "../employee-templates";
+import { EMPLOYEE_ROLES, employeeRole, type EmployeeRole } from "../employee-roles";
 import { ShieldCheck } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 
 /** Empty employee conversation: identity and guidance without card chrome. */
 export function AgentChatEmptyState({ agent, onOpenToolPolicy }: { agent: { id: string; name: string; role?: EmployeeRole; slug?: string; roleTemplateId?: EmployeeRole; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice }; onOpenToolPolicy?: () => void }): JSX.Element {
   const role = employeeRole(agent.slug, agent.roleTemplateId as never ?? agent.role as never);
-  const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
+  const template = EMPLOYEE_ROLES.find((item) => item.id === role);
   return (
     <section aria-label={`Conversation with ${agent.name}`} className="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
       <AgentAvatar id={agent.id} name={agent.name} mascotPreset={agent.mascotPreset} look={agent.look} avatar={agent.avatar} role={role} size={64} decorative />

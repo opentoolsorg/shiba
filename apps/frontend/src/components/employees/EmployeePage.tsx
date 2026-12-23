@@ -6,7 +6,7 @@ import { changeEmployeeLifecycle, deleteEmployee, deleteEmployeeQuestion } from 
 import { employeeLinkHref, type EmployeeSection } from "../../employee-links";
 import { latestEmployeeResult } from "../../employee-result";
 import { isPlainClick } from "../../employee-tool-policy-link";
-import { employeeRole } from "../../employee-templates";
+import { employeeRole } from "../../employee-roles";
 import type { WebThread } from "../../agent-threads";
 import type { TeamWorkItem } from "../../team-work-items";
 import type { RetainedRun } from "../../types";

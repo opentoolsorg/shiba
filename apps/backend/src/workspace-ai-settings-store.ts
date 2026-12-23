@@ -4,6 +4,7 @@
  * `org_secrets` (org-model-keys-store.ts).
  */
 import {
+  ORG_MODEL_PROVIDERS,
   type OrgModelProvider,
   WORKSPACE_AI_DEFAULT_DAILY_REPLIES,
   WORKSPACE_AI_DEFAULT_MODELS,
@@ -11,11 +12,7 @@ import {
   type WorkspaceAiSettings,
 } from "@shiba/shared";
 import type { AuditEnv } from "./audit.js";
-import {
-  getOrgModelKeyStatus,
-  isSupportedModelProvider,
-  listOrgModelKeyStatuses,
-} from "./org-model-keys-store.js";
+import { isSupportedModelProvider, orgModelKeyNames } from "./org-model-keys-store.js";
 
 /** Path segments that start with a letter or digit, so a model id can never climb a URL path. */
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]*(?:\/[A-Za-z0-9][A-Za-z0-9._:-]*){0,3}$/;
@@ -78,17 +75,17 @@ export async function getWorkspaceAiSettings(
   env: AuditEnv,
   orgId: string,
 ): Promise<WorkspaceAiSettings> {
-  const row = await env.AGENT_AUDIT.prepare(
-    "SELECT provider, model, background_model, daily_reply_limit FROM workspace_ai_settings WHERE org_id = ?",
-  )
-    .bind(orgId)
-    .first<SettingsRow>();
+  const [saved, keys] = await env.AGENT_AUDIT.batch<SettingsRow | { name: string }>([
+    env.AGENT_AUDIT.prepare(
+      "SELECT provider, model, background_model, daily_reply_limit FROM workspace_ai_settings WHERE org_id = ?",
+    ).bind(orgId),
+    orgModelKeyNames(env, orgId),
+  ]);
+  const row = saved?.results[0] as SettingsRow | undefined;
+  const withKey = new Set((keys?.results as { name: string }[]).map(({ name }) => name));
   if (row) {
     const dailyReplyLimit = Number(row.daily_reply_limit);
-    if (
-      !isSupportedModelProvider(row.provider) ||
-      !(await getOrgModelKeyStatus(env, orgId, row.provider)).configured
-    ) {
+    if (!isSupportedModelProvider(row.provider) || !withKey.has(row.provider)) {
       return { provider: null, model: null, backgroundModel: null, dailyReplyLimit };
     }
     return {
@@ -98,8 +95,7 @@ export async function getWorkspaceAiSettings(
       dailyReplyLimit,
     };
   }
-  const provider =
-    (await listOrgModelKeyStatuses(env, orgId)).find((key) => key.configured)?.provider ?? null;
+  const provider = ORG_MODEL_PROVIDERS.find((name) => withKey.has(name)) ?? null;
   const defaults = provider ? WORKSPACE_AI_DEFAULT_MODELS[provider] : null;
   return {
     provider,

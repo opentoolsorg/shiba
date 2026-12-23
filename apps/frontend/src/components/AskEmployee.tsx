@@ -1,7 +1,7 @@
 /** The message box on Home. It opens the chat of one employee with the text in place; the person presses Send there. */
 import { ArrowUp, ChevronDown } from "lucide-react";
 import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { employeeRole } from "../employee-templates";
+import { employeeRole } from "../employee-roles";
 import { isImeComposing } from "../ime";
 import { AgentAvatar } from "./AgentAvatar";
 import { composerBoxClass, composerSendButtonClass, composerSendQuietButtonClass } from "./ui/button-classes";

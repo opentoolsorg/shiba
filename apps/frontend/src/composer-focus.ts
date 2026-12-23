@@ -25,3 +25,13 @@ export function visibleComposerInput(): HTMLTextAreaElement | null {
 export function focusVisibleComposerSoon(): void {
   window.setTimeout(() => visibleComposerInput()?.focus(), 0);
 }
+
+/** Puts a picked prompt in the composer, focused at its end, without sending it. */
+export function focusComposerDraft(setDraft: (prompt: string) => void, prompt: string): void {
+  setDraft(prompt);
+  window.setTimeout(() => {
+    const composer = visibleComposerInput();
+    composer?.focus();
+    composer?.setSelectionRange(prompt.length, prompt.length);
+  }, 0);
+}

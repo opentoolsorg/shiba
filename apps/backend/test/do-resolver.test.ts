@@ -1,6 +1,47 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { automationsNameFor, localDispatchNameFor, orchestratorNameFor } from "../src/platform/do-resolver.js";
+import type { Env } from "../src/env.js";
+import { automationsNameFor, localDispatchNameFor, orchestratorNameFor, orchestratorStub } from "../src/platform/do-resolver.js";
+
+/** Records each call to one object, the way the SDK sees it: a start call and requests. */
+function namespace(answer: (call: number) => Response | Error) {
+  const calls: string[] = [];
+  let requests = 0;
+  const stub = {
+    __unsafe_ensureInitialized: async () => { calls.push("start"); },
+    fetch: async (input: string | Request, init?: RequestInit) => {
+      calls.push(new Request(input, init).method);
+      const result = answer(++requests);
+      if (result instanceof Error) throw result;
+      return result;
+    },
+  };
+  return { calls, binding: { idFromName: (name: string) => name, get: () => stub } as unknown as Env["WorkOrchestrator"] };
+}
+
+describe("requests to one named orchestrator", () => {
+  const url = "https://internal/api/runs";
+  it("reads in one trip and starts the object first for a write", async () => {
+    const { calls, binding } = namespace(() => Response.json({ ok: true }));
+    expect((await orchestratorStub(binding, "a").fetch(url)).status).toBe(200);
+    expect(calls).toEqual(["GET"]);
+    await orchestratorStub(binding, "a").fetch(url, { method: "POST" });
+    expect(calls).toEqual(["GET", "start", "POST"]);
+  });
+
+  it.each([["an interrupted read", new Error("reset")], ["a read that answers 500", new Response(null, { status: 500 })]])("starts the object and repeats %s", async (_name, first) => {
+    const { calls, binding } = namespace((call) => call === 1 ? first : Response.json({ ok: true }));
+    expect((await orchestratorStub(binding, "a").fetch(url)).status).toBe(200);
+    expect(calls).toEqual(["GET", "start", "GET"]);
+  });
+
+  it("does not repeat a failed write or a read of an overloaded object", async () => {
+    const { calls, binding } = namespace(() => Object.assign(new Error("busy"), { overloaded: true }));
+    await expect(orchestratorStub(binding, "a").fetch(url)).rejects.toThrow("busy");
+    await expect(orchestratorStub(binding, "a").fetch(url, { method: "POST" })).rejects.toThrow("busy");
+    expect(calls).toEqual(["GET", "start", "POST"]);
+  });
+});
 
 describe("Durable Object names", () => {
   it("preserves legacy names unless scoped addressing is enabled", () => {

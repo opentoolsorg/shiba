@@ -33,7 +33,7 @@ describe("HarnessSessionPanel", () => {
 
   it("shows the stream, the diff, and posts an allow", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/computers/harness" && init === undefined) {
+      if (url === "/api/computers/harness" && init?.method === undefined) {
         return { ok: true, status: 200, json: async () => board };
       }
       return { ok: true, status: 200, json: async () => ({ ok: true }) };

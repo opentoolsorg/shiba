@@ -1,12 +1,10 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { universalLinkTarget } from "../universal-links";
-import { Toaster } from "sonner";
-import { App } from "../app";
+import { DashboardStart } from "../dashboard-start";
 import { AuthScreen } from "../components/AuthScreen";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { ThemeProvider, useTheme } from "../components/ThemeProvider";
-import { ConfirmHost } from "../components/ui/ConfirmDialog";
+import { ThemeProvider } from "../components/ThemeProvider";
 import { BootstrapVerificationCallback } from "../components/BootstrapVerificationPanel";
 import { connectLinkTokenFromHash } from "@shiba/shared";
 
@@ -24,8 +22,6 @@ function DashboardRoute() {
     <ErrorBoundary>
       <ThemeProvider>
         <DashboardContent pathname={location.pathname} search={location.searchStr} />
-        <ThemedToaster />
-        <ConfirmHost />
       </ThemeProvider>
     </ErrorBoundary>
   );
@@ -59,18 +55,5 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
   if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <Suspense fallback={<RouteLoading label="Loading quick panel…" />}><QuickPanel /></Suspense>;
   return pathname === "/slack-canvas" || pathname === "/slack-canvas/"
     ? <Suspense fallback={<RouteLoading label="Loading Slack canvas…" />}><SlackRunCanvas search={search} /></Suspense>
-    : <App />;
-}
-
-function ThemedToaster() {
-  const { resolvedTheme } = useTheme();
-  return (
-    <Toaster
-      theme={resolvedTheme === "dark" ? "dark" : "light"}
-      // Keep transient notifications away from the task composer submit
-      // control, which is anchored at the bottom-right of the viewport.
-      position="top-right"
-      richColors
-    />
-  );
+    : <DashboardStart />;
 }

@@ -24,12 +24,11 @@ import {
 import type { TeamWorkspaceSummary } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import type { EmployeeStatus } from "../agent-status";
-import { employeeRole } from "../employee-templates";
+import { employeeRole } from "../employee-roles";
 import { AgentAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
-import { WorkspaceHeaderSwitcher, WorkspaceMenuList } from "./WorkspaceSwitcher";
-import { Dialog, DialogContent } from "./ui/Dialog";
-import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
+import { AccountMenu, NavigationDrawer } from "./rail-parts";
+import { WorkspaceHeaderSwitcher } from "./WorkspaceSwitcher";
 import {
   APP_AREAS,
   type AppArea,
@@ -419,69 +418,26 @@ export function AppNavRail({
             <HelpCircle className="size-4" />
           </button>
         ) : null}
-        <Menu>
-          <MenuTrigger
-            className="shiba-shell-icon"
-            aria-label={accountEmail ? `${accountEmail} · workspace` : "Workspace profile"}
-          >
-            <ShibaMark className="size-5" small decorative />
-          </MenuTrigger>
-          <MenuContent flush side="top" align="end" className="w-60">
-            <div className="border-b border-(--border-1) px-3 py-2 text-xs">
-              <p className="truncate font-medium">{identity.name}</p>
-              <p className="truncate text-(--muted-foreground-2)">{identity.detail}</p>
-              <p className="pt-2" data-tone={connectionTone}>
-                {connectionLabel}
-              </p>
-              {activeSandboxCount > 0 ? <p>{activeSandboxCount} cloud {activeSandboxCount === 1 ? "computer" : "computers"} running</p> : null}
-            </div>
-            {workspaces && onSelectWorkspace ? (
-              <WorkspaceMenuList
-                workspaces={workspaces}
-                selectedWorkspaceId={selectedWorkspaceId}
-                onSelect={(id) => {
-                  onSelectWorkspace(id);
-                  if (sheet) onClose?.();
-                }}
-                onCreate={onCreateWorkspace ?? (() => go("team"))}
-              />
-            ) : null}
-            <MenuGroup className="p-1.5">
-              <MenuGroupLabel className="sr-only">Account actions</MenuGroupLabel>
-              {onOpenSetup ? (
-                <MenuItem
-                  value="get-started"
-                  className="text-[13px]"
-                  onSelect={() => {
-                    onOpenSetup();
-                    if (sheet) onClose?.();
-                  }}
-                >
-                  Get started
-                </MenuItem>
-              ) : null}
-              <MenuItem value="remote" className="text-[13px]" onSelect={() => go("remote")}>
-                Remote access<span className="ml-auto text-xs">{remoteLabel ?? "fleet"}</span>
-              </MenuItem>
-              <MenuItem value="settings" className="text-[13px]" onSelect={() => go("settings")}>
-                Settings
-              </MenuItem>
-              {onSignOut ? (
-                <MenuItem
-                  value="sign-out"
-                  destructive
-                  className="text-[13px]"
-                  onSelect={() => {
-                    onSignOut();
-                    if (sheet) onClose?.();
-                  }}
-                >
-                  Sign out
-                </MenuItem>
-              ) : null}
-            </MenuGroup>
-          </MenuContent>
-        </Menu>
+        <AccountMenu
+          trigger={{
+            className: "shiba-shell-icon",
+            "aria-label": accountEmail ? `${accountEmail} · workspace` : "Workspace profile",
+            children: <ShibaMark className="size-5" small decorative />,
+          }}
+          identity={identity}
+          connectionTone={connectionTone}
+          connectionLabel={connectionLabel}
+          activeSandboxCount={activeSandboxCount}
+          workspaces={workspaces}
+          selectedWorkspaceId={selectedWorkspaceId}
+          onSelectWorkspace={onSelectWorkspace}
+          onCreateWorkspace={onCreateWorkspace}
+          remoteLabel={remoteLabel}
+          onOpenSetup={onOpenSetup}
+          onNavigate={go}
+          onSignOut={onSignOut}
+          onDone={sheet ? onClose : undefined}
+        />
       </div>
     </NavigationContainer>
   );
@@ -494,14 +450,5 @@ function NavigationContainer({
   ...props
 }: Omit<ComponentPropsWithRef<"aside">, "ref"> & { sheet: boolean; onSheetClose?: () => void; containerRef?: (node: HTMLElement | null) => void }) {
   if (!sheet) return <aside ref={containerRef} {...props} />;
-  return (
-    <Dialog defaultOpen modal="trap-focus" onOpenChange={(next) => { if (!next) onSheetClose?.(); }}>
-      <DialogContent
-        position="none"
-        ref={containerRef}
-        {...props}
-        className="shiba-navigation-sheet fixed inset-y-0 left-0 z-50 h-dvh max-h-none w-[min(340px,calc(100vw-1rem))] max-w-none rounded-none border-y-0 border-l-0 shadow-none"
-      />
-    </Dialog>
-  );
+  return <NavigationDrawer containerRef={containerRef} onClose={onSheetClose} {...props} />;
 }

@@ -1,3 +1,4 @@
+import { kvGet } from "./fixtures/kv-get.js";
 import { signInternalRequest } from "../src/edge-identity.js";
 import { encryptAuthJson } from "../src/subscription-credentials.js";
 /**
@@ -47,10 +48,10 @@ export function setStateLikeProduction(host: unknown, next: OrchestratorState): 
  * into each host's env literal: `env: { ...productionEnvStubs(), Sandbox: {} }`.
  */
 const testKv = {
-  get: async (key: string) => {
+  get: kvGet((key) => {
     const match = /^user_provider_secret:([^:]+):(google|xai|opencode|openai-api|anthropic-api|openrouter|groq|copilot|kimi|meta|deepseek|zai|minimax|qwen|mistral)$/.exec(key);
     return match ? encryptAuthJson(crypto.randomUUID(), "ab".repeat(32), "installation", decodeURIComponent(match[1]!), match[2]!) : null;
-  },
+  }),
   put: async () => undefined,
   delete: async () => undefined,
   list: async () => ({ keys: [] }),

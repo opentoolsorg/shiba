@@ -77,11 +77,14 @@ export function useLocalRunTarget({
   harness,
   desktopStatus,
   enabled = true,
+  live = true,
   identityKey = "dashboard",
 }: {
   harness: string;
   desktopStatus: DesktopStatus | null;
   enabled?: boolean;
+  /** False where no screen offers a computer: the list is read once and on focus, without a poll. */
+  live?: boolean;
   identityKey?: string;
 }) {
   const [fleet, setFleet] = useState<{ computers: ConnectedComputer[]; identityKey: string } | null>(null);
@@ -130,19 +133,28 @@ export function useLocalRunTarget({
   useEffect(() => {
     if (!enabled) { setLoading(false); return; }
     void refresh();
-    const poll = window.setInterval(() => void refresh(), POLL_MS);
-    const clock = window.setInterval(() => setNow(Date.now()), 1_000);
     const onFocus = () => { void refresh(); };
     window.addEventListener("focus", onFocus);
     return () => {
       sequence.current += 1;
       activeRequest.current?.abort();
       activeRequest.current = null;
-      window.clearInterval(poll);
-      window.clearInterval(clock);
       window.removeEventListener("focus", onFocus);
     };
   }, [enabled, refresh]);
+  useEffect(() => {
+    if (!enabled || !live) return;
+    void refresh();
+    const poll = window.setInterval(() => { if (document.visibilityState !== "hidden") void refresh(); }, POLL_MS);
+    return () => window.clearInterval(poll);
+  }, [enabled, live, refresh]);
+  // Only a listed computer can go stale, so without one there is nothing to count.
+  const listed = enabled && Boolean(fleet?.computers.length);
+  useEffect(() => {
+    if (!listed) return;
+    const clock = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(clock);
+  }, [listed]);
 
   const computers = enabled && fleet?.identityKey === identityKey
     ? eligibleLocalComputers(fleet.computers, harness, now) : [];

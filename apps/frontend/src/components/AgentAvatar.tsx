@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { avatarLook, normalizeAgentAvatar, type AgentAvatarChoice, type AgentMascotLook, type CustomAgentMascotPreset } from "@shiba/shared";
 import { mascotExpression, resolveAgentLook, type AgentAvatarStatus } from "../agent-mascots";
-import { employeeRole, type EmployeeRole } from "../employee-templates";
+import { employeeRole, type EmployeeRole } from "../employee-roles";
 import { AgentMascot } from "./AgentMascot";
 import { SHIBA_BRAND_LOOK } from "./ShibaMark";
 

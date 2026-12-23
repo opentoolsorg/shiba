@@ -35,12 +35,16 @@ async function memberRole(env: Env, scope: CollaborationScope): Promise<TeamWork
 
 async function settings(env: Env, scope: CollaborationScope, role: TeamWorkspaceRole): Promise<CheckinSettingsResponse> {
   const admin = canSeeWorkspaceTotals(role);
+  const [prefs, workspace] = await Promise.all([
+    getCheckinPreferences(env, scope),
+    getCheckinWorkspaceSettings(env, checkinSubject(scope.workspaceId, scope.userId)),
+  ]);
   return {
     available: checkinsEnabled(env),
-    prefs: await getCheckinPreferences(env, scope),
+    prefs,
     canReceiveWeeklyDigest: admin,
     canEditWorkspace: admin,
-    workspace: await getCheckinWorkspaceSettings(env, checkinSubject(scope.workspaceId, scope.userId)),
+    workspace,
   };
 }
 

@@ -31,6 +31,7 @@ import type { SlackEventCallbackBody } from "../src/slack-events.js";
 import { slackEmployeeIdentity } from "../src/slack-persona.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 const ORG = "self-hosted";
 const TEAM = "TACME01";
@@ -898,7 +899,7 @@ describe("the overview of where employees work", () => {
       prepare: (sql: string) => {
         const statement = database.prepare(sql);
         return { ...statement, bind: (...values: unknown[]) => {
-          if (sql.includes("FROM employee_access") && values.includes(broken.id)) throw new Error("D1 is busy");
+          if (sql.includes("FROM employee_access") && values.some((value) => String(value).includes(broken.id))) throw new Error("D1 is busy");
           return statement.bind(...values);
         } };
       },
@@ -907,6 +908,34 @@ describe("the overview of where employees work", () => {
     expect(answer.incomplete).toBe(true);
     expect(answer.employees.map(({ employeeId }) => employeeId)).toEqual([f.employee.id]);
     expect((await overview(f, as(MEMBER))).employees).toHaveLength(2);
+  });
+
+  it("checks the access of every employee in the same number of database calls", async () => {
+    const { f, as, hire, allow } = await company();
+    const trips = countD1Trips(f.env);
+    await overview(f, as(MEMBER));
+    const one = trips();
+    const hired = [];
+    for (let index = 0; index < 20; index++) hired.push(await hire(`e${index}`, `Employee ${index}`));
+    await allow(hired[0]!.id, "none");
+    const before = trips();
+    expect((await overview(f, as(MEMBER))).employees).toHaveLength(20);
+    expect(trips() - before).toBe(one);
+  });
+
+  it("reads a team's overview beside the membership check, and returns nothing to other people", async () => {
+    const { f, as } = await company();
+    const read = (userId: string) => handleCustomAgents(new Request("http://localhost/api/custom-agents/surfaces", {
+      headers: { "CF-Access-Authenticated-User-Email": userId, "X-Shiba-Workspace": as(userId).workspace!.workspaceId },
+    }), f.env) as Promise<Response>;
+    const trips = countD1Trips(f.env);
+    const answer = await read(MEMBER);
+    // The membership, the four lists together, and the access to every employee.
+    expect(trips()).toBe(3);
+    expect(await answer.json()).toEqual(await overview(f, as(MEMBER)));
+    expect((await read("stranger@acme.example")).status).toBe(404);
+    await f.env.AGENT_AUDIT.prepare("UPDATE team_workspace_memberships SET status = 'removed' WHERE user_id = ?").bind(MEMBER).run();
+    expect((await read(MEMBER)).status).toBe(404);
   });
 
   it("does not wait long for one slow check", async () => {
@@ -969,6 +998,20 @@ describe("the overview of where employees work", () => {
     await settled(2);
     const recent = async (userId: string) => (await overview(f, as(userId))).employees[0]!.recentThreads;
     expect([await recent(OWNER), await recent(MEMBER)]).toEqual([2, 1]);
+  });
+
+  it("does not count a thread of a channel that Slack calls private at this read", async () => {
+    const { f, as, settings } = await company();
+    f.env.CHAT_EMPLOYEE_ORG_ID = as(OWNER).orgId;
+    expect((await setup(f, "/channel", "POST", { channelId: "CSUPPORT" }, as(OWNER))).status).toBe(201);
+    const { id: channel } = (await f.env.AGENT_AUDIT.prepare("SELECT id FROM slack_employee_connections WHERE kind = 'channel'").first<{ id: string }>())!;
+    await f.env.AGENT_AUDIT.prepare("INSERT INTO slack_employee_threads (connection_id, org_id, team_id, channel_id, thread_ts, updated_at) VALUES (?, ?, ?, 'CSUPPORT', '1.1', ?)")
+      .bind(channel, as(OWNER).orgId, TEAM, Date.now()).run();
+    const recent = async () => (await overview(f, as(MEMBER))).employees[0]!.recentThreads;
+    expect(await recent()).toBe(1);
+    await f.env.AGENT_AUDIT.prepare("UPDATE slack_employee_channels SET checked_at = 1").run();
+    settings.channels.CSUPPORT = { is_private: true };
+    expect(await recent()).toBe(0);
   });
 
   it("remembers the last answer when a later message gets none", async () => {

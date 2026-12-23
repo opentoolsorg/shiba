@@ -11,6 +11,7 @@ import {
   isTeamWorkspaceMember, listTeamWorkspaces, renameTeamWorkspace, revokeTeamWorkspaceInvitation,
 } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { countD1Trips } from "./fixtures/d1-trips.js";
 
 const auth = vi.hoisted(() => ({ userId: "alice@example.test", authorized: true }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
@@ -100,6 +101,10 @@ describe("explicit team workspace grants", () => {
     await createTeamWorkspaceInvitation(f.env, f.workspaceId, alice, { email: eve, role: "member" }, 400);
     const memberView = await getTeamWorkspace(f.env, f.workspaceId, bob, 500);
     expect(memberView?.invitations).toBeUndefined();
+    const trips = countD1Trips(f.env);
+    expect((await getTeamWorkspace(f.env, f.workspaceId, alice, 500))?.invitations).toHaveLength(2);
+    expect(trips()).toBe(1);
+    expect(await getTeamWorkspace(f.env, f.workspaceId, eve, 500)).toBeNull();
     expect(JSON.stringify(memberView)).not.toContain(eve);
     expect(JSON.stringify(await getTeamWorkspace(f.env, f.workspaceId, alice, 500))).not.toContain(invite.token);
   });
@@ -286,9 +291,16 @@ describe("workspace human-session routes", () => {
     // Bob's job is private to Bob, so it does not count as a result for Alice.
     expect(await start()).toEqual({ ...empty, aiReady: true, appConnected: true, hasEmployee: true, employeeAnswered: true, invited: true });
     f.sqlite.prepare("UPDATE agent_jobs SET created_by=?").run(alice);
+    // One call each for access, for the facts, and for the table that can be missing. None waits for another.
+    const trips = countD1Trips(f.env);
     expect(await start()).toMatchObject({ firstResult: true });
+    expect(trips()).toBe(3);
     auth.userId = eve;
     expect(await start()).toBe(404);
+    f.sqlite.exec("DROP TABLE workspace_ai_daily_usage");
+    expect(await start()).toBe(404);
+    auth.userId = alice;
+    expect(await start()).toBe(500);
   });
   it("creates and accepts with exact authenticated email, and says when no email went out", async () => {
     const f = await fixture();

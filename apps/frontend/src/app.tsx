@@ -45,77 +45,43 @@ import { authClient } from "./auth-client";
 import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-library";
 import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import { AgentChatEmptyState } from "./components/AgentChatEmptyState";
-import { AgentChatHeader } from "./components/AgentChatHeader";
-import { AgentComposerShell } from "./components/AgentComposerShell";
-import {
-  AgentDetailsPanel,
-  BotThreadlessState,
-  createEmployeeAgent,
-  EmployeeOnboarding,
-  employeeExamples,
-  ONBOARDING_DISMISSED_KEY,
-} from "./components/AgentExperience";
-import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { PhoneTabBar } from "./components/PhoneTabBar";
-import { Dialog, DialogContent } from "./components/ui/Dialog";
 import { appsPartPath, currentAppsPart, type AppsPart } from "./components/apps/apps-parts";
+import { ChatListDrawer, RAIL_PARTS } from "./components/rail-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
-import { AccessRequestsCard } from "./components/AccessRequestsCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
-import { BotRuntimeChat } from "./components/bot/BotRuntimeChat";
 import type { ChatCreateChoice } from "./components/ChatMessageComposer";
-import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import {
   ComposerModelGateProvider,
   isModelConnectionFailure,
   MODEL_SEND_FAILED_MESSAGE,
 } from "./components/ComposerModelGate";
-import { ChatsPanel } from "./components/ChatsPanel";
 import type { IncomingTaskDraft } from "./components/CollaborationView";
 import { teamWorkspaceChoice } from "./components/collaboration-workspace-choice";
-import { ConnectModelDialog } from "./components/ConnectModelDialog";
-import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
-import {
-  CustomAgentsView,
-  type CustomAgentWire,
-  useCustomAgentOptions,
-} from "./components/CustomAgentsView";
+import type { CustomAgentWire } from "./components/CustomAgentsView";
+import { useCustomAgentOptions } from "./custom-agent-options";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
 import type {
   FirstRunProgressSnapshot,
   FirstRunStepId,
 } from "./components/FirstRunWizard";
-import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
-import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
-import { FirstRunSetup, FirstRunThreadGuide, InviteTeamCard } from "./components/FirstRunFlow";
-import { PullRequestCard } from "./components/PullRequestCard";
-import { ReviewFindings } from "./components/ReviewFindings";
-import { RunProgressCard } from "./components/RunProgressCard";
-import { RunProgressSummary } from "./components/RunProgressSummary";
-import { RunUsageCard } from "./components/RunUsageSummary";
-import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
-import { SettingsPage, SettingsPanel } from "./components/SettingsPage";
+import type { MailboxCounts, MailboxPanelItem } from "./components/MailboxPanel";
+import type { MemoryCounts } from "./components/MemoryPanel";
+import type { SessionItem } from "./components/SessionsSidebar";
 import { ShibaFigure } from "./components/ShibaMark";
-import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
-import { StepTimeline } from "./components/StepTimeline";
 import { isTeamScopeSection, settingsLinksForScope, settingsSectionFromSearch } from "./components/settings-section-labels";
-import { TaskComposer } from "./components/TaskComposer";
-import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
+import type { TaskHistoryItem } from "./components/TaskHistory";
 import { useTheme } from "./components/ThemeProvider";
-import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
-import { UiBlockQuestions } from "./components/UiBlockQuestions";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
-import { TaskConversationCard } from "./components/TaskConversationCard";
-import { WorkView, type WorkViewMode } from "./components/WorkView";
+import type { WorkViewMode } from "./components/WorkView";
 import { contextForEmployee, taskConversationContext, taskRequest, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
@@ -130,17 +96,19 @@ import {
   useConversationRoomRealtime,
 } from "./conversation-room-realtime";
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
+import { createEmployeeAgent, employeeExamples, ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import type { EmployeeTemplate } from "./employee-templates";
-import { EMPLOYEE_TEMPLATES, employeeRole, starterTasks } from "./employee-templates";
+import { employeeRole, starterTasks } from "./employee-roles";
 import { employeeJob } from "./employee-departments";
 import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
 } from "./execution-target-input";
 import { useEnrolledInvitation } from "./enrolled-invitation";
+import { confirmEarlyReads, dropEarlyReads, fetchEarly, rememberSignedInAccount } from "./early-reads";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppShell } from "./layouts/AppShell";
-import { lazyView } from "./lazy-view";
+import { lazyView, whenIdle } from "./lazy-view";
 import {
   clearSharedGets,
   codingModelOptions,
@@ -161,12 +129,13 @@ import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
 } from "./onboarding-progress-client";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
 import { useHostedPagesAvailable } from "./hosted-pages-menu";
 import { latestEmployeeWork } from "./agent-status";
 import { useEmployeeStatusReader } from "./employee-status";
-import { useCompanyBrainAvailable } from "./components/settings/CompanyBrainSettings";
+import { useCompanyBrainAvailable } from "./company-brain-available";
 import type { ThreadRunState } from "./components/AgentThreadList";
 import { useProjectWorkspaceRoute } from "./project-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
@@ -190,8 +159,9 @@ import {
   writeDraft,
   writeSubmittedDraft,
 } from "./saved";
+import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
-import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
 import { leaveRuntimeDraft } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
 import {
@@ -236,9 +206,23 @@ import {
 } from "./ui-helpers";
 import { unsubscribeFromWebPush } from "./webpush";
 import { useWorkTasks } from "./work-mutations";
+import { invitationFromHash } from "./auth-next";
+import { takeWhoamiBootstrap } from "./whoami-bootstrap";
 import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-search";
 
 // Heavy views nobody opens first: kept out of the main chunk.
+const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
+const AgentDetailsPanel = lazyView(() => import("./components/AgentDetailsPanel").then((m) => ({ default: m.AgentDetailsPanel })));
+const ConnectModelDialog = lazyView(() => import("./components/ConnectModelDialog").then((m) => ({ default: m.ConnectModelDialog })), { quiet: true });
+const PullRequestCard = lazyView(() => import("./components/PullRequestCard").then((m) => ({ default: m.PullRequestCard })), { quiet: true });
+const ReviewFindings = lazyView(() => import("./components/ReviewFindings").then((m) => ({ default: m.ReviewFindings })), { quiet: true });
+const RunProgressCard = lazyView(() => import("./components/RunProgressCard").then((m) => ({ default: m.RunProgressCard })));
+const StepTimeline = lazyView(() => import("./components/StepTimeline").then((m) => ({ default: m.StepTimeline })));
+const TaskComposer = lazyView(() => import("./components/TaskComposer").then((m) => ({ default: m.TaskComposer })));
+const TaskConversationCard = lazyView(() => import("./components/TaskConversationCard").then((m) => ({ default: m.TaskConversationCard })));
+const UiBlockQuestions = lazyView(() => import("./components/UiBlockQuestions").then((m) => ({ default: m.UiBlockQuestions })), { quiet: true });
+const WorkView = lazyView(() => import("./components/WorkView").then((m) => ({ default: m.WorkView })));
+const CustomAgentsView = lazyView(() => import("./components/CustomAgentsView").then((m) => ({ default: m.CustomAgentsView })));
 const AnalyticsView = lazyView(() => import("./components/AnalyticsView").then((m) => ({ default: m.AnalyticsView })));
 const EmployeeToolPolicyView = lazyView(() => import("./components/EmployeeToolPolicyView").then((m) => ({ default: m.EmployeeToolPolicyView })));
 const DiffView = lazyView(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
@@ -277,6 +261,102 @@ const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ d
 const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
 const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDraft").then((m) => ({ default: m.TeamOnboardingDraft })));
 const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
+const SettingsPage = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const SettingsPanel = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPanel })));
+const MailboxPanel = lazyView(() => import("./components/area-panels").then((m) => ({ default: m.MailboxPanel })));
+const MemoryPanel = lazyView(() => import("./components/area-panels").then((m) => ({ default: m.MemoryPanel })));
+const FirstRunSetup = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.FirstRunSetup })));
+const FirstRunThreadGuide = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.FirstRunThreadGuide })), { quiet: true });
+const InviteTeamCard = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.InviteTeamCard })), { quiet: true });
+const TaskHistory = lazyView(() => import("./components/TaskHistory").then((m) => ({ default: m.TaskHistory })), { quiet: true });
+
+const TeamStartCard = lazyView(() => import("./components/TeamStartCard").then((m) => ({ default: m.TeamStartCard })), { quiet: true });
+const AccessRequestsCard = lazyView(() => import("./components/AccessRequestsCard").then((m) => ({ default: m.AccessRequestsCard })), { quiet: true });
+const EmployeeOnboarding = lazyView(() => import("./components/EmployeeOnboarding").then((m) => ({ default: m.EmployeeOnboarding })), { quiet: true });
+const AgentsPanel = lazyView(() => import("./components/AgentsPanel").then((m) => ({ default: m.AgentsPanel })));
+const ChatsPanel = lazyView(() => import("./components/ChatsPanel").then((m) => ({ default: m.ChatsPanel })));
+const SessionsSidebar = lazyView(() => import("./components/SessionsSidebar").then((m) => ({ default: m.SessionsSidebar })));
+const ShortcutsDialog = lazyView(() => import("./components/ShortcutsDialog").then((m) => ({ default: m.ShortcutsDialog })), { quiet: true });
+// The parts of a conversation page are one file, so they show together.
+const AgentChatHeader = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentChatHeader })), { quiet: true });
+const AgentComposerShell = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentComposerShell })), { quiet: true });
+const AgentChatEmptyState = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentChatEmptyState })), { quiet: true });
+const BotThreadlessState = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.BotThreadlessState })));
+const ChatSuggestions = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ChatSuggestions })), { quiet: true });
+const ConversationRoomPresence = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ConversationRoomPresence })), { quiet: true });
+const RemoteAgentStream = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RemoteAgentStream })), { quiet: true });
+const RunProgressSummary = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RunProgressSummary })), { quiet: true });
+const RunUsageCard = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RunUsageCard })), { quiet: true });
+const ThreadTitleEditor = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ThreadTitleEditor })), { quiet: true });
+
+// The start screen shows it beside the dashboard, so both come in one file.
+export { ThemedToaster } from "./components/ThemedToaster";
+
+type Preloadable = { preload: () => Promise<unknown>; isLoaded: () => boolean };
+
+/** Loads view code ahead of its first render. A failure is left to that render, which loads again. */
+async function preloadViews(views: readonly Preloadable[]): Promise<void> {
+  await Promise.all(views.map((view) => view.preload().catch(() => undefined)));
+}
+
+/** Runs a step that needs its views on screen, such as a move of the focus: now, or once their code has loaded. */
+function withViews(views: readonly Preloadable[], step: () => void): void {
+  if (views.every((view) => view.isLoaded())) step();
+  else void preloadViews(views).then(step);
+}
+
+/** A conversation, with either composer that can be on screen. */
+const THREAD_PAGE = [
+  AgentChatEmptyState, AgentChatHeader, AgentComposerShell, BotThreadlessState, ChatSuggestions,
+  ConversationRoomPresence, RemoteAgentStream, RunProgressSummary, RunUsageCard, ThreadTitleEditor,
+];
+const THREAD_CODE = [BotRuntimeChat, StepTimeline, TaskComposer, ...THREAD_PAGE];
+
+/** The code behind each view a URL can open, so it loads beside the session check. */
+const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
+  // A new account starts with the setup screen.
+  threads: [...THREAD_CODE, AgentsPanel, EmployeeOnboarding, FirstRunSetup],
+  "custom-agents": [CustomAgentsView, AgentsPanel],
+  work: [WorkView],
+  home: [DashboardView, TeamStartCard],
+  dashboard: [DashboardView],
+  tasks: [TasksHomeView, AgentsPanel],
+  team: [TeamWorkspaceView],
+  inbox: [InboxTab, MailboxPanel],
+  operations: [NeedsYouView],
+  collaboration: [CollaborationView, ChatsPanel],
+  approvals: [NeedsYouView],
+  analytics: [AnalyticsView],
+  activity: [ActivityView],
+  diff: [DiffView],
+  automations: [AutomationsView],
+  jobs: [JobsView, AgentsPanel],
+  files: [FilesView],
+  notes: [NotesEditor],
+  pages: [PagesView],
+  projects: [ProjectsView],
+  outputs: [OutputsView],
+  memory: [MemoryTab, MemoryPanel],
+  integrations: [IntegrationsView],
+  skills: [SkillsView],
+  agents: [AgentsView],
+  spaces: [SpacesView],
+  settings: [SettingsPage, SettingsPanel],
+  providers: [ProvidersView, SettingsPanel],
+  remote: [RemoteAccessView, SettingsPanel],
+  library: [LibraryView],
+};
+
+/** Loads the pieces that people reach from any first view. */
+export function preloadAppViews(): Promise<void> {
+  return preloadViews([
+    AccessRequestsCard, AgentDetailsPanel, AgentsPanel, BotRuntimeChat, ChatsPanel, ConnectModelDialog,
+    CustomAgentsView, EmployeeOnboarding, FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel,
+    MemoryPanel, PullRequestCard, ReviewFindings, RunProgressCard, SessionsSidebar, SettingsPage,
+    SettingsPanel, ShortcutsDialog, StepTimeline, TaskComposer, TaskConversationCard, TaskHistory,
+    TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
+  ]);
+}
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
 
@@ -407,32 +487,19 @@ function testAgentName(): string | null {
   return typeof name === "string" && name !== "" ? name : null;
 }
 type AuthMode = "better-auth" | "access" | "none";
-type WhoamiBootstrap = { createdAt?: unknown; promise?: unknown };
-
-function takeWhoamiBootstrap(): Promise<Response> | null {
-  const holder = globalThis as { __shibaWhoamiBootstrap?: WhoamiBootstrap };
-  const bootstrap = holder.__shibaWhoamiBootstrap;
-  delete holder.__shibaWhoamiBootstrap;
-  if (
-    !bootstrap ||
-    typeof bootstrap.createdAt !== "number" ||
-    Date.now() - bootstrap.createdAt > 30_000 ||
-    !(bootstrap.promise instanceof Promise)
-  )
-    return null;
-  return bootstrap.promise as Promise<Response>;
-}
 
 type IdentityResult =
   | { agent: string; auth?: AuthMode; teamMember?: boolean }
   | { issue: IdentityIssue; message: string; auth?: AuthMode };
 
 async function fetchIdentity(attempt = 0): Promise<IdentityResult> {
+  const early = attempt === 0 ? takeWhoamiBootstrap() : null;
+  if (!early) dropEarlyReads();
   let res: Response;
   try {
     // manual: Cloudflare Access answers an expired session with a cross-origin
     // login redirect, which would otherwise surface as an opaque CORS failure.
-    res = await ((attempt === 0 ? takeWhoamiBootstrap() : null) ??
+    res = await (early ??
       fetch("/api/whoami", {
         redirect: "manual",
         cache: "no-store",
@@ -583,13 +650,11 @@ const STARTER_TEMPLATES = [
   },
 ];
 
-export function App(): React.JSX.Element {
-  const [invitationToken, setInvitationToken] = useState(() => {
-    if (typeof window === "undefined") return "";
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const token = params.get("invite") ?? "";
-    return /^[a-f0-9]{64}$/.test(token) ? token : "";
-  });
+export function App({ invitationToken: suppliedInvitation = "", signedInHere = false }: { invitationToken?: string; signedInHere?: boolean } = {}): React.JSX.Element {
+  // A visitor who signs in at the bare address gets the roster, whether this
+  // component or DashboardStart showed the form.
+  const [landing] = useState(() => (isBareLanding() ? (signedInHere ? "roster" : "conversation") : null));
+  const [invitationToken, setInvitationToken] = useState(() => suppliedInvitation || invitationFromHash());
   useEffect(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has("invite")) {
       window.history.replaceState(
@@ -600,10 +665,12 @@ export function App(): React.JSX.Element {
     }
   }, []);
   const [mainView, setMainView] = useState<MainView>(() => {
-    if (isBareLanding()) return "threads";
+    if (landing === "conversation") return "threads";
     const view = viewFromUrl();
     return view ?? DEFAULT_VIEW;
   });
+  const firstView = useRef(mainView);
+  useEffect(() => void preloadViews(VIEW_CODE[firstView.current] ?? []), []);
   const currentNavigation = useRef({ view: mainView });
   if (currentNavigation.current.view !== mainView) currentNavigation.current = { view: mainView };
   const { draft: workDraft, update: updateWorkDraft, reset: resetWorkDraft } = useComposerDraft();
@@ -691,7 +758,7 @@ export function App(): React.JSX.Element {
   // the bot and one Start action, and the previous bot's thread chrome, composer
   // and draft stay off screen.
   const [botPage, setBotPage] = useState<"chat" | "pending" | "empty" | "unavailable">(() =>
-    isBareLanding() ? "pending" : "chat",
+    landing === "conversation" ? "pending" : "chat",
   );
   /** Why this bot page has no conversation, when the reason is more specific than "no thread". */
   const [botPageMessage, setBotPageMessage] = useState<string | null>(null);
@@ -757,6 +824,8 @@ export function App(): React.JSX.Element {
   const [clearing, setClearing] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [shortcutsMounted, setShortcutsMounted] = useState(false);
+  if (showShortcutsModal && !shortcutsMounted) setShortcutsMounted(true);
   const [commandMenuOpen, setCommandMenuOpen] = useState(false);
   const [commandPaletteMounted, setCommandPaletteMounted] = useState(false);
   if (commandMenuOpen && !commandPaletteMounted) setCommandPaletteMounted(true);
@@ -822,7 +891,7 @@ export function App(): React.JSX.Element {
   // True while the Chats surface is showing an employee's own page (bare `/`, the Employees rail,
   // opening one employee). The rail then stays on Employees; any other navigation hands it back
   // to the area of the view on screen, so Chats is current when Chats was chosen.
-  const [employeePageOpen, setEmployeePageOpen] = useState(isBareLanding);
+  const [employeePageOpen, setEmployeePageOpen] = useState(landing === "conversation");
   const teamWorkspaceSelectedRef = useRef(false);
   // Apps reads its part from the address when it mounts, so a visit that keeps the view needs a new mount.
   const [appsVisit, setAppsVisit] = useState(0);
@@ -862,7 +931,7 @@ export function App(): React.JSX.Element {
   // The Employees area opens the default employee's conversation; the roster stays at its own view.
   const employeesLandingRef = useRef<() => void>(() => {});
   const employeesLandingPending = useRef<boolean | null>(null);
-  if (employeesLandingPending.current === null) employeesLandingPending.current = isBareLanding();
+  if (employeesLandingPending.current === null) employeesLandingPending.current = landing === "conversation";
   // The newest thread is only adopted if the thread list arrives within this window; after it the
   // empty conversation stays, so the page never jumps late.
   const [employeesLandingWaitOver, setEmployeesLandingWaitOver] = useState(false);
@@ -1207,14 +1276,16 @@ export function App(): React.JSX.Element {
       !teamDirectory.workspaces.some((item) => item.workspaceId === firstRunSeed.result?.workspaceId) &&
       !teamDirectory.error,
   );
+  // The seed creates a workspace only for an account that has none, so an account with one does not wait for it.
+  const seedSettled = firstRunSeed.completed || hasTeamWorkspaces;
   const workspaceAuthorityReady =
     roomRoute.ready &&
     (!teamIdentityAvailable || teamDirectory.verified) &&
-    firstRunSeed.completed &&
+    seedSettled &&
     !seededWorkspacePending;
   // A link that cannot open is an answer, not a check that still runs, so the page says so.
   const roomLinkProblem =
-    teamDirectory.verified && firstRunSeed.completed && !seededWorkspacePending
+    teamDirectory.verified && seedSettled && !seededWorkspacePending
       ? roomRoute.problem
       : null;
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
@@ -1258,7 +1329,7 @@ export function App(): React.JSX.Element {
       return next;
     });
   }, [personalThreads]);
-  const urlSynced = useRef(false);
+  const urlSynced = useRef(landing === "roster");
   const syncedView = useRef<MainView | null>(null);
   const historyTraversal = useRef(false);
   // Only a navigation the person asked for adds a history step. Restoring a
@@ -1460,6 +1531,14 @@ export function App(): React.JSX.Element {
     !teamDirectory.error &&
     !teamWorkspaceId &&
     !restrictedTeamMember;
+  // A team member opens most of the same pieces, so both scopes wait only for verified access.
+  const accessVerified = signedIn && workspaceAuthorityReady;
+  useEffect(() => {
+    if (accessVerified) return whenIdle(() => void preloadAppViews());
+  }, [accessVerified]);
+  useEffect(() => {
+    if (accessVerified && teamIdentityAvailable && orchestratorName) rememberSignedInAccount(orchestratorName.trim().toLowerCase());
+  }, [accessVerified, teamIdentityAvailable, orchestratorName]);
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
   setSavedLibraryActor(privateDataEnabled ? orchestratorName : null);
   const savedRepos = useSavedRepos(privateDataEnabled ? orchestratorName : null);
@@ -1582,7 +1661,10 @@ export function App(): React.JSX.Element {
     setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
   }, [teamWorkspaceId, orchestratorName]);
-  const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
+  // The composer of a personal thread is the only reader. Once read, the list stays for the next visit.
+  const projectsOpened = useRef(false);
+  if (mainView === "threads") projectsOpened.current = true;
+  const projectContexts = useProjectContexts(privateDataEnabled && projectsOpened.current ? orchestratorName : null);
   useEffect(() => updateWorkDraft({ projectContextId: "" }), [signedIn, orchestratorName, updateWorkDraft]);
   // Per-session composer draft: a scope change loads that scope's draft
   // instead of writing the old text into it; otherwise edits persist after 300 ms idle.
@@ -1828,6 +1910,8 @@ export function App(): React.JSX.Element {
     const seeded = firstRunSeed.result;
     if (!seeded || handledSeed.current === seeded) return;
     handledSeed.current = seeded;
+    // The early reads left before the seed added this.
+    if (seeded.createdWorkspace || seeded.createdAgents.length > 0) dropEarlyReads();
     if (seeded.createdWorkspace) void teamDirectory.refresh();
     if (seeded.createdAgents.length > 0) refreshCustomAgents();
   }, [firstRunSeed.result, teamDirectory.refresh, refreshCustomAgents]);
@@ -1874,6 +1958,7 @@ export function App(): React.JSX.Element {
       : harness,
     desktopStatus,
     enabled: privateDataEnabled,
+    live: mainView === "threads",
     identityKey: orchestratorName ?? "",
   });
   const [launchBlocked, setLaunchBlocked] = useState(false);
@@ -1988,8 +2073,14 @@ export function App(): React.JSX.Element {
   // own, so a returning window re-asks instead of trusting the first answer.
   useEffect(() => {
     if (!privateDataEnabled) return;
+    let lastReturn = 0;
     const recheck = () => {
-      if (document.visibilityState === "visible") refreshProviderReadiness();
+      if (document.visibilityState !== "visible") return;
+      // One return sends both events, a moment apart. The first one reads at once.
+      const now = Date.now();
+      if (now - lastReturn < 1_000) return;
+      lastReturn = now;
+      refreshProviderReadiness();
     };
     window.addEventListener("focus", recheck);
     document.addEventListener("visibilitychange", recheck);
@@ -2004,6 +2095,9 @@ export function App(): React.JSX.Element {
   // "Connect a model" opens the provider list in a dialog, so the person stays
   // in the thread they were writing in.
   const [connectModelOpen, setConnectModelOpen] = useState(false);
+  // Mounted from the first opening, so a failed load of its code cannot break a page that never shows it.
+  const [connectModelMounted, setConnectModelMounted] = useState(false);
+  if (connectModelOpen && !connectModelMounted) setConnectModelMounted(true);
   const composerModelGate = useMemo(
     () => ({
       blocked: modelRouteMissing && !teamWorkspaceId,
@@ -2307,6 +2401,7 @@ export function App(): React.JSX.Element {
           return;
         }
         verifiedAccount.current = account;
+        confirmEarlyReads(account);
         identityFailures.current = 0;
         setOrchestratorName(result.agent);
         setAuthMode(result.auth ?? null);
@@ -2335,6 +2430,9 @@ export function App(): React.JSX.Element {
   );
 
   const refreshRuns = useCallback(() => setRefreshToken((token) => token + 1), []);
+  // Counts returns to this tab for the lists without a poll. Tasks, approvals and agents
+  // poll, and a poll reads by itself when the tab shows again.
+  const [tabReturns, setTabReturns] = useState(0);
   // DO state broadcasts hint that runs/approvals changed: trailing 150 ms debounce,
   // at most one refetch per second, and a steady burst still fires within ~1 s.
   const invalidateTimer = useRef<number | undefined>(undefined);
@@ -2526,7 +2624,7 @@ export function App(): React.JSX.Element {
     setSessionsLoaded(false);
     let cancelled = false;
     let answer: { actor: string | null; failed: boolean } | null = null;
-    fetch("/api/sessions", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS) })
+    fetchEarly("/api/sessions", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS) })
       .then(async (response) => {
         // Older backends have no sessions API: stay on the implicit default
         // session and use unscoped run routes instead of erroring.
@@ -2590,7 +2688,7 @@ export function App(): React.JSX.Element {
     listSettled,
     runsSession,
   } = useRetainedRuns(
-    refreshToken,
+    refreshToken + tabReturns,
     selectedSessionId,
     sessionApiAvailable,
     mainView === "diff" || mainView === "work",
@@ -2643,6 +2741,7 @@ export function App(): React.JSX.Element {
     firstRunProgress?.activatedAt,
     firstRunProgress?.dismissedAt,
   ]);
+  const threadOpening = botPage === "pending";
   useEffect(() => {
     if (!privateDataEnabled) {
       setTaskHistoryItems([]);
@@ -2650,16 +2749,15 @@ export function App(): React.JSX.Element {
       setTaskHistoryLoading(false);
       return;
     }
-    if (mainView !== "threads") return;
+    // The history does not show while a thread opens, and the thread that opens has its own.
+    if (mainView !== "threads" || threadOpening) return;
     let cancelled = false;
-    let generation = 0;
     setTaskHistoryLoading(true);
     const scopeQuery =
       sessionApiAvailable && selectedSessionId !== "default"
         ? `?session=${encodeURIComponent(selectedSessionId)}`
         : "";
     const load = async () => {
-      const current = ++generation;
       try {
         const refreshQuery = scopeQuery
           ? `${scopeQuery}&refresh=${refreshToken}`
@@ -2671,24 +2769,27 @@ export function App(): React.JSX.Element {
         };
         if (!response.ok)
           throw new Error(body.error ?? `Task history request failed: ${response.status}`);
-        if (!cancelled && current === generation) {
+        if (!cancelled) {
           setTaskHistoryItems(Array.isArray(body.tasks) ? body.tasks : []);
           setTaskHistoryError(null);
         }
       } catch (error: unknown) {
-        if (!cancelled && current === generation)
+        if (!cancelled)
           setTaskHistoryError(error instanceof Error ? error.message : String(error));
       } finally {
-        if (!cancelled && current === generation) setTaskHistoryLoading(false);
+        if (!cancelled) setTaskHistoryLoading(false);
       }
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 5_000);
+    const poll = createCompletionDrivenPoll({
+      intervalMs: 5_000,
+      load,
+      pause: documentVisibilityPause(),
+    });
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      poll.stop();
     };
-  }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
+  }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView, threadOpening]);
   // The menu counts what needs the person on every page, so the approvals are read on every page.
   const approvalsEnabled = privateDataEnabled;
   const workspaceEventsEnabled =
@@ -2829,7 +2930,6 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     const revive = (force: boolean) => {
       if (privateDataEnabled && (force || agent.readyState !== WebSocket.OPEN)) agent.reconnect();
-      refreshRuns();
       retryIdentity();
     };
     const onVisibility = () => {
@@ -2841,10 +2941,12 @@ export function App(): React.JSX.Element {
       hiddenAt.current = null;
       // iOS freezes background sockets without closing them, so readyState can lie.
       revive(hiddenFor > 15_000);
+      setTabReturns((count) => count + 1);
     };
     const onOnline = () => {
       setOnline(true);
       revive(true);
+      refreshRuns();
     };
     const onOffline = () => setOnline(false);
     document.addEventListener("visibilitychange", onVisibility);
@@ -3980,12 +4082,14 @@ export function App(): React.JSX.Element {
   const hasSignInApproval = pendingApprovals.some(
     (approval) => approval.tool === "browser_sign_in",
   );
+  const modelPickersOpened = useRef(false);
   // Model-by-purpose config: connections + the coding-purpose suggestion list.
-  const modelConfig = useModelConfig(signedIn && workspaceAuthorityReady && !restrictedTeamMember);
-  const agentsDirectory = useAgentsDirectory(
-    signedIn && workspaceAuthorityReady && !restrictedTeamMember,
-    teamWorkspaceId || undefined,
-  );
+  // Both feed the model pickers only, in a personal thread and on the Employees pages.
+  if (accessVerified && ((mainView === "threads" && !teamWorkspaceId) || mainView === "custom-agents"))
+    modelPickersOpened.current = true;
+  const modelPickersEnabled = accessVerified && !restrictedTeamMember && modelPickersOpened.current;
+  const modelConfig = useModelConfig(modelPickersEnabled);
+  const agentsDirectory = useAgentsDirectory(modelPickersEnabled, teamWorkspaceId || undefined);
   const modelConnections = useMemo(
     () =>
       modelConfig.state.kind === "data"
@@ -4010,12 +4114,12 @@ export function App(): React.JSX.Element {
 
   // Connections/agents can change in Settings — refetch each time the user
   // returns to the composer so the pickers never serve a stale snapshot.
-  // Depend on the stable reload callbacks: the hook results are new objects every render, which looped.
-  const reloadModelConfig = modelConfig.reload;
+  // Depend on the stable callbacks: the hook results are new objects every render, which looped.
+  const revalidateModelConfig = modelConfig.revalidate;
   const revalidateAgentsDirectory = agentsDirectory.revalidate;
   useEffect(() => {
-    if (mainView === "threads") reloadModelConfig();
-  }, [mainView, reloadModelConfig]);
+    if (mainView === "threads") revalidateModelConfig();
+  }, [mainView, revalidateModelConfig]);
   useEffect(() => {
     if (mainView === "threads") revalidateAgentsDirectory();
   }, [mainView, revalidateAgentsDirectory]);
@@ -4024,7 +4128,7 @@ export function App(): React.JSX.Element {
   // effect (not the one above, which also re-runs whenever refreshCustomAgents
   // changes identity) so the load fetches it once, after identity is known.
   useEffect(() => {
-    if (mainView !== "threads" || !signedIn) return;
+    if (mainView !== "threads" || !privateDataEnabled) return;
     let cancelled = false;
     void fetch("/api/custom-endpoints", { cache: "no-store" })
       .then(async (response) => {
@@ -4048,7 +4152,7 @@ export function App(): React.JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [mainView, signedIn]);
+  }, [mainView, privateDataEnabled]);
   useEffect(() => {
     if (
       mainView === "tasks" ||
@@ -4166,6 +4270,8 @@ export function App(): React.JSX.Element {
       id: string,
       intent: "bot" | "thread" = "thread",
       signal?: AbortSignal,
+      /** The thread list answered a moment ago, so the thread shows while the resume still runs. */
+      justListed = false,
     ): Promise<"ok" | "failed" | "superseded"> => {
       if (!privateDataEnabled) return "failed";
       const selectionScope = activeSurfaceScopeRef.current;
@@ -4179,6 +4285,18 @@ export function App(): React.JSX.Element {
         openRunInAnalytics(id);
         return "ok";
       }
+      const show = () => {
+        pushThreadUrl();
+        setSelectedSessionId(id);
+        writeRememberedSessionId(id);
+        updateWorkDraft({ customAgentId: threadAgentId(session) });
+        setMobileSessionsOpen(false);
+        setSelectedRunId(null);
+        setBotPage("chat");
+        setBotPageMessage(null);
+        if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
+      };
+      if (justListed) show();
       if (session && id !== "default") {
         try {
           const response = await fetch(`/api/sessions/${encodeURIComponent(id)}/resume`, {
@@ -4231,15 +4349,7 @@ export function App(): React.JSX.Element {
       if (activeSurfaceScopeRef.current !== selectionScope) return "superseded";
       // A newer click already owns the surface; this reply is stale.
       if (selectionTicket !== sessionSelectionSeq.current) return "superseded";
-      pushThreadUrl();
-      setSelectedSessionId(id);
-      writeRememberedSessionId(id);
-      updateWorkDraft({ customAgentId: threadAgentId(session) });
-      setMobileSessionsOpen(false);
-      setSelectedRunId(null);
-      setBotPage("chat");
-      setBotPageMessage(null);
-      if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
+      if (!justListed) show();
       return "ok";
     },
     [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics, updateWorkDraft],
@@ -4319,11 +4429,15 @@ export function App(): React.JSX.Element {
     const creationScope = activeSurfaceScopeRef.current;
     threadCreationPending.current = true;
     try {
-      const response = await fetch("/api/sessions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
+      // The composer takes the focus below, so its code loads beside the request.
+      const [response] = await Promise.all([
+        fetch("/api/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }),
+        preloadViews([AgentComposerShell]),
+      ]);
       if (activeSurfaceScopeRef.current !== creationScope) return null;
       if (response.status === 404 || response.status === 405) {
         setSessionApiAvailable(false);
@@ -4420,7 +4534,8 @@ export function App(): React.JSX.Element {
         throw new Error("Another thread is being created. Wait, then try again.");
       threadCreationPending.current = true;
       try {
-        const session = await createAgentThread(profile, signal);
+        // The employee's composer takes the focus below, so its code loads beside the request.
+        const [session] = await Promise.all([createAgentThread(profile, signal), preloadViews([BotRuntimeChat])]);
         if (activeSurfaceScopeRef.current !== creationScope) return null;
         setSessionRegistryOwner(orchestratorName);
         setWebSessions((current) => [session, ...current.filter((item) => item.id !== session.id)]);
@@ -4512,7 +4627,7 @@ export function App(): React.JSX.Element {
   // its details; the Employees landing (bare `/`, the rail) passes showDetails: false
   // so the details panel stays closed by default.
   const openBotPanel = useCallback(
-    (agentId?: string, { showDetails = true }: { showDetails?: boolean } = {}) => {
+    (agentId?: string, { showDetails = true, justListed = false }: { showDetails?: boolean; justListed?: boolean } = {}) => {
       if (teamWorkspaceId) {
         openView("custom-agents");
         return;
@@ -4537,7 +4652,7 @@ export function App(): React.JSX.Element {
         // a failed or slow resume must not leave another bot's composer live here.
         setBotPage("pending");
         setBotPageMessage(null);
-        const opening = handleSelectSession(latest.id, "bot");
+        const opening = handleSelectSession(latest.id, "bot", undefined, justListed);
         const ticket = sessionSelectionSeq.current;
         void opening.then((result) => {
           // A newer selection owns the surface; it decides what shows.
@@ -4575,7 +4690,7 @@ export function App(): React.JSX.Element {
     if (!employeesLandingEligible) return;
     if (!threadsLoading) {
       employeesLandingPending.current = false;
-      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false });
+      if (!employeesLandingWaitOver) openBotPanel(undefined, { showDetails: false, justListed: true });
       else setBotPage("empty");
     } else if (employeesLandingWaitOver) {
       employeesLandingPending.current = false;
@@ -4805,6 +4920,12 @@ export function App(): React.JSX.Element {
 
   const pickSuggestion = (prompt: string) => focusComposerDraft(setTask, prompt);
 
+  /** `withViews` for a step that leaves this view: dropped when the person went elsewhere while the code loaded. */
+  const withViewsFromHere = (views: readonly Preloadable[], step: () => void) =>
+    withViews(views, () => {
+      if (currentNavigation.current.view === mainView) step();
+    });
+
   // First-run flow (personal workspace, native sign-in). Each step comes from
   // the saved draft plus live readiness, so a reload resumes in place.
   const firstRunDraft = firstRunProgress?.draftTask ?? null;
@@ -4880,6 +5001,7 @@ export function App(): React.JSX.Element {
     });
   };
   const createFirstRunEmployee = async (templateId: string): Promise<void> => {
+    const { EMPLOYEE_TEMPLATES } = await import("./employee-templates");
     const template = EMPLOYEE_TEMPLATES.find((item) => item.id === templateId);
     if (!template) return;
     const profile = await createEmployeeAgent(template);
@@ -5015,12 +5137,16 @@ export function App(): React.JSX.Element {
   // task composer never opens blank after a normal exchange. Nothing runs here.
   const prepareWork = (seed?: string) => {
     if (seed && !task.trim()) setTask(seed);
-    setConversationMode("work");
-    window.setTimeout(() => {
-      document
-        .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-        ?.focus();
-    }, 0);
+    withViews([TaskComposer], () => {
+      // Another thread was opened while the code loaded.
+      if (selectedSessionIdRef.current !== selectedSessionId) return;
+      setConversationMode("work");
+      window.setTimeout(() => {
+        document
+          .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
+          ?.focus();
+      }, 0);
+    });
   };
 
   if (orchestratorName === null && identityIssue === null) {
@@ -5331,6 +5457,9 @@ export function App(): React.JSX.Element {
   pagePanelShown.current = destinationPanel !== null;
   const togglePagePanel = destinationPanel ? toggleSessionsCollapsed : undefined;
 
+  // The landing effect moves this same commit to Home, so the shared rooms must not start their reads.
+  const teamLanding =
+    mainView === "threads" && Boolean(teamWorkspaceId) && botPage !== "chat" && employeesLandingPending.current === true;
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   const checklistDerived: ChecklistItemId[] = [];
@@ -5857,7 +5986,7 @@ export function App(): React.JSX.Element {
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
                     routinesEnabled={privateDataEnabled && !teamWorkspaceId}
                     questionsEnabled={privateDataEnabled && !teamWorkspaceId}
-                    routinesRefreshToken={refreshToken}
+                    routinesRefreshToken={refreshToken + tabReturns}
                     onRepeatTask={
                       !teamWorkspaceId
                         ? (run) => setRepeatSource(routineSourceFromRun(run))
@@ -6163,7 +6292,7 @@ export function App(): React.JSX.Element {
                 onAskEmployee={askEmployee}
                 onStartJob={openStartJob}
               />
-            ) : mainView === "threads" && teamWorkspaceId ? (
+            ) : teamLanding ? null : mainView === "threads" && teamWorkspaceId ? (
               <CollaborationView
                 key={`${orchestratorName}:${teamWorkspaceId}`}
                 workspaceId={teamWorkspaceId}
@@ -6228,12 +6357,7 @@ export function App(): React.JSX.Element {
                       className="absolute inset-0 bg-(--overlay)"
                       onClick={() => setMobileSessionsOpen(false)}
                     />
-                    <Dialog defaultOpen modal="trap-focus" onOpenChange={(next) => { if (!next) setMobileSessionsOpen(false); }}>
-                      <DialogContent
-                        position="none"
-                        aria-label="All chats"
-                        className="fixed inset-y-0 left-0 z-50 h-dvh max-h-none w-auto max-w-none rounded-none border-y-0 border-l-0 bg-(--sidebar-surface) pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-overlay animate-enter-x"
-                      >
+                    <ChatListDrawer onClose={() => setMobileSessionsOpen(false)}>
                         <SessionsSidebar
                           variant="sessions"
                           sessions={sessions}
@@ -6253,8 +6377,7 @@ export function App(): React.JSX.Element {
                           onToggleCollapse={() => setMobileSessionsOpen(false)}
                           className="rounded-none border-0"
                         />
-                      </DialogContent>
-                    </Dialog>
+                    </ChatListDrawer>
                   </div>
                 ) : null}
 
@@ -6571,6 +6694,7 @@ export function App(): React.JSX.Element {
                             key={chatAgentName}
                             runId={chatAgentName}
                             sessionId={selectedSessionId}
+                            shown={threadHasWork && !runtimeMainEmployee}
                           />
                         ) : null}
                         {chat.messages.length > 0 ? (
@@ -6635,7 +6759,7 @@ export function App(): React.JSX.Element {
                           id="chat-browser-panel"
                           className={runDetailsOpen ? "contents" : "hidden md:contents"}
                         >
-                          <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} />
+                          <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} quiet={!chatResponseActive} />
                         </div>
                       ) : null}
 
@@ -7182,8 +7306,10 @@ export function App(): React.JSX.Element {
                 }}
                 onApplyIntake={(prompt) => {
                   setTask(prompt);
-                  setMainView("threads");
-                  focusVisibleComposerSoon();
+                  withViewsFromHere(THREAD_CODE, () => {
+                    setMainView("threads");
+                    focusVisibleComposerSoon();
+                  });
                 }}
                 shareUrlFor={async (runId) => {
                   const response = await fetch("/api/swarm/share", {
@@ -7655,7 +7781,7 @@ export function App(): React.JSX.Element {
             </div>
           ) : null}
 
-          {privateDataEnabled && !teamWorkspaceId ? (
+          {connectModelMounted && privateDataEnabled && !teamWorkspaceId ? (
             <ConnectModelDialog
               open={connectModelOpen}
               ready={!composerModelGate.blocked}
@@ -7704,7 +7830,7 @@ export function App(): React.JSX.Element {
             />
           ) : null}
 
-          <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
+          {shortcutsMounted ? <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} /> : null}
           {commandPaletteMounted ? (
             <CommandPalette
               open={commandMenuOpen}
@@ -7739,9 +7865,11 @@ export function App(): React.JSX.Element {
               }}
               newTaskBlockedReason={taskCreationBlocker ?? undefined}
               onOpenBot={(bot, focusComposer) => {
-                if (bot.roomId) setSharedRoomId(bot.roomId);
-                openView("threads");
-                if (focusComposer) focusVisibleComposerSoon();
+                withViewsFromHere(focusComposer ? THREAD_CODE : [], () => {
+                  if (bot.roomId) setSharedRoomId(bot.roomId);
+                  openView("threads");
+                  if (focusComposer) focusVisibleComposerSoon();
+                });
               }}
               onOpenChat={(hit) => {
                 setSharedRoomId(hit.roomId);

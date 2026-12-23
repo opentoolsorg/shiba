@@ -1,5 +1,6 @@
 import { legacyDashboardTargetForPath, mergeDashboardRedirectTarget } from "@shiba/shared";
 import { getAgentByName, routeAgentRequest } from "agents/routing";
+import { orchestratorStub } from "../platform/do-resolver.js";
 import { handleAccessRequests } from "../access-requests-routes.js";
 import { handleActivity } from "../activity-routes.js";
 import { handleAgentHostAdmin, handleAgentHostDevice } from "../agent-host-routes.js";
@@ -887,7 +888,7 @@ export const handlers = {
       if (name.startsWith(WEB_SESSION_PREFIX)) {
         const parsed = parseSessionAgentName(name);
         if (parsed && parsed.sessionId !== DEFAULT_SESSION_ID) {
-          const userStub = await getAgentByName(env.WorkOrchestrator, currentUserId);
+          const userStub = orchestratorStub(env.WorkOrchestrator, currentUserId);
           const checkRes = await userStub.fetch(
             `https://internal/internal/web-sessions/${encodeURIComponent(parsed.sessionId)}`,
           );
@@ -939,6 +940,8 @@ export const handlers = {
         canonicalAgentPath === url.pathname
           ? request
           : new Request(new URL(`${canonicalAgentPath}${url.search}`, url.origin), request);
+      if (agentRequest.method === "GET" && !agentRequest.headers.has("Upgrade"))
+        return orchestratorStub(env.WorkOrchestrator, name).fetch(agentRequest);
       const agent = await getAgentByName(env.WorkOrchestrator, name);
       return agent.fetch(agentRequest);
     }

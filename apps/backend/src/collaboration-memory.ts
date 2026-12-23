@@ -1,10 +1,8 @@
 import type { Env } from "./env.js";
 import {
   CollaborationStoreError,
-  getCollaborationMembership,
-  getCollaborationRoom,
   humanActorId,
-  isCollaborationSlackRoomAudienceAuthorized,
+  readCollaborationRoomAccess,
   type CollaborationScope,
 } from "./collaboration-store.js";
 import { redactSecrets } from "./security.js";
@@ -45,10 +43,9 @@ function note(row: Record<string, unknown>): CollaborationMemoryNote {
 }
 
 async function requireAccess(env: Env, scope: CollaborationScope, roomId: string, write = false) {
-  const room = await getCollaborationRoom(env, scope, roomId);
-  const membership = await getCollaborationMembership(env, scope, roomId, humanActorId(scope.userId));
+  const { room, membership, audienceAuthorized } = await readCollaborationRoomAccess(env, scope, roomId, humanActorId(scope.userId));
   if (!room || !membership || membership.actorKind !== "human" || !membership.capabilities.includes("room.read") ||
-      !await isCollaborationSlackRoomAudienceAuthorized(env, scope, roomId) ||
+      !audienceAuthorized ||
       (write && !membership.capabilities.includes("message.send"))) {
     throw new CollaborationStoreError("Room memory is unavailable to this participant.", 404);
   }
