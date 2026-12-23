@@ -5,6 +5,7 @@ import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { getJob, listJobs, removeJob } from "../../jobs-client";
 import { useTeamAiGate } from "../../team-ai-gate";
 import { formatTimeAgo } from "../../ui-helpers";
+import { takeLibraryTarget } from "../knowledge/library-open-intent";
 import { ComposerModelGateProvider, ComposerModelNotice } from "../ComposerModelGate";
 import { LoadErrorState } from "../LoadErrorState";
 import { viewButtonClass } from "../ui/button-classes";
@@ -88,6 +89,13 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
     }
   }, [workspaceId]);
   useEffect(() => void refresh(), [refresh]);
+
+  // The Library opens one result here.
+  const [fromLibrary] = useState(() => takeLibraryTarget("jobs")?.id);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it opens once.
+  useEffect(() => {
+    if (fromLibrary) void show(fromLibrary);
+  }, []);
 
   async function show(id: string) {
     wanted.current = id;

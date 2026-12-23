@@ -162,6 +162,7 @@ import {
 import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { queueLibraryTarget } from "./components/knowledge/library-open-intent";
 import { readLastEmployee, rememberLastEmployee } from "./last-employee";
 import { leaveRuntimeDraft, queueRuntimeMessage } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
@@ -7247,6 +7248,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   void startSidebarAgentThread(
                     customAgentRecords.find((profile) => profile.id === agentId),
                   );
+                }}
+                onAddFiles={() => openView("files")}
+                onOpen={(target) => {
+                  queueLibraryTarget(target);
+                  openView(target.view);
                 }}
               />
             ) : mainView === "files" ? (

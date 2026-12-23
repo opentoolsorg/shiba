@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Library** is in the main menu, between **Work** and **Apps**. It shows files, media, notes, pages, finished jobs and the output of runs in one place, with search and a tab for each type. A note, a page or a job opens on its own page, and **Add files** opens the upload page. Private notes and job results show only to their owner. **Files**, **Notes**, **Pages** and **Projects** are now under **Library** in place of **More**.
 - Ready-made jobs offer an example. **Use an example** fills in a call, a brief or a meeting, and **Use an example file** adds a small CSV for **Ask a file** and **Ads**. So a new team can get a first result without its own data. A job page also says when the team has no AI key, and links to the setting.
 - **Settings → AI and spending** helps with the first AI key. It says what a key is and links to the page of the provider that makes one. **Save** tests a new key at once and says when the provider refuses it. A key that works leads back to the setup on **Home**.
 - AI employees answer in a team's group chats. Mention one, and it answers in the thread for everyone. A follow-up in that thread needs no mention. At most three employees answer one message. The company's AI key pays, and each answer counts toward the daily limit. In a group chat, an employee has no connected apps and no private notes. Coding work still needs **Request employee work** and an approval.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const libraryFileTypeSchema = z.enum(["images", "documents", "code", "spreadsheets", "audio-video", "other"]);
+export const libraryFileTypeSchema = z.enum(["images", "documents", "code", "spreadsheets", "audio-video", "notes", "pages", "results", "other"]);
 export type LibraryFileType = z.infer<typeof libraryFileTypeSchema>;
 
 const extension = (name: string) => {
@@ -22,7 +22,7 @@ export function libraryFileTypeFor(mime: string, name: string): LibraryFileType 
 }
 
 export const librarySourceSchema = z.object({
-  kind: z.enum(["knowledge-file", "run-attachment", "run-deliverable", "workspace-archive", "output-archive"]),
+  kind: z.enum(["knowledge-file", "run-attachment", "run-deliverable", "workspace-archive", "output-archive", "note", "page", "job"]),
   label: z.string(),
   runId: z.string().optional(),
   sessionId: z.string().optional(),
@@ -49,6 +49,8 @@ export const libraryItemSchema = z.object({
   description: z.string(),
   downloadPath: z.string().optional(),
   previewPath: z.string().optional(),
+  /** What opens on its own page in the dashboard, in place of a download. */
+  open: z.object({ view: z.enum(["notes", "pages", "jobs"]), id: z.string(), scope: z.enum(["personal", "workspace"]).optional() }).optional(),
   source: librarySourceSchema,
 });
 export type LibraryItem = z.infer<typeof libraryItemSchema>;
@@ -75,6 +77,6 @@ export const libraryResponseSchema = z.object({
   deletedItems: z.array(libraryItemSchema),
   truncated: z.boolean(),
   incomplete: z.boolean(),
-  incompleteSources: z.array(z.enum(["files", "runs", "archives", "agents"])).optional(),
+  incompleteSources: z.array(z.enum(["files", "runs", "archives", "agents", "notes", "pages", "results"])).optional(),
 });
 export type LibraryResponse = z.infer<typeof libraryResponseSchema>;

@@ -2,6 +2,7 @@
 import type { AgentJob } from "@shiba/shared";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { queueLibraryTarget } from "../knowledge/library-open-intent";
 import { JobsView } from "./JobsView";
 
 afterEach(() => {
@@ -89,6 +90,13 @@ describe("JobsView", () => {
     await waitFor(() => expect((screen.getByLabelText("File") as HTMLSelectElement).value).toBe("file_x"));
     expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe("Who is late, and how much do they owe?");
     expect(screen.queryByRole("button", { name: "Use an example file" })).toBeNull();
+  });
+
+  it("opens the result that a person chose in the Library", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith(ready.id) ? { job: ready } : { jobs: [ready] })));
+    queueLibraryTarget({ view: "jobs", id: ready.id });
+    render(<JobsView workspaceId={null} />);
+    expect(await screen.findByRole("heading", { name: "Launch call" })).toBeTruthy();
   });
 
   it("keeps the pasted call and shows the reason when the job fails", async () => {
