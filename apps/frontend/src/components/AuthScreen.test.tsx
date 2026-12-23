@@ -45,7 +45,7 @@ describe("AuthScreen", () => {
     const onSignedIn = vi.fn(); render(<AuthScreen onSignedIn={onSignedIn} />);
     fireEvent.click(await screen.findByRole("button", { name: "Create account" })); fillSignIn();
     fireEvent.click(screen.getAllByRole("button", { name: "Create account" })[0]!);
-    expect(await screen.findByText(/^Check your email and open the verification link/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
     expect(onSignedIn).not.toHaveBeenCalled();
   });
 
@@ -117,10 +117,13 @@ describe("AuthScreen", () => {
     const onSignedIn = vi.fn(), token = "b".repeat(64);
     render(<AuthScreen onSignedIn={onSignedIn} invitationToken={token} />);
     await act(async () => {});
-    expect((screen.getByLabelText(/invitation token/i) as HTMLInputElement).value).toBe(token);
+    // The link holds the token, so the form does not ask for it.
+    expect(screen.queryByLabelText(/invitation token/i)).toBeNull();
     fillSignIn();
     fireEvent.click(screen.getByRole("button", { name: "Create team account" }));
-    expect((await screen.findByText(/check your email and open/i)).textContent).toContain("your workspace opens");
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
+    expect(screen.getByText("owner@example.com").parentElement!.textContent).toContain("your workspace opens");
+    expect(screen.queryByRole("button", { name: "Create team account" })).toBeNull();
     expect(signUp).toHaveBeenCalledWith(expect.objectContaining({ email: "owner@example.com", callbackURL: "/app/?email_verified=1" }),
       expect.objectContaining({ headers: { "x-shiba-workspace-invitation": token } }));
     expect(JSON.stringify(fetcher.mock.calls)).not.toContain(token);
@@ -128,6 +131,15 @@ describe("AuthScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
     await act(async () => {});
     expect(fetcher).toHaveBeenCalledWith("/api/auth/send-verification-email", expect.objectContaining({ method: "POST" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use another email address" }));
+    expect((screen.getByLabelText(/email/i) as HTMLInputElement).value).toBe("owner@example.com");
+    expect(screen.getByRole("button", { name: "Create team account" })).toBeTruthy();
+    cleanup();
+    // The email link opens the sign-in form with the address in it.
+    window.history.replaceState(null, "", "/app/?email_verified=1");
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    await act(async () => {});
+    expect((screen.getByLabelText(/email/i) as HTMLInputElement).value).toBe("owner@example.com");
   });
 
   it("offers a rate-limited resend when sign-in is refused for an unverified email", async () => {
@@ -331,7 +343,13 @@ describe("AuthScreen", () => {
     policies(); const token = "d".repeat(64); window.history.replaceState(null, "", `/#invite=${token}`);
     render(<AuthScreen onSignedIn={vi.fn()} />); await act(async () => {});
     expect(window.location.hash).toBe("");
-    expect((screen.getByLabelText(/invitation token/i) as HTMLInputElement).value).toBe(token);
+    expect(screen.getByRole("heading", { name: "Join your team" })).toBeTruthy();
+    expect(screen.queryByLabelText(/invitation token/i)).toBeNull();
+    signUp.mockResolvedValue({ data: { user: { emailVerified: false } } });
+    fillSignIn();
+    fireEvent.click(screen.getByRole("button", { name: "Create team account" }));
+    await screen.findByRole("heading", { name: "Check your email" });
+    expect(signUp).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ headers: { "x-shiba-workspace-invitation": token } }));
   });
 
   it("shows the server error and re-enables the button", async () => {

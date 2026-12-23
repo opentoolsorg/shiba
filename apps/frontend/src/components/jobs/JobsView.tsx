@@ -1,9 +1,11 @@
 /** Ready-made jobs: start one with what you have, read the draft, and open earlier ones. */
-import type { AgentJob, AgentJobKind, AgentJobSummary } from "@shiba/shared";
+import type { AgentJob, AgentJobKind, AgentJobSummary, TeamWorkspaceMember } from "@shiba/shared";
 import { Trash2 } from "lucide-react";
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { getJob, listJobs, removeJob } from "../../jobs-client";
+import { useTeamAiGate } from "../../team-ai-gate";
 import { formatTimeAgo } from "../../ui-helpers";
+import { ComposerModelGateProvider, ComposerModelNotice } from "../ComposerModelGate";
 import { LoadErrorState } from "../LoadErrorState";
 import { viewButtonClass } from "../ui/button-classes";
 import { confirmAction } from "../ui/ConfirmDialog";
@@ -57,7 +59,16 @@ const TABS = (Object.keys(JOBS) as AgentJobKind[]).filter((kind) => kind !== "se
 
 const message = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
-export function JobsView({ workspaceId, initialKind = "call_followup" }: { workspaceId: string | null; initialKind?: AgentJobKind }): JSX.Element {
+const NOBODY: readonly TeamWorkspaceMember[] = [];
+
+export function JobsView({ workspaceId, initialKind = "call_followup", workspaceMembers = NOBODY, onOpenAiSettings }: {
+  workspaceId: string | null;
+  initialKind?: AgentJobKind;
+  /** Names who can connect the AI key, for a member. */
+  workspaceMembers?: readonly TeamWorkspaceMember[];
+  onOpenAiSettings?: () => void;
+}): JSX.Element {
+  const { gate } = useTeamAiGate({ workspaceId, members: workspaceMembers, onOpenAiSettings, purpose: "start a job" });
   const [jobs, setJobs] = useState<AgentJobSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [open, setOpen] = useState<AgentJob | null>(null);
@@ -166,6 +177,9 @@ export function JobsView({ workspaceId, initialKind = "call_followup" }: { works
               <h1 className="text-xl font-semibold text-(--fg)">{JOBS[kind].label}</h1>
               <p className="mt-1 max-w-prose text-sm leading-6 text-(--muted-foreground-2)">{JOBS[kind].about}</p>
             </div>
+            {workspaceId ? (
+              <ComposerModelGateProvider value={gate}><ComposerModelNotice id="jobs-ai-notice" /></ComposerModelGateProvider>
+            ) : null}
             <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
             <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
             <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>

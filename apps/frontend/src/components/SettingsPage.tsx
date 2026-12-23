@@ -299,6 +299,7 @@ function ScopedSettingsPage({
   onSelectSection,
   onChanged,
   onChatWithEmployee,
+  onOpenHome,
 }: {
   section: string;
   workspaceId?: string;
@@ -309,12 +310,13 @@ function ScopedSettingsPage({
   onSelectSection: (section: string) => void;
   onChanged?: () => void;
   onChatWithEmployee?: () => void;
+  onOpenHome?: () => void;
 }): JSX.Element {
   switch (section) {
     case "workspace":
       return <WorkspaceSettings workspaceId={workspaceId} onOpenTeam={onOpenTeam} onSelectWorkspace={onSelectWorkspace} onChanged={onChanged} />;
     case "ai":
-      return <AiSettings workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} />;
+      return <AiSettings workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} />;
     case "members":
       return <MembersSettings workspaceId={workspaceId} actorId={actorId} onOpenTeam={onOpenTeam} />;
     case "connections":
@@ -450,6 +452,7 @@ export function SettingsPage({
             onSelectSection={handleSectionChange}
             onChanged={onChanged}
             onChatWithEmployee={onChatWithEmployee}
+            onOpenHome={onNavigate ? () => onNavigate("home") : undefined}
           />
         ) : activeSection === "team" ? (
           <TeamWorkspaceView

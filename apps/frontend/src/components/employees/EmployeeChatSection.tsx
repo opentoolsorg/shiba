@@ -1,36 +1,16 @@
 /** One member's private chat with a team employee. The company's own AI key pays, so this asks for the key, never for the member's models. */
-import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import type { TeamWorkspaceMember, WorkspaceAiStatus } from "@shiba/shared";
+import { type JSX, useMemo } from "react";
+import type { TeamWorkspaceMember } from "@shiba/shared";
 import { employeeRole } from "../../employee-roles";
-import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
+import { useTeamAiGate } from "../../team-ai-gate";
 import { BotRuntimeChat } from "../bot/BotRuntimeChat";
-import { ComposerModelGateProvider, type ComposerModelGateValue } from "../ComposerModelGate";
+import { ComposerModelGateProvider } from "../ComposerModelGate";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { MUTED } from "./employee-styles";
 
-const OPEN: ComposerModelGateValue = { blocked: false };
-const CHECKING: ComposerModelGateValue = { blocked: false, checking: true };
+const NOBODY: readonly TeamWorkspaceMember[] = [];
 
-/** Why the composer waits. Only the server's answer blocks it: while the status is unknown, the send itself reports a failure. */
-function aiGate(status: WorkspaceAiStatus | null, members: readonly TeamWorkspaceMember[], onOpenAiSettings?: () => void): ComposerModelGateValue {
-  if (!status) return OPEN;
-  // The server lists saved keys only for owners and admins, so the list says who may change the setting.
-  const manager = status.keys !== undefined;
-  const onConnect = manager ? onOpenAiSettings : undefined;
-  if (!status.provider || !status.model) {
-    const person = members.find((member) => member.role === "owner") ?? members.find((member) => member.role === "admin");
-    const notice = manager
-      ? "Connect an AI key to chat with employees."
-      : `Ask ${person ? (person.displayName ?? person.userId) : "a workspace owner"} to connect an AI key.`;
-    return { blocked: true, notice, action: "Connect an AI key", onConnect };
-  }
-  if (status.repliesToday >= status.dailyReplyLimit) {
-    return { blocked: true, notice: "Your company reached its daily limit of AI replies. An owner or admin can change it.", action: "Change the limit", onConnect };
-  }
-  return OPEN;
-}
-
-export function EmployeeChatSection({ employee, employees = [], workspaceId, workspaceMembers = [], onOpenAiSettings }: {
+export function EmployeeChatSection({ employee, employees = [], workspaceId, workspaceMembers = NOBODY, onOpenAiSettings }: {
   employee: CustomAgentWire;
   employees?: readonly CustomAgentWire[];
   workspaceId: string;
@@ -38,26 +18,7 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
   /** Opens "AI for this workspace". Shown only to an owner or admin. */
   onOpenAiSettings?: () => void;
 }): JSX.Element {
-  const [status, setStatus] = useState<WorkspaceAiStatus | null>(null);
-  const [checked, setChecked] = useState(false);
-  const refresh = useCallback(async () => {
-    try {
-      const { settings } = await teamWorkspaceRequest<{ settings: WorkspaceAiStatus }>("/api/org/model-keys/settings", { headers: teamWorkspaceHeaders(workspaceId) });
-      setStatus(settings);
-    } catch {
-      setStatus(null);
-    } finally {
-      setChecked(true);
-    }
-  }, [workspaceId]);
-  useEffect(() => {
-    void refresh();
-    // An owner may connect the key in another tab or on another computer.
-    const onFocus = () => void refresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [refresh]);
-  const gate = useMemo(() => checked ? aiGate(status, workspaceMembers, onOpenAiSettings) : CHECKING, [checked, status, workspaceMembers, onOpenAiSettings]);
+  const { gate, refresh } = useTeamAiGate({ workspaceId, members: workspaceMembers, onOpenAiSettings, purpose: "chat with employees" });
   const names = useMemo(() => Object.fromEntries(employees.map((item) => [item.id, item.config.name])), [employees]);
   const { config, slug, id } = employee;
   return (

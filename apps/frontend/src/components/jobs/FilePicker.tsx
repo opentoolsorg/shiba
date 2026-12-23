@@ -5,16 +5,20 @@ import { listQuestionFiles } from "../../jobs-client";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { formatTimeAgo } from "../../ui-helpers";
 import { viewButtonClass } from "../ui/button-classes";
+import type { ExampleFile } from "./examples";
 import { Field, fieldClass } from "./job-ui";
 
 /** Choose a CSV this person can read, or upload one that only they can see. */
-export function FilePicker({ workspaceId, hint, fileId, disabled, uploading, onFileId, onUploading, onError }: {
+export function FilePicker({ workspaceId, hint, fileId, disabled, uploading, example, onExample, onFileId, onUploading, onError }: {
   workspaceId: string | null;
   hint: string;
   fileId: string;
   disabled: boolean;
   /** The form holds this, so it cannot start a job on the old file during an upload. */
   uploading: boolean;
+  /** Offered to a person who has no CSV here yet. */
+  example?: ExampleFile;
+  onExample?: () => void;
   onFileId: (id: string) => void;
   onUploading: (uploading: boolean) => void;
   onError: (message: string | null) => void;
@@ -63,10 +67,19 @@ export function FilePicker({ workspaceId, hint, fileId, disabled, uploading, onF
           </select>
         )}
       </Field>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <button type="button" className={viewButtonClass} disabled={disabled || uploading} onClick={() => fileInput.current?.click()}>
           {uploading ? "Uploading" : "Upload a CSV"}
         </button>
+        {example && files?.length === 0 ? (
+          <button type="button" className={viewButtonClass} disabled={disabled || uploading}
+            onClick={() => {
+              onExample?.();
+              void upload(new File([example.text()], example.name, { type: "text/csv" }));
+            }}>
+            Use an example file
+          </button>
+        ) : null}
         <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden" aria-label="CSV file"
           onChange={(event) => {
             const file = event.target.files?.[0];

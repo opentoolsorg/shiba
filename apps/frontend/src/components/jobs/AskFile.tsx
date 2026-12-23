@@ -4,6 +4,7 @@ import { startDataQuestion } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
 import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
+import { EXAMPLE_INVOICES, EXAMPLE_QUESTION } from "./examples";
 import { FilePicker } from "./FilePicker";
 import { CopyButton, DataGrid, Field, fieldClass } from "./job-ui";
 
@@ -44,7 +45,7 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
         void submit();
       }}
     >
-      <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} uploading={uploading} onFileId={onFileId} onUploading={setUploading} onError={setError}
+      <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} uploading={uploading} example={EXAMPLE_INVOICES} onExample={() => setQuestion((typed) => typed || EXAMPLE_QUESTION)} onFileId={onFileId} onUploading={setUploading} onError={setError}
         hint="A CSV export with headers, up to 10 MB. Uploaded files are private to you." />
       <Field label="Question" hint="Your AI provider gets the headers, short lists of values, the notes on the file and the result. It does not get the full file. Emails and phone numbers are hidden.">
         {(control) => (
