@@ -2864,7 +2864,12 @@ describe("app Work and Threads routing", () => {
       await screen.findByRole("link", { name: /^Finance Auditor/ });
       expect(window.location.search).toBe("");
     });
-    it.each([["without", false], ["with", true]])("shows only the unavailable state for a personal link opened by a team-only member %s a selected workspace", async (_label, remembered) => {
+    it.each([
+      ["opens an employee of the open team", false, true],
+      ["opens an employee of the open team", true, true],
+      ["shows only the unavailable state for an employee that the open team does not list", false, false],
+      ["shows only the unavailable state for an employee that the open team does not list", true, false],
+    ])("%s from a link without a workspace, for a team-only member (remembered workspace: %s)", async (_label, remembered, listed) => {
       const actor = "teammate@example.com";
       const id = `ws_${"a".repeat(24)}`;
       if (remembered) localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
@@ -2875,15 +2880,16 @@ describe("app Work and Threads routing", () => {
         const path = String(url);
         if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
         if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
-        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: listed ? [employee] : [] });
         return originalFetch(url, options);
       }));
       render(<App />);
-      await screen.findByRole("region", { name: "Employee unavailable" });
+      const [shown, hidden] = listed ? ["Finance Auditor employee page", "Employee unavailable"] : ["Employee unavailable", "Finance Auditor employee page"];
+      await screen.findByRole("region", { name: shown });
       await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(screen.getByRole("region", { name: "Employee unavailable" })).toBeTruthy();
-      expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
-      expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
+      expect(screen.getByRole("region", { name: shown })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: hidden })).toBeNull();
+      if (!listed) expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
       expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id);
     });
     it("refuses a link into a workspace the reader is not a member of, even for an id it can list", async () => {
