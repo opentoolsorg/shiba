@@ -328,6 +328,16 @@ the same words, or the draft that the browser kept. The hire button, the `+` of 
 `+` of the list open the same question. In a team only an owner or admin can create an employee
 (the server decides), so a member has no `+`, and **Hire employee** on the page says who to ask.
 
+**Draft with Shiba** on the same form writes the employee with the workspace's own AI (`EmployeeBuilder.tsx`,
+`employee-builder.ts` in the backend). The person checks each field before **Create employee**, which uses the
+same create route. `POST /api/custom-agents/builder/{draft|change|try}` saves no employee and gives no access.
+An owner or admin may use all three. A member may change and test only an employee that they manage, and an API
+key may use none. Each call counts toward the 100 AI jobs a day of the workspace. A test sends one message to
+the model with no apps, files or memory. The edit form has the same change and test, and it asks the draft and
+the saved version the same message. The browser tab keeps an unsaved draft in `sessionStorage`. **Earlier
+versions** in Setup reads `GET /api/custom-agents/:id/versions`, for managers only, because an old text can hold
+words that a manager took out.
+
 Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; a run and an `in-progress` room task are working; a saved task that nobody asked for is not). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim (`AgentAvatar` draws a dot only for work, a wait or a failure). Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
 
 A person who joined by invitation cannot start a run, whatever their workspace role
