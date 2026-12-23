@@ -3,7 +3,7 @@ import { Activity, Bot, Check, ChevronDown, Copy, Eraser, ListChecks, LoaderCirc
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
-import { employeeRole, type EmployeeRole } from "../../employee-templates";
+import { employeeRole, type EmployeeRole } from "../../employee-roles";
 import { AgentAvatar } from "../AgentAvatar";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "../ui/button-classes";

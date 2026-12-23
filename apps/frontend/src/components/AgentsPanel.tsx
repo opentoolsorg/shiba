@@ -3,7 +3,7 @@ import { type JSX, useId, useState } from "react";
 import { readPinned, writePinned } from "../agent-pins";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
-import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel } from "../employee-templates";
+import { EMPLOYEE_ROLES, employeeRole, employeeRoleLabel } from "../employee-roles";
 import { summarizeAgentStatus } from "../agent-status";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentThreadList, agentRunState, type ThreadRunState } from "./AgentThreadList";
@@ -129,7 +129,7 @@ export function AgentsPanel({
     .sort((a, b) => {
       const roleOrder = (row: AgentRow) => {
         const role = employeeRole(row.agent?.slug, row.agent?.config.roleTemplateId);
-        return role === "custom" ? EMPLOYEE_TEMPLATES.length : EMPLOYEE_TEMPLATES.findIndex((template) => template.id === role);
+        return role === "custom" ? EMPLOYEE_ROLES.length : EMPLOYEE_ROLES.findIndex((template) => template.id === role);
       };
       return roleOrder(a) - roleOrder(b);
     });

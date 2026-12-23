@@ -291,9 +291,16 @@ describe("workspace human-session routes", () => {
     // Bob's job is private to Bob, so it does not count as a result for Alice.
     expect(await start()).toEqual({ ...empty, aiReady: true, appConnected: true, hasEmployee: true, employeeAnswered: true, invited: true });
     f.sqlite.prepare("UPDATE agent_jobs SET created_by=?").run(alice);
+    // One call each for access, for the facts, and for the table that can be missing. None waits for another.
+    const trips = countD1Trips(f.env);
     expect(await start()).toMatchObject({ firstResult: true });
+    expect(trips()).toBe(3);
     auth.userId = eve;
     expect(await start()).toBe(404);
+    f.sqlite.exec("DROP TABLE workspace_ai_daily_usage");
+    expect(await start()).toBe(404);
+    auth.userId = alice;
+    expect(await start()).toBe(500);
   });
   it("creates and accepts with exact authenticated email, and says when no email went out", async () => {
     const f = await fixture();

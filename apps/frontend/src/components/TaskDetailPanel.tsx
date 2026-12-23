@@ -12,7 +12,7 @@ import {
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
-import type { EmployeeRole } from "../employee-templates";
+import type { EmployeeRole } from "../employee-roles";
 import type { TeamWorkItem, TeamWorkPriority, TeamWorkReviewerCandidate } from "../team-work-items";
 import type { TaskReviewDecision, WorkTaskPatch } from "../work-mutations";
 import { AgentAvatar } from "./AgentAvatar";

@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AgentConversationEmpty, AgentPageHeader, AgentSidebar, BotThreadlessState, EmployeeOnboarding, createEmployeeAgent, employeeExamples } from "./AgentExperience";
+import { AgentConversationEmpty, AgentPageHeader, AgentSidebar, BotThreadlessState } from "./AgentExperience";
+import { createEmployeeAgent, employeeExamples } from "../employee-setup";
+import { EmployeeOnboarding } from "./EmployeeOnboarding";
 import { AgentDetailsPanel } from "./AgentDetailsPanel";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { EMPLOYEE_TEMPLATES } from "../employee-templates";

@@ -251,7 +251,7 @@ describe("writable shared Work tasks", () => {
     it("degrades one owner whose access lookup fails instead of failing the list", async () => {
       const f = await fixture();
       const good = await hire(f);
-      await hire(f, f.workspaceId, "flaky");
+      const flaky = await hire(f, f.workspaceId, "flaky");
       await f.send("POST", "", { title: "Good", ownerId: `agent:${good.id}` });
       await f.send("POST", "", { title: "Flaky", ownerId: "agent:flaky" });
       const prepare = f.env.AGENT_AUDIT!.prepare.bind(f.env.AGENT_AUDIT);
@@ -259,7 +259,7 @@ describe("writable shared Work tasks", () => {
         const statement = prepare(sql);
         const bind = statement.bind.bind(statement);
         statement.bind = ((...args: unknown[]) => {
-          if (args.includes("flaky") && sql.includes("org_custom_agents")) throw new Error("D1 unavailable");
+          if (JSON.stringify(args).includes(flaky.id) && sql.includes("org_custom_agents")) throw new Error("D1 unavailable");
           return bind(...args);
         }) as typeof statement.bind;
         return statement;

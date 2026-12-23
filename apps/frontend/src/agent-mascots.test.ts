@@ -13,7 +13,7 @@ import {
 } from "@shiba/shared";
 import { COATS, CREW_WEAR, crew, type Coat, type CrewPart } from "@shiba/shared/crew-art";
 import { MASCOT_WEAR } from "./agent-mascot-parts";
-import type { EmployeeRole } from "./employee-templates";
+import type { EmployeeRole } from "./employee-roles";
 import { agentMascotPreset, avatarStatusFromTask, mascotExpression } from "./agent-mascots";
 
 const key = (look: { shape: string; color: string; eyes: string; acc: string }) => `${look.shape}|${look.color}|${look.eyes}|${look.acc}`;

@@ -45,35 +45,20 @@ import { authClient } from "./auth-client";
 import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-library";
 import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import { AgentChatEmptyState } from "./components/AgentChatEmptyState";
-import { AgentChatHeader } from "./components/AgentChatHeader";
-import { AgentComposerShell } from "./components/AgentComposerShell";
-import {
-  BotThreadlessState,
-  createEmployeeAgent,
-  EmployeeOnboarding,
-  employeeExamples,
-  ONBOARDING_DISMISSED_KEY,
-} from "./components/AgentExperience";
-import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { RAIL_PARTS } from "./components/rail-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
-import { AccessRequestsCard } from "./components/AccessRequestsCard";
-import { TeamStartCard } from "./components/TeamStartCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
 import type { ChatCreateChoice } from "./components/ChatMessageComposer";
-import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import {
   ComposerModelGateProvider,
   isModelConnectionFailure,
   MODEL_SEND_FAILED_MESSAGE,
 } from "./components/ComposerModelGate";
-import { ChatsPanel } from "./components/ChatsPanel";
 import type { IncomingTaskDraft } from "./components/CollaborationView";
 import { teamWorkspaceChoice } from "./components/collaboration-workspace-choice";
-import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { useCustomAgentOptions } from "./custom-agent-options";
@@ -85,15 +70,11 @@ import type {
 } from "./components/FirstRunWizard";
 import type { MailboxCounts, MailboxPanelItem } from "./components/MailboxPanel";
 import type { MemoryCounts } from "./components/MemoryPanel";
-import { RunProgressSummary } from "./components/RunProgressSummary";
-import { RunUsageCard } from "./components/RunUsageSummary";
-import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
+import type { SessionItem } from "./components/SessionsSidebar";
 import { ShibaFigure } from "./components/ShibaMark";
-import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
 import { isTeamScopeSection, normalizeSettingsSection, SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
 import type { TaskHistoryItem } from "./components/TaskHistory";
 import { useTheme } from "./components/ThemeProvider";
-import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
 import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
@@ -114,16 +95,18 @@ import {
   useConversationRoomRealtime,
 } from "./conversation-room-realtime";
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
+import { createEmployeeAgent, employeeExamples, ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import type { EmployeeTemplate } from "./employee-templates";
-import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks } from "./employee-templates";
+import { employeeRole, employeeRoleLabel, starterTasks } from "./employee-roles";
 import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
 } from "./execution-target-input";
 import { useEnrolledInvitation } from "./enrolled-invitation";
+import { confirmEarlyReads, dropEarlyReads, fetchEarly, rememberSignedInAccount } from "./early-reads";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppShell } from "./layouts/AppShell";
-import { lazyView } from "./lazy-view";
+import { lazyView, whenIdle } from "./lazy-view";
 import {
   clearSharedGets,
   codingModelOptions,
@@ -149,7 +132,7 @@ import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
 import { latestEmployeeWork } from "./agent-status";
 import { useEmployeeStatusReader } from "./employee-status";
-import { useCompanyBrainAvailable } from "./components/settings/CompanyBrainSettings";
+import { useCompanyBrainAvailable } from "./company-brain-available";
 import type { ThreadRunState } from "./components/AgentThreadList";
 import { useProjectWorkspaceRoute } from "./project-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
@@ -173,8 +156,9 @@ import {
   writeDraft,
   writeSubmittedDraft,
 } from "./saved";
+import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
-import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
 import { quoteForReply } from "./reply-quote";
 import {
   CHAT_ATTACHMENT_NOTICE,
@@ -283,6 +267,28 @@ const FirstRunThreadGuide = lazyView(() => import("./components/FirstRunFlow").t
 const InviteTeamCard = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.InviteTeamCard })), { quiet: true });
 const TaskHistory = lazyView(() => import("./components/TaskHistory").then((m) => ({ default: m.TaskHistory })), { quiet: true });
 
+const TeamStartCard = lazyView(() => import("./components/TeamStartCard").then((m) => ({ default: m.TeamStartCard })), { quiet: true });
+const AccessRequestsCard = lazyView(() => import("./components/AccessRequestsCard").then((m) => ({ default: m.AccessRequestsCard })), { quiet: true });
+const EmployeeOnboarding = lazyView(() => import("./components/EmployeeOnboarding").then((m) => ({ default: m.EmployeeOnboarding })), { quiet: true });
+const AgentsPanel = lazyView(() => import("./components/AgentsPanel").then((m) => ({ default: m.AgentsPanel })));
+const ChatsPanel = lazyView(() => import("./components/ChatsPanel").then((m) => ({ default: m.ChatsPanel })));
+const SessionsSidebar = lazyView(() => import("./components/SessionsSidebar").then((m) => ({ default: m.SessionsSidebar })));
+const ShortcutsDialog = lazyView(() => import("./components/ShortcutsDialog").then((m) => ({ default: m.ShortcutsDialog })), { quiet: true });
+// The parts of a conversation page are one file, so they show together.
+const AgentChatHeader = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentChatHeader })), { quiet: true });
+const AgentComposerShell = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentComposerShell })), { quiet: true });
+const AgentChatEmptyState = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.AgentChatEmptyState })), { quiet: true });
+const BotThreadlessState = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.BotThreadlessState })));
+const ChatSuggestions = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ChatSuggestions })), { quiet: true });
+const ConversationRoomPresence = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ConversationRoomPresence })), { quiet: true });
+const RemoteAgentStream = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RemoteAgentStream })), { quiet: true });
+const RunProgressSummary = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RunProgressSummary })), { quiet: true });
+const RunUsageCard = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.RunUsageCard })), { quiet: true });
+const ThreadTitleEditor = lazyView(() => import("./components/thread-page").then((m) => ({ default: m.ThreadTitleEditor })), { quiet: true });
+
+// The start screen shows it beside the dashboard, so both come in one file.
+export { ThemedToaster } from "./components/ThemedToaster";
+
 type Preloadable = { preload: () => Promise<unknown>; isLoaded: () => boolean };
 
 /** Loads view code ahead of its first render. A failure is left to that render, which loads again. */
@@ -297,27 +303,31 @@ function withViews(views: readonly Preloadable[], step: () => void): void {
 }
 
 /** A conversation, with either composer that can be on screen. */
-const THREAD_CODE = [BotRuntimeChat, StepTimeline, TaskComposer];
+const THREAD_PAGE = [
+  AgentChatEmptyState, AgentChatHeader, AgentComposerShell, BotThreadlessState, ChatSuggestions,
+  ConversationRoomPresence, RemoteAgentStream, RunProgressSummary, RunUsageCard, ThreadTitleEditor,
+];
+const THREAD_CODE = [BotRuntimeChat, StepTimeline, TaskComposer, ...THREAD_PAGE];
 
 /** The code behind each view a URL can open, so it loads beside the session check. */
 const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
   // A new account starts with the setup screen.
-  threads: [...THREAD_CODE, FirstRunSetup],
-  "custom-agents": [CustomAgentsView],
+  threads: [...THREAD_CODE, AgentsPanel, EmployeeOnboarding, FirstRunSetup],
+  "custom-agents": [CustomAgentsView, AgentsPanel],
   work: [WorkView],
-  home: [DashboardView],
+  home: [DashboardView, TeamStartCard],
   dashboard: [DashboardView],
-  tasks: [TasksHomeView],
+  tasks: [TasksHomeView, AgentsPanel],
   team: [TeamWorkspaceView],
   inbox: [InboxTab, MailboxPanel],
   operations: [OperationalInboxView],
-  collaboration: [CollaborationView],
+  collaboration: [CollaborationView, ChatsPanel],
   approvals: [ApprovalsView],
   analytics: [AnalyticsView],
   activity: [ActivityView],
   diff: [DiffView],
   automations: [AutomationsView],
-  jobs: [JobsView],
+  jobs: [JobsView, AgentsPanel],
   files: [FilesView],
   notes: [NotesEditor],
   pages: [PagesView],
@@ -337,21 +347,12 @@ const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
 /** Loads the pieces that people reach from any first view. */
 export function preloadAppViews(): Promise<void> {
   return preloadViews([
-    AgentDetailsPanel, BotRuntimeChat, ConnectModelDialog, CustomAgentsView,
-    FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel, MemoryPanel, PullRequestCard,
-    ReviewFindings, RunProgressCard, SettingsPage, SettingsPanel, StepTimeline, TaskComposer,
-    TaskConversationCard, TaskHistory, UiBlockQuestions, WorkView,
+    AccessRequestsCard, AgentDetailsPanel, AgentsPanel, BotRuntimeChat, ChatsPanel, ConnectModelDialog,
+    CustomAgentsView, EmployeeOnboarding, FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel,
+    MemoryPanel, PullRequestCard, ReviewFindings, RunProgressCard, SessionsSidebar, SettingsPage,
+    SettingsPanel, ShortcutsDialog, StepTimeline, TaskComposer, TaskConversationCard, TaskHistory,
+    TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
   ]);
-}
-
-/** Runs once the browser is idle. Safari has no requestIdleCallback. */
-function whenIdle(run: () => void): () => void {
-  if (typeof window.requestIdleCallback === "function") {
-    const id = window.requestIdleCallback(run, { timeout: 5_000 });
-    return () => window.cancelIdleCallback(id);
-  }
-  const timer = window.setTimeout(run, 1_000);
-  return () => window.clearTimeout(timer);
 }
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
@@ -531,11 +532,13 @@ type IdentityResult =
   | { issue: IdentityIssue; message: string; auth?: AuthMode };
 
 async function fetchIdentity(attempt = 0): Promise<IdentityResult> {
+  const early = attempt === 0 ? takeWhoamiBootstrap() : null;
+  if (!early) dropEarlyReads();
   let res: Response;
   try {
     // manual: Cloudflare Access answers an expired session with a cross-origin
     // login redirect, which would otherwise surface as an opaque CORS failure.
-    res = await ((attempt === 0 ? takeWhoamiBootstrap() : null) ??
+    res = await (early ??
       fetch("/api/whoami", {
         redirect: "manual",
         cache: "no-store",
@@ -865,6 +868,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const [clearing, setClearing] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [shortcutsMounted, setShortcutsMounted] = useState(false);
+  if (showShortcutsModal && !shortcutsMounted) setShortcutsMounted(true);
   const [commandMenuOpen, setCommandMenuOpen] = useState(false);
   const [commandPaletteMounted, setCommandPaletteMounted] = useState(false);
   if (commandMenuOpen && !commandPaletteMounted) setCommandPaletteMounted(true);
@@ -1318,14 +1323,16 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       !teamDirectory.workspaces.some((item) => item.workspaceId === firstRunSeed.result?.workspaceId) &&
       !teamDirectory.error,
   );
+  // The seed creates a workspace only for an account that has none, so an account with one does not wait for it.
+  const seedSettled = firstRunSeed.completed || hasTeamWorkspaces;
   const workspaceAuthorityReady =
     roomRoute.ready &&
     (!teamIdentityAvailable || teamDirectory.verified) &&
-    firstRunSeed.completed &&
+    seedSettled &&
     !seededWorkspacePending;
   // A link that cannot open is an answer, not a check that still runs, so the page says so.
   const roomLinkProblem =
-    teamDirectory.verified && firstRunSeed.completed && !seededWorkspacePending
+    teamDirectory.verified && seedSettled && !seededWorkspacePending
       ? roomRoute.problem
       : null;
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
@@ -1576,6 +1583,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   useEffect(() => {
     if (accessVerified) return whenIdle(() => void preloadAppViews());
   }, [accessVerified]);
+  useEffect(() => {
+    if (accessVerified && teamIdentityAvailable && orchestratorName) rememberSignedInAccount(orchestratorName.trim().toLowerCase());
+  }, [accessVerified, teamIdentityAvailable, orchestratorName]);
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
   const handleScopeChange = (next: Scope) => {
     if (teamDirectory.loading) return;
@@ -1983,6 +1993,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     const seeded = firstRunSeed.result;
     if (!seeded || handledSeed.current === seeded) return;
     handledSeed.current = seeded;
+    // The early reads left before the seed added this.
+    if (seeded.createdWorkspace || seeded.createdAgents.length > 0) dropEarlyReads();
     if (seeded.createdWorkspace) void teamDirectory.refresh();
     if (seeded.createdAgents.length > 0) refreshCustomAgents();
   }, [firstRunSeed.result, teamDirectory.refresh, refreshCustomAgents]);
@@ -2472,6 +2484,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
           return;
         }
         verifiedAccount.current = account;
+        confirmEarlyReads(account);
         identityFailures.current = 0;
         setOrchestratorName(result.agent);
         setAuthMode(result.auth ?? null);
@@ -2694,7 +2707,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     setSessionsLoaded(false);
     let cancelled = false;
     let answer: { actor: string | null; failed: boolean } | null = null;
-    fetch("/api/sessions", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS) })
+    fetchEarly("/api/sessions", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS) })
       .then(async (response) => {
         // Older backends have no sessions API: stay on the implicit default
         // session and use unscoped run routes instead of erroring.
@@ -4473,11 +4486,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     const creationScope = activeSurfaceScopeRef.current;
     threadCreationPending.current = true;
     try {
-      const response = await fetch("/api/sessions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
+      // The composer takes the focus below, so its code loads beside the request.
+      const [response] = await Promise.all([
+        fetch("/api/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }),
+        preloadViews([AgentComposerShell]),
+      ]);
       if (activeSurfaceScopeRef.current !== creationScope) return null;
       if (response.status === 404 || response.status === 405) {
         setSessionApiAvailable(false);
@@ -5015,6 +5032,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     });
   };
   const createFirstRunEmployee = async (templateId: string): Promise<void> => {
+    const { EMPLOYEE_TEMPLATES } = await import("./employee-templates");
     const template = EMPLOYEE_TEMPLATES.find((item) => item.id === templateId);
     if (!template) return;
     const profile = await createEmployeeAgent(template);
@@ -7954,7 +7972,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             />
           ) : null}
 
-          <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
+          {shortcutsMounted ? <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} /> : null}
           {commandPaletteMounted ? (
             <CommandPalette
               open={commandMenuOpen}

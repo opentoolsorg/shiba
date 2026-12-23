@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import type { EmployeeSurfacesOverview, EmployeeSurfaceSummary } from "@shiba/shared";
 import { AlertTriangle, ArrowRight } from "lucide-react";
-import { employeeRole } from "../../employee-templates";
+import { employeeRole } from "../../employee-roles";
 import { formatTimeAgo } from "../../ui-helpers";
 import { AgentAvatar } from "../AgentAvatar";
 import type { OrganizationEmployee } from "../WorkOrganizationView";

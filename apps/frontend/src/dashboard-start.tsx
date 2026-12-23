@@ -2,6 +2,7 @@ import { type JSX, useEffect, useState } from "react";
 import { invitationFromHash } from "./auth-next";
 import { AuthScreen } from "./components/AuthScreen";
 import { SessionPending } from "./components/SessionPending";
+import { lazyView, whenIdle } from "./lazy-view";
 import { peekWhoamiBootstrap, takeWhoamiBootstrap } from "./whoami-bootstrap";
 
 type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
@@ -15,11 +16,33 @@ async function needsSignIn(): Promise<boolean> {
   return body?.code === "better_auth";
 }
 
-// Only the dashboard asks for confirmation, so the dialog code loads with it.
 const loadDashboard = async () => {
-  const [{ App }, { ConfirmHost }] = await Promise.all([import("./app"), import("./components/ui/ConfirmDialog")]);
-  return { App, ConfirmHost };
+  const { App, ThemedToaster } = await import("./app");
+  return { App, ThemedToaster };
 };
+
+const ConfirmHost = lazyView(() => import("./components/ui/ConfirmDialog").then((m) => ({ default: m.ConfirmHost })), { quiet: true });
+
+const CONFIRM_RETRY_MS = 10_000;
+
+/**
+ * Only a view of the dashboard asks for confirmation, so the dialog loads after the first page.
+ * It shows only once its code is there: a failed load must not take the dashboard away.
+ */
+function IdleConfirmHost(): JSX.Element | null {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let stopped = false;
+    let retry: number | undefined;
+    const load = () => void ConfirmHost.preload().then(
+      () => setLoaded(true),
+      () => { if (!stopped) retry = window.setTimeout(load, CONFIRM_RETRY_MS); },
+    );
+    const cancel = whenIdle(load);
+    return () => { stopped = true; cancel(); window.clearTimeout(retry); };
+  }, []);
+  return loaded ? <ConfirmHost /> : null;
+}
 
 /**
  * Keeps the dashboard code out of the sign-in screen. The dashboard and the
@@ -52,8 +75,9 @@ export function DashboardStart(): JSX.Element {
   // The error boundary shows its "Try again" page.
   if (phase.name === "failed") throw phase.error;
   if (phase.name === "dashboard") {
-    const { App, ConfirmHost } = phase.dashboard;
-    return <><App invitationToken={invitationToken} signedInHere={signIns > 0} /><ConfirmHost /></>;
+    const { App, ThemedToaster } = phase.dashboard;
+    // The toaster is first, so it hears a message that the dashboard sends when it opens.
+    return <><ThemedToaster /><App invitationToken={invitationToken} signedInHere={signIns > 0} /><IdleConfirmHost /></>;
   }
   if (phase.name === "signed-out") {
     return <AuthScreen invitationToken={invitationToken} onSignedIn={() => {

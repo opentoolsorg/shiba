@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
-import { WorkspaceIntegrationRequestError } from "../../workspace-integrations-client";
+import { WorkspaceIntegrationRequestError } from "../../workspace-integration-error";
 
 export type SettingsReadState<T> =
   | { kind: "loading" }

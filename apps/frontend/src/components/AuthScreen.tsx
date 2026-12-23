@@ -11,6 +11,7 @@ import { useEffect, useState, type FormEvent, type JSX } from "react";
 import { authClient } from "../auth-client";
 import { invitationFromHash, signInReturnPath } from "../auth-next";
 import { AUTH_CLIENT_TIMEOUT_MS, AuthTimeoutError, withAuthTimeout } from "../auth-timeout";
+import { forgetSignedInAccount } from "../early-reads";
 import { AccessRequestForm } from "./AccessRequestForm";
 import { ShibaFigure } from "./ShibaMark";
 
@@ -100,6 +101,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
 
   useEffect(() => {
     let cancelled = false;
+    forgetSignedInAccount();
     if (invitationFromHash()) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     void fetch("/api/auth/bootstrap", { cache: "no-store" })
       .then(async (response) => (response.ok ? ((await response.json()) as BootstrapPolicy) : null))

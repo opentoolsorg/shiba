@@ -40,6 +40,13 @@ describe("AuthScreen", () => {
     return fetcher;
   }
 
+  it("forgets the signed-in account, so the next page load asks only for the session", () => {
+    localStorage.setItem("shiba:signed-in-account", "owner@example.com");
+    policies();
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    expect(localStorage.getItem("shiba:signed-in-account")).toBeNull();
+  });
+
   it("requests a reset through the mounted route and keeps the email response generic", async () => {
     window.history.replaceState(null, "", "/auth/forgot");
     const fetcher = policies();

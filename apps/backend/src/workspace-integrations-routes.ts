@@ -5,14 +5,14 @@ import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { rejectCrossOriginMutation } from "./dashboard-mutation.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { isConnectorSetupError, connectorProviderGate, parseCatalogCategory, parseReadiness } from "./integrations-provider-routes.js";
-import { mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog, workspaceAppRequestCreateSchema, workspaceAppRequestDecisionSchema } from "@shiba/shared";
+import { isTeamWorkspaceId, mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog, workspaceAppRequestCreateSchema, workspaceAppRequestDecisionSchema } from "@shiba/shared";
 import {
   WorkspaceIntegrationError, activeWorkspaceAppKeys, assertWorkspaceMemberCurrent, connectionDto, createWorkspaceConnection,
   disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, revokeWorkspaceGrant, saveWorkspaceGrant, testWorkspaceConnection, workspaceEmployeeGrants, workspaceGrantDirectory,
 } from "./workspace-integrations-store.js";
-import { closeAppRequestsForConnection, createWorkspaceAppRequest, decideWorkspaceAppRequest, listWorkspaceAppRequests, withdrawWorkspaceAppRequest } from "./workspace-app-requests-store.js";
+import { closeAppRequestsForConnection, createWorkspaceAppRequest, decideWorkspaceAppRequest, listWorkspaceAppRequests, readWorkspaceAppRequests, withdrawWorkspaceAppRequest } from "./workspace-app-requests-store.js";
 import { decideWorkspaceAction, discoverWorkspaceActions, executeWorkspaceAction, listWorkspaceApprovals, requestWorkspaceAction } from "./workspace-integration-actions.js";
-import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
+import { resolveWorkspaceNativeAccount, resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { membersCanShareInWorkspace } from "./governance/governance-store.js";
 
 const BASE = "/api/workspace-integrations";
@@ -50,6 +50,15 @@ async function parse<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
 function sameMember(left: WorkspaceNativeMember, right: WorkspaceNativeMember | null) {
   return right && left.accountId === right.accountId && left.workspaceId === right.workspaceId && left.userId === right.userId && left.role === right.role && left.version === right.version;
 }
+/** The app request list, read while the ordinary checks run. Null sends the request down the ordinary path, with its own errors. */
+async function readAppRequestsEarly(request: Request, env: Env) {
+  const workspaceId = request.headers.get("X-Shiba-Workspace");
+  if (!isTeamWorkspaceId(workspaceId)) return null;
+  try {
+    const account = await resolveWorkspaceNativeAccount(request, env);
+    return account && await readWorkspaceAppRequests(env, { workspaceId, ...account });
+  } catch { return null; }
+}
 const isListPath = (suffix: string) => suffix === "" || suffix === "/" || suffix === "/connections";
 /** Native authenticated workspace members only; public API credentials cannot select this audience. */
 export async function handleWorkspaceIntegrations(request: Request, env: Env): Promise<Response | null> {
@@ -57,9 +66,14 @@ export async function handleWorkspaceIntegrations(request: Request, env: Env): P
   if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return null;
   if (!request.headers.has("X-Shiba-Workspace") || url.searchParams.has("workspaceId")) return json({ error: "workspace_selector_required" }, 400);
   if (!["GET", "HEAD"].includes(request.method)) { const blocked = rejectCrossOriginMutation(request); if (blocked) return blocked; }
+  const early = request.method === "GET" && url.pathname === `${BASE}/requests` ? readAppRequestsEarly(request, env) : null;
   const auth = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
   if (auth instanceof Response) return auth;
   if (!auth.workspace || auth.principal || auth.orgId !== `team:${auth.workspace.workspaceId}`) return json({ error: "native_workspace_session_required" }, 403);
+  // Both reads must name the same member, role and version. The list came with its own check, so it needs none after it.
+  const list = await early;
+  if (list && list.member.workspaceId === auth.workspace.workspaceId && list.member.userId === auth.workspace.userId
+    && list.member.role === auth.workspace.role && list.member.version === auth.workspace.version) return json(list.answer);
   const member = await resolveWorkspaceNativeMember(request, env, auth.workspace);
   if (!member) return json({ error: "workspace_native_session_required", detail: "Workspace-shared accounts currently require a verified native account. Access-only identities are unavailable for this scope." }, 403);
   try {

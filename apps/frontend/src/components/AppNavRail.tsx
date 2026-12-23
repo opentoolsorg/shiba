@@ -26,15 +26,11 @@ import type { SessionItem } from "./SessionsSidebar";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import type { WebThread } from "../agent-threads";
 import type { EmployeeStatus } from "../agent-status";
-import { employeeRole } from "../employee-templates";
-import { formatTimeAgo, statusLabel } from "../ui-helpers";
+import { employeeRole } from "../employee-roles";
 import { AgentAvatar } from "./AgentAvatar";
-import { AgentSidebar } from "./AgentExperience";
 import { ShibaMark } from "./ShibaMark";
-import { WorkspaceHeaderSwitcher, WorkspaceMenuList } from "./WorkspaceSwitcher";
-import { Dialog, DialogContent } from "./ui/Dialog";
-import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
-import { ListboxOption, ListboxRoot } from "./ui/Listbox";
+import { AccountMenu, AgentSidebar, DrawerThreads, NavigationDrawer } from "./rail-parts";
+import { WorkspaceHeaderSwitcher } from "./WorkspaceSwitcher";
 import {
   APP_AREAS,
   type AppArea,
@@ -112,25 +108,6 @@ export function workspaceLabel(accountEmail: string | null | undefined): {
     return { name, detail: email };
   }
   return { name: email, detail: "This workspace" };
-}
-
-export function navStatusDotClass(status: string, live?: boolean): string {
-  if (live || status === "live" || status === "running") {
-    return "bg-(--primary) animate-pulse-subtle";
-  }
-  if (status === "waiting-approval" || status === "pending") {
-    return "bg-(--warning-fg)";
-  }
-  if (status === "completed") {
-    return "bg-(--success)";
-  }
-  if (status === "unknown") {
-    return "bg-(--attention)";
-  }
-  if (status === "error" || status === "aborted" || status === "cancelled") {
-    return "bg-(--destructive)";
-  }
-  return "bg-(--muted-foreground-3)";
 }
 
 const AREA_ICONS: Record<AppArea, typeof Bot> = {
@@ -484,55 +461,14 @@ export function AppNavRail({
                 {threadQuery.trim() ? "No sessions match your search." : "No threads yet."}
               </p>
             ) : (
-              <ListboxRoot
-                activation="manual"
-                aria-label="Threads"
-                value={selectedSessionId ?? null}
-                onValueChange={(next: string | null) => {
-                  if (next) {
-                    onSelectSession?.(next);
-                    onClose?.();
-                  }
+              <DrawerThreads
+                sessions={filteredSessions}
+                selectedSessionId={selectedSessionId}
+                onOpen={(id) => {
+                  onSelectSession?.(id);
+                  onClose?.();
                 }}
-              >
-                {filteredSessions.map((session) => (
-                  <ListboxOption
-                    id={`${navigationId}-thread-${session.id}`}
-                    key={session.id}
-                    value={session.id}
-                    className="shiba-area-link flex cursor-pointer"
-                    onClick={() => {
-                      if (session.id === selectedSessionId) {
-                        onSelectSession?.(session.id);
-                        onClose?.();
-                      }
-                    }}
-                    onKeyDown={(event) => {
-                      if ((event.key === "Enter" || event.key === " ") && session.id === selectedSessionId) {
-                        onSelectSession?.(session.id);
-                        onClose?.();
-                      }
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`size-2 shrink-0 rounded-full ${navStatusDotClass(session.status, session.live)}`}
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate">{session.title || "Untitled thread"}</span>
-                      <span className="block truncate text-[12px] text-(--muted-foreground-3)">
-                        {[
-                          statusLabel(session.status),
-                          session.repoName,
-                          session.updatedAt > 0 ? formatTimeAgo(session.updatedAt) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </span>
-                  </ListboxOption>
-                ))}
-              </ListboxRoot>
+              />
             )}
           </section>
         ) : null}
@@ -597,72 +533,27 @@ export function AppNavRail({
             <HelpCircle className="size-4" />
           </button>
         ) : null}
-        <Menu>
-          <MenuTrigger
-            className="shiba-shell-icon"
-            aria-label={accountEmail ? `${accountEmail} · workspace` : "Workspace profile"}
-          >
-            <ShibaMark className="size-5" small decorative />
-          </MenuTrigger>
-          <MenuContent flush side="top" align="end" className="w-60">
-            <div className="border-b border-(--border-1) px-3 py-2 text-xs">
-              <p className="truncate font-medium">{identity.name}</p>
-              <p className="truncate text-(--muted-foreground-2)">{identity.detail}</p>
-              <p className="pt-2" data-tone={connectionTone}>
-                {connectionLabel}
-              </p>
-              <p>{activeSandboxCount} active sandboxes</p>
-            </div>
-            {workspaces && onSelectWorkspace ? (
-              <WorkspaceMenuList
-                workspaces={workspaces}
-                selectedWorkspaceId={selectedWorkspaceId}
-                onSelect={(id) => {
-                  onSelectWorkspace(id);
-                  if (sheet) onClose?.();
-                }}
-                onCreate={onCreateWorkspace ?? (() => go("team"))}
-              />
-            ) : null}
-            {!workspaces && workspaceSwitcher && !sheet ? (
-              <div className="p-2">{workspaceSwitcher}</div>
-            ) : null}
-            <MenuGroup className="p-1.5">
-              <MenuGroupLabel className="sr-only">Account actions</MenuGroupLabel>
-              {onOpenSetup ? (
-                <MenuItem
-                  value="get-started"
-                  className="text-[13px]"
-                  onSelect={() => {
-                    onOpenSetup();
-                    if (sheet) onClose?.();
-                  }}
-                >
-                  Get started
-                </MenuItem>
-              ) : null}
-              <MenuItem value="remote" className="text-[13px]" onSelect={() => go("remote")}>
-                Remote access<span className="ml-auto text-xs">{remoteLabel ?? "fleet"}</span>
-              </MenuItem>
-              <MenuItem value="settings" className="text-[13px]" onSelect={() => go("settings")}>
-                Settings
-              </MenuItem>
-              {onSignOut ? (
-                <MenuItem
-                  value="sign-out"
-                  destructive
-                  className="text-[13px]"
-                  onSelect={() => {
-                    onSignOut();
-                    if (sheet) onClose?.();
-                  }}
-                >
-                  Sign out
-                </MenuItem>
-              ) : null}
-            </MenuGroup>
-          </MenuContent>
-        </Menu>
+        <AccountMenu
+          trigger={{
+            className: "shiba-shell-icon",
+            "aria-label": accountEmail ? `${accountEmail} · workspace` : "Workspace profile",
+            children: <ShibaMark className="size-5" small decorative />,
+          }}
+          identity={identity}
+          connectionTone={connectionTone}
+          connectionLabel={connectionLabel}
+          activeSandboxCount={activeSandboxCount}
+          workspaces={workspaces}
+          selectedWorkspaceId={selectedWorkspaceId}
+          onSelectWorkspace={onSelectWorkspace}
+          onCreateWorkspace={onCreateWorkspace}
+          workspaceSwitcher={sheet ? undefined : workspaceSwitcher}
+          remoteLabel={remoteLabel}
+          onOpenSetup={onOpenSetup}
+          onNavigate={go}
+          onSignOut={onSignOut}
+          onDone={sheet ? onClose : undefined}
+        />
       </div>
     </NavigationContainer>
   );
@@ -675,14 +566,5 @@ function NavigationContainer({
   ...props
 }: Omit<ComponentPropsWithRef<"aside">, "ref"> & { sheet: boolean; onSheetClose?: () => void; containerRef?: (node: HTMLElement | null) => void }) {
   if (!sheet) return <aside ref={containerRef} {...props} />;
-  return (
-    <Dialog defaultOpen modal="trap-focus" onOpenChange={(next) => { if (!next) onSheetClose?.(); }}>
-      <DialogContent
-        position="none"
-        ref={containerRef}
-        {...props}
-        className="shiba-navigation-sheet fixed inset-y-0 left-0 z-50 h-dvh max-h-none w-[min(340px,calc(100vw-1rem))] max-w-none rounded-none border-y-0 border-l-0 shadow-none"
-      />
-    </Dialog>
-  );
+  return <NavigationDrawer containerRef={containerRef} onClose={onSheetClose} {...props} />;
 }

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENT_AVATAR_COATS, AGENT_AVATAR_VARIANTS, type AgentAvatarChoice } from "@shiba/shared";
-import type { EmployeeRole } from "../employee-templates";
+import type { EmployeeRole } from "../employee-roles";
 import { AgentAvatar } from "./AgentAvatar";
 import { BotAvatarEditor, pillTone, textOnCoat } from "./BotAvatarEditor";
 

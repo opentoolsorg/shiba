@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTeamWorkspaceId, type TeamWorkspaceDetail, type TeamWorkspaceMember, type TeamWorkspaceSummary } from "@shiba/shared";
+import { fetchEarly } from "./early-reads";
 
 /** An explicit selector, never an authority claim. Every route rechecks membership. */
 export function teamWorkspaceHeaders(workspaceId?: string): Record<string, string> {
@@ -18,7 +19,7 @@ export class TeamWorkspaceRequestError extends Error {
 export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body) headers.set("Content-Type", "application/json");
-  const response = await fetch(path, {
+  const response = await fetchEarly(path, {
     ...init,
     credentials: "same-origin",
     cache: "no-store",
