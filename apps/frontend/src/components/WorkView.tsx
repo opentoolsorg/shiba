@@ -5,6 +5,7 @@ import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useS
 import { selectTeamWorkItems, type TeamWorkFilter, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete, teamWorkWaitsForAsk } from "../team-work-items";
 import { TeamWorkspaceRequestError } from "../team-workspaces-client";
 import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutations";
+import { useEmployeeSurfaces } from "../employee-surfaces";
 import type { StoredApprovalDecisions } from "../state/approvals";
 import { type PendingQuestion, usePendingQuestions } from "../state/pending-questions";
 import type { RetainedRun, StoredApproval } from "../types";
@@ -845,11 +846,18 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     if (patch.ownerId?.startsWith("agent:")) setAskTaskId(id);
     return saveTask(id, patch, ...version);
   });
+  const askTask = all.find((task) => task.id === askTaskId && teamWorkWaitsForAsk(task));
+  // A live event brings the owner without the server's chat link, so the viewer's own access answers until the next full read.
+  const listedOwner = (task: TeamWorkItem | undefined) =>
+    task && teamWorkWaitsForAsk(task) && !teamWorkOwnerConversationEmployeeId(task) && agents.some((agent) => agent.id === task.ownerId)
+      ? task.ownerId?.slice("agent:".length) : undefined;
+  const surfaces = useEmployeeSurfaces(workspaceId, Boolean(props.onAskOwner && (listedOwner(askTask) || listedOwner(selected))));
   const askOwner = (task: TeamWorkItem) => {
-    const employeeId = teamWorkOwnerConversationEmployeeId(task);
+    const listed = listedOwner(task);
+    const access = listed && surfaces.data?.employees.find((surface) => surface.employeeId === listed)?.access;
+    const employeeId = teamWorkOwnerConversationEmployeeId(task) ?? (access === "chat" || access === "manage" ? listed : undefined);
     return employeeId && props.onAskOwner ? () => props.onAskOwner?.(task, employeeId) : undefined;
   };
-  const askTask = all.find((task) => task.id === askTaskId && teamWorkWaitsForAsk(task));
   const mutationNotice = sharedTaskMutationError && !sharedTasksError ? (
     <div className="mx-4 my-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-(--border-1) px-3 text-sm text-(--destructive-fg)">
       <p role="alert" className="min-w-0 wrap-break-word py-2">{sharedTaskMutationError}</p>

@@ -635,6 +635,23 @@ describe("WorkView", () => {
       expect(screen.queryByRole("button", { name: "Ask Shiba" })).toBeNull();
     });
 
+    it.each([["chat", true], ["view", false]])("reads the viewer's own access (%s) while a live row has no chat link yet", async (access, offered) => {
+      const fetchMock = vi.fn(async () => Response.json({ employees: [{ employeeId: "cag-aaaaaaaaaaaaaaaaaaaaaaaa", access, places: [] }] }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const onAskOwner = vi.fn();
+        window.history.replaceState(null, "", "/work?task=task_owned");
+        mount([owned({ ownerConversation: undefined })], { onAskOwner });
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        await act(async () => { await Promise.resolve(); });
+        if (!offered) return void expect(screen.queryByRole("button", { name: "Ask Shiba" })).toBeNull();
+        fireEvent.click(await screen.findByRole("button", { name: "Ask Shiba" }));
+        expect(onAskOwner).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "task_owned" }), "cag-aaaaaaaaaaaaaaaaaaaaaaaa");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("says nothing for a run, a finished task or a person's task", () => {
       for (const over of [{ roomId: "room", runId: "run", status: "running" }, { status: "done" }, { ownerId: "human:me", assigneeActorId: "human:me", assigneeKind: "human" }] as Partial<TeamWorkItem>[]) {
         window.history.replaceState(null, "", "/work?task=task_owned");

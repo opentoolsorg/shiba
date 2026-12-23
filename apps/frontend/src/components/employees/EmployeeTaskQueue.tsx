@@ -43,9 +43,10 @@ export function EmployeeTaskQueue({ employee, tasks, loading = false, reassignTa
       <button type="submit" disabled={!title.trim()} className={ACTION}>Add task</button>
     </form> : null}
     {loading ? <p className={`mt-3 text-xs ${MUTED}`}>Loading tasks…</p> : queue.length === 0 ? <p className={`mt-3 text-xs ${MUTED}`}>No open tasks.</p> : <ol className="mt-3 flex flex-col gap-2">
-      {queue.map((task, index) => <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-(--radius-button) border border-(--border-1) bg-(--card) p-2 text-xs">
-        <span className="w-6 text-center font-mono text-[12px] text-(--muted-foreground-3)">{index + 1}</span>
-        <button type="button" onClick={() => onOpen?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-(--fg) hover:text-(--text-link) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">{task.title}</button>
+      {queue.map((task, index) => <li key={task.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-2 rounded-(--radius-button) border border-(--border-1) bg-(--card) p-2 text-xs">
+        <span className="text-center font-mono text-[12px] text-(--muted-foreground-3)">{index + 1}</span>
+        <button type="button" onClick={() => onOpen?.(task)} className="flex min-h-11 min-w-0 items-center text-left font-medium text-(--fg) hover:text-(--text-link) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"><span className="line-clamp-2 wrap-anywhere">{task.title}</span></button>
+        <div className="col-start-2 flex flex-wrap items-center gap-2">
         <span className={`capitalize ${MUTED}`}>{task.status.replaceAll("-", " ")}</span>
         <span className="text-(--muted-foreground-3)">{task.roomTitle || "Board"}</span>
         {onUpdate && canCancelBoardTask(task) ? <>
@@ -56,6 +57,7 @@ export function EmployeeTaskQueue({ employee, tasks, loading = false, reassignTa
           </select>
           <button type="button" onClick={() => void onUpdate(task.id, { status: "cancelled" })} className="min-h-11 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[12px] text-(--destructive) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Cancel</button>
         </> : null}
+        </div>
       </li>)}
     </ol>}
   </section>;

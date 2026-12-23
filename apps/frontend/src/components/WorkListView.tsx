@@ -341,7 +341,7 @@ export function WorkListView({
                         className={`flex h-10 cursor-pointer items-center gap-3 px-6 transition-colors hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) ${selected ? "bg-(--panel)" : ""}`}
                       >
                         {editable ? (
-                          <span className="relative z-10 grid size-6 shrink-0 place-items-center">
+                          <span className="relative z-10 flex size-6 shrink-0 items-center justify-center *:shrink-0">
                             <WorkStatusMenuPicker
                               value={planningStatusForGroup(group.id)}
                               label={`Status of ${task.title}`}

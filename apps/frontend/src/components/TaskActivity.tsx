@@ -102,7 +102,7 @@ export function TaskActivity({
               <span className="absolute -left-3.5 top-0">
                 <Avatar name={who} />
               </span>
-              <div className="ml-2 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+              <div className="ml-2 min-w-0 flex-1 rounded-lg border border-(--border-1) bg-(--card) px-3 py-2">
                 <div className="flex items-baseline gap-2 text-sm">
                   <span className="font-medium text-slate-900 dark:text-slate-100">{who}</span>
                   <When at={entry.at} />
@@ -130,7 +130,7 @@ export function TaskActivity({
           event.preventDefault();
           send();
         }}
-        className="sticky bottom-0 mt-4 flex items-end gap-2 border-t border-slate-200 bg-white py-3 dark:border-slate-700 dark:bg-slate-950"
+        className="sticky bottom-0 mt-4 flex items-end gap-2 border-t border-(--border-1) bg-(--bg) py-3"
       >
         <Avatar name="You" />
         <textarea
