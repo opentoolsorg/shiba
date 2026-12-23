@@ -6,6 +6,7 @@ import {
   deleteCustomAgent,
   getCustomAgentById,
   listCustomAgents,
+  listCustomAgentVersions,
   setCustomAgentArchived,
   updateCustomAgent,
 } from "./custom-agents-store.js";
@@ -18,6 +19,7 @@ import {
   enableEmployeeEmail,
   retireDeletedEmployeeEmail,
 } from "./employee-email.js";
+import { EMPLOYEE_BUILDER_ROUTE, handleEmployeeBuilder } from "./employee-builder-routes.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
 import {
   EMPLOYEE_SURFACE_ROUTE,
@@ -95,6 +97,8 @@ export async function handleCustomAgents(
       if (jsonBlock) return jsonBlock;
     }
   }
+
+  if (EMPLOYEE_BUILDER_ROUTE.test(url.pathname)) return handleEmployeeBuilder(request, env, auth);
 
   const browserProfilesRoute = url.pathname.match(
     /^\/api\/custom-agents\/([^/]+)\/browser-profiles\/?$/,
@@ -305,6 +309,14 @@ export async function handleCustomAgents(
         return Response.json({ ok: false, error: error.message }, { status: 409 });
       throw error;
     }
+  }
+
+  const versionsRoute = url.pathname.match(/^\/api\/custom-agents\/(cag-[a-f0-9]{24})\/versions\/?$/);
+  if (versionsRoute) {
+    if (request.method !== "GET") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+    const versions = await listCustomAgentVersions(env, auth.orgId, versionsRoute[1]!);
+    if (!versions) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+    return Response.json({ ok: true, versions }, { headers: { "cache-control": "no-store" } });
   }
 
   // Only explicit lifecycle suffixes are supported. An unknown suffix must

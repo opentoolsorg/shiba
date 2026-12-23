@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from "react";
 import type { TeamWorkspaceMember } from "@shiba/shared";
 import { suggestRole, type HireRole, type NewHire } from "../../employee-hire";
+import { failureText } from "../../employee-builder-client";
 import { EMPLOYEE_TEMPLATES } from "../../employee-templates";
 import { ACTION, FIELD, MUTED, PRIMARY } from "./employee-styles";
 
@@ -9,12 +10,14 @@ export interface HireFormProps {
   /** A longer form that this browser kept. It opens from the same button. */
   hasSavedDraft: boolean;
   onHire: (hire: NewHire) => void;
+  /** Writes the employee from the answer, for the person to read and test. Rejects with words that the form shows. */
+  onDraft?: (hire: NewHire) => Promise<void>;
   /** Opens the full form with what the person typed here. */
   onMoreOptions: (hire: NewHire) => void;
 }
 
 /** One question, then a name. The role comes from the answer and the person can change it. */
-export function HireForm({ busy, hasSavedDraft, onHire, onMoreOptions }: HireFormProps): JSX.Element {
+export function HireForm({ busy: saving, hasSavedDraft, onHire, onDraft, onMoreOptions }: HireFormProps): JSX.Element {
   const [answer, setAnswer] = useState("");
   const [name, setName] = useState("");
   // Null until the person picks a role; after that, a longer answer does not change it.
@@ -22,6 +25,9 @@ export function HireForm({ busy, hasSavedDraft, onHire, onMoreOptions }: HireFor
   const question = useRef<HTMLTextAreaElement | null>(null);
   const nameField = useRef<HTMLInputElement | null>(null);
   const [missing, setMissing] = useState<"answer" | "name" | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const [draftError, setDraftError] = useState("");
+  const busy = saving || drafting;
   const roleHelp = useId();
   const missingHelp = useId();
   useEffect(() => { question.current?.focus({ preventScroll: true }); }, []);
@@ -34,6 +40,23 @@ export function HireForm({ busy, hasSavedDraft, onHire, onMoreOptions }: HireFor
     setMissing(next);
     if (next) (next === "answer" ? question : nameField).current?.focus();
     else onHire({ name, answer, role });
+  };
+  const draft = async () => {
+    if (busy || !onDraft) return;
+    if (!answer.trim()) {
+      setMissing("answer");
+      question.current?.focus();
+      return;
+    }
+    setDrafting(true);
+    setDraftError("");
+    try {
+      await onDraft({ name, answer, role });
+    } catch (error) {
+      setDraftError(failureText(error, "Shiba could not be reached. Try again."));
+    } finally {
+      setDrafting(false);
+    }
   };
   const problem = (field: "answer" | "name", text: string) => missing === field
     ? <p id={missingHelp} role="alert" className="text-xs text-(--destructive)">{text}</p> : null;
@@ -57,9 +80,11 @@ export function HireForm({ busy, hasSavedDraft, onHire, onMoreOptions }: HireFor
       <input ref={nameField} type="text" value={name} maxLength={120} disabled={busy} {...invalid("name")} onChange={(event) => { setName(event.target.value); setMissing(null); }} placeholder="For example, Pip" className={`${FIELD} min-h-11`} />
     </label>
     {problem("name", "Give the employee a name.")}</div>
-    <p className={`text-xs ${MUTED}`}>Its chat opens next. It starts no work, and it has no access to your apps until you give it.</p>
+    <p className={`text-xs ${MUTED}`}>{onDraft ? "Shiba writes the instructions, and you can change and test them before you save. Or create the employee now with your own words. " : "Its chat opens next. "}It starts no work, and it has no access to your apps until you give it.</p>
+    {draftError ? <p role="alert" className="text-xs text-(--destructive)">{draftError}</p> : null}
     <div className="flex flex-wrap items-center gap-2">
-      <button type="submit" disabled={busy} className={PRIMARY}>{busy ? "Saving…" : "Create employee"}</button>
+      {onDraft ? <button type="button" disabled={busy} onClick={() => void draft()} className={PRIMARY}>{drafting ? "Writing the draft…" : "Draft with Shiba"}</button> : null}
+      <button type="submit" disabled={busy} className={onDraft ? ACTION : PRIMARY}>{saving ? "Saving…" : "Create employee"}</button>
       <button type="button" disabled={busy} onClick={() => onMoreOptions({ name, answer, role })} className={ACTION}>{hasSavedDraft ? "Continue your saved draft" : "More options"}</button>
     </div>
   </form>;

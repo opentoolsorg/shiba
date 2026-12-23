@@ -11,6 +11,7 @@ import { EmployeeAccessSection } from "./EmployeeAccessSection";
 import { EmployeeInstructions } from "./EmployeeInstructions";
 import { EmployeeSlackSection } from "./EmployeeSlackSection";
 import { EmployeeToolsSection } from "./EmployeeToolsSection";
+import { EmployeeVersions } from "./EmployeeVersions";
 import { ACTION, AUTOMATION_APPROVAL, FIELD, INTERACTIVE_APPROVAL, MUTED } from "./employee-styles";
 import type { EmployeeToolPolicyState } from "./useEmployeeToolPolicy";
 
@@ -183,6 +184,7 @@ export function EmployeeSetup(props: EmployeeSetupProps): JSX.Element {
   return <div className="flex min-w-0 flex-col text-sm">
     <FoldRow label="Instructions" {...row("profile")}>
       <EmployeeInstructions instructions={config.instructions} version={employee.version} savedAt={employee.updatedAt} onEdit={onEdit} />
+      <EmployeeVersions employee={employee} workspaceId={workspaceId} onChanged={onChanged} />
     </FoldRow>
     <FoldRow label="Apps" {...row("tools")}>
       <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} />

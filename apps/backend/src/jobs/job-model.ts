@@ -103,12 +103,13 @@ function workersAiModel(env: Env): JobModel {
   };
 }
 
-export async function resolveJobModel(env: Env, orgId: string): Promise<JobModel> {
+/** `employeeModel` is the model saved on an employee. It counts only with the company's own provider, as in chat. */
+export async function resolveJobModel(env: Env, orgId: string, employeeModel?: string): Promise<JobModel> {
   if (isHostedProviderAccessStopped(env))
     throw new JobError("AI access is paused on this deployment.", 503);
   if (isTeamWorkspaceId(orgId.replace(/^team:/, ""))) {
     try {
-      return companyKeyModel(await resolveCompanyChatModel(env, orgId, "reply"));
+      return companyKeyModel(await resolveCompanyChatModel(env, orgId, "reply", employeeModel));
     } catch (error) {
       if (error instanceof CompanyChatModelError) throw new JobError(NO_KEY, 409);
       throw error;
