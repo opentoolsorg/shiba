@@ -50,7 +50,7 @@ The app keeps at most 40 answers and drops the oldest first.
 
 `src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens.
 
-This costs about 11 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
+This costs about 10 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
 
 ## View code
 
