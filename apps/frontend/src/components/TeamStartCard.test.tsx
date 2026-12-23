@@ -104,7 +104,7 @@ describe("the first steps of a workspace", () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ draft: { about: "Runs campaigns.", voice: "Warm.", note: null } }));
     press("Continue");
     const heading = await screen.findByRole("heading", { name: "Check this before you save" });
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     fireEvent.change(screen.getByLabelText("About your company"), { target: { value: "Runs campaigns for cafes." } });
     fireEvent.click(screen.getByRole("checkbox", { name: /^Slack Digester/ }));
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ created: ["client-report-writer"], start: AGENCY }));
