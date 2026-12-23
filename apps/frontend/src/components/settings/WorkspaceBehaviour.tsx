@@ -10,11 +10,13 @@ import {
   type WorkspaceBehaviourSettings as BehaviourSettings,
 } from "@shiba/shared";
 import { type JSX, useEffect, useId, useState } from "react";
+import { keepAnswer } from "../../last-answers";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { ReadBoundary, SettingsCard, SettingsNote, settingsActionClass } from "./SettingsPageChrome";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
 
 const ENDPOINT = "/api/workspace-behaviour";
+const memoryKeyOf = (workspaceId: string | undefined) => `settings-behaviour:${workspaceId ?? "personal"}`;
 const fieldClass = "w-full rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-sm text-(--fg) disabled:opacity-70";
 const labelClass = "text-[12px] font-medium text-(--fg)";
 const hintClass = "text-[12px] text-(--muted-foreground-2)";
@@ -93,6 +95,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFrom(settings));
 
   const apply = (next: BehaviourSettings, text: string) => {
+    keepAnswer(memoryKeyOf(workspaceId), { settings: next, canEdit });
     setSettings(next);
     setDraft(draftFrom(next));
     setNotice({ tone: "ok", text });
@@ -221,7 +224,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
 
 /** Workspace instructions, response style and brand kit. Owners/admins edit; members read. */
 export function WorkspaceBehaviourSettings({ workspaceId }: { workspaceId?: string }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readBehaviour(workspaceId, signal), `behaviour:${workspaceId ?? "personal"}`);
+  const { state, reload } = useSettingsRead((signal) => readBehaviour(workspaceId, signal), `behaviour:${workspaceId ?? "personal"}`, memoryKeyOf(workspaceId));
   return (
     <ReadBoundary state={state} onRetry={reload} what="Workspace behaviour">
       {(data) => <BehaviourForm key={`${workspaceId ?? "personal"}:${data.settings.version}`} workspaceId={workspaceId} initial={data.settings} canEdit={data.canEdit} />}

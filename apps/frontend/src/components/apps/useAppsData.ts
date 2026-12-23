@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { integrationProviderCatalogItemSchema, integrationsProviderIdSchema, type IntegrationProviderCatalogItem } from "@shiba/shared";
 import { z } from "zod";
 import { ownedAppConnections } from "../../integration-oauth";
+import { forgetAnswers, keepAnswer, recallAnswer } from "../../last-answers";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { workspaceAccessChanged, workspaceAppConnections, WorkspaceIntegrationRequestError, workspaceIntegrationFailure } from "../../workspace-integrations-client";
 import { connectionStatusLabel, type MarketplaceConnectedApp } from "./app-state";
@@ -24,7 +25,7 @@ const NATIVE_SESSION_REQUIRED = "workspace_native_session_required";
 const ACCESS_CHANGED = "Your access to this workspace changed. Refresh the page.";
 
 async function readCatalog(workspaceId: string | undefined, params: Record<string, string | null | undefined>, signal: AbortSignal): Promise<CatalogPage> {
-  const search = new URLSearchParams({ limit: "50" });
+  const search = new URLSearchParams({ limit: String(PAGE_SIZE) });
   for (const [key, value] of Object.entries(params)) if (value) search.set(key, value);
   const path = workspaceId ? "/api/workspace-integrations/catalog" : "/api/integrations/provider/catalog";
   const response = await fetch(`${path}?${search.toString()}`, { credentials: "same-origin", cache: "no-store", signal, headers: teamWorkspaceHeaders(workspaceId) });
@@ -77,6 +78,8 @@ function mergeCategories(current: readonly AppCategory[], items: readonly Integr
   return added.length ? [...current, ...added] : current;
 }
 
+const PAGE_SIZE = 50;
+
 interface LoadedList {
   /** Search text and category this list answers. */
   view: string;
@@ -88,6 +91,14 @@ interface LoadedList {
   configured: boolean;
 }
 
+/** The page as it was when the person left it. */
+interface KeptApps {
+  list: LoadedList;
+  connections: MarketplaceConnectedApp[];
+  known: ReadonlyMap<string, IntegrationProviderCatalogItem>;
+  categories: readonly AppCategory[];
+}
+
 /**
  * Apps and accounts for one actor and one workspace. The caller remounts this
  * hook when either changes, and every read is aborted on unmount, so one
@@ -97,11 +108,18 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
   actorId?: string | null; workspaceId?: string; query: string; category: string | null; revision: number;
 }) {
   const view = `${query}\0${category ?? ""}`;
-  const [list, setList] = useState<LoadedList | null>(null);
-  const [connections, setConnections] = useState<MarketplaceConnectedApp[]>([]);
+  const memoryKey = `apps:${actorId ?? ""}:${workspaceId ?? "personal"}`;
+  const [kept] = useState(() => {
+    const last = recallAnswer<KeptApps>(memoryKey);
+    return last?.list.view === view ? last : undefined;
+  });
+  /** The rows on screen come from the last visit, so the first answer replaces them. */
+  const fromLastVisit = useRef(kept !== undefined);
+  const [list, setList] = useState<LoadedList | null>(kept?.list ?? null);
+  const [connections, setConnections] = useState<MarketplaceConnectedApp[]>(kept?.connections ?? []);
   const [error, setError] = useState<{ view: string; message: string } | null>(null);
-  const [known, setKnown] = useState<ReadonlyMap<string, IntegrationProviderCatalogItem>>(new Map());
-  const [categories, setCategories] = useState<readonly AppCategory[]>([]);
+  const [known, setKnown] = useState<ReadonlyMap<string, IntegrationProviderCatalogItem>>(kept?.known ?? new Map());
+  const [categories, setCategories] = useState<readonly AppCategory[]>(kept?.categories ?? []);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -134,6 +152,7 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
           ? catalog.reason instanceof TypeError || !(catalog.reason instanceof Error) ? "Apps are not available right now. Try again in a moment." : catalog.reason.message
           : accounts.status === "rejected" && accounts.reason instanceof WorkspaceIntegrationRequestError && accounts.reason.code === NATIVE_SESSION_REQUIRED ? accounts.reason.message
           : accounts.status === "rejected" && workspaceAccessChanged(accounts.reason) ? ACCESS_CHANGED : "We could not check your connected apps. Try again.";
+        forgetAnswers(memoryKey);
         setList(null);
         setConnections([]);
         setError({ view, message });
@@ -143,7 +162,9 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
       if (catalog.status === "fulfilled") {
         const page = catalog.value, configured = page.configured !== false;
         const fresh = new Map(page.items.map((item) => [item.providerKey, item]));
-        setList((shown) => shown?.view === view && shown.configured === configured ? {
+        const replace = fromLastVisit.current;
+        fromLastVisit.current = false;
+        setList((shown) => !replace && shown?.view === view && shown.configured === configured ? {
           ...shown, items: shown.items.map((item) => fresh.get(item.providerKey) ?? item),
         } : {
           view, items: [...fresh.values()], nextCursor: page.nextCursor ?? null, hasMore: Boolean(page.hasMore && page.nextCursor),
@@ -156,6 +177,13 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
     })();
     return () => abort.abort();
   }, [actorId, workspaceId, query, category, view, remember, revision, attempt]);
+
+  // The next visit opens on the first page without a search, so only that one is kept.
+  useEffect(() => {
+    if (list && !query && !category && list.view === view && list.items.length <= PAGE_SIZE) {
+      keepAnswer(memoryKey, { list, connections, known, categories } satisfies KeptApps);
+    }
+  }, [memoryKey, list, connections, known, categories, query, category, view]);
 
   const current = list?.view === view ? list : null;
 

@@ -23,7 +23,7 @@ const count = (value: number | undefined | null): string => (typeof value === "n
 const cost = (value: number | undefined | null): string => (typeof value === "number" ? formatUsd(value) : NOT_REPORTED);
 
 function PersonalUsage(): JSX.Element {
-  const { state, reload } = useSettingsRead(readUsage, "personal");
+  const { state, reload } = useSettingsRead(readUsage, "personal", "settings-usage");
   return (
     <ReadBoundary state={state} onRetry={reload} what="Usage">
       {(report) => {

@@ -4,7 +4,7 @@ import { useSettingsRead } from "./settings-read";
 import { formatDay, readWorkspaceDetail } from "./WorkspaceSettings";
 
 function TeamMembers({ workspaceId, actorId, onOpenTeam }: { workspaceId: string; actorId?: string | null; onOpenTeam: () => void }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
+  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId, `settings-workspace:${workspaceId}`);
   const actor = actorId?.trim().toLowerCase();
   return (
     <ReadBoundary state={state} onRetry={reload} what="Members">

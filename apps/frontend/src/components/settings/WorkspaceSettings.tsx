@@ -59,7 +59,7 @@ function WorkspaceNameForm({ workspace, onSaved }: { workspace: TeamWorkspaceDet
 }
 
 function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceId: string; onOpenTeam: () => void; onChanged?: () => void }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
+  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId, `settings-workspace:${workspaceId}`);
   const [saved, setSaved] = useState(false);
   return (
     <ReadBoundary state={state} onRetry={reload} what="Workspace">
@@ -69,7 +69,7 @@ function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceI
           <>
             <SettingsCard title={workspace.name}>
               {workspace.membership.role === "member" ? null : (
-                <WorkspaceNameForm workspace={workspace} onSaved={() => { setSaved(true); reload(); onChanged?.(); }} />
+                <WorkspaceNameForm key={workspace.version} workspace={workspace} onSaved={() => { setSaved(true); reload(); onChanged?.(); }} />
               )}
               {saved ? <p role="status" className="px-4 pt-3 text-xs text-(--success-fg)">Name saved.</p> : null}
               <SettingsFacts
@@ -93,7 +93,7 @@ function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceI
 }
 
 function PersonalWorkspaceFacts({ onSelectWorkspace }: { onSelectWorkspace?: (workspaceId: string) => void }): JSX.Element {
-  const { state, reload } = useSettingsRead(readWorkspaceList, "personal");
+  const { state, reload } = useSettingsRead(readWorkspaceList, "personal", "settings-workspaces");
   return (
     <>
       <SettingsCard title="Personal workspace">

@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSprea
 import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeFilePage, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
+import { forgetAnswers, keepAnswer, recallAnswer } from "../../last-answers";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
@@ -16,6 +17,10 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
 import { viewButtonClass } from "../ui/button-classes";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
+type FilePage = { hasMore: boolean; nextCursor: string | null };
+type KeptFiles = { files: KnowledgeFile[]; filePage: FilePage; folders: FolderRow[] };
+/** The list that every visit opens on: personal scope, no folder, not archived. */
+const OPENING_LIST = "personal||live";
 
 function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): string {
   if (!folder.parent_id || depth > 12) return folder.name;
@@ -203,16 +208,18 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   onSignIn?: () => void;
 } = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
-  const [files, setFiles] = useState<KnowledgeFile[]>([]);
+  const memoryKey = `files:${workspaceId ?? "personal"}`;
+  const [kept] = useState(() => recallAnswer<KeptFiles>(memoryKey));
+  const [files, setFiles] = useState<KnowledgeFile[]>(kept?.files ?? []);
   const filesRef = useRef<KnowledgeFile[]>([]);
-  const [filePage, setFilePage] = useState<{ hasMore: boolean; nextCursor: string | null }>({ hasMore: false, nextCursor: null });
+  const [filePage, setFilePage] = useState<FilePage>(kept?.filePage ?? { hasMore: false, nextCursor: null });
   const [loadingMoreFiles, setLoadingMoreFiles] = useState(false);
   const [query, setQuery] = useState("");
   const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [fileName, setFileName] = useState("");
-  const [folders, setFolders] = useState<FolderRow[]>([]);
+  const [folders, setFolders] = useState<FolderRow[]>(kept?.folders ?? []);
   const [folderId, setFolderId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const folderUploadRef = useRef<HTMLInputElement>(null);
@@ -232,7 +239,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   // list and its empty state, while a failed delete or move leaves the list up.
   const [filesLoadError, setFilesLoadError] = useState<ListLoadError | null>(null);
   const [foldersLoadError, setFoldersLoadError] = useState<ListLoadError | null>(null);
-  const [loadedListKey, setLoadedListKey] = useState<string | null>(null);
+  const [loadedListKey, setLoadedListKey] = useState<string | null>(kept ? OPENING_LIST : null);
   const [showArchived, setShowArchived] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -406,6 +413,12 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     void loadFolders().catch(reportFoldersLoadError);
     return () => { folderRequest.current++; };
   }, [loadFolders, reportFoldersLoadError]);
+
+  // Every visit opens on the same list, so only that one is kept.
+  useEffect(() => {
+    if (listError) forgetAnswers(memoryKey);
+    else if (listKey === OPENING_LIST && loadedListKey === listKey) keepAnswer(memoryKey, { files, filePage, folders } satisfies KeptFiles);
+  }, [memoryKey, listError, listKey, loadedListKey, files, filePage, folders]);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
