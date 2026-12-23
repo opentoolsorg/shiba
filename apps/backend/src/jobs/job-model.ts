@@ -80,11 +80,11 @@ function companyKeyModel({ model }: CompanyChatModel): JobModel {
   };
 }
 
-function workersAiModel(env: Env): JobModel {
+function workersAiModel(env: Env, employeeModel?: string): JobModel {
   return async (prompt) => {
     let result: unknown;
     try {
-      result = await env.AI.run(env.ORCHESTRATOR_MODEL || DEFAULT_ORCHESTRATOR_MODEL, {
+      result = await env.AI.run(employeeModel || env.ORCHESTRATOR_MODEL || DEFAULT_ORCHESTRATOR_MODEL, {
         messages: [
           { role: "system", content: prompt.system },
           { role: "user", content: prompt.user },
@@ -103,7 +103,7 @@ function workersAiModel(env: Env): JobModel {
   };
 }
 
-/** `employeeModel` is the model saved on an employee. It counts only with the company's own provider, as in chat. */
+/** `employeeModel` is the model saved on an employee. A team uses it only with its own provider, as in chat. */
 export async function resolveJobModel(env: Env, orgId: string, employeeModel?: string): Promise<JobModel> {
   if (isHostedProviderAccessStopped(env))
     throw new JobError("AI access is paused on this deployment.", 503);
@@ -117,5 +117,5 @@ export async function resolveJobModel(env: Env, orgId: string, employeeModel?: s
   }
   if (clientModelKeysOnly(env)) throw new JobError(CLIENT_MODEL_KEYS_ONLY_MESSAGE, 409);
   if (!env.AI) throw new JobError("AI is not set up on this deployment.", 503);
-  return workersAiModel(env);
+  return workersAiModel(env, employeeModel);
 }

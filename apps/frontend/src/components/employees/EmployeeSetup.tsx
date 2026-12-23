@@ -184,7 +184,7 @@ export function EmployeeSetup(props: EmployeeSetupProps): JSX.Element {
   return <div className="flex min-w-0 flex-col text-sm">
     <FoldRow label="Instructions" {...row("profile")}>
       <EmployeeInstructions instructions={config.instructions} version={employee.version} savedAt={employee.updatedAt} onEdit={onEdit} />
-      <EmployeeVersions employee={employee} workspaceId={workspaceId} onChanged={onChanged} />
+      {onChanged ? <EmployeeVersions employee={employee} workspaceId={workspaceId} onChanged={onChanged} /> : null}
     </FoldRow>
     <FoldRow label="Apps" {...row("tools")}>
       <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} />

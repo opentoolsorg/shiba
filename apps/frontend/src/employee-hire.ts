@@ -64,6 +64,8 @@ export interface NewHire {
   name: string;
   answer: string;
   role: HireRole;
+  /** True when the person picked the role. Otherwise it is a guess from their words. */
+  rolePicked?: boolean;
 }
 
 /** What the short form saves. It sets a role label and words only: no tool, app, model or access. */

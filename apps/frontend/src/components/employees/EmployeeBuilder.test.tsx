@@ -8,6 +8,7 @@ import { EmployeeVersions } from "./EmployeeVersions";
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -26,7 +27,8 @@ function server(answers: Record<string, unknown[]>, agents: CustomAgentWire[] = 
     const method = init.method ?? "GET";
     const call = { path: input, method, body: init.body ? JSON.parse(String(init.body)) : {}, workspace: new Headers(init.headers).get("X-Shiba-Workspace") };
     calls.push(call);
-    const next = Object.entries(answers).find(([path]) => input.endsWith(path))?.[1].shift();
+    // An answer can be a promise, for a server that is slow.
+    const next = await Object.entries(answers).find(([path]) => input.endsWith(path))?.[1].shift();
     if (next instanceof Error) return Response.json({ error: next.message }, { status: 409 });
     if (next) return Response.json(next);
     if (input.endsWith("/access")) return Response.json({ level: "manage" });
@@ -79,6 +81,64 @@ describe("the agent builder", () => {
     expect(sent("builder/draft")[1]?.body).toEqual({ description: "I answer order questions.", answers: [{ question: "What is your return policy?", answer: "30 days" }] });
     expect([value("Name"), value("Job title")]).toEqual(["Lou", "Returns writer"]);
     expect(screen.queryByText("Shiba asks")).toBeNull();
+  });
+
+  it("asks before it writes over the person's text, and keeps that text when the server fails", async () => {
+    const { sent } = await openDraft({ "builder/draft": [{ draft: drafted }, new Error("The daily limit is reached.")] });
+    type("What is your return policy?", (await screen.findByText("Shiba asks")) ? "30 days" : "");
+    type("Instructions", "My own words.");
+    fireEvent.click(button("Use my answers"));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep my text" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Keep my text" })).toBeNull());
+    expect(sent("builder/draft")).toHaveLength(1);
+    fireEvent.click(button("Use my answers"));
+    fireEvent.click(await screen.findByRole("button", { name: "Write again" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The daily limit is reached.");
+    expect([value("Instructions"), value("What is your return policy?")]).toEqual(["My own words.", "30 days"]);
+  });
+
+  it("does not offer to accept a change while it writes the text again", async () => {
+    await openDraft({ "builder/draft": [{ draft: drafted }, new Promise(() => {})], "builder/change": [{ change: { instructions: "Shorter.", summary: "Short text.", toCheck: [] } }] });
+    await screen.findByText("Shiba asks");
+    type("Ask for a change", "Shorter");
+    fireEvent.click(button("Show the change"));
+    await screen.findByText("Short text.");
+    type("What is your return policy?", "30 days");
+    fireEvent.click(button("Use my answers"));
+    await screen.findByRole("button", { name: "Writing again…" });
+    expect((button("Use this text") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("keeps the role that the person picked", async () => {
+    server({ "builder/draft": [{ draft: drafted }] });
+    render(<CustomAgentsView workspaceId={workspaceId} workspaceRole="owner" initialHire />);
+    fireEvent.change(await screen.findByLabelText("What takes your time every week?"), { target: { value: "I send invoices." } });
+    type("Role", "finance");
+    fireEvent.click(button("Draft with Shiba"));
+    await screen.findByRole("heading", { name: "Check the draft" });
+    expect(value("Role")).toBe("finance");
+  });
+
+  it("keeps the draft when the person opens another page or presses Hire again", async () => {
+    await openDraft({});
+    await screen.findByRole("heading", { name: "Check the draft" });
+    type("Instructions", "My own words.");
+    cleanup();
+    render(<><ConfirmHost /><CustomAgentsView workspaceId={workspaceId} workspaceRole="owner" initialHire /></>);
+    await screen.findByRole("heading", { name: "Check the draft" });
+    expect(value("Instructions")).toBe("My own words.");
+    fireEvent.click(button("Create employee"));
+    await waitFor(() => expect(sessionStorage).toHaveLength(0));
+  });
+
+  it("drops a draft for a form that the person left", async () => {
+    let answer = (_: unknown) => {};
+    await openDraft({ "builder/draft": [new Promise((resolve) => { answer = resolve; })] });
+    fireEvent.click(button("Back to Employees"));
+    await waitFor(() => expect(screen.queryByLabelText("What takes your time every week?")).toBeNull());
+    await act(async () => { answer({ draft: drafted }); });
+    expect(screen.queryByRole("heading", { name: "Check the draft" })).toBeNull();
+    expect(sessionStorage).toHaveLength(0);
   });
 
   it("shows why a draft failed, and keeps the words", async () => {
@@ -138,11 +198,13 @@ describe("changing a saved employee", () => {
     expect(sent("/api/custom-agents/cag-1")).toEqual([]);
   });
 
-  it("does not replace words that the person typed while Shiba wrote", async () => {
+  it("does not replace words that the person typed while Shiba wrote, and leaves the focus there", async () => {
     await openEditor({ "builder/change": [{ change: { instructions: "New.", summary: "New text.", toCheck: [] } }] });
     type("Ask for a change", "Rewrite it");
     fireEvent.click(button("Show the change"));
+    screen.getByLabelText("Instructions").focus();
     await screen.findByText("New text.");
+    expect(document.activeElement).toBe(screen.getByLabelText("Instructions"));
     type("Instructions", "My own words.");
     expect(screen.getByText(/You changed the instructions in the meantime/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Use this text" })).toBeNull();
@@ -181,14 +243,19 @@ describe("the earlier versions", () => {
     expect(sent("/api/custom-agents/cag-1")[0]?.body).toEqual({ expectedVersion: 3, config: { name: "Mina", instructions: "Text 2", responseStyle: "direct", model: "openai/gpt-x" } });
   });
 
-  it("is only a view for a person who may not change the employee, and is absent for a first version", async () => {
-    server({ "/versions": [{ versions: [version(3), version(1)] }] });
-    const { rerender } = render(<EmployeeVersions employee={saved} workspaceId={workspaceId} />);
+  it("shows every value that comes back, says when another person saved first, and is absent for a first version", async () => {
+    const { sent } = server({ "/versions": [{ versions: [version(3), version(1, { title: "Old title", expectedDeliverables: ["reply.md"] })] }], "/api/custom-agents/cag-1": [new Error("This employee changed.")] });
+    const onChanged = vi.fn();
+    const { rerender } = render(<><ConfirmHost /><EmployeeVersions employee={saved} workspaceId={workspaceId} onChanged={onChanged} /></>);
     fireEvent.click(button("Earlier versions"));
     fireEvent.click(await screen.findByRole("button", { name: "Show version 1" }));
-    expect(screen.getByText("Text 1")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Use this version again" })).toBeNull();
-    rerender(<EmployeeVersions employee={{ ...saved, version: 1 }} workspaceId={workspaceId} />);
+    for (const text of ["Text 1", "Old title", "Workspace default", "reply.md"]) expect(screen.getByText(text)).toBeTruthy();
+    fireEvent.click(button("Use this version again"));
+    await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Use this version" })); });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(sent("/api/custom-agents/cag-1")).toHaveLength(1);
+    expect(onChanged).not.toHaveBeenCalled();
+    rerender(<EmployeeVersions employee={{ ...saved, version: 1 }} workspaceId={workspaceId} onChanged={onChanged} />);
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

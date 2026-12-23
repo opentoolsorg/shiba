@@ -19,10 +19,12 @@ function changedParts(before: string, after: string): (TextDiffLine | null)[] {
   return lines.flatMap((line, index) => (near(index) ? [line] : index === 0 || near(index - 1) ? [null] : []));
 }
 
-export function ChangeInstructions({ instructions, employeeId, workspaceId, onAccept }: {
+export function ChangeInstructions({ instructions, employeeId, workspaceId, disabled = false, onAccept }: {
   instructions: string;
   employeeId?: string;
   workspaceId?: string;
+  /** True while the form writes something else into the same text. */
+  disabled?: boolean;
   onAccept: (instructions: string) => void;
 }): JSX.Element {
   const [request, setRequest] = useState("");
@@ -32,9 +34,14 @@ export function ChangeInstructions({ instructions, employeeId, workspaceId, onAc
   const [accepted, setAccepted] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (proposal) heading.current?.focus(); }, [proposal]);
+  const box = useRef<HTMLDivElement>(null);
+  // A person can go on in another field while Shiba writes. Then the focus stays there.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (proposal && (!active || active === document.body || box.current?.contains(active))) heading.current?.focus();
+  }, [proposal]);
   const ask = async () => {
-    if (busy || !request.trim() || !instructions.trim()) return;
+    if (busy || disabled || !request.trim() || !instructions.trim()) return;
     setBusy(true);
     setError("");
     setAccepted(false);
@@ -60,13 +67,14 @@ export function ChangeInstructions({ instructions, employeeId, workspaceId, onAc
   // The form changed while Shiba wrote, so accepting would drop those words.
   const outdated = proposal !== null && proposal.from !== instructions;
   const same = proposal !== null && proposal.instructions === proposal.from;
-  return <div className="flex min-w-0 flex-col gap-3">
+  return <div ref={box} className="flex min-w-0 flex-col gap-3">
     <label className="flex flex-col gap-1 text-sm font-semibold text-(--fg)">Ask for a change
-      <textarea ref={field} rows={2} maxLength={EMPLOYEE_CHANGE_MAX_CHARS} value={request} disabled={busy} onChange={(event) => { setRequest(event.target.value); setAccepted(false); }}
+      <textarea ref={field} rows={2} maxLength={EMPLOYEE_CHANGE_MAX_CHARS} value={request} disabled={busy || disabled} onChange={(event) => { setRequest(event.target.value); setAccepted(false); }}
         onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); event.stopPropagation(); void ask(); } }}
         placeholder="Make the answers shorter, and always ask for the order number." className={`${FIELD} resize-y text-sm font-normal`} />
     </label>
-    <div><button type="button" disabled={busy || !request.trim() || !instructions.trim()} onClick={() => void ask()} className={ACTION}>{busy ? "Writing the change…" : "Show the change"}</button></div>
+    <div><button type="button" disabled={busy || disabled || !request.trim() || !instructions.trim()} onClick={() => void ask()} className={ACTION}>{busy ? "Writing the change…" : "Show the change"}</button></div>
+    <p role="status" className="sr-only">{proposal ? "The change is ready to check." : ""}</p>
     {error ? <p role="alert" className="text-xs text-(--destructive)">{error}</p> : null}
     {accepted ? <p role="status" className={`text-xs ${MUTED}`}>The new text is in the form. It is not saved yet.</p> : null}
     {proposal ? <div className="flex flex-col gap-3 rounded-(--radius-card) border border-(--border-1) p-3">
@@ -84,7 +92,7 @@ export function ChangeInstructions({ instructions, employeeId, workspaceId, onAc
       <LinesToCheck lines={proposal.toCheck} />
       {outdated ? <p role="alert" className="text-xs text-(--destructive)">You changed the instructions in the meantime. Ask for the change again, so your words are not lost.</p> : null}
       <div className="flex flex-wrap gap-2">
-        {same || outdated ? null : <button type="button" className={PRIMARY} onClick={() => close(true)}>Use this text</button>}
+        {same || outdated ? null : <button type="button" disabled={disabled} className={PRIMARY} onClick={() => close(true)}>Use this text</button>}
         <button type="button" className={ACTION} onClick={() => close(false)}>{same || outdated ? "Close" : "Keep the old text"}</button>
       </div>
     </div> : null}

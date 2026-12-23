@@ -28,7 +28,7 @@ import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
 import { hireConfig, hireEmployee, type NewHire } from "../employee-hire";
 import { ChangeInstructions } from "./employees/ChangeInstructions";
-import { type BuilderStart, EmployeeBuilder } from "./employees/EmployeeBuilder";
+import { type BuilderDraft, EmployeeBuilder, startBuilder } from "./employees/EmployeeBuilder";
 import { TryEmployee, type TrialProfile } from "./employees/TryEmployee";
 import { draftHire } from "../employee-builder-client";
 import { HireForm, HireNotAllowed } from "./employees/HireForm";
@@ -273,7 +273,24 @@ function ScopedCustomAgentsView({
   /** The short hire form. The full form opens from it. */
   const [hireOpen, setHireOpen] = useState(false);
   /** The draft that Shiba wrote from the short form. */
-  const [built, setBuilt] = useState<BuilderStart | null>(null);
+  const [built, setBuilt] = useState<BuilderDraft | null>(null);
+  const builtKey = `shiba-hire-draft-v1:${JSON.stringify([actorId ?? "", workspaceId ?? ""])}`;
+  // This tab keeps the draft, so a look at another page does not lose it.
+  useEffect(() => {
+    if (!built) return;
+    try { sessionStorage.setItem(builtKey, JSON.stringify(built)); } catch { /* Storage is optional. */ }
+  }, [built, builtKey]);
+  const forgetBuilt = () => {
+    try { sessionStorage.removeItem(builtKey); } catch { /* Storage is optional. */ }
+  };
+  const keptBuilt = (): BuilderDraft | null => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(builtKey) ?? "null") as BuilderDraft | null;
+      return typeof kept?.instructions === "string" && Array.isArray(kept.draft?.questions) ? kept : null;
+    } catch { return null; }
+  };
+  /** Counts the forms that opened, so an answer for a form that closed is dropped. */
+  const formNumber = useRef(0);
   const canHire = !workspaceId || workspaceRole !== "member";
   const [importOpen, setImportOpen] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -450,6 +467,7 @@ function ScopedCustomAgentsView({
     setPendingTemplate(null);
     setFormOpen(false);
     setHireOpen(false);
+    formNumber.current++;
     setBuilt(null);
     setEditingId(null);
     setForm(discardDraft ? EMPTY_FORM : readRoleDraft(draftScope));
@@ -468,6 +486,7 @@ function ScopedCustomAgentsView({
       cancelLabel: "Stay here",
     })) return;
     if (!isActive()) return;
+    if (built) forgetBuilt();
     if (pageEditor) {
       pageEditor.onCancel();
       return;
@@ -521,6 +540,7 @@ function ScopedCustomAgentsView({
     setNotice(null);
     if (tab === "archived") { setAgents(null); setTab("active"); }
     setHireOpen(true);
+    setBuilt(keptBuilt());
     toTop();
   };
 
@@ -603,6 +623,7 @@ function ScopedCustomAgentsView({
   /** A new employee is in the list, and its chat opens. Nothing runs, and it has no access. */
   const welcome = async (saved: CustomAgentWire, discardDraft: boolean) => {
     keepRecord(saved);
+    if (built) forgetBuilt();
     setNotice({ tone: "ok", text: "Employee created." });
     setCreatedAgentForToolSetup(workspaceId ? null : saved);
     resetForm(discardDraft);
@@ -612,10 +633,11 @@ function ScopedCustomAgentsView({
   };
 
   const draftFromAnswer = async (hire: NewHire) => {
+    const form = formNumber.current;
     const draft = await draftHire({ description: hire.answer.trim() }, workspaceId);
-    if (!isActive()) return;
+    if (!isActive() || form !== formNumber.current) return;
     setNotice(null);
-    setBuilt({ hire, draft });
+    setBuilt(startBuilder(hire, draft));
     toTop();
   };
 
@@ -885,7 +907,7 @@ function ScopedCustomAgentsView({
             {backButton("Employees", () => void cancelForm())}
             <h1 className="font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">New employee</h1>
             {noticeLine}
-            {canHire && built ? <EmployeeBuilder start={built} busy={busy} workspaceId={workspaceId} onCreate={(config) => void createEmployee(config)} />
+            {canHire && built ? <EmployeeBuilder value={built} onChange={(change) => setBuilt((current) => current && change(current))} busy={busy} workspaceId={workspaceId} onCreate={(config) => void createEmployee(config)} />
               : canHire ? <HireForm busy={busy} hasSavedDraft={hasDraft(form)} onHire={(hire) => void createEmployee(hireConfig(hire))} onDraft={draftFromAnswer} onMoreOptions={openFullForm} /> : <HireNotAllowed members={workspaceMembers} />}
           </> : screen === "form" ? (
             <>

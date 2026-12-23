@@ -1,8 +1,9 @@
 import { EMPLOYEE_GENERAL_RULES, type HireDraft } from "@shiba/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
+import { createCustomAgent, setCustomAgentArchived, updateCustomAgent } from "../src/custom-agents-store.js";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { changeEmployeeInstructions, draftEmployee, tryEmployee } from "../src/employee-builder.js";
+import { handleEmployeeBuilder } from "../src/employee-builder-routes.js";
 import type { Env } from "../src/env.js";
 import { enforceEmployeeRouteAccess } from "../src/governance/employee-route-auth.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
@@ -62,6 +63,14 @@ describe("drafting an employee", () => {
     );
     expect(draft.questions).toEqual(["Which tone do you use?"]);
     expect(draft.toCheck).toEqual([]);
+  });
+
+  it.each([
+    ["a list of parts", [{ title: "Your job", text: "You draft replies to order questions." }, "Read the question first."], "Your job:\nYou draft replies to order questions.\n\nRead the question first."],
+    ["an object", { "Your job": "You draft replies to order questions.", "How you work": ["Read the question.", "Draft a reply."] }, "Your job:\nYou draft replies to order questions.\n\nHow you work:\nRead the question.\n\nDraft a reply."],
+  ])("reads instructions that come as %s, and a draft with no name", async (_, instructions, text) => {
+    const draft = await draftEmployee({ description: "I answer order questions.", answers: [] }, answerOf({ ...profile, name: null, instructions, questions: ["Same?", "Same?"] }), "");
+    expect(draft).toMatchObject({ name: "", instructions: `${text}\n\n${EMPLOYEE_GENERAL_RULES}`, questions: ["Same?"] });
   });
 
   it("says so when the answer cannot be read, or has no real instructions", async () => {
@@ -125,6 +134,9 @@ describe("the builder routes of a team", () => {
     state.answer = "Hello.";
     expect(await send("builder/try", trial({ employeeId: employee.id }))).toMatchObject({ status: 200, reply: "Hello." });
     expect((await send("builder/draft", { description: "Anything", employeeId: employee.id })).status).toBe(400);
+    // The access rule stays after the employee is archived, and gives nothing then.
+    await setCustomAgentArchived(env, orgId, employee.id, true);
+    expect((await send("builder/try", trial({ employeeId: employee.id }))).status).toBe(403);
   });
 
   it("counts each call, stops at the daily limit, and counts nothing without an AI key", async () => {
@@ -140,6 +152,13 @@ describe("the builder routes of a team", () => {
     expect(await send("builder/draft", { description: "Anything" })).toMatchObject({ status: 429 });
   });
 
+  it("refuses an API key, because each call costs the company money", async () => {
+    const { env, orgId } = await setup();
+    const request = new Request("https://worker.test/api/custom-agents/builder/draft", { method: "POST", body: JSON.stringify({ description: "Anything" }) });
+    expect((await handleEmployeeBuilder(request, env, { orgId, principal: { kind: "api_key" } } as never)).status).toBe(403);
+    expect(state.prompts).toEqual([]);
+  });
+
   it("refuses a wrong body, another action and another method", async () => {
     const { send } = await setup();
     expect((await send("builder/draft", { description: " " })).status).toBe(400);
@@ -151,7 +170,7 @@ describe("the builder routes of a team", () => {
 });
 
 describe("the versions of an employee", () => {
-  it("lists the words of each version, newest first, for a person who can see the employee", async () => {
+  it("lists the words of each version, newest first, for a person who manages the employee", async () => {
     const { env, orgId, send } = await setup();
     const first = await createCustomAgent(env, orgId, "mina", { name: "Mina", title: "Support", instructions: "One.", emailRouting: { enabled: true, address: "private@example.test" } });
     await updateCustomAgent(env, orgId, first.id, { name: "Mina", instructions: "Two.", responseStyle: "direct", expectedDeliverables: ["reply.md"] }, 1);
@@ -162,6 +181,10 @@ describe("the versions of an employee", () => {
     ] });
     expect(JSON.stringify(listed)).not.toContain("private@example.test");
     expect((await send(`cag-${"0".repeat(24)}/versions`)).status).not.toBe(200);
+    // Bob can see the employee, but an old text can hold words that Alice took out.
+    state.userId = bob;
+    expect((await send(first.id)).status).toBe(200);
+    expect((await send(`${first.id}/versions`)).status).toBe(403);
   });
 });
 

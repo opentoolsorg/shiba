@@ -12,25 +12,36 @@ import { TryEmployee } from "./TryEmployee";
 
 const LABEL = "flex flex-col gap-1 text-sm font-medium text-(--fg)";
 
-export interface BuilderStart {
+/** A draft, and what the person did with it so far. */
+export interface BuilderDraft {
   hire: NewHire;
   draft: HireDraft;
+  given: { question: string; answer: string }[];
+  name: string;
+  title: string;
+  role: HireRole;
+  instructions: string;
 }
 
-export function EmployeeBuilder({ start, busy: saving, workspaceId, onCreate }: {
-  start: BuilderStart;
+/** The person's own name and role win over the ones that the model picked. */
+export const startBuilder = (hire: NewHire, draft: HireDraft): BuilderDraft => ({
+  hire, draft, given: [],
+  name: hire.name.trim() || draft.name,
+  title: draft.title,
+  role: hire.rolePicked ? hire.role : draft.roleTemplateId ?? hire.role,
+  instructions: draft.instructions,
+});
+
+export function EmployeeBuilder({ value, onChange, busy: saving, workspaceId, onCreate }: {
+  value: BuilderDraft;
+  onChange: (change: (current: BuilderDraft) => BuilderDraft) => void;
   busy: boolean;
   workspaceId?: string;
   onCreate: (config: CustomAgentConfig) => void;
 }): JSX.Element {
-  const [draft, setDraft] = useState(start.draft);
-  // The person's own name wins over the one that the model picked.
-  const [name, setName] = useState(start.hire.name.trim() || start.draft.name);
-  const [title, setTitle] = useState(start.draft.title);
-  const [role, setRole] = useState<HireRole>(start.draft.roleTemplateId ?? start.hire.role);
-  const [instructions, setInstructions] = useState(start.draft.instructions);
+  const { hire, draft, given, name, title, role, instructions } = value;
+  const edit = (change: Partial<BuilderDraft>) => onChange((current) => ({ ...current, ...change }));
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [given, setGiven] = useState<{ question: string; answer: string }[]>([]);
   const [drafting, setDrafting] = useState(false);
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -53,13 +64,11 @@ export function EmployeeBuilder({ start, busy: saving, workspaceId, onCreate }: 
     setError("");
     try {
       const all = [...given, ...answered].slice(-6);
-      const next = await draftHire({ description: start.hire.answer.trim(), answers: all }, workspaceId);
-      setGiven(all);
-      setDraft(next);
-      setInstructions(next.instructions);
+      const next = await draftHire({ description: hire.answer.trim(), answers: all }, workspaceId);
+      // A name or a title that the person typed stays.
+      // Another draft can be open by now, and this answer is not for that one.
+      onChange((current) => current.draft !== draft ? current : { ...current, given: all, draft: next, instructions: next.instructions, ...(title === draft.title ? { title: next.title } : {}) });
       setAnswers({});
-      // A title or a name that the person typed stays.
-      if (title === draft.title) setTitle(next.title);
       heading.current?.focus();
     } catch (failure) {
       setError(failureText(failure, "Shiba could not be reached. Try again."));
@@ -73,18 +82,18 @@ export function EmployeeBuilder({ start, busy: saving, workspaceId, onCreate }: 
   return <div className="flex w-full max-w-3xl flex-col gap-6" aria-busy={busy}>
     <div>
       <h2 ref={heading} tabIndex={-1} className="text-base font-semibold text-(--fg) focus:outline-hidden">Check the draft</h2>
-      <p className={`mt-1 text-sm ${MUTED}`}>Shiba wrote this from your words. Change what is wrong, then test it. Nothing is saved yet.</p>
+      <p className={`mt-1 text-sm ${MUTED}`}>Shiba wrote this from your words. Change what is wrong, then test it. It is not an employee yet. This tab keeps the draft until you save or discard it.</p>
     </div>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className={LABEL}>Name
-        <input type="text" value={name} maxLength={120} disabled={busy} onChange={(event) => setName(event.target.value)} className={`${FIELD} min-h-11 text-sm font-normal`} />
+        <input type="text" value={name} maxLength={120} disabled={busy} onChange={(event) => edit({ name: event.target.value })} className={`${FIELD} min-h-11 text-sm font-normal`} />
       </label>
       <label className={LABEL}>Job title
-        <input type="text" value={title} maxLength={120} disabled={busy} onChange={(event) => setTitle(event.target.value)} className={`${FIELD} min-h-11 text-sm font-normal`} />
+        <input type="text" value={title} maxLength={120} disabled={busy} onChange={(event) => edit({ title: event.target.value })} className={`${FIELD} min-h-11 text-sm font-normal`} />
       </label>
     </div>
     <label className={LABEL}>Role
-      <select value={role} disabled={busy} onChange={(event) => setRole(event.target.value as HireRole)} className={`${FIELD} min-h-11 text-sm font-normal`}>
+      <select value={role} disabled={busy} onChange={(event) => edit({ role: event.target.value as HireRole })} className={`${FIELD} min-h-11 text-sm font-normal`}>
         <option value="">General</option>
         {EMPLOYEE_TEMPLATES.map((template) => <option key={template.id} value={template.id}>{template.label}</option>)}
       </select>
@@ -101,10 +110,10 @@ export function EmployeeBuilder({ start, busy: saving, workspaceId, onCreate }: 
       {error ? <p role="alert" className="text-xs text-(--destructive)">{error}</p> : null}
     </section> : null}
     <label className={LABEL}>Instructions
-      <textarea value={instructions} rows={14} maxLength={EMPLOYEE_INSTRUCTIONS_MAX_CHARS} disabled={busy} onChange={(event) => setInstructions(event.target.value)} className={`${FIELD} resize-y text-sm leading-6 font-normal`} />
+      <textarea value={instructions} rows={14} maxLength={EMPLOYEE_INSTRUCTIONS_MAX_CHARS} disabled={busy} onChange={(event) => edit({ instructions: event.target.value })} className={`${FIELD} resize-y text-sm leading-6 font-normal`} />
     </label>
     <LinesToCheck lines={toCheck} />
-    <ChangeInstructions instructions={instructions} workspaceId={workspaceId} onAccept={setInstructions} />
+    <ChangeInstructions instructions={instructions} workspaceId={workspaceId} disabled={busy} onAccept={(text) => edit({ instructions: text })} />
     {draft.apps.length ? <p className="text-sm text-(--fg)"><span className="font-medium">This work uses {draft.apps.join(", ")}.</span> <span className={MUTED}>Nothing is connected. Until you connect an app, paste the data into the chat.</span></p> : null}
     <div className="border-t border-(--border-1) pt-5">
       <TryEmployee draft={{ name: name.trim(), ...(title.trim() ? { title: title.trim() } : {}), instructions: instructions.trim() }} examples={draft.examples} workspaceId={workspaceId} />

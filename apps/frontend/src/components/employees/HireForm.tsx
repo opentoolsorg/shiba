@@ -51,7 +51,7 @@ export function HireForm({ busy: saving, hasSavedDraft, onHire, onDraft, onMoreO
     setDrafting(true);
     setDraftError("");
     try {
-      await onDraft({ name, answer, role });
+      await onDraft({ name, answer, role, rolePicked: picked !== null });
     } catch (error) {
       setDraftError(failureText(error, "Shiba could not be reached. Try again."));
     } finally {

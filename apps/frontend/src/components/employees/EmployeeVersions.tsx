@@ -1,5 +1,5 @@
 /** The earlier texts of an employee. Using one again saves it as a new version, so nothing is lost. */
-import { type EmployeeVersion, isResponseStylePreset } from "@shiba/shared";
+import { type EmployeeVersion, isResponseStylePreset, RESPONSE_STYLE_GUIDANCE } from "@shiba/shared";
 import { type JSX, useEffect, useId, useState } from "react";
 import { restoreBotWords } from "../../bot-library";
 import { failureText, listEmployeeVersions } from "../../employee-builder-client";
@@ -11,8 +11,7 @@ import { ACTION, MUTED } from "./employee-styles";
 export function EmployeeVersions({ employee, workspaceId, onChanged }: {
   employee: CustomAgentWire;
   workspaceId?: string;
-  /** Absent when the viewer may not change this employee. */
-  onChanged?: (employee: CustomAgentWire) => void;
+  onChanged: (employee: CustomAgentWire) => void;
 }): JSX.Element | null {
   const [open, setOpen] = useState(false);
   const [versions, setVersions] = useState<EmployeeVersion[] | null>(null);
@@ -34,7 +33,7 @@ export function EmployeeVersions({ employee, workspaceId, onChanged }: {
   if (employee.version < 2) return null;
   const earlier = versions?.filter((version) => version.version !== employee.version);
   const restore = async (version: EmployeeVersion) => {
-    if (busy || !onChanged || !await confirmAction({
+    if (busy || !await confirmAction({
       title: `Use version ${version.version} again?`,
       description: "The job title, instructions, response style and required files of that version come back as a new version. The name, the apps and the access stay as they are now.",
       confirmLabel: "Use this version",
@@ -70,7 +69,12 @@ export function EmployeeVersions({ employee, workspaceId, onChanged }: {
           </div>
           {shown === version.version ? <>
             <p className="max-h-72 overflow-auto whitespace-pre-wrap wrap-break-word rounded-(--radius-card) border border-(--border-1) p-3 text-sm text-(--fg)">{version.instructions}</p>
-            {onChanged ? <div><button type="button" disabled={busy} className={ACTION} onClick={() => void restore(version)}>{busy ? "Saving…" : "Use this version again"}</button></div> : null}
+            <dl className="grid gap-1 text-xs text-(--fg)">
+              <div><dt className={`inline ${MUTED}`}>Job title: </dt><dd className="inline wrap-break-word">{version.title ?? "None"}</dd></div>
+              <div><dt className={`inline ${MUTED}`}>Response style: </dt><dd className="inline">{isResponseStylePreset(version.responseStyle) ? RESPONSE_STYLE_GUIDANCE[version.responseStyle].label : "Workspace default"}</dd></div>
+              <div><dt className={`inline ${MUTED}`}>Required files: </dt><dd className="inline break-all">{version.expectedDeliverables.join(", ") || "None"}</dd></div>
+            </dl>
+            <div><button type="button" disabled={busy} className={ACTION} onClick={() => void restore(version)}>{busy ? "Saving…" : "Use this version again"}</button></div>
           </> : null}
         </li>)}
       </ul> : null}

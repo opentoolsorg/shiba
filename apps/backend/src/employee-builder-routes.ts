@@ -1,6 +1,7 @@
 /** Draft, change and try an AI employee before it is saved. Each request is one call to the workspace's own AI. */
 import { employeeChangeInputSchema, employeeTrialInputSchema, hireDraftInputSchema } from "@shiba/shared";
 import type { z } from "zod";
+import { getCustomAgentById } from "./custom-agents-store.js";
 import { changeEmployeeInstructions, draftEmployee, tryEmployee } from "./employee-builder.js";
 import type { Env } from "./env.js";
 import { resolveEmployeeAccess } from "./governance/employee-access.js";
@@ -38,7 +39,8 @@ export async function handleEmployeeBuilder(request: Request, env: Env, auth: Re
   const allowed = async (employeeId?: string) =>
     !auth.workspace ||
     auth.workspace.role !== "member" ||
-    (employeeId !== undefined && (await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, userId)) === "manage");
+    // An access rule stays after its employee is archived or deleted, so the employee itself must be there too.
+    (employeeId !== undefined && (await getCustomAgentById(env, auth.orgId, employeeId)) !== null && (await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, userId)) === "manage");
   const run = async <T extends { employeeId?: string }>(
     schema: z.ZodType<T>,
     problem: string,
