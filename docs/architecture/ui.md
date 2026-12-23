@@ -241,6 +241,14 @@ New chat (`RoomRail`) offers a group chat, the AI employees that the viewer may 
 the employee page) and the other members (a direct message). In the personal workspace the list is
 `AgentsPanel` under the title Chats: New chat starts a chat with Shiba, and each employee row has its own +.
 
+In a team, **Assign a task** in a chat makes a normal saved task when a person gets it (`createTaskRequest`, the
+same route as Work's own box). A chat message names the task, and `work-task-link.ts` shows the address in its last
+line as **Open in Work**. The whole workspace sees the task, so messages and notes of the chat are not copied into it.
+Only work for an AI employee is a handoff with an approval. A row in Work that comes from a handoff has a `roomId`
+(`isRoomTask`). The Work routes refuse every change of it, so the list and the panel show it read-only, with its owner
+and **Open chat**. Cancelled work, also a rejected request, has its own group in the list and a mark on the board.
+A direct message shows the other person's name. The stored title names both people, so `directMessagePeer` derives it.
+
 An AI employee that owns a saved team task does not start it: the owner is only a name on the row.
 `teamWorkWaitsForAsk` (`team-work-items.ts`) is the one rule for "nobody asked yet". The task says so and
 offers **Ask**, which opens the employee's chat with the task in the message box (`askEmployee`,
@@ -314,7 +322,8 @@ Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-sta
 A person who joined by invitation cannot start a run, whatever their workspace role
 (`refuseRestrictedEmployeeRun`; the reason is in [security-model.md](security-model.md)).
 `/api/whoami` answers `teamMember`, and `app.tsx` passes `canStartRuns`. Without it, a
-room shows **Assign a task** for people only, Goals has no request button, and both say
+room shows **Assign a task** for people only and offers funded text sessions or the shared computer only when
+somebody set them up, Goals has no request button, and both say
 who can request the run (`run-access.ts`). Chat, mentions and Jobs stay open.
 An invited person also has no personal workspace. While they have a team, one is always selected
 (`personalAllowed` in `useTeamWorkspaceDirectory`), no switcher lists Personal, and a page that is not

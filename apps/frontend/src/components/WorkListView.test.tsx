@@ -17,8 +17,8 @@ function task(
   return {
     id,
     workspaceId: "w1",
-    roomId: "r1",
-    roomTitle: "Room",
+    roomId: "",
+    roomTitle: "",
     title,
     assigneeKind: "human",
     status,
@@ -57,6 +57,15 @@ describe("workListGroup", () => {
 });
 
 describe("WorkListView", () => {
+  it("keeps cancelled work out of Done", () => {
+    renderList({ tasks: [...tasks, task("x", "Rejected request", "cancelled", { roomId: "r1", roomTitle: "Room" })] });
+    const done = screen.getByTestId("work-group-done");
+    const cancelled = screen.getByTestId("work-group-cancelled");
+    for (const group of [done, cancelled]) fireEvent.click(within(group).getAllByRole("button")[0]!);
+    expect(within(done).queryByText("Rejected request")).toBeNull();
+    expect(within(cancelled).getByText("Rejected request")).toBeTruthy();
+  });
+
   it("shows the real empty state when there are no tasks", () => {
     renderList({ tasks: [] });
     expect(screen.getByText("No tasks yet")).toBeTruthy();

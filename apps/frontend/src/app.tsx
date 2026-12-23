@@ -4269,6 +4269,11 @@ export function App(): React.JSX.Element {
     setSharedEmployeeId(undefined);
     openView("threads");
   };
+  const openTeamTask = (taskId: string) => {
+    roomRoute.clear();
+    applyWorkSelection({ view: "list", task: taskId, tab: "steps" }, "push");
+    setMainView("work");
+  };
   /** A team keeps a run in the room that asked for it, so the Work list opens only when no room is known. */
   const openNeedsYouRun = (runId: string, sessionId?: string) => {
     const shared = teamWorkspaceId ? sharedWork.tasks.find((item) => item.runId === runId && item.roomId) : undefined;
@@ -6165,6 +6170,7 @@ export function App(): React.JSX.Element {
                 canStartRuns={!restrictedTeamMember}
                 viewerUserId={orchestratorName?.trim().toLowerCase()}
                 onChatWithEmployee={chatWithEmployee}
+                onOpenTask={openTeamTask}
                 initialRoomId={roomRoute.roomId ?? sharedRoomId}
                 initialHandoffId={sharedHandoffId}
                 initialEmployeeId={sharedEmployeeId}
@@ -7202,6 +7208,7 @@ export function App(): React.JSX.Element {
                 canStartRuns={!restrictedTeamMember}
                 viewerUserId={orchestratorName?.trim().toLowerCase()}
                 onChatWithEmployee={chatWithEmployee}
+                onOpenTask={openTeamTask}
                 teamWorkspaceAction={teamWorkspaceChoice(teamDirectory.workspaces, selectWorkspaceFromMenu, () => openView("team"), openTeamWorkspaceCreate)}
                 initialRoomId={sharedRoomId}
                 initialHandoffId={sharedHandoffId}

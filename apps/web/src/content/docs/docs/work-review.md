@@ -73,7 +73,7 @@ The brief holds the title, the objective, and the **Done when**, **Context** and
 
 To return, open the employee's **Tasks** tab and choose the task in **Assigned tasks**.
 
-If a task came from a room handoff, **Open linked conversation** opens that room.
+A task that came from a room handoff is read-only here. It shows its status and owner, and **Open chat** opens that room.
 
 ## Related
 

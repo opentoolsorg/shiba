@@ -69,6 +69,9 @@ const sharedTask: TeamWorkItem = {
   assigneeName: "Alex", status: "queued", updatedAt: 100,
 };
 
+/** A task of the workspace store. Its room fields are always empty. */
+const savedTask: TeamWorkItem = { ...sharedTask, id: "task_saved", roomId: "", roomTitle: "" };
+
 describe("WorkView", () => {
   it("flags a run waiting on an employee question and lets the owner answer it from Work", async () => {
     const fetchMock = vi.fn(async () => Response.json({ ok: true, questions: [{
@@ -497,22 +500,22 @@ describe("WorkView", () => {
   });
 
   it("restores a deep-linked task and archives it", async () => {
-    window.history.replaceState(null, "", `/work?task=${sharedTask.id}`);
+    window.history.replaceState(null, "", `/work?task=${savedTask.id}`);
     const onArchiveTask = vi.fn();
-    render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onArchiveTask={onArchiveTask} />);
+    render(<WorkView workspaceId="workspace-1" sharedTasks={[savedTask]} onArchiveTask={onArchiveTask} />);
     expect(screen.getByLabelText("Task details")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Archive task" }));
-    expect(onArchiveTask).toHaveBeenCalledWith(sharedTask.id);
+    expect(onArchiveTask).toHaveBeenCalledWith(savedTask.id);
     await waitFor(() => expect(screen.queryByLabelText("Task details")).toBeNull());
   });
 
   it("marks workspace tasks done and creates them from the quick-add bar", async () => {
     const onUpdateTask = vi.fn();
-    const onCreateTask = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ ...sharedTask, id: "new" });
-    render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onUpdateTask={onUpdateTask} onCreateTask={onCreateTask} />);
-    fireEvent.click(screen.getByRole("button", { name: `Status of ${sharedTask.title}: Todo` }));
+    const onCreateTask = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ ...savedTask, id: "new" });
+    render(<WorkView workspaceId="workspace-1" sharedTasks={[savedTask]} onUpdateTask={onUpdateTask} onCreateTask={onCreateTask} />);
+    fireEvent.click(screen.getByRole("button", { name: `Status of ${savedTask.title}: Todo` }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Done" }));
-    expect(onUpdateTask).toHaveBeenCalledWith(sharedTask.id, { status: "done" });
+    expect(onUpdateTask).toHaveBeenCalledWith(savedTask.id, { status: "done" });
     const input = screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Draft the launch post" } });
     await act(async () => { fireEvent.submit(input.closest("form")!); });
@@ -532,6 +535,23 @@ describe("WorkView", () => {
     expect(screen.getByRole("alert").textContent).toContain("Workspace access is unavailable.");
     expect(screen.queryByText(sharedTask.title)).toBeNull();
     expect(screen.getByText("0 open")).toBeTruthy();
+  });
+
+  it("shows work from a chat read-only, with its owner and the way to the chat", () => {
+    const onOpenSharedTask = vi.fn();
+    const props = { workspaceId: "workspace-1", sharedTasks: [sharedTask], onUpdateTask: vi.fn(), onArchiveTask: vi.fn(), onCommentTask: vi.fn(), onOpenSharedTask };
+    render(<WorkView {...props} />);
+    const list = within(screen.getByRole("region", { name: "List view" }));
+    expect(list.queryByRole("button", { name: /^(Status of|Owner of|Mark)/ })).toBeNull();
+    fireEvent.click(list.getByRole("button", { name: sharedTask.title }));
+    const panel = within(screen.getByLabelText("Task details"));
+    expect(panel.getByText("Open")).toBeTruthy();
+    expect(panel.getByText("Alex")).toBeTruthy();
+    expect(panel.queryAllByRole("combobox")).toHaveLength(0);
+    expect(panel.queryAllByRole("textbox")).toHaveLength(0);
+    expect(panel.queryByRole("button", { name: "Archive task" })).toBeNull();
+    fireEvent.click(panel.getByRole("button", { name: "Open chat" }));
+    expect(onOpenSharedTask).toHaveBeenCalledExactlyOnceWith(sharedTask);
   });
 
   it("captions the editable team board and offers scheduling, details and the new-task footer", async () => {
@@ -571,7 +591,7 @@ describe("WorkView", () => {
     window.history.replaceState(null, "", `/work?task=${pendingTask.id}`);
     render(<WorkView workspaceId="workspace-1" sharedTasks={[pendingTask]} onOpenSharedTask={onOpenSharedTask} />);
     fireEvent.click(screen.getByRole("button", { name: "Review exact request" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open linked conversation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
     expect(onOpenSharedTask).toHaveBeenCalledTimes(2);
     expect(onOpenSharedTask).toHaveBeenCalledWith(pendingTask);
     expect(screen.queryByRole("button", { name: /^(approve|reject)/i })).toBeNull();
@@ -579,7 +599,7 @@ describe("WorkView", () => {
 
   describe("owner conversation", () => {
     const owned = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
-      ...sharedTask, id: "task_owned", title: "Draft launch notes", status: "in-progress", ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa",
+      ...savedTask, id: "task_owned", title: "Draft launch notes", status: "in-progress", ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa",
       assigneeKind: "agent", objective: "Write the notes", ...over,
     });
     const link = { ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa", employeeId: "cag-aaaaaaaaaaaaaaaaaaaaaaaa" };
@@ -611,7 +631,7 @@ describe("WorkView", () => {
   describe("a task of an AI employee that nobody asked yet", () => {
     const owner = "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa";
     const owned = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
-      ...sharedTask, id: "task_owned", roomId: "", title: "Draft launch notes", status: "todo", ownerId: owner, assigneeActorId: owner, assigneeKind: "agent",
+      ...savedTask, id: "task_owned", title: "Draft launch notes", status: "todo", ownerId: owner, assigneeActorId: owner, assigneeKind: "agent",
       ownerConversation: { ownerId: owner, employeeId: "cag-aaaaaaaaaaaaaaaaaaaaaaaa" }, ...over,
     });
     const mount = (tasks: TeamWorkItem[], props: Record<string, unknown> = {}) =>
@@ -688,7 +708,7 @@ describe("WorkView", () => {
 
   describe("reviewer decisions", () => {
     const reviewed = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
-      ...sharedTask, id: "task_review", title: "Pricing page copy", status: "in-review", ownerId: "human:owner", assigneeActorId: "human:owner",
+      ...savedTask, id: "task_review", title: "Pricing page copy", status: "in-review", ownerId: "human:owner", assigneeActorId: "human:owner",
       reviewerId: "human:me", version: 1, ...over,
     });
     const open = (tasks: TeamWorkItem[], actor = "human:me") => {
@@ -756,7 +776,7 @@ describe("WorkView", () => {
 
   describe("marking a reviewed task done", () => {
     const reviewedTask = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
-      ...sharedTask, id: "task_locked", title: "Locked copy", status: "in-progress", ownerId: "human:me", assigneeActorId: "human:me",
+      ...savedTask, id: "task_locked", title: "Locked copy", status: "in-progress", ownerId: "human:me", assigneeActorId: "human:me",
       reviewerId: "human:you", ...over,
     });
     const mount = (task: TeamWorkItem, extra: Record<string, unknown> = {}) => {

@@ -13,12 +13,13 @@ import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
-import { teamWorkWaitsForAsk, type TeamWorkItem, type TeamWorkPriority, type TeamWorkReviewerCandidate } from "../team-work-items";
+import { isRoomTask, teamWorkWaitsForAsk, type TeamWorkItem, type TeamWorkPriority, type TeamWorkReviewerCandidate } from "../team-work-items";
 import type { TaskReviewDecision, WorkTaskPatch } from "../work-mutations";
 import { AgentAvatar } from "./AgentAvatar";
 import { TaskActivity } from "./TaskActivity";
 import { TaskDetailSections } from "./TaskDetailSections";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
+import { statusLabel } from "../ui-helpers";
 
 export interface TaskDetailAgent {
   id: string;
@@ -284,7 +285,71 @@ function PropertyRow({
   );
 }
 
-export function TaskDetailPanel({
+/** The exact request waits in its chat. This only says so and opens the review. */
+function ApprovalWait({ id, task, onReviewDecision }: { id: string; task: TeamWorkItem; onReviewDecision?(): void }): JSX.Element | null {
+  if (task.status !== "needs-approval" || !task.approvalRequired) return null;
+  return (
+    <section aria-labelledby={id} className="mt-6 rounded-lg border border-(--border-1) bg-(--section) p-3 text-[13px]">
+      <h3 id={id} className="font-medium">
+        {task.viewerCanApprove ? "Waiting for your decision" : "Waiting for approval"}
+      </h3>
+      <p className="mt-1 text-(--muted-foreground-2)">
+        The proposed input is frozen for review and no sandbox has started. Changes to the request need a fresh approval.
+      </p>
+      {task.viewerCanApprove && onReviewDecision ? (
+        <button type="button" onClick={onReviewDecision} className={`${viewButtonClass} mt-2`}>
+          Review exact request
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+const panelClass = "flex h-full w-full flex-col overflow-hidden border-l border-(--border-1) bg-(--bg) text-(--fg) lg:w-[510px]";
+
+function roomTaskStatus(task: TeamWorkItem): string {
+  if (task.status === "needs-approval") return "Needs approval";
+  if (task.status === "blocked") return "Blocked";
+  if (task.status === "queued") return task.assigneeKind === "human" ? "Open" : "Queued";
+  return statusLabel(task.status);
+}
+
+/** Work from a chat, read-only: the server changes it only in that chat. */
+function RoomTaskDetails({ task, agents, owners = agents, notice, onClose, onReviewDecision, onOpenConversation }: TaskDetailPanelProps): JSX.Element {
+  const ownerId = task.assigneeActorId ?? task.ownerId;
+  const employee = agents.find((agent) => agent.id === ownerId);
+  const ownerName = task.assigneeName ?? owners.find((owner) => owner.id === ownerId)?.name ?? task.assigneeUserId ?? "No owner";
+  return (
+    <aside aria-label="Task details" className={panelClass}>
+      <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 px-4">
+        <h2 className="text-[14px] font-medium">Task</h2>
+        <button type="button" onClick={onClose} aria-label="Close task" title="Close (Esc)" className={iconButtonClass}>
+          <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
+        {notice}
+        <h3 className="mb-4 mt-2 wrap-anywhere font-serif text-[26px] leading-tight">{task.title}</h3>
+        <PropertyRow icon={<CircleDashed className="size-4 shrink-0" aria-hidden="true" />} label="Status">
+          <span className="px-2 text-[13px]">{roomTaskStatus(task)}</span>
+        </PropertyRow>
+        <PropertyRow icon={<UserRound className="size-4 shrink-0" aria-hidden="true" />} label="Owner">
+          {employee ? <AgentAvatar id={employee.id} name={employee.name} mascotPreset={employee.mascotPreset} look={employee.look} role={employee.role} size={20} decorative /> : null}
+          <span className="min-w-0 wrap-anywhere px-2 text-[13px]">{ownerName}</span>
+        </PropertyRow>
+        <ApprovalWait id={`task-${task.id}-decision`} task={task} onReviewDecision={onReviewDecision} />
+        <p className="mt-6 text-[13px] text-(--muted-foreground-2)">This task is from a chat. You can change it only there.</p>
+        {onOpenConversation ? <button type="button" onClick={onOpenConversation} className={`${viewButtonClass} mt-2 w-fit`}>Open chat</button> : null}
+      </div>
+    </aside>
+  );
+}
+
+export function TaskDetailPanel(props: TaskDetailPanelProps): JSX.Element {
+  return isRoomTask(props.task) ? <RoomTaskDetails {...props} /> : <SavedTaskDetails {...props} />;
+}
+
+function SavedTaskDetails({
   task,
   agents,
   owners = agents,
@@ -296,7 +361,6 @@ export function TaskDetailPanel({
   onArchive,
   onClose,
   onReviewDecision,
-  onOpenConversation,
   onOpenOwnerConversation,
   onDecideReview,
   onAskOwner,
@@ -359,7 +423,7 @@ export function TaskDetailPanel({
   return (
     <aside
       aria-label="Task details"
-      className="flex h-full w-full flex-col overflow-hidden border-l border-(--border-1) bg-(--bg) text-(--fg) lg:w-[510px]"
+      className={panelClass}
     >
       <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 px-4">
         <h2 className="text-[14px] font-medium">Task</h2>
@@ -585,21 +649,7 @@ export function TaskDetailPanel({
           />
         ) : null}
 
-        {task.status === "needs-approval" && task.approvalRequired ? (
-          <section aria-labelledby={id("decision")} className="mt-6 rounded-lg border border-(--border-1) bg-(--section) p-3 text-[13px]">
-            <h3 id={id("decision")} className="font-medium">
-              {task.viewerCanApprove ? "Waiting for your decision" : "Waiting for approval"}
-            </h3>
-            <p className="mt-1 text-(--muted-foreground-2)">
-              The proposed input is frozen for review and no sandbox has started. Changes to the request need a fresh approval.
-            </p>
-            {task.viewerCanApprove && onReviewDecision ? (
-              <button type="button" onClick={onReviewDecision} className={`${viewButtonClass} mt-2`}>
-                Review exact request
-              </button>
-            ) : null}
-          </section>
-        ) : null}
+        <ApprovalWait id={id("decision")} task={task} onReviewDecision={onReviewDecision} />
 
         {onDecideReview && task.status === "in-review" ? (
           <ReviewDecision key={task.id} id={id("decision")} onDecide={onDecideReview} />
@@ -616,11 +666,6 @@ export function TaskDetailPanel({
           {onOpenOwnerConversation ? (
             <button type="button" onClick={onOpenOwnerConversation} className={`${viewButtonClass} w-full sm:w-fit`}>
               Open employee page
-            </button>
-          ) : null}
-          {task.roomId && onOpenConversation ? (
-            <button type="button" onClick={onOpenConversation} className={`${viewButtonClass} w-fit`}>
-              Open linked conversation
             </button>
           ) : null}
         </div>

@@ -1,6 +1,6 @@
 import { ChevronDown, ListChecks } from "lucide-react";
 import { type JSX, type KeyboardEvent, useState } from "react";
-import { teamWorkReviewerActor, type TeamWorkItem, type TeamWorkReviewerCandidate } from "../team-work-items";
+import { isRoomTask, teamWorkReviewerActor, type TeamWorkItem, type TeamWorkReviewerCandidate } from "../team-work-items";
 import type { TaskDetailAgent } from "./TaskDetailPanel";
 import { viewButtonClass } from "./ui/ViewChrome";
 import { sortByWorkOrder } from "./work-order";
@@ -27,8 +27,11 @@ export const WORK_LIST_GROUPS: readonly { id: WorkListGroup; label: string }[] =
   { id: "done", label: "Done" },
 ];
 
-/** A failed outcome is its own state in the product contract, never "awaiting review". Personal Work shows it as a separate group. */
-export type WorkStatusGroup = WorkListGroup | "failed";
+/** A failed or cancelled outcome is its own state in the product contract, never "awaiting review" or "done". */
+export type WorkStatusGroup = WorkListGroup | "failed" | "cancelled";
+
+const LIST_SECTIONS: readonly { id: WorkListGroup | "cancelled"; label: string }[] = [...WORK_LIST_GROUPS, { id: "cancelled", label: "Cancelled" }];
+const listSection = (task: TeamWorkItem) => task.status === "cancelled" ? "cancelled" : workListGroup(task.status);
 
 /** Run and thread statuses that end in failure: the contract's "error or unknown" plus aborted. */
 const FAILED_STATUSES: ReadonlySet<string> = new Set(["error", "failed", "aborted", "unknown"]);
@@ -72,10 +75,10 @@ export function WorkStatusIcon({
   group: WorkStatusGroup;
   className?: string;
 }): JSX.Element {
-  if (group !== "failed") return <WorkStatusGlyph status={planningStatus(group)} size={16} className={className} />;
+  if (group !== "failed" && group !== "cancelled") return <WorkStatusGlyph status={planningStatus(group)} size={16} className={className} />;
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <g className="stroke-(--destructive)">
+      <g className={group === "failed" ? "stroke-(--destructive)" : "stroke-(--muted-foreground-3)"}>
         <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
         <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" fill="none" strokeWidth="1.5" strokeLinecap="round" />
       </g>
@@ -193,8 +196,8 @@ export function WorkListView({
   query = "",
   onClearQuery,
 }: WorkListViewProps): JSX.Element {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<WorkListGroup>>(new Set(["done"]));
-  const [shown, setShown] = useState<Partial<Record<WorkListGroup, number>>>({});
+  const [collapsed, setCollapsed] = useState<ReadonlySet<WorkStatusGroup>>(new Set(["done", "cancelled"]));
+  const [shown, setShown] = useState<Partial<Record<WorkStatusGroup, number>>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const visible = sortByWorkOrder(tasks.filter((task) => !task.archived));
@@ -250,7 +253,7 @@ export function WorkListView({
     );
   }
 
-  const toggleGroup = (id: WorkListGroup) =>
+  const toggleGroup = (id: WorkStatusGroup) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
       if (!next.delete(id)) next.add(id);
@@ -287,8 +290,8 @@ export function WorkListView({
       className="flex flex-1 flex-col overflow-y-auto py-2"
       onKeyDown={moveFocus}
     >
-      {WORK_LIST_GROUPS.map((group) => {
-        const rows = sortByWorkOrder(visible.filter((task) => workListGroup(task.status) === group.id));
+      {LIST_SECTIONS.map((group) => {
+        const rows = sortByWorkOrder(visible.filter((task) => listSection(task) === group.id));
         if (rows.length === 0) return null;
         const open = !collapsed.has(group.id);
         const limit = shown[group.id] ?? PAGE_SIZE;
@@ -316,7 +319,9 @@ export function WorkListView({
                 {rows.slice(0, limit).map((task) => {
                   const selected = task.id === selectedId;
                   const done = group.id === "done";
-                  const editable = Boolean(onUpdateTask);
+                  const planning = workListGroup(task.status);
+                  const inRoom = isRoomTask(task);
+                  const editable = Boolean(onUpdateTask) && !inRoom;
                   const editing = editingId === task.id;
                   return (
                     <li key={task.id}>
@@ -340,12 +345,14 @@ export function WorkListView({
                         }}
                         className={`flex h-10 cursor-pointer items-center gap-3 px-6 transition-colors hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) ${selected ? "bg-(--panel)" : ""}`}
                       >
-                        {editable ? (
+                        {inRoom ? (
+                          <span className="grid size-6 shrink-0 place-items-center"><WorkStatusIcon group={group.id} className="size-4" /></span>
+                        ) : editable ? (
                           <span className="relative z-10 flex size-6 shrink-0 items-center justify-center *:shrink-0">
                             <WorkStatusMenuPicker
-                              value={planningStatusForGroup(group.id)}
+                              value={planningStatusForGroup(planning)}
                               label={`Status of ${task.title}`}
-                              options={WORK_LIST_GROUPS.filter((option) => (option.id !== "proposed" || group.id === "proposed") && (option.id !== "done" || group.id === "done" || canComplete?.(task) !== false)).map((option) => ({ value: planningStatusForGroup(option.id), label: option.label }))}
+                              options={WORK_LIST_GROUPS.filter((option) => (option.id !== "proposed" || planning === "proposed") && (option.id !== "done" || planning === "done" || canComplete?.(task) !== false)).map((option) => ({ value: planningStatusForGroup(option.id), label: option.label }))}
                               onChange={(next) => changeStatus(task, groupForPlanningStatus(next))}
                             />
                           </span>
