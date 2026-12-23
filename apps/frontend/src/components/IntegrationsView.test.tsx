@@ -583,9 +583,9 @@ describe("IntegrationsView capability catalog", () => {
     // Switch to Skills tab
     fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
     expect(await screen.findByRole("radiogroup", { name: "Skill scope" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
+    fireEvent.click(screen.getByRole("radio", { name: "For one task" }));
     expect(await screen.findByRole("heading", { name: "Skill library" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Workspace skills" }));
+    fireEvent.click(screen.getByRole("radio", { name: "For all work" }));
     expect(await screen.findByRole("radiogroup", { name: "Skill scope" })).toBeTruthy();
 
     // Switch to MCP servers tab

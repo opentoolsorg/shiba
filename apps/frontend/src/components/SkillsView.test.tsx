@@ -25,7 +25,7 @@ const deferred = <T,>() => {
 };
 function renderRunAttachedSkills() {
   render(<SkillsView />);
-  fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
+  fireEvent.click(screen.getByRole("radio", { name: "For one task" }));
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -90,6 +90,7 @@ describe("SkillsView recovery and draft races", () => {
       return json({ skills: [] });
     }));
     renderRunAttachedSkills();
+    fireEvent.click(screen.getByRole("button", { name: "New skill" }));
     fireEvent.change(await screen.findByLabelText("Skill name"), { target: { value: "First version" } });
     fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "First instructions" } });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -139,7 +140,7 @@ describe("team-scoped skill review", () => {
     }] }) : json({ skills: [] }));
     vi.stubGlobal("fetch", fetcher); render(<SkillsView workspaceRole="owner" workspaceId={workspaceA} actorId="owner@example.com" />);
     expect(fetcher.mock.calls.some(([url]) => String(url) === "/api/founder-skills")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Founder review drafts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Founder templates" }));
     expect(await screen.findByRole("button", { name: "Schedule review drafts: Founder revenue" })).toBeTruthy();
     for (const [, init] of fetcher.mock.calls) expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(workspaceA);
     expect(screen.queryByRole("button", { name: /Review employee setup:/ })).toBeNull();
@@ -153,8 +154,8 @@ describe("team-scoped skill review", () => {
       return json({ skills: installed ? [serverSkill({ name: "Installed checklist" })] : [] });
     }); vi.stubGlobal("fetch", fetcher);
     render(<SkillsView workspaceRole="owner" workspaceId={workspaceA} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Browse team skill templates" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Install team draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Browse templates" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add draft of Team checklist template" }));
     await screen.findByText("Installed checklist");
     const mutations = fetcher.mock.calls.filter((call) => call[1]?.method === "POST");
     expect(mutations).toHaveLength(1); expect(mutations[0]?.[0]).toBe("/api/skills/library/checklist/install");
@@ -178,10 +179,10 @@ describe("team-scoped skill review", () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/v1/extensions/skills") ? json([]) : json({ skills: [serverSkill({ name: "Shared active", status: "active", activeVersion: 1, owned: false })] }));
     vi.stubGlobal("fetch", fetcher); render(<SkillsView workspaceRole="member" workspaceId={workspaceA} />);
     await screen.findByText("Shared active");
-    for (const name of ["Browse team skill templates", "Founder review drafts", "Edit version", "Mark reviewed", "Activate reviewed version", "Disable"]) expect(screen.queryByRole("button", { name })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Team instruction skills" }));
+    for (const name of ["Browse templates", "Founder templates", "Edit version", "Mark reviewed", "Activate reviewed version", "Disable"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "For all work" }));
     await waitFor(() => expect(fetcher.mock.calls.some((call) => String(call[0]).includes("/api/v1/extensions/skills?view=workspace"))).toBe(true));
-    expect(screen.queryByRole("button", { name: "New Skill" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New skill" })).toBeNull();
     for (const [, init] of fetcher.mock.calls as unknown as Array<[RequestInfo | URL, RequestInit]>) expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(workspaceA);
   });
 
@@ -193,11 +194,16 @@ describe("team-scoped skill review", () => {
       return json({ skills: saved ? [saved] : [] });
     }); vi.stubGlobal("fetch", fetcher);
     render(<SkillsView workspaceRole="member" workspaceId={workspaceA} actorId="member@example.com" />);
-    expect(await screen.findByRole("heading", { name: "Add a private draft" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "New skill" }));
+    expect(await screen.findByRole("heading", { name: "New private draft" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Skill name"));
     fireEvent.change(screen.getByLabelText("Skill name"), { target: { value: "My checklist" } });
     fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "Private notes" } });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Only you can see it");
+    expect(await screen.findByText(/Only you can see it/)).toBeTruthy();
+    // A saved draft closes the form, and the keyboard goes on from the button that opened it.
+    expect(screen.queryByLabelText("Skill name")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New skill" }));
     expect(screen.getByText("Private notes")).toBeTruthy();
     for (const name of ["Mark reviewed", "Activate reviewed version", "Disable"]) expect(screen.queryByRole("button", { name })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit version" }));
@@ -215,6 +221,7 @@ describe("team-scoped skill review", () => {
       ? json({ ok: false, error: "workspace_manager_required", message: "Only workspace owners and admins can review, activate, disable, or publish skills." }, 403)
       : json({ skills: [] }));
     vi.stubGlobal("fetch", fetcher); render(<SkillsView workspaceRole="admin" workspaceId={workspaceA} />);
+    fireEvent.click(screen.getByRole("button", { name: "New skill" }));
     fireEvent.change(await screen.findByLabelText("Skill name"), { target: { value: "Checklist" } });
     fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "Notes" } });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -233,6 +240,8 @@ describe("team-scoped skill review", () => {
     expect(fetcher.mock.calls).toHaveLength(1);
     expect(fetcher.mock.calls[0]?.[0]).toBe("/api/skills?limit=25");
     expect(screen.queryByRole("button", { name: "Activate reviewed version" })).toBeNull();
+    // The exact text is on screen, not behind a fold, while it waits for a decision.
+    expect(screen.getByText("Original notes").closest("details")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Mark reviewed" }));
     await screen.findByRole("button", { name: "Activate reviewed version" });
     expect(fetcher.mock.calls.filter((call) => call[1]?.method === "POST")).toHaveLength(1);
@@ -248,9 +257,10 @@ describe("team-scoped skill review", () => {
     const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => new Headers(init?.headers).get("X-Shiba-Workspace") === workspaceA ? old.promise : json({ skills: [serverSkill({ name: "Team B only" })] }));
     vi.stubGlobal("fetch", fetcher);
     const view = render(<SkillsView workspaceRole="owner" workspaceId={workspaceA} actorId="owner@example.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "New skill" }));
     fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "Workspace A unsaved notes" } });
     view.rerender(<SkillsView workspaceRole="owner" workspaceId={workspaceB} actorId="owner@example.com" />);
-    expect((screen.getByLabelText("Skill instructions") as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByLabelText("Skill instructions")).toBeNull();
     expect((fetcher.mock.calls[0]?.[1]?.signal as AbortSignal).aborted).toBe(true);
     await screen.findByText("Team B only");
     await act(async () => { old.resolve(json({ skills: [serverSkill({ name: "Team A secret" })] })); });
@@ -301,22 +311,24 @@ describe("team-scoped skill review", () => {
     }));
     const onNavigate = vi.fn();
     const { unmount } = render(<SkillsView />);
-    fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
+    fireEvent.click(screen.getByRole("radio", { name: "For one task" }));
     expect(screen.queryByRole("button", { name: "Open Apps" })).toBeNull();
     unmount();
 
     render(<SkillsView onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole("button", { name: "Run-attached skills" }));
+    fireEvent.click(screen.getByRole("radio", { name: "For one task" }));
     fireEvent.click(screen.getByRole("button", { name: "Open Apps" }));
     expect(onNavigate).toHaveBeenCalledWith("integrations");
   });
 
-  it("offers the instruction extensions link in the team skill types nav", async () => {
+  it("puts the saved skills first in a team, and links to Apps", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ skills: [] })));
     const onNavigate = vi.fn();
     render(<SkillsView workspaceRole="owner" workspaceId={workspaceA} onNavigate={onNavigate} />);
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Team skill types" })).getByRole("button", { name: "Open Apps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Apps" }));
     expect(onNavigate).toHaveBeenCalledWith("integrations");
-    await screen.findByRole("heading", { name: "Saved skills" });
+    const headings = (await screen.findAllByRole("heading")).map((heading) => heading.textContent);
+    // One title, then the saved skills, then the templates. The form is closed.
+    expect(headings.filter((heading) => heading !== "No skills yet")).toEqual(["Skills", "Saved skills", "Templates"]);
   });
 });

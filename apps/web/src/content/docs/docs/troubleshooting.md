@@ -75,7 +75,7 @@ See [Connections and tools](/docs/connections/).
 
 1. Check your account, the selected workspace, and the type of skill.
 2. Check the disabled and archived skills.
-3. For old skills, open Shiba in the browser where you saved them. Go to **Run-attached skills** and choose **Import legacy skills as drafts**.
+3. For old skills, open Shiba in the browser where you saved them. Go to **Skills → For one task** and choose **Import legacy skills as drafts**.
 
 Shiba now saves skills to your account or workspace. See [Skills](/docs/skills/).
 

@@ -353,7 +353,7 @@ function skillItems(root: string, packs: TemplatePack[]): MarketplaceItem[] {
 				primary: { label: 'Open Skills', href: `${APP_URL}/memory/?tab=skills`, external: true },
 				secondary: { label: 'Skills guide', href: '/docs/skills/' },
 				steps: [
-					'In your Shiba dashboard, open **Skills** and choose **New Skill**. In a team workspace, first select **Team instruction skills**. Only an owner or an admin can do this.',
+					'In your Shiba dashboard, open **Skills**, select **For all work**, and choose **New skill**. Only an owner or an admin can do this.',
 					`Name it **${id}** and paste the skill instructions shown below.`,
 					'Review the instructions before you enable the skill.',
 				],

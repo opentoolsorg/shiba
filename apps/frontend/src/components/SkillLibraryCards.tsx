@@ -65,9 +65,9 @@ export function SkillLibraryCards(): JSX.Element {
     <section className="flex min-w-0 w-full flex-col gap-3" aria-labelledby="skill-library-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 id="skill-library-heading" className="text-sm font-semibold text-(--fg)">
+          <h2 id="skill-library-heading" className="text-sm font-semibold text-(--fg)">
             Skill library
-          </h3>
+          </h2>
           <p className="text-xs text-(--muted-foreground-2) mt-0.5">
             Curated templates install as drafts — review and activate before runs use them.
           </p>
@@ -154,7 +154,7 @@ function LibraryCard({
         )}
       </div>
       <p className="wrap-break-word text-[12px] text-(--muted-foreground-2) leading-relaxed">{skill.summary}</p>
-      {skill.installed && skill.installedStatus !== "active" ? <p className="text-[12px] text-(--muted-foreground-2)">Review and activate the installed version in Saved skills below before attaching it to work.</p> : null}
+      {skill.installed && skill.installedStatus !== "active" ? <p className="text-[12px] text-(--muted-foreground-2)">Review and activate the installed version in your saved skills before you add it to a task.</p> : null}
       <div className="flex flex-wrap gap-1">
         {skill.tags.map((tag) => (
           <span key={tag} className="text-[12px] font-mono border border-(--border-1) rounded px-1.5 py-0.5 text-(--muted-foreground-2)">{tag}</span>
