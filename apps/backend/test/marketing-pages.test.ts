@@ -26,7 +26,7 @@ describe.skipIf(!built)("new marketing pages", () => {
       expect(header).toContain(`id="pane-${id}"`);
     }
     expect(header.match(/data-menu[^>]*aria-expanded="false"/g) ?? []).toHaveLength(4);
-    for (const href of ["/how-it-works/", "/marketplace/", "/pricing/", "/docs/", "/blog/", "/research/", "/waitlist/"]) {
+    for (const href of ["/how-it-works/", "/marketplace/", "/pricing/", "/docs/", "/blog/", "/research/", "/waitlist/", "/demo/"]) {
       expect(header).toContain(`href="${href}"`);
     }
     expect(header).not.toContain('href="/integrations/"');

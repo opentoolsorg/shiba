@@ -1,14 +1,13 @@
 ---
-import { WORKSPACE_PLANS } from '@shiba/shared';
 import Crew from '../components/crew/Crew.astro';
 import SalesPage from '../components/marketing/SalesPage.astro';
 import { SETUP_PRICE, TALK } from '../data/custom-agents';
-import { EARLY_ACCESS } from '../data/site-navigation';
+import { ENGINEER_FROM, FIRST_LEVEL, LAST_LEVEL, PRIORITY_FROM } from '../data/team-plan';
+import { EARLY } from '../data/site-navigation';
 import { USE_CASES } from '../data/use-cases';
 
 const title = 'Custom AI agents, built with your team | Shiba';
 const description = `A Shiba engineer works with your team and sets up an AI agent for your job, with your apps and your limits. From ${SETUP_PRICE.from}. Small teams can take a plan.`;
-const { starter, scale } = WORKSPACE_PLANS;
 
 const duties = [
 	{ title: 'Learns the job', text: 'Sits with the people who do it today, and writes down each step.' },
@@ -56,7 +55,6 @@ const schema = [
 	lead="Bring one job. A Shiba engineer works with your team, and sets up an AI agent that does it your way."
 	coat="engineering"
 	state="asking"
-	action={TALK}
 	more={{ label: 'Compare the two ways', href: '#ways' }}
 	end={{ title: 'Bring one job.', lead: 'The one that takes your team the most time.' }}
 	schema={schema}
@@ -96,15 +94,16 @@ const schema = [
 			<div class="duo">
 				<article class="panel way">
 					<h3>Small team</h3>
-					<p>Take a plan, and set it up yourself.</p>
-					<p class="big">${starter.priceUsd}<small> a month, planned</small></p>
+					<p>Take a plan. Bigger sizes add an engineer.</p>
+					<p class="big"><small>From </small>${FIRST_LEVEL.priceUsd}<small> a month, planned</small></p>
 					<ul class="plain">
-						<li>Plans for up to {scale.maxPeople} people</li>
+						<li>Sizes for up to {LAST_LEVEL.maxPeople} people</li>
 						<li>Start from a ready-made employee</li>
 						<li>Connect your own apps and AI key</li>
+						<li>An engineer helps you set it up from ${ENGINEER_FROM} a month, with priority from ${PRIORITY_FROM}</li>
 						<li>One price for the company, not for each person</li>
 					</ul>
-					<div class="row"><a class="btn" href="/pricing/">See the plans</a><a class="btn quiet" href={EARLY_ACCESS}>Get early access</a></div>
+					<div class="row"><a class="btn quiet" href="/pricing/">See the plans</a><a class="btn quiet" href={EARLY.href}>{EARLY.label}</a></div>
 					<p class="fine">Plans are not on sale yet. Join the list, and we will tell you.</p>
 				</article>
 				<article class="panel way led">
@@ -112,13 +111,13 @@ const schema = [
 					<p>An engineer builds it with you.</p>
 					<p class="big"><small>From </small>{SETUP_PRICE.from}<small> for one workflow</small></p>
 					<ul class="plain">
-						<li>A forward deployed engineer in your team</li>
+						<li>A forward deployed engineer, with priority</li>
 						<li>An agent for your job, your systems and your limits</li>
 						<li>Tested on your real cases before it starts</li>
 						<li>Care after the start, for {SETUP_PRICE.care} a month</li>
 					</ul>
 					<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a></div>
-					<p class="fine">{TALK.isPublic ? 'GitHub is public. Do not write private details there.' : 'Bring one job to the call. You do not need to prepare more.'}</p>
+					<p class="fine">Bring one job to the demo. You do not need to prepare more.</p>
 				</article>
 			</div>
 		</div>

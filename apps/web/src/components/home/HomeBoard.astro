@@ -3,20 +3,22 @@ import '../../lib/scenes';
 import '../../styles/scenes/live.css';
 import '../../styles/scenes/slack.css';
 import '../../styles/scenes/teams.css';
+import '../../styles/scenes/discord.css';
 import type { FilmSpec } from '../../lib/film';
 import { crew } from '../../lib/crew';
 import Film from '../film/Film.astro';
 
-/** The hero of the home page: the same made-up team at work in Shiba, in Slack and in Microsoft Teams. */
+/** The hero of the home page: the same made-up team at work in Shiba, Slack, Microsoft Teams and Discord. */
 const places: { kind: FilmSpec['kind']; name: string; maker?: string; logo?: string }[] = [
 	{ kind: 'live', name: 'Shiba' },
 	{ kind: 'slack', name: 'Slack', logo: '/integration-logos/slack-icon.svg' },
 	{ kind: 'teams', name: 'Teams', maker: 'Microsoft', logo: '/integration-logos/microsoft-teams.svg' },
+	{ kind: 'discord', name: 'Discord', logo: '/integration-logos/discord-icon.svg' },
 ];
 ---
 
 <div class="show" data-home-board>
-	<h2 class="sr-only">Shiba at work, in three example screens</h2>
+	<h2 class="sr-only">Shiba at work, in four example screens</h2>
 	<div class="where" role="tablist" aria-label="Where your team works">
 		{places.map((place, i) => (
 			<button type="button" role="tab" id={`place-tab-${place.kind}`} aria-controls={`place-${place.kind}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
@@ -30,7 +32,7 @@ const places: { kind: FilmSpec['kind']; name: string; maker?: string; logo?: str
 			<Film spec={{ kind: place.kind }} tint="transparent" class="scene" />
 		</div>
 	))}
-	<p class="fine note1">Example screens with made-up names. Nothing starts before your yes. Slack and Microsoft Teams are trademarks of their owners.</p>
+	<p class="fine note1">Example screens with made-up names. Nothing starts before your yes. Slack, Microsoft Teams and Discord are trademarks of their owners.</p>
 </div>
 
 <script>
@@ -52,20 +54,21 @@ const places: { kind: FilmSpec['kind']; name: string; maker?: string; logo?: str
 	/* The window is its own frame, so the plate must not cut its shadow. */
 	.show :global(.scene .plate) { overflow: visible; border-radius: 0; background: none; }
 	/* The right size before the clock starts, so the page does not jump. The Shiba room sets its own. */
-	.show :global(:is(.film-slack, .film-teams):not(.live) .plate) { aspect-ratio: 1120 / 640; container-type: inline-size; }
-	.show :global(:is(.film-slack, .film-teams):not(.live) .fstage) { --frame: 100cqw; width: 1120px; height: 640px; transform: scale(tan(atan2(var(--frame), 1120px))); }
+	.show :global(:is(.film-slack, .film-teams, .film-discord):not(.live) .plate) { aspect-ratio: 1120 / 640; container-type: inline-size; }
+	.show :global(:is(.film-slack, .film-teams, .film-discord):not(.live) .fstage) { --frame: 100cqw; width: 1120px; height: 640px; transform: scale(tan(atan2(var(--frame), 1120px))); }
 	/* A phone gets the phone layout from the script. Until then, an empty window keeps its place. */
-	.show :global(:is(.film-slack, .film-teams)) { container-type: inline-size; }
+	.show :global(:is(.film-slack, .film-teams, .film-discord)) { container-type: inline-size; }
 	@media (scripting: enabled) {
 		@container (max-width: 559px) {
-			.show :global(:is(.film-slack, .film-teams):not(.live) .plate) { aspect-ratio: 390 / 660; border-radius: 14px; background: #fff; }
-			.show :global(:is(.film-slack, .film-teams):not(.live) .fstage) { visibility: hidden; }
+			.show :global(:is(.film-slack, .film-teams, .film-discord):not(.live) .plate) { aspect-ratio: 390 / 660; border-radius: 14px; background: #fff; }
+			.show :global(:is(.film-slack, .film-teams, .film-discord):not(.live) .fstage) { visibility: hidden; }
 		}
 	}
 	.note1 { margin-top: .5rem; text-align: center; }
 	@media (max-width: 640px) {
-		.where { justify-content: space-between; width: 100%; }
-		.where button { flex: 1 0 auto; justify-content: center; padding-inline: .8rem; }
+		.where { width: 100%; border-radius: 22px; }
+		.where button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: .2rem; min-height: 58px; padding: .4rem 0; border-radius: 18px; font-size: .92rem; line-height: 1.2; }
+		.mark { height: 20px; margin-left: 0; }
 		.maker { display: none; }
 	}
 	@media (scripting: none) {

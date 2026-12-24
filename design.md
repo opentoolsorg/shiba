@@ -407,12 +407,13 @@ Do not:
 - Website colours are in `apps/web/src/styles/site-tokens.css`. Dashboard colours are in `packages/theme/tokens.css`. Do not mix them.
 - All rules in `apps/web/src/styles/site.css` sit inside `.site`. Check for a class name clash before you add a class.
 - Films are drawn from one clock in `apps/web/src/lib/film.ts`. A new film needs a poster time, a slim size and a finished frame for reduced motion.
-- The three screens at the top of the home page are films in `apps/web/src/lib/scenes/`. Their words copy what the backend posts in Slack and Teams. After a change to an approval card or a reply, change the film too.
-- The people in all three screens are the same made-up team, and the page says so. Do not add real names, photos or customers.
+- The four screens at the top of the home page are films in `apps/web/src/lib/scenes/`. Their words copy what the backend posts in Slack, Teams and Discord. After a change to an approval card or a reply, change the film too.
+- The people in all four screens are the same made-up team, and the page says so. Do not add real names, photos or customers.
 - The state of an app on `/connectors/` comes from the shared integration catalog. Do not type a state by hand.
 - Every header menu has named groups in `apps/web/src/data/site-navigation.ts`. Keep each line short enough for one row at 1280px.
 - The header menu sits in the exact middle of the page. If the buttons on the right get wider, it moves to the left, so keep them short.
 - The dark theme is neutral grey on the website and in the dashboard. The website's values are in `site-tokens.css`, and the dashboard's are in the YAML above. Change both together, and check each text and background pair again.
+- **Book a demo** is the main button of a marketing page, and **Get early access** is the second. Take both from `TALK` in `apps/web/src/data/custom-agents.ts` and `EARLY` in `site-navigation.ts`.
 - The choices on `/waitlist/` must be values that `apps/backend/src/waitlist.ts` accepts, and `/privacy/` lists them.
 - The run time on `/pricing/` uses the rates in `apps/backend/src/sandbox-metering.ts`. Change both together. Move a row out of "Not ready yet" only when the product status page says that it works for a team.
 - The booking link and the setup price are in `apps/web/src/data/custom-agents.ts`. While `CALL_URL` is empty, the buttons go to GitHub. Do not type a price or a booking link in a page.

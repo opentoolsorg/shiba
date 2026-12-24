@@ -31,9 +31,9 @@ A new day or month starts at midnight UTC.
 
 If your host turned on billing, this section applies to you. Shiba's own hosted service does not sell plans yet. The prices on the [pricing page](/pricing/) are planned.
 
-A team workspace can start a 14-day trial with $5 of credits, once, with no card. Its owners and admins can then buy the Starter, Business or Scale plan. Each plan sets a people limit and adds that plan's credits for every paid month.
+A team workspace can start a 14-day trial with $5 of credits, once, with no card. Its owners and admins can then buy the Starter ($49 a month), Business ($99) or Scale ($299) plan. Each plan sets a people limit and adds that plan's credits for every paid month.
 
-To sell plans, create one recurring monthly Stripe price for each plan. Set their ids as the Worker secrets `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_BUSINESS` and `STRIPE_PRICE_SCALE`. A plan without a price id shows as not for sale. Then select the plan events for the webhook, as in [Turn on credits](#turn-on-credits).
+To sell plans, create one recurring monthly Stripe price for each plan. Set their ids as the Worker secrets `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_BUSINESS` and `STRIPE_PRICE_SCALE`. The price in Stripe must be the same as the price here. A plan without a price id shows as not for sale. Then select the plan events for the webhook, as in [Turn on credits](#turn-on-credits).
 
 A workspace holds one open plan Checkout at a time. A second click reuses it, and a click for another plan ends the open one first. People change or cancel a paid plan in the Billing Portal.
 

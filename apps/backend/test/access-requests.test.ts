@@ -76,6 +76,16 @@ describe("asking for access", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("takes a demo request from the website, which cannot read, invite or delete", async () => {
+    const { env } = fixture();
+    const website = { origin: "https://tryshiba.dev" };
+    expect((await ask(env, { email: ASKER, name: "Ana Lee", company: "Acme", note: "Demo request. Company size: 11 to 50." }, website))?.status).toBe(202);
+    const [saved] = (await listAccessRequests(env)).requests;
+    expect(saved).toMatchObject({ email: ASKER, name: "Ana Lee", company: "Acme", note: "Demo request. Company size: 11 to 50." });
+    expect((await handleAccessRequests(request(`/api/access-requests/${saved!.id}/invite`, "POST", { expectedInvitedAt: null }, website), env))?.status).toBe(403);
+    expect((await handleAccessRequests(request(`/api/access-requests/${saved!.id}`, "DELETE", undefined, website), env))?.status).toBe(403);
+  });
+
   it("drops a request that fills the hidden field, without saying so", async () => {
     const { env, sqlite } = fixture();
     expect((await ask(env, { email: ASKER, company: "Acme", website: "https://spam.test" }))?.status).toBe(202);

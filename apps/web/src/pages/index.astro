@@ -1,15 +1,17 @@
 ---
 import '../styles/crew.css';
-import { WORKSPACE_PLANS } from '@shiba/shared';
+import { WORKSPACE_TRIAL_DAYS } from '@shiba/shared';
 import Film from '../components/film/Film.astro';
 import HomeBoard from '../components/home/HomeBoard.astro';
 import HomeControl from '../components/home/HomeControl.astro';
 import HomeJobs from '../components/home/HomeJobs.astro';
 import HomeNight from '../components/home/HomeNight.astro';
 import EngineerPanel from '../components/marketing/EngineerPanel.astro';
-import { CHAT_FILM, JOB_FILMS, ROOM_FILM, WEB_FILM } from '../data/films';
+import { SETUP_PRICE, TALK } from '../data/custom-agents';
+import { BRAIN_FILM, CHAT_FILM, JOB_FILMS, ROOM_FILM, WEB_FILM } from '../data/films';
 import { crewName, HOME_FAQ } from '../data/home';
-import { EARLY_ACCESS } from '../data/site-navigation';
+import { EARLY } from '../data/site-navigation';
+import { FIRST_LEVEL, LAST_LEVEL } from '../data/team-plan';
 import MarketingPage from '../layouts/MarketingPage.astro';
 import { crew } from '../lib/crew';
 
@@ -18,7 +20,6 @@ const title = 'Shiba: AI employees that ask before they act';
 const description =
   'Open-source AI employees for marketing, operations, research and engineering. Each one plans the job, waits for your approval, and returns work to check.';
 const heroCrew = ['marketing', 'main', 'operations'] as const;
-const { starter, business, scale } = WORKSPACE_PLANS;
 
 const schema = [
   {
@@ -36,7 +37,7 @@ const schema = [
       'AI employees for engineering, marketing, research and operations work',
       'Approval before every proposed run',
       'A record of what each run changed',
-      'Self-hosted in your own Cloudflare account',
+      'Self-hosted in your own Cloudflare account, with your own AI subscription or API key',
       'Repository tasks and configured private file workspaces',
       'Open source under AGPL-3.0-only',
     ],
@@ -60,7 +61,8 @@ const schema = [
         <div class="copy">
           <h1 id="home-title">AI employees that ask before they act.</h1>
           <p class="lead">Give one a job. It writes a plan, waits for your yes, and brings back work you can check.</p>
-          <div class="row"><a class="btn" href={EARLY_ACCESS}>Get early access</a><a class="btn quiet" href="#jobs">See what they do</a></div>
+          <div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href={EARLY.href}>{EARLY.label}</a></div>
+          <p class="fine">The demo is free. <a href="#jobs">See what they do</a>, or <a href="/docs/self-hosting/">self-host for free</a>.</p>
         </div>
         <div class="crewline">
           {heroCrew.map((coat) => <button type="button" class="pet" aria-label={`Pet ${crewName(coat)}`} data-hero-crew={coat} set:html={crew({ coat, state: 'asking' })} />)}
@@ -79,6 +81,7 @@ const schema = [
     <div class="wrap">
       <div class="top"><h2 id="jobs-title">Pick a job. Meet who does it.</h2><p class="lead">Choose the work you want off your desk. The examples are made up. <a href="/employees/">Meet the whole crew</a></p></div>
       <HomeJobs />
+      <div class="row next"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href="/use-cases/">See more jobs</a></div>
     </div>
   </section>
 
@@ -120,6 +123,19 @@ const schema = [
     </div>
   </section>
 
+  <section id="brain" class="tight" aria-labelledby="brain-title">
+    <div class="wrap">
+      <div class="top"><h2 id="brain-title">They know your company.</h2><p class="lead">Who owns what, what changed, and what you agreed. Ask once, and get the answer with its source. <a href="/company-brain/">See the company brain</a></p></div>
+      <Film spec={BRAIN_FILM} tint="var(--tint-research)" class="bigfilm" />
+      <div class="cards3 roomfacts">
+        <article><h3>It reads what you have</h3><p>Your files, your notes, and the Slack or Teams channels that you link.</p></article>
+        <article><h3>You accept each fact</h3><p>A fact that it finds waits for you. Accept it, correct it, or dismiss it.</p></article>
+        <article><h3>Every answer has a source</h3><p>An employee looks up the fact, and shows where it came from and when.</p></article>
+      </div>
+      <p class="fine own">The company brain is in early access, and off by default. The names and dates are made up.</p>
+    </div>
+  </section>
+
   <section id="control" class="tight" aria-labelledby="control-title">
     <div class="wrap">
       <div class="top"><h2 id="control-title">You decide what it does alone.</h2><p class="lead">Set what asks first, what runs by itself, and what stays off. Its tail light shows what it is doing.</p></div>
@@ -129,13 +145,12 @@ const schema = [
 
   <section id="prices" class="tight" aria-labelledby="prices-title">
     <div class="wrap">
-      <div class="top"><h2 id="prices-title">One price for the company, not per person.</h2><p class="lead">These are the planned Shiba Cloud prices. They are not on sale yet. <a href="/pricing/">Compare the plans</a></p></div>
+      <div class="top"><h2 id="prices-title">One price for the company, not per person.</h2><p class="lead">Run it yourself for free, always. The Team prices are planned, and not on sale yet. <a href="/pricing/">Compare the plans</a></p></div>
       <div class="prices">
-        {[starter, business, scale].map((plan) => (
-          <article class:list={[plan === business && 'mid']}><h3>{plan.name}</h3><p class="big">$<span data-price>{plan.priceUsd}</span><small> a month</small></p><p>Up to {plan.maxPeople} people</p><p class="fine">Includes ${plan.creditUsd} of run credit each month</p></article>
-        ))}
+        <article><h3>Free</h3><p class="big">$0<small> always</small></p><p>Cloudflare first, then your own server</p><p class="fine">The whole app, open source. Use your own AI subscription or API key.</p><a class="btn quiet" href="/docs/self-hosting/">Self-host for free</a></article>
+        <article class="mid"><h3>Team</h3><p class="big">$<span data-price>{FIRST_LEVEL.priceUsd}</span><small> a month, or more</small></p><p>For {FIRST_LEVEL.maxPeople} to {LAST_LEVEL.maxPeople} people</p><p class="fine">We host it. Bigger sizes add a forward deployed engineer. First {WORKSPACE_TRIAL_DAYS} days free, no card.</p><a class="btn quiet" href={TALK.href}>{TALK.label}</a></article>
+        <article><h3>Enterprise</h3><p class="big">Custom</p><p>For your own systems and limits</p><p class="fine">A forward deployed engineer sets it up with your team, with priority. From {SETUP_PRICE.from}.</p><a class="btn quiet" href={TALK.href}>{TALK.label}</a></article>
       </div>
-      <p class="fine own">Or run Shiba in your own Cloudflare account. The software is free, under AGPL-3.0. <a href="/docs/self-hosting/">Read how</a></p>
     </div>
   </section>
 
@@ -166,6 +181,8 @@ const schema = [
   section[id] { scroll-margin-top: 72px; }
   #home-title { text-wrap: balance; }
   .big [data-price] { font-variant-numeric: tabular-nums; }
+  .hello .fine { margin-top: .9rem; }
+  .next { margin-top: clamp(1.4rem, 2.6vw, 2.2rem); }
   .skill { font-weight: 560; }
   .own { margin-top: 1.1rem; }
   .roomfacts { margin-top: clamp(1.6rem, 3vw, 2.6rem); }

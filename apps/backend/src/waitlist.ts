@@ -9,7 +9,7 @@ export interface WaitlistEntry {
 
 const MAX_BODY_BYTES = 4096;
 // Static Pages host that edge-proxies /api/waitlist to this Worker.
-const PAGES_ORIGIN = "https://tryshiba.dev";
+export const PAGES_ORIGIN = "https://tryshiba.dev";
 const EMAIL = /^[a-z\d.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)+$/i;
 const GITHUB = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 

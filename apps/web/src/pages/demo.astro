@@ -1,0 +1,158 @@
+---
+import { ACCESS_REQUEST_LIMITS } from '@shiba/shared';
+import '../styles/crew.css';
+import Crew from '../components/crew/Crew.astro';
+import AppMarks from '../components/marketing/AppMarks.astro';
+import { BOOKING_URL } from '../data/custom-agents';
+import MarketingPage from '../layouts/MarketingPage.astro';
+
+const title = 'Book a demo';
+const description = 'See Shiba do one of your jobs. Tell us about your company, and a Shiba engineer writes to you to agree on a time.';
+
+const sizes = ['1 to 10', '11 to 50', '51 to 200', '201 to 1,000', 'More than 1,000'];
+const sources = ['GitHub', 'A search', 'An AI assistant', 'Social media', 'A friend or colleague', 'Something else'];
+const steps = ['We write to you, and agree on a time.', 'You see one of your jobs, from the first ask to the finished work.', 'You decide: run it yourself, take a plan, or have it built with you.'];
+const apps = [
+	{ src: '/integration-logos/slack-icon.svg', label: 'Slack' },
+	{ src: '/integration-logos/google-gmail.svg', label: 'Gmail' },
+	{ src: '/integration-logos/notion-icon.svg', label: 'Notion' },
+	{ src: '/integration-logos/linear-icon.svg', label: 'Linear' },
+	{ src: '/integration-logos/github-icon.svg', label: 'GitHub' },
+];
+// The company size and the source go into the same note, so they need some of its space.
+const JOB_LIMIT = ACCESS_REQUEST_LIMITS.note - 120;
+const NAME_LIMIT = Math.floor((ACCESS_REQUEST_LIMITS.name - 1) / 2);
+const schema = { '@context': 'https://schema.org', '@type': 'ContactPage', name: `${title} of Shiba`, description, url: 'https://tryshiba.dev/demo/' };
+---
+
+<MarketingPage fresh title="Book a demo of Shiba | AI employees that ask first" description={description} path="/demo/" schema={schema} breadcrumbs={[{ name: 'Home', path: '/' }, { name: title, path: '/demo/' }]}>
+	<section class="demo">
+		<div class="wrap">
+			<h1>{title}</h1>
+			<div class="frame">
+				<div class="inner">
+					<noscript><p class="problem">Turn on JavaScript to send this form.</p></noscript>
+					<form id="demo-form" method="post" action="/api/access-requests">
+						<label>First name <i aria-hidden="true">*</i><input name="first" autocomplete="given-name" placeholder="Jane" maxlength={NAME_LIMIT} required /></label>
+						<label>Last name <i aria-hidden="true">*</i><input name="last" autocomplete="family-name" placeholder="Doe" maxlength={NAME_LIMIT} required /></label>
+						<label class="wide">Work email <i aria-hidden="true">*</i><input name="email" type="email" autocomplete="email" placeholder="you@company.com" maxlength={ACCESS_REQUEST_LIMITS.email} required /></label>
+						<label class="wide">Company <i aria-hidden="true">*</i><input name="company" autocomplete="organization" placeholder="My company" maxlength={ACCESS_REQUEST_LIMITS.company} required /></label>
+						<label class="wide">Company size <i aria-hidden="true">*</i>
+							<select name="size" required><option value="">Select the number of people</option>{sizes.map((size) => <option>{size}</option>)}</select>
+						</label>
+						<label class="wide">Which job do you want to give to an AI employee?<textarea name="job" rows="3" maxlength={JOB_LIMIT} placeholder="Tell us more. Do not write private details."></textarea></label>
+						<label class="wide">How did you hear about Shiba?
+							<select name="source"><option value="">Select an option</option>{sources.map((source) => <option>{source}</option>)}</select>
+						</label>
+						<!-- People do not see this field. The server drops a request that fills it. -->
+						<div class="sr-only" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+						<p class="problem wide" role="alert" hidden></p>
+						<button type="submit" class="btn">{BOOKING_URL ? 'Continue' : 'Ask for a demo'}</button>
+						<p class="fine wide">We use your details only to answer you. Read our <a href="/privacy/">privacy policy</a>.</p>
+					</form>
+
+					<div id="demo-sent" tabindex="-1" hidden>
+						<div class="cheer"><Crew coat="main" state="love" /></div>
+						<h2>We have your request.</h2>
+						<p>{BOOKING_URL ? 'Now pick a time that is good for you.' : 'A Shiba engineer will write to you, and agree on a time.'}</p>
+						<div class="row">
+							{BOOKING_URL && <a class="btn" href={BOOKING_URL}>Pick a time</a>}
+							<a class:list={['btn', BOOKING_URL && 'quiet']} href="/use-cases/">See what Shiba does</a>
+							<a class="btn quiet" href="/pricing/">See the pricing</a>
+						</div>
+					</div>
+
+					<div class="next">
+						<header><b>What happens next</b><span class="faces"><Crew coat="marketing" head /><Crew coat="engineering" head /><Crew coat="support" head /></span></header>
+						<ol>{steps.map((step) => <li>{step}</li>)}</ol>
+					</div>
+					<div class="works"><p>Shiba works with the apps that you have.</p><AppMarks apps={apps} label="Some of the apps" /></div>
+				</div>
+			</div>
+		</div>
+	</section>
+</MarketingPage>
+
+<script>
+	const form = document.querySelector<HTMLFormElement>('#demo-form');
+	const sent = document.querySelector<HTMLElement>('#demo-sent');
+	const problem = form?.querySelector<HTMLElement>('.problem');
+	const button = form?.querySelector<HTMLButtonElement>('button');
+
+	form?.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		// aria-disabled keeps the focus on the button while the request runs.
+		if (!sent || !problem || !button || button.getAttribute('aria-disabled') === 'true') return;
+		const data = new FormData(form);
+		const text = (name: string) => String(data.get(name) ?? '').trim();
+		const note = [`Demo request. Company size: ${text('size')}.`, text('source') && `Heard from: ${text('source')}.`, text('job') && `Job: ${text('job')}`];
+		problem.hidden = true;
+		button.setAttribute('aria-disabled', 'true');
+		try {
+			const response = await fetch('/api/access-requests', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ email: text('email'), name: `${text('first')} ${text('last')}`, company: text('company'), note: note.filter(Boolean).join(' '), website: text('website') }),
+			}).catch(() => { throw new Error('We could not reach Shiba. Check your connection, then try again.'); });
+			if (!response.ok) {
+				const { error } = await response.json().catch(() => ({ error: '' }));
+				throw new Error(error || 'We could not save your request. Try again in a few minutes.');
+			}
+			form.hidden = true;
+			sent.hidden = false;
+			sent.focus();
+		} catch (error) {
+			problem.textContent = (error as Error).message;
+			problem.hidden = false;
+		} finally {
+			button.removeAttribute('aria-disabled');
+		}
+	});
+</script>
+
+<style>
+	.demo { padding-top: clamp(28px, 4.5vw, 64px); }
+	h1 { max-width: none; margin-bottom: clamp(1.4rem, 3vw, 2.4rem); font-size: clamp(2.6rem, 5vw, 4.2rem); text-align: center; }
+	.frame { max-width: 1040px; margin-inline: auto; border-radius: 32px; padding: clamp(24px, 5vw, 60px) clamp(16px, 5vw, 60px); background: var(--panel); }
+	.inner { max-width: 560px; margin-inline: auto; }
+	form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem 1rem; }
+	form[hidden], #demo-sent[hidden], .problem[hidden] { display: none; }
+	.wide { grid-column: 1 / -1; }
+	form > label { font-weight: 560; }
+	i { color: var(--bad); font-style: normal; }
+	/* 16px or more, so a phone does not zoom in on focus. */
+	:is(input, select, textarea) { display: block; width: 100%; min-height: 52px; margin-top: .4rem; border: 1px solid var(--input-border); border-radius: 14px; padding: 0 1rem; background-color: var(--card); color: var(--ink); font: inherit; font-weight: 400; }
+	textarea { padding-block: .8rem; line-height: 1.45; resize: vertical; }
+	select { padding-right: 2.6rem; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: right 1.35rem center, right 1rem center; background-size: 6px 6px; background-repeat: no-repeat; }
+	:is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+	select:has([value=""]:checked) { color: var(--muted); }
+	:is(input, select, textarea):user-invalid { border-color: var(--bad); }
+	form .btn { justify-self: start; }
+	form .btn[aria-disabled='true'] { background: var(--line2); color: var(--ink); cursor: progress; transform: none; }
+	.problem { border-radius: 14px; padding: .8rem 1rem; background: var(--badsoft); color: var(--bad); font-weight: 560; }
+
+	#demo-sent { text-align: center; }
+	#demo-sent:focus { outline: none; }
+	#demo-sent h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); }
+	#demo-sent p { margin-top: .6rem; color: var(--muted); }
+	#demo-sent .row { justify-content: center; margin-top: 1.5rem; }
+	#demo-sent .btn.quiet { background: var(--card); }
+	.cheer { width: min(200px, 60%); margin: 0 auto .8rem; }
+
+	.next { margin-top: 2.6rem; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+	.next header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1.3rem; border-bottom: 1px solid var(--line); }
+	.next b { font-weight: 560; }
+	.faces { display: flex; gap: .3rem; }
+	.faces > :global(*) { width: 34px; }
+	.next ol { display: grid; gap: .8rem; margin: 0; padding: 1.2rem 1.3rem 1.3rem; list-style: none; counter-reset: step; }
+	.next li { display: flex; gap: .8rem; line-height: 1.45; counter-increment: step; }
+	.next li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--soft); color: var(--link); font-size: .9rem; font-weight: 560; }
+	.works { display: grid; gap: .9rem; margin-top: 2rem; color: var(--muted); text-align: center; }
+	.works :global(.marks) { justify-content: center; }
+	.works :global(.marks li) { background: var(--card); color: var(--ink); }
+	@media (max-width: 640px) {
+		.frame { border-radius: 28px; }
+		form { grid-template-columns: minmax(0, 1fr); }
+		form .btn { width: 100%; }
+	}
+</style>

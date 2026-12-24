@@ -5,7 +5,7 @@ import PageEnd from '../../components/site/PageEnd.astro';
 import AskList from '../../components/use-cases/AskList.astro';
 import UseCard from '../../components/use-cases/UseCard.astro';
 import { DATA_FILM } from '../../data/films';
-import { EARLY_ACCESS } from '../../data/site-navigation';
+import { TALK } from '../../data/custom-agents';
 import { closeTo, USE_APPS, USE_CASES, type UseCase } from '../../data/use-cases';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import { crew } from '../../lib/crew';
@@ -39,7 +39,7 @@ const handover = [
 			<h1>{entry.title}</h1>
 			<p class="lead">{entry.lead}</p>
 			<p class="stage-note">{early ? <><span class="tag">Early access</span> Not live for customers yet.</> : <span class="tag g">Live</span>}</p>
-			<div class="row"><a class="btn" href={EARLY_ACCESS}>Get early access</a><a class="btn quiet" href="/use-cases/">All use cases</a></div>
+			<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href="/use-cases/">All use cases</a></div>
 		</div>
 	</section>
 
@@ -88,7 +88,7 @@ const handover = [
 		</div>
 	</section>
 
-	<PageEnd title="Want this job off your desk?" lead="Join the early access list. We will tell you when it is ready." />
+	<PageEnd title="Want this job off your desk?" lead="Bring one of your own cases, and see it done." />
 </MarketingPage>
 
 <style>
