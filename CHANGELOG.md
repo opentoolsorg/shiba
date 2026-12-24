@@ -165,6 +165,7 @@ How to use this file:
   dist-tags, and this changelog. See `docs/RELEASES.md`.
 
 ### Security
+- The access and refresh tokens from a Google, Slack or company (SSO) sign-in are now saved encrypted. A token that was saved before stays as it was until the provider sends a new one.
 - An employee now asks before it opens a web address, because an address can carry data out. A person can set the tool to Auto. Always approve now also works for a tool that never had a stored level. App results and all webhook payloads, batched ones too, are marked as untrusted outside text.
 - SDK error redaction now covers compact device access JWTs and `shdr_`
   device refresh tokens in addition to existing API-key and bearer redaction.
@@ -208,6 +209,7 @@ How to use this file:
 - Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
 - Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.
 - Self-hosted installs deploy with Wrangler. The deploy command is now `pnpm deploy:worker`; `pnpm deploy:alchemy` is gone. Existing installs keep their data and run `pnpm run bootstrap` as before. If you use `ACCESS_EMAILS`, first add `CLOUDFLARE_API_TOKEN` to `.env`, with the deploy permissions and `Access: Apps and Policies Edit`. A deploy no longer removes Worker secrets that `.env` does not name. `SANDBOX_IMAGE` must now end with a digest. The sandbox has no container limit now. File processing, outgoing webhooks and email replies now work on these installs, so the first deploy also sends the messages that still wait in their queues.
+- The first request to a new copy of the server is faster, and the background tasks read far less from the database.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
 - The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.
