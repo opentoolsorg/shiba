@@ -7,7 +7,7 @@ import type {
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { type JSX, useEffect, useMemo, useState } from "react";
 import { queryClient, useChange } from "../../query-client";
-import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
+import { isTemporaryFailure, teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
 import { confirmAction } from "../ui/ConfirmDialog";
@@ -100,7 +100,8 @@ export function ProjectsView({
   // The list is capped at one page, so a linked project can be missing from it.
   const projects = project && !listed ? [project, ...(list.data ?? [])] : (list.data ?? []);
   const rename = draft && draft.projectId === project?.id ? draft.name : (project?.name ?? "");
-  const error = change.error ?? list.error ?? (listed ? open.error : null);
+  const mayExist = listed || isTemporaryFailure(open.error);
+  const error = change.error ?? list.error ?? (mayExist ? open.error : null);
 
   useEffect(() => {
     if (!list.data) return;
@@ -109,8 +110,8 @@ export function ProjectsView({
     const linked = readProjectQuery();
     setSelectedId((current) => linked ?? (rows.some((item) => item.id === current) ? current : (rows[0]?.id ?? null)));
   }, [list.data]);
-  // Without an answer and outside the list, a link is dead. The list must settle first.
-  const deadLink = open.isError && !open.data && !list.isPending && !listed;
+  // A refused project outside the list is a dead link. The list must settle first.
+  const deadLink = open.isError && !open.data && !list.isPending && !mayExist;
   useEffect(() => {
     if (!deadLink) return;
     // A link that names another workspace is routed by the app: keep its
@@ -158,11 +159,13 @@ export function ProjectsView({
   }
 
   function renameProject(projectId: string) {
+    const sent = draft;
     change.mutate({
       send: () => request(`/api/projects/${encodeURIComponent(projectId)}`, { method: "PATCH", body: JSON.stringify({ name: rename }) }),
       done: ({ project: renamed }) => {
         if (renamed) queryClient.setQueryData<KnowledgeProjectDetail>(detailKey(projectId), (last) => last && { ...last, project: { ...last.project, name: renamed.name } });
-        setDraft(null);
+        // The person may have typed another name before this answer.
+        setDraft((current) => (current === sent ? null : current));
       },
     });
   }
