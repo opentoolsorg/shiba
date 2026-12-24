@@ -12,7 +12,7 @@ describe("the example before the AI key", () => {
     screen.getByText("Example. We wrote this answer by hand. Your AI employee writes its own when the key is connected.");
     const [message, answer] = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.nextElementSibling?.textContent ?? "");
     // The pack decides who is first. An answer of another employee would not fit the message.
-    expect(message).toBe(BUSINESS_KITS[type].samples[STARTER_PACKS[type].employees[0]!]);
+    expect(message).toBe(BUSINESS_KITS[type].samples[STARTER_PACKS[type].employees[0] ?? ""]);
     expect(answer).toMatch(/\[(add|check): /);
   });
 });

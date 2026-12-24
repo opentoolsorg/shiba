@@ -19,7 +19,7 @@ function open(start: TeamStartStatus | null, props: Partial<TeamStartCardProps> 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 /** The other steps are folded away until a person asks for them. */
 const openStep = (name: string) => { fireEvent.click(screen.getByRole("button", { name: /^Show all \d steps$/ })); press(name); };
-afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.unstubAllGlobals(); });
 
 describe("the first steps of a workspace", () => {
   it("opens one step at a time: the key, then the question, then the chosen job", async () => {
@@ -247,6 +247,37 @@ describe("the first steps of a workspace", () => {
     await screen.findByRole("heading", { name: "Check this before you save" });
     expect(screen.getByLabelText<HTMLTextAreaElement>("About your company").value).toBe("My own words.");
     expect(calls()).toHaveLength(1);
+  });
+
+  it("keeps the answers of this tab through a reload and Not now, until they are saved", async () => {
+    open(NEW);
+    fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
+    fireEvent.change(screen.getByLabelText("Your website (optional)"), { target: { value: "harbour.example" } });
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ draft: { about: "Runs campaigns.", voice: "Warm.", note: null } }));
+    press("Continue");
+    fireEvent.change(await screen.findByLabelText("Report rhythm"), { target: { value: "By the 5th" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Notes to Tasks Writer/ }));
+    // Another person on this computer does not see them.
+    cleanup();
+    open(NEW, { actorId: "ben@example.com" });
+    expect((await screen.findByRole<HTMLInputElement>("radio", { name: /^Agency/ })).checked).toBe(false);
+    cleanup();
+
+    open(NEW);
+    expect((await screen.findByRole<HTMLInputElement>("radio", { name: /^Agency/ })).checked).toBe(true);
+    press("Not now");
+    openStep("Tell Shiba about your business");
+    press("Start");
+    press("Continue");
+    await screen.findByRole("heading", { name: "Check this before you save" });
+    // The page was read before, so it is not read again.
+    expect(calls()).toEqual([]);
+    expect(screen.getByLabelText<HTMLTextAreaElement>("About your company").value).toBe("Runs campaigns.");
+    expect(screen.getByLabelText<HTMLInputElement>("Report rhythm").value).toBe("By the 5th");
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ created: [], start: AGENCY }));
+    press("Save and add 2 employees");
+    await screen.findByText("2 of 6 steps done");
+    expect(sessionStorage).toHaveLength(0);
   });
 
   it("keeps the open form when the tab gets focus and the other steps are done", async () => {

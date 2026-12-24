@@ -16,6 +16,7 @@ import {
   WORKSPACE_BRAND_VOICE_MAX_LENGTH,
 } from "@shiba/shared";
 import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { teamStartKey } from "../team-start-saved";
 import { teamWorkspaceRequest } from "../team-workspaces-client";
 import { Field, fieldClass } from "./jobs/job-ui";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
@@ -49,8 +50,20 @@ function Choices<T extends string>({ legend, name, value, items, disabled, onCha
 const template = (id: string) => AGENT_TEMPLATES.find((item) => item.id === id);
 const EMPTY: BusinessDraft = { about: "", voice: "", note: null };
 
-export function BusinessSetup({ workspaceId, status, primaryClass = primaryButtonClass, onSaved, onLater }: {
+interface Answers { type: BusinessType; facts: Record<string, string>; website: string; draft: BusinessDraft; draftedFrom: string; edited: boolean; skipped: readonly string[] }
+/** What a person answered in this tab before a reload or "Not now". The type comes first, so without it there is nothing to keep. */
+function keptAnswers(key: string): Partial<Answers> {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as Answers | null;
+    return kept && Object.hasOwn(STARTER_PACKS, kept.type) ? kept : {};
+  } catch {
+    return {};
+  }
+}
+
+export function BusinessSetup({ workspaceId, actorId, status, primaryClass = primaryButtonClass, onSaved, onLater }: {
   workspaceId: string;
+  actorId: string;
   status: TeamStartStatus;
   /** Home makes the button quiet while a person writes a message there. */
   primaryClass?: string;
@@ -59,16 +72,26 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
 }): JSX.Element {
   // Home reads its status again when the tab gets focus. A form that is open keeps its fields.
   const [{ guidance, business, starterEmployees, aiReady }] = useState(status);
-  const [type, setType] = useState<BusinessType | undefined>(business?.type);
-  const [facts, setFacts] = useState<Record<string, string>>({});
-  const [website, setWebsite] = useState(business?.website ?? "");
-  const [draft, setDraft] = useState<BusinessDraft>(EMPTY);
-  const [draftedFrom, setDraftedFrom] = useState("");
-  const [edited, setEdited] = useState(false);
+  const key = teamStartKey(workspaceId, actorId);
+  const [kept] = useState(() => keptAnswers(key));
+  const [type, setType] = useState(kept.type ?? business?.type);
+  const [facts, setFacts] = useState(kept.facts ?? {});
+  const [website, setWebsite] = useState(kept.website ?? business?.website ?? "");
+  const [draft, setDraft] = useState(kept.draft ?? EMPTY);
+  const [draftedFrom, setDraftedFrom] = useState(kept.draftedFrom ?? "");
+  const [edited, setEdited] = useState(kept.edited ?? false);
   const [checking, setChecking] = useState(false);
-  const [skipped, setSkipped] = useState<readonly string[]>([]);
+  const [skipped, setSkipped] = useState(kept.skipped ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Only a change is kept, so a form that somebody just opens does not hide a newer answer from the server.
+  const answers = JSON.stringify({ type, facts, website, draft, draftedFrom, edited, skipped });
+  const written = useRef(answers);
+  useEffect(() => {
+    if (written.current === answers) return;
+    written.current = answers;
+    try { sessionStorage.setItem(key, answers); } catch { /* Storage is optional. */ }
+  }, [key, answers]);
   const rulesId = useId();
   const checkHeading = useRef<HTMLHeadingElement>(null);
   const askForm = useRef<HTMLFormElement>(null);
@@ -136,6 +159,7 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
           employees,
         }),
       });
+      try { sessionStorage.removeItem(key); } catch { /* Storage is optional. */ }
       onSaved(start, created.length > 0);
     });
 

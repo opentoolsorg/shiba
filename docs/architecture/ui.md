@@ -203,9 +203,9 @@ not show:
    15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. The second
    screen shows the text from the website, up to three facts to fill in, the employees, and the rules that Shiba adds
    (`business-kits.ts`). The server puts the rules at the end of the workspace instructions, and another type replaces
-   them. The first result then comes from a chat with one of these employees, which offers an example message
+   them. The answers stay in `sessionStorage` until they are saved, so a reload or **Not now** keeps them. The first result then comes from a chat with one of these employees, which offers an example message
    (`starterMessages` in the employee's settings). Before that, the step for the AI key offers **See an example first**:
-   the message of the type's first employee, and an answer that we wrote by hand (`example-answers.ts`). It loads only when
+   the message of the type's first employee, and an answer written in advance (`example-answers.ts`). It loads only when
    a person opens it. **Change** on the step for the first result offers the ready-made jobs instead. A team has no other checklist: the ring
    at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
 3. The message box (`AskEmployee.tsx`). In a team it sends: the text waits in `runtime-drafts.ts`, and the

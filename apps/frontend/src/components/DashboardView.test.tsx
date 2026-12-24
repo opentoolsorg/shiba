@@ -19,7 +19,7 @@ beforeEach(() => {
       : path.endsWith("/start") ? Response.json({ start: started })
         : Response.json({}, { status: 404 })));
 });
-afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const items = (input: Partial<NeedsYouInput>) => buildNeedsYouItems({
   actorId: "human:owner@example.test", toolApprovals: [], toolDecisions: {}, storedApprovals: [], storedDecisions: {}, tasks: [],

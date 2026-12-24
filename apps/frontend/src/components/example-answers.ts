@@ -1,7 +1,7 @@
 /**
  * One finished answer for each type of business, to the example message of its first employee in business-kits.ts.
- * A person wrote them, so they show a good draft before a team has an AI key. Each one uses only the facts of its
- * message and the rules of its type. When you change a message there, read its answer here again.
+ * They are written in advance, and not by the team's AI employee. Each one uses only the facts of its message and
+ * the rules of its type. When you change a message there, read its answer here again.
  */
 import type { BusinessType } from "@shiba/shared";
 
