@@ -6,10 +6,9 @@ import {
   type FreshnessClaim,
   reconcileSingleValue,
 } from "../src/brain/brain-freshness.js";
-import { splitBrainText } from "../src/brain/brain-ingest.js";
 import { decideMatch, decideSameEntity, partialNameMatch } from "../src/brain/brain-match.js";
 import { roomWindowSize } from "../src/brain/brain-rooms.js";
-import { brainAliasOf, brainNameKey } from "../src/brain/brain-text.js";
+import { brainAliasOf, brainNameKey, splitBrainText } from "../src/brain/brain-text.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const live = (overrides: Partial<FreshnessClaim>): FreshnessClaim => ({
@@ -336,5 +335,35 @@ describe("brain extraction model output", () => {
 
   it("treats a reply with no text as a failure, so the queue retries", async () => {
     await expect(run({ response: "" })).rejects.toThrow(/no text/);
+  });
+
+  it("asks again about each half of a long text when the answer is cut off", async () => {
+    // One fact per line. The model stops after 40 facts, in the middle of the next one.
+    const lines = Array.from({ length: 60 }, (_, i) => `Person${i} leads work. ${"x".repeat(150)}`);
+    const ai = {
+      run: async (_model: string, input: { messages: Array<{ content: string }> }) => {
+        const people = input.messages[1]!.content.match(/Person\d+/g) ?? [];
+        const facts = people.map((subject) =>
+          JSON.stringify({ subject, subjectKind: "person", predicate: "role", value: "Lead [a] {b}" }),
+        );
+        const list = `{"claims":[${facts.slice(0, 40).join(",")}`;
+        return { response: facts.length > 40 ? `${list},{"subject":"Pers` : `${list}]}` };
+      },
+    };
+    const claims = await extractBrainClaims({ AI: ai } as never, "notes", lines.join("\n"));
+    expect(claims.map((item) => item.subject)).toEqual(lines.map((line) => line.split(" ")[0]));
+  });
+
+  it("fails an incomplete answer without a whole valid claim", async () => {
+    await expect(run({ response: '{"claims":[' })).rejects.toThrow(/incomplete answer/);
+    await expect(run({ response: '{"claims":[]}' })).resolves.toEqual([]);
+  });
+
+  it("keeps the whole claims of a short text when the answer is cut off", async () => {
+    const claims = await run({
+      response:
+        '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"},{"subject":"B',
+    });
+    expect(claims.map((item) => item.subject)).toEqual(["Ada"]);
   });
 });
