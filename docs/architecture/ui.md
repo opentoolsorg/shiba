@@ -199,8 +199,9 @@ not show:
 2. Setup (`TeamStartCard`) while a team is new. Only the next step shows, with the count of done
    steps. **Show all steps** lists the others, and a press on one opens that step. The steps for an app and for the
    team have **Not for me**: this browser keeps that, the list says "Skipped", and the card goes away when the rest is done. **Hide** says that **Get started** in the
-   account menu brings the card back. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
-   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. The second
+   account menu brings the card back. That entry shows also a finished card, with the list of its steps. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
+   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. A press on a
+   type folds the others away, so the website and **Continue** are in view. The arrow keys do not fold the list. The second
    screen shows the text from the website, up to three facts to fill in, the employees, and the rules that Shiba adds
    (`business-kits.ts`). The server puts the rules at the end of the workspace instructions, and another type replaces
    them. The answers stay in `sessionStorage` until they are saved, so a reload or **Not now** keeps them. The first result then comes from a chat with one of these employees, which offers an example message

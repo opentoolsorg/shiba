@@ -8,7 +8,7 @@ import { Check } from "lucide-react";
 import { type JSX, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { lazyView } from "../lazy-view";
-import { TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
+import { isTeamStartAsked, TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { BusinessSetup } from "./BusinessSetup";
 import { FIRST_WORK, fitsBusiness } from "./first-work";
@@ -70,6 +70,7 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
   const key = teamStartKey(workspaceId, actorId);
   const [saved, setSaved] = useState(() => readSaved(key));
   const [status, setStatus] = useState<TeamStartStatus | null>(null);
+  const [asked, setAsked] = useState(() => isTeamStartAsked(key));
   const { hidden } = saved;
   useEffect(() => {
     if (hidden) return;
@@ -93,7 +94,10 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
     };
   }, [workspaceId, hidden]);
   useEffect(() => {
-    const show = () => setSaved(({ hidden: _hidden, ...rest }) => rest);
+    const show = () => {
+      setSaved(({ hidden: _hidden, ...rest }) => rest);
+      setAsked(true);
+    };
     window.addEventListener(TEAM_START_SHOWN, show);
     return () => window.removeEventListener(TEAM_START_SHOWN, show);
   }, []);
@@ -121,6 +125,7 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
         {...props}
         status={status}
         saved={saved}
+        asked={asked}
         onSave={(change) => save({ ...saved, ...change })}
         onStatus={setStatus}
         onHide={hide}
@@ -154,9 +159,11 @@ const ExampleResult = lazyView(() => import("./ExampleResult").then((m) => ({ de
   failed: () => <p role="status" className="w-full text-[13px] text-(--fg) sm:pl-9">The example did not load. Reload the page to try again.</p>,
 });
 
-function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, onShown, ...props }: TeamStartCardProps & {
+function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = false, onShown, ...props }: TeamStartCardProps & {
   status: TeamStartStatus;
   saved: Saved;
+  /** The person asked for the card, so it shows also when nothing is left to do. */
+  asked: boolean;
   onSave: (change: Saved) => void;
   onStatus: (status: TeamStartStatus) => void;
   onHide: () => void;
@@ -214,14 +221,15 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const open = waiting.find((step) => step.id === picked) ?? waiting.find((step) => !step.skipped && (step.id !== "business" || !saved.later));
   const skip = (id: string) => {
     // The last open step takes the card away with it.
-    const last = waiting.every((step) => step.id === id || step.skipped || step.id === "business");
+    const last = !asked && waiting.every((step) => step.id === id || step.skipped || step.id === "business");
     (last ? document.getElementById("dashboard-title") : heading.current)?.focus();
     setPicked(undefined);
     onSave({ skipped: [...new Set([...(saved.skipped ?? []), id])] });
   };
   const asksJob = open?.id === "result" && !first;
-  const main = asking || (!finished && Boolean(open?.action));
-  const jobs = !asking && !finished && asksJob;
+  const gone = finished && !asked;
+  const main = asking || (!gone && Boolean(open?.action));
+  const jobs = !asking && !gone && asksJob;
   // Before the paint, so Home never shows two main buttons.
   useLayoutEffect(() => {
     onShown?.({ main, jobs, hires: asking });
@@ -249,15 +257,16 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
         />
       </StartFrame>
     );
-  if (finished) return null;
+  if (gone) return null;
+  const progress = done === steps.length ? "All steps are done." : `${done} of ${steps.length} steps done${skipped ? `, ${skipped} skipped` : ""}`;
   const kinds = Object.keys(FIRST_WORK) as FirstWorkId[];
   const choices = pack ? [...pack.jobs, ...kinds.filter((id) => !pack.jobs.some((job) => job === id) && fitsBusiness(id, business?.type))] : kinds;
   return (
-    <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done${skipped ? `, ${skipped} skipped` : ""}`} onHide={onHide} headingRef={heading}>
+    <StartFrame title={`Set up ${props.workspaceName}`} detail={progress} onHide={onHide} headingRef={heading}>
       <>
         <ol id={listId} className="border-t border-(--border-1) py-1">
           {steps.map((step, index) => {
-            if (step !== open && !listed) return null;
+            if (step !== open && open && !listed) return null;
             const mark = (
               <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px] tabular-nums ${step.done ? "border-transparent text-(--success-fg)" : "border-(--border-1) text-(--muted-foreground-1)"}`}>
                 {step.done ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
@@ -306,7 +315,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
           })}
         </ol>
         <div className="flex flex-wrap items-center gap-x-5 border-t border-(--border-1) px-4 py-1 text-[13px] text-(--muted-foreground-1) sm:px-5">
-          <button type="button" aria-expanded={listed} aria-controls={listId} className={linkClass} onClick={() => setListed(!listed)}>{listed ? "Show only the next step" : `Show all ${steps.length} steps`}</button>
+          {open ? <button type="button" aria-expanded={listed} aria-controls={listId} className={linkClass} onClick={() => setListed(!listed)}>{listed ? "Show only the next step" : `Show all ${steps.length} steps`}</button> : null}
           {pack ? <p>Type of business: {pack.name}. <button type="button" aria-label="Change the type of business" className={linkClass} onClick={() => showSetup(true)}>Change</button></p> : null}
         </div>
       </>

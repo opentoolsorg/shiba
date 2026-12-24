@@ -81,16 +81,18 @@ describe("the first steps of a workspace", () => {
   });
 
   it("comes back with its choices when a person asks for the setup again", async () => {
-    open({ ...EMPTY, aiReady: true });
+    // The page remembers who asked, so each of these tests has its own person.
+    const props = { actorId: "dora@example.com" };
+    open({ ...EMPTY, aiReady: true }, props);
     await screen.findByText("1 of 5 steps done");
     press("Write posts and newsletters");
     press("Hide");
     expect(screen.queryByRole("heading", { name: "Set up Acme" })).toBeNull();
-    act(() => showTeamStart(`ws_${"a".repeat(24)}`, "ana@example.com"));
+    act(() => showTeamStart(`ws_${"a".repeat(24)}`, props.actorId));
     await screen.findByText(/^First job: Write posts and newsletters/);
     // The next visit shows it too.
     cleanup();
-    open({ ...EMPTY, aiReady: true });
+    open({ ...EMPTY, aiReady: true }, props);
     await screen.findByText(/^First job: Write posts and newsletters/);
   });
 
@@ -122,6 +124,36 @@ describe("the first steps of a workspace", () => {
     // A connected app is done, whatever a person pressed before.
     open({ ...start, appConnected: true });
     await screen.findByText("2 of 5 steps done, 1 skipped");
+  });
+
+  it("shows a finished setup only when a person asks for it, also before Home opens", async () => {
+    const props = { actorId: "cleo@example.com" };
+    const ask = () => showTeamStart(`ws_${"a".repeat(24)}`, props.actorId);
+    open(DONE, props);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByRole("heading")).toBeNull();
+    act(ask);
+    await screen.findByText("All steps are done.");
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
+    press("Hide");
+    expect(screen.queryByRole("heading")).toBeNull();
+    cleanup();
+
+    // "Get started" on another page comes first, and then Home opens.
+    ask();
+    open({ ...DONE, appConnected: false, invited: false }, props);
+    await screen.findByText("3 of 5 steps done");
+    press("Not for me");
+    press("Not for me");
+    screen.getByText("3 of 5 steps done, 2 skipped");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Set up Acme" }));
+    // A skipped step opens from the list, and the list comes back after it.
+    press("Invite your team Skipped");
+    screen.getByRole("button", { name: "Invite people" });
+    press("Not for me");
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
   });
 
   it("offers a new employee when the workspace has none", async () => {
@@ -247,6 +279,24 @@ describe("the first steps of a workspace", () => {
     await screen.findByRole("heading", { name: "Check this before you save" });
     expect(screen.getByLabelText<HTMLTextAreaElement>("About your company").value).toBe("My own words.");
     expect(calls()).toHaveLength(1);
+  });
+
+  it("shows only the chosen type after a press, and the whole list again on request", async () => {
+    open(NEW);
+    await screen.findByText("What kind of business is it?");
+    // The arrow keys click a radio with a detail of 0. The list stays, so a person can go on.
+    choose(/^Agency/);
+    expect(screen.getAllByRole("radio")).toHaveLength(15);
+    fireEvent.click(screen.getByText("Clinic or health practice"), { detail: 1 });
+    const chosen = screen.getByRole<HTMLInputElement>("radio");
+    expect([chosen.value, chosen.checked]).toEqual(["health-practices", true]);
+    screen.getByLabelText("Your website (optional)");
+    press("Show all types");
+    expect(screen.getAllByRole("radio")).toHaveLength(15);
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: /^Clinic/ }));
+    // A press on the same type folds the list again.
+    fireEvent.click(chosen, { detail: 1 });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
   });
 
   it("keeps the answers of this tab through a reload and Not now, until they are saved", async () => {
