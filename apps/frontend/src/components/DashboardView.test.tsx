@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EmployeeSurfacesOverview, TeamStartStatus } from "@shiba/shared";
+import type { EmployeeSurfacesOverview, TeamRoutineResult, TeamStartStatus } from "@shiba/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildNeedsYouItems, type NeedsYouInput } from "../state/needs-you";
@@ -11,11 +11,14 @@ const START: TeamStartStatus = { aiReady: false, firstResult: false, appConnecte
 /** What the Worker says. Each test may change it before it renders. */
 let overview: EmployeeSurfacesOverview;
 let started: TeamStartStatus;
+let results: TeamRoutineResult[];
 beforeEach(() => {
   overview = { days: 7, employees: [], incomplete: false };
   started = START;
+  results = [];
   vi.stubGlobal("fetch", vi.fn(async (path: string) =>
     path === "/api/custom-agents/surfaces" ? Response.json(overview)
+      : path === "/api/custom-agents/team-routine-results" ? Response.json({ results })
       : path.endsWith("/start") ? Response.json({ start: started })
         : Response.json({}, { status: 404 })));
 });
@@ -52,6 +55,20 @@ describe("Home", () => {
       expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual([words]);
       cleanup();
     }
+  });
+
+  it("shows what the employees finished by themselves, and opens their tasks", async () => {
+    const run = { id: "rrn_1", status: "ready" as const, scheduledFor: 1, finishedAt: Date.now(), result: "**Idea 1**\nA post about returns.", error: null };
+    results = [
+      { run, routineName: "Post ideas", employeeId: "b", employeeName: "Mia" },
+      { run: { ...run, id: "rrn_2", status: "failed", result: null, error: "The daily limit is reached." }, routineName: "Leads", employeeId: "a", employeeName: "Rex" },
+    ];
+    const onOpenEmployeeTasks = vi.fn();
+    show({ workspaceId: WORKSPACE, onOpenEmployeeTasks });
+    const list = await screen.findByRole("list", { name: "From routines" });
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Mia: Post ideasIdea 1 A post about returns.just now", "Rex: LeadsNo result. The daily limit is reached.just now"]);
+    fireEvent.click(within(list).getByRole("button", { name: /Post ideas/ }));
+    expect(onOpenEmployeeTasks).toHaveBeenCalledWith("b");
   });
 
   it("shows no block for something that is empty", () => {

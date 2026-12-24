@@ -29,6 +29,11 @@ vi.mock("../src/custom-agents-store.js", () => ({
   updateCustomAgent: mocks.update,
   deleteCustomAgent: mocks.remove,
 }));
+// The database here is an empty stand-in. team-routines.test.ts deletes the routines of an employee for real.
+vi.mock("../src/team-routines-store.js", async (original) => ({
+  ...await original<typeof import("../src/team-routines-store.js")>(),
+  deleteRoutinesOfEmployee: async () => undefined,
+}));
 vi.mock("../src/tools/browser-profiles.js", () => ({
   bootstrapBrowserProfileState: mocks.bootstrapProfiles,
   listBrowserProfileStates: mocks.listProfiles,
