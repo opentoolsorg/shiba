@@ -90,10 +90,10 @@ function renderApp(view?: "threads" | "work" | "tasks", mode: "chat" | "work" = 
   return renderToStaticMarkup(React.createElement(App));
 }
 
-/** A menu area button named by its visible label; `current` requires aria-current="page". */
+/** A menu area button named by its visible label; `current` requires that aria-current marks it. */
 function railArea(label: string, current = false): RegExp {
-  const ariaCurrent = current ? '(?=[^>]*aria-current="page")' : "";
-  return new RegExp(`<button type="button"${ariaCurrent}[^>]*class="[^"]*shiba-area-heading"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
+  const ariaCurrent = current ? '(?=[^>]*aria-current="(?:page|true)")' : "";
+  return new RegExp(`<button${ariaCurrent}[^>]*class="group/nav [^"]*"[^>]*>(?:(?!</button>)[\\s\\S])*<span>${label}</span>`);
 }
 
 describe("dashboard rendering", () => {
@@ -118,11 +118,10 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Follow up after a call");
   });
 
-  it("lands bare / on Employees, not the retired Home overview", () => {
+  it("lands bare / on Agents, not the retired Home overview", () => {
     const markup = renderApp();
 
-    // The roster is its own page under Employees, which opens the default employee's chat.
-    expect(markup).toMatch(/<button type="button" class="shiba-area-link" aria-current="page">All employees<\/button>/);
+    expect(markup).toMatch(railArea("Agents", true));
     expect(markup).not.toContain("Nothing waiting on you.");
     // The roster shows a loading skeleton, not a false empty state, until employees arrive.
     expect(markup).toContain('aria-label="Loading employees"');
@@ -130,7 +129,6 @@ describe("dashboard rendering", () => {
     // Hiring is one click away; the hire form itself is its own screen, not part of the landing.
     expect(markup).toContain("Hire employee</button>");
     expect(markup).not.toContain('aria-label="Create employee"');
-    expect(markup).toMatch(railArea("Chats"));
   });
 
   it("shows the task composer when Threads has a saved Work mode preference", () => {
@@ -247,9 +245,9 @@ describe("dashboard rendering", () => {
 
   it("renders the desktop menu without the retired Architecture view", () => {
     const markup = renderApp();
-    // One list of words. Files, Skills, Memory and Automations sit behind More, and Home is for teams.
-    for (const area of ["Needs you", "Chats", "Work", "Apps", "Employees", "More", "Settings"]) expect(markup).toMatch(railArea(area));
-    for (const area of ["Files", "Extensions", "Automations", "Home", "Team", "Knowledge"]) {
+    // All tasks, Memory, Skills and Activity sit behind More.
+    for (const area of ["Agents", "Library", "Apps", "Automations", "More", "Settings"]) expect(markup).toMatch(railArea(area));
+    for (const area of ["Files", "Extensions", "All tasks", "Home", "Team", "Knowledge"]) {
       expect(markup).not.toContain(`aria-label="${area}"`);
       expect(markup).not.toMatch(railArea(area));
     }
@@ -358,8 +356,9 @@ describe("dashboard rendering", () => {
     expect(markup).toContain('aria-label="Show tasks"');
     expect(markup).toContain('aria-label="Filter tasks"');
     expect(markup).not.toContain('aria-label="Collapse sidebar"');
-    expect(markup).toMatch(railArea("Work", true));
-    expect(markup).toMatch(railArea("Chats"));
+    // All tasks is behind More, so More is marked.
+    expect(markup).toMatch(railArea("More", true));
+    expect(markup).not.toMatch(railArea("Agents", true));
   });
 
   it("renders Tooltip component wrapping trigger elements", () => {

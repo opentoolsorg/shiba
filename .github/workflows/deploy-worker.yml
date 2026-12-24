@@ -18,7 +18,7 @@ on:
         required: true
         default: prod
       sandbox_image:
-        description: Digest-pinned registry.cloudflare.com image (empty = use the stage's Wrangler config)
+        description: Digest-pinned registry.cloudflare.com image (empty = prod reuses or builds its image, dogfood uses its pin)
         required: false
         default: ""
       operation:
@@ -54,12 +54,39 @@ jobs:
           restore-keys: |
             turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
+      # The sandbox image is about 3 GB and rarely changes. Its tag is the hash of
+      # its inputs, so a merge that leaves them alone deploys the image that is
+      # already in the registry and skips the build, the push and the preparation.
+      - name: Reuse or build the live sandbox image
+        id: sandbox
+        if: inputs.stage != 'dogfood' && inputs.operation != 'plan' && !inputs.sandbox_image
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REPOSITORY: shiba-ai-coworker-sandbox-sandbox
+          TAG: inputs-${{ hashFiles('apps/backend/Dockerfile', 'apps/backend/scripts/acp-install.sh', 'apps/backend/scripts/run-computer.py', 'apps/backend/scripts/run-computer.policy.json') }}
+        run: |
+          login=$(pnpm exec wrangler containers registries credentials registry.cloudflare.com --pull --expiration-minutes 60 --json | jq -er '"\(.username):\(.password)"')
+          echo "::add-mask::${login#*:}"
+          digest() {
+            curl -fsSI --retry 3 -u "$login" \
+              -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' \
+              "https://registry.cloudflare.com/v2/${CLOUDFLARE_ACCOUNT_ID}/${REPOSITORY}/manifests/${TAG}" \
+              | tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" { print $2 }' | grep -E '^sha256:[a-f0-9]{64}$'
+          }
+          if ! found=$(digest); then
+            echo "No image for ${TAG}; building it."
+            pnpm exec wrangler containers build apps/backend --push --tag "${REPOSITORY}:${TAG}"
+            found=$(digest)
+          fi
+          echo "image=registry.cloudflare.com/${CLOUDFLARE_ACCOUNT_ID}/${REPOSITORY}@${found}" >> "$GITHUB_OUTPUT"
       - name: Deploy or plan via Wrangler
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           SHIBA_DEPLOY_STAGE: ${{ inputs.stage || 'live' }}
-          SANDBOX_IMAGE: ${{ inputs.sandbox_image }}
+          SANDBOX_IMAGE: ${{ inputs.sandbox_image || steps.sandbox.outputs.image }}
           SLACK_CANVAS_OWNERS: ${{ vars.SLACK_CANVAS_OWNERS || '[]' }}
           DEPLOY_OPERATION: ${{ inputs.operation || 'deploy' }}
           LIVE_D1_MIGRATIONS: ${{ vars.SHIBA_LIVE_D1_MIGRATIONS || '0' }}

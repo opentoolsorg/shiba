@@ -17,7 +17,7 @@ vi.mock("../src/platform/queues.js", () => ({ dispatchQueueBatch: vi.fn().mockRe
 const names = [
   "learning.sweep", "founder.stripe", "founder.meta", "founder.hubspot", "founder.reconcile",
   "founder.stripe-slack", "founder.reconcile-slack", "slack.private-status",
-  "founder.reviews", "founder.connectors", "automations.tick", "drafts.sweep", "discord.gateway",
+  "founder.reviews", "founder.connectors", "automations.tick", "team-routines.tick", "drafts.sweep", "discord.gateway",
   "usage.alerts", "checkins.tick", "notifications.fanout", "brain.rooms", "slack.sync-retry", "teams.sync-retry", "slack.dm-poll", "teams.dm-poll", "sync.operations", "audit.prune", "access-requests.prune",
 ] as const;
 const queuedNames = names;

@@ -1,4 +1,4 @@
-import { CheckSquare, ChevronRight, Command, MessageSquare, Pin, Plus, Search, X } from "lucide-react";
+import { AlertCircle, CheckSquare, ChevronRight, MessageSquare, Pin, Plus, Search, X } from "lucide-react";
 import { type JSX, useId, useState } from "react";
 import { readPinned, writePinned } from "../agent-pins";
 import type { WebThread } from "../agent-threads";
@@ -12,7 +12,7 @@ import type { CustomAgentWire } from "./CustomAgentsView";
 import { statusLabel } from "../ui-helpers";
 import type { SessionItem } from "./SessionsSidebar";
 import { EmployeeDepartments, EmployeeRowText } from "./employees/EmployeeDepartments";
-import { ContextPanel, PanelGroup, PanelIconButton, PanelNavItem } from "./ui/ContextPanel";
+import { ContextPanel, PanelGroup, PanelIconButton, PanelNavItem, type PanelPage, PanelPages } from "./ui/ContextPanel";
 
 const DEFAULT_AGENT_ID = "shiba";
 export interface AgentsPanelProps {
@@ -35,9 +35,12 @@ export interface AgentsPanelProps {
   newThreadDisabledReason?: string;
   onSelectThread?: (id: string) => void;
   onSelectRun?: (id: string) => void;
-  /** Given on the personal Chats page, where the same list holds the chats of each employee. */
+  /** Given on a person's own chat, where the same list holds the chats of each employee. */
   onNewChat?: () => void;
-  onSearchAll?: () => void;
+  /** Everything that waits for this person. The row shows only while something waits. */
+  waiting?: { count: number; active: boolean; onOpen: () => void };
+  /** The area's other pages, such as all agents and a team's group chats. */
+  pages?: readonly PanelPage[];
   onSelectAgent?: (id: string) => void;
   /** Opens this bot's page with its own panel, instead of leaving for the roster. */
   onOpenAgent?: (id?: string) => void;
@@ -81,7 +84,8 @@ export function AgentsPanel({
   runs = [],
   onSelectRun,
   onNewChat,
-  onSearchAll,
+  waiting,
+  pages = [],
   onLoadMoreRuns,
   newThreadDisabledReason,
   onSelectThread,
@@ -151,8 +155,8 @@ export function AgentsPanel({
   const unknownEmployeeIds = new Set(orphanThreads.map(threadAgentId).filter((id) => id !== ""));
   const unavailableRows: AgentRow[] = [...unknownEmployeeIds].map((id) => ({
     id: `unavailable:${id}`,
-    name: "Unavailable employee",
-    subtitle: "This employee is archived, deleted, or not available to your account",
+    name: "Unavailable agent",
+    subtitle: "This agent is archived, deleted, or not available to your account",
     threads: orphanThreads.filter((thread) => threadAgentId(thread) === id).sort(byRecent),
   }));
   const matches = (row: AgentRow) => matchesIdentity(row) || matchingThreads(row).length > 0;
@@ -333,13 +337,8 @@ export function AgentsPanel({
           <MessageSquare className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
-      {onSearchAll ? (
-        <PanelIconButton label="Search all" onClick={onSearchAll} quiet>
-          <Command className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-        </PanelIconButton>
-      ) : null}
       <PanelIconButton
-        label={searchOpen ? "Close search" : "Search employees"}
+        label={searchOpen ? "Close search" : "Search agents"}
         onClick={() => {
           setSearchOpen((prev) => !prev);
           if (searchOpen) setSearchQuery("");
@@ -352,7 +351,7 @@ export function AgentsPanel({
         )}
       </PanelIconButton>
       {onNewAgent ? (
-        <PanelIconButton label="New employee" onClick={onNewAgent}>
+        <PanelIconButton label="Add an agent" onClick={onNewAgent}>
           <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
@@ -361,8 +360,9 @@ export function AgentsPanel({
 
   return (
     <ContextPanel
-      title={onNewChat ? "Chats" : "Employees"}
+      title="Agents"
       actions={actions}
+      footer={pages.length > 0 ? <PanelPages label="Agents pages" pages={pages} /> : undefined}
       className={className}
     >
       {searchOpen ? (
@@ -376,8 +376,8 @@ export function AgentsPanel({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search employees…"
-              aria-label="Filter employees"
+              placeholder="Search agents…"
+              aria-label="Filter agents"
               // biome-ignore lint/a11y/noAutofocus: field is revealed by an explicit user action
               autoFocus
               className="h-9 w-full rounded-md border border-(--border-1) bg-(--input) pl-7 pr-2 text-[12px] text-(--fg) placeholder:text-(--muted-foreground-2) focus:border-(--ring) focus:outline-hidden"
@@ -386,10 +386,25 @@ export function AgentsPanel({
         </div>
       ) : null}
 
+      {waiting ? (
+        <button
+          type="button"
+          onClick={waiting.onOpen}
+          aria-current={waiting.active ? "page" : undefined}
+          className={`mb-2 flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) ${
+            waiting.count > 0 ? "bg-(--warning-subtle) text-(--warning-fg) hover:underline" : "text-(--muted-foreground-1) hover:bg-(--shiba-hover) hover:text-(--fg) aria-[current=page]:bg-(--secondary-hover) aria-[current=page]:text-(--fg)"
+          }`}
+        >
+          <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">Needs you</span>
+          {waiting.count > 0 ? <span className="tabular-nums">{waiting.count > 99 ? "99+" : waiting.count}</span> : null}
+          <ChevronRight className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : null}
       <div className="flex flex-1 flex-col overflow-y-auto">
         {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-(--muted-foreground-2)">Loading chats…</p> : null}
         {loading && agents.length === 0 ? (
-          <ul aria-label="Loading employees" aria-busy="true" className="flex flex-col gap-1 px-2 py-1">
+          <ul aria-label="Loading agents" aria-busy="true" className="flex flex-col gap-1 px-2 py-1">
             {[0, 1, 2].map((row) => (
               <li key={row} className="flex items-center gap-2.5 py-1.5" aria-hidden="true">
                 <span className="size-7 shrink-0 animate-pulse bg-(--border-1)" />
@@ -399,20 +414,20 @@ export function AgentsPanel({
                 </span>
               </li>
             ))}
-            <li className="sr-only">Loading employees…</li>
+            <li className="sr-only">Loading agents…</li>
           </ul>
         ) : null}
         {error && agents.length === 0 ? (
           <p role="alert" className="px-2 py-2 text-[12px] text-[#b91c1c] dark:text-red-400">
-            Employees couldn’t load: {error}
+            Agents couldn’t load: {error}
           </p>
         ) : null}
         {looseRows.length === 0 && departments.length === 0 && !loading && !error ? (
           <p className="px-2 py-3 text-center text-[12px] text-(--muted-foreground-1)">
-            {query ? "No matching employees" : "No employees yet"}
+            {query ? "No matching agents" : "No agents yet"}
           </p>
         ) : null}
-        <ul className="flex flex-col gap-0.5" aria-label="Employees">
+        <ul className="flex flex-col gap-0.5" aria-label="Agents">
           {looseRows.map(renderRow)}
           <EmployeeDepartments groups={departments} openAll={Boolean(query)}>
             {(agent) => renderRow(rowById.get(agent.id)!)}

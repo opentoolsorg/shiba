@@ -47,9 +47,9 @@ export interface AppNavItem {
 }
 
 export const APP_NAV_ITEMS: AppNavItem[] = [
-  { id: "custom-agents", label: "Employees", description: "AI employees, their tools, and chief of staff" },
+  { id: "custom-agents", label: "Agents", description: "AI employees, their chats and their tools" },
   { id: "threads", label: "Chats", description: "Conversations, rooms, and live sessions" },
-  { id: "work", label: "Work", description: "Tasks, board, timeline, and runs" },
+  { id: "work", label: "All tasks", description: "Tasks, board, timeline, and runs" },
   { id: "library", label: "Library", description: "Your files, media, notes, pages and finished work in one place" },
   { id: "integrations", label: "Apps", description: "Connected apps and apps to add" },
   { id: "automations", label: "Automations", description: "Automations & Triggers" },
@@ -63,7 +63,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "home", label: "Home", description: "Needs you, working now, and recent completions" },
   { id: "memory", label: "Memory", description: "Facts, sources, sessions and wiki" },
   { id: "operations", label: "Needs you", description: "Approvals, questions and problems" },
-  { id: "tasks", label: "Tasks", description: "Agent task queues & handoff" },
+  { id: "tasks", label: "Task queue", description: "Agent task queues & handoff" },
   { id: "diff", label: "Pull requests", description: "Code Changes & Git Diffs" },
   { id: "activity", label: "Activity", description: "Workspace activity & event log" },
   { id: "analytics", label: "Analytics", description: "Usage & Run Insights" },
@@ -97,16 +97,14 @@ const APP_NAV_TARGET_IDS = new Set<string>([
 ]);
 
 export type AppArea =
-  | "home"
-  | "needs-you"
-  | "chat"
-  | "work"
-  | "extensions"
   | "agents"
   | "files"
-  | "skills"
-  | "memory"
+  | "extensions"
   | "automations"
+  | "work"
+  | "memory"
+  | "skills"
+  | "activity"
   | "settings";
 interface AppAreaDefinition {
   id: AppArea;
@@ -120,20 +118,19 @@ interface AppAreaDefinition {
 // Apps is one page: the old Marketplace address opens it, and its Advanced list opens MCP, Spaces and Mailbox.
 // Settings lists its own pages beside itself, so the menu shows only the heading.
 // Group chats are a tab of a team's Chats page, so their own address opens the same page.
-const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "approvals", "collaboration", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
-// Menu order. Home to Apps are always visible, then the employees, then More, then Settings.
-// The heading opens `defaultView`; the menu lists the other views under it. Each view is in exactly one area.
+// Home opens from the Shiba mark, and Needs you from the row above the agents.
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["home", "operations", "diff", "approvals", "collaboration", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
+// Menu order: the four main areas, then the areas behind More, then Settings.
+// The menu opens `defaultView`; the list beside the page has the area's other views. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
-  { id: "home", label: "Home", defaultView: "home", views: ["home"] },
-  { id: "needs-you", label: "Needs you", defaultView: "operations", views: ["operations", "approvals"] },
-  { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
-  { id: "work", label: "Work", defaultView: "work", views: ["work", "tasks", "swarm", "diff"] },
+  { id: "agents", label: "Agents", defaultView: "custom-agents", views: ["custom-agents", "threads", "collaboration", "home", "operations", "approvals", "jobs", "employee-tools", "chief-of-staff"] },
   { id: "files", label: "Library", defaultView: "library", views: ["library", "files", "notes", "pages", "projects", "outputs"] },
   { id: "extensions", label: "Apps", defaultView: "integrations", views: ["integrations", "marketplace", "agents", "spaces", "inbox"] },
-  { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "jobs", "employee-tools", "chief-of-staff"] },
-  { id: "skills", label: "Skills", defaultView: "skills", views: ["skills"] },
-  { id: "memory", label: "Memory", defaultView: "memory", views: ["memory"] },
   { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
+  { id: "work", label: "All tasks", defaultView: "work", views: ["work", "tasks", "swarm", "diff"] },
+  { id: "memory", label: "Memory", defaultView: "memory", views: ["memory"] },
+  { id: "skills", label: "Skills", defaultView: "skills", views: ["skills"] },
+  { id: "activity", label: "Activity", defaultView: "activity", views: ["activity"] },
   { id: "settings", label: "Settings", defaultView: "settings", views: ["settings", "team", "providers", "remote", "analytics"] },
 ];
 /** Areas as navigation shows them: hidden views are left out of every destination list. */
@@ -207,21 +204,35 @@ export function areaEntryView(
   return listed.includes(area.defaultView) ? area.defaultView : (listed[0] ?? area.defaultView);
 }
 /** Areas the desktop menu keeps behind More. */
-export const MORE_MENU_AREAS: readonly AppArea[] = ["skills", "memory", "automations"];
+export const MORE_MENU_AREAS: readonly AppArea[] = ["work", "memory", "skills", "activity"];
 
-/** Alt+1..7 jump targets. Explicit so the shortcut order never drifts with APP_AREAS. */
-export const AREA_SHORTCUT_ORDER: readonly AppArea[] = [
-  "agents",
-  "chat",
-  "work",
-  "files",
-  "extensions",
-  "automations",
-  "settings",
-];
+export interface AreaScope {
+  team: boolean;
+  /** False where the deployment has a team's Company brain off. */
+  companyBrainAvailable?: boolean;
+  /** False where the deployment has hosted pages off. */
+  pagesAvailable?: boolean;
+}
+/** The areas that open in this workspace, in menu order. An area with no such page is left out everywhere. */
+export function areasForScope({ team, companyBrainAvailable = true }: AreaScope): readonly AppAreaDefinition[] {
+  return APP_AREAS.filter((area) => areaViewsForScope(area, team).length > 0 && !(area.id === "memory" && team && !companyBrainAvailable));
+}
+/** A team has one memory page, the Company brain. */
+export function areaLabel(area: Pick<AppAreaDefinition, "id" | "label">, team: boolean): string {
+  return area.id === "memory" && team ? "Company brain" : area.label;
+}
+/** An area's pages besides the one that the menu opens. A person's own chats are what Agents opens, so only a team has Group chats. */
+export function areaSubpages(area: AppAreaDefinition, { team, pagesAvailable = true }: AreaScope): { view: AppNavView; label: string }[] {
+  const entry = areaEntryView(area, team);
+  return areaViewsForScope(area, team)
+    .filter((view) => view !== entry && (view !== "pages" || pagesAvailable) && (view !== "threads" || team))
+    .map((view) => ({ view, label: view === "threads" ? "Group chats" : navigationLabel(view) }));
+}
+
+/** Alt+1..7 jump targets. The keys stay the same when a page moves in the menu. */
+const SHORTCUT_VIEWS: readonly AppNavView[] = ["custom-agents", "threads", "work", "library", "integrations", "automations", "settings"];
 export function areaShortcutTarget(digit: number): AppNavView | null {
-  const id = AREA_SHORTCUT_ORDER[digit - 1];
-  return APP_AREAS.find((area) => area.id === id)?.defaultView ?? null;
+  return SHORTCUT_VIEWS[digit - 1] ?? null;
 }
 export function areaForView(view: AppNavView) {
   const normalized = view === "dashboard" ? "home" : view;

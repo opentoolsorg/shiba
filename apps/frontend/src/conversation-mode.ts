@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 export type ConversationMode = "chat" | "work";
 
@@ -51,11 +51,15 @@ export function writeConversationMode(sessionId: string, mode: ConversationMode)
 /** The composer mode of the open conversation, kept per conversation. */
 export function useConversationMode(selectedSessionId: string) {
   const [conversationMode, setConversationModeState] = useState<ConversationMode>(() =>
-    readConversationMode("default"),
+    readConversationMode(selectedSessionId),
   );
-  useEffect(() => {
+  // Restore during render, not in an effect: an effect first shows the new thread
+  // with the composer of the thread before it.
+  const [modeSessionId, setModeSessionId] = useState(selectedSessionId);
+  if (modeSessionId !== selectedSessionId) {
+    setModeSessionId(selectedSessionId);
     setConversationModeState(readConversationMode(selectedSessionId));
-  }, [selectedSessionId]);
+  }
   const setConversationMode = useCallback(
     (mode: ConversationMode) => {
       setConversationModeState(mode);

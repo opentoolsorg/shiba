@@ -158,6 +158,8 @@ const employeeRowName = (employee: string) => (name: string) => name.includes(em
 
 /** The bar of main pages is drawn only below the width where the computer menu shows. */
 const showPhoneScreen = () => vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+/** Alt+number: 2 opens the chats and 3 opens all tasks, from any page. */
+const pressArea = (digit: number) => fireEvent.keyDown(window, { key: String(digit), code: `Digit${digit}`, altKey: true });
 const openPhoneMenu = async () => fireEvent.click(within(await screen.findByRole("navigation", { name: "Main pages" })).getByRole("button", { name: "More" }));
 
 const sentMessageText = (message: unknown): string | undefined => {
@@ -385,7 +387,7 @@ describe("app employee onboarding", () => {
     let retry = await screen.findByRole("button", { name: "New chat with Research bot" });
     fireEvent.click(retry);
     fireEvent.click(retry);
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    pressArea(2);
     fireEvent.click((await screen.findAllByRole("button", { name: "New chat" }))[0]!);
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
     await act(async () => finish(Response.json({}, { status: 503 })));
@@ -449,17 +451,17 @@ describe("app Work and Threads routing", () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-new/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/sessions/thread-budget/resume", expect.anything());
-    expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Agents" })).toBeNull();
 
-    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "All agents" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
   });
 
   it("opens the roster at a clean address after a sign-in at the bare address", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/app/?access=request");
     render(<App signedInHere />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
     expect(window.location.pathname + window.location.search).toBe("/custom-agents/");
   });
 
@@ -534,10 +536,10 @@ describe("app Work and Threads routing", () => {
     render(<App />);
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-new/resume", { method: "POST" }));
-    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "All agents" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
     await act(async () => finishResume());
-    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
     expect(window.location.pathname).toBe("/custom-agents/");
   });
 
@@ -585,8 +587,8 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByRole("complementary", { name: "Chats" });
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
-    expect(rail.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
-    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+    expect(rail.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).toBe("true");
+    expect(rail.getByRole("button", { name: "Library" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("keeps the roster at its own address instead of landing on a conversation", async () => {
@@ -600,7 +602,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
     expect(screen.queryByText(/What should .+ work on\?/)).toBeNull();
   });
 
@@ -631,7 +633,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await waitFor(() => expect(document.querySelector('aside[aria-label="Chats"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('aside[aria-label="Agents"]')).not.toBeNull());
     fireEvent.click(await screen.findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(screen.getByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -724,7 +726,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
 
-    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
+    const panel = (await screen.findByRole("list", { name: "Agents" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -767,7 +769,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
+    const panel = (await screen.findByRole("list", { name: "Agents" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -828,7 +830,7 @@ describe("app Work and Threads routing", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
-    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
+    const panel = (await screen.findByRole("list", { name: "Agents" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     const message = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Runtime message" });
@@ -864,7 +866,7 @@ describe("app Work and Threads routing", () => {
     const views = await screen.findByRole("group", { name: "Work views" });
     fireEvent.click(within(views).getByRole("button", { name: "Organization" }));
     await screen.findByRole("region", { name: "Organization view" });
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    pressArea(2);
     const recent = await screen.findByRole("region", { name: "Recent runs" });
     fireEvent.click(within(recent).getByRole("button", { name: /Open all runs/ }));
 
@@ -911,8 +913,7 @@ describe("app Work and Threads routing", () => {
     render(<App />);
 
     if (openSetup) {
-      const rail = await screen.findByRole("complementary", { name: "Primary Left Rail" });
-      fireEvent.click(within(rail).getByRole("button", { name: "Search" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Search" }));
       fireEvent.click(await screen.findByRole("option", { name: "Open setup guide" }));
       await screen.findByRole("region", { name: "What should your first AI employee help with?" });
     }
@@ -989,9 +990,9 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(within(await screen.findByRole("dialog", { name: `Work inspector: ${payload.task}` })).getByRole("tab", { name: "Output" }));
     expect(await screen.findByText("Captured fixture output")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close task" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    pressArea(2);
     await screen.findByRole("textbox", { name: "Task draft" });
-    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    pressArea(3);
     await screen.findByRole("region", { name: "Board view" });
     expect(screen.queryByRole("dialog")).toBeNull();
   }, 15_000);
@@ -1490,7 +1491,7 @@ describe("app Work and Threads routing", () => {
     expect(receipts.size).toBe(1);
     expect(window.location.pathname).toBe("/work/");
     fireEvent.click(await screen.findByRole("button", { name: "Close task" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    pressArea(2);
     await screen.findByRole("textbox", { name: "Task draft" });
     fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Prepare an output bundle" } });
     fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
@@ -1528,40 +1529,60 @@ describe("app Work and Threads routing", () => {
     expect(posts.filter((url) => /\/api\/(runs|sessions|approvals|outputs)|chat-suggestions|video|image/.test(url))).toEqual([]);
   });
 
-  it("opens the Employees landing at root and after popstate, with the rail on Employees", async () => {
+  it("opens the Agents landing at root and after popstate, with the menu on Agents", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
-    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
-    fireEvent.click(rail.getByRole("button", { name: "Work" }));
+    expect(rail.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("heading", { level: 1, name: "Agents" })).toBeNull();
+    fireEvent.click(rail.getByRole("button", { name: "Library" }));
+    await waitFor(() => expect(rail.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).toBeNull());
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await screen.findByText(/What should Shiba work on\?/);
-    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    expect(rail.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).toBe("true");
   });
 
-  it("keeps the details panel closed on the Employees landing and the Employees rail", async () => {
+  it("keeps the details panel closed on the Agents landing and from the menu", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
     expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
-    fireEvent.click(rail.getByRole("button", { name: "Work" }));
-    fireEvent.click(rail.getByRole("button", { name: "Employees" }));
+    fireEvent.click(rail.getByRole("button", { name: "Library" }));
+    fireEvent.click(rail.getByRole("button", { name: "Agents" }));
     await screen.findByText(/What should Shiba work on\?/);
     expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
   });
 
-  it("moves the rail to Chats when Chats is chosen from the Employees landing", async () => {
+  it("opens the list first when a person taps Agents on a phone, then the page they choose", async () => {
+    showPhoneScreen();
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/");
-    render(<App />);
+    const { container } = render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
-    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
-    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
-    fireEvent.click(rail.getByRole("button", { name: "Chats" }));
-    await waitFor(() => expect(rail.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page"));
-    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+    const phoneList = () => container.querySelector<HTMLElement>(".shiba-phone-list");
+    expect(phoneList()).toBeNull();
+    const openList = async () => {
+      fireEvent.click(within(await screen.findByRole("navigation", { name: "Main pages" })).getByRole("button", { name: "Agents" }));
+      await waitFor(() => expect(phoneList()).not.toBeNull());
+    };
+    await openList();
+    fireEvent.click(within(phoneList()!).getByRole("button", { name: "Jobs" }));
+    await waitFor(() => expect(phoneList()).toBeNull());
+    expect(window.location.search).toContain("jobs");
+    await openList();
+    fireEvent.click(within(phoneList()!).getByRole("button", { name: /Default session/ }));
+    await waitFor(() => expect(phoneList()).toBeNull());
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) =>
+      String(url) === "/api/sessions" && options?.method === "POST"
+        ? Response.json({ session: { id: "12121212-1212-4212-8212-121212121212", name: "New chat", agentName: "web:test-operator:new", updatedAt: 1 } })
+        : originalFetch(url, options)));
+    await openList();
+    fireEvent.click(within(phoneList()!).getByRole("button", { name: "New chat" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe("12121212-1212-4212-8212-121212121212"));
+    expect(phoneList()).toBeNull();
   });
 
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
@@ -1574,7 +1595,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await screen.findByRole("button", { name: "Chats" });
+    await screen.findByRole("button", { name: "Agents" });
     await waitFor(() => expect(resolveProgress).toBeTypeOf("function"));
     await act(async () => resolveProgress(Response.json({ revision: 1, activatedAt: null, dismissedAt: null })));
     expect(window.location.pathname).toBe(path === "/tasks/" ? "/work/" : path);
@@ -1723,7 +1744,7 @@ describe("app Work and Threads routing", () => {
     expect((screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement).value).toBe("");
     expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t add “Different quick task”");
     expect(screen.getByRole("button", { name: "Retry Different quick task" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    pressArea(2);
     expect((await screen.findByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Original unfinished task");
     expect(readDraft(composerDraftScope("test-operator", "default"))).toBe("Original unfinished task");
   });
@@ -2179,13 +2200,7 @@ describe("app Work and Threads routing", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Assignee" }));
-    const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
-    // The menu lists Builder too; the choice is the one in the open picker.
-    fireEvent.click(await waitFor(() => {
-      const option = screen.getAllByRole("button", { name: "Builder" }).find((button) => !rail.contains(button));
-      if (!option) throw new Error("The assignee picker has no Builder yet.");
-      return option;
-    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Builder" }));
     const title = screen.getByRole("textbox", { name: "Describe a task" });
     fireEvent.change(title, { target: { value: task.title } });
     fireEvent.keyDown(title, { key: "Enter" });
@@ -2424,7 +2439,7 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/settings/?section=account");
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Back to app" }));
-    await screen.findByRole("heading", { level: 1, name: "Employees" });
+    await screen.findByRole("heading", { level: 1, name: "Agents" });
     expect(window.location.pathname).toBe("/custom-agents/");
     await openSettingsFromAccountMenu();
     await screen.findByRole("button", { name: "Back to app" });
@@ -2453,7 +2468,7 @@ describe("app Work and Threads routing", () => {
       return Response.json({ agents: hired ? [builder, scout] : [builder] });
     }));
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: "Employees" });
+    await screen.findByRole("heading", { level: 1, name: "Agents" });
     const builderNewThread = await screen.findByRole("button", { name: `New chat with ${builder.config.name}` }) as HTMLButtonElement;
     await waitFor(() => expect(builderNewThread.disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
@@ -2506,15 +2521,13 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("form", { name: "Chat composer" })).toBeNull();
   });
 
-  it("lists the Employees pages in the menu on the personal employee landing", async () => {
+  it("lists the Agents pages beside the personal landing", async () => {
     window.history.replaceState(null, "", "/");
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     render(<App />);
-    const directory = await screen.findByRole("navigation", { name: "Employees destinations" });
+    const directory = await screen.findByRole("navigation", { name: "Agents pages" });
     expect(within(directory).getByRole("button", { name: "What it may do" })).toBeTruthy();
     expect(within(directory).getByRole("button", { name: "Chief of staff" })).toBeTruthy();
-    const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
-    expect(within(rail).getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("switches destinations with Alt+number shortcuts", async () => {
@@ -2525,20 +2538,20 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
   });
 
-  it("follows the rail order for Alt+number shortcuts", async () => {
+  it("keeps each Alt+number shortcut on its page", async () => {
     window.history.replaceState(null, "", "/threads/");
     render(<App />);
     await screen.findByRole("complementary", { name: "Primary Left Rail" });
-    // Before the chats load, Employees opens the list of all employees.
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions", expect.objectContaining({ cache: "no-store" })));
-    await act(async () => {});
-    fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true });
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
-    await waitFor(() => expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page"));
-    for (const [digit, path] of [["3", "/work/"], ["4", "/memory/"], ["7", "/settings/"]] as const) {
+    for (const [digit, path] of [["3", "/work/"], ["7", "/settings/"]] as const) {
       fireEvent.keyDown(window, { key: digit, code: `Digit${digit}`, altKey: true });
       await waitFor(() => expect(window.location.pathname).toBe(path));
+      expect(rail.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).toBeNull();
     }
+    pressArea(1);
+    await waitFor(() => expect(rail.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).not.toBeNull());
+    pressArea(4);
+    await waitFor(() => expect(window.location.pathname).toBe("/memory/"));
   });
 
   it("offers no way to Automations in a team by menu, phone drawer, shortcut or search", async () => {
@@ -2557,12 +2570,14 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     const areas = within(await screen.findByRole("navigation", { name: "Workspace areas" }));
     fireEvent.click(await areas.findByRole("button", { name: "More" }));
-    await waitFor(() => expect(areas.queryByRole("button", { name: "Automations" })).toBeNull());
+    expect(await screen.findByRole("menuitem", { name: "All tasks" })).toBeTruthy();
+    for (const role of ["button", "menuitem"]) expect(screen.queryByRole(role, { name: "Automations" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.keyDown(window, { key: "6", code: "Digit6", altKey: true });
     expect(window.location.pathname + window.location.search).not.toContain("automations");
     await openPhoneMenu();
     const drawer = within(await screen.findByRole("dialog", { name: "Workspace navigation" }));
-    expect(drawer.getByRole("button", { name: "Home" })).toBeTruthy();
+    expect(drawer.getByRole("button", { name: "All tasks" })).toBeTruthy();
     expect(drawer.queryByRole("button", { name: "Automations" })).toBeNull();
     fireEvent.click(drawer.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -2589,7 +2604,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await screen.findByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
     await waitFor(() => expect(screen.getByRole("menuitemradio", { name: "Design team" }).getAttribute("aria-checked")).toBe("true"));
     // A team's chats are listed in the page itself, so there is no second list beside it.
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chats" })).toBeNull());
+    await waitFor(() => { for (const name of ["Agents", "Chats"]) expect(screen.queryByRole("complementary", { name })).toBeNull(); });
     expect(screen.queryByText("Recents")).toBeNull();
     expect(screen.queryByText("Personal secret plan")).toBeNull();
     expect(screen.queryByText("Private budget notes")).toBeNull();
@@ -2721,18 +2736,18 @@ describe("app Work and Threads routing", () => {
       fireEvent.click(await screen.findByRole("button", { name: "More options" }));
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Unsaved hire" } });
       expect(currentAddress()).toBe("/custom-agents/");
-      fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+      fireEvent.click(screen.getByRole("button", { name: "Back to Agents" }));
       fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
       fireEvent.click(await screen.findByRole("button", { name: "More options" }));
       expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("");
       expect(write).not.toHaveBeenCalled();
     });
-    it("opens the one hire question from the + in the menu, also from another page and from an open employee", async () => {
-      for (const address of ["/work/", workUrl]) {
+    it("opens the one hire question from the + in the list, also from an open employee", async () => {
+      for (const address of ["/threads/", workUrl]) {
         window.history.replaceState(null, "", address);
         stubEmployeeEdit();
         const view = render(<App />);
-        fireEvent.click(await screen.findByRole("button", { name: "Hire an employee" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Add an agent" }));
         expect(await screen.findByLabelText("What takes your time every week?")).toBeTruthy();
         expect(currentAddress()).toBe("/custom-agents/");
         view.unmount();
@@ -3050,7 +3065,7 @@ describe("app Work and Threads routing", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(screen.getByRole("region", { name: shown })).toBeTruthy();
       expect(screen.queryByRole("region", { name: hidden })).toBeNull();
-      if (!listed) expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
+      if (!listed) expect(screen.queryByRole("heading", { level: 1, name: "Agents" })).toBeNull();
       expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id);
     });
     it("refuses a link into a workspace the reader is not a member of, even for an id it can list", async () => {
@@ -3112,13 +3127,13 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByRole("heading", { name: "This page is not part of a team" });
     expect(screen.getByRole("button", { name: "Open team chat" })).toBeTruthy();
-    for (const name of [/personal workspace/i, "Hire an employee", "New employee"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of [/personal workspace/i, "Add an agent"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(paths.some((path) => path.startsWith("/api/chrome-browser/") || path === "/api/needs-you")).toBe(false);
     // The phone menu follows the same rule as the computer menu.
     await openPhoneMenu();
     const phoneMenu = within(await screen.findByRole("dialog", { name: "Workspace navigation" }));
-    expect(phoneMenu.getByRole("button", { name: "Employees" })).toBeTruthy();
-    expect(phoneMenu.queryByRole("button", { name: "Hire an employee" })).toBeNull();
+    expect(phoneMenu.getByRole("button", { name: "Agents" })).toBeTruthy();
+    expect(phoneMenu.queryByRole("button", { name: "Add an agent" })).toBeNull();
   });
 
   it("shows the Chief of Staff page in personal scope and the personal-only notice in a team workspace", async () => {
@@ -3218,7 +3233,7 @@ describe("app Work and Threads routing", () => {
     }
     if (entry === "menu") {
       fireEvent.click(await screen.findByRole("button", { name: "More" }));
-      fireEvent.click(await within(screen.getByRole("navigation", { name: "Workspace areas" })).findByRole("button", { name: "Company brain" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Company brain" }));
     }
     expect(await screen.findByRole("form", { name: "Add a fact" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
@@ -3383,7 +3398,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: "Employees" });
+    await screen.findByRole("heading", { level: 1, name: "Agents" });
   });
 
   it.each(["owner", "admin", "member"] as const)("shows the %s of a team its employees, without the personal session and links twice", async (role) => {
@@ -3399,15 +3414,15 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: "Employees" });
+    await screen.findByRole("heading", { level: 1, name: "Agents" });
     // A team's employees answer when somebody asks them, so a primary employee changes nothing here.
     expect(screen.queryByRole("region", { name: "Primary employee" })).toBeNull();
     expect(screen.queryByText("Default session")).toBeNull();
-    expect(screen.getByRole("button", { name: "All employees" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "All agents" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("button", { name: "Jobs" })).toHaveLength(1);
   });
 
-  it.each([[true, "Nova"], [false, "Employees"]])("opens the employee that a teammate used last, when the list fits beside it (%s)", async (wide, title) => {
+  it.each([[true, "Nova"], [false, "Agents"]])("opens the employee that a teammate used last, when the list fits beside it (%s)", async (wide, title) => {
     window.history.replaceState(null, "", "/work/");
     const actor = "teammate@example.com";
     const id = `ws_${"a".repeat(24)}`;
@@ -3425,8 +3440,9 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await screen.findByRole("list", { name: "AI employees" });
-    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url) === "/api/custom-agents")).toBe(true));
+    await act(async () => {});
+    fireEvent.click(await screen.findByRole("button", { name: "Agents" }));
     expect(await screen.findByRole("heading", { level: 1, name: title })).toBeTruthy();
     width.mockRestore();
   });
@@ -3935,7 +3951,7 @@ describe("bot page without a thread", () => {
     render(<App />);
 
     // A ready personal registry lists employees in place of the flat chat list; their threads stay collapsed.
-    const employees = async () => within(await screen.findByRole("list", { name: "Employees" }));
+    const employees = async () => within(await screen.findByRole("list", { name: "Agents" }));
     expect((await employees()).queryByText("Older brief")).toBeNull();
     fireEvent.click(await (await employees()).findByRole("button", { name: "Show Research bot threads" }));
     expect((await employees()).getByRole("group", { name: "Research bot threads" })).toBeTruthy();
@@ -3958,9 +3974,9 @@ describe("bot page without a thread", () => {
     await waitFor(() => expect(urlSession()).toBe(OLDER_RESEARCH_THREAD));
     expect(created()).toHaveLength(0);
 
-    // New chat and global search stay in this panel.
+    // New chat stays in this panel, and the search is at the top of the page.
     expect(screen.getByRole("button", { name: "New chat" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Search all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByRole("dialog", { name: "Search" })).toBeTruthy();
   });
 
@@ -3971,7 +3987,7 @@ describe("bot page without a thread", () => {
     const request = stubBots();
     render(<App />);
     // The panel can re-mount while the registry settles, so look it up fresh each time.
-    const engineeringRow = await waitFor(() => within(screen.getByRole("list", { name: "Employees" })).getByRole("button", { name: employeeRowName("Engineering bot") }));
+    const engineeringRow = await waitFor(() => within(screen.getByRole("list", { name: "Agents" })).getByRole("button", { name: employeeRowName("Engineering bot") }));
     fireEvent.click(engineeringRow);
     await screen.findByRole("heading", { name: "What should Engineering bot work on?" });
     expect(request.mock.calls.filter(([url, options]) => String(url) === "/api/sessions" && (options as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
@@ -3996,7 +4012,7 @@ describe("bot page without a thread", () => {
     render(<App />);
 
     const emptyPage = { name: "What should Engineering bot work on?" };
-    const employees = await screen.findByRole("list", { name: "Employees" });
+    const employees = await screen.findByRole("list", { name: "Agents" });
     fireEvent.click(within(employees).getByRole("button", { name: employeeRowName("Engineering bot") }));
     await screen.findByRole("heading", emptyPage);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New chat" })); });
@@ -4092,12 +4108,12 @@ describe("bot page without a thread", () => {
     expect(within(await screen.findByTestId("run-progress")).getByText(run.task)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Task details" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    pressArea(3);
     const list = await screen.findByRole("region", { name: "List view" });
     expect(await within(list).findByText(run.task)).toBeTruthy();
   });
 
-  it("keeps an employee's thread reachable from Tasks when the directory fails", async () => {
+  it("keeps an employee's thread reachable from the list when the directory fails", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/tasks/");
     mocks.chat.messages = [];
@@ -4106,7 +4122,8 @@ describe("bot page without a thread", () => {
       String(url) === "/api/custom-agents" ? Promise.resolve(new Response(null, { status: 503 })) : bots(url, options)));
     render(<App />);
 
-    await openSidebarThread(/Competitor brief/, "Unavailable employee");
+    pressArea(1);
+    await openSidebarThread(/Competitor brief/, "Unavailable agent");
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(RESEARCH_THREAD));
     expect(bots).toHaveBeenCalledWith(`/api/sessions/${RESEARCH_THREAD}/resume`, expect.objectContaining({ method: "POST" }));
   });
@@ -4153,7 +4170,7 @@ describe("bot page without a thread", () => {
 
     if (source === "roster") await openBotFromAgentsView(/Engineering bot/);
     else {
-      const employees = await screen.findByRole("list", { name: "Employees" });
+      const employees = await screen.findByRole("list", { name: "Agents" });
       fireEvent.click(within(employees).getByRole("button", { name: employeeRowName("Engineering bot") }));
     }
     const details = screen.getByRole("complementary", { name: "Employee details" });
@@ -5309,7 +5326,8 @@ describe("Needs you", () => {
     const list = screen.getByRole("list", { name: "Needs you" });
     expect(within(list).getAllByText(waiting).length).toBeGreaterThan(0);
     expect(within(list).getByText("Mira did not start the work")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Needs you ?, 2 waiting$/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: /^Agents ?, 2 waiting$/ }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Needs you ?2$/ }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByText(/personal workspace to/i)).toBeNull();
   }, 20_000);
 
@@ -5335,12 +5353,12 @@ describe("view code that arrives late or never", () => {
   };
   beforeEach(() => localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"));
 
-  it("opens the hire form when New employee is pressed before the roster code arrives", async () => {
+  it("opens the hire form when Add an agent is pressed before the roster code arrives", async () => {
     window.history.replaceState(null, "", "/custom-agents/");
     const { ColdApp, arrive } = await appWithLate("./components/CustomAgentsView");
     try {
       render(<ColdApp />);
-      fireEvent.click(await screen.findByRole("button", { name: "New employee" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Add an agent" }));
       arrive();
       expect(await screen.findByLabelText("Name")).toBeTruthy();
     } finally {

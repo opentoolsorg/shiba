@@ -82,6 +82,21 @@ async function withConfigFile(config, use) {
   try { return await use(path); } finally { rmSync(resolve(root, path), { force: true }); }
 }
 
+/** Removes the temporary plaintext secrets even when a signal handler exits. */
+export async function withPrivateSecretsFile<T>(secrets: Record<string, string>, use: (path: string) => T | Promise<T>): Promise<T> {
+  const directory = mkdtempSync(join(tmpdir(), "shiba-deploy-"));
+  const cleanup = () => rmSync(directory, { recursive: true, force: true });
+  process.once("exit", cleanup);
+  try {
+    const path = join(directory, "secrets.json");
+    writeFileSync(path, JSON.stringify(secrets), { mode: 0o600 });
+    return await use(path);
+  } finally {
+    process.removeListener("exit", cleanup);
+    cleanup();
+  }
+}
+
 function build() {
   // Build without deployment or application credentials, just as in CI.
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(PATH|HOME|CI|TMPDIR|NODE_OPTIONS|PNPM_HOME)$/.test(k)));
@@ -194,17 +209,10 @@ async function deployOwnedStage(stage, operation, { skipBuild }) {
   if (adopted.length) console.log(`Copied ${adopted.length} migration records from the earlier Alchemy install`);
 
   const before = await latestDeployment(api, account, names.worker);
-  const secretsDir = mkdtempSync(join(tmpdir(), "shiba-deploy-"));
-  try {
-    const secretsFile = join(secretsDir, "secrets.json");
-    writeFileSync(secretsFile, JSON.stringify(secrets), { mode: 0o600 });
-    await withConfigFile(configure(ids, accessAud), (config) => {
-      wrangler(["d1", "migrations", "apply", names.d1, "--remote", "--force", "--config", config]);
-      wrangler(["deploy", "--minify", "--config", config, "--secrets-file", secretsFile]);
-    });
-  } finally {
-    rmSync(secretsDir, { recursive: true, force: true });
-  }
+  await withPrivateSecretsFile(secrets, (secretsFile) => withConfigFile(configure(ids, accessAud), (config) => {
+    wrangler(["d1", "migrations", "apply", names.d1, "--remote", "--force", "--config", config]);
+    wrangler(["deploy", "--minify", "--config", config, "--secrets-file", secretsFile]);
+  }));
   for (let attempt = 1; await latestDeployment(api, account, names.worker) === before; attempt += 1) {
     if (attempt === 5) throw new Error("Wrangler uploaded no new version. Run the command again, and answer yes to its question.");
     await pause(2_000);
@@ -247,7 +255,7 @@ async function deployLockFirst(stage, operation, args) {
 }
 
 export async function main(args = process.argv.slice(2)) {
-  // Without a handler, Ctrl-C or a closed terminal ends the process at once and leaves the temporary secrets file on disk.
+  // Exit handlers remove the temporary secrets file on these signals even when finally is skipped.
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => process.exit(130));
   const { stage, operation } = options(args, process.env);
   const skipBuild = args.includes("--skip-build");

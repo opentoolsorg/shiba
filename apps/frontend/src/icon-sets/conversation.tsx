@@ -1,6 +1,5 @@
 // Icons that the chat, the task composer and the task steps add to those of the dashboard.
 import {
-  Activity01Icon,
   Alert02Icon,
   ArrowUp01Icon,
   AtSignIcon,
@@ -12,7 +11,6 @@ import {
   CircleIcon,
   Clock01Icon,
   CloudIcon,
-  CommandIcon,
   Copy01Icon,
   CpuIcon,
   DashboardSpeed01Icon,
@@ -78,7 +76,6 @@ export const Reply = defineIcon("Reply", ReplyIcon);
 export const Star = defineIcon("Star", StarIcon);
 export const StickyNote = defineIcon("StickyNote", StickyNote01Icon);
 export const Wrench = defineIcon("Wrench", Wrench01Icon);
-export const Activity = defineIcon("Activity", Activity01Icon);
 export const AlertTriangle = defineIcon("AlertTriangle", Alert02Icon);
 export const TriangleAlert = AlertTriangle;
 export const BarChart3 = defineIcon("BarChart3", BarChartIcon);
@@ -116,7 +113,6 @@ export const Server = defineIcon("Server", ServerIcon);
 export const ShieldCheck = defineIcon("ShieldCheck", ShieldCheckIcon);
 export const Square = defineIcon("Square", Square01Icon);
 export const Users = defineIcon("Users", UserMultiple02Icon);
-export const Command = defineIcon("Command", CommandIcon);
 export const GanttChart = defineIcon("GanttChart", SquareChartGanttIcon);
 export const Kanban = defineIcon("Kanban", KanbanIcon);
 export const Pencil = defineIcon("Pencil", PencilIcon);

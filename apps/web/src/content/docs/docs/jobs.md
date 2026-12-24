@@ -3,7 +3,7 @@ title: Jobs
 description: Use a ready-made job to turn a call, a CSV file, a brief, an ads export or a web page into a draft. See what each job needs and what it does not do.
 ---
 
-A job is ready-made work with a short form. You give it a call, a file, a brief or a web page, and you get a draft or an answer to check. Open **Employees**, then **Jobs**.
+A job is ready-made work with a short form. You give it a call, a file, a brief or a web page, and you get a draft or an answer to check. Open **Agents**, then **Jobs**.
 
 There are five jobs:
 

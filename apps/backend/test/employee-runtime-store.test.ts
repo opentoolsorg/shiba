@@ -169,6 +169,13 @@ describe("EmployeeRuntimeStore", () => {
     expect(store.listExecutions("default").map((execution) => execution.id)).toEqual([first.id]);
   });
 
+  it("keeps a dashboard turn however often a routine runs", () => {
+    const store = makeStore();
+    const { id } = store.createExecution({ conversationId: "default", mode: "chat", inputJson: "{}", now: 1 });
+    for (let run = 0; run < 501; run++) store.createExecution({ conversationId: `routine:${run}`, mode: "chat", inputJson: "{}", now: 2 + run });
+    expect(store.getExecution(id)).toMatchObject({ id });
+  });
+
   it("evicts nonessential memories before essential memories at the storage cap", () => {
     const store = makeStore();
     const essential = store.createMemory({ scope: "employee", kind: "fact", content: "must remain", essential: true, now: 1 });

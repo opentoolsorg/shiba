@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { options } from "./deploy.ts";
+import { options, withPrivateSecretsFile } from "./deploy.ts";
 
 for (const stage of ["prod", "live", "dogfood", "pr-1", "pr-277"]) {
   test(`single entry accepts stage ${stage}`, () => {
@@ -61,4 +61,33 @@ test("fork and checkout protections are present without pull_request_target", ()
   assert.match(workflow, /types: \[labeled, synchronize, reopened, closed\]/);
   assert.match(workflow, /PREVIEW_ACCOUNT_ID: \$\{\{ vars\.SHIBA_PREVIEW_ACCOUNT_ID/);
   assert.doesNotMatch(workflow, /secrets\.(?:SLACK|AI_GATEWAY|CLAUDE|CODEX)/);
+});
+
+
+test("temporary secrets are private and removed after a failed deploy", async () => {
+  let path: string | undefined;
+  await assert.rejects(withPrivateSecretsFile({ EXAMPLE: "dummy" }, (file) => {
+    path = file;
+    assert.equal(statSync(file).mode & 0o777, 0o600);
+    throw new Error("simulated failure");
+  }), /simulated failure/);
+  assert.ok(path);
+  assert.equal(existsSync(path), false);
+});
+
+test("temporary secrets are removed when the process exits on a signal", () => {
+  const deployUrl = new URL("./deploy.ts", import.meta.url).href;
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { withPrivateSecretsFile } from ${JSON.stringify(deployUrl)};
+    process.once("SIGTERM", () => process.exit(130));
+    await withPrivateSecretsFile({ EXAMPLE: "dummy" }, async file => {
+      console.log(file);
+      process.kill(process.pid, "SIGTERM");
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    });
+  `], { encoding: "utf8" });
+  assert.equal(result.status, 130, result.stderr);
+  const path = result.stdout.trim();
+  assert.ok(path.endsWith("/secrets.json"));
+  assert.equal(existsSync(path), false);
 });

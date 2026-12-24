@@ -7,7 +7,7 @@ A thread holds one piece of work: your brief, the employee's progress, the appro
 
 This page describes your personal workspace. **Turn into task** and the work targets are not available while a team workspace is selected. In a team, [chat with an employee](/docs/team-workspaces/#chat-with-an-employee) or [ask for work from a room](/docs/collaboration/#ask-an-employee-for-work).
 
-To start, open **Employees** and select an employee to chat with. The employee uses its saved instructions. To create one first, see [Employees](/docs/employees/).
+To start, open **Agents** and select an employee to chat with. The employee uses its saved instructions. To create one first, see [Employees](/docs/employees/).
 
 ## Choose the kind of work
 

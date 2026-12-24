@@ -188,9 +188,9 @@ describe("app host routing", () => {
 
   it("has a canonical server path for every primary rail destination", () => {
     expect(APP_NAV_DESTINATIONS.map((item) => item.label)).toEqual([
-      "Employees",
+      "Agents",
       "Chats",
-      "Work",
+      "All tasks",
       "Library",
       "Apps",
       "Automations",

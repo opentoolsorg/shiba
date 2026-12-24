@@ -7,7 +7,7 @@ The Swarm desk shows your existing runs as cards in four lanes. Use it to see wh
 
 The Swarm desk works only in your personal workspace. Runs from a team room show in that room.
 
-To open it, open **Work** in the menu and choose **Swarm** under it. You can also open `/swarm/` on your Shiba address.
+To open it, open **More** in the menu and choose **Swarm**. You can also open `/swarm/` on your Shiba address.
 
 ## Read the board
 
@@ -37,7 +37,7 @@ On a card, select **Show summary** for the details, or **Open run** to go to the
    - A Linear key and title, such as `ENG-123: Fix the login`.
    - A Sentry issue URL.
    - A task in plain text.
-2. Select **Use as task**. The text moves to the message box in **Chats**.
+2. Select **Use as task**. The text moves to the message box of your chat with Shiba.
 3. Complete the task and send it. It still needs your approval before it runs.
 
 Shiba reads only the link or text that you paste. It does not open Linear or Sentry to get the issue, so add the details that matter.

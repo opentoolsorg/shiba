@@ -30,6 +30,7 @@ const jobRunners = {
     }));
     if (!response.ok) throw new Error(`automation tick failed: ${response.status}`);
   },
+  "team-routines.tick": async (env: Env) => (await import("./team-routines.js")).tickTeamRoutines(env),
   "drafts.sweep": async (env: Env) => {
     const sweep = async (workspaceId?: string) => {
       const stub = await orchestratorFor(env, { workspaceId });

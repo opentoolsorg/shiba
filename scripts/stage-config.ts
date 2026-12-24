@@ -193,6 +193,7 @@ export interface StageConfigInput {
 export function stageConfig(base: WranglerConfig, input: StageConfigInput): WranglerConfig {
   const { stage, deployment, env } = input;
   const preview = isPreviewStage(stage);
+  const locked = deployment.deployPhase !== "open";
   const names = stageNames(base, stage);
   const scoped = (name: string) => (stage === "live" ? name : `${name}-${stage}`);
   const { $schema: _schema, previews: _previews, routes: _routes, send_email, ...shared } = base;
@@ -207,7 +208,7 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     name: names.worker,
     account_id: input.account,
     // The lock Worker answers 403 on every route until Access exists.
-    main: deployment.deployPhase === "open" ? base.main : "src/installer-lock.ts",
+    main: locked ? "src/installer-lock.ts" : base.main,
     // `.env` is the whole truth here, so a setting removed from it must not survive.
     keep_vars: false,
     // Without this, Wrangler asks for no Worker logs, and they are the only error record of an install without Sentry.
@@ -215,8 +216,8 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     workers_dev: deployment.usesWorkersDev,
     preview_urls: false,
     ...(deployment.usesWorkersDev ? {} : { routes: [{ pattern: deployment.workerHost, custom_domain: true }] }),
-    ...(preview ? { triggers: { crons: [] } } : {}),
-    ...(preview ? {} : { send_email }),
+    ...(preview || locked ? { triggers: { crons: [] } } : {}),
+    ...(preview || locked ? {} : { send_email }),
     vars: {
       ...base.vars,
       ...(preview ? { SHIBA_PREVIEW_COMMIT: input.previewCommit ?? "" } : present(env, OPERATOR_VARS)),
@@ -233,7 +234,8 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     vectorize: base.vectorize.map((index) => ({ ...index, index_name: scoped(index.index_name) })),
     queues: {
       producers: base.queues.producers.map((producer) => ({ ...producer, queue: scoped(producer.queue) })),
-      consumers: base.queues.consumers.map((consumer) => ({
+      // A locked Worker throws on queue delivery. Leave messages queued until open.
+      consumers: locked ? [] : base.queues.consumers.map((consumer) => ({
         ...consumer, queue: scoped(consumer.queue),
         ...(consumer.dead_letter_queue ? { dead_letter_queue: scoped(consumer.dead_letter_queue) } : {}),
       })),

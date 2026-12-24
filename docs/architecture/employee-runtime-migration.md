@@ -334,8 +334,8 @@ cancellation contract.
 
 Still required before the phase is complete:
 
-- Represent routines as employee-owned schedules in D1 for cross-runtime
-  inspection and migration.
+- Move the personal interval routines above to the D1 schedules that team
+  routines use (`team-routines.ts`, [durable-objects.md](durable-objects.md)).
 - Use Queues/Workflows for retryable execution where exact-once side effects
   require stronger orchestration.
 - Add event-triggered routines, durable cross-runtime delegation receipts,

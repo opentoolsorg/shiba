@@ -155,7 +155,7 @@ Shiba marks signed data as untrusted in the task. The data cannot give tools, ch
 
 ### Replace or stop a hook secret
 
-- **Rotate secret** in **Work → Routines**, or `POST /api/automations/{id}/hook-secret`, creates a new secret. The old one stops working at once.
+- **Rotate secret** in **All tasks → Routines**, or `POST /api/automations/{id}/hook-secret`, creates a new secret. The old one stops working at once.
 - **Revoke secret**, or `DELETE` on the same path, stops signed deliveries at once.
 
 Both need a dashboard sign-in. They do not change the `x-automation-secret` value. To replace that one, delete the automation and create it again.
@@ -217,7 +217,7 @@ These limits do not cap your spending. Read [Costs](/docs/costs/) and set limits
 
 ## Test before you go live
 
-1. Send `POST /api/automations/{id}/test-run`, or choose **Start test run** in **Work → Routines**.
+1. Send `POST /api/automations/{id}/test-run`, or choose **Start test run** in **All tasks → Routines**.
 2. Approve the test run. Shiba refuses and lists every write that it tries.
 3. Send one real event and confirm that an approval appears.
 

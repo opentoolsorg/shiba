@@ -112,9 +112,15 @@ test("Access is required only together with the audience of the managed applicat
 
 test("only the open phase uploads the real entrypoint", () => {
   for (const deployPhase of ["locked", "access"]) {
-    assert.equal(selfHost({ deployment: { workerHost: "shiba.example.com", usesWorkersDev: false, deployPhase } }).main, "src/installer-lock.ts");
+    const config = selfHost({ deployment: { workerHost: "shiba.example.com", usesWorkersDev: false, deployPhase } });
+    assert.equal(config.main, "src/installer-lock.ts");
+    assert.deepEqual(config.queues.consumers, []);
+    assert.deepEqual(config.queues.producers, base.queues.producers);
+    assert.deepEqual(config.triggers, { crons: [] });
+    assert.equal(config.send_email, undefined);
   }
   assert.equal(selfHost().main, "src/index.ts");
+  assert.deepEqual(selfHost().queues.consumers, base.queues.consumers);
 });
 
 test("the rename tombstone is present only for a Worker that has the old class", () => {

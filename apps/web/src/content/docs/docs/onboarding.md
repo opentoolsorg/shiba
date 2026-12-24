@@ -109,7 +109,7 @@ Shiba names the missing setting but never shows its value. Some steps are for th
 | Card or notice | Where it shows | Who fixes it |
 | --- | --- | --- |
 | **Connect a model to send messages** | Chat | You, or the host |
-| **Connect ChatGPT or Claude to run tasks** | First-run setup and **Work** | You, or the host |
+| **Connect ChatGPT or Claude to run tasks** | First-run setup and **All tasks** | You, or the host |
 | **Connect your Slack workspace** | **Settings** | The host, with [Slack setup](/docs/slack-setup/) |
 | **Needs setup** on a tool | **What it may do**, in your personal workspace | The host |
 

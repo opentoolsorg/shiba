@@ -11,10 +11,11 @@ export function PanelIconButton({ label, onClick, children, quiet = false }: { l
   return <button type="button" aria-label={label} title={label} onClick={onClick} className={`${iconButton} ${quiet ? "panel-quiet-action" : ""}`}>{children}</button>;
 }
 
-/** The column beside the menu that holds a page's own list: title row, then content. */
-export function ContextPanel({ title, actions, children, className = "" }: {
+/** The column beside the menu that holds a page's own list: title row, content, then a footer that stays in view. */
+export function ContextPanel({ title, actions, footer, children, className = "" }: {
   title: string;
   actions?: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }): JSX.Element {
@@ -25,7 +26,22 @@ export function ContextPanel({ title, actions, children, className = "" }: {
         <div className="panel-action-cluster flex items-center gap-1">{actions}</div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4">{children}</div>
+      {footer ? <div className="shrink-0 border-t border-(--border-1) px-3 py-2">{footer}</div> : null}
     </aside>
+  );
+}
+
+export interface PanelPage {
+  label: string;
+  active: boolean;
+  onOpen: () => void;
+}
+/** The other pages of an area. The menu has one item for each area, so its list has the rest. */
+export function PanelPages({ label, pages }: { label: string; pages: readonly PanelPage[] }): JSX.Element {
+  return (
+    <nav aria-label={label} className="flex flex-col gap-0.5">
+      {pages.map((page) => <PanelNavItem key={page.label} label={page.label} active={page.active} onClick={page.onOpen} />)}
+    </nav>
   );
 }
 

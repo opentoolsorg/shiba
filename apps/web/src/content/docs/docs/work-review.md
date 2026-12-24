@@ -3,11 +3,11 @@ title: Review and sign off work
 description: Give a team task an owner, ask the right person to review it, then approve the work or send it back with a clear reason.
 ---
 
-A task in a team workspace has an owner and can have a reviewer. The reviewer approves the task or sends it back. This page is for teams that share work in **Work**.
+A task in a team workspace has an owner and can have a reviewer. The reviewer approves the task or sends it back. This page is for teams that share work in **All tasks**.
 
 A review decision is only a record. It starts no run, creates no approval, and publishes nothing.
 
-To begin, open **Work** with a team workspace selected. Choose a task on the left to see its details.
+To begin, open **More → All tasks** with a team workspace selected. Choose a task on the left to see its details.
 
 ## Give the task an owner
 

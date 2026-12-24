@@ -107,7 +107,7 @@ describe("NeedsYouView", () => {
     const onOpenRunEvidence = vi.fn();
     setup({ items: items({ storedApprovals: [publication] }), approvals: personal({ onOpenInWork, onInspectRunDiff, onOpenRunEvidence }) });
     const card = screen.getByRole("region", { name: "Publish pull request approval" });
-    fireEvent.click(within(card).getByRole("button", { name: "Open in Work" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Open in All tasks" }));
     expect(onOpenInWork).toHaveBeenCalledExactlyOnceWith(publication);
     fireEvent.click(within(card).getByRole("button", { name: "Inspect diff" }));
     expect(onInspectRunDiff).toHaveBeenCalledExactlyOnceWith("run-1");

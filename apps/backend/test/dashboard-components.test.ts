@@ -190,10 +190,10 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onOpenShortcuts: () => {},
       })
     );
-    // The same short list as the computer menu: conversations are on their own page.
+    // Conversations are on their own page.
     expect(html).not.toContain("New thread");
     // The drawer lists every area that opens for a person, in menu order.
-    const areaLabels = ["Needs you", "Chats", "Work", "Library", "Apps", "Employees", "Skills", "Memory", "Automations", "Settings"];
+    const areaLabels = ["Agents", "Library", "Apps", "Automations", "All tasks", "Memory", "Skills", "Activity", "Settings"];
     // Area buttons are named by their visible label (no aria-label), so the pending count joins the name.
     const areaButton = (label: string, current = false) =>
       new RegExp(`<button type="button"${current ? '(?=[^>]*aria-current="page")' : ""}[^>]*class="shiba-area-heading"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
@@ -204,8 +204,8 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).not.toContain("Pull requests");
     expect(html).not.toContain(">Home<");
     expect(html).not.toContain("Architecture");
-    // Real badge on Needs you: a hidden visual count plus screen-reader text inside the button.
-    expect(html).toMatch(new RegExp(`${areaButton("Needs you", true).source}<span class="shiba-app-rail-badge" aria-hidden="true">3</span><span class="sr-only">, 3 waiting</span></button>`));
+    // Real badge on Agents, which holds Needs you: a hidden visual count plus screen-reader text inside the button.
+    expect(html).toMatch(new RegExp(`${areaButton("Agents", true).source}<span class="shiba-app-rail-badge" aria-hidden="true">3</span><span class="sr-only">, 3 waiting</span></button>`));
     expect(html.match(/, 3 waiting/g)).toHaveLength(1);
   });
 

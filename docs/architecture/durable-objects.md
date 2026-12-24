@@ -100,6 +100,20 @@ index.** Serving is a later, separate change.
 - **Logs.** Index lines carry counts and approval ids only. The owner appears as
   a short hash; the ambient thread id (a DO name) is replaced.
 
+## Routines of a team's AI employee
+
+D1 owns these routines (`team_routines`, `team_routine_runs`), and the employee's own object does the work.
+The five-minute scheduler job `team-routines.tick` takes each due routine once: one D1 transaction adds the run
+and moves the next start. It then posts the run to the `routine` surface of the employee, beside Slack and group
+chats (`employee-surface-inbox.ts`). That surface drops a copy, answers in the background and settles after a
+restart. A run that did not reach its employee is sent again at the next tick, for two hours. An employee does its
+routines one after the other, so Slack and group chats keep their places. A routine has one open run at a time: a
+start that comes due meanwhile waits for the next tick. So an employee has at most five open runs, and each one
+starts before the two hours end. The result stays in the run, and the employee's own storage erases its copy. A
+routine keeps its 30 newest runs. When an employee is deleted, its routines go first.
+
+The personal workspace still uses the older interval schedules inside `EmployeeRuntime`.
+
 ## Artifact, recall, and lookup state
 
 | Store | Owns |
