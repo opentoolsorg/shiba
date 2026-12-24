@@ -3,12 +3,17 @@ import { type JSX, useCallback, useEffect, useState } from "react";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { SkeletonLines } from "../surface";
+import { GuestInvites } from "./GuestInvites";
 
 type PolicyToggle = "publicLinksAllowed" | "guestInvitesAllowed" | "membersCanShare";
 
 const rows: Array<{ field: PolicyToggle; label: string; hint?: string }> = [
   { field: "publicLinksAllowed", label: "Public share links" },
-  { field: "guestInvitesAllowed", label: "Guest invites" },
+  {
+    field: "guestInvitesAllowed",
+    label: "Guest invites",
+    hint: "Owners and admins can send one file or note to a person without an account. When off, no guest link opens.",
+  },
   {
     field: "membersCanShare",
     label: "Members can share skills, MCP servers and connectors",
@@ -49,6 +54,7 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
   async function toggle(field: PolicyToggle): Promise<void> {
     if (!workspaceId || !policy) return;
     setBusy(true);
+    setError(null);
     try {
       const response = await fetch(`/api/governance/${workspaceId}/policy`, {
         method: "PATCH",
@@ -62,6 +68,8 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
       if (!response.ok) throw new Error(body.error ?? "Update failed.");
       setPolicy(body.policy ?? policy);
     } catch (err) {
+      // Another person can have changed the policy, so the next try needs the new version.
+      await load();
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
@@ -74,13 +82,16 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
         Select a team workspace to edit sharing policy.
       </p>
     );
-  if (loading) return <SkeletonLines rows={3} />;
-  if (error) return <LoadErrorState message={error} onRetry={() => void load()} />;
-  if (!policy)
+  // The page stays while it loads again, because a new guest link is shown only once.
+  if (policy?.workspaceId !== workspaceId) {
+    if (loading) return <SkeletonLines rows={3} />;
+    if (error) return <LoadErrorState message={error} onRetry={() => void load()} />;
     return <p className="text-sm text-(--muted-foreground-2)">Policy unavailable.</p>;
+  }
 
   return (
     <section className="flex flex-col gap-3 text-sm">
+      {error ? <p role="alert" className="text-xs text-(--destructive)">{error}</p> : null}
       {rows.map((row) => (
         <div
           key={row.field}
@@ -111,7 +122,7 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
           )}
         </div>
       ))}
-      {canManage ? null : (
+      {canManage ? <GuestInvites workspaceId={workspaceId} allowed={policy.guestInvitesAllowed} /> : (
         <p className="text-xs text-(--muted-foreground-2)">
           Only workspace owners and admins can change sharing policy.
         </p>

@@ -52,12 +52,13 @@ describe("workspace invitation email", () => {
 
   it.each<[EmailTemplateKind, string[]]>([
     ["workspace_invitation", ["ana@acme.test invited you to join Acme on Shiba.", "Shiba gives a company AI employees.", "Confirm your email address with the email that comes next.", "The link works for 24 hours, and only for the email address that got this email."]],
+    ["guest_invitation", ["with you on Shiba. You can read it.", "You need no account.", "The link works for 7 days."]],
     ["verification", ["You made a Shiba account with the invitation of ana@acme.test to join Acme.", "Then sign in, and your workspace opens.", "The link works for one hour."]],
     ["password_reset", ["The link works for one hour.", "Your password stays the same."]],
     ["bootstrap_verification", ["choose Confirm email", "The link works for one hour."]],
   ])("says the same in both parts of the %s email", (kind, facts) => {
     const url = "https://team.example.test/app/?view=team&invite=1#invite=abc";
-    const mail = renderEmailTemplate(kind, { url, workspaceName: "Acme", inviter: "ana@acme.test" });
+    const mail = renderEmailTemplate(kind, { url, workspaceName: "Acme", inviter: "ana@acme.test", itemName: "plan.pdf" });
     for (const fact of facts) { expect(mail.text).toContain(fact); expect(mail.html).toContain(fact); }
     expect(mail.text).toContain(url);
     expect(mail.html).toContain(`href="${url.replace("&", "&amp;")}"`);

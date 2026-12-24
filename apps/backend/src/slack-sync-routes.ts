@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { slackSyncBackfillSchema, slackSyncConnectSchema, slackSyncLinkCreateSchema, slackSyncMemberBeginSchema, slackSyncMemberDecisionSchema, slackSyncDmConsentSchema, slackSyncSettingsSchema } from "@shiba/shared";
+import { slackSyncBackfillSchema, slackSyncConnectSchema, slackSyncLinkCreateSchema, slackSyncMemberBeginSchema, slackSyncMemberDecisionSchema, slackSyncDmConsentSchema, slackSyncImportCreateSchema, slackSyncSettingsSchema } from "@shiba/shared";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
 import { SlackInstallationError } from "./slack-installations-crypto.js";
 import { ensureSlackInstallations, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { assertWorkspaceMemberCurrent } from "./workspace-integrations-store.js";
-import { connectWorkspaceSlackInstallation, connectionForWorkspace, createChannelLink, disconnectMemberAccount, listChannelLinks, listDmLinksForUser, listOutboundForUser, memberAccountForUser, setDmConsent, pauseLinksForConnection, resumeLinksForConnection, unlinkChannel, updateConnection } from "./sync-store.js";
+import { activeLinkForChannel, connectWorkspaceSlackInstallation, connectionForWorkspace, createChannelLink, disconnectMemberAccount, listChannelLinks, listDmLinksForUser, listOutboundForUser, memberAccountForUser, setDmConsent, pauseLinksForConnection, resumeLinksForConnection, unlinkChannel, updateConnection } from "./sync-store.js";
 import { startSlackSyncMemberOAuth } from "./slack-sync-member-oauth.js";
 import { runSlackBackfill } from "./slack-sync-backfill.js";
+import { endSlackImport, listSlackImports, startSlackImport } from "./slack-import/store.js";
 import { COLLAB_TENANT_ID, humanActorId } from "./collaboration-store.js";
 import type { Env } from "./env.js";
 
@@ -50,6 +51,7 @@ export async function handleSlackSync(request: Request, env: Env, execution?: { 
       return json({
         workspaceId: member.workspaceId, actorId: member.userId, canManage, connection,
         links: connection ? await listChannelLinks(env, tenantId, member.workspaceId, connection.connectionId) : [],
+        imports: canManage ? await listSlackImports(env, tenantId, member.workspaceId) : [],
         memberAccount: await memberAccountForUser(env, tenantId, member.workspaceId, member.userId),
         outbound: await listOutboundForUser(env, tenantId, member.workspaceId, member.userId),
         dmLinks: await listDmLinksForUser(env, tenantId, member.workspaceId, member.userId, "slack"),
@@ -100,6 +102,22 @@ export async function handleSlackSync(request: Request, env: Env, execution?: { 
       const work = runSlackBackfill(env, tenantId, member.workspaceId, linkAction[1]!).catch(() => {});
       if (execution) execution.waitUntil(work); else await work;
       return json({ ok: true }, 202);
+    }
+    if (url.pathname === prefix + "/imports") {
+      if (!canManage) throw new SlackInstallationError("slack_sync_manage_required", 403);
+      const parsed = slackSyncImportCreateSchema.parse(body);
+      if (connection.status !== "connected") throw new SlackInstallationError("slack_sync_connection_disconnected", 409);
+      if (!await roomExists(env, tenantId, member.workspaceId, parsed.roomId, member.userId)) throw new SlackInstallationError("slack_sync_room_unavailable", 404);
+      const link = await activeLinkForChannel(env, tenantId, member.workspaceId, connection.connectionId, parsed.channelId);
+      if (link?.roomId === parsed.roomId) throw new SlackInstallationError("slack_import_channel_linked");
+      await startSlackImport(env, { tenantId, workspaceId: member.workspaceId, roomId: parsed.roomId, slackTeamId: connection.externalWorkspaceId, slackChannelId: parsed.channelId, userId: member.userId, now: Date.now() });
+      return json({ ok: true }, 201);
+    }
+    const importCancel = /^\/api\/slack\/sync\/imports\/(sij_[a-f0-9]{20})\/cancel$/.exec(url.pathname);
+    if (importCancel) {
+      if (!canManage) throw new SlackInstallationError("slack_sync_manage_required", 403);
+      if (!await endSlackImport(env, { tenantId, workspaceId: member.workspaceId, jobId: importCancel[1]! }, "cancelled")) throw new SlackInstallationError("slack_import_not_running");
+      return json({ ok: true });
     }
     if (url.pathname === prefix + "/member/begin") {
       if (connection.status !== "connected") throw new SlackInstallationError("slack_sync_connection_disconnected", 409);

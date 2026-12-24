@@ -454,13 +454,7 @@ export async function copyFileToWorkspace(
     if (existing.archivedAt) throw new FilesStoreError("This version was already copied; restore the archived copy.", 409);
     return { file: existing, r2Key: await storedR2Key(env, id), created: false };
   }
-  const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
-    .bind(fileId)
-    .first<{ r2_key: string }>();
-  if (!stored) throw new FilesStoreError("File bytes missing.", 404);
-  const sourceBucket = stored.r2_key.startsWith("outputs/videos/") ? env.ARTIFACTS : filesBucket(env);
-  if (!sourceBucket) throw new FilesStoreError("File storage unavailable.", 503);
-  const object = await sourceBucket.get(stored.r2_key);
+  const object = await readStoredFile(env, fileId);
   if (!object) throw new FilesStoreError("File bytes missing.", 404);
   if (object.size > maxBytes) throw new FilesStoreError("File exceeds the size limit for copying.", 413);
   const bytes = await object.arrayBuffer();
@@ -484,6 +478,15 @@ export async function copyFileToWorkspace(
     if (raced && !raced.archivedAt) return { file: raced, r2Key: await storedR2Key(env, id), created: false };
     throw error;
   }
+}
+
+/** The stored bytes of a file, or null when they are gone. Made videos are in another bucket. */
+export async function readStoredFile(env: Env, fileId: string): Promise<R2ObjectBody | null> {
+  const row = await env.AGENT_AUDIT.prepare("SELECT r2_key FROM files WHERE id=?").bind(fileId).first<{ r2_key: string }>();
+  if (!row) return null;
+  const bucket = row.r2_key.startsWith("outputs/videos/") ? env.ARTIFACTS : filesBucket(env);
+  if (!bucket) throw new FilesStoreError("File storage unavailable.", 503);
+  return bucket.get(row.r2_key);
 }
 
 async function storedR2Key(env: Env, fileId: string): Promise<string> {

@@ -67,7 +67,8 @@ To add credits or change a spending limit, see [Costs](/docs/costs/).
 | Page | What you can do |
 | --- | --- |
 | **Workspace facts** and **Admin** | For the person who runs Shiba. The owner of a workspace cannot open them with that role alone. |
-| **Groups**, **Sharing** and **Archived** | Not ready yet. You cannot use these pages in any workspace. |
+| **Sharing** | Choose if the workspace allows public links, guest invites and sharing by members. [Invite a guest](/docs/team-workspaces/#show-one-file-or-note-to-a-guest) to one file or note. Only owners and admins can change this page. |
+| **Groups** and **Archived** | Not ready yet. You cannot use these pages in any workspace. |
 
 ## Related
 

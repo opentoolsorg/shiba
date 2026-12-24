@@ -5,6 +5,8 @@ import { renderEmailTemplate, type EmailTemplateKind, type EmailTemplateMeta } f
 
 const MAX_ATTEMPTS = 5;
 const BACKOFF_MS = [30_000, 120_000, 600_000, 1_800_000, 7_200_000];
+/** Nothing reads the data of an email that is sent or dead, and its link can be a secret. */
+const FORGET_LINK = "meta_json = '{}'";
 
 export interface EmailQueueBody {
   outboxId: string;
@@ -104,7 +106,7 @@ export async function recordEmailDeliveryFailure(
   if (attempt >= MAX_ATTEMPTS) {
     await env.AGENT_AUDIT.batch([
       env.AGENT_AUDIT.prepare(
-        `UPDATE email_outbox SET status = 'dead', attempt_count = ?, last_error = ?, updated_at = ?, next_attempt_at = NULL
+        `UPDATE email_outbox SET status = 'dead', ${FORGET_LINK}, attempt_count = ?, last_error = ?, updated_at = ?, next_attempt_at = NULL
          WHERE outbox_id = ?`,
       ).bind(attempt, errorMessage.slice(0, 500), stamp, outboxId),
       env.AGENT_AUDIT.prepare(
@@ -132,7 +134,7 @@ export async function markEmailDeliverySent(env: Env, outboxId: string): Promise
   if (!env.AGENT_AUDIT) return;
   const stamp = now();
   await env.AGENT_AUDIT.prepare(
-    `UPDATE email_outbox SET status = 'sent', updated_at = ?, sent_at = ?, last_error = NULL, next_attempt_at = NULL
+    `UPDATE email_outbox SET status = 'sent', ${FORGET_LINK}, updated_at = ?, sent_at = ?, last_error = NULL, next_attempt_at = NULL
      WHERE outbox_id = ?`,
   )
     .bind(stamp, stamp, outboxId)

@@ -20,19 +20,6 @@ export async function canAccess(env: AccessEnv, input: CanAccessInput): Promise<
   const userId = input.actor.userId.trim().toLowerCase();
   const membership = await getTeamWorkspaceMembership(env, workspaceId, userId);
   const membershipVersion = membership?.version;
-  if (input.actor.guestId) {
-    const guestGrant = await bestGrantAccess(
-      env,
-      workspaceId,
-      input.resourceKind,
-      input.resourceId,
-      [{ kind: "guest", id: input.actor.guestId }],
-    );
-    if (guestGrant && governanceAccessSatisfies(guestGrant, input.access)) {
-      return { allowed: true, reason: "guest_grant", membershipVersion };
-    }
-    return { allowed: false, reason: "denied", membershipVersion };
-  }
   if (!membership) return { allowed: false, reason: "denied" };
   if (membership.role === "owner" || membership.role === "admin") {
     return { allowed: true, reason: "workspace_role", membershipVersion };
