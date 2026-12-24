@@ -2,11 +2,11 @@ import { type AgentJob, SEO_PHRASE_MAX_CHARS, type SearchNumbers, type SeoBriefR
 import { type FormEvent, type JSX, useState } from "react";
 import { startSeoBrief, startSeoRefresh } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
-import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
+import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { BriefActions } from "./BriefActions";
 import { FilePicker } from "./FilePicker";
-import { cardClass, Field, fieldClass, Lines, WebLink } from "./job-ui";
+import { cardClass, Field, fieldClass, JobError, Lines, StartAiJobButton, WebLink } from "./job-ui";
 import { useJobStart } from "./use-job-start";
 
 interface SeoFormProps {
@@ -45,11 +45,11 @@ export function SeoForms({ workspaceId, url, onUrl, fileId, onFileId, onDone }: 
               placeholder="how to clean a wool coat" onChange={(event) => setPhrase(event.target.value)} />
           )}
         </Field>
-        {brief.error ? <p role="alert" className="text-sm text-(--destructive)">{brief.error}</p> : null}
-        <div>
-          <button type="submit" className={primaryButtonClass} disabled={brief.busy || !phrase.trim()}>
+        <JobError error={brief.error} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StartAiJobButton disabled={brief.busy || !phrase.trim()}>
             {brief.busy ? "Writing the brief" : "Write the brief"}
-          </button>
+          </StartAiJobButton>
         </div>
         {brief.busy ? <p role="status" className="text-[13px] text-(--muted-foreground-2)">Reading the page and the search results. Keep this page open.</p> : null}
       </form>
@@ -57,7 +57,7 @@ export function SeoForms({ workspaceId, url, onUrl, fileId, onFileId, onDone }: 
         <form aria-label="Find pages to refresh" className="flex flex-col gap-4" onSubmit={on(() => void refresh.run(() => startSeoRefresh(workspaceId, { fileId })))}>
           <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={refresh.busy} uploading={uploading} onFileId={onFileId} onUploading={setUploading} onError={refresh.setError}
             hint="Open Performance, turn on Compare and export. Use the file Pages.csv. No AI reads it." />
-          {refresh.error ? <p role="alert" className="text-sm text-(--destructive)">{refresh.error}</p> : null}
+          <JobError error={refresh.error} />
           <div>
             <button type="submit" className={viewButtonClass} disabled={refresh.busy || uploading || !fileId}>
               {refresh.busy ? "Reading the file" : "Find the pages"}

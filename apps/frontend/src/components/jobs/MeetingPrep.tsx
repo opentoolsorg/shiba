@@ -8,11 +8,11 @@ import {
 import { type JSX, useState } from "react";
 import { startMeetingPrep } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
-import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
+import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { BriefActions } from "./BriefActions";
 import { EXAMPLE_MEETING } from "./examples";
-import { cardClass, Field, fieldClass, Lines, WebLink } from "./job-ui";
+import { cardClass, Field, fieldClass, JobError, Lines, StartAiJobButton, WebLink } from "./job-ui";
 import { useJobStart } from "./use-job-start";
 
 export function MeetingPrepForm({
@@ -124,15 +124,11 @@ export function MeetingPrepForm({
           />
         )}
       </Field>
-      {error ? (
-        <p role="alert" className="text-sm text-(--destructive)">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryButtonClass} disabled={busy || !invite.trim()}>
+      <JobError error={error} />
+      <div className="flex flex-wrap items-center gap-2">
+        <StartAiJobButton disabled={busy || !invite.trim()}>
           {busy ? "Writing the brief" : "Write the brief"}
-        </button>
+        </StartAiJobButton>
         {invite || notes ? null : (
           <button
             type="button"
