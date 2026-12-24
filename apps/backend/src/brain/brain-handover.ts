@@ -33,14 +33,15 @@ function bothOwnIt({ older, newer }: Handover): boolean {
   return checkedAt > (older.confirmed_at ?? 0) && checkedAt >= (newer.confirmed_at ?? 0);
 }
 
-/**
- * The questions these facts raise, newest first. Each older owner comes once, next to the newest
- * later owner. Pass only facts the reader can see.
- */
+/** Names one question. A new accept of either fact gives a new key, so an old answer does not count. */
 export function ownershipPairKey({ older, newer }: Handover): string {
   return JSON.stringify([older.id, older.confirmed_at, newer.id, newer.confirmed_at]);
 }
 
+/**
+ * The questions these facts raise, newest first. Each older owner comes once, next to the newest
+ * later owner. Pass only facts the reader can see. `kept` holds the pairs a person already kept.
+ */
 export function openHandovers(claims: BrainClaimRow[], kept = new Set<string>()): Handover[] {
   // Newer evidence from a narrower audience cannot replace older evidence seen by a wider
   // audience. Retain the newest applicable claim for an owner within each audience.

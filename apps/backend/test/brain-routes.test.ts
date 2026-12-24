@@ -15,7 +15,12 @@ import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { handleBrain } from "../src/brain/brain-routes.js";
 import { BrainStore } from "../src/brain/brain-store.js";
 import { BRAIN_LOOKUP_DESCRIPTION, runBrainTool } from "../src/brain/brain-tool.js";
-import { BrainWriter, type BrainWriteOp, runBrainRemember } from "../src/brain/brain-writer.js";
+import {
+  BrainWriter,
+  type BrainWriteOp,
+  runBrainExtractionWrite,
+  runBrainRemember,
+} from "../src/brain/brain-writer.js";
 import {
   addCollaborationMember,
   type CollaborationScope,
@@ -782,6 +787,36 @@ describe("company brain routes", () => {
     expect(await tickBrainRooms(f.env, now)).toBe(0);
   });
 
+  it("queues a room window once while its job waits, and again only after the job had its time", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    const minute = 60_000;
+    room.say("m1", "Falcon is paused.", now - 5 * minute);
+    const jobs: Array<{ messageIds: string[] }> = [];
+    let queueDown = true;
+    f.env.INGEST_QUEUE = {
+      send: async (job: { body: (typeof jobs)[number] }) => {
+        if (queueDown) throw new Error("queue down");
+        jobs.push(job.body);
+      },
+    } as unknown as Env["INGEST_QUEUE"];
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+    queueDown = false;
+    // A job that was never sent holds nothing back.
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    room.say("m2", "Globex renewed.", now + minute);
+    for (const later of [5, 10, 55]) expect(await tickBrainRooms(f.env, now + later * minute)).toBe(0);
+    // The job failed each time, so its messages are still unread.
+    expect(await tickBrainRooms(f.env, now + 61 * minute)).toBe(1);
+    expect(jobs.map((job) => job.messageIds)).toEqual([["m1"], ["m1", "m2"]]);
+    // A job that ends well frees the room at once.
+    await runBrainExtractionWrite(f.env, jobs[1] as never);
+    room.say("m3", "Falcon is live.", now + 2 * minute);
+    expect(await tickBrainRooms(f.env, now + 66 * minute)).toBe(1);
+    expect(jobs.at(-1)?.messageIds).toEqual(["m3"]);
+  });
+
   it("reads a room message that arrives late with an older time", async () => {
     const f = await fixture();
     const room = await syncedRoom(f);
@@ -1472,6 +1507,23 @@ describe("company brain routes", () => {
     for (const id of [first, duplicate]) expect((await store.claim(f.workspaceId, id))?.status).toBe("history");
   });
 
+  it.each(["keep_ownership", "end_ownership"])("takes %s for each pair that the page shows", async (action) => {
+    const f = await fixture();
+    const { own } = ownerships(f);
+    const [mei, omar, kim] = [await own("Mei", "Billing", 10), await own("Omar", "Billing", 20), await own("Kim", "Billing", 15)];
+    // Mei was checked after Omar was accepted, and before Kim was. So the page asks about Mei and Kim.
+    const set = f.sqlite.prepare("UPDATE brain_claims SET confirmed_at=?, verified_at=? WHERE id=?");
+    set.run(100, 300, mei);
+    set.run(200, 200, omar);
+    set.run(400, 400, kim);
+    const asked = async () =>
+      (await f.call("/api/brain/open-items")).body.handovers.map((item: any) => [item.older.id, item.newer.id]);
+    expect(await asked()).toContainEqual([mei, kim]);
+    const body = { action, claimId: mei, newerClaimId: kim };
+    expect((await f.call("/api/brain/corrections", "POST", body)).status).toBe(200);
+    expect(await asked()).not.toContainEqual([mei, kim]);
+  });
+
   it("never ends an ownership with a fact of the same owner, or for a fact the person cannot see", async () => {
     const f = await fixture();
     const { store, records, own } = ownerships(f);
@@ -1487,8 +1539,10 @@ describe("company brain routes", () => {
 
     // A merge after the check makes both facts name one owner, so the write changes nothing.
     const omar = await own("Omar Haddad", "Billing", 30);
+    const [older, newer] = [(await store.claim(f.workspaceId, first))!, (await store.claim(f.workspaceId, omar))!];
     await store.mergeEntities(f.workspaceId, records.get("Omar Haddad")!, records.get("Mei Chen")!);
-    expect(await store.endOwnership(f.workspaceId, first, omar)).toBe(false);
+    const correction = { action: "end_ownership" as const, claimId: first, newerClaimId: omar };
+    expect(await store.answerOwnership(f.workspaceId, ADA, older, newer, correction, [first], "pair")).toBe(false);
     expect((await store.claim(f.workspaceId, first))?.status).toBe("current");
   });
 
