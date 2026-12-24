@@ -113,10 +113,11 @@ export function BusinessSetup({ workspaceId, actorId, status, primaryClass = pri
   const kit = type && BUSINESS_KITS[type];
   const base = `/api/workspaces/${workspaceId}/business`;
   const needsText = !guidance.instructions || !guidance.voice;
-  const websiteHint = !needsText
+  // Without a key only the text about the company comes from the page. With instructions, Shiba keeps the text that is there.
+  const websiteHint = !needsText || (guidance.instructions && !aiReady)
     ? "Shiba saves the address with your business."
     : aiReady
-      ? "Shiba reads this one page and drafts a text about your company. Your AI provider gets the page's text."
+      ? `Shiba reads this one page and drafts ${guidance.instructions ? "how your company writes" : "a text about your company"}. Your AI provider gets the page's text.`
       : "Shiba reads this one page and copies its title and description.";
   const run = async (work: () => Promise<void>) => {
     setBusy(true);

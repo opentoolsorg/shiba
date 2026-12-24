@@ -340,6 +340,17 @@ describe("the first steps of a workspace", () => {
     expect(screen.getByRole<HTMLInputElement>("radio", { name: /^Agency/ }).checked).toBe(true);
   });
 
+  it.each([
+    [false, false, /copies its title and description/],
+    [false, true, /drafts a text about your company/],
+    [true, true, /drafts how your company writes/],
+    [true, false, /saves the address/],
+  ])("promises only what it fills in from the website (instructions: %s, key: %s)", async (instructions, aiReady, hint) => {
+    open({ ...NEW, aiReady, guidance: { instructions, voice: false } });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
+    screen.getByText(hint);
+  });
+
   it("keeps what a person typed when saving fails, and does not ask for text that Settings has", async () => {
     open({ ...NEW, guidance: { instructions: true, voice: true } });
     fireEvent.click(await screen.findByRole("radio", { name: /^Clinic/ }));
