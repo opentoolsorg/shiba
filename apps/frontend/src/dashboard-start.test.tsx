@@ -92,7 +92,8 @@ describe("DashboardStart", () => {
     await start(new Promise<void>((resolve) => { arrive = resolve; }));
     const signIn = await screen.findByRole("button", { name: "Sign in" });
     expect(signIn.dataset.invitation).toBe(invitation);
-    expect(window.location.hash).toBe("");
+    // The form clears the address in an effect, which can run after the button shows.
+    await waitFor(() => expect(window.location.hash).toBe(""));
     // The code that arrives behind the form must not replace it.
     arrive();
     await import("./app");

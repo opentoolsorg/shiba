@@ -701,6 +701,18 @@ describe("company brain routes", () => {
     ]);
   });
 
+  it("leaves a failed extraction window unread so the next visit retries it", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    room.say("m1", "Falcon is paused.", now - 5 * 60_000);
+    vi.mocked(f.env.AI.run).mockRejectedValueOnce(new Error("AI unavailable"));
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS total FROM brain_room_reads").get()).toEqual({ total: 0 });
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+  });
+
   it("reads a room message that arrives late with an older time", async () => {
     const f = await fixture();
     const room = await syncedRoom(f);

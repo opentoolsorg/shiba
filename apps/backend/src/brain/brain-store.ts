@@ -441,27 +441,41 @@ export class BrainStore {
    * versions' pending claims become rejected (stale). Confirmed claims are never touched:
    * a later extraction does not overwrite what a person accepted or stated.
    */
-  async retireSource(kind: BrainSourceKind, sourceId: string, version: number): Promise<void> {
+  async retireSource(
+    kind: BrainSourceKind,
+    sourceId: string,
+    version: number,
+    keepFingerprints: readonly string[] = [],
+  ): Promise<void> {
     const now = this.now();
+    // A completed multi-batch extraction keeps facts that are already persisted. Chunk the
+    // bound JSON values so no single D1 string approaches its size limit.
+    const keep: string[] = [];
+    for (let i = 0; i < keepFingerprints.length; i += 500)
+      keep.push(JSON.stringify(keepFingerprints.slice(i, i + 500)));
+    const except = keep.length
+      ? ` AND fingerprint NOT IN (${keep.map(() => "SELECT value FROM json_each(?)").join(" UNION ALL ")})`
+      : "";
     await this.db.batch([
       this.db
         .prepare(
           `DELETE FROM brain_claims_fts WHERE claim_id IN (
-           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL)`,
+           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL${except})`,
         )
-        .bind(kind, sourceId, version),
+        .bind(kind, sourceId, version, ...keep),
       // Proposed aliases of claims that go away (a retry of this version, or stale older ones).
       this.db
         .prepare(
           `DELETE FROM brain_claim_aliases WHERE claim_id IN (
-           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version<=? AND confirmed_at IS NULL)`,
+           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND confirmed_at IS NULL
+             AND (source_version<? OR (source_version=?${except})))`,
         )
-        .bind(kind, sourceId, version),
+        .bind(kind, sourceId, version, version, ...keep),
       this.db
         .prepare(
-          "DELETE FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL",
+          `DELETE FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL${except}`,
         )
-        .bind(kind, sourceId, version),
+        .bind(kind, sourceId, version, ...keep),
       this.db
         .prepare(
           `UPDATE brain_claims SET status='rejected', invalid_at=COALESCE(invalid_at, ?)

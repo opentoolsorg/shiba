@@ -508,6 +508,26 @@ describe("brain extraction model output", () => {
     expect(claims.map((item) => item.subject)).toEqual(["Ada"]);
   });
 
+  it("preserves a literal closing thinking tag inside a claim", async () => {
+    const claims = await claimsOf({ response: JSON.stringify({
+      claims: [
+        { subject: "Parser", subjectKind: "project", predicate: "note", value: "Delimiter </think>" },
+        { subject: "Ada", subjectKind: "person", predicate: "role", value: "Lead" },
+      ],
+    }) });
+    expect(claims.map((item) => item.value)).toEqual(["Delimiter </think>", "Lead"]);
+  });
+
+  it("does not confuse wholly malformed claims with an empty list", async () => {
+    await expect(claimsOf({ response: '{"claims":[{bad}]}' })).rejects.toThrow(/no valid claims/);
+    await expect(claimsOf({ response: '{"claims":[]}' })).resolves.toEqual([]);
+  });
+
+  it("never accepts a partial answer as a completed room window", async () => {
+    const response = '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"},';
+    await expect(extractSourceClaims({ AI: { run: async () => ({ response }) } } as never, "room", "chat", "Ada leads Atlas.")).rejects.toThrow(/incomplete answer/);
+  });
+
   it("asks a short text again without thinking when its answer is cut, and keeps whole claims", async () => {
     const ai = {
       run: vi.fn(async (_model: string, _input: { chat_template_kwargs?: unknown }) => ({
