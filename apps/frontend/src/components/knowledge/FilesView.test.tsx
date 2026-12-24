@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { forgetAnswers } from "../../last-answers";
 import { ConfirmHost } from "../ui/ConfirmDialog";
 import { injectTailwindUtilities, pointerClick, removeInjectedStyles } from "../ui/pointer-test-utils";
 import { FilesView } from "./FilesView";
 
-afterEach(() => { cleanup(); removeInjectedStyles(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); forgetAnswers(); removeInjectedStyles(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const nextPoll = () => act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
 
@@ -847,6 +848,24 @@ describe("FilesView", () => {
     expect((screen.getByLabelText("File contents") as HTMLTextAreaElement).value).toBe("# Release checklist\n\nMy local edits.");
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
     expect(server.content).toBe("# Release checklist\n\nShipped by someone else.");
+  });
+
+  it("keeps text that is not saved when a search result opens Files again", async () => {
+    const record = { id: "file-1", name: "notes.txt", mime: "text/plain", size: 6, version: 1, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [record] });
+      if (url.pathname === "/api/files/file-1/download") return new Response("before", { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    }));
+    window.history.replaceState(null, "", "/memory/?tab=files&file=file-1");
+    const view = render(<FilesView key="first" />);
+    fireEvent.change(await screen.findByLabelText("File contents"), { target: { value: "my text" } });
+    view.rerender(<FilesView key="second" />);
+    expect((await screen.findByLabelText("File contents") as HTMLTextAreaElement).value).toBe("my text");
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    window.history.replaceState(null, "", "/");
   });
 
   it("drops an undone draft so a newer revision becomes the clean editing base", async () => {

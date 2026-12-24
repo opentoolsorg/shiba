@@ -271,7 +271,10 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   // Drafts carry the file version they were authored against. Saving always
   // sends that base version, never the live list version, so a draft written
   // before a concurrent edit can never silently overwrite the newer content.
-  const [contentDrafts, setContentDrafts] = useState<Record<string, { text: string; baseVersion: number }>>({});
+  // A search result opens Files again, so text that is not saved yet must outlive this view.
+  const draftsKey = `${memoryKey}:drafts`;
+  const [contentDrafts, setContentDrafts] = useState(() => recallAnswer<Record<string, { text: string; baseVersion: number }>>(draftsKey) ?? {});
+  useEffect(() => { keepAnswer(draftsKey, contentDrafts); }, [draftsKey, contentDrafts]);
   const [contentSaving, setContentSaving] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
   const workspaceHeaders = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
