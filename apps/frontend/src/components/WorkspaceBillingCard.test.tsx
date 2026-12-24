@@ -130,3 +130,23 @@ it("shows an active plan with its people limit and points to Manage billing", as
   expect(screen.getByText(/use Manage billing/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Choose / })).toBeNull();
 });
+
+it("stays away from the page of the AI key until a team has a plan, credits or a payment", async () => {
+  const empty = { creditedUsd: 0, spentUsd: 0, balanceUsd: 0, exhausted: true, hasCustomer: false, since: null, topUps: [], plan: null };
+  const card = <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId="org1" hideUntilUsed />;
+  for (const unused of [billing(empty), billing({ ...empty, enabled: false, exhausted: false, mode: null, missing: ["STRIPE_SECRET_KEY"], plan: undefined })]) {
+    stub({ billing: unused });
+    const view = render(card);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(view.container.textContent).toBe("");
+    view.unmount();
+  }
+  const trial = { plan: "trial", status: "trialing", maxPeople: 3, monthlyCreditUsd: 5, periodEnd: null } as const;
+  for (const used of [{ plan: trial }, { creditedUsd: 5 }, { spentUsd: 1 }, { hasCustomer: true }, { topUps: billing().topUps }]) {
+    stub({ billing: billing({ ...empty, ...used }) });
+    const view = render(card);
+    expect(await screen.findByText("Workspace credits")).toBeTruthy();
+    view.unmount();
+  }
+});
