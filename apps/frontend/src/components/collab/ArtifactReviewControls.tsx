@@ -102,7 +102,7 @@ export function ArtifactReviewControls({ artifactUrl, workspaceId }: { artifactU
         type="button"
         disabled={busy || !reviewCurrent}
         onClick={() => void decide("approved")}
-        className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline disabled:opacity-50"
+        className="min-h-[44px] rounded-full border border-(--border-1) bg-(--card) px-3 disabled:opacity-50"
       >
         Approve revision
       </button>
@@ -117,14 +117,14 @@ export function ArtifactReviewControls({ artifactUrl, workspaceId }: { artifactU
         type="button"
         disabled={busy || !reviewCurrent || !note.trim()}
         onClick={() => void decide("changes_requested")}
-        className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline disabled:opacity-50"
+        className="min-h-[44px] rounded-full border border-(--border-1) bg-(--card) px-3 disabled:opacity-50"
       >
         Request change
       </button>
       {!reviewCurrent && !busy && (
         <button
           type="button"
-          className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline"
+          className="min-h-[44px] rounded-full border border-(--border-1) bg-(--card) px-3"
           onClick={() => {
             setBusy(true);
             void refresh().finally(() => setBusy(false));

@@ -37,7 +37,7 @@ export function WorkHeader({ countLabel, onSearch, searchOpen = false, activeVie
 
       <fieldset
         aria-label="Work views"
-        className="order-last flex w-full items-center gap-0.5 rounded-lg border border-zinc-200/60 bg-(--panel) p-0.5 sm:order-0 sm:w-auto dark:border-zinc-700/60"
+        className="order-last flex w-full items-center gap-0.5 rounded-full border border-zinc-200/60 bg-(--panel) p-0.5 sm:order-0 sm:w-auto dark:border-zinc-700/60"
       >
         {VIEWS.map((mode) => (
           <button
@@ -45,7 +45,7 @@ export function WorkHeader({ countLabel, onSearch, searchOpen = false, activeVie
             type="button"
             aria-pressed={activeView === mode}
             onClick={() => onViewChange(mode)}
-            className={`min-h-11 flex-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors sm:flex-none lg:min-h-7 touch:min-h-11 ${focusRing} ${
+            className={`min-h-11 flex-1 rounded-full px-2 py-0.5 text-xs font-medium transition-colors sm:flex-none lg:min-h-7 touch:min-h-11 ${focusRing} ${
               activeView === mode ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-foreground-1) hover:text-(--fg)"
             }`}
           >

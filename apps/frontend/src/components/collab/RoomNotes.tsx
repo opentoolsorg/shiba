@@ -132,7 +132,7 @@ export function RoomNoteForm({ activeRoomId, busy, memoryTitle, setMemoryTitle, 
       <button
         type="submit"
         disabled={busy || !memoryTitle.trim() || !memoryContent.trim()}
-        className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+        className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
       >
         Share note with room
       </button>

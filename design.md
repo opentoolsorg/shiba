@@ -289,8 +289,10 @@ for keyboard focus.
 
 ## Shapes
 
-Dashboard controls use `radius-control` (`0.45rem`) for inputs and compact
-buttons. The shared view buttons (`ui/button-classes.ts`) are full pills.
+Dashboard inputs, lists and icon buttons use `radius-control` (`0.45rem`). A
+button with text is a full pill. Take it from `ui/button-classes.ts`. The same
+file has `fieldClass` for text boxes and lists, and `dangerButtonClass`.
+A box with a border always has a radius; `control-style.test.ts` checks this.
 Cards use the `0.75rem` to `1.5rem` card radius range. Chips, status pills, and
 small selection pills use `radius-full`.
 Do not mix sharp retro chrome with this system.

@@ -81,7 +81,7 @@ export function ThreadTitleEditor({
         aria-label="Rename thread"
         aria-expanded={editing}
         onClick={() => { setDraft(name); setError(null); setEditing((open) => !open); }}
-        className="min-h-11 rounded-lg px-2 py-1 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 touch:min-h-11"
+        className="min-h-11 rounded-full px-2 py-1 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 touch:min-h-11"
       >
         Rename
       </button>
@@ -110,7 +110,7 @@ export function ThreadTitleEditor({
           {error ? <p id="thread-title-error" role="alert" className="mt-2 text-xs text-(--destructive)">{error}</p> : null}
           <div className="mt-3 flex justify-end gap-2 text-xs">
             <button type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
-            <button type="submit" disabled={busy || !draft.trim()} className="rounded-button bg-(--primary) px-2 py-1 text-(--primary-text) disabled:opacity-50">
+            <button type="submit" disabled={busy || !draft.trim()} className="rounded-full bg-(--primary) px-2 py-1 text-(--primary-text) disabled:opacity-50">
               {busy ? "Saving…" : "Save name"}
             </button>
           </div>

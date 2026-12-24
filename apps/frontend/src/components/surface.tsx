@@ -43,7 +43,7 @@ export function StatusNotice({
         ? "text-(--success-fg) bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)]"
         : "text-(--muted-foreground-1) bg-(--card) border-(--border-1)";
   return (
-    <div role={tone === "err" ? "alert" : "status"} className={`border px-3 py-2 text-xs ${toneClass}`}>
+    <div role={tone === "err" ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-xs ${toneClass}`}>
       {children}
     </div>
   );

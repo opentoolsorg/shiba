@@ -84,12 +84,12 @@ export function WebPushCard(): JSX.Element {
           {error ? <p role="alert" className="mt-2 text-xs text-(--destructive)">{error}</p> : null}
         </div>
         {status === "off" || status === "error" ? (
-          <button type="button" disabled={busy} onClick={() => void subscribe()} className="min-h-11 shrink-0 rounded-lg bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => void subscribe()} className="min-h-11 shrink-0 rounded-full bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-60">
             {busy ? "Enabling…" : "Enable browser push"}
           </button>
         ) : null}
         {status === "on" ? (
-          <button type="button" disabled={busy} onClick={() => void unsubscribe()} className="min-h-11 shrink-0 rounded-lg border border-(--border-1) px-4 text-sm font-semibold text-(--fg) disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => void unsubscribe()} className="min-h-11 shrink-0 rounded-full border border-(--border-1) px-4 text-sm font-semibold text-(--fg) disabled:opacity-60">
             {busy ? "Turning off…" : "Turn off"}
           </button>
         ) : null}

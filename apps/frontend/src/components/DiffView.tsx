@@ -197,7 +197,7 @@ export function DiffView({
               <button
                 type="button"
                 onClick={() => onOpenApproval(publicationApproval.approvalId)}
-                className="min-h-11 self-start rounded-md border border-(--border-1) px-3 text-sm font-medium text-(--fg) hover:bg-(--hover) focus-visible:outline-2 focus-visible:outline-(--ring)"
+                className="min-h-11 self-start rounded-full border border-(--border-1) px-3 text-sm font-medium text-(--fg) hover:bg-(--hover) focus-visible:outline-2 focus-visible:outline-(--ring)"
               >
                 Review publication
               </button>

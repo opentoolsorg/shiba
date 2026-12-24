@@ -531,7 +531,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-(--border-1) bg-(--warning-subtle) px-3 py-2 text-[12px] text-(--fg)">
           <span>{canRecover ? "Some work was interrupted. You can recover it." : "The last reply was interrupted. Send your message again."}</span>
           {canRecover ? (
-            <button type="button" disabled={recovering || busy} onClick={() => void recover()} className="min-h-11 rounded-md border border-(--border-1) px-3 font-medium disabled:opacity-50">
+            <button type="button" disabled={recovering || busy} onClick={() => void recover()} className="min-h-11 rounded-full border border-(--border-1) px-3 font-medium disabled:opacity-50">
               {recovering ? "Recovering…" : "Recover interrupted work"}
             </button>
           ) : null}
@@ -664,7 +664,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 ) : null}
                 {confirmingClear ? (
                   <>
-                    <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-(--destructive) px-3 text-[12px] font-medium text-(--destructive) disabled:opacity-50">Clear all messages</button>
+                    <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-(--destructive) px-4 text-[12px] font-medium text-(--destructive) disabled:opacity-50">Clear all messages</button>
                     <button type="button" onClick={() => setConfirmingClear(false)} className={`${QUIET_BUTTON} text-xs sm:min-h-8 touch:min-h-11`}>Keep conversation</button>
                   </>
                 ) : (

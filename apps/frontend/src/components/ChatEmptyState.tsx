@@ -133,7 +133,7 @@ export function ChatEmptyState({
                 <button
                   type="button"
                   onClick={onOpenSetup}
-                  className="h-7 touch:min-h-11 px-3 rounded-lg text-[12px] font-medium bg-amber-800 text-(--bg) hover:bg-amber-900 dark:bg-amber-500 dark:hover:bg-amber-400 transition-colors"
+                  className="h-7 touch:min-h-11 px-3 rounded-full text-[12px] font-medium bg-amber-800 text-(--bg) hover:bg-amber-900 dark:bg-amber-500 dark:hover:bg-amber-400 transition-colors"
                 >
                   Complete setup
                 </button>
@@ -142,7 +142,7 @@ export function ChatEmptyState({
                 <button
                   type="button"
                   onClick={onOpenProviders}
-                  className="h-7 touch:min-h-11 px-3 rounded-lg text-[12px] font-medium border border-amber-400/80 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 transition-colors"
+                  className="h-7 touch:min-h-11 px-3 rounded-full text-[12px] font-medium border border-amber-400/80 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 transition-colors"
                 >
                   Configure providers
                 </button>

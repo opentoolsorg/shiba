@@ -13,7 +13,7 @@ import { confirmAction } from "../ui/ConfirmDialog";
 const inputClass =
   "h-9 min-h-9 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--card) px-3 text-base text-(--fg) outline-hidden transition-shadow focus-visible:border-(--border-3) focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)] sm:text-sm touch:min-h-11";
 const buttonClass =
-  "h-9 min-h-9 shrink-0 rounded-md border border-(--border-1) bg-(--panel) px-4 text-sm text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50 touch:min-h-11";
+  "h-9 min-h-9 shrink-0 rounded-full border border-(--border-1) bg-(--panel) px-4 text-sm text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50 touch:min-h-11";
 
 async function readJson<T>(response: Response, fallback: string): Promise<T> {
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };

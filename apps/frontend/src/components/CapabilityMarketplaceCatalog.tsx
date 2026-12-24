@@ -135,7 +135,7 @@ function SectionView({ title, count, onOpen, children }: { title: string; count?
   return (
     <section className="pt-[22px]">
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="mb-2 -ml-2 flex h-8 items-center gap-1 rounded-lg px-2 text-(--fg) hover:bg-(--panel) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
+        <button type="button" onClick={onOpen} className="mb-2 -ml-2 flex h-8 items-center gap-1 rounded-full px-2 text-(--fg) hover:bg-(--panel) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
           {heading}<ChevronRight className="size-4 text-(--muted-foreground-2)" aria-hidden="true" />
         </button>
       ) : (
@@ -217,8 +217,8 @@ function MarketplaceDetail({ entry, onClose }: { entry: MarketplaceEntry; onClos
         </div>
         <p className="mt-4 rounded-xl border border-(--border-1) px-3 py-2 text-xs leading-relaxed text-(--muted-foreground-2)">{detail.caution}</p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <DialogClose className="min-h-11 rounded-lg border border-(--border-1) px-4 text-sm font-medium hover:bg-(--panel)">Close</DialogClose>
-          <button type="button" disabled={entry.busy} onClick={() => { primary(); onClose(); }} className="min-h-11 rounded-lg border border-(--accent-border) bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-50">{entry.busy ? "Working…" : detail.action}</button>
+          <DialogClose className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm font-medium hover:bg-(--panel)">Close</DialogClose>
+          <button type="button" disabled={entry.busy} onClick={() => { primary(); onClose(); }} className="min-h-11 rounded-full border border-(--accent-border) bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-50">{entry.busy ? "Working…" : detail.action}</button>
         </div>
       </DialogContent>
     </Dialog>
@@ -411,7 +411,7 @@ export function CapabilityMarketplaceCatalog({
         <span className="mb-3.5 inline-flex size-11 items-center justify-center rounded-xl bg-(--panel) text-(--muted-foreground-2)"><Sparkles className="size-5" aria-hidden="true" /></span>
         <h3 className="text-[15px] font-semibold">No installed skills yet</h3>
         <p className="mt-1 max-w-[380px] text-[13px] leading-normal text-(--muted-foreground-2)">Installed skills appear here as drafts. Connected apps, MCP servers, memory and employees remain managed in their own explicit surfaces.</p>
-        <button type="button" onClick={() => setTab("browse")} className="mt-4 min-h-9 rounded-lg border border-(--border-1) px-3 text-[13px] font-medium hover:bg-(--panel)">Browse capabilities</button>
+        <button type="button" onClick={() => setTab("browse")} className="mt-4 min-h-9 rounded-full border border-(--border-1) px-3 text-[13px] font-medium hover:bg-(--panel)">Browse capabilities</button>
       </div>
     );
   }

@@ -3,8 +3,9 @@ import { SLACK_BOT_SCOPES,type SlackInstallationPublic,type SlackInstallationSta
 import { SlackSetupCard } from "./SetupCards";
 import { SlackInstallationsClient } from "../slack-installations-client";
 import { markChecklistDone } from "../onboarding-checklist";
+import { viewButtonClass } from "./ui/button-classes";
 
-const BUTTON="min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const BUTTON = viewButtonClass;
 const scopeLabels:Record<(typeof SLACK_BOT_SCOPES)[number],string>={"chat:write":"Post reviewed messages (required)","app_mentions:read":"Receive mentions","commands":"Receive slash commands","chat:write.customize":"Show specialist personas","channels:history":"Read permitted public-channel context","groups:history":"Read permitted private-channel context","im:history":"Read permitted direct-message context","mpim:history":"Read permitted group-DM context","files:write":"Attach generated media to its requesting thread","channels:read":"Classify public channels before replying","groups:read":"Classify private channels before replying","users:read":"Verify a reviewer is a workspace member","im:write":"Hold shared-channel replies in a reviewer DM"};
 interface Props { workspaceId:string;actorId:string;client?:SlackInstallationsClient }
 export function SlackInstallationsPanel(props:Props):JSX.Element{
@@ -40,7 +41,7 @@ function ScopedPanel({workspaceId,actorId,client:provided}:Props):JSX.Element {
     catch{if(current(owned,sequence)){setState(null);setError("This installation action was not confirmed. Refresh and inspect its status before another action; uncertain exchanges are not retried.");}}
     finally{if(current(owned,sequence)){operating.current=false;setBusy(false);}}};
   const refresh=()=>{if(operating.current||!controller.current)return;setConsent(false);void read(controller.current);};
-  return <section aria-label="Workspace Slack installations" className="min-w-0 space-y-3 border border-(--line) bg-(--paper) p-4 text-sm text-(--ink)">
+  return <section aria-label="Workspace Slack installations" className="min-w-0 space-y-3 rounded-(--radius-card) border border-(--line) bg-(--paper) p-4 text-sm text-(--ink)">
     <h3 className="text-base font-semibold">Slack workspace installations</h3>
     <p className="text-xs text-(--ink-2)">Install a bot for this workspace using your verified native owner account. Each installation needs a separate review before activation. Installation does not grant employee execution, provider billing or private context access.</p>
     <p className="break-all text-xs">Workspace {workspaceId} · Owner {actorId}</p>
@@ -65,7 +66,7 @@ function InstallationRow({row,busy,decide}:{row:SlackInstallationPublic;busy:boo
   const [reviewed,setReviewed]=useState(false),[attempted,setAttempted]=useState(false),[now,setNow]=useState(Date.now());
   useEffect(()=>{if(row.state!=="pending")return;const timer=setInterval(()=>setNow(Date.now()),1_000);return()=>clearInterval(timer);},[row.state]);
   const act=(action:"activate"|"revoke"|"refresh")=>{if(!reviewed||attempted||busy)return;setAttempted(true);void decide(action,row);};
-  return <article className="min-w-0 space-y-2 border border-(--line) p-3 text-xs">
+  return <article className="min-w-0 space-y-2 rounded-lg border border-(--line) p-3 text-xs">
     <h4 className="break-all font-semibold">{row.teamId} · {row.state}</h4><p className="break-all">App {row.appId} · Bot {row.botUserId}/{row.botId} · Installation {row.id}</p>
     <p>Generation {row.generation} · Version {row.version} · Token revision {row.tokenRevision}</p><p className="break-all">Scopes: {row.scopes.join(", ")}</p>
     <p className="break-all">Review digest: <code>{row.digest}</code></p><p>Activation deadline: {new Date(row.activationExpiresAt).toISOString()}</p>

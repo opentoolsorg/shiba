@@ -17,7 +17,7 @@ import { ShibaFigure } from "./ShibaMark";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
-const QUIET = `inline-flex min-h-11 items-center justify-center rounded-md px-3 text-[13px] font-medium text-(--muted-foreground-1) transition-colors hover:bg-(--secondary) hover:text-(--fg) ${FOCUS}`;
+const QUIET = `inline-flex min-h-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-(--muted-foreground-1) transition-colors hover:bg-(--secondary) hover:text-(--fg) ${FOCUS}`;
 const HEADING = "text-xl font-semibold leading-tight text-(--fg) outline-hidden";
 /** Roles shown before "Show more roles". */
 const FEATURED_ROLES = ["engineering", "marketing", "sales", "support", "research", "operations"] as const;

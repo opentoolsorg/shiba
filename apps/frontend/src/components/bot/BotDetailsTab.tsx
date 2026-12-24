@@ -69,7 +69,7 @@ export function BotToolsList({ rows, onManageTools }: { rows: readonly BotToolRo
               <p className="text-xs font-medium text-(--fg)">{row.label}</p>
               <p className="mt-0.5 wrap-break-word text-[12px] leading-relaxed text-(--muted-foreground-2)">{row.detail}</p>
             </div>
-            <span className={`shrink-0 border px-1.5 py-0.5 font-mono text-[12px] ${STATE_TONE[row.state]}`}>
+            <span className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[12px] ${STATE_TONE[row.state]}`}>
               {BOT_TOOL_STATE_LABEL[row.state]}
             </span>
           </li>
@@ -255,7 +255,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
         </section>
       ) : null}
       {memories.length === 0 ? (
-        <p className="border border-dashed border-(--border-1) px-3 py-4 text-[12px] text-(--muted-foreground-2)">No runtime memories yet.</p>
+        <p className="rounded-lg border border-dashed border-(--border-1) px-3 py-4 text-[12px] text-(--muted-foreground-2)">No runtime memories yet.</p>
       ) : (
         <ul aria-label="Employee runtime memories" className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card)">
           {memories.map((memory) => (
@@ -307,7 +307,7 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
             <label className="inline-flex min-h-11 items-center gap-2 text-[12px] text-(--muted-foreground-2)">
               <input type="checkbox" checked={essential} onChange={(event) => setEssential(event.target.checked)} />Essential
             </label>
-            <button type="button" disabled={busy || !draft.trim()} onClick={() => void createMemory()} className="min-h-11 rounded-md border border-(--border-1) bg-(--inverse) px-3 text-[12px] text-(--inverse-text) disabled:opacity-50">Save memory</button>
+            <button type="button" disabled={busy || !draft.trim()} onClick={() => void createMemory()} className="min-h-11 rounded-full border border-(--border-1) bg-(--primary) px-3 text-[12px] text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-50">Save memory</button>
           </div>
         </div>
       ) : (
@@ -413,7 +413,7 @@ function BotRoutinesPanel({ agentId, workspaceId, conversationId, canEdit }: {
       {error ? <p role="alert" className="text-[12px] text-(--destructive)">{error}</p> : null}
       {notice ? <p role="status" className="text-[12px] text-(--muted-foreground-2)">{notice}</p> : null}
       {routines.length === 0 ? (
-        <p className="border border-dashed border-(--border-1) px-3 py-4 text-[12px] text-(--muted-foreground-2)">No routines scheduled.</p>
+        <p className="rounded-lg border border-dashed border-(--border-1) px-3 py-4 text-[12px] text-(--muted-foreground-2)">No routines scheduled.</p>
       ) : (
         <ul aria-label="Employee routines" className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card)">
           {routines.map((routine) => (
@@ -456,7 +456,7 @@ function BotRoutinesPanel({ agentId, workspaceId, conversationId, canEdit }: {
                 <option value="10080">7 days</option>
               </select>
             </label>
-            <button type="button" disabled={busy || !name.trim() || !prompt.trim()} onClick={() => void createRoutine()} className="min-h-11 rounded-md border border-(--border-1) bg-(--inverse) px-3 text-[12px] text-(--inverse-text) disabled:opacity-50">Schedule routine</button>
+            <button type="button" disabled={busy || !name.trim() || !prompt.trim()} onClick={() => void createRoutine()} className="min-h-11 rounded-full border border-(--border-1) bg-(--primary) px-3 text-[12px] text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-50">Schedule routine</button>
           </div>
         </div>
       ) : (
@@ -544,7 +544,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
             type="button"
             disabled={!editing || saveBusy || !dirty}
             onClick={onInstructionsSave}
-            className="min-h-9 rounded-md border border-(--border-1) bg-(--inverse) px-3 text-[12px] text-(--inverse-text) disabled:opacity-50"
+            className="min-h-9 rounded-full border border-(--border-1) bg-(--primary) px-3 text-[12px] text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-50"
           >
             {saveBusy ? "Saving…" : "Save instructions"}
           </button>

@@ -4,7 +4,7 @@ import { diffTextLines, type TextDiffLine } from "../text-diff";
 
 const MUTED = "text-(--muted-foreground-2)";
 const SELECT = "min-h-11 rounded-(--radius-button) border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-(--radius-button) border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-full border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
 
 type LoadState = "loading" | "error" | "ready";
 

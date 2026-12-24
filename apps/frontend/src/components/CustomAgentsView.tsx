@@ -43,9 +43,9 @@ const SANDBOX_PROVIDERS = ["cloudflare", "docker-local", "computesdk", "e2b"] as
 
 const OVERLINE = "text-xs text-(--muted-foreground-2)";
 const BTN =
-  "min-h-11 rounded-(--radius-button) border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
+  "min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
 const BTN_PRIMARY =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-(--radius-button) border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
 const STAGE = "flex flex-col gap-4 border-t border-(--border-1) pt-5";
 const ICON_BTN =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-button) text-(--muted-foreground-1) hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:size-11";
@@ -893,7 +893,7 @@ function ScopedCustomAgentsView({
   const noticeLine = notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null;
 
   return (
-    <div className="employee-directory flex h-full min-w-0 flex-1 flex-col overflow-hidden border border-(--border-1) bg-(--bg) text-(--fg)">
+    <div className="employee-directory flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-(--border-1) bg-(--bg) text-(--fg)">
       {/* The only scroller on this page. `relative` keeps absolutely positioned descendants (sr-only text) inside it. */}
       <div ref={scroller} data-employees-scroll="" className="relative flex-1 overflow-y-auto overscroll-contain p-4 lg:p-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6">

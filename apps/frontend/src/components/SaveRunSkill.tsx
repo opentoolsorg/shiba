@@ -117,7 +117,7 @@ export function SaveRunSkill({ runId, status, sessionId }: {
     <section aria-label="Save run as skill" className="border-t border-(--border-1) pt-3">
       <button
         type="button"
-        className="min-h-11 border border-(--border-1) px-3 text-xs font-medium text-(--fg) hover:border-(--primary) disabled:opacity-60"
+        className="min-h-11 rounded-full border border-(--border-1) px-4 text-xs font-medium text-(--fg) hover:border-(--primary) disabled:opacity-60"
         disabled={loading}
         onClick={() => void preview()}
       >
@@ -128,7 +128,7 @@ export function SaveRunSkill({ runId, status, sessionId }: {
       </p>
       <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }} dismissible={!saving} closeOnOutsidePress={false}>
         <DialogBackdrop />
-        <DialogContent className="max-w-3xl overflow-y-auto rounded-none bg-(--bg) p-4 shadow-overlay">
+        <DialogContent className="max-w-3xl overflow-y-auto bg-(--bg) p-4 shadow-overlay">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <DialogTitle>Save run as skill</DialogTitle>
@@ -146,11 +146,11 @@ export function SaveRunSkill({ runId, status, sessionId }: {
                     value={name}
                     maxLength={100}
                     onChange={(event) => setName(event.target.value)}
-                    className="min-h-11 border border-(--border-1) bg-(--bg) px-3 text-sm text-(--fg)"
+                    className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--bg) px-3 text-sm text-(--fg)"
                   />
                 </label>
                 <div className="grid gap-2 md:grid-cols-2">
-                  <section aria-label="Compiled actions" className="border border-(--border-1) p-3">
+                  <section aria-label="Compiled actions" className="rounded-lg border border-(--border-1) p-3">
                     <h4 className="text-xs font-semibold">Compiled actions</h4>
                     {draft.actions.length ? (
                       <ol className="mt-2 list-decimal pl-5 text-xs text-(--muted-foreground-1)">
@@ -176,7 +176,7 @@ export function SaveRunSkill({ runId, status, sessionId }: {
                       onChange={(event) => setInstructions(event.target.value)}
                       rows={18}
                       maxLength={16_000}
-                      className="w-full border border-(--border-1) bg-(--bg) p-3 font-mono text-xs leading-5 text-(--fg)"
+                      className="w-full rounded-(--radius-control) border border-(--border-1) bg-(--bg) p-3 font-mono text-xs leading-5 text-(--fg)"
                     />
                   </label>
                 </div>
@@ -187,7 +187,7 @@ export function SaveRunSkill({ runId, status, sessionId }: {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="min-h-11 border border-(--border-1) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) disabled:opacity-60"
+                className="min-h-11 rounded-full border border-(--border-1) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) disabled:opacity-60"
                 disabled={!draft || saving || savedSkillId !== null || !name.trim() || !instructions.trim()}
                 onClick={() => void save()}
               >

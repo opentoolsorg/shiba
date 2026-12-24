@@ -169,7 +169,7 @@ export function PullRequestCard({
         <button
           type="button"
           data-testid="pr-merge-request"
-          className="min-h-11 min-w-11 text-xs font-medium bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) rounded-lg px-3 self-start disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+          className="min-h-11 min-w-11 text-xs font-medium bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) rounded-full px-3 self-start disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
           disabled={mergePending}
           onClick={requestMerge}
         >

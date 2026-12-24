@@ -19,7 +19,7 @@ export function GeneratedImageCard({ output, prompt }: { output: unknown; prompt
   if (result?.ok === false && typeof result.error === "string") return <p className="wrap-break-word text-sm text-(--destructive)">{result.error}</p>;
   if (result?.ok !== true || !isDocumentArtifactId(result.artifactId)) return null;
   const href = `/api/files/${result.artifactId}/download`;
-  return <figure className="flex min-w-0 w-full max-w-2xl flex-col gap-3 border border-(--border-1) bg-(--card) p-4">
+  return <figure className="flex min-w-0 w-full max-w-2xl flex-col gap-3 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4">
     <img src={href} alt={typeof prompt === "string" && prompt.trim() ? prompt : "Created in Chat"} loading="lazy" className="max-h-[60dvh] w-full object-contain" />
     <a className={`${action} self-start`} download href={href}><Download aria-hidden="true" size={14} />Download</a>
   </figure>;
@@ -29,7 +29,7 @@ function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-const action = "inline-flex min-h-11 items-center justify-center gap-2 border border-(--border-1) px-3 text-xs font-medium hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-(--border-1) px-3 text-xs font-medium hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
 function PagePreview({ artifact, expanded = false }: { artifact: GeneratedDocument; expanded?: boolean }) {
   return <iframe
@@ -38,7 +38,7 @@ function PagePreview({ artifact, expanded = false }: { artifact: GeneratedDocume
     sandbox=""
     referrerPolicy="no-referrer"
     loading="lazy"
-    className={`block w-full min-w-0 border border-(--border-1) ${expanded ? "h-[72dvh]" : "h-64 max-h-[40dvh]"}`}
+    className={`block w-full min-w-0 rounded-lg border border-(--border-1) ${expanded ? "h-[72dvh]" : "h-64 max-h-[40dvh]"}`}
   />;
 }
 
@@ -109,7 +109,7 @@ export function GeneratedDocumentCard({ kind, output }: { kind: GeneratedDocumen
   if (!report && (result.mime !== "text/html" || typeof result.previewPath !== "string")) return null;
   const artifact: GeneratedDocument = { kind, title: result.title, artifactId: result.artifactId };
   const Icon = report ? FileText : PanelsTopLeft;
-  return <article className="flex min-w-0 w-full max-w-2xl flex-col gap-3 border border-(--border-1) bg-(--card) p-4">
+  return <article className="flex min-w-0 w-full max-w-2xl flex-col gap-3 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4">
     <div className="flex items-center gap-2 text-xs text-(--muted-foreground-2)">
       <Icon aria-hidden="true" size={16} />
       <span>{report ? "Report" : "Web page"}</span>
@@ -163,7 +163,7 @@ export function GeneratedFileCard({ kind, output }: { kind: GeneratedFileKind; o
   const href = `/api/files/${result.artifactId}/download`;
   const count = kind === "spreadsheet" && isCount(result.sheets) ? `${result.sheets} ${result.sheets === 1 ? "sheet" : "sheets"}`
     : kind === "presentation" && isCount(result.slides) ? `${result.slides} ${result.slides === 1 ? "slide" : "slides"}` : null;
-  return <article className="flex min-w-0 w-full max-w-2xl flex-col gap-3 border border-(--border-1) bg-(--card) p-4">
+  return <article className="flex min-w-0 w-full max-w-2xl flex-col gap-3 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4">
     <div className="flex items-center gap-2 text-xs text-(--muted-foreground-2)">
       <format.Icon aria-hidden="true" size={16} />
       <span>{format.label}</span>

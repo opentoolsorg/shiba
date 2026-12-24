@@ -775,7 +775,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       return <button type="button" aria-label={`Restore ${file.name}`} title="Restore file" disabled={busy} onClick={(event) => {
         event.stopPropagation();
         void restoreFileEntry(file);
-      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-(--border-1) px-2 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11">
+      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-full border border-(--border-1) px-2 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11">
         Restore
       </button>;
     }
@@ -919,7 +919,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <button
             type="button"
             onClick={closeFile}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"
           >
             <ArrowLeft size={14} /> All files
           </button>
@@ -950,7 +950,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
               type="button"
               disabled={!ready || contentSaving}
               onClick={() => setSourceOpenFor(editing ? null : file.id)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11"
             >
               {editing ? <Eye size={13} /> : <Pencil size={13} />}
               {editing ? "Preview" : "Edit"}
@@ -962,7 +962,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 type="button"
                 disabled={contentSaving}
                 onClick={() => void saveFileContent(file)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50 touch:min-h-11"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50 touch:min-h-11"
               >
                 <Check size={13} /> {contentSaving ? "Saving…" : "Save"}
               </button>
@@ -970,7 +970,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 type="button"
                 disabled={contentSaving}
                 onClick={() => discardFileContentDraft(file)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11"
               >
                 <X size={13} /> Discard
               </button>
@@ -979,7 +979,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <a
             href={downloadUrl}
             download={file.name}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"
           >
             <Download size={13} /> Download
           </a>
@@ -1009,7 +1009,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
             <a
               href={downloadUrl}
               download={file.name}
-              className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs touch:min-h-11"
+              className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) px-3 text-xs touch:min-h-11"
             >
               Download file
             </a>
@@ -1117,7 +1117,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 <a
                   href={downloadUrl}
                   download={file.name}
-                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs touch:min-h-11"
+                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) px-3 text-xs touch:min-h-11"
                 >
                   <Download size={13} /> Download
                 </a>
@@ -1168,7 +1168,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
             setShowArchived((current) => !current);
             exitSelectMode();
             closeFile();
-          }} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors touch:min-h-11 ${showArchived ? "border-(--border-3) bg-(--panel-2) text-(--fg)" : "border-(--border-1) bg-(--card) text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg)"}`}>
+          }} className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors touch:min-h-11 ${showArchived ? "border-(--border-3) bg-(--panel-2) text-(--fg)" : "border-(--border-1) bg-(--card) text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg)"}`}>
             <FileArchive size={13} />Archived
           </button>
           <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:size-11">
@@ -1177,8 +1177,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:size-11">
             <SquareMousePointer size={15} />
           </button> : <>
-            <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"><X size={13} />Cancel</button>
-            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs leading-none text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
+            <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"><X size={13} />Cancel</button>
+            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs leading-none text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
           </>}
           <div className="flex items-center gap-2">
             <div className="flex h-8 items-center rounded-md border border-(--border-1) bg-(--panel) p-0.5 touch:h-auto touch:p-0">
@@ -1379,8 +1379,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 })}
               </ul>
             )}
-            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-(--muted-light)"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{!nameNeedle && !showArchived && !folderId ? <><span className="max-w-xs text-center">Keep the files and notes here that you and your AI employees work with.</span><button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={viewButtonClass}>Upload a file</button></> : null}{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-(--border-1) bg-(--card) px-2.5 py-1 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) touch:min-h-11">Clear search</button> : null}</div> : null}
-            {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-(--border-1) px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
+            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-(--muted-light)"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{!nameNeedle && !showArchived && !folderId ? <><span className="max-w-xs text-center">Keep the files and notes here that you and your AI employees work with.</span><button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={viewButtonClass}>Upload a file</button></> : null}{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-full border border-(--border-1) bg-(--card) px-2.5 py-1 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) touch:min-h-11">Clear search</button> : null}</div> : null}
+            {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>
       </div>

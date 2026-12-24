@@ -98,8 +98,8 @@ export function AgentTemplatesCatalog({ onUse, workspaceId, onReviewToolPolicy }
   };
   const kinds = [["employees", "Employee templates"], ["mcp", "MCP servers"]] as const;
   const chip = "min-h-11 rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9";
-  const primaryBtn = "inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-(--accent-border) bg-(--primary) px-3 text-xs font-semibold text-(--primary-text) transition-transform hover:-translate-y-px focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:opacity-50";
-  const secondaryBtn = "inline-flex min-h-11 items-center justify-center rounded-lg border border-(--border-1) px-3 text-xs font-medium hover:bg-(--bg-2,transparent) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  const primaryBtn = "inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full border border-(--accent-border) bg-(--primary) px-3 text-xs font-semibold text-(--primary-text) transition-transform hover:-translate-y-px focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:opacity-50";
+  const secondaryBtn = "inline-flex min-h-11 items-center justify-center rounded-full border border-(--border-1) px-3 text-xs font-medium hover:bg-(--bg-2,transparent) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
   const quietBtn = "min-h-11 px-1 text-xs text-(--muted-foreground-2) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
   return <section id="agent-catalog" aria-label="Employee template marketplace" className="agent-catalog">

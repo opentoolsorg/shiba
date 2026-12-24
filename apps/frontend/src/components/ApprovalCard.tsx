@@ -146,23 +146,23 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
       {!browserSignIn && (approval.computer ?? input.computer === true) ? <p className="text-xs font-medium text-(--fg)">Uses a cloud computer</p> : null}
 
       {conflict ? (
-        <div className="border border-(--warning-fg) bg-(--warning-subtle) p-3 text-sm" role="status">
+        <div className="rounded-lg border border-(--warning-fg) bg-(--warning-subtle) p-3 text-sm" role="status">
           <p>{conflict.actorId} is already working on `{conflict.branch}` in {conflict.repo} (task {conflict.runId}).</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("queue")}>Queue after it</button>
-            <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("new_branch")}>Use a new branch</button>
-            <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("cancel")}>Cancel</button>
+            <button type="button" className="min-h-11 rounded-full border px-4" onClick={() => onClaimChoice?.("queue")}>Queue after it</button>
+            <button type="button" className="min-h-11 rounded-full border px-4" onClick={() => onClaimChoice?.("new_branch")}>Use a new branch</button>
+            <button type="button" className="min-h-11 rounded-full border px-4" onClick={() => onClaimChoice?.("cancel")}>Cancel</button>
           </div>
         </div>
       ) : null}
 
       {browserSignIn ? (
-        <div className="space-y-1 wrap-break-word border border-(--border-1) bg-(--card) p-3 text-xs">
+        <div className="space-y-1 wrap-break-word rounded-lg border border-(--border-1) bg-(--card) p-3 text-xs">
           {loginLabel ? <p className="font-semibold text-(--fg)">{loginLabel}</p> : null}
           {loginId ? <p className="text-(--ink-2)">Login ID: <code>{loginId}</code></p> : null}
         </div>
       ) : secretRequest ? (
-        <div className="space-y-3 wrap-break-word border border-(--border-1) bg-(--card) p-3 text-xs">
+        <div className="space-y-3 wrap-break-word rounded-lg border border-(--border-1) bg-(--card) p-3 text-xs">
           <div>
             <p className="font-semibold text-(--fg)">{secretLabel}</p>
             {secretOrigin ? <p className="mt-1 text-(--ink-2)">Exact site: <code>{secretOrigin}</code> · {secretKind}</p> : null}
@@ -170,7 +170,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           <label className="grid gap-1 text-xs text-(--ink-2)">Masked secret
             <input type="password" value={secretValue} disabled={decided || secretBusy} autoComplete="new-password" spellCheck={false}
               onChange={(event) => { setSecretValue(event.target.value); setSecretError(null); }}
-              className="min-h-11 border border-(--border-1) bg-(--panel) px-3 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" />
+              className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--panel) px-3 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" />
           </label>
           {secretError ? <p role="alert" className="text-xs text-(--destructive-fg)">{secretError}</p> : null}
         </div>
@@ -203,7 +203,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         <Tooltip content={browserSignIn ? "Approve this saved sign-in" : videoGeneration ? "Approve paid video generation" : "Approve tool execution inside isolated container"} side="top">
           <button
             type="button"
-            className="bg-(--primary) hover:bg-(--accent-hover) text-(--primary-text) font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+            className="bg-(--primary) hover:bg-(--accent-hover) text-(--primary-text) font-medium min-h-11 min-w-11 px-4 rounded-full transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
             disabled={decided || secretBusy}
             onClick={() => void approve()}
           >
@@ -215,7 +215,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         <Tooltip content={browserSignIn ? "Reject this saved sign-in" : "Reject tool execution and cancel operation"} side="top">
           <button
             type="button"
-            className="bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+            className="bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) font-medium min-h-11 min-w-11 px-4 rounded-full transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
             disabled={decided || secretBusy}
             onClick={() => void reject()}
           >

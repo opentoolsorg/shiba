@@ -95,7 +95,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
         </p>
         <div className="mt-3"><RoleCapabilityFilter value={role} onChange={setRole} label="MCP presets for role" /></div>
         <p className="mt-2 text-xs text-(--muted-foreground-2)">After sign-in, <a href="/settings/?tab=agents" className="text-(--text-link) underline">discover and review exact tools</a>, then <a href="/custom-agents/?tab=employee-tools" className="text-(--text-link) underline">grant selected employee resources</a>. Saved credentials alone do not enable employee tools. Workspace visibility does not grant tool access.</p>
-        <button type="button" disabled={busy !== null} className="mt-3 min-h-11 border border-(--border-1) px-3 text-xs" onClick={() => void run("refresh", async () => {}, "Connection status refreshed.")}>Refresh connection status</button>
+        <button type="button" disabled={busy !== null} className="mt-3 min-h-11 rounded-full border border-(--border-1) px-4 text-xs" onClick={() => void run("refresh", async () => {}, "Connection status refreshed.")}>Refresh connection status</button>
       </div>
       {error ? <p className="px-4 py-2 text-xs text-(--danger-fg)">{error}</p> : null}
       {notice ? <p className="px-4 py-2 text-xs text-(--success-fg)">{notice}</p> : null}
@@ -120,7 +120,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
                   <button
                     type="button"
                     disabled={busy !== null}
-                    className="border border-(--border-1) px-2 py-0.5 font-mono text-[12px] hover:border-(--accent-border) disabled:opacity-50"
+                    className="rounded-full border border-(--border-1) px-2 py-0.5 font-mono text-[12px] hover:border-(--accent-border) disabled:opacity-50"
                     onClick={() =>
                       void run(`revoke-${connection.id}`, async () => {
                         await scopedRequest(`/api/v1/mcp/servers/${connection.id}/revoke`, { method: "POST", body: "{}" });
@@ -142,7 +142,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
                   onChange={(event) => setLabels((current) => ({ ...current, [vendor.catalogId]: event.target.value }))}
                   placeholder="prod"
                   aria-describedby={`mcp-label-hint-${vendor.catalogId}`}
-                  className="border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-xs"
+                  className="rounded-(--radius-control) border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-xs"
                 />
               </label>
               <span id={`mcp-label-hint-${vendor.catalogId}`} className="text-[12px] text-(--muted-foreground-2)">
@@ -159,7 +159,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
                     [vendor.catalogId]: event.target.value as "private" | "workspace",
                   }))
                 }
-                className="border border-(--border-1) bg-(--panel) px-2 py-1 text-xs"
+                className="rounded-(--radius-control) border border-(--border-1) bg-(--panel) px-2 py-1 text-xs"
               >
                 <option value="private">Private</option>
                 <option value="workspace">Workspace</option>
@@ -173,7 +173,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
                 value={bearer[vendor.catalogId] ?? ""}
                 onChange={(event) => setBearer((current) => ({ ...current, [vendor.catalogId]: event.target.value }))}
                 placeholder={vendor.connectionMethods.includes("oauth") ? "Paste vendor MCP bearer if OAuth client is not configured" : "Paste a restricted vendor token"}
-                className="border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-xs"
+                className="rounded-(--radius-control) border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-xs"
               />
             </label>
           </div>
@@ -181,7 +181,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
             {vendor.connectionMethods.includes("oauth") ? <button
               type="button"
               disabled={busy !== null}
-              className="border border-(--border-1) bg-(--panel) px-3 py-1.5 text-[12px] font-mono hover:border-(--accent-border) disabled:opacity-50"
+              className="rounded-full border border-(--border-1) bg-(--panel) px-3 py-1.5 text-[12px] font-mono hover:border-(--accent-border) disabled:opacity-50"
               onClick={() =>
                 void run(
                   `oauth-${vendor.catalogId}`,
@@ -224,7 +224,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
             <button
               type="button"
               disabled={busy !== null || !vendor.connectionMethods.includes("bearer") || !(bearer[vendor.catalogId] ?? "").trim()}
-              className="border border-(--border-1) bg-(--panel) px-3 py-1.5 text-[12px] font-mono hover:border-(--accent-border) disabled:opacity-50"
+              className="rounded-full border border-(--border-1) bg-(--panel) px-3 py-1.5 text-[12px] font-mono hover:border-(--accent-border) disabled:opacity-50"
               onClick={() =>
                 void run(
                   `bearer-${vendor.catalogId}`,
@@ -260,7 +260,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
             >
               {vendor.connectionMethods.includes("oauth") ? "Save bearer fallback" : "Save bearer token"}
             </button>
-            {oauthLinks[vendor.catalogId] ? <a href={oauthLinks[vendor.catalogId]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center border border-(--border-1) px-3 text-xs underline">Continue {vendor.name} sign-in</a> : null}
+            {oauthLinks[vendor.catalogId] ? <a href={oauthLinks[vendor.catalogId]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-full border border-(--border-1) px-4 text-xs underline">Continue {vendor.name} sign-in</a> : null}
           </div>
         </div>
       ))}

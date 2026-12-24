@@ -13,7 +13,7 @@ export function DrawerNotLoaded(): JSX.Element {
       <p>The menu did not load. Check your connection, then reload the page.</p>
       <button
         type="button"
-        className="min-h-11 rounded-button bg-(--primary) px-4 font-medium text-(--primary-text) hover:bg-(--button-primary-hover)"
+        className="min-h-11 rounded-full bg-(--primary) px-4 font-medium text-(--primary-text) hover:bg-(--button-primary-hover)"
         onClick={() => window.location.reload()}
       >
         Reload

@@ -20,9 +20,9 @@ import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { EmptyState } from "./ui/ContextPanel";
 
 const BUTTON =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-3 py-1.5 text-xs font-medium text-(--fg) transition-colors hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-3 py-1.5 text-xs font-medium text-(--fg) transition-colors hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const PRIMARY =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-(--fg) px-3 py-1.5 text-xs font-medium text-(--bg) transition-colors disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-(--primary) px-3 py-1.5 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) transition-colors disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const FIELD =
   "w-full rounded-lg border border-(--border-1) bg-(--card) px-2.5 py-1.5 text-xs text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring)";
 const DUE_MARKER =
