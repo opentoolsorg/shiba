@@ -539,7 +539,7 @@ describe("workspace-shared connections with real route/SQLite and fixture Compos
 
   it("keeps configured provider HTTP failures as 503", async () => {
     const f = await fixture();
-    f.transport.mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 503 }));
+    f.transport.mockImplementation(async () => Response.json({ error: "unavailable" }, { status: 503 }));
     const catalog = await f.call("/catalog");
     expect(catalog.response.status).toBe(503);
     expect(catalog.body).toEqual({ error: "workspace_integrations_unavailable" });
