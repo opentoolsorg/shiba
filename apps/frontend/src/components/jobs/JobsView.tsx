@@ -1,13 +1,15 @@
 /** Ready-made jobs: start one with what you have, read the draft, and open earlier ones. */
-import type { AgentJob, AgentJobKind, AgentJobSummary, TeamWorkspaceMember } from "@shiba/shared";
+import { type AgentJob, type AgentJobKind, type AgentJobSummary, BUSINESS_KITS, type TeamWorkspaceMember } from "@shiba/shared";
 import { Trash2 } from "lucide-react";
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { getJob, listJobs, removeJob } from "../../jobs-client";
 import { useTeamAiGate } from "../../team-ai-gate";
+import { readTeamStart } from "../../team-workspaces-client";
 import { formatTimeAgo } from "../../ui-helpers";
 import { takeLibraryTarget } from "../knowledge/library-open-intent";
 import { ComposerModelGateProvider, ComposerModelNotice } from "../ComposerModelGate";
 import { LoadErrorState } from "../LoadErrorState";
+import { NextSetupStep, useTeamSetup } from "../NextSetupStep";
 import { viewButtonClass } from "../ui/button-classes";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { PageShell } from "../ui/PageShell";
@@ -62,6 +64,22 @@ const message = (cause: unknown, fallback: string) => (cause instanceof Error ? 
 
 const NOBODY: readonly TeamWorkspaceMember[] = [];
 
+/** What a business such as a clinic must not paste. A job takes the same private text as a chat. */
+function useKeepOut(workspaceId: string | null): string | undefined {
+  const [keepOut, setKeepOut] = useState<string>();
+  useEffect(() => {
+    if (!workspaceId) return;
+    const abort = new AbortController();
+    void readTeamStart(workspaceId, abort.signal).then(({ business }) => {
+      if (!abort.signal.aborted) setKeepOut(business ? BUSINESS_KITS[business.type].keepOut : undefined);
+    }).catch(() => {
+      // The jobs work without this note, and Home shows it too.
+    });
+    return () => abort.abort();
+  }, [workspaceId]);
+  return keepOut;
+}
+
 export function JobsView({ workspaceId, initialKind = "call_followup", workspaceMembers = NOBODY, onOpenAiSettings }: {
   workspaceId: string | null;
   initialKind?: AgentJobKind;
@@ -70,6 +88,10 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
   onOpenAiSettings?: () => void;
 }): JSX.Element {
   const { gate } = useTeamAiGate({ workspaceId, members: workspaceMembers, onOpenAiSettings, purpose: "start a job" });
+  const setup = useTeamSetup();
+  // The daily limit of replies does not count jobs, so only a missing key stops one.
+  const noKey = Boolean(workspaceId) && gate.blocked && !gate.dailyLimit;
+  const keepOut = useKeepOut(workspaceId);
   const [jobs, setJobs] = useState<AgentJobSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [open, setOpen] = useState<AgentJob | null>(null);
@@ -167,6 +189,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
               </div>
             </div>
             {result(open)}
+            {open.status === "ready" ? <NextSetupStep /> : null}
           </div>
         ) : (
           <Tabs
@@ -184,18 +207,21 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
             <div>
               <h1 className="text-xl font-semibold text-(--fg)">{JOBS[kind].label}</h1>
               <p className="mt-1 max-w-prose text-sm leading-6 text-(--muted-foreground-2)">{JOBS[kind].about}</p>
+              {keepOut ? <p role="note" className="mt-2 max-w-prose text-sm leading-6 text-(--fg)">{keepOut}</p> : null}
             </div>
             {workspaceId ? (
               <ComposerModelGateProvider value={gate}><ComposerModelNotice id="jobs-ai-notice" /></ComposerModelGateProvider>
             ) : null}
-            <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
-            <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
-            <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
-            <TabsPanel value="ad_report"><AdReportForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
-            <TabsPanel value="meeting_prep">
-              <MeetingPrepForm workspaceId={workspaceId} calls={(jobs ?? []).filter((job) => job.kind === "call_followup" && job.status === "ready")} onDone={done} />
-            </TabsPanel>
-            <TabsPanel value="seo_brief"><SeoForms workspaceId={workspaceId} url={pageUrl} onUrl={setPageUrl} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+            <ComposerModelGateProvider value={{ blocked: noKey, onConnect: setup ? onOpenAiSettings : undefined }}>
+              <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
+              <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+              <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
+              <TabsPanel value="ad_report"><AdReportForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+              <TabsPanel value="meeting_prep">
+                <MeetingPrepForm workspaceId={workspaceId} calls={(jobs ?? []).filter((job) => job.kind === "call_followup" && job.status === "ready")} onDone={done} />
+              </TabsPanel>
+              <TabsPanel value="seo_brief"><SeoForms workspaceId={workspaceId} url={pageUrl} onUrl={setPageUrl} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+            </ComposerModelGateProvider>
           </Tabs>
         )}
         {openError ? <p role="alert" className="text-sm text-(--destructive)">{openError}</p> : null}

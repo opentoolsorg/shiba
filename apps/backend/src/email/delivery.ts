@@ -64,7 +64,8 @@ export async function deliverEmailOutboxMessage(env: Env, message: EmailQueueBod
     }
     if (!env.SEND_EMAIL) throw new Error("SEND_EMAIL binding is not configured.");
     await env.SEND_EMAIL.send({
-      from: config.from,
+      // The inbox shows this name, and not only an address that nobody knows.
+      from: { email: config.from, name: "Shiba" },
       to: row.to_address,
       subject: rendered.subject,
       text: rendered.text,

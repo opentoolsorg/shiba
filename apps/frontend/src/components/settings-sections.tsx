@@ -37,16 +37,19 @@ import type { SettingsSectionId } from "./settings-section-labels";
 function SectionShell({
   title,
   description,
+  headingLevel = 1,
   children,
 }: {
   title: string;
   description: string;
+  headingLevel?: 1 | 2;
   children: ReactNode;
 }): JSX.Element {
+  const Heading = `h${headingLevel}` as const;
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h3 className="text-sm font-semibold text-(--fg)">{title}</h3>
+        <Heading className="text-sm font-semibold text-(--fg)">{title}</Heading>
         <p className="mt-0.5 text-xs text-(--muted-foreground-2)">{description}</p>
       </div>
       {children}
@@ -93,9 +96,9 @@ function LinkRow({ children }: { children: ReactNode }): JSX.Element {
 function GroupCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }): JSX.Element {
   return (
     <Card>
-      <h4 className="border-b border-(--border-1) px-4 py-2.5 font-mono text-[12px] font-semibold text-(--muted-foreground-2)">
+      <h2 className="border-b border-(--border-1) px-4 py-2.5 font-mono text-[12px] font-semibold text-(--muted-foreground-2)">
         {title}
-      </h4>
+      </h2>
       {children}
       {footer ? <div className="px-4 py-2 text-xs text-(--muted-foreground-2)">{footer}</div> : null}
     </Card>
@@ -1036,6 +1039,7 @@ export function SettingsSectionBody({
   nativeSession = false,
   invited = false,
   onOpenChannels,
+  headingLevel,
 }: {
   section: SettingsSectionId;
   onSelectSection?: (section: string) => void;
@@ -1048,6 +1052,8 @@ export function SettingsSectionBody({
   /** An invited account: the server refuses its deployment calls, so nothing here offers them. */
   invited?: boolean;
   onOpenChannels?: () => void;
+  /** The level of the Providers title, which the AI and spending page shows below its own. */
+  headingLevel?: 1 | 2;
 }): JSX.Element {
   const hostname = typeof window !== "undefined" ? window.location.hostname : "";
 
@@ -1109,6 +1115,8 @@ export function SettingsSectionBody({
     return (
       <SectionShell title="Slack and Teams" description="Link Slack or Teams channels to a room, or copy the history of a Slack channel into one. Thread replies stay in the same thread.">
         <SlackMemberReturn />
+        {/* The channel panels below start at level 3. */}
+        {slackSyncWorkspaceId ? <h2 className="sr-only">Channel connections</h2> : null}
         {slackSyncWorkspaceId && !slackWorkspaceId ? <p className="text-xs text-(--muted-foreground-1)">A team owner connects Slack and Microsoft Teams.</p> : null}
         {slackWorkspaceId && slackActorId ? <SlackInstallationsPanel workspaceId={slackWorkspaceId} actorId={slackActorId} /> : null}
         {slackSyncWorkspaceId ? <SlackSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
@@ -1134,7 +1142,7 @@ export function SettingsSectionBody({
   }
 
   if (section === "providers") return (
-    <SectionShell title="Providers" description="Connect your own accounts. Tokens are encrypted for you and attached when a run calls the provider.">
+    <SectionShell title="Providers" headingLevel={headingLevel} description="Connect your own accounts. Tokens are encrypted for you and attached when a run calls the provider.">
       <HostedModelsStoppedNotice />
       <ProvidersView embedded />
     </SectionShell>
@@ -1163,7 +1171,7 @@ export function SettingsSectionBody({
       </Card>
       <section aria-labelledby="deployment-experimental" className="flex flex-col gap-4">
         <div>
-          <h4 id="deployment-experimental" className="text-sm font-semibold text-(--fg)">Experimental features</h4>
+          <h2 id="deployment-experimental" className="text-sm font-semibold text-(--fg)">Experimental features</h2>
           <p className="mt-0.5 text-xs text-(--muted-foreground-2)">Deployment options and kill switches for this Shiba installation.</p>
         </div>
         <p className="text-xs text-(--muted-foreground-2)">

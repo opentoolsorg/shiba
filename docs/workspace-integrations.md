@@ -11,6 +11,12 @@ native account ID, verified email, workspace role and membership version are
 bound together. Access-only identities without a native account are unavailable
 for this scope. Existing personal account paths retain their prior behavior.
 
+A sign-in without a verified native account gets 403
+`workspace_native_session_required`. The Apps page then shows the
+[email check](bootstrap-email-verification.md) in place of the list. The server
+gives the same code when its own check fails, so the page cannot tell the two
+apart yet.
+
 ## Setup and consent
 
 1. Add `COMPOSIO_API_KEY` to the Worker. See

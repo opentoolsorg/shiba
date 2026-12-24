@@ -130,7 +130,7 @@ renders "not available to you", a 501 or 503 renders unavailable, and anything e
 renders a retryable error.
 
 The desktop has a bar and a list. The bar, `AppNavRail`, is 80px wide: an icon with its word for Agents,
-Library, Apps and Automations (personal only), then More with All tasks, Memory, Skills and Activity, then
+Library, Apps, Automations (personal only) and Skills, then More with All tasks, Memory and Activity, then
 Settings and the account. The Shiba mark opens Home for a team. The list is beside the bar, 288px wide, and
 belongs to the open area. On every Agents page it is `AgentsPanel`: Needs you, the agents, then the other
 pages of the area at its end. Library, Settings, Automations, Memory and Mailbox have a list of their own, and
@@ -143,7 +143,8 @@ list, in More and in the phone drawer. A second address of a page (`approvals`, 
 and Alt+1 to Alt+7 keep the pages that they had before.
 
 Below `lg` (1024px) `PhoneTabBar` takes the place of the bar: Agents with the count, Library, Apps,
-Automations (personal only) and More. Agents opens the list first, and a tap on a row opens the page. The bar
+Automations (personal only) and More. A phone has room for five words, so Skills is in More there. Agents
+opens the list first, and a tap on a row opens the page. The bar
 is the last row of the page column, so it never covers content, and it keeps the safe area of the phone. A
 page that ends with a message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`.
 The bar goes away while the on-screen keyboard is open. More opens every area as a drawer (`AppNavRail` with
@@ -153,14 +154,21 @@ Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): 
 apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
 cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is
 signed out or the connector service is not set up. A team member asks for an app from the tile, and an
-owner or admin sees the open requests above the list. Everything for a developer or for setup is behind
-Advanced at the end (`AdvancedApps`). The switch is off at first and stays as the person left it in that
-browser (`advanced-switch.ts`). Each part has its own address, `/settings/?tab=integrations&integration=<part>`,
+owner or admin sees the open requests above the list. At the end is `AdvancedApps`: MCP servers and MCP
+clients and tokens are in sight, and everything else for a developer or for setup is behind Advanced. The
+switch is off at first and stays as the person left it in that browser (`advanced-switch.ts`). Each part
+has its own address, `/settings/?tab=integrations&integration=<part>`,
 and `apps-parts.ts` is the one owner of those names and of the older ones (`?marketplace=`, `mcps`, the
 Slack and Discord install returns). An invited person does not see MCP servers, MCP clients and tokens,
 Custom APIs or **Add it as a custom app**, also as a team owner: the server keeps these for the person who
 runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
-keep their own views and addresses, but only the Advanced list links to them.
+keep their own views and addresses, but only these two lists link to them.
+
+When the apps cannot load, `useAppsData` returns one `problem`. `failed` is about one search or category and
+shows **Try again**. `email` means that the server found no verified email for this sign-in
+(`workspace_native_session_required`). The page then shows the email check in place of the list, and loads the apps
+after the check. A sign-in that Shiba cannot check here sees who can help. The list of app requests stays hidden,
+because the same check refuses it.
 
 Library (`LibraryView`, `GET /api/library`) is the one place for what a person or a team saved: files, media,
 notes, pages, finished jobs and the output of runs. Each source keeps the rule of its own page, so a private
@@ -199,13 +207,19 @@ not show:
 1. Needs you: the newest three entries of the Needs you list, then "N more in Needs you". Home and the
    page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
-2. Setup (`TeamStartCard`) while a team is new. Only the next step shows, with the count of done
-   steps. **Show all steps** lists the others, and a press on one opens that step. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
-   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. The second
+2. Setup (`TeamStartCard`) while a team is new. The blocks below wait for it, for two seconds at most, so the card
+   does not push them down ([Dashboard loading](dashboard-loading.md)). Only the next step shows, with the count of done
+   steps. **Show all steps** lists the others, and a press on one opens that step. The steps for an app and for the
+   team have **Not for me**: this browser keeps that, the list says "Skipped", and the card goes away when the rest is done. **Hide** says that **Get started** in the
+   account menu brings the card back. That entry shows also a finished card, with the list of its steps. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
+   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. A press on a
+   type folds the others away, so the website and **Continue** are in view. The arrow keys do not fold the list. The second
    screen shows the text from the website, up to three facts to fill in, the employees, and the rules that Shiba adds
    (`business-kits.ts`). The server puts the rules at the end of the workspace instructions, and another type replaces
-   them. The first result then comes from a chat with one of these employees, which offers an example message
-   (`starterMessages` in the employee's settings). **Change** on that step offers the ready-made jobs instead. A team has no other checklist: the ring
+   them. The answers stay in `sessionStorage` until they are saved, so a reload or **Not now** keeps them. The first result then comes from a chat with one of these employees, which offers an example message
+   (`starterMessages` in the employee's settings). Before that, the step for the AI key offers **See an example first**:
+   the message of the type's first employee, and an answer written in advance (`example-answers.ts`). It loads only when
+   a person opens it. **Change** on the step for the first result offers the ready-made jobs instead. A team has no other checklist: the ring
    at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
 3. The message box (`AskEmployee.tsx`). In a team it sends: the text waits in `runtime-drafts.ts`, and the
    employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
@@ -214,7 +228,7 @@ not show:
    the last one for each workspace. Without an employee, one line says how to hire or who to ask. That line
    hides while the setup asks its questions, because the answer adds the first employees.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
-   of its starter pack first. They hide while the setup asks its questions. Each job page says when the
+   of its starter pack first. A type with a note about private data (`keepOut`) gets the call job only when its pack names it. They hide while the setup asks its questions. Each job page says when the
    team has no AI key (`team-ai-gate.ts`, shared with the chat). Every job but SEO can fill in an example
    (`jobs/examples.ts`), so a person without a file or a call still gets a first result.
 5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A
@@ -424,6 +438,17 @@ runs, deliverables, integrations, receipts, and audit events. Cache it in the
 client runtime, invalidate it from realtime events, and keep one owner per
 collection.
 
+These rules hold for every read and change:
+
+- **A failed refresh.** `isTemporaryFailure` (`team-workspaces-client.ts`) is true for a network or server
+  error. Then keep the last answer on screen. Clear it on 401, 403 or 404, and when the answer has an unknown
+  form. The workspace check, the employee list and the team task list do this. A failed first read has nothing
+  to keep, so it shows the error.
+- **A late answer.** An answer belongs to the workspace that its request started in. Check that before you
+  store it (`put` in `work-mutations.ts`).
+- **Unsaved text.** A page that saves after a pause also saves when it closes (`saveOnLeave` in
+  `NotesEditor.tsx`). A card with two forms updates only the form that the person saved.
+
 The selected conversation can change before its socket identifies itself. Live
 tool runs may open review only when the socket confirms that conversation;
 changing socket identity discards buffered events from the previous one.
@@ -507,7 +532,20 @@ fetches, mutates, routes, formats, and renders five objects is not.
 Do not redesign visual styling at the same time as this structural migration.
 First make the product objects legible. Then polish the interface.
 
-## 11. Accessibility and touch on the employee surfaces
+## 11. Accessibility and touch
+
+These rules are for every page:
+
+- `src/app.tsx` has the only `<main>` of the dashboard. A view uses `<div>`, or `<section>` with a label.
+- A page has one `<h1>`, and each lower level follows the one above it. A page without a title on screen has an
+  `sr-only` one. A section that shows on two pages takes its level as a prop (`headingLevel` in `settings-sections.tsx`).
+- Each field has a label that is linked to it (`htmlFor` and `id`).
+- On a small screen, controls are 44 px high. Set the phone size first, then the desktop size from `sm:` or `lg:`, and
+  `touch:` for a large touch screen: `h-11 sm:h-7 touch:h-11`.
+
+A few older parts do not follow these rules yet. For example, Automations and most tabs of Memory have no `<h1>`, the
+employee form and its **Setup** tab skip a heading level, and the MCP servers list and the note chat have small buttons
+on a phone.
 
 The Employees list, the employee page and its sections are usable by keyboard
 and by touch alone.

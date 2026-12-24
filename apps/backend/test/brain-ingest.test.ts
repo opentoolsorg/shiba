@@ -4,8 +4,7 @@ import { acceptBrainClaim, pruneBrainVectors, stateBrainFact } from "../src/brai
 import { brainThreadContextBlock } from "../src/brain/brain-context.js";
 import {
   parseBrainExtractMessage,
-  roomTextParts,
-  runBrainExtraction,
+  sourceTextParts,
   setCompanyBrainEnabled,
 } from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
@@ -22,7 +21,7 @@ import {
   runBrainExtractionWrite,
 } from "../src/brain/brain-writer.js";
 import type { Env } from "../src/env.js";
-import { insertFileRecord } from "../src/files/files-store.js";
+import { archiveFile, insertFileRecord, updateFileDetails } from "../src/files/files-store.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
 import { createToolRegistry } from "../src/mcp-gateway.js";
 import {
@@ -95,8 +94,9 @@ async function fixture(options: { brain?: boolean } = {}) {
     scope: "personal" | "workspace",
     claims: Claim[],
     name = `doc-${++fileCount}.md`,
+    text = `Notes for ${name}`,
   ) {
-    objects.set(name, new TextEncoder().encode(`Notes for ${name}`));
+    objects.set(name, new TextEncoder().encode(text));
     replies.push(claims);
     const file = await insertFileRecord(env, {
       workspaceId,
@@ -293,7 +293,7 @@ describe("company brain extraction and reads", () => {
       f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE status='pending'").get(),
     ).toEqual({ n: 1 });
     f.replies.push([role("Engineer")]);
-    await runBrainExtraction(f.env, {
+    await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
       workspaceId: f.workspaceId,
       sourceKind: "file",
@@ -302,7 +302,7 @@ describe("company brain extraction and reads", () => {
     });
     expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 1 });
     expect(
-      await runBrainExtraction(f.env, {
+      await runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",
@@ -350,6 +350,39 @@ describe("company brain extraction and reads", () => {
     expect({ ...written, callsInWrites: [] }).toEqual(inline);
   });
 
+  it.each([
+    ["inline", false],
+    ["through the writer", true],
+  ])("fails a job when its text changed while the model read it, so the queue retries (%s)", async (_name, withWriter) => {
+    const f = await fixture();
+    const file = await f.ingest("workspace", [role("Engineer")]);
+    if (withWriter) brainWriterBinding(f.env);
+    const job = {
+      type: "brain-extract",
+      workspaceId: f.workspaceId,
+      sourceKind: "file",
+      sourceId: file.id,
+      version: 1,
+    } as const;
+    const values = () => f.sqlite.prepare("SELECT value FROM brain_claims").all();
+    const whileReading = (change: () => Promise<unknown>) =>
+      vi.mocked(f.env.AI.run).mockImplementationOnce((async () => {
+        await change();
+        return { response: JSON.stringify({ claims: [role("Architect")] }) };
+      }) as never);
+    // A new name changes what the model is shown, but not the version.
+    whileReading(() => updateFileDetails(f.env, file.id, { name: "renamed.md" }));
+    await expect(runBrainExtractionWrite(f.env, job)).rejects.toThrow(/changed while it was read/);
+    expect(values()).toEqual([{ value: "Engineer" }]);
+    f.replies.push([role("Architect")]);
+    expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ pending: 1 });
+    expect(values()).toEqual([{ value: "Architect" }]);
+    // A version that is gone needs no retry: the job ends and writes nothing.
+    whileReading(() => archiveFile(f.env, file.id));
+    expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ skipped: "stale" });
+    expect(values()).toEqual([{ value: "Architect" }]);
+  });
+
   it("registers the MCP tools when enabled and answers brain_lookup for the caller's workspace", async () => {
     const f = await fixture();
     await f.ingest("workspace", [role("Head of engineering")]);
@@ -386,7 +419,7 @@ describe("company brain extraction and reads", () => {
     expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
     // A job queued before the switch went off is skipped when it runs.
     expect(
-      await runBrainExtraction(f.env, {
+      await runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",
@@ -435,6 +468,32 @@ describe("company brain extraction and reads", () => {
     ).toMatchObject({ found: false });
   });
 
+  it("never shows the model a secret that starts where a chunk of the file starts", async () => {
+    const f = await fixture();
+    const secret = "hunter2-correct-horse";
+    // The second chunk starts 2,800 characters into the text, between the label and the secret.
+    const label = "Database password: ";
+    const text = `${"Atlas notes. ".repeat(300).slice(0, 2_800 - label.length)}${label}${secret} is for Atlas.\n${"More notes. ".repeat(300)}`;
+    await f.ingest("workspace", [], "long.md", text);
+    expect(f.sqlite.prepare("SELECT text FROM knowledge_chunks WHERE ordinal=1").get()).toMatchObject({
+      text: expect.stringMatching(/^hunter2/),
+    });
+    const prompts = vi.mocked(f.env.AI!.run).mock.calls.map(([, input]) => JSON.stringify(input)).filter((input) => input.includes("messages"));
+    expect(prompts.join()).toContain("is for Atlas");
+    expect(prompts.join()).not.toContain(secret);
+    // The overlap of two chunks is read once.
+    expect(prompts.join().split("is for Atlas")).toHaveLength(2);
+  });
+
+  it("makes one record when two writes look for the same new person at the same time", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    // Both writes found no record before either one added it.
+    const first = await store.createEntity(f.workspaceId, "person", "Mei Chen");
+    expect(await store.createEntity(f.workspaceId, "person", "mei chen")).toBe(first);
+    expect(await store.createEntity(f.workspaceId, "project", "Mei Chen")).not.toBe(first);
+  });
+
   it("never brings back a dismissed fact and never lets extraction change a confirmed one", async () => {
     const f = await fixture();
     const store = new BrainStore(f.env.AGENT_AUDIT);
@@ -445,7 +504,7 @@ describe("company brain extraction and reads", () => {
     await store.dismissClaim(f.workspaceId, pending.id, ADA);
     // The same file read again does not bring the dismissed fact back.
     f.replies.push([role("Engineer")]);
-    await runBrainExtraction(f.env, {
+    await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
       workspaceId: f.workspaceId,
       sourceKind: "file",
@@ -477,7 +536,7 @@ describe("company brain extraction and reads", () => {
     f.sqlite.prepare("UPDATE files SET version=2 WHERE id=?").run(file.id);
     f.sqlite.prepare("UPDATE knowledge_chunks SET version=2 WHERE source_id=?").run(file.id);
     f.replies.push([role("Architect")]);
-    await runBrainExtraction(f.env, {
+    await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
       workspaceId: f.workspaceId,
       sourceKind: "file",
@@ -533,7 +592,7 @@ describe("company brain extraction and reads", () => {
         .prepare("UPDATE knowledge_chunks SET version=? WHERE source_id=?")
         .run(version, file.id);
       f.replies.push([role(value, statedOn)]);
-      await runBrainExtraction(f.env, {
+      await runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",
@@ -692,9 +751,80 @@ describe("company brain extraction and reads", () => {
     expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(false);
   });
 
+  it("preserves existing pending facts when the model returns only a truncated envelope", async () => {
+    const f = await fixture();
+    const file = await f.ingest("workspace", [role("Engineer")]);
+    vi.mocked(f.env.AI.run).mockResolvedValueOnce({ response: '{"claims":[' } as never);
+    await expect(runBrainExtractionWrite(f.env, {
+      type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file",
+      sourceId: file.id, version: 1,
+    })).rejects.toThrow(/incomplete answer/);
+    expect(f.sqlite.prepare("SELECT value FROM brain_claims").all()).toEqual([{ value: "Engineer" }]);
+  });
+
+  it("writes dense source claims in bounded writer batches without retiring the earlier batches", async () => {
+    const f = await fixture();
+    let failSecondBatch = false;
+    class FlakyWriter extends BrainWriter {
+      protected override write(workspaceId: string, op: BrainWriteOp): Promise<Response> {
+        if (op.kind === "extraction" && op.read?.deferRetire && op.read.claims.length < 100 && failSecondBatch) {
+          failSecondBatch = false;
+          return Promise.resolve(Response.json({}, { status: 503 }));
+        }
+        return super.write(workspaceId, op);
+      }
+    }
+    const writer = brainWriterBinding(f.env, (ctx, env) => new FlakyWriter(ctx, env));
+    const claims = Array.from({ length: 120 }, (_, i) => role(`Role ${i}`));
+    const reading = f.ingest("workspace", claims.slice(0, 60), "dense.md", `${"x".repeat(99)}\n`.repeat(300));
+    f.replies.push(claims.slice(60));
+    const file = await reading;
+    expect(writer.calls).toHaveLength(3);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+    const job = {
+      type: "brain-extract" as const, workspaceId: f.workspaceId, sourceKind: "file" as const,
+      sourceId: file.id, version: 1,
+    };
+    const replacement = Array.from({ length: 120 }, (_, i) => role(`Changed role ${i}`));
+    failSecondBatch = true;
+    f.replies.push(replacement.slice(0, 60), replacement.slice(60));
+    await expect(runBrainExtractionWrite(f.env, job)).rejects.toThrow(/write failed/);
+    // The old facts are still present and the first 100 new claims are durable.
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 220 });
+    f.replies.push(replacement.slice(0, 60), replacement.slice(60));
+    const retry = await runBrainExtractionWrite(f.env, job);
+    expect(retry).toMatchObject({ pending: 20, known: 100 });
+    expect(writer.calls).toHaveLength(8);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE value LIKE 'Role %'").get()).toEqual({ n: 0 });
+    // An older self-hosted install without a writer must not delete earlier pending claims.
+    delete (f.env as Partial<Env>).BRAIN_WRITER;
+    f.replies.push(claims.slice(0, 60), claims.slice(60));
+    await expect(runBrainExtractionWrite(f.env, {
+      type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file",
+      sourceId: file.id, version: 1,
+    })).rejects.toThrow(/BRAIN_WRITER binding/);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+  });
+
+  it("reads a long file to its end, in parts, up to the limit for one document", async () => {
+    const f = await fixture();
+    // ingest() queues the first part's answer; this one is for the second part.
+    const text = `${"x".repeat(99)}\n`.repeat(300);
+    const reading = f.ingest("workspace", [role("Engineer")], "long.txt", text);
+    f.replies.push([{ ...role("Platform"), predicate: "team" }]);
+    await reading;
+    const values = f.sqlite.prepare("SELECT value FROM brain_claims ORDER BY value").all();
+    expect(values).toEqual([{ value: "Engineer" }, { value: "Platform" }]);
+
+    const huge = "y\n".repeat(200);
+    expect(sourceTextParts("file", huge, 4)).toHaveLength(10);
+    expect(sourceTextParts("room", huge, 4).length).toBeGreaterThan(10);
+  });
+
   it("redacts room text before it is split, so a secret's label and value stay together", () => {
     const text = `${"x".repeat(14)} password=hunter2secret`;
-    const parts = roomTextParts(text, 24);
+    const parts = sourceTextParts("room", text, 24);
     expect(parts.join("")).not.toContain("hunter2secret");
     expect(parts.join("")).toContain("[redacted]");
   });
@@ -730,7 +860,7 @@ describe("company brain extraction and reads", () => {
         )
         .all(sourceId);
     const rerun = (sourceId: string) =>
-      runBrainExtraction(f.env, {
+      runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",

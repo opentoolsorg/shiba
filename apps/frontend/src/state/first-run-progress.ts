@@ -1,10 +1,9 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppNavView } from "../app-navigation";
-import type { FirstRunProgressSnapshot, FirstRunStepId } from "../components/FirstRunWizard";
 import type { AuthMode } from "../identity";
 import { enableChecklist } from "../onboarding-checklist";
 import { opensFirstRunHere } from "../onboarding-journey";
-import { type FirstRunProgressUpdate, OnboardingProgressClient } from "../onboarding-progress-client";
+import { type FirstRunProgressSnapshot, type FirstRunProgressUpdate, OnboardingProgressClient } from "../onboarding-progress-client";
 
 /** The saved setup progress of the account, whether the setup screen shows, and the checklist that setup unlocks. */
 export function useFirstRunProgress({
@@ -52,14 +51,6 @@ export function useFirstRunProgress({
       Promise.reject(new Error("Onboarding progress client is unavailable."))
     );
   }, []);
-  const resumeFirstRunProgress = useCallback(
-    () => updateFirstRunProgress({ action: "resume" }),
-    [updateFirstRunProgress],
-  );
-  const saveFirstRunStep = useCallback(
-    (currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "step", currentStep }),
-    [updateFirstRunProgress],
-  );
   const checklistScope = teamWorkspaceId || orchestratorName;
   const checklistScopes = useMemo(
     // Keep both the exact personal checklist key and the canonical actor id: Access can
@@ -70,14 +61,6 @@ export function useFirstRunProgress({
   // First-task completion means a prepared task: saving any answer already assigns a draft ID,
   // so the draft's ID alone must never count as a started task.
   const draftTaskPrepared = firstRunProgress?.draftTask?.preparedAt != null;
-  const dismissFirstRunProgress = useCallback(
-    (currentStep: FirstRunStepId) => {
-      // Skipping the advanced setup guide earns the checklist just like skipping the setup conversation.
-      if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
-      return updateFirstRunProgress({ action: "dismiss", currentStep });
-    },
-    [checklistScope, draftTaskPrepared, updateFirstRunProgress],
-  );
   const dismissOutcomeSetup = useCallback(
     () => {
       if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
@@ -85,19 +68,13 @@ export function useFirstRunProgress({
     },
     [checklistScope, draftTaskPrepared, updateFirstRunProgress],
   );
-  // Closing setup without finishing or skipping is still an abandon for now: the checklist
-  // carries the remaining steps, so closing must unlock it too.
-  const closeFirstRunSetup = useCallback(() => {
-    if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
-    setShowFirstRun(false);
-  }, [checklistScope, draftTaskPrepared]);
   // Finishing setup (a prepared first task) or skipping it both earn the checklist.
   const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
   const setupDismissedAt = firstRunProgress?.dismissedAt ?? null;
   useEffect(() => {
     // Only credit progress owned by the current orchestrator; a stale snapshot from the previous
     // workspace must not enable or complete the new workspace's checklist. Personal progress never
-    // credits a team workspace: team completion comes from staging a verified team task.
+    // credits a team workspace.
     if (!checklistScope || teamWorkspaceId || firstRunProgressOwner !== orchestratorName) return;
     if (draftPreparedAt !== null) enableChecklist(checklistScope, true);
     // A saved dismissal from before the checklist existed still counts as skipping setup.
@@ -154,12 +131,8 @@ export function useFirstRunProgress({
     firstRunProgressClient,
     refreshFirstRunProgress,
     updateFirstRunProgress,
-    resumeFirstRunProgress,
-    saveFirstRunStep,
     checklistScope,
     checklistScopes,
-    dismissFirstRunProgress,
     dismissOutcomeSetup,
-    closeFirstRunSetup,
   };
 }

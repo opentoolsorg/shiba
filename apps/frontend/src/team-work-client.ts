@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { WorkspaceEvent, WorkspaceTaskPatch } from "@shiba/shared";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import type { TeamWorkItem, TeamWorkReviewerCandidate } from "./team-work-items";
-import { teamWorkspaceHeaders, teamWorkspaceRequest, TeamWorkspaceRequestError } from "./team-workspaces-client";
+import { isTemporaryFailure, teamWorkspaceHeaders, teamWorkspaceRequest, TeamWorkspaceRequestError } from "./team-workspaces-client";
 
 interface State {
   key: string;
@@ -12,9 +12,11 @@ interface State {
   readRevision: number;
   loading: boolean;
   error: string | null;
+  /** The last read failed for a moment, so `tasks` is the answer before it. */
+  stale: boolean;
   truncated: boolean;
 }
-const EMPTY: State = { key: "", tasks: [], reviewerCandidates: [], readRevision: 0, loading: false, error: null, truncated: false };
+const EMPTY: State = { key: "", tasks: [], reviewerCandidates: [], readRevision: 0, loading: false, error: null, stale: false, truncated: false };
 
 function taskPatch(event: WorkspaceEvent, workspaceId: string): WorkspaceTaskPatch | null {
   if (event.workspaceId !== workspaceId || !["task.created", "task.updated"].includes(event.kind)) return null;
@@ -101,7 +103,7 @@ export function useTeamWorkItems(
           const viewerIsAdmin = body.viewerIsAdmin === true;
           for (const patch of buffered.current.patches.values()) tasks = patchTeamWorkItems(tasks, patch, viewerIsAdmin);
           setState((state) => ({
-            key, tasks, viewerIsAdmin, readRevision: state.readRevision + 1, loading: false, error: null,
+            key, tasks, viewerIsAdmin, readRevision: state.readRevision + 1, loading: false, error: null, stale: false,
             truncated: body.truncated === true, reviewerCandidates: body.reviewerCandidates ?? [],
           }));
         }
@@ -110,7 +112,10 @@ export function useTeamWorkItems(
           denied = true; accessDenied.current = true;
         }
         if (current.current === key && !controller.signal.aborted && requestGeneration === generation) {
-          setState((state) => ({ ...EMPTY, key, readRevision: state.readRevision, error: error instanceof Error ? error.message : "Shared work is unavailable." }));
+          setState((state) => {
+            if (state.key === key && !state.error && isTemporaryFailure(error)) return { ...state, stale: true };
+            return { ...EMPTY, key, readRevision: state.readRevision, error: error instanceof Error ? error.message : "Shared work is unavailable." };
+          });
         }
       } finally {
         if (!denied && current.current === key && !controller.signal.aborted && requestGeneration === generation) {

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { OnboardingConflictError, OnboardingProgressClient } from "./onboarding-progress-client";
-import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
+import { type FirstRunProgressSnapshot, OnboardingConflictError, OnboardingProgressClient } from "./onboarding-progress-client";
 
 const initial: FirstRunProgressSnapshot = {
   currentStep: "channels", dismissedAt: null, connectionVerifiedAt: null,

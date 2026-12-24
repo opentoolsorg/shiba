@@ -30,12 +30,12 @@ const moreItems = () => screen.getAllByRole("menuitem").map((item) => item.textC
 describe("the desktop bar", () => {
   it("shows a word for each main area, and Settings at the end", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
-    expect(rows()).toEqual(["Agents", "Library", "Apps", "Automations", "More"]);
+    expect(rows()).toEqual(["Agents", "Library", "Apps", "Automations", "Skills", "More"]);
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
   it("leaves Automations out for a team, where it does not open", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" />);
-    expect(rows()).toEqual(["Agents", "Library", "Apps", "More"]);
+    expect(rows()).toEqual(["Agents", "Library", "Apps", "Skills", "More"]);
   });
   it.each(APP_AREAS)("opens $id in one step or from More, and marks it", ({ id, label, defaultView }) => {
     const onNavigate = vi.fn();
@@ -67,9 +67,9 @@ describe("the desktop bar", () => {
     expect(within(menu()).getAllByText(", 3 waiting")).toHaveLength(1);
   });
   it.each([
-    { who: "a person", team: false, brain: true, listed: ["All tasks", "Task queue", "Swarm", "Memory", "Skills", "Activity"] },
-    { who: "a team", team: true, brain: true, listed: ["All tasks", "Company brain", "Skills"] },
-    { who: "a team without the Company brain", team: true, brain: false, listed: ["All tasks", "Skills"] },
+    { who: "a person", team: false, brain: true, listed: ["All tasks", "Task queue", "Swarm", "Memory", "Activity"] },
+    { who: "a team", team: true, brain: true, listed: ["All tasks", "Company brain"] },
+    { who: "a team without the Company brain", team: true, brain: false, listed: ["All tasks"] },
   ])("lists under More the pages that open for $who", ({ team, brain, listed }) => {
     render(<AppNavRail activeView="custom-agents" onNavigate={vi.fn()} selectedWorkspaceId={team ? "workspace-1" : ""} companyBrainAvailable={brain} />);
     openMore();
@@ -185,7 +185,7 @@ describe("mobile navigation", () => {
       <AppNavRail activeView="work" onNavigate={vi.fn()} variant="sheet" onClose={onClose} selectedWorkspaceId="workspace-1" companyBrainAvailable={false}
         customAgentRecords={[employee("a", "Ada"), employee("s", "Shiba")]} onOpenEmployee={onOpenEmployee} onOpenSearch={vi.fn()} />,
     );
-    expect(rows()).toEqual(["Agents", "Ada", "Shiba", "Library", "Apps", "All tasks", "Skills", "Settings"]);
+    expect(rows()).toEqual(["Agents", "Ada", "Shiba", "Library", "Apps", "Skills", "All tasks", "Settings"]);
     expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
     fireEvent.click(within(menu()).getByRole("button", { name: "Shiba" }));
     expect(onOpenEmployee).toHaveBeenCalledWith("s");

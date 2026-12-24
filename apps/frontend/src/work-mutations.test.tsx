@@ -138,3 +138,21 @@ it("appends a comment optimistically and removes it if posting fails", async () 
   act(() => result.current.dismissError());
   expect(result.current.mutationError).toBeNull();
 });
+
+it("keeps a new task in its own workspace when the person switches before the answer", async () => {
+  const other = `ws_${"b".repeat(24)}`;
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => init?.method === "POST"
+    ? new Promise<Response>((resolve) => { finish = resolve; })
+    : Promise.resolve(ok({ workspaceId: url.includes(other) ? other : ws, tasks: [] }))));
+  const { result, rerender } = renderHook(({ id }) => useWorkTasks("a@x.co", id, true), { initialProps: { id: ws } });
+  await act(async () => {});
+  let created!: Promise<unknown>;
+  act(() => { created = result.current.create("Task of the first team"); });
+  rerender({ id: other });
+  await act(async () => { finish(ok({ task: row({ title: "Task of the first team" }) })); await created; });
+  expect(result.current.tasks).toEqual([]);
+  rerender({ id: ws });
+  await act(async () => {});
+  expect(result.current.tasks.map((task) => task.id)).toEqual(["t1"]);
+});

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage } from "@shiba/shared";
 import { queueRuntimeMessage } from "../../runtime-drafts";
+import { ComposerModelGateProvider } from "../ComposerModelGate";
 import { BotRuntimeChat } from "./BotRuntimeChat";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -212,6 +213,74 @@ describe("BotRuntimeChat", () => {
     await waitFor(() => expect(stateReads).toBeGreaterThan(1));
     expect(box.value).toBe("");
     expect(screen.getByText("hello?")).toBeTruthy();
+  });
+
+  describe("when the key or the account refuses a message", () => {
+    /** The server keeps each message. It refuses the first `refusals` messages and answers the next one. */
+    function refuse(code: "bad_key" | "no_credit" | "busy", refusals: number) {
+      const messages: EmployeeRuntimeMessage[] = [];
+      vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.includes("/runtime/state")) return json({ conversationId: "thread-1", messages: [...messages], memories: [], executions: [] });
+        if (!path.includes("/runtime/chat/stream")) throw new Error(`unexpected fetch ${path}`);
+        const { message } = JSON.parse(String(init?.body)) as { message: string };
+        messages.push({ ...user, id: `msg_${messages.length}`, content: message });
+        if (messages.length <= refusals) return streamResponse([{ type: "execution", execution }, { type: "error", error: "It was refused.", code, execution: { ...execution, status: "failed", code } }]);
+        messages.push(assistant);
+        return streamResponse([{ type: "done", execution, message: assistant, answer: assistant.content }]);
+      }));
+    }
+    const box = () => screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
+    const send = () => fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+
+    it.each(["bad_key", "no_credit"] as const)("puts the text back, leads to the AI settings and shows the message once after a second send (%s)", async (code) => {
+      refuse(code, 1);
+      const onOpenAiSettings = vi.fn();
+      render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" onOpenAiSettings={onOpenAiSettings} />);
+      fireEvent.change(box(), { target: { value: "hello?" } });
+      send();
+      expect((await screen.findByRole("alert")).textContent).toBe("It was refused.");
+      fireEvent.click(screen.getByRole("button", { name: "Open AI settings" }));
+      expect(onOpenAiSettings).toHaveBeenCalledOnce();
+      await waitFor(() => expect(box().value).toBe("hello?"));
+      await waitFor(() => expect((screen.getByRole("button", { name: "Send runtime message" }) as HTMLButtonElement).disabled).toBe(false));
+      send();
+      expect(await screen.findByText("Hello there")).toBeTruthy();
+      expect(within(screen.getByRole("log")).getAllByText("hello?")).toHaveLength(1);
+      expect(box().value).toBe("");
+      expect(screen.queryByRole("button", { name: "Open AI settings" })).toBeNull();
+    });
+
+    it("keeps what the person typed in the meantime, and gives no button to a person who cannot change the settings", async () => {
+      refuse("bad_key", 1);
+      render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+      fireEvent.change(box(), { target: { value: "hello?" } });
+      send();
+      fireEvent.change(box(), { target: { value: "One more thing" } });
+      await screen.findByRole("alert");
+      expect(box().value).toBe("One more thing");
+      expect(screen.queryByRole("button", { name: "Open AI settings" })).toBeNull();
+    });
+
+    it("gives no button for a fault that the settings do not end", async () => {
+      refuse("busy", 1);
+      render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" onOpenAiSettings={vi.fn()} />);
+      fireEvent.change(box(), { target: { value: "hello?" } });
+      send();
+      await screen.findByRole("alert");
+      expect(screen.queryByRole("button", { name: "Open AI settings" })).toBeNull();
+    });
+  });
+
+  it("switches Send off without a key, and connects the reason with the button and the message box", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ conversationId: "thread-1", messages: [], memories: [], executions: [] })));
+    render(<ComposerModelGateProvider value={{ blocked: true, notice: "Connect an AI key to chat with employees." }}><BotRuntimeChat agentId="agent-1" conversationId="thread-1" /></ComposerModelGateProvider>);
+    const box = screen.getByLabelText(/Runtime message/);
+    fireEvent.change(box, { target: { value: "hello?" } });
+    const send = screen.getByRole("button", { name: "Send runtime message" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    for (const control of [send, box])
+      expect(document.getElementById(control.getAttribute("aria-describedby")!)?.textContent).toBe("Connect an AI key to chat with employees.");
   });
 
   it("keeps the typed text and says why when another turn still runs", async () => {

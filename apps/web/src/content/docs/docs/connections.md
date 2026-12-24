@@ -31,9 +31,11 @@ If an account expires, choose **Reconnect** next to it. To replace an account th
 
 ## Connect an app in a team workspace
 
-You must be an owner or admin of the workspace.
+You must be an owner or admin of the workspace, and your email address must be verified. If it is not, **Apps** shows **Team apps need a verified email**. Choose **Send verification email**, open the link in the email and choose **Confirm email**. Then choose **Refresh verification status** in **Apps**.
 
-1. Select the team workspace and open **Apps**.
+If **Apps** says **This sign-in cannot use team apps**, sign in with a Shiba account that has a verified email. If you do not have one, ask the person who runs your Shiba.
+
+1. Select the team workspace and open **Apps**. Then open **Advanced → Accounts and access**.
 2. Under **Workspace-shared app accounts**, choose **Browse workspace app catalog** and pick the app.
 3. Read the sharing text and tick the box. Then choose **Continue to app sign-in**.
 4. Sign in with an account that you may share with this workspace.
@@ -79,7 +81,7 @@ In Slack, Teams, Discord and Telegram, the task stops without this card. Your ad
 
 **MCP** is a standard way to connect AI tools. You can add a remote MCP server or start from a preset.
 
-A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Apps → Advanced → MCP servers** and check the server and its sign-in. Then review and enable each tool.
+A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Apps → MCP servers** and check the server and its sign-in. Then review and enable each tool.
 
 To connect the other way, from an MCP client to Shiba, see [MCP clients](/docs/mcp/).
 

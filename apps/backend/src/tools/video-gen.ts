@@ -1,4 +1,6 @@
+import { Effect } from "effect";
 import { z } from "zod";
+import { RunFailure, runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import type { Env } from "../env.js";
 import { readUserProviderSecret } from "../user-provider-keys.js";
 import { getFile, insertFileRecord } from "../files/files-store.js";
@@ -103,9 +105,29 @@ export class GoogleVideoBackend implements VideoGenerationBackend {
 
 export interface VideoContext { runId: string; userId: string; workspaceId: string }
 
+interface VideoPolling { wait?: () => Promise<void>; maxPolls?: number }
+
+/**
+ * Starts one paid job and waits for it; null when the polls run out. An
+ * interrupt stops the wait at any point, not the provider's job.
+ */
+const runVideoJob = (backend: VideoGenerationBackend, start: () => Promise<string>, { wait, maxPolls = 60 }: VideoPolling) =>
+  Effect.gen(function* () {
+    const jobId = yield* tryRunPromise(start);
+    for (let attempt = 0; attempt < maxPolls; attempt++) {
+      yield* wait ? Effect.promise(wait) : Effect.sleep("10 seconds");
+      const job = yield* tryRunPromise(() => backend.poll(jobId));
+      if (job.status !== "pending") return job;
+    }
+    return null;
+  });
+
 /** Called only by the direct AI SDK tool after its human approval. */
-export async function generateVideo(env: Env, raw: unknown, context: VideoContext, options: {
-  backend?: VideoGenerationBackend; wait?: () => Promise<void>; maxPolls?: number;
+export async function generateVideo(env: Env, raw: unknown, context: VideoContext, options: VideoPolling & {
+  backend?: VideoGenerationBackend;
+  signal?: AbortSignal;
+  /** Gets the charge warning when `signal` stops a job that the provider may already have. */
+  onStopped?: (warning: string) => void;
 } = {}): Promise<Record<string, unknown>> {
   const parsed = videoInputSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Use a prompt, a duration from 3 to 8 seconds, aspect ratio 16:9, 9:16 or 1:1, and only the sources required by this mode." };
@@ -150,37 +172,38 @@ export async function generateVideo(env: Env, raw: unknown, context: VideoContex
     }
     const backend = options.backend ?? new GoogleVideoBackend(key ?? "");
     if (!(backend.supportedModes ?? ["text-to-video", "image-to-video"]).includes(videoMode(parsed.data))) return { ok: false, error: "This video mode is not available with the configured provider." };
+    if (options.signal?.aborted) return { ok: false, error: "Video generation was cancelled before it started." };
     submitted = true;
-    const jobId = sources.references || sources.video ? await backend.start(parsed.data, image, sources) : await backend.start(parsed.data, image);
-    const wait = options.wait ?? (() => new Promise<void>((resolve) => setTimeout(resolve, 10_000)));
-    for (let attempt = 0; attempt < (options.maxPolls ?? 60); attempt++) {
-      await wait();
-      const result = await backend.poll(jobId);
-      if (result.status === "failed") return { ok: false, error: "Video generation failed. Try another prompt." };
-      if (result.status === "pending") continue;
-      const bytes = new Uint8Array(result.mp4);
-      if (bytes.byteLength < 12 || bytes.byteLength > MAX_VIDEO_BYTES || new TextDecoder().decode(bytes.subarray(4, 8)) !== "ftyp") {
-        return { ok: false, error: "Video provider returned an invalid MP4." };
-      }
-      const storageKey = `outputs/videos/${crypto.randomUUID()}.mp4`;
-      await bucket.put(storageKey, bytes, { httpMetadata: { contentType: "video/mp4" }, customMetadata: { kind: "output", runId: context.runId, ownerId: context.userId } });
-      try {
-        const digest = await crypto.subtle.digest("SHA-256", bytes);
-        const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-        const file = await insertFileRecord(env, { workspaceId: context.workspaceId, scope: "personal", name: "Generated video.mp4", mime: "video/mp4", size: bytes.byteLength, r2Key: storageKey, sha256, createdBy: context.userId, ingestionState: "done" });
-        await insertMediaGeneration(env, file.id, context.workspaceId, context.userId, { kind: "video", mode: videoMode(parsed.data), model: "gemini-omni-1.2-flash", prompt: parsed.data.prompt, aspectRatio: parsed.data.aspectRatio, durationSeconds: parsed.data.duration, sourceIds: [parsed.data.sourceImageArtifactId, ...(parsed.data.referenceImageArtifactIds ?? []), parsed.data.referenceVideoArtifactId, parsed.data.sourceVideoArtifactId].filter((id): id is string => !!id), runId: context.runId });
-        return { ok: true, artifactId: file.id, key: storageKey, downloadPath: `/api/files/${file.id}/download`, mime: "video/mp4", bytes: bytes.byteLength };
-      } catch (error) {
-        // An insert may have succeeded before its read-back failed. Remove any
-        // matching record first; if D1 is unavailable, retain the private bytes.
-        await env.AGENT_AUDIT.prepare("DELETE FROM media_generations WHERE file_id IN (SELECT id FROM files WHERE r2_key=? AND created_by=?)").bind(storageKey, context.userId).run();
-        await env.AGENT_AUDIT.prepare("DELETE FROM files WHERE r2_key=? AND created_by=?").bind(storageKey, context.userId).run();
-        await bucket.delete(storageKey);
-        throw error;
-      }
+    const start = () => sources.references || sources.video ? backend.start(parsed.data, image, sources) : backend.start(parsed.data, image);
+    const job = await runWorkerEffect(runVideoJob(backend, start, options), { signal: options.signal });
+    if (!job) return { ok: false, error: "Video generation timed out. The provider may still charge for this job; check your account before retrying." };
+    if (job.status === "failed") return { ok: false, error: "Video generation failed. Try another prompt." };
+    const bytes = new Uint8Array(job.mp4);
+    if (bytes.byteLength < 12 || bytes.byteLength > MAX_VIDEO_BYTES || new TextDecoder().decode(bytes.subarray(4, 8)) !== "ftyp") {
+      return { ok: false, error: "Video provider returned an invalid MP4." };
     }
-    return { ok: false, error: "Video generation timed out. The provider may still charge for this job; check your account before retrying." };
-  } catch {
+    const storageKey = `outputs/videos/${crypto.randomUUID()}.mp4`;
+    await bucket.put(storageKey, bytes, { httpMetadata: { contentType: "video/mp4" }, customMetadata: { kind: "output", runId: context.runId, ownerId: context.userId } });
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const file = await insertFileRecord(env, { workspaceId: context.workspaceId, scope: "personal", name: "Generated video.mp4", mime: "video/mp4", size: bytes.byteLength, r2Key: storageKey, sha256, createdBy: context.userId, ingestionState: "done" });
+      await insertMediaGeneration(env, file.id, context.workspaceId, context.userId, { kind: "video", mode: videoMode(parsed.data), model: "gemini-omni-1.2-flash", prompt: parsed.data.prompt, aspectRatio: parsed.data.aspectRatio, durationSeconds: parsed.data.duration, sourceIds: [parsed.data.sourceImageArtifactId, ...(parsed.data.referenceImageArtifactIds ?? []), parsed.data.referenceVideoArtifactId, parsed.data.sourceVideoArtifactId].filter((id): id is string => !!id), runId: context.runId });
+      return { ok: true, artifactId: file.id, key: storageKey, downloadPath: `/api/files/${file.id}/download`, mime: "video/mp4", bytes: bytes.byteLength };
+    } catch (error) {
+      // An insert may have succeeded before its read-back failed. Remove any
+      // matching record first; if D1 is unavailable, retain the private bytes.
+      await env.AGENT_AUDIT.prepare("DELETE FROM media_generations WHERE file_id IN (SELECT id FROM files WHERE r2_key=? AND created_by=?)").bind(storageKey, context.userId).run();
+      await env.AGENT_AUDIT.prepare("DELETE FROM files WHERE r2_key=? AND created_by=?").bind(storageKey, context.userId).run();
+      await bucket.delete(storageKey);
+      throw error;
+    }
+  } catch (error) {
+    if (error instanceof RunFailure && error.code === "cancelled") {
+      const warning = "Video generation was cancelled. The provider may still charge for this job; check your account before retrying.";
+      options.onStopped?.(warning);
+      return { ok: false, error: warning };
+    }
     return { ok: false, error: submitted
       ? "Video generation could not be completed or saved. The provider may have charged for this job; check your account before retrying."
       : "Video generation is unavailable. Check your provider connection." };

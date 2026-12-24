@@ -51,7 +51,6 @@ export const CommandPalette = lazyView(() => import("./components/palette/Comman
 export const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
 export const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ default: m.InboxTab })));
 export const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
-export const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDraft").then((m) => ({ default: m.TeamOnboardingDraft })));
 export const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
 export const SettingsPage = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 export const SettingsPanel = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPanel })));

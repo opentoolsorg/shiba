@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { Env } from "../src/env.js";
 import { getFile, insertFileRecord } from "../src/files/files-store.js";
 import { createChatAgentMediaTools } from "../src/tools/chat-agent-tools.js";
@@ -8,7 +9,10 @@ import {
   type VideoGenerationBackend,
 } from "../src/tools/video-gen.js";
 import { readUserProviderSecret } from "../src/user-provider-keys.js";
+import { buildSessionAgentName } from "../src/web-sessions.js";
 
+vi.mock("@cloudflare/think", () => ({ Think: class {} }));
+vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 vi.mock("../src/files/files-store.js", () => ({ getFile: vi.fn(), insertFileRecord: vi.fn() }));
 vi.mock("../src/user-provider-keys.js", () => ({ readUserProviderSecret: vi.fn() }));
 
@@ -128,6 +132,47 @@ describe("video job lifecycle", () => {
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining("timed out") });
     expect(result.error).toContain("charge");
     expect(put).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the start request is open", () => new Promise<Response>(() => {})],
+    ["it waits for the video", async () => Response.json({ id: "job_1" })],
+  ])("stops at once when the person stops the chat while %s, and leaves the charge warning in the chat", async (_when, answer) => {
+    const { env, put } = fixture();
+    const controller = new AbortController();
+    const request = vi.fn<typeof fetch>(() => {
+      queueMicrotask(() => controller.abort());
+      return answer();
+    });
+    // A stop closes the stream, so the warning must reach the conversation without the tool result.
+    const addMessages = vi.fn(async () => {});
+    const orchestrator = Object.assign(Object.create(WorkOrchestrator.prototype) as object, {
+      env, name: buildSessionAgentName(context.userId, "11111111-1111-4111-8111-111111111111"), state: {}, addMessages,
+      messages: [{ id: "u1", role: "user", metadata: { shibaMode: "chat", shibaChatCreate: "video" } }],
+      employeeToolProfileId: () => undefined,
+    }) as unknown as WorkOrchestrator;
+    vi.stubGlobal("fetch", request);
+    try {
+      const result = await orchestrator.getTools().generate_video?.execute?.(input, {
+        toolCallId: "video-1", messages: [], context: undefined, abortSignal: controller.signal,
+      });
+      expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/cancelled.*may still charge/) });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(addMessages).toHaveBeenCalledExactlyOnceWith([{
+      id: "video-stopped:video-1", role: "assistant",
+      parts: [{ type: "text", text: expect.stringMatching(/cancelled.*may still charge/) }],
+    }], { mode: "upsert" });
+    expect(request).toHaveBeenCalledOnce();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("does not start a paid job after a stop", async () => {
+    const { env, backend } = fixture();
+    const result = await generateVideo(env, input, context, { backend, wait: async () => {}, signal: AbortSignal.abort() });
+    expect(result).toEqual({ ok: false, error: "Video generation was cancelled before it started." });
+    expect(backend.start).not.toHaveBeenCalled();
   });
 
   it("does not expose provider exception details or retry creation", async () => {

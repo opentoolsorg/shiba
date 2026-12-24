@@ -18,6 +18,8 @@ function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee, onOpenHome }
         const canManage = workspace.membership.role !== "member";
         return (
           <>
+            {/* The panels below start at level 3. */}
+            <h2 className="sr-only">AI key and credits</h2>
             <WorkspaceAiPanel
               workspaceId={workspaceId}
               canManage={canManage}
@@ -25,7 +27,7 @@ function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee, onOpenHome }
               onChatWithEmployee={onChatWithEmployee}
               onOpenHome={onOpenHome}
             />
-            <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={canManage} />
+            <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={canManage} hideUntilUsed />
             <UsageBreakdownCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} />
             <More><button type="button" className={settingsActionClass} onClick={() => onSelectSection("billing")}>Balance and top-up history<span aria-hidden="true">→</span></button></More>
           </>
@@ -41,7 +43,7 @@ export function AiSettings({ workspaceId, onSelectSection, onChatWithEmployee, o
     <SettingsPageFrame title="AI and spending" description={workspaceId ? "The AI key of this team, its credits, and where the money goes." : "Your AI accounts, your credits, and where the money goes."}>
       {workspaceId ? <TeamAi key={workspaceId} workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} /> : (
         <>
-          <SettingsSectionBody section="providers" />
+          <SettingsSectionBody section="providers" headingLevel={2} />
           <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} />
           <UsageBreakdownCard sessionId="" sessionApiAvailable={false} />
           <More>

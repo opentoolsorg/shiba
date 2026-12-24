@@ -80,6 +80,8 @@ describe("team workspace settings", () => {
     await loaded();
     expect(screen.getByRole("button", { name: "General" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Workspace details")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Acme team");
+    expect(screen.getByRole("heading", { level: 2, name: "Workspace details" })).toBeTruthy();
   });
 
   it("requires an explicit authenticated accept click and sends only a JSON token", async () => {

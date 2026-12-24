@@ -1,8 +1,12 @@
-import type { AdReportInput, AgentJob, AgentJobSummary, CallFollowupInput, ContentDraftInput, DataQuestionInput, KnowledgeFile, MeetingPrepInput, SeoBriefInput, SeoRefreshInput } from "@shiba/shared";
+import type { AdReportInput, AgentJob, AgentJobSummary, CallFollowupInput, ContentDraftInput, DataQuestionInput, EmployeeRuntimeErrorCode, KnowledgeFile, MeetingPrepInput, SeoBriefInput, SeoRefreshInput } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 /** A failed job still has a row, so the list can show it with its reason. */
-export class JobRequestError extends Error {}
+export class JobRequestError extends Error {
+  constructor(message: string, readonly code?: EmployeeRuntimeErrorCode) {
+    super(message);
+  }
+}
 
 async function jobRequest<T>(path: string, workspaceId: string | null, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -14,10 +18,11 @@ async function jobRequest<T>(path: string, workspaceId: string | null, init: Req
       ...(init.body ? { "Content-Type": "application/json" } : {}),
     },
   });
-  const body = (await response.json().catch(() => ({}))) as T & { error?: unknown };
+  const body = (await response.json().catch(() => ({}))) as T & { error?: unknown; code?: EmployeeRuntimeErrorCode };
   if (!response.ok)
     throw new JobRequestError(
       typeof body.error === "string" ? body.error : `The request failed (${response.status}).`,
+      body.code,
     );
   return body;
 }

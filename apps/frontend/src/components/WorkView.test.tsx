@@ -537,6 +537,12 @@ describe("WorkView", () => {
     expect(screen.getByText("0 open")).toBeTruthy();
   });
 
+  it("keeps the tasks on screen and says so when a refresh failed", () => {
+    render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} sharedTasksStale />);
+    expect(screen.getByText("Shiba could not refresh the tasks. It tries again.")).toBeTruthy();
+    expect(screen.getByText(sharedTask.title)).toBeTruthy();
+  });
+
   it("shows work from a chat read-only, with its owner and the way to the chat", () => {
     const onOpenSharedTask = vi.fn();
     const props = { workspaceId: "workspace-1", sharedTasks: [sharedTask], onUpdateTask: vi.fn(), onArchiveTask: vi.fn(), onCommentTask: vi.fn(), onOpenSharedTask };

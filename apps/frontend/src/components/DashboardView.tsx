@@ -12,6 +12,7 @@ import { canChatWith, EmployeeBoard } from "./employees/EmployeeBoard";
 import { RoutineResults } from "./employees/RoutineResults";
 import { FIRST_WORK, starterJobs } from "./first-work";
 import { type NeedsYouActions, NeedsYouEntry, useNeedsYouRows } from "./NeedsYouEntry";
+import { SkeletonLines } from "./surface";
 import { NOTHING_SHOWN, TeamStartCard, type TeamStartCardProps } from "./TeamStartCard";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 import { MainCard } from "./ui/ContextPanel";
@@ -23,7 +24,7 @@ export interface DashboardViewProps {
   /** The same list and actions as the Needs you page. */
   needsYou: { items: readonly NeedsYouItem[]; failed?: boolean; actions: NeedsYouActions };
   /** The first steps of a team workspace. */
-  teamStart?: Omit<TeamStartCardProps, "quiet" | "onShown" | "onBusiness">;
+  teamStart?: Omit<TeamStartCardProps, "quiet" | "onShown" | "onReady" | "onBusiness">;
   /** Requests for access, on the personal Home of the first account. */
   start?: ReactNode;
   /** Why the personal connection does not work now. */
@@ -104,6 +105,7 @@ export function DashboardView({
 }: DashboardViewProps): JSX.Element {
   const surfaces = useEmployeeSurfaces(workspaceId);
   const [setup, setSetup] = useState(NOTHING_SHOWN);
+  const [startReady, setStartReady] = useState(false);
   const [business, setBusiness] = useState<BusinessType>();
   const [drafting, setDrafting] = useState(false);
   const access = new Map(surfaces.data?.employees.map((surface) => [surface.employeeId, surface]));
@@ -129,45 +131,49 @@ export function DashboardView({
           {workspaceId ? <AppRequestsNotice workspaceId={workspaceId} onReview={() => onNavigate("marketplace")} /> : null}
 
           {teamStart ? (
-            <TeamStartCard key={`${teamStart.workspaceId}:${teamStart.actorId}`} {...teamStart} quiet={drafting} onShown={setSetup} onBusiness={setBusiness} />
+            <TeamStartCard key={`${teamStart.workspaceId}:${teamStart.actorId}`} {...teamStart} quiet={drafting} onShown={setSetup} onReady={setStartReady} onBusiness={setBusiness} />
           ) : start}
 
-          {chatable.length || (employeesLoading && !employees.length) ? (
-            <AskEmployee workspaceId={workspaceId} employees={chatable} quiet={setupIsMain} onAsk={onAskEmployee} onDraft={setDrafting} />
-          ) : employeesError || ((setup.jobs || setup.hires) && !employees.length) ? null : (
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-(--fg)">
-              {employees.length ? <p>You can see the AI employees here, but not chat with them. Ask an owner or admin for access.</p>
-                : onHireEmployee ? <><p>Hire your first AI employee. Then tell it here what you need done.</p><button type="button" onClick={onHireEmployee} className={setupIsMain ? viewButtonClass : primaryButtonClass}>Hire an employee</button></>
-                  : <p>No AI employee works here yet. Ask an owner or admin of this workspace to hire one.</p>}
-            </div>
-          )}
+          {teamStart && !startReady ? (
+            <div role="status" aria-busy="true" aria-label="Loading Home"><SkeletonLines rows={4} /></div>
+          ) : <>
+            {chatable.length || (employeesLoading && !employees.length) ? (
+              <AskEmployee workspaceId={workspaceId} employees={chatable} quiet={setupIsMain} onAsk={onAskEmployee} onDraft={setDrafting} />
+            ) : employeesError || ((setup.jobs || setup.hires) && !employees.length) ? null : (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-(--fg)">
+                {employees.length ? <p>You can see the AI employees here, but not chat with them. Ask an owner or admin for access.</p>
+                  : onHireEmployee ? <><p>Hire your first AI employee. Then tell it here what you need done.</p><button type="button" onClick={onHireEmployee} className={setupIsMain ? viewButtonClass : primaryButtonClass}>Hire an employee</button></>
+                    : <p>No AI employee works here yet. Ask an owner or admin of this workspace to hire one.</p>}
+              </div>
+            )}
 
-          {setup.jobs ? null : (
-            <section aria-label="Ready-made jobs">
-              <ul className="flex flex-wrap gap-2">
-                {starterJobs(business).map((kind) => (
-                  <li key={kind}><button type="button" className={viewButtonClass} onClick={() => onStartJob(kind)}>{FIRST_WORK[kind].starter}</button></li>
-                ))}
-              </ul>
-            </section>
-          )}
+            {setup.jobs || setup.hires ? null : (
+              <section aria-label="Ready-made jobs">
+                <ul className="flex flex-wrap gap-2">
+                  {starterJobs(business).map((kind) => (
+                    <li key={kind}><button type="button" className={viewButtonClass} onClick={() => onStartJob(kind)}>{FIRST_WORK[kind].starter}</button></li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-          {workspaceId ? <RoutineResults workspaceId={workspaceId} onOpen={onOpenEmployeeTasks ?? onOpenEmployee} /> : null}
+            {workspaceId ? <RoutineResults workspaceId={workspaceId} onOpen={onOpenEmployeeTasks ?? onOpenEmployee} /> : null}
 
-          <EmployeeBoard
-            employees={employees}
-            statusFor={employeeStatusFor}
-            latestWorkFor={latestWorkFor}
-            loading={employeesLoading}
-            failed={Boolean(employeesError)}
-            onRetry={onRetryEmployees}
-            onHire={onHireEmployee}
-            surfaces={surfaces}
-            onOpen={onOpenEmployee}
-            onOpenRoster={() => onNavigate("custom-agents")}
-            onChat={onChatWithEmployee}
-            onOpenSlack={onOpenEmployeeSlack}
-          />
+            <EmployeeBoard
+              employees={employees}
+              statusFor={employeeStatusFor}
+              latestWorkFor={latestWorkFor}
+              loading={employeesLoading}
+              failed={Boolean(employeesError)}
+              onRetry={onRetryEmployees}
+              onHire={onHireEmployee}
+              surfaces={surfaces}
+              onOpen={onOpenEmployee}
+              onOpenRoster={() => onNavigate("custom-agents")}
+              onChat={onChatWithEmployee}
+              onOpenSlack={onOpenEmployeeSlack}
+            />
+          </>}
         </div>
       </div>
     </MainCard>

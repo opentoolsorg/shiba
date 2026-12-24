@@ -211,8 +211,6 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     main: locked ? "src/installer-lock.ts" : base.main,
     // `.env` is the whole truth here, so a setting removed from it must not survive.
     keep_vars: false,
-    // Without this, Wrangler asks for no Worker logs, and they are the only error record of an install without Sentry.
-    observability: { enabled: true },
     workers_dev: deployment.usesWorkersDev,
     preview_urls: false,
     ...(deployment.usesWorkersDev ? {} : { routes: [{ pattern: deployment.workerHost, custom_domain: true }] }),
@@ -235,7 +233,7 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     vectorize: base.vectorize.map((index) => ({ ...index, index_name: scoped(index.index_name) })),
     queues: {
       producers: base.queues.producers.map((producer) => ({ ...producer, queue: scoped(producer.queue) })),
-      // A locked Worker throws on queue delivery. Leave messages queued until open.
+      // A new install gets its consumers in the open phase. Wrangler keeps those of an existing install, and the locked Worker puts each job back.
       consumers: locked ? [] : base.queues.consumers.map((consumer) => ({
         ...consumer, queue: scoped(consumer.queue),
         ...(consumer.dead_letter_queue ? { dead_letter_queue: scoped(consumer.dead_letter_queue) } : {}),

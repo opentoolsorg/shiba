@@ -88,9 +88,10 @@ test("an install keeps the container name that its Worker already uses", () => {
   assert.equal(config.exports.Sandbox!.container, "shiba-ai-coworker-sandbox");
 });
 
-test("an install and a preview keep their Worker logs", () => {
-  assert.deepEqual(selfHost().observability, { enabled: true });
-  assert.deepEqual(preview().observability, { enabled: true });
+test("an install and a preview keep the Worker logs and their privacy settings", () => {
+  for (const config of [selfHost(), preview()]) {
+    assert.deepEqual(config.observability, { redact_query_string: true, logs: { enabled: true, invocation_logs: false } });
+  }
 });
 
 test("a second KV namespace or database stops the deploy, because both would get one id", () => {

@@ -43,6 +43,18 @@ describe("explicit bootstrap verification", () => {
     expect(screen.queryByText(/owner@example.test/)).toBeNull(); expect(screen.queryByRole("button", { name: "Send verification email" })).toBeNull();
     expect(fetcher.mock.calls.every(call => (call[1] as RequestInit).method === "GET")).toBe(true);
   });
+  it("shows the caller's words when this sign-in is not the first account", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "no" }, 401)));
+    render(<BootstrapVerificationPanel identityKey="member" otherSignIn={<p>Use another sign-in.</p>} />);
+    expect(await screen.findByText("Use another sign-in.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull(); expect(screen.queryByRole("button")).toBeNull();
+  });
+  it("keeps the panel and its refresh when the status is only unavailable for now", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: "down" }, 503)));
+    render(<BootstrapVerificationPanel identityKey="owner" otherSignIn={<p>Use another sign-in.</p>} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("Use another sign-in.")).toBeNull(); expect(screen.getByRole("button", { name: "Refresh verification status" })).toBeTruthy();
+  });
   it("clears the fragment in StrictMode without sending or logging the proof, and confirms only on click", async () => {
     window.history.replaceState(null, "", `/app/?verify=bootstrap#bootstrapVerification=${JWT}`);
     const fetcher = vi.fn(async (_url: string, _options: RequestInit) => json({ verified: true })); vi.stubGlobal("fetch", fetcher);

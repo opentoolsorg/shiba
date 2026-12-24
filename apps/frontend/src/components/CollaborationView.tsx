@@ -1760,7 +1760,7 @@ function ScopedCollaborationView({
           />
         </div>
 
-        <main className={`relative flex min-h-0 min-w-0 flex-1 bg-(--card) ${roomShown ? "" : "@max-3xl/view:hidden"}`}>
+        <div className={`relative flex min-h-0 min-w-0 flex-1 bg-(--card) ${roomShown ? "" : "@max-3xl/view:hidden"}`}>
           {detail ? null : <AllConversationsButton className="absolute left-1 top-1.5" onClick={() => setShowRooms(true)} />}
           {detail ? (
             <>
@@ -2366,7 +2366,7 @@ function ScopedCollaborationView({
             ) : (
               <EmptyState className="m-auto" icon={MessagesSquare} description="Choose a chat, or start one with New chat." />
             )}
-        </main>
+        </div>
       </div>
     </section>
   );

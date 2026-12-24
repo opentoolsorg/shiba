@@ -120,5 +120,7 @@ describe("RemoteAccessView in a plain browser", () => {
     render(<RemoteAccessView />);
     await waitFor(() => expect(screen.getByText(/No computers paired/i)).toBeTruthy());
     expect(screen.queryByText("Local runtime")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Remote Access");
+    expect(screen.getByRole("heading", { level: 2, name: "Computers" })).toBeTruthy();
   });
 });

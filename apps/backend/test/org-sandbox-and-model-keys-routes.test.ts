@@ -4,10 +4,18 @@ import type { Env } from "../src/env.js";
 import { handleOrgModelKeys } from "../src/org-model-keys-routes.js";
 import { getDecryptedOrgModelKey, setOrgModelKey } from "../src/org-model-keys-store.js";
 import { handleOrgSandboxSettings } from "../src/org-sandbox-routes.js";
-import { createTeamWorkspace } from "../src/team-workspaces-store.js";
+import { readTeamStart } from "../src/team-start.js";
+import {
+  acceptTeamWorkspaceInvitation,
+  changeTeamWorkspaceMember,
+  createTeamWorkspace,
+  createTeamWorkspaceInvitation,
+} from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 describe("org sandbox and model keys routes security", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   const hexKey = "ab".repeat(32);
 
   class FakeD1 {
@@ -96,6 +104,7 @@ describe("org sandbox and model keys routes security", () => {
     } as unknown as Env;
 
     const secretKey = "sk-super-secret-key-1234";
+    vi.stubGlobal("fetch", async () => Response.json({ data: [] }));
 
     // PUT key on loopback host
     const putReq = new Request("http://127.0.0.1/api/org/model-keys/anthropic", {
@@ -239,6 +248,7 @@ describe("company AI key of a team workspace", () => {
     const { a, call, sqlite } = await setup();
     const owner = { as: OWNER_A, workspace: a };
     const member = { as: MEMBER_A, workspace: a };
+    provider(() => Response.json({ content: [] }));
     const choice = { provider: "anthropic", dailyReplyLimit: 50 };
 
     expect(await call("PUT", "/settings", { ...owner, body: choice })).toMatchObject({
@@ -268,8 +278,28 @@ describe("company AI key of a team workspace", () => {
       backgroundModel: "claude-haiku-5-5",
       dailyReplyLimit: 50,
       repliesToday: 0,
+      managers: [OWNER_A],
     });
     expect((await call("GET", "", member)).text).not.toContain("4321");
+  });
+
+  it("tells a member to ask the person who invited them, and Home names the same one", async () => {
+    const { env, a, call } = await setup();
+    const boss = "boss@example.test", hired = "hired@example.test";
+    const invite = async (from: string, email: string, role: string) =>
+      acceptTeamWorkspaceInvitation(env, email, (await createTeamWorkspaceInvitation(env, a, from, { email, role })).token);
+    // The person who set the workspace up is its first owner, and not the boss of the people in it.
+    await invite(OWNER_A, boss, "owner");
+    await invite(boss, hired, "member");
+    const asked = async (viewer: string) => {
+      const { managers } = (await call("GET", "/settings", { as: viewer, workspace: a })).body.settings;
+      expect((await readTeamStart(env, a, viewer)).managers).toEqual(managers);
+      return managers;
+    };
+    expect(await asked(hired)).toEqual([boss]);
+    expect(await asked(MEMBER_A)).toEqual([OWNER_A, boss]);
+    await changeTeamWorkspaceMember(env, a, OWNER_A, boss, { role: "member", expectedVersion: 1 });
+    expect(await asked(hired)).toEqual([OWNER_A]);
   });
 
   it("refuses every write and test from a member", async () => {
@@ -348,72 +378,141 @@ describe("company AI key of a team workspace", () => {
     expect(pasted.status).toBe(400);
     expect(pasted.text).not.toContain("sk-one");
     env.MODEL_CREDENTIAL_KEY = "";
+    provider(() => Response.json({ output: [] }));
     const unsaved = await call("PUT", "/openai", { ...owner, body: { apiKey: KEY } });
     expect(unsaved.status).toBe(503);
     expect(unsaved.text).not.toContain("4321");
   });
 
-  it("checks a stored OpenRouter key and the models that the account may use", async () => {
-    const { a, call, env } = await setup();
-    await setOrgModelKey(env, `team:${a}`, "openrouter", KEY);
-    const sent = provider((url) =>
-      url.endsWith("/key") ? Response.json({ data: { label: PROVIDER_TEXT } }) : Response.json({ data: [{ id: "anthropic/claude-sonnet-5.6" }] }),
-    );
-    const test = (backgroundModel: string) =>
-      call("POST", "/test", {
-        as: OWNER_A,
-        workspace: a,
-        body: { provider: "openrouter", model: "anthropic/claude-sonnet-5.6:nitro", backgroundModel },
-      });
-    expect((await test("anthropic/claude-sonnet-5.6")).body).toEqual({ ok: true, message: "OpenRouter accepted the key and the models." });
-    expect((await test("acme/none")).body).toEqual({
-      ok: false,
-      message: "The key works, but OpenRouter does not offer acme/none for it. Choose another model.",
-    });
-    expect(sent[0]?.url).toBe("https://openrouter.ai/api/v1/key");
-    expect(sent[1]?.url).toBe("https://openrouter.ai/api/v1/models/user?limit=1000");
-    for (const { init } of sent) {
-      expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${KEY}`);
-      expect(init?.redirect).toBe("manual");
-    }
-  });
-
-  it("asks the provider for each chosen model", async () => {
-    const { a, call } = await setup();
-    const sent = provider((url) => new Response(PROVIDER_TEXT, { status: url.endsWith("/gone") ? 404 : 200 }));
-    const answer = await call("POST", "/test", {
-      as: OWNER_A,
-      workspace: a,
-      body: { provider: "anthropic", apiKey: KEY, model: "claude-sonnet-5-6", backgroundModel: "gone" },
-    });
-    expect(answer.body).toEqual({ ok: false, message: "The key works, but Anthropic does not offer gone for it. Choose another model." });
-    expect(sent.map((request) => request.url)).toEqual([
-      "https://api.anthropic.com/v1/models",
-      "https://api.anthropic.com/v1/models/claude-sonnet-5-6",
-      "https://api.anthropic.com/v1/models/gone",
-    ]);
-  });
+  /** What each provider answers with, in the shape of its own documentation. */
+  const ANSWERS = {
+    anthropic: { content: [{ type: "text", text: "OK" }], stop_reason: "end_turn" },
+    // A thinking model can use up the limit first. The account still works.
+    openai: { status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, error: null, output: [] },
+    google: { candidates: [{ content: { role: "model" }, finishReason: "MAX_TOKENS" }] },
+    openrouter: { choices: [{ message: { content: "OK" }, finish_reason: "stop" }] },
+    xai: { choices: [{ message: { content: "" }, finish_reason: "length" }] },
+  } as const;
+  const TEXT = "Reply with the word OK.";
+  const MESSAGES = [{ role: "user", content: TEXT }];
 
   it.each([
-    ["openai", 401, "OpenAI refused this key."],
-    ["google", 400, "Google Gemini refused this key."],
-    ["openai", 403, "or the key may not read the model list."],
-    ["openrouter", 402, "The OpenRouter account is out of credit."],
-    ["xai", 429, "xAI is busy"],
-    ["openai", 302, "OpenAI could not check the key."],
-    ["openai", 0, "OpenAI did not answer."],
-  ])("explains a %s answer of %i in plain words", async (name, status, message) => {
+    ["anthropic", "https://api.anthropic.com/v1/messages", "x-api-key", KEY, { model: "m-1", max_tokens: 64, messages: MESSAGES }],
+    ["openai", "https://api.openai.com/v1/responses", "authorization", `Bearer ${KEY}`, { model: "m-1", input: TEXT, max_output_tokens: 64, store: false }],
+    ["google", "https://generativelanguage.googleapis.com/v1beta/models/m-1:generateContent", "x-goog-api-key", KEY,
+      { contents: [{ role: "user", parts: [{ text: TEXT }] }], generationConfig: { maxOutputTokens: 64 } }],
+    ["openrouter", "https://openrouter.ai/api/v1/chat/completions", "authorization", `Bearer ${KEY}`, { model: "m-1", messages: MESSAGES, max_completion_tokens: 64 }],
+    ["xai", "https://api.x.ai/v1/chat/completions", "authorization", `Bearer ${KEY}`, { model: "m-1", messages: MESSAGES, max_completion_tokens: 64 }],
+  ] as const)("asks the chosen %s model for one very short answer, once", async (name, url, header, value, body) => {
     const { a, call } = await setup();
+    const sent = provider(() => Response.json(ANSWERS[name]));
+    const answer = await call("POST", "/test", { as: OWNER_A, workspace: a, body: { provider: name, apiKey: KEY, model: "m-1", backgroundModel: "m-1" } });
+    expect(answer.body).toEqual({ ok: true, message: expect.stringMatching(/ answered\. The key works\.$/) });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ url, init: { method: "POST", redirect: "manual" } });
+    const headers = new Headers(sent[0]?.init?.headers);
+    expect(headers.get(header)).toBe(value);
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(JSON.parse(String(sent[0]?.init?.body))).toEqual(body);
+  });
+
+  it("asks only if the background model exists, and checks a stored key", async () => {
+    const { a, call, env } = await setup();
+    await setOrgModelKey(env, `team:${a}`, "anthropic", KEY);
+    let status = 404;
+    const sent = provider((url) => url.endsWith("/messages") ? Response.json(ANSWERS.anthropic) : new Response(PROVIDER_TEXT, { status }));
+    const test = () => call("POST", "/test", { as: OWNER_A, workspace: a, body: { provider: "anthropic", model: "claude-sonnet-5-6", backgroundModel: "gone" } });
+    expect((await test()).body).toEqual({ ok: false, message: "The key works, but Anthropic does not offer gone for it. Choose another model." });
+    expect(sent.map(({ url, init }) => [init?.method ?? "GET", url])).toEqual([
+      ["POST", "https://api.anthropic.com/v1/messages"],
+      ["GET", "https://api.anthropic.com/v1/models/gone"],
+    ]);
+    // A key that may not read the list still answers, so this is no reason to refuse it.
+    status = 403;
+    expect((await test()).body.ok).toBe(true);
+  });
+
+  it("reads the OpenRouter models that the account may use", async () => {
+    const { a, call } = await setup();
+    const sent = provider((url) => Response.json(url.endsWith("/completions") ? ANSWERS.openrouter : { data: [{ id: "acme/small" }] }));
+    const test = (backgroundModel: string) =>
+      call("POST", "/test", { as: OWNER_A, workspace: a, body: { provider: "openrouter", apiKey: KEY, model: "acme/large", backgroundModel } });
+    expect((await test("acme/small:nitro")).body.ok).toBe(true);
+    expect((await test("acme/none")).body.message).toBe("The key works, but OpenRouter does not offer acme/none for it. Choose another model.");
+    expect(sent[1]?.url).toBe("https://openrouter.ai/api/v1/models/user?limit=1000");
+    for (const { init } of sent) expect(init?.redirect).toBe("manual");
+  });
+
+  const refusal = (message: string, more: Record<string, unknown> = {}) => ({ error: { message, ...more } });
+  it.each([
+    // A refusal: nothing is stored.
+    ["openai", 401, refusal(PROVIDER_TEXT), "OpenAI refused this key. Check that you copied all of it.", false],
+    ["google", 400, refusal("API key not valid. Please pass a valid API key.", { status: "INVALID_ARGUMENT" }), "Google Gemini refused this key.", false],
+    ["xai", 400, { code: "invalid argument", error: PROVIDER_TEXT }, "xAI refused this key.", false],
+    ["anthropic", 403, refusal("No access", { type: "permission_error" }), "or the key may not use m-1.", false],
+    ["anthropic", 400, refusal("Your credit balance is too low to access the Anthropic API.", { type: "invalid_request_error" }), "The Anthropic account has no credit", false],
+    ["openai", 429, refusal("No balance", { code: "credit_balance_exhausted" }), "The OpenAI account has no credit", false],
+    ["google", 402, refusal("Pay first"), "The Google Gemini account has no credit", false],
+    ["xai", 403, { code: "denied", error: "Your newly created team doesn't have any credits yet." }, "The xAI account has no credit", false],
+    ["openrouter", 402, refusal("Insufficient credits", { code: 402 }), "The OpenRouter account has no credit", false],
+    ["openrouter", 200, refusal("Insufficient credits", { code: 402 }), "The OpenRouter account has no credit", false],
+    ["openai", 404, refusal("No such model", { code: "model_not_found" }), "The key works, but OpenAI does not offer m-1 for it.", false],
+    ["openrouter", 400, refusal("m-1 is not a valid model ID"), "OpenRouter does not offer m-1 for it.", false],
+    ["openai", 403, refusal("Country, region, or territory not supported"), "OpenAI gave no answer with m-1.", false],
+    // The provider said nothing about the key.
+    ["anthropic", 429, refusal("Slow down", { type: "rate_limit_error" }), "Anthropic is busy, or the account reached its limit.", true],
+    ["anthropic", 529, refusal("Overloaded", { type: "overloaded_error" }), "Anthropic is busy", true],
+    ["openrouter", 200, { choices: [{ finish_reason: "error", error: { code: 502, message: PROVIDER_TEXT } }] }, "OpenRouter is busy", true],
+    ["openai", 500, refusal(PROVIDER_TEXT.replace("API key", "thing")), "OpenAI could not check the key.", true],
+    ["openai", 302, refusal(PROVIDER_TEXT), "OpenAI could not check the key.", true],
+    ["openai", 0, {}, "OpenAI did not answer.", true],
+  ] as [string, number, unknown, string, boolean][])("explains a %s answer of %i in plain words: %j", async (name, status, body, message, open) => {
+    const { a, call, env } = await setup();
     const log = vi.spyOn(console, "error");
+    await setOrgModelKey(env, `team:${a}`, name as "openai", "sk-old-key");
     provider(() => {
       if (status === 0) throw new Error(`fetch failed for ${KEY}`);
-      return new Response(PROVIDER_TEXT, { status, headers: { location: "https://elsewhere.test/" } });
+      return Response.json(body, { status, headers: { location: "https://elsewhere.test/" } });
     });
-    const answer = await call("POST", "/test", { as: OWNER_A, workspace: a, body: { provider: name, apiKey: KEY } });
-    expect(answer.body.ok).toBe(false);
-    expect(answer.body.message).toContain(message);
-    expect(answer.text).not.toMatch(/4321|org-private|sk-/);
+    const owner = { as: OWNER_A, workspace: a };
+    const tested = await call("POST", "/test", { ...owner, body: { provider: name, apiKey: KEY, model: "m-1" } });
+    expect(tested.body).toEqual({ ok: false, message: expect.stringContaining(message), ...(open ? { open: true } : {}) });
+    const saved = await call("PUT", `/${name}`, { ...owner, body: { apiKey: KEY, model: "m-1" } });
+    if (open) {
+      expect(saved).toMatchObject({ status: 200, body: { ok: true, check: tested.body } });
+    } else {
+      expect(saved).toMatchObject({ status: 400, body: { ok: false, error: `${tested.body.message} This key is not saved.` } });
+    }
+    // A refused key never takes the place of the old one.
+    expect(await getDecryptedOrgModelKey(env, `team:${a}`, name as "openai")).toBe(open ? KEY : "sk-old-key");
+    expect(tested.text).not.toMatch(/4321|org-private|sk-/);
+    expect(saved.body.error ?? "").not.toMatch(/4321|org-private|sk-/);
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
+  });
+
+  it("accepts an answer that OpenRouter reports as cut off", async () => {
+    const { a, call } = await setup();
+    provider(() => Response.json(refusal("Cut", { code: 400, metadata: { error_type: "max_tokens_exceeded" } }), { status: 400 }));
+    expect((await call("POST", "/test", { as: OWNER_A, workspace: a, body: { provider: "openrouter", apiKey: KEY, model: "m-1" } })).body.ok).toBe(true);
+  });
+
+  it("tests a new key on the saved model, or on the default, when the request names none", async () => {
+    const { a, call } = await setup();
+    const owner = { as: OWNER_A, workspace: a };
+    const sent = provider(() => Response.json(ANSWERS.anthropic));
+    const asked = () => sent.flatMap(({ init }) => (init?.body ? [(JSON.parse(String(init.body)) as { model: string }).model] : []));
+    expect((await call("PUT", "/anthropic", { ...owner, body: { apiKey: KEY } })).status).toBe(200);
+    await call("PUT", "/settings", { ...owner, body: { provider: "anthropic", model: "claude-opus-5-6" } });
+    await call("PUT", "/anthropic", { ...owner, body: { apiKey: KEY } });
+    expect(asked()).toEqual(["claude-sonnet-5-6", "claude-opus-5-6"]);
+    expect((await call("PUT", "/anthropic", { ...owner, body: { apiKey: KEY, model: "../files" } })).body.error).toBe("Check the model names.");
+  });
+
+  it("checks only the key when there is no model to ask", async () => {
+    const { a, call } = await setup();
+    const sent = provider(() => Response.json({ data: [] }));
+    expect((await call("POST", "/test", { as: OWNER_A, workspace: a, body: { provider: "xai", apiKey: KEY } })).body).toEqual({ ok: true, message: "xAI accepted the key." });
+    expect(sent.map(({ url, init }) => [init?.method ?? "GET", url])).toEqual([["GET", "https://api.x.ai/v1/models"]]);
   });
 });

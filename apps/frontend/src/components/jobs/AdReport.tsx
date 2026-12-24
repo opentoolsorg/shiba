@@ -3,11 +3,10 @@ import { type JSX, useState } from "react";
 import { tidyCampaignLinks } from "../../campaign-links";
 import { startAdReport } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
-import { primaryButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { EXAMPLE_ADS } from "./examples";
 import { FilePicker } from "./FilePicker";
-import { CopyButton, DataGrid, Field, fieldClass } from "./job-ui";
+import { CopyButton, DataGrid, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
   workspaceId: string | null;
@@ -19,7 +18,7 @@ export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
   const [days, setDays] = useState<AdReportInput["days"]>(7);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   async function submit() {
     setBusy(true);
@@ -27,7 +26,7 @@ export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
     try {
       onDone(await startAdReport(workspaceId, { fileId, days }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The job could not start.");
+      setError(cause);
       onDone(null);
     } finally {
       setBusy(false);
@@ -54,11 +53,11 @@ export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
             </select>
           )}
         </Field>
-        {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
-        <div>
-          <button type="submit" className={primaryButtonClass} disabled={busy || uploading || !fileId}>
+        <JobError error={error} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StartAiJobButton disabled={busy || uploading || !fileId}>
             {busy ? "Making the report" : "Make the report"}
-          </button>
+          </StartAiJobButton>
         </div>
         {busy ? <p role="status" className="text-[13px] text-(--muted-foreground-2)">Reading the file. Keep this page open.</p> : null}
       </form>

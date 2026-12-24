@@ -1,7 +1,6 @@
-import type { AcpProviderCard, AcpProvidersSnapshot, OnboardingStatus } from "@shiba/shared";
+import type { AcpProviderCard, AcpProvidersSnapshot } from "@shiba/shared";
 import { type JSX, useEffect, useRef, useState } from "react";
 import { useMailboxes, useSetupStatus } from "../live-status";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import type { AppNavView } from "./AppNavRail";
 import { providerPhaseLabel } from "./provider-phase";
 import { ToneChip } from "./ToneChip";
@@ -9,23 +8,6 @@ import { EMPLOYEE_TEMPLATES, type EmployeeTemplate } from "../employee-templates
 import { AgentAvatar } from "./AgentAvatar";
 import { ModelRouteCard } from "./SetupCards";
 import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
-import type { OnboardingDraft } from "../onboarding-draft";
-
-export type FirstRunStepId = "channels" | "agent" | "models" | "employee";
-export interface FirstRunProgressSnapshot {
-  status?: OnboardingStatus;
-  schemaVersion?: 2;
-  draftTaskId?: string | null;
-  draftTask?: OnboardingDraft | null;
-  currentStep: FirstRunStepId;
-  dismissedAt: number | null;
-  connectionVerifiedAt: number | null;
-  firstSuccessfulRunAt: number | null;
-  acceptedArtifactAt: number | null;
-  activatedAt: number | null;
-  revision: number;
-  evidence: { connectedProvider: boolean | null; successfulRun: boolean | null; acceptedDeliverable: boolean | null };
-}
 
 const STEPS = [
   { id: "channels", title: "Your channels", blurb: "Where tasks and approvals reach you" },
@@ -37,19 +19,17 @@ const STEPS = [
 function WizardShell({
   step,
   onClose,
-  busy,
   children,
   footer,
 }: {
   step: number;
-  onClose: () => void | Promise<void>;
-  busy?: boolean;
+  onClose: () => void;
   children: React.ReactNode;
   footer: React.ReactNode;
 }): JSX.Element {
   const current = STEPS[step] ?? STEPS[0];
   return (
-    <Dialog open onOpenChange={(next) => { if (!next && !busy) void onClose(); }} closeOnOutsidePress={false}>
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop className="bg-(--overlay)" />
       <DialogContent>
         <DialogHeader>
@@ -62,7 +42,6 @@ function WizardShell({
               <DialogDescription className="mt-0.5">{current.blurb}</DialogDescription>
             </div>
             <DialogClose
-              disabled={busy}
               aria-label="Close setup"
               className="size-8 min-h-8 shrink-0 rounded-button text-(--muted-foreground-2) hover:bg-(--border-1) hover:text-(--text)"
             >
@@ -89,22 +68,17 @@ function Footer({
   step,
   setStep,
   onFinish,
-  activated,
-  saving,
 }: {
   step: number;
   setStep: (n: number) => void;
-  onFinish: () => void | Promise<void>;
-  activated: boolean;
-  saving: boolean;
+  onFinish: () => void;
 }): JSX.Element {
   const last = step === STEPS.length - 1;
   return (
     <div className="flex items-center justify-between gap-3">
       <button
         type="button"
-        onClick={() => { void onFinish(); }}
-        disabled={saving}
+        onClick={onFinish}
         className="font-mono text-[12px] text-(--muted-foreground-2) hover:text-(--text)"
       >
         Skip for now
@@ -114,7 +88,6 @@ function Footer({
           <button
             type="button"
             onClick={() => setStep(step - 1)}
-            disabled={saving}
             className="rounded-overlay border border-(--border-1) bg-(--card) px-3 py-1.5 font-mono text-[12px] font-medium text-(--muted-foreground-2) hover:border-(--border-2) hover:text-(--text)"
           >
             Back
@@ -122,11 +95,10 @@ function Footer({
         ) : null}
         <button
           type="button"
-          onClick={() => (last ? void onFinish() : setStep(step + 1))}
-          disabled={saving}
+          onClick={() => (last ? onFinish() : setStep(step + 1))}
           className="rounded-button bg-(--primary) px-4 py-1.5 font-mono text-[12px] font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--primary) active:translate-y-px"
         >
-          {last ? (activated ? "Finish" : "Close for now") : "Next"}
+          {last ? "Close for now" : "Next"}
         </button>
       </div>
     </div>
@@ -163,11 +135,6 @@ export function FirstRunWizard({
   onOpenModels,
   onOpenChecklist,
   onOpenEnvironments,
-  progress,
-  onStepChange,
-  onDismiss,
-  onResume,
-  onRefresh,
 }: {
   open: boolean;
   onClose: () => void;
@@ -176,17 +143,8 @@ export function FirstRunWizard({
   onOpenModels?: () => void;
   onOpenChecklist?: () => void;
   onOpenEnvironments?: () => void;
-  progress?: FirstRunProgressSnapshot | null;
-  onStepChange?: (step: FirstRunStepId) => Promise<void>;
-  onDismiss?: (step: FirstRunStepId) => Promise<void>;
-  onResume?: () => Promise<void>;
-  onRefresh?: () => Promise<void>;
 }): JSX.Element | null {
   const [step, setStep] = useState(0);
-  const [savingProgress, setSavingProgress] = useState(false);
-  const [progressError, setProgressError] = useState<string | null>(null);
-  const progressRequestGeneration = useRef(0);
-  const progressAction = useRef(false);
   const [providers, setProviders] = useState<AcpProviderCard[] | null>(null);
   const [providersError, setProvidersError] = useState(false);
   const [routingRetried, setRoutingRetried] = useState(false);
@@ -217,35 +175,6 @@ export function FirstRunWizard({
   }, [open, step]);
 
   useEffect(() => {
-    if (!open || !progress) return;
-    const savedIndex = STEPS.findIndex((item) => item.id === progress.currentStep);
-    if (savedIndex >= 0) setStep(savedIndex);
-  }, [open, progress?.currentStep]);
-
-  useEffect(() => {
-    if (!open) return;
-    const generation = ++progressRequestGeneration.current;
-    setProgressError(null);
-    void (async () => {
-      try {
-        await onResume?.();
-        if (generation !== progressRequestGeneration.current) return;
-        await onRefresh?.();
-        if (generation !== progressRequestGeneration.current) return;
-      } catch {
-        if (generation === progressRequestGeneration.current) {
-          setProgressError("Could not resume saved setup progress. Try again when the connection is restored.");
-        }
-      }
-    })();
-    const poll = createCompletionDrivenPoll({ intervalMs: 15_000, waitFirst: true, load: () => onRefresh?.(), pause: documentVisibilityPause() });
-    return () => {
-      poll.stop();
-      if (progressRequestGeneration.current === generation) progressRequestGeneration.current += 1;
-    };
-  }, [open, onRefresh, onResume]);
-
-  useEffect(() => {
     if (!open) return;
     let cancelled = false;
     void fetch("/api/providers")
@@ -269,61 +198,24 @@ export function FirstRunWizard({
 
   if (!open) return null;
 
-  const currentStep = STEPS[step]?.id ?? "channels";
-  const dismiss = async (afterDismiss?: () => void) => {
-    if (progressAction.current) return;
-    progressAction.current = true;
-    const generation = ++progressRequestGeneration.current;
-    setSavingProgress(true);
-    setProgressError(null);
-    try {
-      await onDismiss?.(currentStep);
-      if (generation !== progressRequestGeneration.current) return;
-      onClose();
-      afterDismiss?.();
-    }
-    catch {
-      if (generation === progressRequestGeneration.current) setProgressError("Setup progress could not be saved. Try again, or close without saving your place.");
-    }
-    finally {
-      progressAction.current = false;
-      setSavingProgress(false);
-    }
-  };
-  const changeStep = (nextStep: number) => {
-    const next = STEPS[nextStep];
-    if (!next || progressAction.current) return;
-    progressAction.current = true;
-    const generation = ++progressRequestGeneration.current;
-    setSavingProgress(true);
-    setProgressError(null);
-    void (async () => {
-      try {
-        await onStepChange?.(next.id);
-        if (generation === progressRequestGeneration.current) setStep(nextStep);
-      } catch {
-        if (generation === progressRequestGeneration.current) setProgressError("Setup progress could not be saved. Your last saved step is still available.");
-      } finally { progressAction.current = false; setSavingProgress(false); }
-    })();
+  const leave = (next: () => void) => {
+    onClose();
+    next();
   };
 
   return (
     <WizardShell
       step={step}
-      onClose={dismiss}
-      busy={savingProgress}
+      onClose={onClose}
       footer={
         <>
-          <Footer step={step} setStep={changeStep} onFinish={dismiss} activated={progress?.activatedAt !== null && progress?.activatedAt !== undefined} saving={savingProgress} />
+          <Footer step={step} setStep={setStep} onFinish={onClose} />
           {onOpenChecklist || onOpenEnvironments ? (
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[color-mix(in_oklch,var(--border-1)_60%,transparent)] pt-3">
               {onOpenChecklist ? (
                 <button
                   type="button"
-                  disabled={savingProgress}
-                  onClick={() => {
-                    void dismiss(onOpenChecklist);
-                  }}
+                  onClick={() => leave(onOpenChecklist)}
                   className="font-mono text-[12px] text-(--muted-foreground-2) hover:text-(--text)"
                 >
                   Operator? Open the deployment checklist →
@@ -332,11 +224,8 @@ export function FirstRunWizard({
               {onOpenEnvironments ? (
                 <button
                   type="button"
-                  disabled={savingProgress}
                   title="Opens Settings → Environments"
-                  onClick={() => {
-                    void dismiss(onOpenEnvironments);
-                  }}
+                  onClick={() => leave(onOpenEnvironments)}
                   className="font-mono text-[12px] text-(--muted-foreground-2) hover:text-(--text)"
                 >
                   Check environment readiness →
@@ -361,20 +250,8 @@ export function FirstRunWizard({
       <section aria-label="Activation status" className="mb-4 border border-(--border-1) bg-(--section) p-3 text-[12px]">
         <p className="font-semibold text-(--text)">Activation is verified by Shiba</p>
         <p className="mt-1 text-(--muted-foreground-2)">
-          {onStepChange && onDismiss
-            ? "Closing or skipping saves your place; it does not activate your account. Shiba records activation after the server confirms a connected provider and an artifact you explicitly approve from a completed run."
-            : "This setup guide is not linked to a signed-in account. Its place lasts only while this page stays open; activation status is not saved."}
+          This setup guide is not linked to a signed-in account. Its place lasts only while this page stays open; activation status is not saved.
         </p>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          <span>Provider: {!progress ? "checking" : progress.evidence.connectedProvider === null ? "not verified" : progress.evidence.connectedProvider ? "confirmed" : "not confirmed"}</span>
-          <span>Successful run: {!progress ? "checking" : progress.evidence.successfulRun === null ? "not verified" : progress.evidence.successfulRun ? "confirmed" : "not confirmed"}</span>
-          <span>Accepted deliverable: {!progress ? "checking" : progress.evidence.acceptedDeliverable === null ? "not verified" : progress.evidence.acceptedDeliverable ? "confirmed" : "not confirmed"}</span>
-          {progress?.activatedAt ? <strong>Activated</strong> : null}
-        </div>
-        {progressError ? <div className="mt-2">
-          <p className="text-(--destructive)" role="alert">{progressError}</p>
-          <button type="button" disabled={savingProgress} onClick={onClose} className="mt-2 underline">Close without saving</button>
-        </div> : null}
       </section>
       {step > 0 ? (
         <div role="status" className="mb-3 space-y-1.5">
@@ -396,7 +273,7 @@ export function FirstRunWizard({
       {step === 0 ? (
         <div>
           <p className="mb-2 text-[12px] text-(--muted-foreground-2)">Start with a role and one task. Channels and model routing can wait.</p>
-          <button type="button" disabled={savingProgress} onClick={() => changeStep(3)} className="mb-3 rounded-button bg-(--primary) px-3 py-2 text-xs font-semibold text-(--primary-text)">Choose a role →</button>
+          <button type="button" onClick={() => setStep(3)} className="mb-3 rounded-button bg-(--primary) px-3 py-2 text-xs font-semibold text-(--primary-text)">Choose a role →</button>
           <ChannelRow
             name="GitHub"
             status={
@@ -467,10 +344,7 @@ export function FirstRunWizard({
           {onNavigate ? (
             <button
               type="button"
-              disabled={savingProgress}
-              onClick={() => {
-                void dismiss(() => onNavigate("integrations"));
-              }}
+              onClick={() => leave(() => onNavigate("integrations"))}
               className="mt-2 font-mono text-[12px] font-medium text-(--text-link) hover:text-(--text-link)"
             >
               Open Apps →
@@ -518,10 +392,7 @@ export function FirstRunWizard({
         {onNavigate ? (
           <button
             type="button"
-            disabled={savingProgress}
-            onClick={() => {
-              void dismiss(() => onNavigate("providers"));
-            }}
+            onClick={() => leave(() => onNavigate("providers"))}
             className="mt-2 font-mono text-[12px] font-medium text-(--text-link) hover:text-(--text-link)"
           >
             Open Providers →
@@ -587,10 +458,7 @@ export function FirstRunWizard({
           {onOpenModels ? (
             <button
               type="button"
-              disabled={savingProgress}
-              onClick={() => {
-                void dismiss(onOpenModels);
-              }}
+              onClick={() => leave(onOpenModels)}
               className="mt-2 font-mono text-[12px] font-medium text-(--text-link) hover:text-(--text-link)"
             >
               Open Settings → Models
@@ -623,10 +491,8 @@ export function FirstRunWizard({
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    void dismiss(() => onStartEmployeeSetup?.(template));
-                  }}
-                  disabled={!onStartEmployeeSetup || savingProgress}
+                  onClick={() => leave(() => onStartEmployeeSetup?.(template))}
+                  disabled={!onStartEmployeeSetup}
                   className="mt-3 border border-(--accent-border) px-2.5 py-1.5 font-mono text-[12px] font-semibold text-(--text-link) disabled:opacity-50"
                 >
                   Set up {template.label.toLowerCase()} →
@@ -640,10 +506,7 @@ export function FirstRunWizard({
           {onNavigate ? (
             <button
               type="button"
-              disabled={savingProgress}
-              onClick={() => {
-                void dismiss(() => onNavigate("custom-agents"));
-              }}
+              onClick={() => leave(() => onNavigate("custom-agents"))}
               className="font-mono text-[12px] font-medium text-(--text-link) hover:text-(--text-link)"
             >
               Open employee directory →

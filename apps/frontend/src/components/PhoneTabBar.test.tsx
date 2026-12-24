@@ -39,6 +39,8 @@ it("has Automations for a person, and marks Agents on a chat", () => {
 
 it("marks More on a page that is not in the bar", () => {
   expect(current(show("work").tabs)).toEqual(["More"]);
+  cleanup();
+  expect(current(show("skills").tabs)).toEqual(["More"]);
 });
 
 it("is not drawn beside the computer menu", () => {

@@ -115,21 +115,21 @@ interface AppAreaDefinition {
 // Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
 // console, so coding-run pull requests are not a navigation destination.
 // `approvals` is the older address of the Needs you page, which the menu opens as `operations`.
-// Apps is one page: the old Marketplace address opens it, and its Advanced list opens MCP, Spaces and Mailbox.
+// Apps is one page: the old Marketplace address opens it, and its lists open MCP, Spaces and Mailbox.
 // Settings lists its own pages beside itself, so the menu shows only the heading.
 // Group chats are a tab of a team's Chats page, so their own address opens the same page.
 // Home opens from the Shiba mark, and Needs you from the row above the agents.
 const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["home", "operations", "diff", "approvals", "collaboration", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
-// Menu order: the four main areas, then the areas behind More, then Settings.
+// Menu order: the five main areas, then the areas behind More, then Settings.
 // The menu opens `defaultView`; the list beside the page has the area's other views. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "agents", label: "Agents", defaultView: "custom-agents", views: ["custom-agents", "threads", "collaboration", "home", "operations", "approvals", "jobs", "employee-tools", "chief-of-staff"] },
   { id: "files", label: "Library", defaultView: "library", views: ["library", "files", "notes", "pages", "projects", "outputs"] },
   { id: "extensions", label: "Apps", defaultView: "integrations", views: ["integrations", "marketplace", "agents", "spaces", "inbox"] },
   { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
+  { id: "skills", label: "Skills", defaultView: "skills", views: ["skills"] },
   { id: "work", label: "All tasks", defaultView: "work", views: ["work", "tasks", "swarm", "diff"] },
   { id: "memory", label: "Memory", defaultView: "memory", views: ["memory"] },
-  { id: "skills", label: "Skills", defaultView: "skills", views: ["skills"] },
   { id: "activity", label: "Activity", defaultView: "activity", views: ["activity"] },
   { id: "settings", label: "Settings", defaultView: "settings", views: ["settings", "team", "providers", "remote", "analytics"] },
 ];
@@ -204,7 +204,7 @@ export function areaEntryView(
   return listed.includes(area.defaultView) ? area.defaultView : (listed[0] ?? area.defaultView);
 }
 /** Areas the desktop menu keeps behind More. */
-export const MORE_MENU_AREAS: readonly AppArea[] = ["work", "memory", "skills", "activity"];
+export const MORE_MENU_AREAS: readonly AppArea[] = ["work", "memory", "activity"];
 
 export interface AreaScope {
   team: boolean;

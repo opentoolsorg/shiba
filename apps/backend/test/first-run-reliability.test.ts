@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRun } from "../src/runs.js";
-import { backoffDelayMs, fetchWithBackoff } from "../src/http-retry.js";
+import { fetchWithBackoff } from "../src/http-retry.js";
 import { logStructured } from "../src/log.js";
 import { publicRunMessage, runTimedOut, stripStack } from "../src/public-error.js";
 import { reviewRetryPlan, shouldQueueAutoMerge } from "../src/review/retry-plan.js";
@@ -138,7 +138,32 @@ describe("fetchWithBackoff", () => {
         },
       }),
     ).rejects.toThrow(/request timed out \(status 408\)/);
-    expect(backoffDelayMs(1, 0, 0)).toBe(0);
+  });
+
+  it("hands back the last answer or the last error when the attempts run out", async () => {
+    let gets = 0;
+    const busy = await fetchWithBackoff("https://example.test/list", { method: "GET" }, {
+      attempts: 2,
+      baseDelayMs: 0,
+      fetchImpl: async () => new Response(`busy ${++gets}`, { status: 503 }),
+    });
+    expect(busy.status).toBe(503);
+    expect(await busy.text()).toBe("busy 2");
+
+    const lost = new TypeError("fetch failed");
+    const fetchImpl = vi.fn(async () => { throw lost; });
+    await expect(
+      fetchWithBackoff("https://example.test/list", { method: "GET" }, { attempts: 2, baseDelayMs: 0, fetchImpl }),
+    ).rejects.toBe(lost);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports an abort inside the request as a cancelled run, without another attempt", async () => {
+    const fetchImpl = vi.fn(async () => { throw new DOMException("This operation was aborted", "AbortError"); });
+    await expect(
+      fetchWithBackoff("https://example.test/list", { method: "GET" }, { attempts: 3, baseDelayMs: 0, fetchImpl }),
+    ).rejects.toMatchObject({ name: "AbortError", message: "Run cancelled." });
+    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 });
 

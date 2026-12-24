@@ -3,6 +3,14 @@
   "name": "shiba-ai-coworker-dogfood",
   "main": "src/index.ts",
   "placement": { "mode": "smart" },
+  // Share links carry bearer credentials in URL paths. Keep custom logs, but not full invocation logs.
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    }
+  },
   "compatibility_date": "2026-06-01",
   "compatibility_flags": [
     "nodejs_compat",
@@ -287,7 +295,8 @@
         "queue": "shiba-ingest-dogfood",
         "dead_letter_queue": "shiba-ingest-dlq-dogfood",
         "max_batch_size": 10,
-        "max_retries": 5
+        "max_retries": 5,
+        "retry_delay": 120
       },
       {
         "queue": "shiba-webhooks-dogfood",

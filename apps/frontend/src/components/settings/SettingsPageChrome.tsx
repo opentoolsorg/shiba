@@ -10,7 +10,7 @@ export function SettingsPageFrame({ title, description, children }: { title: str
   return (
     <section aria-labelledby="settings-page-title" className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
       <header className="flex flex-col gap-1">
-        <h2 id="settings-page-title" className="text-lg font-semibold text-(--fg)">{title}</h2>
+        <h1 id="settings-page-title" className="text-lg font-semibold text-(--fg)">{title}</h1>
         <p className="max-w-2xl text-[13px] leading-5 text-(--muted-foreground-2)">{description}</p>
       </header>
       {children}
@@ -22,7 +22,7 @@ export function SettingsCard({ title, aside, children }: { title: string; aside?
   return (
     <section className="overflow-hidden rounded-xl border border-(--border-1) bg-(--card)">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-1) px-4 py-3">
-        <h3 className="text-xs font-semibold text-(--fg)">{title}</h3>
+        <h2 className="text-xs font-semibold text-(--fg)">{title}</h2>
         {aside}
       </header>
       {children}
@@ -54,7 +54,7 @@ export function SettingsNote({ children }: { children: ReactNode }): JSX.Element
 export function UnavailableState({ title, reason, action }: { title: string; reason: string; action?: ReactNode }): JSX.Element {
   return (
     <div role="status" data-state="unavailable" className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-(--border-2) bg-(--card) px-4 py-5">
-      <h3 className="text-sm font-semibold text-(--fg)">{title}</h3>
+      <h2 className="text-sm font-semibold text-(--fg)">{title}</h2>
       <p className="max-w-xl text-xs leading-5 text-(--muted-foreground-1)">{reason}</p>
       {action}
     </div>
@@ -68,16 +68,19 @@ export function ReadBoundary<T>({
   state,
   onRetry,
   what,
+  loadingClass,
   children,
 }: {
   state: SettingsReadState<T>;
   onRetry: () => void;
   what: string;
+  /** Reserves about the height of the loaded part, so it does not push down the parts below it. */
+  loadingClass?: string;
   children: (data: T) => ReactNode;
 }): JSX.Element {
   if (state.kind === "loading")
     return (
-      <div role="status" aria-busy="true" aria-label={`Loading ${what}`}>
+      <div role="status" aria-busy="true" aria-label={`Loading ${what}`} className={loadingClass}>
         <SkeletonLines rows={4} />
       </div>
     );

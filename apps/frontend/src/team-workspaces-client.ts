@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isTeamWorkspaceId, type TeamWorkspaceDetail, type TeamWorkspaceMember, type TeamWorkspaceSummary } from "@shiba/shared";
+import { isTeamWorkspaceId, type TeamStartStatus, type TeamWorkspaceDetail, type TeamWorkspaceMember, type TeamWorkspaceSummary } from "@shiba/shared";
 import { fetchEarly } from "./early-reads";
 import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "./polling";
 
@@ -15,6 +15,14 @@ export class TeamWorkspaceRequestError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * The network or the server failed, so the answer says nothing about access. What a page
+ * shows can stay. A refusal is not temporary, and neither is an answer of an unknown form.
+ */
+export function isTemporaryFailure(cause: unknown): boolean {
+  return cause instanceof TypeError || (cause instanceof TeamWorkspaceRequestError && ![401, 403, 404].includes(cause.status));
 }
 
 export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -35,6 +43,11 @@ export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = 
       response.status,
     );
   return body;
+}
+
+/** The state of the setup of a workspace. Every member may read it. */
+export async function readTeamStart(workspaceId: string, signal: AbortSignal): Promise<TeamStartStatus> {
+  return (await teamWorkspaceRequest<{ start: TeamStartStatus }>(`/api/workspaces/${workspaceId}/start`, { signal, headers: teamWorkspaceHeaders(workspaceId) })).start;
 }
 
 /** Tokens stay in the fragment so neither the request URL nor its referrer contains them. */
@@ -163,6 +176,8 @@ interface DirectoryState {
   workspaces: TeamWorkspaceSummary[];
   selectedWorkspaceId: string;
   loading: boolean;
+  /** The last answer listed the workspaces of this account. A later check that fails for a moment does not undo that. */
+  checked: boolean;
   error: string | null;
 }
 
@@ -187,6 +202,7 @@ export function useTeamWorkspaceDirectory({
     workspaces: [],
     selectedWorkspaceId: "",
     loading: false,
+    checked: false,
     error: null,
   });
 
@@ -208,6 +224,7 @@ export function useTeamWorkspaceDirectory({
       selectedWorkspaceId:
         previous.scope === scope ? previous.selectedWorkspaceId : remembered(scope),
       loading: true,
+      checked: previous.scope === scope && previous.checked,
       error: null,
     }));
     try {
@@ -241,19 +258,21 @@ export function useTeamWorkspaceDirectory({
             rememberLastTeamWorkspace(scope, selected);
           }
         }
-        return { verified: !unavailable && !revoked, scope, workspaces, selectedWorkspaceId: selected, loading: false,
+        return { verified: !unavailable && !revoked, scope, workspaces, selectedWorkspaceId: selected, loading: false, checked: !unavailable && !revoked,
           error: unavailable || revoked ? TEAM_WORKSPACE_REVOKED_ERROR : null };
       });
     } catch (cause) {
+      // No answer is not a refusal: an open workspace stays, and the next read decides.
+      const noAnswer = timeout.aborted && !(cause instanceof TeamWorkspaceRequestError);
       if (active())
-        // No answer is not a refusal: an open workspace stays, and the next read decides.
-        setState((previous) => timeout.aborted && previous.verified ? { ...previous, loading: false } : ({
+        setState((previous) => previous.scope === scope && (noAnswer ? previous.verified : previous.checked && isTemporaryFailure(cause)) ? { ...previous, loading: false } : ({
           verified: false,
           scope,
           workspaces: [],
           selectedWorkspaceId: previous.scope === scope ? previous.selectedWorkspaceId : remembered(scope),
           loading: false,
-          error: !timeout.aborted && cause instanceof Error ? cause.message : "Workspace directory unavailable.",
+          checked: false,
+          error: !noAnswer && cause instanceof Error ? cause.message : "Workspace directory unavailable.",
         }));
     }
   }, [scope, personalAllowed]);
@@ -279,7 +298,7 @@ export function useTeamWorkspaceDirectory({
         const id = requested || personalAllowed ? requested : defaultWorkspace(scope, previous.workspaces);
         if (
           previous.scope !== scope ||
-          previous.loading ||
+          (previous.loading && !previous.checked) ||
           (id && !previous.workspaces.some((item) => item.workspaceId === id))
         )
           return previous;
