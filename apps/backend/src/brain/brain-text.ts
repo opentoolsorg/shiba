@@ -42,3 +42,29 @@ export function brainId(prefix: "bent" | "bclm" | "bcor" | "blck" | "bmrg"): str
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   return `${prefix}_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
+
+/**
+ * Split text into parts of at most `size` characters, on line breaks where it can and inside a
+ * line only when one line is longer than `size`.
+ */
+export function splitBrainText(text: string, size: number): string[] {
+  const parts: string[] = [];
+  let current = "";
+  for (const line of text.split("\n")) {
+    const pieces: string[] = [];
+    for (let start = 0; start < line.length || start === 0; start += size) {
+      pieces.push(line.slice(start, start + size));
+      if (line.length <= size) break;
+    }
+    for (const piece of pieces) {
+      const joined = current ? `${current}\n${piece}` : piece;
+      if (joined.length <= size) current = joined;
+      else {
+        if (current) parts.push(current);
+        current = piece;
+      }
+    }
+  }
+  if (current) parts.push(current);
+  return parts;
+}

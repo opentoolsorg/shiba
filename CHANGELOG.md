@@ -170,6 +170,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The company brain reads a long file or note in parts, up to about 230,000 characters. Before, it read only the first 24,000. When the model cuts its answer short, Shiba retries smaller parts or keeps complete claims; dense sources use bounded writer batches.
+- An installation made with Alchemy runs its file, webhook and email queues. Before, only the scheduled jobs queue had a consumer, so work in the other queues waited. Set `BETTER_AUTH_VERIFICATION_FROM` to a sender address of your own before you upgrade. Waiting emails go out after the upgrade, and an address that fails five times gets no more emails. PR previews run the queues too.
 - A chat that is in task mode opens with its task box at once. Before, it could first show the message box of a normal chat for a moment.
 - On a phone, the page stays when the menu does not load. The menu's place shows what happened and a **Reload** button. Before, an error page replaced the whole dashboard.
 - Small faults on the dashboard. **Ask** shows at once on a new task of an AI employee, and the Tasks tab of an employee shows the full task names. An old link to an employee opens in the team that is open and never changes the workspace. **Account** starts from your saved name, not your email. An employee has the same face on every page. **Create employee** says what is missing. **Files** lists **Pages** only when the deployment has them.
@@ -204,8 +206,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
-- **Skills** has its own icon in the menu bar on a computer. Before, it was behind **More**. On a phone it is still in **More**.
-- **Apps** shows **MCP servers** and **MCP clients and tokens** at the end of the page. You do not need to open **Advanced** first. An invited person still does not see them.
+- Workers Logs are on for the Shiba Worker and the installer. Cloudflare keeps application logs and errors for up to 7 days in your own account. Query strings are redacted and automatic invocation logs stay off, because URLs can hold sign-in codes, search text or private share-link credentials.
 - The first request to a new copy of the server is faster, and the background tasks read far less from the database.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
