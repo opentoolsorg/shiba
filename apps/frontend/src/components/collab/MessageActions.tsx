@@ -1,6 +1,6 @@
 import { useRef, type JSX, type PointerEvent } from "react";
 import { ListChecks, MoreHorizontal, Pencil, Reply, ThumbsUp, Trash2 } from "lucide-react";
-import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../ui/Menu";
+import { MenuCheckboxItem, MenuContent, MenuItem, MenuSeparator, RowMenu } from "../ui/Menu";
 import { ToolbarControlButton, ToolbarRoot } from "../ui/Controls";
 
 const LONG_PRESS_MS = 500;
@@ -100,25 +100,29 @@ export function MessageActions({ own, time, menuOpen, onMenuOpenChange, disabled
         />
         <ListChecks aria-hidden="true" className="size-4" />
       </label>
-      <Menu open={menuOpen} onOpenChange={onMenuOpenChange}>
-        <MenuTrigger
-          aria-label={change ? "More actions for your message" : "More message actions"}
-          className="inline-flex size-9 items-center justify-center rounded-md text-(--muted-foreground-1) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:size-11 touch:text-(--muted-foreground-3)"
-        >
-          <MoreHorizontal aria-hidden="true" className="size-4" />
-        </MenuTrigger>
-        <MenuContent align="end" aria-label={change ? "Your message actions" : "Message actions menu"} className="w-60">
-          <MenuItem value="react" disabled={disabled} onSelect={onReact}>React with 👍</MenuItem>
-          {onOpenThread ? <MenuItem value="thread" onSelect={onOpenThread}>Reply in a thread</MenuItem> : null}
-          <MenuItem value="pin" disabled={disabled} onSelect={onPin}>Pin</MenuItem>
-          <MenuItem value="save" disabled={disabled} onSelect={onSave}>Save</MenuItem>
-          <MenuItem value="follow" disabled={disabled} onSelect={onFollow}>Follow thread</MenuItem>
-          <MenuCheckboxItem value="include" checked={selected} disabled={selectDisabled} onCheckedChange={onSelectedChange}>Use in the next task request</MenuCheckboxItem>
-          {change ? <MenuSeparator /> : null}
-          {onEdit ? <MenuItem value="edit" disabled={disabled} onSelect={onEdit}>Edit message</MenuItem> : null}
-          {onDelete ? <MenuItem value="delete" destructive disabled={disabled} onSelect={onDelete}>Delete message</MenuItem> : null}
-        </MenuContent>
-      </Menu>
+      <RowMenu
+        open={menuOpen}
+        onOpenChange={onMenuOpenChange}
+        trigger={{
+          "aria-label": change ? "More actions for your message" : "More message actions",
+          className: "inline-flex size-9 items-center justify-center rounded-md text-(--muted-foreground-1) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:size-11 touch:text-(--muted-foreground-3)",
+          children: <MoreHorizontal aria-hidden="true" className="size-4" />,
+        }}
+      >
+        {() => (
+          <MenuContent align="end" aria-label={change ? "Your message actions" : "Message actions menu"} className="w-60">
+            <MenuItem value="react" disabled={disabled} onSelect={onReact}>React with 👍</MenuItem>
+            {onOpenThread ? <MenuItem value="thread" onSelect={onOpenThread}>Reply in a thread</MenuItem> : null}
+            <MenuItem value="pin" disabled={disabled} onSelect={onPin}>Pin</MenuItem>
+            <MenuItem value="save" disabled={disabled} onSelect={onSave}>Save</MenuItem>
+            <MenuItem value="follow" disabled={disabled} onSelect={onFollow}>Follow thread</MenuItem>
+            <MenuCheckboxItem value="include" checked={selected} disabled={selectDisabled} onCheckedChange={onSelectedChange}>Use in the next task request</MenuCheckboxItem>
+            {change ? <MenuSeparator /> : null}
+            {onEdit ? <MenuItem value="edit" disabled={disabled} onSelect={onEdit}>Edit message</MenuItem> : null}
+            {onDelete ? <MenuItem value="delete" destructive disabled={disabled} onSelect={onDelete}>Delete message</MenuItem> : null}
+          </MenuContent>
+        )}
+      </RowMenu>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # Dashboard loading
 
-This page owns what the browser loads before a person can use the dashboard, and the server reads that the first screen waits for. Read it before you change `session-bootstrap.ts`, `early-reads.ts`, `last-answers.ts`, `dashboard-start.tsx`, `lazy-view.tsx`, the chunk groups in `apps/frontend/vite.config.ts`, the session check or `/api/setup/status`.
+This page owns what the browser loads before a person can use the dashboard, and the server reads that the first screen waits for. Read it before you change `session-bootstrap.ts`, `early-reads.ts`, `last-answers.ts`, `same-answer.ts`, `row-limit.ts`, `dashboard-start.tsx`, `lazy-view.tsx`, the chunk groups in `apps/frontend/vite.config.ts`, the session check or `/api/setup/status`.
 
 ## Before the dashboard opens
 
@@ -51,6 +51,30 @@ The app keeps at most 40 answers and drops the oldest first.
 `src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, the Library, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens.
 
 This costs about 11 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
+
+## Rules for a fast page
+
+1. **Show something at once.** Show the last answer, then ask the server again. Use `last-answers.ts`.
+2. **Do not wait in line.** Start requests that do not need each other together.
+3. **Load code when it is needed.** Put a page or a dialog behind `lazyView`.
+4. **Draw only what a person can see.** A closed or hidden part draws nothing. A long list draws one screen first.
+5. **Do not draw the same thing twice.** Keep the objects that did not change, and memoize rows.
+6. **Measure first, and measure again after.** Use a workspace with a lot of data. A small one hides the problem.
+
+The next section shows how the dashboard does rules 4 and 5.
+
+## Drawing a page
+
+React draws a part again when its props are new objects, also when they hold the same data. Four tools prevent that work:
+
+- **`reuseSame` in `src/same-answer.ts`.** It takes a new answer and gives back the old objects for the parts that did not change. `keepAnswer`, Files, Skills, Apps, Chats, Work and the task history use it. Show the value that `keepAnswer` returns, not the one that you gave it.
+- **`useRowLimit` in `src/row-limit.ts`.** The first draw of a long list holds 40 rows. The rest follows in the background, where a click or a key goes first. Work and Files use it.
+- **`RowMenu` in `src/components/ui/Menu.tsx`.** A row holds a plain button, and the menu starts at the first press. Use it for a menu that repeats in a list.
+- **`memo`.** The rows of personal Work, the messages, the icons and the faces of the employees draw again only when their props change.
+
+A closed task history and a conversation behind an employee's chat draw nothing.
+
+The dashboard was measured on 24 December 2026 with a large test workspace. The tool was React's development build, without a real browser. The numbers are the drawing time for a second visit to each page of the menu, added up. They went from 878 to 446 ms for a personal workspace, and from 629 to 458 ms for a team. Chats is the heaviest page that is left, because each message has its own toolbar.
 
 ## View code
 
@@ -127,6 +151,7 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 ## Notes for AI
 
 - To make a page use `last-answers.ts`, put the account and the workspace in the key, and call `forgetAnswers` when a read is refused. For a form, remount it when the version changes, so old text is never saved over new text.
+- Do not use `reuseSame` for the runs and the approvals in `src/app.tsx`. Work compares those objects to see that the server answered again.
 - To add an early read, add its address to `browser/session-bootstrap.ts` and let its first reader call `fetchEarly`. Add only a read that every page of that workspace makes at start. Otherwise the request is wasted.
 - The runs summary is early because it decides whether the setup guide opens by itself. When it comes after the setup progress, the guide opens and closes again, and the thread behind it loads twice.
 - Do not import `src/app.tsx`, or a file that imports it, from `dashboard-start.tsx` or from the router. A static import puts the dashboard back in the sign-in screen.

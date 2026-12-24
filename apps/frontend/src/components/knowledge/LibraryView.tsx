@@ -78,8 +78,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
     setData(recallAnswer(memoryKeyOf(workspaceId)) ?? null); setError(null);
     void readLibrary(workspaceId).then((body) => {
       if (!active) return;
-      keepAnswer(memoryKeyOf(workspaceId), body);
-      setData(body);
+      setData(keepAnswer(memoryKeyOf(workspaceId), body));
     }).catch((err: unknown) => {
       if (!active) return;
       forgetAnswers(memoryKeyOf(workspaceId));

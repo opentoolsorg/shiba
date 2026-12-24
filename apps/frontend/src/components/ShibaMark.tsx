@@ -1,4 +1,4 @@
-import { useId, useMemo, type JSX } from "react";
+import { memo, useId, useMemo, type JSX } from "react";
 import { SHIBA_MASCOT_LOOK, type AgentMascotLook } from "@shiba/shared";
 import { COATS, CREW_COLORS, CREW_PATHS, crew, type CrewState } from "@shiba/shared/crew-art";
 
@@ -11,7 +11,7 @@ const { ink: INK, cream: CREAM, led: LED, visor: VISOR } = CREW_COLORS;
  * The orange face of the Shiba crew, simple enough for small sizes. It is the drawing in
  * `apps/web/public/shiba-mark.svg`. For 24 px and less it is the one in `favicon.svg` there.
  */
-function FaceMark({ small }: { small: boolean }): JSX.Element {
+const FaceMark = memo(function FaceMark({ small }: { small: boolean }): JSX.Element {
   const clip = `mark${useId().replace(/\W/g, "")}`;
   const line = small ? 7 : 5;
   return (
@@ -43,7 +43,7 @@ function FaceMark({ small }: { small: boolean }): JSX.Element {
         : <><path d="M89 97C89 93 94 91.500 100 91.500S111 93 111 97C111 102.500 104.500 106 100 106S89 102.500 89 97Z" fill={INK} /><path d={CREW_PATHS.mouth} fill="none" stroke={INK} strokeWidth="3.600" strokeLinecap="round" /></>}
     </svg>
   );
-}
+});
 
 /** The product mark. Decorative wherever it sits beside the word Shiba. Set `small` for 24 px and less. */
 export function ShibaMark({ className = "size-14", decorative = false, small = false, label = "Shiba" }: { className?: string; decorative?: boolean; small?: boolean; label?: string }): JSX.Element {
