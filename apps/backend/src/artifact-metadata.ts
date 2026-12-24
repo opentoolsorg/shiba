@@ -1,4 +1,5 @@
 import type { ArtifactReviewStatus, DelegatedRun, RunDeliverable } from "@shiba/shared";
+import { hex } from "./security/signing.js";
 
 export interface ArtifactReviewInput {
   status: ArtifactReviewStatus;
@@ -12,10 +13,6 @@ const reviewStatuses = new Set<ArtifactReviewStatus>([
   "changes_requested",
 ]);
 
-function digestHex(bytes: ArrayBuffer): string {
-  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 /** Stable opaque grouping key; unrelated tasks never share an artifact family. */
 export async function artifactIdentity(
   run: DelegatedRun,
@@ -27,7 +24,7 @@ export async function artifactIdentity(
   const lineage = taskLineageId ? `task:${taskLineageId}` : `legacy-run:${run.runId}`;
   const scope = [run.orgId ?? "", run.queuedBy ?? "", lineage, run.repoUrl, path].join("\0");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(scope));
-  return `artifact_${digestHex(digest).slice(0, 32)}`;
+  return `artifact_${hex(digest).slice(0, 32)}`;
 }
 
 /** Prepare stable identity and provenance; version allocation is a separate synchronous DO commit step. */

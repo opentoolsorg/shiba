@@ -1,5 +1,5 @@
 /**
- * Memory Durable Object (megaplan task 8): thin JSON-over-fetch surface over
+ * Memory Durable Object: thin JSON-over-fetch surface over
  * {@link MemoryStore} on `ctx.storage.sql`, plus the Workers AI embedding and
  * Vectorize index calls that turn `bank`/`recall` into semantic memory.
  *
@@ -33,7 +33,6 @@ import {
   type FactRecord,
   MAX_LIST_LIMIT,
   MemoryStore,
-  randomHex,
   type SqlExec,
   type SqlRow,
 } from "./memory-store.js";
@@ -53,6 +52,8 @@ import {
   type OwnerMemorySourcePatch,
   OwnerMemoryStore,
 } from "./owner-memory-store.js";
+import { randomHex } from "./mailbox-store.js";
+import { badRequest, notFound, pathParam, requiredString } from "./route-utils.js";
 import { InputError } from "./security.js";
 
 /** Reserved DO name for the shared registry + sessions instance. */
@@ -218,7 +219,7 @@ export function memoryStub(env: Env, agent: string): DurableObjectStub {
   return env.Memory.get(env.Memory.idFromName(agent.trim()));
 }
 
-/** Shared registry stub — cross-agent reads route through `global` (T8). */
+/** Shared registry stub — cross-agent reads route through `global`. */
 export function memoryRegistryStub(env: Env): DurableObjectStub {
   return memoryStub(env, MEMORY_REGISTRY_NAME);
 }
@@ -238,27 +239,12 @@ function json(body: unknown, init?: ResponseInit): Response {
   return Response.json(body, init);
 }
 
-function notFound(what = "Not found."): Response {
-  return json({ error: what }, { status: 404 });
-}
-
-function badRequest(message: string): Response {
-  return json({ error: message }, { status: 400 });
-}
-
 /** Cross-agent fact-id collision — bank maps this to a 409, not a 500. */
 class ConflictError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ConflictError";
   }
-}
-
-function requiredString(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new InputError(`${field} must be a non-empty string.`);
-  }
-  return value;
 }
 
 /** Registry and vector keys normalize at the boundary before ownership checks. */
@@ -279,15 +265,6 @@ function optNumber(value: unknown, field: string): number | undefined {
     throw new InputError(`${field} must be a finite number.`);
   }
   return value;
-}
-
-/** Path segment decode — a malformed %escape is a 400, not a 500. */
-function pathParam(raw: string | undefined): string {
-  try {
-    return decodeURIComponent(raw ?? "");
-  } catch {
-    throw new InputError("Path parameter is not valid percent-encoding.");
-  }
 }
 
 function limitParam(raw: string | null): number | undefined {
@@ -377,7 +354,7 @@ export class Memory {
     private readonly env: Env,
   ) {
     const exec: SqlExec = (sql, ...params) =>
-      ctx.storage.sql.exec(sql, ...params).toArray() as unknown as SqlRow[];
+      ctx.storage.sql.exec<SqlRow>(sql, ...params).toArray();
     this.store = new MemoryStore(exec);
     this.ownerStore = new OwnerMemoryStore(
       exec,
@@ -434,8 +411,6 @@ export class Memory {
     }
     return body as Record<string, unknown>;
   }
-
-  // -- embedding + vector index -------------------------------------------------
 
   /**
    * Embed one or more texts to 768-dim vectors via Workers AI
@@ -578,8 +553,6 @@ export class Memory {
     }
   }
 
-  // -- alarm sweep ------------------------------------------------------------
-
   /** Next daily sweep — the next UTC midnight. */
   private nextSweepAt(): number {
     const day = new Date();
@@ -637,7 +610,7 @@ export class Memory {
       // Longest-lived wins: a durable duplicate must never die to an
       // expiring one (and a later deadline beats an earlier), even when the
       // longer-lived row is newer. `outlivesTtl` is strict — equal ttls
-      // keep the older fact like before.
+      // keep the older fact.
       const survivor = outlivesTtl(fact.ttl, dupe.fact.ttl) ? { fact, vector } : dupe;
       const merged = survivor.fact.id === fact.id ? dupe.fact : fact;
       kept[dupeIndex] = survivor;
@@ -671,8 +644,6 @@ export class Memory {
       }
     }
   }
-
-  // -- routes -------------------------------------------------------------
 
   /**
    * `POST /facts` — bank one fact on this agent's stub: embed the text,
@@ -859,7 +830,7 @@ export class Memory {
       if (!this.isRegistry) {
         // Agent stub — the scoped query only returns this stub's own rows.
         // The local row read is a same-DO SQLite call, not a subrequest:
-        // keep it authoritative so expiry/orphans self-heal as before.
+        // keep it authoritative so expiry/orphans self-heal.
         const fact = this.store.getFact(factId);
         if (fact !== null) {
           hits.push({ ...factJson(fact, this.agent), score: match.score });
@@ -900,10 +871,9 @@ export class Memory {
           this.store.unregisterFact(factId);
           continue;
         }
-        // The row join used to filter expiry and then collect the dead
-        // vector; the stored ttl serves the same contract here — an
-        // expired fact's vector and registry row drop now rather than
-        // waiting for the owning stub's next sweep.
+        // The stored ttl filters expiry here: an expired fact's vector and
+        // registry row drop now rather than waiting for the owning stub's
+        // next sweep.
         if (typeof meta.ttl === "number" && meta.ttl <= Date.now()) {
           this.store.unregisterFact(factId);
           await this.deleteVector(factId);

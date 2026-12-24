@@ -1,5 +1,5 @@
 /**
- * Per-role model routing (T52). Shiba delegates work in roles — a
+ * Per-role model routing. Shiba delegates work in roles — a
  * delegation may carry `role` on its input; when it does, the operator's
  * role pin resolves the harness and model before any per-call or
  * deployment default.
@@ -21,7 +21,7 @@
  * throws). A malformed map or pin throws at intake — before any approval
  * card — never inside a container.
  *
- * Pinned for real in `wrangler.jsonc` vars (PLAN.md §20), so a pinned role
+ * Pinned for real in `wrangler.jsonc` vars (docs/plans/plan.md §20), so a pinned role
  * resolves to its own harness+model before any default. An UNPINNED role does
  * NOT fall back per-role: it resolves the deployment default instead —
  * `input.harness ?? env.AGENT_HARNESS ?? "opencode"`, then that harness's
@@ -29,18 +29,8 @@
  * table in code; a role with no pin and no per-call harness gets the same
  * routing as any other run.
  *
- * The five lines below mirror the shipped pin, recorded for provenance;
- * keep them in step with `wrangler.jsonc` or delete them, but do not read
- * them as defaults:
- *   orchestrator → codex-subscription       (openai-subscription/gpt-6.2-sol —
- *                                            the operator's ChatGPT plan)
- *   explorer     → opencode                 (google/gemini-3.5-flash-lite —
- *                                            the free-tier model)
- *   fixer        → opencode                 (google/gemini-3.5-flash-lite)
- *   reviewer     → opencode                 (google/gemini-3.5-flash-lite; the
- *                                            pin wins over the PR review
- *                                            automation's per-run REVIEW_RUN_MODEL)
- *   designer     → opencode                 (google/gemini-3.5-flash-lite)
+ * The reviewer pin wins over the PR review automation's per-run
+ * REVIEW_RUN_MODEL.
  */
 import { AGENT_ROLES, isJsonObject, type AgentRole } from "@shiba/shared";
 import type { DashboardRolePin } from "../model-connections.js";
@@ -157,7 +147,7 @@ function rolePin(
 
 /**
  * Model ids the provider has retired — a pin naming one throws at intake, not in a container.
- * openai/gpt-5.6-sol: retires from Codex 2026-10-14, blocked early (PLAN.md §20.2).
+ * openai/gpt-5.6-sol: retires from Codex 2026-10-14, blocked early (docs/plans/plan.md §20.2).
  */
 export const RETIRED_MODELS = new Set<string>(["openai/gpt-5.6-sol"]);
 
@@ -173,12 +163,6 @@ function resolvePin(env: Env, pin: RolePin): { harness: AgentHarnessName; model:
   return { harness: harness.name, model };
 }
 
-/**
- * Resolve the operator's pin for a role to a concrete harness + model,
- * or null when the role is unpinned. Harness resolution and model
- * validation reuse the run path's seams — a bad pin throws here, at
- * intake, exactly like a bad per-call harness/model would.
- */
 function connectionDefaultPick(
   snapshot?: ModelConfigSnapshot,
 ): { pin: RolePin; source: "connection-default" } | null {
@@ -190,6 +174,12 @@ function connectionDefaultPick(
   return { pin: pair, source: "connection-default" };
 }
 
+/**
+ * Resolve the operator's pin for a role to a concrete harness + model,
+ * or null when the role is unpinned. Harness resolution and model
+ * validation reuse the run path's seams — a bad pin throws here, at
+ * intake, exactly like a bad per-call harness/model would.
+ */
 export function resolveRoleModel(
   env: Env,
   role: AgentRole,

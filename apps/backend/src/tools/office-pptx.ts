@@ -2,13 +2,12 @@ import { z } from "zod";
 import { chartDataWorkbook, chartSpecSchema, chartXml } from "./office-chart.js";
 import {
   CONTENT_TYPE, OFFICE_MIME, REL, XML_DECLARATION, appPropertiesXml, contentTypesXml, corePropertiesXml, fitImage,
-  relationshipsXml, rootRelationshipsXml, xmlText, zipPackage, type OfficeImage, type Relationship,
+  oneLine, relationshipsXml, rootRelationshipsXml, solid, xmlText, zipPackage, type OfficeImage, type Relationship,
 } from "./office-xml.js";
 
 /** Minimal PresentationML writer: 16:9 slides from a structured outline in a plain Shiba theme. */
 
 export const MAX_SLIDES = 40;
-const oneLine = (value: string) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 const line = (max: number) => z.string().trim().min(1).max(max).refine(oneLine, "Use one line per slide text item.");
 export const fileIdSchema = z.string().regex(/^file_[a-f0-9]{24}$/, "Use the id of an image file (file_…) from Outputs or Files.");
 
@@ -37,10 +36,9 @@ const COLOR = { ink: "0A0A0A", muted: "4A4D60", accent: "3B32E8", accentDeep: "2
 const FONT = "Calibri";
 
 const emptyTree = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`;
-const fill = (hex: string) => `<a:solidFill><a:srgbClr val="${hex}"/></a:solidFill>`;
 const xfrm = (box: { x: number; y: number; cx: number; cy: number }, tag = "a:xfrm") => `<${tag}><a:off x="${box.x}" y="${box.y}"/><a:ext cx="${box.cx}" cy="${box.cy}"/></${tag}>`;
 const run = (text: string, size: number, color: string, bold = false) =>
-  `<a:r><a:rPr lang="en-US" sz="${size}"${bold ? ` b="1"` : ""} dirty="0">${fill(color)}<a:latin typeface="${FONT}"/></a:rPr><a:t>${xmlText(text)}</a:t></a:r>`;
+  `<a:r><a:rPr lang="en-US" sz="${size}"${bold ? ` b="1"` : ""} dirty="0">${solid(color)}<a:latin typeface="${FONT}"/></a:rPr><a:t>${xmlText(text)}</a:t></a:r>`;
 
 class SlideShapes {
   private nextId = 2;
@@ -55,7 +53,7 @@ class SlideShapes {
   }
 
   rect(name: string, box: { x: number; y: number; cx: number; cy: number }, color: string) {
-    this.shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="${this.id()}" name="${name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill(color)}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`);
+    this.shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="${this.id()}" name="${name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${solid(color)}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`);
   }
 
   text(name: string, box: { x: number; y: number; cx: number; cy: number }, paragraphs: string[], anchor: "t" | "ctr" | "b" = "t", autofit = false) {
@@ -93,7 +91,7 @@ function tableGraphic(header: ReadonlyArray<string | number>, rows: ReadonlyArra
   const cell = (value: string | number | undefined, color: string, background: string, bold: boolean) => {
     const text = value === undefined ? "" : String(value);
     const body = text ? `<a:p>${run(text, size, color, bold)}</a:p>` : `<a:p><a:endParaRPr lang="en-US" sz="${size}"/></a:p>`;
-    return `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${body}</a:txBody><a:tcPr marL="91440" marR="91440" marT="45720" marB="45720" anchor="ctr"><a:lnB w="9525">${fill(COLOR.line)}</a:lnB>${fill(background)}</a:tcPr></a:tc>`;
+    return `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${body}</a:txBody><a:tcPr marL="91440" marR="91440" marT="45720" marB="45720" anchor="ctr"><a:lnB w="9525">${solid(COLOR.line)}</a:lnB>${solid(background)}</a:tcPr></a:tc>`;
   };
   const row = (values: ReadonlyArray<string | number>, color: string, background: string, bold: boolean) =>
     `<a:tr h="${rowHeight}">${Array.from({ length: columns }, (_, index) => cell(values[index], color, background, bold)).join("")}</a:tr>`;
@@ -166,7 +164,7 @@ function themeXml(): string {
 
 function masterXml(): string {
   const level = (size: number) => `<a:lvl1pPr><a:defRPr sz="${size}"><a:latin typeface="${FONT}"/></a:defRPr></a:lvl1pPr>`;
-  return `${XML_DECLARATION}<p:sldMaster ${P_NS}><p:cSld><p:bg><p:bgPr>${fill(COLOR.white)}<a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}</p:spTree></p:cSld>` +
+  return `${XML_DECLARATION}<p:sldMaster ${P_NS}><p:cSld><p:bg><p:bgPr>${solid(COLOR.white)}<a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}</p:spTree></p:cSld>` +
     `<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>` +
     `<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>` +
     `<p:txStyles><p:titleStyle>${level(3200)}</p:titleStyle><p:bodyStyle>${level(2400)}</p:bodyStyle><p:otherStyle>${level(1800)}</p:otherStyle></p:txStyles></p:sldMaster>`;

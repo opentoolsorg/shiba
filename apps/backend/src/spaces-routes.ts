@@ -3,7 +3,7 @@ import type { Env } from "./env.js";
 import { installLibrarySkill } from "./skill-library/install.js";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
-import { methodNotAllowed } from "./route-utils.js";
+import { methodNotAllowed, parseJson } from "./route-utils.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 import {
   deleteSpaceIndex,
@@ -16,17 +16,6 @@ import {
 import { getSpaceTemplate, listSpaceTemplates } from "./spaces-templates.js";
 import { spacesStub } from "./spaces-stub.js";
 import type { SpaceSnapshot } from "./spaces-do.js";
-
-async function parseJson(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const value: unknown = await request.json();
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 async function spaceFetch(
   env: Env,

@@ -1,7 +1,6 @@
 import { type JSX, type ReactNode } from "react";
 import type { RunThreadMessage } from "@shiba/shared";
 import type { RetainedRun } from "../types";
-import type { RunThreadTab } from "../run-thread-search";
 import { DiffViewer } from "./DiffViewer";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunLivePanel } from "./RunLivePanel";
@@ -15,6 +14,8 @@ export interface RunProofSnapshot {
   testOutputTail: string | null;
   pullUrl: string | null;
 }
+
+type RunThreadTab = "conversation" | "timeline" | "diff" | "proof";
 
 const TABS: Array<{ id: RunThreadTab; label: string }> = [
   { id: "conversation", label: "Conversation" },

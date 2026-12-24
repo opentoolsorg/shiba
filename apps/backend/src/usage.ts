@@ -1,5 +1,5 @@
 /**
- * T-usage: fold retained run records into daily token/cost aggregates for
+ * Fold retained run records into daily token/cost aggregates for
  * `GET /api/usage`. Pure math over `DelegatedRun[]` — the route handler
  * fetches the records from the orchestrator DO and passes env + runs here.
  *
@@ -7,7 +7,7 @@
  * Groups key on the frozen route's harness, the model's provider part, and
  * the route's declared purpose (the record's role) when present — a run
  * that predates route freezing groups under `null` for those fields.
- * (T52 role lives on the approval record + run envelope, not DelegatedRun.)
+ * (The role lives on the approval record + run envelope, not DelegatedRun.)
  * Numbers are only ever what harnesses reported; a group field stays absent
  * until some run in it reported that field.
  */
@@ -19,8 +19,6 @@ import { meterSandboxRun } from "./sandbox-metering.js";
 import { resolveInstanceType } from "./instance-type.js";
 import { computePeriodFraction, evaluateUsageBudget } from "./usage-budget.js";
 
-/** `USAGE_BUDGET_USD` — the deployment's optional daily USD budget. */
-export const USAGE_BUDGET_ENV = "USAGE_BUDGET_USD";
 export const USAGE_DAYS_DEFAULT = 30;
 export const USAGE_DAYS_MAX = 365;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -153,8 +151,6 @@ export function aggregateUsageByDay(
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
-
-export { DEFAULT_WEB_SEARCH_BUDGET, incrementToolUsage } from "./tools/tool-usage-store.js";
 
 export function buildUsageReport(
   runs: DelegatedRun[],

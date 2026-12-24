@@ -234,7 +234,7 @@ function EmployeePageBody({
                 workspaceName={workspaceName}
                 actorId={actorId}
                 canStartRuns={canStartRuns}
-                {...(onOpenHandoff ? { onOpenHandoff } : {})}
+                onOpenHandoff={onOpenHandoff}
               />
             </FoldRow>
           </div> : null}

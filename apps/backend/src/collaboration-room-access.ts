@@ -90,7 +90,7 @@ export async function canReadCollaborationRoom(
   );
 }
 
-/** WS05 calls this before accepting message writes. */
+/** False for an invalid room, or when a room grant gives this user less than post access. */
 export async function canPostCollaborationRoom(
   env: Env,
   identity: CollaborationRoomIdentity,

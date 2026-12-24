@@ -95,7 +95,8 @@ const KIND_ORDER: OperationalInboxKind[] = [
   "orphaned-process",
 ];
 
-function clip(text: string | undefined, length = 140): string {
+/** One-line preview text, cut with an ellipsis. */
+export function clip(text: string | undefined, length = 140): string {
   const clean = (text ?? "").replace(/\s+/g, " ").trim();
   return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
 }

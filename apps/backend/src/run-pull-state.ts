@@ -17,7 +17,7 @@ import type { PullRequestStateValue } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { resolveGitHubCredential } from "./github-auth.js";
 import { log } from "./obs/log.js";
-import { redactSecrets } from "./security.js";
+import { isRecord, redactSecrets } from "./security.js";
 
 export interface PullIdentity {
   owner: string;
@@ -78,10 +78,6 @@ export function pullBelongsToRepo(identity: PullIdentity, repoUrl: string | unde
 
 export function pullStateKey(identity: PullIdentity): string {
   return `${identity.owner.toLowerCase()}/${identity.repo.toLowerCase()}#${identity.number}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

@@ -1,9 +1,8 @@
 /**
  * `/api/auth/*` + `/api/antigravity/callback` — operator surfaces for the
- * subscription-auth flows (T48–T50). Each route is dark unless its
+ * subscription-auth flows. Each route is dark unless its
  * SHIBA_*_SUBSCRIPTION env flag is "1"; the credential itself is only ever
- * provisioned via `wrangler secret put`, never through this API. Extracted
- * from index.ts.
+ * provisioned via `wrangler secret put`, never through this API.
  */
 import { claudeSubscriptionAuth, codexSubscriptionAuth, cursorSubscriptionAuth, AuthFlowError } from "@shiba/auth";
 import { handleAntigravityCallback, handleAntigravitySubscriptionAuth } from "./antigravity.js";
@@ -25,14 +24,13 @@ function accountParam(request: Request, url: URL, body: { account?: unknown }): 
 }
 
 /**
- * T48: operator surface for the claude-subscription auth flow (T47
- * controller). Routes:
+ * Operator surface for the claude-subscription auth flow. Routes:
  *   GET  /api/auth/claude-subscription?account=<name>  → snapshot
  *   POST /api/auth/claude-subscription/begin           → {account} → begin()
  *   POST /api/auth/claude-subscription/verify          → {account} → verify()
  *   POST /api/auth/claude-subscription/clear           → {account} → clear()
  * The caller's Access identity becomes the ownerSessionId — only the
- * operator who began a flow may verify or clear it (T47 rule).
+ * operator who began a flow may verify or clear it.
  */
 async function handleClaudeSubscriptionAuth(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -68,11 +66,11 @@ async function handleClaudeSubscriptionAuth(request: Request, env: Env): Promise
 }
 
 /**
- * T49: operator surface for the codex-subscription auth flow (T47
- * controller). Same verbs as claude-subscription; the instanceId keys on
+ * Operator surface for the codex-subscription auth flow. Same verbs as
+ * claude-subscription; the instanceId keys on
  * the auth.json-holding directory (`codex-sub:<effectiveHomePath>`) so a
  * named account's `clear` revokes only its shadow home, never the
- * shared CODEX_HOME or a sibling account (§18.11).
+ * shared CODEX_HOME or a sibling account.
  *   GET  /api/auth/codex-subscription?account=<name>  → snapshot
  *   POST /api/auth/codex-subscription/begin|verify|clear  → {account}
  */
@@ -110,8 +108,8 @@ async function handleCodexSubscriptionAuth(request: Request, env: Env): Promise<
 }
 
 /**
- * Operator surface for the cursor-subscription auth flow (T47
- * controller). Same verbs as claude-subscription; the instanceId keys on
+ * Operator surface for the cursor-subscription auth flow. Same verbs as
+ * claude-subscription; the instanceId keys on
  * the account (`cursor-sub:<account>`).
  *   GET  /api/auth/cursor-subscription?account=<name>  → snapshot
  *   POST /api/auth/cursor-subscription/begin|verify|clear  → {account}
@@ -174,7 +172,7 @@ export async function handleSubscriptionAuth(request: Request, env: Env): Promis
     }
     return handleCursorSubscriptionAuth(request, env);
   }
-  // T50: OAuth sign-in flow + the pasted-redirect callback (§18.12) —
+  // OAuth sign-in flow + the pasted-redirect callback —
   // handlers live in src/antigravity.ts.
   if (url.pathname === "/api/auth/antigravity-subscription" || url.pathname.startsWith("/api/auth/antigravity-subscription/")) {
     if (flag(env, "SHIBA_ANTIGRAVITY_SUBSCRIPTION") !== "1") {

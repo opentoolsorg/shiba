@@ -1,5 +1,5 @@
 /**
- * PR screenshot capture (megaplan T33). After the coding run completes,
+ * PR screenshot capture. After the coding run completes,
  * serve the workdir over a throwaway static server inside the sandbox,
  * mint a preview URL with `sandbox.exposePort`, render it once through
  * Workers Browser Rendering (puppeteer), and stash the PNG in the
@@ -58,7 +58,7 @@ export async function captureRunPreview(
       input,
       async (ctx) => {
         previewUrl = ctx.previewUrl;
-        await gotoPreview(ctx.page, ctx.previewUrl, "/", deps.screenshotTimeoutMs ?? undefined);
+        await gotoPreview(ctx.page, ctx.previewUrl, "/", deps.screenshotTimeoutMs);
         return await ctx.page.screenshot({ fullPage: false });
       },
       deps,

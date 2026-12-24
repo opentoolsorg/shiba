@@ -187,19 +187,6 @@ export function parseEarliestRefreshAt(value: unknown): number | null {
   return null;
 }
 
-export const REFRESH_INVALID_ERRORS = new Set([
-  "invalid_grant",
-  "invalid_refresh_token",
-  "token_expired",
-  "refresh_token_expired",
-  "refresh_token_invalidated",
-  "refresh_token_reused",
-]);
-
-export function shouldClearConnectionOnRefreshError(errorCode: string): boolean {
-  return REFRESH_INVALID_ERRORS.has(errorCode);
-}
-
 export interface ChatGptConnectionRecord {
   hostId: string;
   clientId: string;

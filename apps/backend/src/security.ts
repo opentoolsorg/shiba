@@ -27,6 +27,11 @@ export class NotFoundError extends InputError {
   }
 }
 
+/** Narrows an untrusted value to a plain JSON object: not null, not an array. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export interface GitHubRepo {
   owner: string;
   repo: string;
@@ -87,7 +92,7 @@ export function parseGitHubRepoUrl(raw: string): GitHubRepo {
 }
 
 /**
- * Shell quoting moved to @shiba/shared (security.ts) so packages/auth's
+ * Shell quoting lives in @shiba/shared (security.ts) so packages/auth's
  * antigravity provider builds sandbox commands without app imports.
  */
 export { shellJoin, shellQuote } from "@shiba/shared";

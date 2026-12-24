@@ -11,7 +11,7 @@ import { bestGrantAccess, listActiveGroupIdsForUser } from "./governance-store.j
 type AccessEnv = Pick<Env, "AGENT_AUDIT">;
 
 /**
- * Published access check for rooms, files, notes, and tasks (WS05–WS08).
+ * Access check for rooms, files, notes, and tasks.
  * Re-reads membership version on every call.
  */
 export async function canAccess(env: AccessEnv, input: CanAccessInput): Promise<CanAccessResult> {
@@ -71,6 +71,5 @@ export function collaborationAccessForLevel(level: GovernanceAccessLevel): {
   post: boolean;
 } {
   if (level === "view") return { read: true, post: false };
-  if (level === "comment") return { read: true, post: true };
   return { read: true, post: true };
 }

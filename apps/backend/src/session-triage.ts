@@ -31,13 +31,11 @@ export interface SessionTriage {
   confidence: number;
 }
 
-export type TriageFetchImpl = TypeSafeFetch;
-
 export async function evaluateSessionTriage(
   apiKey: string,
   task: string,
   repoUrl: string,
-  fetchImpl: TriageFetchImpl = fetch,
+  fetchImpl: TypeSafeFetch = fetch,
 ): Promise<SessionTriage | null> {
   const answers = await postSystemOne(
     apiKey,

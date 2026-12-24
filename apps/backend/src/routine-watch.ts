@@ -1,3 +1,4 @@
+import { sha256Hex } from "./agent-tokens.js";
 import { InputError, redactSecrets } from "./security.js";
 
 /** Declarative watch attached to a schedule trigger. URL watches are evaluated by the Worker before any model wake. */
@@ -72,11 +73,6 @@ export function parseRoutineWatch(input: unknown): RoutineWatch {
   return { kind: "url", url: url.toString() };
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 async function boundedText(response: Response): Promise<{ text: string; bytes: number } | null> {
   if (!response.body) return { text: "", bytes: 0 };
   const reader = response.body.getReader();
@@ -144,7 +140,7 @@ export function applyRoutineWatchProbe(
     return {
       action: "error",
       state: {
-        ...(previous ?? {}),
+        ...previous,
         lastCheckedAt: nowMs,
         lastError: probe.error,
         consecutiveErrors: (previous?.consecutiveErrors ?? 0) + 1,
@@ -152,7 +148,7 @@ export function applyRoutineWatchProbe(
     };
   }
   const base = {
-    ...(previous ?? {}),
+    ...previous,
     lastCheckedAt: nowMs,
     consecutiveErrors: 0,
   } satisfies RoutineWatchState;
@@ -201,7 +197,7 @@ export function applyRoutineWatchProbe(
 
 /** Acknowledge that a changed output reached the durable approval queue. */
 export function acknowledgeRoutineWatchState(state: RoutineWatchState | undefined, outputHash: string): RoutineWatchState {
-  if (state?.pendingOutputHash !== outputHash) return { ...(state ?? {}), consecutiveErrors: 0 };
+  if (state?.pendingOutputHash !== outputHash) return { ...state, consecutiveErrors: 0 };
   const next = { ...state, outputHash, consecutiveErrors: 0 };
   delete next.pendingOutputHash;
   delete next.pendingOutput;

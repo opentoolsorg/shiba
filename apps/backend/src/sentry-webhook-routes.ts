@@ -117,8 +117,7 @@ function sentryStackTop(body: Record<string, unknown>): string {
     }
     if (lines.length >= 12) break;
   }
-  const rendered = lines.join("\n");
-  return rendered.length > 1500 ? rendered.slice(0, 1500) : rendered;
+  return lines.join("\n").slice(0, 1500);
 }
 
 /**
@@ -131,39 +130,16 @@ export function sentryAlertToIntake(body: unknown): SentryIssueAlert | null {
   const data = asRecord(record.data);
   const issue = asRecord(data.issue);
   const event = asRecord(data.event);
-  const title =
-    typeof issue.title === "string" && issue.title.trim() !== ""
-      ? issue.title.trim()
-      : typeof event.title === "string" && event.title.trim() !== ""
-        ? event.title.trim()
-        : typeof record.title === "string" && record.title.trim() !== ""
-          ? record.title.trim()
-          : null;
+  const isString = (value: unknown): value is string => typeof value === "string";
+  const title = [issue.title, event.title, record.title].filter(isString).map((value) => value.trim()).find(Boolean);
   const eventId = sentryEventId(record);
   if (!title || !eventId) return null;
-  const issueTitle = asRecord(issue.metadata).title;
-  const permalink =
-    typeof issue.permalink === "string"
-      ? issue.permalink
-      : typeof event.web_url === "string"
-        ? event.web_url
-        : typeof record.url === "string"
-          ? record.url
-          : typeof issueTitle === "string"
-            ? undefined
-            : undefined;
-  const repoCandidate =
-    typeof record.repoUrl === "string"
-      ? record.repoUrl
-      : typeof data.repoUrl === "string"
-        ? data.repoUrl
-        : undefined;
   return {
     title,
     stackTop: sentryStackTop(record),
-    ...(permalink !== undefined ? { permalink } : {}),
+    permalink: [issue.permalink, event.web_url, record.url].find(isString),
     eventId,
-    ...(repoCandidate !== undefined ? { repoUrl: repoCandidate } : {}),
+    repoUrl: [record.repoUrl, data.repoUrl].find(isString),
   };
 }
 

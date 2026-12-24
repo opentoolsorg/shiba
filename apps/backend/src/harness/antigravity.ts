@@ -18,6 +18,7 @@ import {
   type AgentHarness,
   type HarnessCapabilities,
   type HarnessEvent,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -99,23 +100,16 @@ export class AntigravityHarness implements AgentHarness {
   parseEvent(line: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {
     return parseAntigravityEvent(line, sanitize);
   }
-  /** T43 declared capabilities — the gates read this, not the name. */
+
   capabilities(_model?: string): HarnessCapabilities {
     return { streamsText: true, emitsToolCalls: true, supportsResume: false, supportsSteering: false, supportsFileAttachments: false, canRunTests: false, supportsConversationRollback: false, execAllowlist: [],
       supportedRuntimes: [] };
   }
 
-  /** Deterministic outcome check — gates the completed claim (T43/T46 feed). */
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
 
-}
-
-/** The CLI takes a bare model id; the `provider/` prefix is ours. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 export const antigravityHarness = new AntigravityHarness();

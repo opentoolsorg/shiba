@@ -2,7 +2,6 @@ import type { AuditEnv } from "./audit.js";
 import {
   decryptAuthJson,
   encryptAuthJson,
-  modelCredentialKeyConfigured,
 } from "./subscription-credentials.js";
 
 export interface StoredSecretMeta {

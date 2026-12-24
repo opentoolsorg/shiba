@@ -17,7 +17,7 @@ export function workerSecretAuthJson(env: Env, account: string): string | undefi
 }
 
 /**
- * Resolve auth.json for legacy T47 verify (/api/auth/codex-subscription).
+ * Resolve auth.json for the legacy verify call (/api/auth/codex-subscription).
  * Personal runs resolve only their own encrypted credential.
  */
 export async function resolveCodexSubscriptionAuthJson(

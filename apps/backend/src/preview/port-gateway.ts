@@ -1,7 +1,6 @@
 /**
- * Preview port exposure behind a narrow interface. Today this wraps Sandbox
- * SDK 0.12 `exposePort` / `unexposePort`; a Sandbox 1.0 migration can swap
- * the implementation to port forwarding without touching browser E2E callers.
+ * Preview port exposure behind a narrow interface, so a sandbox SDK change
+ * can swap the implementation without touching browser E2E callers.
  */
 export interface PreviewPortExposeOptions {
   hostname: string;

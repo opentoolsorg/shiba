@@ -1,6 +1,6 @@
 /**
  * Scoped container lifecycle — Effect's acquire → use → release pattern
- * on the sandbox container seam (spec B4: Scope-native).
+ * on the sandbox container seam.
  *
  * `acquireContainer` is an `Effect.acquireRelease`: the returned
  * ManagedContainer carries a scope finalizer that releases it exactly once
@@ -17,8 +17,8 @@
  * containers that could not be destroyed.
  *
  * Testability is structural: acquire/release are injected, so this module is
- * exercised without @cloudflare/sandbox. The production helpers below defer
- * their SDK imports the same way the orchestrator's destroySandbox did.
+ * exercised without @cloudflare/sandbox. The production helpers below import
+ * the sandbox provider lazily for the same reason.
  */
 import { Cause, Effect, Exit, Fiber } from "effect";
 import type { Scope } from "effect";

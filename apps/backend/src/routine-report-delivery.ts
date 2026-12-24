@@ -138,7 +138,7 @@ export function routineReportTransport(env: Env): RoutineReportTransport {
     async email(address, subject, text) {
       const config = nativeEnrollmentEmailConfiguration(env);
       if (!env.SEND_EMAIL || !config) throw new Error("Email sending is not configured.");
-      await env.SEND_EMAIL.send({ from: config.from, to: address, subject, text } as never);
+      await env.SEND_EMAIL.send({ from: config.from, to: address, subject, text });
     },
     async slackAudience(channelId) {
       const token = env.SLACK_BOT_TOKEN?.trim();

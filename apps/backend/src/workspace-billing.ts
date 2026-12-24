@@ -9,6 +9,8 @@
  */
 import { isActiveStatus, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, type DelegatedRun, type WorkspaceBilling, type WorkspaceTopUp } from "@shiba/shared";
 import type { Env } from "./env.js";
+import { timingSafeEqualString } from "./security.js";
+import { hex } from "./security/signing.js";
 import { TEAM_BILLING_PREFIX } from "./billing-subject.js";
 import type { BudgetMeter } from "./usage-budget.js";
 import { readWorkspacePlan } from "./workspace-plans.js";
@@ -31,9 +33,9 @@ export function isWorkspaceBillingEnabled(env: Pick<Env, "STRIPE_SECRET_KEY" | "
 }
 
 /**
- * One switch for the product question SHIB-20 left open: whether a run paid
- * for by a plan subscription or a paired local daemon also stops at zero
- * credits. Default on (every lane stops); "0" exempts user-funded lanes.
+ * One switch for an open product question: whether a run paid for by a plan
+ * subscription or a paired local daemon also stops at zero credits. Default
+ * on (every lane stops); "0" exempts user-funded lanes.
  */
 export function creditsGateRun(env: Pick<Env, "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS">, run: Pick<DelegatedRun, "authAccount" | "runtime">): boolean {
   if (env.SHIBA_CREDITS_GATE_USER_FUNDED_RUNS?.trim() === "0") {
@@ -94,17 +96,6 @@ export async function stripeGet<T>(env: Pick<Env, "STRIPE_SECRET_KEY">, path: st
   return body as T;
 }
 
-function hex(bytes: ArrayBuffer): string {
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 /** Stripe-Signature: `t=<unix>,v1=<hex hmac-sha256 of "t.payload">`, within a five-minute window. */
 export async function verifyStripeSignature(payload: string, header: string | null, secret: string, now = Date.now(), toleranceSeconds = 300): Promise<boolean> {
   if (!header || !secret) return false;
@@ -115,12 +106,8 @@ export async function verifyStripeSignature(payload: string, header: string | nu
   if (Math.abs(now / 1000 - timestamp) > toleranceSeconds) return false;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const expected = hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${timestamp}.${payload}`)));
-  return signatures.some((signature) => constantTimeEqual(signature, expected));
+  return signatures.some((signature) => timingSafeEqualString(signature, expected));
 }
-
-// ---------------------------------------------------------------------------
-// Accounts and top-ups
-// ---------------------------------------------------------------------------
 
 interface AccountRow { owner: string; stripe_customer_id: string | null; created_at: number }
 interface TopUpRow { public_id: string; amount_micro_usd: number; status: WorkspaceTopUp["status"]; created_at: number; settled_at: number | null }
@@ -199,10 +186,6 @@ export async function recordRefund(db: D1Database, input: { subject: string; pay
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
-
-// ---------------------------------------------------------------------------
-// The debit ledger
-// ---------------------------------------------------------------------------
 
 /** Debits one settled run. Returns true only for the insert that recorded it. */
 export async function recordRunDebit(db: D1Database, input: { subject: string; runId: string; amountMicroUsd: number; now?: number }): Promise<boolean> {
@@ -338,9 +321,8 @@ export interface CreditState {
  * `pendingUsd` is the live cost of executing runs across the whole account, so
  * a long run cannot outspend the balance between sweeps.
  */
-export async function readCreditState(env: BillingEnv, subject: string, now: number, storeName = ""): Promise<CreditState> {
+export async function readCreditState(env: BillingEnv, subject: string, now: number): Promise<CreditState> {
   const account = await ensureBillingAccount(env.AGENT_AUDIT, subject, now);
-  void storeName;
   const creditedUsd = await creditedMicroUsd(env.AGENT_AUDIT, subject) / MICRO;
   const spentUsd = await debitedMicroUsd(env.AGENT_AUDIT, subject) / MICRO;
   const pending = await pendingMicroUsd(env.AGENT_AUDIT, subject, now) / MICRO;

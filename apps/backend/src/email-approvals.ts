@@ -1,5 +1,5 @@
 /**
- * Email approval bridge (megaplan task 7). Task 6's send/delete tools
+ * Email approval bridge. The send/delete tools
  * never execute the action they name — they freeze the requested
  * operation into an {@link EmailApprovalRequest} and enqueue it here as
  * a pending approval on the workspace orchestrator, so the same
@@ -289,7 +289,6 @@ async function reconcileQueuedDraft(
       // frees a lock a pending sibling still owns.
       await mailboxCall(stub, `/drafts/release-stale`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ exclude_ids: excludeDraftIds ?? [] }),
       });
     }
@@ -385,8 +384,8 @@ async function sendApprovedEmail(
         body_text: bodyText,
         status: "sent",
         message_id: copyMessageId,
-        ...(threadId !== undefined ? { thread_id: threadId } : {}),
-        ...(threading !== undefined ? { in_reply_to: threading.inReplyTo } : {}),
+        thread_id: threadId,
+        in_reply_to: threading?.inReplyTo,
       }),
     });
     // The sent mark proves the send happened only through this seam —
@@ -442,7 +441,7 @@ async function claimDraftForSend(
       ),
     );
     const draft = response.ok
-      ? (((await response.json()) as { draft?: Record<string, unknown> }).draft ?? undefined)
+      ? ((await response.json()) as { draft?: Record<string, unknown> }).draft
       : undefined;
     const status = draft?.status as string | undefined;
     if (status === "sent") {

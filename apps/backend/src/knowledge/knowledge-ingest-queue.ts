@@ -1,5 +1,5 @@
 /**
- * WS07 ingestion consumer — registers on WS01 queue names via `dispatchQueueBatch`.
+ * Ingestion consumer: registers on the ingest queue names that `dispatchQueueBatch` serves.
  */
 import { registerQueueHandler, type QueuePayload } from "../platform/queues.js";
 import type { Env } from "../env.js";

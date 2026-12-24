@@ -54,6 +54,12 @@ export function xmlText(value: string): string {
   return value.replace(INVALID_XML, "").replace(/[&<>"']/g, (char) => XML_ESCAPES[char] ?? char);
 }
 
+/** True when the text has no control character, so it stays on one line. */
+export const oneLine = (value: string) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
+
+/** DrawingML solid fill for shapes, text and chart parts. */
+export const solid = (hex: string) => `<a:solidFill><a:srgbClr val="${hex}"/></a:solidFill>`;
+
 export interface Relationship { id: string; type: string; target: string; external?: boolean }
 
 export function relationshipsXml(relationships: readonly Relationship[]): string {

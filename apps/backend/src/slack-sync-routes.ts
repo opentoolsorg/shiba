@@ -6,7 +6,7 @@ import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mu
 import { SlackInstallationError } from "./slack-installations-crypto.js";
 import { ensureSlackInstallations, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { assertWorkspaceMemberCurrent } from "./workspace-integrations-store.js";
-import { connectWorkspaceSlackInstallation, connectionForWorkspace, createChannelLink, disconnectMemberAccount, listChannelLinks, listDmLinksForUser, listOutboundForUser, memberAccountForUser, setDmConsent, pauseLinksForConnection, resumeLinksForConnection, unlinkChannel, updateChannelLink, updateConnection } from "./sync-store.js";
+import { connectWorkspaceSlackInstallation, connectionForWorkspace, createChannelLink, disconnectMemberAccount, listChannelLinks, listDmLinksForUser, listOutboundForUser, memberAccountForUser, setDmConsent, pauseLinksForConnection, resumeLinksForConnection, unlinkChannel, updateConnection } from "./sync-store.js";
 import { startSlackSyncMemberOAuth } from "./slack-sync-member-oauth.js";
 import { runSlackBackfill } from "./slack-sync-backfill.js";
 import { COLLAB_TENANT_ID, humanActorId } from "./collaboration-store.js";

@@ -249,7 +249,7 @@ async function mirrorSlackMessageIntoRoom(
   await finalizeMessageV2(env, scope, messageId, {
     roomId: job.roomId,
     threadRootMessageId: threadRoot,
-    messageKind: threadRoot ? "text" : "text",
+    messageKind: "text",
   });
 }
 

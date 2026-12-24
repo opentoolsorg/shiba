@@ -8,7 +8,7 @@ import { COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID } from "../collaboration-store.js
 import type { Env } from "../env.js";
 import { nativeEnrollmentEmailConfiguration } from "../native-enrollment-email.js";
 import { decryptSecret, encryptSecret } from "../vault.js";
-import { encryptWebPushPayload } from "./webpush-crypto.js";
+import { base64UrlEncode, encryptWebPushPayload } from "./webpush-crypto.js";
 
 type StoreEnv = Pick<
   Env,
@@ -193,13 +193,6 @@ function decodeBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-function encodeBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
 /** Standards-shaped Web Push adapter: VAPID-signed; endpoints with subscription keys receive an RFC 8291 encrypted payload, while legacy keyless rows remain wake-only. */
 class WebPushNotificationChannel implements NotificationChannel {
   readonly id = "webpush" as const;
@@ -222,9 +215,9 @@ class WebPushNotificationChannel implements NotificationChannel {
       {
         kty: "EC",
         crv: "P-256",
-        x: encodeBase64Url(publicBytes.slice(1, 33)),
-        y: encodeBase64Url(publicBytes.slice(33, 65)),
-        d: encodeBase64Url(privateBytes),
+        x: base64UrlEncode(publicBytes.slice(1, 33)),
+        y: base64UrlEncode(publicBytes.slice(33, 65)),
+        d: base64UrlEncode(privateBytes),
       },
       "ES256",
     );
@@ -308,6 +301,22 @@ function eventKind(kind: string): NotificationEventKind | null {
   if (kind === "checkin.digest") return "check-in";
   return null;
 }
+
+const ENTITY_PATHS: Record<NotificationEventKind, string> = {
+  "approval-needed": "approvals",
+  "run-finished": "runs",
+  question: "threads",
+  "usage-alert": "usage",
+  "check-in": "checkins",
+};
+
+const DEFAULT_TITLES: Record<NotificationEventKind, string> = {
+  "approval-needed": "Approval needed",
+  "run-finished": "Run finished",
+  question: "Question from Shiba",
+  "usage-alert": "Workspace spend alert",
+  "check-in": "Shiba check-in",
+};
 
 type QueuedNotificationInput = {
   workspaceId: string;
@@ -417,14 +426,7 @@ export async function processNotificationOutbox(env: StoreEnv, limit = 10): Prom
 /** Persist one logical notification per recipient/event, then fan out through enabled endpoint adapters. */
 export async function fanoutWorkspaceNotification(
   env: StoreEnv,
-  input: {
-    workspaceId: string;
-    kind: string;
-    entityId: string;
-    payload: unknown;
-    userIds: string[];
-    notificationId?: string;
-  },
+  input: QueuedNotificationInput,
 ): Promise<{ sent: number; failed: number; revoked: number } | undefined> {
   const kind = eventKind(input.kind);
   const userIds = [
@@ -473,38 +475,18 @@ export async function fanoutWorkspaceNotification(
     const endpoints = rows.results ?? [];
     if (endpoints.length === 0) continue;
     const notificationId = input.notificationId ?? `ntf_${crypto.randomUUID()}`;
-    const entityPath =
-      kind === "approval-needed"
-        ? "approvals"
-        : kind === "question"
-          ? "threads"
-          : kind === "usage-alert"
-            ? "usage"
-          : kind === "check-in"
-            ? "checkins"
-            : "runs";
     const notification: ShibaNotification = {
       notificationId,
       kind,
       userId,
       workspaceId: input.workspaceId,
       title:
-        typeof payload.title === "string"
-          ? payload.title.slice(0, 160)
-          : kind === "approval-needed"
-            ? "Approval needed"
-            : kind === "run-finished"
-              ? "Run finished"
-              : kind === "usage-alert"
-                ? "Workspace spend alert"
-              : kind === "check-in"
-                ? "Shiba check-in"
-                : "Question from Shiba",
+        typeof payload.title === "string" ? payload.title.slice(0, 160) : DEFAULT_TITLES[kind],
       body:
         typeof payload.body === "string"
           ? payload.body.slice(0, 1000)
           : `Open Shiba to review ${input.entityId}.`,
-      deepLink: `shiba://${entityPath}/${encodeURIComponent(input.entityId)}`,
+      deepLink: `shiba://${ENTITY_PATHS[kind]}/${encodeURIComponent(input.entityId)}`,
       entityId: input.entityId,
       createdAt: Date.now(),
     };
@@ -547,7 +529,7 @@ export async function fanoutWorkspaceNotification(
             {
               ...row,
               endpointId: row.endpoint_id,
-              channel: row.channel as never,
+              channel: adapter.id,
               endpoint: target.endpoint,
               metadata: {},
               createdAt: row.created_at,
@@ -555,16 +537,14 @@ export async function fanoutWorkspaceNotification(
             },
             target.keys,
           );
-          const status =
-            result.status === "sent" ? "sent" : result.status === "revoked" ? "revoked" : "failed";
           const retryable = result.status === "failed" && result.retryable ? 1 : 0;
-          outcomes[status] += 1;
+          outcomes[result.status] += 1;
           retryableFailures += retryable;
           await env.AGENT_AUDIT.prepare(
             "UPDATE notification_deliveries SET status=?,error=?,retryable=?,updated_at=? WHERE notification_id=? AND endpoint_id=?",
           )
             .bind(
-              status,
+              result.status,
               result.status === "sent" ? null : (result.error ?? null),
               retryable,
               Date.now(),

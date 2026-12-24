@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  REL, XML_DECLARATION, appPropertiesXml, contentTypesXml, corePropertiesXml, relationshipsXml,
+  REL, XML_DECLARATION, appPropertiesXml, contentTypesXml, corePropertiesXml, oneLine, relationshipsXml,
   rootRelationshipsXml, xmlText, zipPackage,
 } from "./office-xml.js";
 
@@ -11,7 +11,6 @@ export const MAX_SHEET_ROWS = 5000;
 export const MAX_SHEET_COLUMNS = 60;
 export const MAX_SPREADSHEET_CELLS = 60_000;
 
-const oneLine = (value: string) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 const noControl = (value: string) => ![...value].some((char) => { const code = char.charCodeAt(0); return (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127; });
 
 /**

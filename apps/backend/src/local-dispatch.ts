@@ -1,5 +1,5 @@
 /**
- * T51: LocalDispatch — the single-writer mailbox a local run flows through.
+ * LocalDispatch — the single-writer mailbox a local run flows through.
  *
  *   Worker (LocalRuntimeAdapter)            operator daemon (`shiba local`)
  *   ──────────────────────────              ──────────────────────────
@@ -841,7 +841,6 @@ export class LocalDispatch extends DurableObject<Env> {
     if (request.method === "POST" && ["/revoke-personal-computer", "/revoke-personal-grant"].includes(url.pathname)) {
       const body = await this.json(request);
       if (body instanceof Response) return body;
-      let scope: PersonalPairingScope;
       if (url.pathname === "/revoke-personal-computer") {
         if (!this.ctx.storage.transaction) return Response.json({ error: "Computer unavailable." }, { status: 503 });
         const removed = await this.ctx.storage.transaction(async (tx) => {
@@ -857,10 +856,9 @@ export class LocalDispatch extends DurableObject<Env> {
           return true;
         });
         return removed ? Response.json({ revoked: true }) : Response.json({ error: "Computer unavailable." }, { status: 404 });
-      } else {
-        if (!await isPersonalOwnerCurrent(this.env, body.scope)) return Response.json({ error: "Workspace unavailable." }, { status: 404 });
-        scope = personalPairingScopeSchema.parse(body.scope);
       }
+      if (!await isPersonalOwnerCurrent(this.env, body.scope)) return Response.json({ error: "Workspace unavailable." }, { status: 404 });
+      const scope = personalPairingScopeSchema.parse(body.scope);
       const records = await this.ctx.storage.list<LocalDispatchRecord>({ prefix: RECORD_PREFIX });
       for (const record of records.values()) {
         const snapshot = record.envelope.personalExecution?.snapshot;
@@ -1172,7 +1170,7 @@ export class LocalDispatch extends DurableObject<Env> {
       return Response.json({ pending });
     }
 
-    // ── T52 fleet: every verb below is reached only after the Worker route
+    // Fleet: every verb below is reached only after the Worker route
     // verified the caller (pairing-token HMAC, daemon bearer, or dashboard auth).
 
     if (request.method === "POST" && url.pathname === "/pairing-nonce") {

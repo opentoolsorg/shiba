@@ -1,13 +1,12 @@
 /**
- * `/api/local*` — the T51 operator daemon's self-authenticated surface:
+ * `/api/local*` — the operator daemon's self-authenticated surface:
  * the bearer check gates every verb before a byte reaches the dispatch DO.
- * NOT in SIGNATURE_AUTHENTICATED because it self-authenticates. Extracted
- * from index.ts.
+ * NOT in SIGNATURE_AUTHENTICATED because it self-authenticates.
  *   POST /api/local/claim    {operator?} → oldest pending envelope + claimToken
  *   POST /api/local/result   {sandboxId, claimToken, result} → settle
  *   GET  /api/local/status?sandboxId=    → record status + result
  *   GET  /api/local/pending              → pending/claimed inventory
- *   POST /api/local/heartbeat {machineId, hostname, …} → fleet upsert (T52)
+ *   POST /api/local/heartbeat {machineId, hostname, …} → fleet upsert
  *   POST /api/local/events    {sandboxId, claimToken, event} → live transcript
  *   POST /api/local/approval  {sandboxId, claimToken, request|requestId}
  *   POST /api/local/control   {sandboxId, claimToken} → consume interrupt

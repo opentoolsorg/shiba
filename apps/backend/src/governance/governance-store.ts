@@ -6,7 +6,9 @@ import {
   type WorkspaceGroup,
   type WorkspaceSharingPolicy,
 } from "@shiba/shared";
+import { sha256Hex } from "../agent-tokens.js";
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
+import { changed } from "../d1-write-check.js";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
 import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
@@ -23,11 +25,8 @@ export class GovernanceError extends Error {
   }
 }
 
-const changed = (result: D1Result | undefined) => Number(result?.meta?.changes ?? 0) === 1;
-
-export async function hashOpaqueToken(token: string): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+export function hashOpaqueToken(token: string): Promise<string> {
+  return sha256Hex(token);
 }
 
 export function newGroupId(): string {
@@ -195,18 +194,11 @@ export async function upsertResourceGrant(
   workspaceId = parseWorkspaceId(workspaceId);
   await requireManager(env, workspaceId, actorId);
   const kind = resourceKind(input.resourceKind);
-  const resourceId =
-    typeof input.resourceId === "string" && input.resourceId.length <= 128
-      ? input.resourceId
-      : (() => {
-          throw new GovernanceError("Invalid resource id.");
-        })();
-  const principalId =
-    typeof input.principalId === "string" && input.principalId.length <= 320
-      ? input.principalId
-      : (() => {
-          throw new GovernanceError("Invalid principal id.");
-        })();
+  const { resourceId, principalId } = input;
+  if (typeof resourceId !== "string" || resourceId.length > 128)
+    throw new GovernanceError("Invalid resource id.");
+  if (typeof principalId !== "string" || principalId.length > 320)
+    throw new GovernanceError("Invalid principal id.");
   const access = accessLevel(input.access);
   const grantId = newGrantId();
   const result = await env

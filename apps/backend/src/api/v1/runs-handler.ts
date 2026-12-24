@@ -7,13 +7,13 @@ import { publicRunMessage, runTimedOut } from "../../public-error.js";
 import { v1RunQueueBody } from "../../v1/run-intake.js";
 import { runActivity, runDeliverableFields, runMessages, runStatus } from "../../v1/runs.js";
 import { CurrentPrincipal, V1Forward } from "./services.js";
+import { relay } from "./vcs-http.js";
 
 const bad = (error: "invalid_thread" | "invalid_limit" | "invalid_cursor" | "invalid_request" | "invalid_idempotency_key") =>
   Effect.fail({ ok: false as const, error });
 const notFound = (error: "run_not_found" | "run_failure_not_found") => Effect.fail({ ok: false as const, error });
 const conflict = (error: "run_active" | "environment_discarded") => Effect.fail({ ok: false as const, error });
 
-const passthrough = (response: Response) => HttpServerResponse.fromWeb(response);
 const iso = (at: number) => new Date(at).toISOString();
 const first = (value: string | readonly string[] | undefined) => typeof value === "string" || value === undefined ? value : value[0];
 const validLimit = (value: string) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 100;
@@ -24,7 +24,7 @@ const readRun = (threadId: string, runId?: string) => Effect.gen(function* () {
   if (runId !== undefined && runId !== threadId) return yield* notFound("run_not_found");
   const response = yield* Effect.promise(() => forward("GET", `/api/runs/${encodeURIComponent(threadId)}`));
   if (response.status === 404) return yield* notFound("run_not_found");
-  if (!response.ok) return passthrough(response);
+  if (!response.ok) return relay(response);
   return (yield* Effect.promise(() => response.json() as Promise<{ run: DelegatedRun }>)).run;
 });
 
@@ -115,7 +115,7 @@ export const RunsGroupLive = HttpApiBuilder.group(ShibaApiV1, "runs", (handlers)
       if (typeof body.runId !== "string" || !body.runId) return yield* bad("invalid_request");
       if (body.runId !== params.threadId) return yield* notFound("run_not_found");
       const response = yield* Effect.promise(() => forward("DELETE", `/api/runs/${encodeURIComponent(params.threadId)}`));
-      if (!response.ok) return passthrough(response);
+      if (!response.ok) return relay(response);
       const stopped = (yield* Effect.promise(() => response.json() as Promise<{ run: DelegatedRun }>)).run;
       return { ok: true as const, result: { threadId: params.threadId, runId: params.threadId, status: runStatus(stopped) } };
     })))
@@ -124,7 +124,7 @@ export const RunsGroupLive = HttpApiBuilder.group(ShibaApiV1, "runs", (handlers)
       const principal = yield* CurrentPrincipal;
       const body = yield* readBody(request);
       if (isActiveStatus(run.status)) return yield* conflict("run_active");
-      // T68: a finished run's sealed env is discarded, so a retry can't carry it — refuse rather than run without it.
+      // A finished run's sealed env is discarded, so a retry can't carry it — refuse rather than run without it.
       if (run.envDigest !== undefined) return yield* conflict("environment_discarded");
       const key = request.headers["idempotency-key"] ?? body.clientOperationId;
       if (key !== undefined && (typeof key !== "string" || !key.trim() || key.length > 128)) return yield* bad("invalid_idempotency_key");
@@ -146,7 +146,7 @@ export const RunsGroupLive = HttpApiBuilder.group(ShibaApiV1, "runs", (handlers)
         ...(run.expectedDeliverables !== undefined ? { expectedDeliverables: [...run.expectedDeliverables] } : {}),
         ...(key ? { commandId: `v1:retry:${params.threadId}:${key}` } : {}),
       })));
-      if (!response.ok) return passthrough(response);
+      if (!response.ok) return relay(response);
       const queued = yield* Effect.promise(() => response.json() as Promise<{ approvalId?: string }>);
       return { ok: true as const, result: { threadId: params.threadId, status: "waiting" as const, ...(queued.approvalId !== undefined ? { approvalId: queued.approvalId } : {}) } };
     })))));

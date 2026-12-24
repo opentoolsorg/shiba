@@ -12,7 +12,7 @@ export function bytesToBase64Url(bytes: ArrayBuffer | Uint8Array): string {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
 }
 
-export function base64UrlToBytes(value: string): Uint8Array | null {
+export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> | null {
   if (!/^[A-Za-z0-9_-]+$/u.test(value)) return null;
   try {
     const base64 = value.replaceAll("-", "+").replaceAll("_", "/");
@@ -26,11 +26,11 @@ export function base64UrlToBytes(value: string): Uint8Array | null {
   }
 }
 
-export async function sha256Bytes(value: string | Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", typeof value === "string" ? encoder.encode(value) : value as unknown as BufferSource));
+export async function sha256Bytes(value: string | Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", typeof value === "string" ? encoder.encode(value) : value));
 }
 
-export async function sha256Hex(value: string | Uint8Array): Promise<string> {
+export async function sha256Hex(value: string | Uint8Array<ArrayBuffer>): Promise<string> {
   return [...await sha256Bytes(value)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -45,11 +45,11 @@ export async function hmacSha256(secret: string, value: string): Promise<Uint8Ar
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
 }
 
-async function hmacVerify(secret: string, value: string, signature: Uint8Array): Promise<boolean> {
+async function hmacVerify(secret: string, value: string, signature: Uint8Array<ArrayBuffer>): Promise<boolean> {
   if (signature.length !== 32) return false;
   try {
     const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-    return await crypto.subtle.verify("HMAC", key, signature as unknown as BufferSource, encoder.encode(value));
+    return await crypto.subtle.verify("HMAC", key, signature, encoder.encode(value));
   } catch {
     return false;
   }
@@ -63,8 +63,8 @@ export async function verifyEd25519(publicKeyBase64Url: string, message: string,
   // workerd compatibility modes throw rather than returning false.
   if (publicKeyBytes?.length !== 44 || signature?.length !== 64) return false;
   try {
-    const key = await crypto.subtle.importKey("spki", publicKeyBytes as unknown as BufferSource, { name: "Ed25519" }, false, ["verify"]);
-    return await crypto.subtle.verify({ name: "Ed25519" }, key, signature as unknown as BufferSource, encoder.encode(message));
+    const key = await crypto.subtle.importKey("spki", publicKeyBytes, { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "Ed25519" }, key, signature, encoder.encode(message));
   } catch {
     return false;
   }
