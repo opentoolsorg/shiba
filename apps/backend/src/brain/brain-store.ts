@@ -271,15 +271,28 @@ export class BrainStore {
     return rows.results.map(toMatch);
   }
 
+  /**
+   * A new record, or the record that got this name first. Two long writes of one workspace can
+   * overlap, and both can look for the same new person before either one adds it. So the check and
+   * the insert are one statement.
+   */
   async createEntity(workspaceId: string, kind: BrainEntityKind, name: string): Promise<string> {
     const id = brainId("bent");
     const now = this.now();
-    await this.db
+    const nameKey = brainNameKey(name);
+    const inserted = await this.db
       .prepare(
-        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES (?,?,?,?,?,'active',?,?)`,
+        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at)
+         SELECT ?,?,?,?,?,'active',?,?
+         WHERE NOT EXISTS (SELECT 1 FROM brain_entities WHERE workspace_id=? AND status='active' AND kind=? AND name_key=?)`,
       )
-      .bind(id, workspaceId, kind, name.trim().slice(0, 120), brainNameKey(name), now, now)
+      .bind(id, workspaceId, kind, name.trim().slice(0, 120), nameKey, now, now, workspaceId, kind, nameKey)
       .run();
+    if (!inserted.meta.changes) {
+      const [first] = await this.entitiesByName(workspaceId, name, kind);
+      // The other record can be merged away between the two statements. Then a new one is right.
+      return first ? first.id : this.createEntity(workspaceId, kind, name);
+    }
     await this.addAlias(workspaceId, { kind: "name", value: brainNameKey(name) }, id);
     return id;
   }

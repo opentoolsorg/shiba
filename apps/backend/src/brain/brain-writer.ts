@@ -21,36 +21,24 @@
  */
 import {
   type BrainCorrection,
-  type BrainExtractedClaim,
   type BrainExtractMessage,
   brainCorrectionSchema,
   brainRememberToolArgsSchema,
 } from "@shiba/shared";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env.js";
-import type { BrainExtractionResult } from "./brain-ingest.js";
-
-/** One model answer, read before the write: the hash of the source label and text it read. */
-interface BrainExtractedPart {
-  key: string;
-  claims: BrainExtractedClaim[];
-}
+import type { BrainExtractionResult, BrainSourceRead } from "./brain-ingest.js";
 
 /** A write, as plain JSON. The workspace travels beside it and names the object. */
 export type BrainWriteOp =
   | { kind: "correction"; actor: string; correction: BrainCorrection }
   | { kind: "remember"; actor: string; fact: unknown }
-  | { kind: "extraction"; message: BrainExtractMessage; parts: BrainExtractedPart[] };
+  | { kind: "extraction"; message: BrainExtractMessage; read: BrainSourceRead | null };
 
 const WRITE_URL = "https://brain-writer.internal/write";
 
 const jsonResponse = (body: unknown) =>
   Response.json(body, { headers: { "Cache-Control": "private, no-store" } });
-
-async function partKey(label: string, text: string): Promise<string> {
-  const { claimTextHash } = await import("./brain-store.js");
-  return claimTextHash(`${label}\u0000${text}`);
-}
 
 /**
  * Run one write here and now. Both paths end here: the object calls it inside its queue, and
@@ -82,23 +70,8 @@ async function executeBrainWrite(
     case "extraction": {
       if (op.message.workspaceId !== workspaceId)
         throw new Error("Brain write workspace mismatch.");
-      const [{ runBrainExtraction }, { extractBrainClaims }] = await Promise.all([
-        import("./brain-ingest.js"),
-        import("./brain-extract.js"),
-      ]);
-      const read = new Map(op.parts.map((part) => [part.key, part.claims]));
-      // The model answers were read before the write. A part whose text changed since then
-      // (an edited room message, a renamed file) is read again here, so the result is the same.
-      // A part whose text changed since the model read it is not read again here, because a model
-      // call inside the queue would hold every other write of this workspace. The job fails and
-      // the queue retries it, so the model reads the new text first.
-      const replay: typeof extractBrainClaims = async (_extractEnv, label, text) => {
-        const claims = read.get(await partKey(label, text));
-        if (!claims) throw new Error("Brain source changed while it was read; retry the job.");
-        return claims;
-      };
-      void extractBrainClaims;
-      return jsonResponse(await runBrainExtraction(env, op.message, replay));
+      const { writeBrainClaims } = await import("./brain-ingest.js");
+      return jsonResponse(await writeBrainClaims(env, op.message, op.read));
     }
   }
 }
@@ -132,34 +105,19 @@ export async function runBrainRemember(
 }
 
 /**
- * A `brain-extract` job through the writer. The model call is slow, so it runs first, outside
- * the queue; only the writes wait their turn. Without the binding this is `runBrainExtraction`.
+ * One `brain-extract` job, from any trigger. The model reads the source first, outside the
+ * workspace's queue, because that is slow. Only the write waits its turn.
  */
 export async function runBrainExtractionWrite(
   env: Env,
   message: BrainExtractMessage,
 ): Promise<BrainExtractionResult> {
-  const ingest = await import("./brain-ingest.js");
-  if (!env.BRAIN_WRITER) return ingest.runBrainExtraction(env, message);
-  const parts: BrainExtractedPart[] = [];
-  const source = !(await ingest.companyBrainOnFor(env, message.workspaceId))
-    ? null
-    : message.sourceKind === "room"
-      ? await ingest.roomSourceText(env, message)
-      : await ingest.knowledgeSourceText(env, message);
-  if (source) {
-    const { extractBrainClaims } = await import("./brain-extract.js");
-    // The same parts `runBrainExtraction` reads.
-    for (const text of ingest.sourceTextParts(message.sourceKind, source.text))
-      parts.push({
-        key: await partKey(source.label, text),
-        claims: await extractBrainClaims(env, source.label, text),
-      });
-  }
+  const { readBrainSource } = await import("./brain-ingest.js");
+  const read = await readBrainSource(env, message);
   const response = await runBrainWrite(env, message.workspaceId, {
     kind: "extraction",
     message,
-    parts,
+    read,
   });
   // A failed write must fail the job, so the queue retries it instead of dropping it.
   if (!response.ok) throw new Error(`Brain extraction write failed (${response.status}).`);

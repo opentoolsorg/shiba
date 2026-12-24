@@ -33,11 +33,11 @@ Writes to one workspace's brain run one at a time. Each workspace has one Durabl
 
 - `correction`: every action of `POST /api/brain/corrections`, `verify_claim` included.
 - `remember`: the chat tool `brain_remember`.
-- `extraction`: the write part of a `brain-extract` queue job (`runBrainExtractionWrite`).
+- `extraction`: the write half of a `brain-extract` queue job (`writeBrainClaims`).
 
-The object holds no data. Claims stay in D1, so nothing moves. It runs the same functions as before (`applyCorrection`, `rememberBrainFact`, `runBrainExtraction`) in an in-object promise queue, and returns the same answer. Different workspaces do not wait for each other. An extraction job calls the model first, outside the queue, and sends the answers with the op, so a slow model call never holds up a review action. Without the binding (tests, a self-hosted install without it), `runBrainWrite` runs the op inline, the same as before. Reads never go through the object. Access checks stay in the route or the tool; the op carries the actor the route resolved, and the object reads access again as that actor.
+The object holds no data. Claims stay in D1, so nothing moves. It runs the same functions as before (`applyCorrection`, `rememberBrainFact`, `writeBrainClaims`) in an in-object promise queue, and returns the same answer. Different workspaces do not wait for each other. An extraction job (`runBrainExtractionWrite`) has two halves. `readBrainSource` asks the model first, outside the queue, and writes nothing. `writeBrainClaims` gets the claims and a hash of the text as the op. So a slow model call never holds up a review action. Without the binding (tests, a self-hosted install without it), `runBrainWrite` runs the op inline, the same as before. Reads never go through the object. Access checks stay in the route or the tool; the op carries the actor the route resolved, and the object reads access again as that actor.
 
-One write may hold the queue for at most `BRAIN_WRITE_SLOT_MS` (30 seconds). After that the next write starts and the slow one keeps running; the group locks still guard any overlap. If a source's text changed between the model call and the write, the write fails and the queue retries the job, so no model call runs inside the queue. With no ingest queue, extraction still runs through the writer.
+One write may hold the queue for at most `BRAIN_WRITE_SLOT_MS` (30 seconds). After that the next write starts and the slow one keeps running; the group locks still guard any overlap. If the hash no longer matches, the text changed after the model read it. Then the write fails, and the queue retries the job. So no extraction call runs inside the queue. With no ingest queue, extraction still runs through the writer.
 
 ## Rules
 

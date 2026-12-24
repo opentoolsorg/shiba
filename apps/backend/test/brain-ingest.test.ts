@@ -5,7 +5,6 @@ import { brainThreadContextBlock } from "../src/brain/brain-context.js";
 import {
   parseBrainExtractMessage,
   sourceTextParts,
-  runBrainExtraction,
   setCompanyBrainEnabled,
 } from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
@@ -22,7 +21,7 @@ import {
   runBrainExtractionWrite,
 } from "../src/brain/brain-writer.js";
 import type { Env } from "../src/env.js";
-import { insertFileRecord } from "../src/files/files-store.js";
+import { archiveFile, insertFileRecord, updateFileDetails } from "../src/files/files-store.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
 import { createToolRegistry } from "../src/mcp-gateway.js";
 import {
@@ -294,7 +293,7 @@ describe("company brain extraction and reads", () => {
       f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE status='pending'").get(),
     ).toEqual({ n: 1 });
     f.replies.push([role("Engineer")]);
-    await runBrainExtraction(f.env, {
+    await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
       workspaceId: f.workspaceId,
       sourceKind: "file",
@@ -303,7 +302,7 @@ describe("company brain extraction and reads", () => {
     });
     expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 1 });
     expect(
-      await runBrainExtraction(f.env, {
+      await runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",
@@ -351,6 +350,39 @@ describe("company brain extraction and reads", () => {
     expect({ ...written, callsInWrites: [] }).toEqual(inline);
   });
 
+  it.each([
+    ["inline", false],
+    ["through the writer", true],
+  ])("fails a job when its text changed while the model read it, so the queue retries (%s)", async (_name, withWriter) => {
+    const f = await fixture();
+    const file = await f.ingest("workspace", [role("Engineer")]);
+    if (withWriter) brainWriterBinding(f.env);
+    const job = {
+      type: "brain-extract",
+      workspaceId: f.workspaceId,
+      sourceKind: "file",
+      sourceId: file.id,
+      version: 1,
+    } as const;
+    const values = () => f.sqlite.prepare("SELECT value FROM brain_claims").all();
+    const whileReading = (change: () => Promise<unknown>) =>
+      vi.mocked(f.env.AI.run).mockImplementationOnce((async () => {
+        await change();
+        return { response: JSON.stringify({ claims: [role("Architect")] }) };
+      }) as never);
+    // A new name changes what the model is shown, but not the version.
+    whileReading(() => updateFileDetails(f.env, file.id, { name: "renamed.md" }));
+    await expect(runBrainExtractionWrite(f.env, job)).rejects.toThrow(/changed while it was read/);
+    expect(values()).toEqual([{ value: "Engineer" }]);
+    f.replies.push([role("Architect")]);
+    expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ pending: 1 });
+    expect(values()).toEqual([{ value: "Architect" }]);
+    // A version that is gone needs no retry: the job ends and writes nothing.
+    whileReading(() => archiveFile(f.env, file.id));
+    expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ skipped: "stale" });
+    expect(values()).toEqual([{ value: "Architect" }]);
+  });
+
   it("registers the MCP tools when enabled and answers brain_lookup for the caller's workspace", async () => {
     const f = await fixture();
     await f.ingest("workspace", [role("Head of engineering")]);
@@ -387,7 +419,7 @@ describe("company brain extraction and reads", () => {
     expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
     // A job queued before the switch went off is skipped when it runs.
     expect(
-      await runBrainExtraction(f.env, {
+      await runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",
@@ -453,6 +485,15 @@ describe("company brain extraction and reads", () => {
     expect(prompts.join().split("is for Atlas")).toHaveLength(2);
   });
 
+  it("makes one record when two writes look for the same new person at the same time", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    // Both writes found no record before either one added it.
+    const first = await store.createEntity(f.workspaceId, "person", "Mei Chen");
+    expect(await store.createEntity(f.workspaceId, "person", "mei chen")).toBe(first);
+    expect(await store.createEntity(f.workspaceId, "project", "Mei Chen")).not.toBe(first);
+  });
+
   it("never brings back a dismissed fact and never lets extraction change a confirmed one", async () => {
     const f = await fixture();
     const store = new BrainStore(f.env.AGENT_AUDIT);
@@ -463,7 +504,7 @@ describe("company brain extraction and reads", () => {
     await store.dismissClaim(f.workspaceId, pending.id, ADA);
     // The same file read again does not bring the dismissed fact back.
     f.replies.push([role("Engineer")]);
-    await runBrainExtraction(f.env, {
+    await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
       workspaceId: f.workspaceId,
       sourceKind: "file",
@@ -495,7 +536,7 @@ describe("company brain extraction and reads", () => {
     f.sqlite.prepare("UPDATE files SET version=2 WHERE id=?").run(file.id);
     f.sqlite.prepare("UPDATE knowledge_chunks SET version=2 WHERE source_id=?").run(file.id);
     f.replies.push([role("Architect")]);
-    await runBrainExtraction(f.env, {
+    await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
       workspaceId: f.workspaceId,
       sourceKind: "file",
@@ -551,7 +592,7 @@ describe("company brain extraction and reads", () => {
         .prepare("UPDATE knowledge_chunks SET version=? WHERE source_id=?")
         .run(version, file.id);
       f.replies.push([role(value, statedOn)]);
-      await runBrainExtraction(f.env, {
+      await runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",
@@ -763,7 +804,7 @@ describe("company brain extraction and reads", () => {
         )
         .all(sourceId);
     const rerun = (sourceId: string) =>
-      runBrainExtraction(f.env, {
+      runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",

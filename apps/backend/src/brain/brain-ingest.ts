@@ -150,7 +150,7 @@ export async function scheduleBrainExtraction(
   }
 }
 
-export async function knowledgeSourceText(
+async function knowledgeSourceText(
   env: Env,
   message: BrainExtractMessage,
 ): Promise<SourceText | null> {
@@ -184,7 +184,7 @@ export async function knowledgeSourceText(
   };
 }
 
-export async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
+async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
   const workspaceId = collaborationWorkspaceFor(message.workspaceId);
   const room = await env.AGENT_AUDIT.prepare(
     "SELECT title, created_by_user_id FROM collaboration_rooms WHERE tenant_id=? AND workspace_id=? AND room_id=?",
@@ -239,33 +239,60 @@ export interface BrainExtractionResult {
   skipped?: "disabled" | "stale" | "empty";
 }
 
-export async function runBrainExtraction(
+const sourceText = (env: Env, message: BrainExtractMessage) =>
+  message.sourceKind === "room" ? roomSourceText(env, message) : knowledgeSourceText(env, message);
+
+const sourceTextHash = (source: SourceText) =>
+  claimTextHash(`${source.label}\u0000${source.text}`);
+
+/** What the model found in one source. The hash covers the label and the text that it read. */
+export interface BrainSourceRead {
+  textHash: string;
+  claims: BrainExtractedClaim[];
+}
+
+/**
+ * The slow half of a job: the model reads the source. It writes nothing. The answer is null when
+ * there is nothing to read. Then the brain is off, the version is not current or the room is empty.
+ */
+export async function readBrainSource(
   env: Env,
   message: BrainExtractMessage,
-  extract: typeof extractBrainClaims = extractBrainClaims,
+): Promise<BrainSourceRead | null> {
+  if (!(await companyBrainOnFor(env, message.workspaceId))) return null;
+  const source = await sourceText(env, message);
+  if (!source) return null;
+  const claims: BrainExtractedClaim[] = [];
+  for (const part of sourceTextParts(message.sourceKind, source.text))
+    claims.push(...(await extractBrainClaims(env, source.label, part)));
+  return { textHash: await sourceTextHash(source), claims };
+}
+
+/**
+ * The write half of a job, inside the workspace's writer. It never asks the model to read. When
+ * the text changed after `readBrainSource`, it fails, and the queue retries the job.
+ */
+export async function writeBrainClaims(
+  env: Env,
+  message: BrainExtractMessage,
+  read: BrainSourceRead | null,
 ): Promise<BrainExtractionResult> {
   const empty = { pending: 0, unresolved: 0, known: 0 };
   // Checked again when the job runs: the workspace can be switched off while a job is queued.
   if (!(await companyBrainOnFor(env, message.workspaceId))) return { ...empty, skipped: "disabled" };
   const store = new BrainStore(env.AGENT_AUDIT);
   await pruneBrainVectors(env, store).catch(() => undefined);
-  const source =
-    message.sourceKind === "room"
-      ? await roomSourceText(env, message)
-      : await knowledgeSourceText(env, message);
+  // The model call can outlast an edit, archive or a newer version.
+  const source = await sourceText(env, message);
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
-  const claims: BrainExtractedClaim[] = [];
-  for (const part of sourceTextParts(message.sourceKind, source.text))
-    claims.push(...(await extract(env, source.label, part)));
-  // Fence again: the model call can outlast an edit, archive or a newer version.
-  if (message.sourceKind !== "room" && !(await knowledgeSourceText(env, message)))
-    return { ...empty, skipped: "stale" };
+  if (read?.textHash !== (await sourceTextHash(source)))
+    throw new Error("Brain source changed while it was read; retry the job.");
   if (message.sourceKind !== "room")
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
   const result: BrainExtractionResult = { ...empty };
   /** New claims with a record; a trusted source accepts them after the fence below. */
   const matched: string[] = [];
-  for (const claim of claims) {
+  for (const claim of read.claims) {
     const value = (
       claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
         ? `${claim.value} (${claim.object})`
