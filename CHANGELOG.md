@@ -42,7 +42,7 @@ How to use this file:
 - The Prices page has more detail: a slider for your team size, what each plan includes, the three costs, a table of all parts, and what is not ready yet. The prices did not change.
 - The early access page asks what you want: try Shiba, a plan for your team, or help build it. It also shows three ways to start without the list.
 - The dark theme of the website and docs has new neutral colours, with a clear step between the page and its cards. The theme button changes between light and dark only.
-- The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, with example records and answers. It lists what the feature cannot do yet. It is marked early access.
+- The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, with example records and answers. It lists what the feature cannot do yet. It is marked early access. A connection map shows how files, notes, chats and call summaries feed linked records. Choose one of three questions, and the map lights the path to the answer and names each source. A before and after shows the same question with scattered messages and with one page.
 - The top of the home page shows Shiba at work in three places: a live Shiba room, Slack and Microsoft Teams. Each one is a short example with people, employees and an approval. It replaces the example task board.
 - The home page shows team rooms: two people and Shiba work on one job, on two screens.
 - The API reference has a summary, a description and examples for all 82 operations. The words live in `apps/backend/src/v1/openapi-words.json`, and `pnpm openapi:generate` adds them.
