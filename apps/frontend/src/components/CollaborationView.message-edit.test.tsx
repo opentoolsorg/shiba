@@ -71,7 +71,7 @@ describe("room message edit and delete", () => {
     mount({ messages: [{ ...own, messageId: "m-mirror", body: "from slack", mirroredFrom: "slack" }] });
     await screen.findByText("from slack");
     const article = row("from slack");
-    expect(within(article).getByText(/Mirrored from Slack\. Edit or delete it there/)).toBeTruthy();
+    expect(within(article).getByText(/From Slack\. It can't be changed here/)).toBeTruthy();
     expect(within(article).queryByRole("button", { name: "Edit message" })).toBeNull();
     expect(within(article).queryByRole("button", { name: "Delete message" })).toBeNull();
   });
@@ -112,12 +112,12 @@ describe("room message edit and delete", () => {
   });
 
   it("shows a server refusal inline and keeps the room open", async () => {
-    mount({ messages: [own], change: () => json({ error: "This message is mirrored from Slack. Edit or delete it there.", code: "mirrored" }, 403) });
+    mount({ messages: [own], change: () => json({ error: "This message is from Slack. It can't be changed here.", code: "mirrored" }, 403) });
     await screen.findByText("ship it");
     fireEvent.click(within(row("ship it")).getByRole("button", { name: "Edit message" }));
     fireEvent.change(screen.getByLabelText("Edit message text"), { target: { value: "other" } });
     fireEvent.click(screen.getByRole("button", { name: "Save edit" }));
-    expect(await screen.findByText("This message is mirrored from Slack. Edit or delete it there.")).toBeTruthy();
+    expect(await screen.findByText("This message is from Slack. It can't be changed here.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Delivery team" })).toBeTruthy();
     expect(screen.queryByText(/Access to this room ended/)).toBeNull();
   });

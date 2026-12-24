@@ -321,6 +321,25 @@ describe("AuthScreen", () => {
     expect(screen.getByLabelText(/^password/i)).toBeTruthy();
   });
 
+  it("asks where a person heard of Shiba, and puts the answer into the note", async () => {
+    const fetcher = policies(true, false, { ownerExists: true, requiresToken: true, requiresOwnerEmail: false, locked: false });
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "ana@acme.test" } });
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "Acme" } });
+    fireEvent.change(screen.getByLabelText(/What should Shiba do/), { target: { value: "Answer quotes" } });
+    const heard = screen.getByLabelText(/How did you hear about Shiba/) as HTMLSelectElement;
+    const choices = [...heard.options].map((option) => option.value);
+    expect(choices).toEqual(expect.arrayContaining(["Product Hunt", "Hacker News"]));
+    expect(choices.at(-1)).toBe("Something else");
+    fireEvent.change(heard, { target: { value: "Product Hunt" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask for access" }));
+    await screen.findByRole("status");
+    expect(fetcher).toHaveBeenCalledWith("/api/access-requests", expect.objectContaining({
+      body: JSON.stringify({ email: "ana@acme.test", company: "Acme", name: "", note: "Heard from: Product Hunt. Answer quotes", website: "" }),
+    }));
+  });
+
   it("opens the request form from a link, keeps the answers and shows a refusal", async () => {
     window.history.replaceState(null, "", "/app/?access=request");
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Too many people asked today. Try again tomorrow." }, { status: 429 })));

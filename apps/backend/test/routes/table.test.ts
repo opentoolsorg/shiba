@@ -16,6 +16,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   shell: "GET serves a static shell or redirects marketing content.",
   "shell-head": "HEAD serves the same static shell or redirect.",
   "share-read": "Unexpired share token grants read-only capability access.",
+  "guest-link": "A guest without an account sends the link token by POST; each call checks the token, its end date and the shared item again.",
   hostedPageFile:
     "Hosted page files are served only for an unguessable view or share token that is rechecked per request.",
   "oauth-public": "OAuth clients require anonymous discovery, registration and grant exchange.",
@@ -50,6 +51,8 @@ const PATHS = [
   "/auth/reset",
   "/spaces/one",
   "/share/c/token",
+  "/guest/",
+  "/api/guest/open",
   "/api/share/file/token",
   "/api/share",
   "/api/run-output-archives",
@@ -147,7 +150,7 @@ const PATHS = [
   "/api/approvals",
   "/api/collaboration",
   "/api/workspace-notifications",
-  "/api/slack-import",
+  "/api/slack/sync/imports",
   "/api/computers",
   "/api/dens/one",
   "/api/slack-canvas",
@@ -541,6 +544,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
+      "guest-link",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
       "health",
       "agentResponse apiMiss assets internal sandboxResponse",
       "Exact public liveness precedes the internal catch-all; other internal paths keep their own authentication.",
@@ -828,11 +836,6 @@ const INTENDED_SHADOWS = Object.fromEntries(
     [
       "slackEventsResponse",
       "agentResponse apiMiss assets",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
-    ],
-    [
-      "slackImportResponse",
-      "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [

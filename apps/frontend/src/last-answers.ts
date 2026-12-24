@@ -8,6 +8,8 @@ import { reuseSame } from "./same-answer";
 const answers = new Map<string, unknown>();
 const MAX_ANSWERS = 40;
 let owner: string | null = null;
+/** Clears the query client, which registers itself. An import here would put its library in the start files. */
+let forgetOthers = () => {};
 /** The read-ahead that still may keep its answer, for each key. A refused page takes its key out. */
 const readingAhead = new Map<string, symbol>();
 
@@ -42,10 +44,15 @@ export function forgetAnswers(key?: string): void {
   if (key === undefined) {
     answers.clear();
     readingAhead.clear();
+    forgetOthers();
   } else {
     answers.delete(key);
     readingAhead.delete(key);
   }
+}
+
+export function alsoForget(forget: () => void): void {
+  forgetOthers = forget;
 }
 
 /** Another account, or none, must never see what the last one saw. */

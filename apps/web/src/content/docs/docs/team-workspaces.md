@@ -60,6 +60,32 @@ A new member does not get:
 
 A workspace admin does not manage the installation. See [Permissions and roles](/docs/permissions/).
 
+## Show one file or note to a guest
+
+A guest is a person without an account, such as a client. A guest link opens one file or note of the workspace, to read only. It opens nothing else. Only owners and admins can invite guests.
+
+1. Put the file or note in the workspace. A personal item cannot go to a guest.
+2. Open **Settings**, turn on **Advanced** and choose **Sharing**.
+3. Under **Guests**, enter the email address and choose the file or note. The list has the 200 newest files and the 200 newest notes.
+4. Select **Invite guest**.
+5. Read the message. If the email is on its way, you are done. If no email was sent, copy the link and send it yourself. The page shows the link only at this time.
+
+The guest reads a note on the page and downloads a file. The guest always gets the newest version.
+
+**Everybody who has the link can open the item.** The link is not tied to the email address. It works for 7 days. To end it earlier, select **Remove** beside the guest.
+
+The link also does not open while:
+
+- the item is archived
+- the person who sent it is not an owner or admin
+- **Guest invites** is off on the same page
+
+If this changes back before the 7 days end, the link opens again. Only **Remove** ends it for ever.
+
+The list shows if the link was opened, or why it does not open now. A workspace can invite 100 guests in 7 days.
+
+If Cloudflare Access protects your installation, a guest must pass Access first. So a guest link works only for people that your Access policy allows.
+
 ## Choose who can use an employee
 
 Members can chat with every employee by default, but they cannot edit one. An owner or admin can give more or less access under **Setup → Who can use it** on the employee page. The member who creates an employee can manage it.
@@ -122,7 +148,7 @@ Members can see the MCP servers that are shared with the workspace. Only an owne
 
 A workspace has a sharing rule named **Members can share skills, MCP servers and connectors**. It is on by default. When it is off, only owners and admins can share these items.
 
-**The app cannot show this rule yet.** With a team workspace selected, the **Sharing** page in Settings asks for your personal workspace instead.
+An owner or admin can change it: open **Settings**, turn on **Advanced** and choose **Sharing**.
 
 Today the rule changes little. Even when it is on, a signed-in member cannot create workspace skills or add MCP servers. A member also cannot connect a workspace app account. For MCP servers, the rule also applies to a team API key without the admin scope. The API answers a refused request with 403.
 

@@ -46,8 +46,7 @@ describe("email outbox", () => {
     });
     expect(outboxId).toMatch(/^eml_/);
     expect(f.send).toHaveBeenCalledTimes(1);
-    const row = f.sqlite.prepare("SELECT status FROM email_outbox WHERE outbox_id = ?").get(outboxId) as { status: string };
-    expect(row.status).toBe("sent");
+    expect(f.sqlite.prepare("SELECT status, meta_json FROM email_outbox WHERE outbox_id = ?").get(outboxId)).toEqual({ status: "sent", meta_json: "{}" });
   });
 
   it("retries with backoff then dead-letters and suppresses", async () => {
@@ -62,7 +61,7 @@ describe("email outbox", () => {
       f.send.mockRejectedValueOnce(new Error(`fail-${attempt}`));
       expect(await recordEmailDeliveryFailure(f.env, outboxId!, `fail-${attempt}`)).toBe(attempt < 4 ? "retry" : "dead");
     }
-    expect(f.sqlite.prepare("SELECT status FROM email_outbox WHERE outbox_id = ?").get(outboxId)?.status).toBe("dead");
+    expect(f.sqlite.prepare("SELECT status, meta_json FROM email_outbox WHERE outbox_id = ?").get(outboxId)).toEqual({ status: "dead", meta_json: "{}" });
     expect(f.sqlite.prepare("SELECT reason FROM email_suppressions WHERE to_address = ?").get("retry@example.test")?.reason).toBe("delivery_exhausted");
   });
 

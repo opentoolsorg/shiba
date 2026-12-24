@@ -195,8 +195,8 @@ export const handlers = {
       if (isDashboardViewPath(section, url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
       }
-      // WS02: password reset surfaces share the dashboard shell.
-      if (/^\/auth\/(?:forgot|reset)\/?$/.test(url.pathname)) {
+      // Password reset and the guest page share the dashboard shell. Neither needs a session.
+      if (/^\/(?:auth\/(?:forgot|reset)|guest)\/?$/.test(url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
       }
       if (/^\/knowledge\/(?:brain|wiki)\/?$/.test(url.pathname)) {
@@ -210,6 +210,10 @@ export const handlers = {
       }
     }
     return null;
+  },
+  async guestLinkResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../governance/guest-link-routes.js")).handleGuestLink(request, env);
   },
   async publicShareResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -556,10 +560,6 @@ export const handlers = {
       request,
       env,
     );
-  },
-  async slackImportResponse(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    return (await import("../slack-import/routes.js")).handleSlackImport(request, env);
   },
   async computersResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

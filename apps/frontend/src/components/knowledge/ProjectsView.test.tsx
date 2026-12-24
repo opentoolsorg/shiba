@@ -325,4 +325,30 @@ describe("ProjectsView", () => {
       expect(new URLSearchParams(window.location.search).get("project")).toBe("p2");
     });
   });
+
+  it("shows the last answer at once when the person returns, and asks again", async () => {
+    const { mock } = api();
+    const { unmount } = render(<ProjectsView />);
+    await screen.findByLabelText("Rename project");
+    unmount();
+
+    mock.mockClear();
+    mock.mockImplementation(() => new Promise<Response>(() => {}));
+    render(<ProjectsView />);
+    expect(screen.getByRole("button", { name: /Release preparation/ })).toBeTruthy();
+    expect(mock.mock.calls.some(([url]) => url === "/api/projects")).toBe(true);
+  });
+
+  it("keeps a typed name when another change reads the project again", async () => {
+    const { mock } = api();
+    render(<ProjectsView />);
+    fireEvent.change(await screen.findByLabelText("Rename project"), { target: { value: "Release pre" } });
+    await screen.findByRole("option", { name: "brief.md" });
+    fireEvent.change(screen.getByLabelText("Choose file to add"), { target: { value: "f1" } });
+    mock.mockClear();
+    fireEvent.click(screen.getAllByRole("button", { name: "Add" })[0]!);
+    await waitFor(() => expect(mock.mock.calls.some(([url]) => url === "/api/projects/p1")).toBe(true));
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Rename" }).disabled).toBe(false));
+    expect(screen.getByLabelText<HTMLInputElement>("Rename project").value).toBe("Release pre");
+  });
 });
