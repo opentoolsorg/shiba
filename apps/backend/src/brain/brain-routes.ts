@@ -36,7 +36,7 @@ import {
   stateBrainFact,
   undoAutoAcceptedBrainClaim,
 } from "./brain-confirm.js";
-import { canEndOwnership } from "./brain-handover.js";
+import { canEndOwnership, openHandovers, ownershipPairKey } from "./brain-handover.js";
 import {
   companyBrainEnabled,
   companyBrainOnFor,
@@ -196,18 +196,27 @@ export async function applyCorrection(
           return json({ error: "This fact changed. Reload and try again." }, 409);
         break;
       }
+      case "keep_ownership":
       case "end_ownership": {
         const [older, newer] = await Promise.all([
           visibleClaim(correction.claimId),
           visibleClaim(correction.newerClaimId),
         ]);
         if (!older || !newer) return json({ error: "Fact not found." }, 404);
-        if (
-          !canEndOwnership({ older, newer }) ||
-          !(await store.endOwnership(workspaceId, older.id, newer.id))
-        )
+        if (!canEndOwnership({ older, newer }) || !older.object_entity_id)
           return json({ error: "The newer fact cannot end this one. Reload and try again." }, 409);
-        break;
+        const evidence = await reader.access.filter(await store.ownershipsOf(workspaceId, older.object_entity_id));
+        // Validate the exact displayed pair against latest evidence. Another owner may have been
+        // accepted since the user opened the page.
+        const pairKey = ownershipPairKey({ older, newer });
+        if (!openHandovers(evidence.map((row) => ({ ...row, verified_at: row.confirmed_at }))).some((pair) => ownershipPairKey(pair) === pairKey))
+          return json({ error: "The ownership evidence changed. Reload and try again." }, 409);
+        const olderIds = evidence.filter((row) =>
+          row.entity_id === older.entity_id && canEndOwnership({ older: row, newer }),
+        ).map((row) => row.id);
+        if (!(await store.answerOwnership(workspaceId, actor, older, newer, correction, olderIds, pairKey)))
+          return json({ error: "The ownership evidence changed. Reload and try again." }, 409);
+        return json({ ok: true });
       }
       case "undo_auto_accept": {
         if (!(await visibleClaim(correction.claimId)))

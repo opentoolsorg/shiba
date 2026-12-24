@@ -227,7 +227,7 @@ function HandoverItem({
           type="button"
           className={BUTTON}
           disabled={busy}
-          onClick={() => onAction({ action: "verify_claim", claimId: older.id })}
+          onClick={() => onAction({ action: "keep_ownership", claimId: older.id, newerClaimId: newer.id })}
         >
           Yes, both own it
         </button>

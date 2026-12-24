@@ -466,27 +466,41 @@ export class BrainStore {
    * versions' pending claims become rejected (stale). Confirmed claims are never touched:
    * a later extraction does not overwrite what a person accepted or stated.
    */
-  async retireSource(kind: BrainSourceKind, sourceId: string, version: number): Promise<void> {
+  async retireSource(
+    kind: BrainSourceKind,
+    sourceId: string,
+    version: number,
+    keepFingerprints: readonly string[] = [],
+  ): Promise<void> {
     const now = this.now();
+    // A completed multi-batch extraction keeps facts that are already persisted. Chunk the
+    // bound JSON values so no single D1 string approaches its size limit.
+    const keep: string[] = [];
+    for (let i = 0; i < keepFingerprints.length; i += 500)
+      keep.push(JSON.stringify(keepFingerprints.slice(i, i + 500)));
+    const except = keep.length
+      ? ` AND fingerprint NOT IN (${keep.map(() => "SELECT value FROM json_each(?)").join(" UNION ALL ")})`
+      : "";
     await this.db.batch([
       this.db
         .prepare(
           `DELETE FROM brain_claims_fts WHERE claim_id IN (
-           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL)`,
+           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL${except})`,
         )
-        .bind(kind, sourceId, version),
+        .bind(kind, sourceId, version, ...keep),
       // Proposed aliases of claims that go away (a retry of this version, or stale older ones).
       this.db
         .prepare(
           `DELETE FROM brain_claim_aliases WHERE claim_id IN (
-           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version<=? AND confirmed_at IS NULL)`,
+           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND confirmed_at IS NULL
+             AND (source_version<? OR (source_version=?${except})))`,
         )
-        .bind(kind, sourceId, version),
+        .bind(kind, sourceId, version, version, ...keep),
       this.db
         .prepare(
-          "DELETE FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL",
+          `DELETE FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL${except}`,
         )
-        .bind(kind, sourceId, version),
+        .bind(kind, sourceId, version, ...keep),
       this.db
         .prepare(
           `UPDATE brain_claims SET status='rejected', invalid_at=COALESCE(invalid_at, ?)
@@ -980,6 +994,62 @@ export class BrainStore {
       .bind(workspaceId, workspaceId, page.limit, page.offset)
       .all<BrainClaimRow>();
     return rows.results;
+  }
+
+  /** Current ownership evidence for one object; callers must filter source access. */
+  async ownershipsOf(workspaceId: string, objectId: string): Promise<BrainClaimRow[]> {
+    const rows = await this.db.prepare(
+      `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND object_entity_id=? AND predicate='owns' AND status='current'`,
+    ).bind(workspaceId, objectId).all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /** Keep decisions are specific to the two claim versions the person saw. */
+  async keptOwnershipPairs(workspaceId: string, ids: string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await this.db.prepare(
+      `SELECT json_extract(payload_json, '$.pairKey') AS pair_key FROM brain_corrections
+       WHERE workspace_id=? AND action='keep_ownership' AND json_extract(payload_json, '$.claimId') IN (SELECT value FROM json_each(?))`,
+    ).bind(workspaceId, JSON.stringify(ids)).all<{ pair_key: string | null }>();
+    return new Set(rows.results.flatMap(({ pair_key }) => pair_key ? [pair_key] : []));
+  }
+
+  /**
+   * Record the answer and (for an end) change every applicable older evidence row atomically.
+   * A missing migration makes the audit insert fail before any ownership can change.
+   */
+  async answerOwnership(
+    workspaceId: string,
+    actor: string,
+    older: BrainClaimRow,
+    newer: BrainClaimRow,
+    correction: Extract<BrainCorrection, { action: "end_ownership" | "keep_ownership" }>,
+    olderIds: string[],
+    pairKey: string,
+  ): Promise<boolean> {
+    const answerId = brainId("bcor");
+    const payload = { ...correction, pairKey };
+    const statements = [
+      this.db.prepare(
+        `INSERT INTO brain_corrections (id,workspace_id,actor_user_id,action,payload_json,created_at)
+         SELECT ?,?,?,?,?,?
+         WHERE EXISTS (SELECT 1 FROM brain_claims o JOIN brain_claims n
+           ON o.workspace_id=n.workspace_id AND o.object_entity_id=n.object_entity_id AND o.entity_id<>n.entity_id
+           WHERE o.workspace_id=? AND o.id=? AND n.id=? AND o.predicate='owns' AND n.predicate='owns'
+             AND o.status='current' AND n.status='current' AND o.stated_at<n.stated_at
+             AND o.confirmed_at IS ? AND n.confirmed_at IS ?)`,
+      ).bind(answerId, workspaceId, actor, correction.action, JSON.stringify(payload), this.now(),
+        workspaceId, older.id, newer.id, older.confirmed_at, newer.confirmed_at),
+    ];
+    if (correction.action === "end_ownership") statements.push(this.db.prepare(
+      `UPDATE brain_claims SET status='history', invalid_at=?
+       WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?)) AND status='current'
+         AND predicate='owns' AND entity_id=? AND object_entity_id=? AND stated_at<?
+         AND EXISTS (SELECT 1 FROM brain_corrections WHERE id=?)`,
+    ).bind(newer.stated_at, workspaceId, JSON.stringify(olderIds), older.entity_id, older.object_entity_id,
+      newer.stated_at, answerId));
+    const result = await this.db.batch(statements);
+    return (result[0]?.meta?.changes ?? 0) > 0;
   }
 
   /**

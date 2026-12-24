@@ -10,6 +10,8 @@
  * Each new round pays for model calls, so a file that always fails gets one round a day.
  */
 const SOURCE_LEASE_MS = 24 * 60 * 60 * 1000;
+/** A job can run for at most 15 minutes; a dead job must not hold the read forever. */
+const ACTIVE_READ_MS = 20 * 60 * 1000;
 
 export class BrainSourceReads {
   constructor(
@@ -65,11 +67,41 @@ export class BrainSourceReads {
     await this.db
       .prepare(
         `INSERT INTO brain_source_reads (workspace_id,source_kind,source_id,version,queued_at) VALUES (?,?,?,?,?)
-         ON CONFLICT(workspace_id,source_kind,source_id) DO UPDATE SET version=excluded.version, queued_at=excluded.queued_at, read_at=NULL
+         ON CONFLICT(workspace_id,source_kind,source_id) DO UPDATE SET version=excluded.version, queued_at=excluded.queued_at, read_at=NULL,
+           reading_token=CASE WHEN excluded.version>version THEN NULL ELSE reading_token END,
+           reading_at=CASE WHEN excluded.version>version THEN NULL ELSE reading_at END
          WHERE excluded.version>version OR (excluded.version=version AND read_at IS NULL)`,
       )
       .bind(workspaceId, kind, sourceId, version, this.now())
       .run();
+  }
+
+  /** Take the version-specific paid-read lease before making any model call. */
+  async beginSourceRead(workspaceId: string, kind: "file" | "note", sourceId: string, version: number): Promise<string | null> {
+    const now = this.now();
+    const token = crypto.randomUUID();
+    const result = await this.db.prepare(
+      `INSERT INTO brain_source_reads (workspace_id,source_kind,source_id,version,queued_at,reading_token,reading_at)
+       VALUES (?,?,?,?,?,?,?)
+       ON CONFLICT(workspace_id,source_kind,source_id) DO UPDATE SET version=excluded.version,
+         queued_at=excluded.queued_at, read_at=NULL, reading_token=excluded.reading_token, reading_at=excluded.reading_at
+       WHERE excluded.version>version OR (excluded.version=version AND read_at IS NULL
+         AND (reading_token IS NULL OR reading_at<=?))`,
+    ).bind(workspaceId, kind, sourceId, version, now, token, now, now - ACTIVE_READ_MS).run();
+    return result.meta?.changes === 1 ? token : null;
+  }
+
+  async ownsSourceRead(workspaceId: string, kind: "file" | "note", sourceId: string, version: number, token: string): Promise<boolean> {
+    return Boolean(await this.db.prepare(
+      `SELECT 1 AS hit FROM brain_source_reads WHERE workspace_id=? AND source_kind=? AND source_id=? AND version=? AND reading_token=? AND read_at IS NULL`,
+    ).bind(workspaceId, kind, sourceId, version, token).first());
+  }
+
+  async releaseSourceRead(workspaceId: string, kind: "file" | "note", sourceId: string, version: number, token: string): Promise<void> {
+    await this.db.prepare(
+      `UPDATE brain_source_reads SET reading_token=NULL,reading_at=NULL
+       WHERE workspace_id=? AND source_kind=? AND source_id=? AND version=? AND reading_token=?`,
+    ).bind(workspaceId, kind, sourceId, version, token).run();
   }
 
   /** Records that a job read this version to the end. It never marks a newer version. */
@@ -78,8 +110,16 @@ export class BrainSourceReads {
     kind: "file" | "note",
     sourceId: string,
     version: number,
+    token?: string,
   ): Promise<void> {
     const now = this.now();
+    if (token) {
+      await this.db.prepare(
+        `UPDATE brain_source_reads SET read_at=?, reading_token=NULL, reading_at=NULL
+         WHERE workspace_id=? AND source_kind=? AND source_id=? AND version=? AND reading_token=?`,
+      ).bind(now, workspaceId, kind, sourceId, version, token).run();
+      return;
+    }
     await this.db
       .prepare(
         `INSERT INTO brain_source_reads (workspace_id,source_kind,source_id,version,queued_at,read_at) VALUES (?,?,?,?,?,?)

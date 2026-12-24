@@ -37,14 +37,38 @@ function bothOwnIt({ older, newer }: Handover): boolean {
  * The questions these facts raise, newest first. Each older owner comes once, next to the newest
  * later owner. Pass only facts the reader can see.
  */
-export function openHandovers(claims: BrainClaimRow[]): Handover[] {
-  const newestFirst = [...claims].sort((a, b) => b.stated_at - a.stated_at);
-  return newestFirst
+export function ownershipPairKey({ older, newer }: Handover): string {
+  return JSON.stringify([older.id, older.confirmed_at, newer.id, newer.confirmed_at]);
+}
+
+export function openHandovers(claims: BrainClaimRow[], kept = new Set<string>()): Handover[] {
+  // Newer evidence from a narrower audience cannot replace older evidence seen by a wider
+  // audience. Retain the newest applicable claim for an owner within each audience.
+  const newestFirst = [...claims]
+    .filter((row) => row.predicate === "owns" && row.status === "current" && row.object_entity_id)
+    .sort((a, b) => b.stated_at - a.stated_at || b.id.localeCompare(a.id));
+  const byOwner = new Map<string, BrainClaimRow[]>();
+  const keyOf = (row: BrainClaimRow) => JSON.stringify([row.object_entity_id, row.entity_id]);
+  for (const claim of newestFirst) {
+    const key = keyOf(claim);
+    const evidence = byOwner.get(key) ?? [];
+    if (evidence.some((other) => audienceCovers(claimAudience(other), claimAudience(claim)))) continue;
+    evidence.push(claim);
+    byOwner.set(key, evidence);
+  }
+  const owners = [...byOwner.values()].flat().sort((a, b) => b.stated_at - a.stated_at);
+  // One question per older owner/object. A narrower answer never ends evidence it cannot cover.
+  const asked = new Set<string>();
+  return owners
     .flatMap((older) => {
-      const newer = newestFirst.find(
+      const key = keyOf(older);
+      if (asked.has(key)) return [];
+      const newer = owners.find(
         (claim) => canEndOwnership({ older, newer: claim }) && !bothOwnIt({ older, newer: claim }),
       );
-      return newer ? [{ older, newer }] : [];
+      if (!newer || kept.has(ownershipPairKey({ older, newer }))) return [];
+      asked.add(key);
+      return [{ older, newer }];
     })
     .sort((a, b) => b.newer.stated_at - a.newer.stated_at);
 }

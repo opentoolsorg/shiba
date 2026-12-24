@@ -33,6 +33,10 @@ import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./
 import { autoAcceptTrustedClaims } from "./brain-trusted.js";
 
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
+/** Look-back for messages delivered late after the newest read. */
+export const BRAIN_ROOM_LATE_MS = 24 * 60 * 60 * 1000;
+/** Each writer request has its own D1 query budget. */
+export const BRAIN_MAX_CLAIMS_PER_WRITE = 100;
 
 /** Deployment gate. One install serves many workspaces, so each one also opts in (`companyBrainOnFor`). */
 export function companyBrainEnabled(env: unknown): boolean {
@@ -97,6 +101,7 @@ interface SourceText {
   createdBy: string;
   /** Fallback statement time when a claim has no date of its own. */
   statedAt: number;
+  roomMessages?: Array<{ message_id: string; created_at: number }>;
 }
 
 export function parseBrainExtractMessage(body: unknown): BrainExtractMessage | null {
@@ -178,7 +183,7 @@ async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<S
   const rows = await env.AGENT_AUDIT.prepare(
     // Slack sync stores each author as a room membership with a display name; mirrored
     // messages carry source_slack_user_id instead. Either gives the person's name.
-    `SELECT m.body, m.created_at, m.sender_user_id, COALESCE(si.display_name, cm.display_name) AS display_name
+    `SELECT m.message_id, m.body, m.created_at, m.sender_user_id, COALESCE(si.display_name, cm.display_name) AS display_name
      FROM collaboration_messages m
      LEFT JOIN sync_identities si ON si.workspace_id = m.workspace_id AND si.provider = 'slack' AND si.external_user_id = m.source_slack_user_id
      LEFT JOIN collaboration_memberships cm ON cm.tenant_id = m.tenant_id AND cm.workspace_id = m.workspace_id AND cm.room_id = m.room_id AND cm.actor_id = m.sender_actor_id
@@ -188,6 +193,7 @@ async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<S
   )
     .bind(COLLAB_TENANT_ID, workspaceId, message.sourceId, JSON.stringify(message.messageIds ?? []))
     .all<{
+      message_id: string;
       body: string;
       created_at: number;
       sender_user_id: string;
@@ -204,6 +210,7 @@ async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<S
     scope: "workspace",
     createdBy: String(room.created_by_user_id),
     statedAt: rows.results.at(-1)!.created_at,
+    roomMessages: rows.results.map(({ message_id, created_at }) => ({ message_id, created_at })),
   };
 }
 
@@ -219,7 +226,7 @@ export interface BrainExtractionResult {
   known: number;
   /** Of `pending`, how many a trusted source accepted at once. */
   autoAccepted?: number;
-  skipped?: "disabled" | "stale" | "empty";
+  skipped?: "disabled" | "stale" | "empty" | "already_read";
 }
 
 const sourceText = (env: Env, message: BrainExtractMessage) =>
@@ -228,10 +235,30 @@ const sourceText = (env: Env, message: BrainExtractMessage) =>
 const sourceTextHash = (source: SourceText) =>
   claimTextHash(`${source.label}\u0000${source.text}`);
 
+function extractedClaimValue(claim: BrainExtractedClaim): string {
+  return (
+    claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
+      ? `${claim.value} (${claim.object})`
+      : claim.value
+  ).slice(0, 400);
+}
+
+export function extractedClaimFingerprint(workspaceId: string, claim: BrainExtractedClaim): Promise<string> {
+  return claimFingerprint(workspaceId, claim.subject, claim.predicate, extractedClaimValue(claim));
+}
+
 /** What the model found in one source. The hash covers the label and the text that it read. */
 export interface BrainSourceRead {
   textHash: string;
   claims: BrainExtractedClaim[];
+  readToken?: string;
+  alreadyRead?: boolean;
+  /** True before the first batch when an older read of this version left claims. */
+  previousClaims?: boolean;
+  /** A multi-batch extraction retires old pending claims only after every batch succeeds. */
+  deferRetire?: true;
+  /** The final writer request reconciles the source against the complete set of extracted facts. */
+  finalizeFingerprints?: string[];
 }
 
 /**
@@ -245,8 +272,22 @@ export async function readBrainSource(
   if (!(await companyBrainOnFor(env, message.workspaceId))) return null;
   const source = await sourceText(env, message);
   if (!source) return null;
-  const claims = await extractSourceClaims(env, message.sourceKind, source.label, source.text);
-  return { textHash: await sourceTextHash(source), claims };
+  const textHash = await sourceTextHash(source);
+  if (message.sourceKind === "room")
+    return { textHash, claims: await extractSourceClaims(env, message.sourceKind, source.label, source.text) };
+  const reads = new BrainSourceReads(env.AGENT_AUDIT);
+  const { workspaceId, sourceKind, sourceId, version } = message;
+  // This statement also verifies the migration before any paid extraction. It refuses already
+  // read versions and concurrent deliveries; retries release the lease if reading/writing fails.
+  const readToken = await reads.beginSourceRead(workspaceId, sourceKind, sourceId, version);
+  if (!readToken) return { textHash, claims: [], alreadyRead: true };
+  try {
+    const previousClaims = await new BrainStore(env.AGENT_AUDIT).hasSourceClaims(sourceKind, sourceId, version);
+    return { textHash, readToken, previousClaims, claims: await extractSourceClaims(env, sourceKind, source.label, source.text) };
+  } catch (error) {
+    await reads.releaseSourceRead(workspaceId, sourceKind, sourceId, version, readToken);
+    throw error;
+  }
 }
 
 /**
@@ -261,35 +302,39 @@ export async function writeBrainClaims(
   const empty = { pending: 0, unresolved: 0, known: 0 };
   // Checked again when the job runs: the workspace can be switched off while a job is queued.
   if (!(await companyBrainOnFor(env, message.workspaceId))) return { ...empty, skipped: "disabled" };
+  if (read?.alreadyRead) return { ...empty, skipped: "already_read" };
   const store = new BrainStore(env.AGENT_AUDIT);
+  const reads = new BrainSourceReads(env.AGENT_AUDIT);
+  if (message.sourceKind !== "room" && read?.readToken &&
+      !(await reads.ownsSourceRead(message.workspaceId, message.sourceKind, message.sourceId, message.version, read.readToken)))
+    return { ...empty, skipped: "stale" };
   // The model call can outlast an edit, archive or a newer version.
   const source = await sourceText(env, message);
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
   if (read?.textHash !== (await sourceTextHash(source)))
     throw new Error("Brain source changed while it was read; retry the job.");
-  // A version can be read again: the queue can deliver a job twice, and the backfill reads all files
-  // of an install that used the brain before it had the ledger. A person may have undone or
-  // corrected a fact of the first read, so facts of a later read wait for review.
-  const readBefore =
-    message.sourceKind !== "room" &&
-    (await store.hasSourceClaims(message.sourceKind, message.sourceId, message.version));
-  if (message.sourceKind !== "room")
+  if (read.claims.length > BRAIN_MAX_CLAIMS_PER_WRITE)
+    throw new Error("Brain extraction exceeds one writer request's claim budget.");
+  if (read.finalizeFingerprints) {
+    if (source.roomMessages)
+      await reads.markRoomRead(message.workspaceId, message.sourceId, source.roomMessages, BRAIN_ROOM_LATE_MS);
+    else if (message.sourceKind !== "room") {
+      await store.retireSource(message.sourceKind, message.sourceId, message.version, read.finalizeFingerprints);
+      await reads.markSourceRead(message.workspaceId, message.sourceKind, message.sourceId, message.version, read.readToken);
+    }
+    return empty;
+  }
+  // A pre-ledger read or a failed job that saved facts must not auto-accept corrected claims.
+  const readBefore = message.sourceKind !== "room" && (read.previousClaims ??
+    await store.hasSourceClaims(message.sourceKind, message.sourceId, message.version));
+  if (message.sourceKind !== "room" && !read.deferRetire)
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
   const result: BrainExtractionResult = { ...empty };
   /** New claims with a record; a trusted source accepts them after the fence below. */
   const matched: string[] = [];
   for (const claim of read.claims) {
-    const value = (
-      claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
-        ? `${claim.value} (${claim.object})`
-        : claim.value
-    ).slice(0, 400);
-    const fingerprint = await claimFingerprint(
-      message.workspaceId,
-      claim.subject,
-      claim.predicate,
-      value,
-    );
+    const value = extractedClaimValue(claim);
+    const fingerprint = await extractedClaimFingerprint(message.workspaceId, claim);
     if (
       await store.knownFingerprint(message.workspaceId, fingerprint, {
         kind: message.sourceKind,
@@ -361,8 +406,13 @@ export async function writeBrainClaims(
         matched,
       );
   if (autoAccepted) result.autoAccepted = autoAccepted;
-  // Last, so a job that failed, or skipped its source above, leaves the source unread.
-  if (message.sourceKind !== "room")
-    await new BrainSourceReads(env.AGENT_AUDIT).markSourceRead(message.workspaceId, message.sourceKind, message.sourceId, message.version);
+  // Only the final successful batch consumes a source. Existing queued room jobs may already
+  // have a read row, so only the scheduler uses the cursor to exclude them.
+  if (!read.deferRetire) {
+    if (source.roomMessages)
+      await reads.markRoomRead(message.workspaceId, message.sourceId, source.roomMessages, BRAIN_ROOM_LATE_MS);
+    else if (message.sourceKind !== "room")
+      await reads.markSourceRead(message.workspaceId, message.sourceKind, message.sourceId, message.version, read.readToken);
+  }
   return result;
 }

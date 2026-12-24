@@ -139,14 +139,16 @@ const AFTER_STRING = /\s*(?:[,:}\]]|$)/y;
 function readAnswer(text: string): { claims: BrainExtractedClaim[]; whole: boolean } {
   if (!text.trim()) return { claims: [], whole: false };
   // Some models write their thinking first, and it can hold a draft of the list.
-  text = text.slice(text.lastIndexOf("</think>") + 1);
+  text = text.trimStart().replace(/^(?:<think>[\s\S]*?<\/think>\s*)+/i, "");
+  if (text.startsWith("<think>")) return { claims: [], whole: false };
   const list = /"claims"\s*:\s*\[/.exec(text);
   if (!list) throw new Error("Brain extraction returned no list of claims.");
   const items: unknown[] = [];
+  const listStart = list.index + list[0].length;
   let depth = 0;
   let itemStart = 0;
   let inString = false;
-  for (let i = list.index + list[0].length; i < text.length; i++) {
+  for (let i = listStart; i < text.length; i++) {
     const char = text[i];
     if (inString) {
       if (char === "\\") i++;
@@ -161,7 +163,14 @@ function readAnswer(text: string): { claims: BrainExtractedClaim[]; whole: boole
       depth++;
     } else if (char === "}" || char === "]") {
       // Any other bracket here means that a claim had one too many or too few.
-      if (depth === 0) return { claims: validClaims(items), whole: char === "]" };
+      if (depth === 0) {
+        const claims = validClaims(items);
+        // Only an actually empty list means "no facts". A nonempty list with no valid
+        // claims must retry rather than deleting its source's earlier unreviewed claims.
+        if (!claims.length && text.slice(listStart, i).trim())
+          return { claims, whole: false };
+        return { claims, whole: char === "]" };
+      }
       depth--;
       if (depth > 0) continue;
       try {
@@ -186,8 +195,8 @@ export function sourceTextParts(
   // NUL goes first: inside a secret it would hide the secret from the redaction.
   const clean = redactContextImportText(text.replaceAll(String.fromCharCode(0), ""));
   const parts = splitBrainText(clean, size);
-  // Every part of a room is read: its messages are marked read when the job is queued, so a
-  // dropped part would be lost for good. A window holds at most one message over the budget.
+  // Every part of a room is read before marking its messages read. A window holds at
+  // most one message over the budget.
   if (kind === "room" || parts.length <= BRAIN_MAX_DOCUMENT_PARTS) return parts;
   console.warn(`brain extraction reads the first ${BRAIN_MAX_DOCUMENT_PARTS} of ${parts.length} parts`);
   return parts.slice(0, BRAIN_MAX_DOCUMENT_PARTS);
@@ -209,14 +218,16 @@ export async function extractSourceClaims(
   let next = 0;
   while (next < parts.length && claims.length < BRAIN_MAX_CLAIMS_PER_SOURCE && Date.now() < stopAt) {
     const batch = parts.slice(next, next + PARTS_AT_ONCE);
-    const read = batch.map((part) => extractBrainClaims(env, sourceLabel, part, stopAt));
+    const read = batch.map((part) => extractBrainClaims(env, sourceLabel, part, stopAt, kind === "room"));
     claims.push(...(await Promise.all(read)).flat());
     next += batch.length;
   }
-  if (next < parts.length || claims.length > BRAIN_MAX_CLAIMS_PER_SOURCE)
+  if (next < parts.length || claims.length > BRAIN_MAX_CLAIMS_PER_SOURCE) {
+    if (kind === "room") throw new Error("Brain room extraction did not read the whole window.");
     console.warn(
       `brain extraction keeps ${Math.min(claims.length, BRAIN_MAX_CLAIMS_PER_SOURCE)} claims, from ${next} of ${parts.length} parts`,
     );
+  }
   return claims.slice(0, BRAIN_MAX_CLAIMS_PER_SOURCE);
 }
 
@@ -225,9 +236,10 @@ async function extractBrainClaims(
   sourceLabel: string,
   input: string,
   stopAt: number,
+  complete: boolean,
 ): Promise<BrainExtractedClaim[]> {
   if (!input.trim()) return [];
-  return withStatedDates(await askForClaims(env, sourceLabel, input, stopAt), input);
+  return withStatedDates(await askForClaims(env, sourceLabel, input, stopAt, true, complete), input);
 }
 
 /**
@@ -240,23 +252,26 @@ async function askForClaims(
   sourceLabel: string,
   input: string,
   stopAt: number,
-  think = true,
+  think: boolean,
+  complete: boolean,
 ): Promise<BrainExtractedClaim[]> {
   const output = await answerText(env, sourceLabel, input, think);
   const { claims, whole } = readAnswer(output);
   if (whole && claims.length < BRAIN_MAX_CLAIMS_PER_ANSWER) return claims;
-  if (input.length >= MIN_SPLIT_CHARS && Date.now() < stopAt) {
+  if (input.length >= (complete ? 256 : MIN_SPLIT_CHARS) && Date.now() < stopAt) {
     const found: BrainExtractedClaim[] = [];
     // One after the other: halves read side by side would go over PARTS_AT_ONCE.
     for (const half of splitBrainText(input, Math.ceil(input.length / 2)))
-      found.push(...(await askForClaims(env, sourceLabel, half, stopAt)));
+      found.push(...(await askForClaims(env, sourceLabel, half, stopAt, true, complete)));
     return found;
   }
   if (think && (Date.now() < stopAt || !claims.length))
-    return askForClaims(env, sourceLabel, input, stopAt, false);
+    return askForClaims(env, sourceLabel, input, stopAt, false, complete);
   // The prompt always asks for {"claims": [...]}, so no text is a failed call, not "no facts".
   // Throwing keeps the source's earlier claims and lets the queue retry.
   if (!output.trim()) throw new Error("Brain extraction returned no text.");
+  if (!claims.length) throw new Error("Brain extraction returned no valid claims in an incomplete answer.");
+  if (complete) throw new Error("Brain room extraction returned an incomplete answer.");
   return claims;
 }
 

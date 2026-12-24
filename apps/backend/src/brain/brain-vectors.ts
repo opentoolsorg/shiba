@@ -88,8 +88,8 @@ export async function embedClaims(env: Env, claims: EmbeddedClaim[]): Promise<nu
 /** Embed after the write. A text that already has a mark is reused, not embedded again. */
 export async function embedClaimText(env: Env, claim: EmbeddedClaim): Promise<void> {
   if (!contextVectorsReady(env)) return;
-  if (await brainVectorState(env, claim.workspace_id, claim.text_hash)) return;
   try {
+    if (await brainVectorState(env, claim.workspace_id, claim.text_hash)) return;
     await embedClaims(env, [claim]);
   } catch (error) {
     // Keyword search still finds this claim, and the `context.vectors` job embeds it later.

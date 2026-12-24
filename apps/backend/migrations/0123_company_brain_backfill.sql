@@ -10,5 +10,7 @@ CREATE TABLE IF NOT EXISTS brain_source_reads (
   version INTEGER NOT NULL,
   queued_at INTEGER NOT NULL,
   read_at INTEGER,
+  reading_token TEXT,
+  reading_at INTEGER,
   PRIMARY KEY (workspace_id, source_kind, source_id)
 );

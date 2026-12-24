@@ -304,20 +304,21 @@ describe("company brain extraction and reads", () => {
     );
   });
 
-  it("re-extracting the same file version replaces its claims instead of duplicating them", async () => {
+  it("duplicate delivery of the same version does not read or replace its claims again", async () => {
     const f = await fixture();
     const file = await f.ingest("workspace", [role("Engineer")]);
     expect(
       f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE status='pending'").get(),
     ).toEqual({ n: 1 });
-    f.replies.push([role("Engineer")]);
-    await runBrainExtractionWrite(f.env, {
+    const calls = vi.mocked(f.env.AI.run).mock.calls.length;
+    expect(await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
       workspaceId: f.workspaceId,
       sourceKind: "file",
       sourceId: file.id,
       version: 1,
-    });
+    })).toMatchObject({ skipped: "already_read" });
+    expect(vi.mocked(f.env.AI.run).mock.calls).toHaveLength(calls);
     expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 1 });
     expect(
       await runBrainExtractionWrite(f.env, {
@@ -347,6 +348,7 @@ describe("company brain extraction and reads", () => {
         }
       }
       if (withWriter) brainWriterBinding(f.env, (ctx, env) => new WatchedWriter(ctx, env));
+      f.sqlite.prepare("DELETE FROM brain_source_reads").run(); // upgrade from pre-ledger
       f.replies.push([role("Engineer"), { ...role("Platform"), predicate: "team" }]);
       const result = await runBrainExtractionWrite(f.env, {
         type: "brain-extract",
@@ -388,7 +390,8 @@ describe("company brain extraction and reads", () => {
         await change();
         return { response: JSON.stringify({ claims: [role("Architect")] }) };
       }) as never);
-    // A new name changes what the model is shown, but not the version.
+    // A pre-ledger source is read again. A name changes what the model is shown, not the version.
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run();
     whileReading(() => updateFileDetails(f.env, file.id, { name: "renamed.md" }));
     await expect(runBrainExtractionWrite(f.env, job)).rejects.toThrow(/changed while it was read/);
     expect(values()).toEqual([{ value: "Engineer" }]);
@@ -396,6 +399,7 @@ describe("company brain extraction and reads", () => {
     expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ pending: 1 });
     expect(values()).toEqual([{ value: "Architect" }]);
     // A version that is gone needs no retry: the job ends and writes nothing.
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run();
     whileReading(() => archiveFile(f.env, file.id));
     expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ skipped: "stale" });
     expect(values()).toEqual([{ value: "Architect" }]);
@@ -503,6 +507,46 @@ describe("company brain extraction and reads", () => {
     expect(await tickBrainBackfill(f.env)).toBe(0);
     later(DAY);
     expect(await tickBrainBackfill(f.env)).toBe(0);
+  });
+
+  it("does not pay for an already read empty result or concurrent duplicate", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    const file = await f.ingest("workspace", []);
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    await new BrainStore(f.env.AGENT_AUDIT).setTrustedSource(f.workspaceId, "file", file.id, true, ADA);
+    const job = { type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file", sourceId: file.id, version: 1 } as const;
+    let start!: () => void;
+    const started = new Promise<void>((resolve) => { start = resolve; });
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => { finish = resolve; });
+    vi.mocked(f.env.AI.run).mockImplementationOnce((async () => {
+      start();
+      await finished;
+      return { response: '{"claims":[]}' };
+    }) as never);
+    const first = runBrainExtractionWrite(f.env, job);
+    await started;
+    const calls = vi.mocked(f.env.AI.run).mock.calls.length;
+    expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ skipped: "already_read" });
+    finish();
+    await first;
+    expect(await runBrainExtractionWrite(f.env, job)).toMatchObject({ skipped: "already_read" });
+    expect(vi.mocked(f.env.AI.run).mock.calls).toHaveLength(calls);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
+  });
+
+  it("fails before a paid model call if the backfill migration is missing", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    const file = await f.ingest("workspace", []);
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    f.sqlite.exec("DROP TABLE brain_source_reads");
+    const calls = vi.mocked(f.env.AI.run).mock.calls.length;
+    await expect(runBrainExtractionWrite(f.env, {
+      type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file", sourceId: file.id, version: 1,
+    })).rejects.toThrow(/brain_source_reads/);
+    expect(vi.mocked(f.env.AI.run).mock.calls).toHaveLength(calls);
   });
 
   it("queues a file again a day after every try of its job failed", async () => {
@@ -629,6 +673,7 @@ describe("company brain extraction and reads", () => {
     const store = new BrainStore(f.env.AGENT_AUDIT);
     const file = await f.ingest("workspace", []);
     await store.setTrustedSource(f.workspaceId, "file", file.id, true, ADA);
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run(); // first read after upgrade
     const read = (claims: Claim[]) => {
       f.replies.push(claims);
       return runBrainExtractionWrite(f.env, {
@@ -700,7 +745,8 @@ describe("company brain extraction and reads", () => {
       .prepare("SELECT id FROM brain_claims WHERE status='pending'")
       .get() as { id: string };
     await store.dismissClaim(f.workspaceId, pending.id, ADA);
-    // The same file read again does not bring the dismissed fact back.
+    // A pre-ledger file read again does not bring the dismissed fact back.
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run();
     f.replies.push([role("Engineer")]);
     await runBrainExtractionWrite(f.env, {
       type: "brain-extract",
@@ -907,6 +953,65 @@ describe("company brain extraction and reads", () => {
     expect(f.sqlite.prepare("SELECT value FROM brain_claims").all()).toEqual([{ value: "Engineer" }]);
   });
 
+  it("preserves existing pending facts when the model returns only a truncated envelope", async () => {
+    const f = await fixture();
+    const file = await f.ingest("workspace", [role("Engineer")]);
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run();
+    vi.mocked(f.env.AI.run).mockResolvedValueOnce({ response: '{"claims":[' } as never).mockResolvedValueOnce({ response: '{"claims":[' } as never);
+    await expect(runBrainExtractionWrite(f.env, {
+      type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file",
+      sourceId: file.id, version: 1,
+    })).rejects.toThrow(/incomplete answer/);
+    expect(f.sqlite.prepare("SELECT value FROM brain_claims").all()).toEqual([{ value: "Engineer" }]);
+  });
+
+  it("writes dense source claims in bounded writer batches without retiring the earlier batches", async () => {
+    const f = await fixture();
+    let failSecondBatch = false;
+    class FlakyWriter extends BrainWriter {
+      protected override write(workspaceId: string, op: BrainWriteOp): Promise<Response> {
+        if (op.kind === "extraction" && op.read?.deferRetire && op.read.claims.length < 100 && failSecondBatch) {
+          failSecondBatch = false;
+          return Promise.resolve(Response.json({}, { status: 503 }));
+        }
+        return super.write(workspaceId, op);
+      }
+    }
+    const writer = brainWriterBinding(f.env, (ctx, env) => new FlakyWriter(ctx, env));
+    const claims = Array.from({ length: 120 }, (_, i) => role(`Role ${i}`));
+    const reading = f.ingest("workspace", claims.slice(0, 40), "dense.md", `${"x".repeat(99)}\n`.repeat(300));
+    f.replies.push(claims.slice(40, 80), claims.slice(80));
+    const file = await reading;
+    expect(writer.calls).toHaveLength(3);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+    const job = {
+      type: "brain-extract" as const, workspaceId: f.workspaceId, sourceKind: "file" as const,
+      sourceId: file.id, version: 1,
+    };
+    const replacement = Array.from({ length: 120 }, (_, i) => role(`Changed role ${i}`));
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run(); // pre-ledger contents
+    failSecondBatch = true;
+    f.replies.push(replacement.slice(0, 40), replacement.slice(40, 80), replacement.slice(80));
+    await expect(runBrainExtractionWrite(f.env, job)).rejects.toThrow(/write failed/);
+    // The old facts are still present and the first 100 new claims are durable.
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 220 });
+    f.replies.push(replacement.slice(0, 40), replacement.slice(40, 80), replacement.slice(80));
+    const retry = await runBrainExtractionWrite(f.env, job);
+    expect(retry).toMatchObject({ pending: 20, known: 100 });
+    expect(writer.calls).toHaveLength(8);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE value LIKE 'Role %'").get()).toEqual({ n: 0 });
+    // An older self-hosted install without a writer must not delete earlier pending claims.
+    delete (f.env as Partial<Env>).BRAIN_WRITER;
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run();
+    f.replies.push(claims.slice(0, 40), claims.slice(40, 80), claims.slice(80));
+    await expect(runBrainExtractionWrite(f.env, {
+      type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file",
+      sourceId: file.id, version: 1,
+    })).rejects.toThrow(/BRAIN_WRITER binding/);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+  });
+
   it("reads a long file to its end, in parts, up to the limit for one document", async () => {
     const f = await fixture();
     // ingest() queues the first part's answer; this one is for the second part.
@@ -1033,6 +1138,7 @@ describe("company brain extraction and reads", () => {
     // One trusted file with no date in its text, so both its facts get one date.
     const file = await f.ingest("workspace", []);
     await store.setTrustedSource(f.workspaceId, "file", file.id, true, ADA);
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run();
     f.replies.push([owns("Omar Haddad", "Billing"), owns("Mei Chen", "Payments")]);
     await runBrainExtractionWrite(f.env, {
       type: "brain-extract",

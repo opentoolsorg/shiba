@@ -45,7 +45,7 @@ function fixture() {
   // Like Workers AI, one text the model does not take fails the whole call.
   const run = vi.fn(async (_model: string, input: { input: string[] }) => {
     if (model.down) throw new Error("model down");
-    if (input.input.some((text) => text.includes("REFUSED"))) throw new Error("text refused");
+    if (input.input.some((text) => text.includes("REFUSED"))) throw new Error("3006: Request is too large");
     return { data: input.input.map(() => ({ embedding: [0.1, 0.2] })) };
   });
   const env = {
@@ -169,6 +169,55 @@ describe("context vectors", () => {
     f.run.mockClear();
     expect(await fillContextVectors(f.env)).toEqual({ chunks: 0, facts: 0 });
     expect(f.run).not.toHaveBeenCalled();
+  });
+
+  it.each(["rate limit", "timeout", "malformed response"])(
+    "leaves valid text pending after repeated %s even when a probe succeeds",
+    async (failure) => {
+      const f = fixture();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      f.addChunk("k1");
+      const succeed = f.run.getMockImplementation()!;
+      f.run.mockImplementation(async (model, input) => {
+        if (input.input.some((text) => text.includes("Falcon"))) {
+          if (failure === "malformed response") return { data: [] };
+          if (failure === "rate limit") throw Object.assign(new Error("Capacity exceeded"), { status: 429 });
+          throw new Error("3007: Request timeout");
+        }
+        return succeed(model, input);
+      });
+      await expect(fillContextVectors(f.env)).rejects.toThrow();
+      expect(f.sqlite.prepare("SELECT vector_state FROM knowledge_chunks WHERE id='k1'").get()).toEqual({ vector_state: null });
+      expect(f.memory.rows.has("k1")).toBe(true);
+      expect(f.context.rows.size).toBe(0);
+      f.run.mockImplementation(succeed);
+      expect(await fillContextVectors(f.env)).toEqual({ chunks: 1, facts: 0 });
+      expect(f.context.rows.has("k1")).toBe(true);
+      expect(f.memory.rows.has("k1")).toBe(false);
+    },
+  );
+
+  it("does not split a transiently failed batch into additional model calls", async () => {
+    const f = fixture();
+    f.addChunk("k1");
+    f.addChunk("k2");
+    f.run.mockRejectedValueOnce(Object.assign(new Error("Capacity exceeded"), { status: 429 }));
+    await expect(fillContextVectors(f.env)).rejects.toThrow("Capacity exceeded");
+    expect(f.run).toHaveBeenCalledTimes(1);
+    expect(f.memory.rows.size).toBe(2);
+    expect(await fillContextVectors(f.env)).toEqual({ chunks: 2, facts: 0 });
+  });
+
+  it("accepts a fact before the vector-state migration without reporting a failed mutation", async () => {
+    const f = fixture();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await setCompanyBrainEnabled(f.env, "ws_a", true, ADA);
+    f.sqlite.exec("ALTER TABLE brain_vectors DROP COLUMN vector_state");
+    const claim = await f.state("On track");
+    expect(f.sqlite.prepare("SELECT status FROM brain_claims WHERE id=?").get(claim.id)).toEqual({ status: "current" });
+    expect(f.context.rows.size).toBe(0);
+    f.sqlite.exec("ALTER TABLE brain_vectors ADD COLUMN vector_state TEXT");
+    expect(await fillContextVectors(f.env)).toEqual({ chunks: 0, facts: 1 });
   });
 
   it("reaches good text behind 300 refused texts", async () => {

@@ -150,6 +150,16 @@ describe("brain changed owner", () => {
     expect(asked([older, owns("omar", 20, change)])).toEqual([]);
   });
 
+  it("uses only the latest evidence per owner and object", () => {
+    const first = owns("mei", 10, { id: "mei-first" });
+    const middle = owns("omar", 20, { id: "omar" });
+    const latest = owns("mei", 30, { id: "mei-latest" });
+    expect(asked([first, middle, latest])).toEqual([["omar", "mei-latest"]]);
+    expect(asked([first, owns("mei", 15, { id: "mei-second" }), middle])).toEqual([["mei-second", "omar"]]);
+    const privateLatest = { ...latest, source_scope: "personal", source_created_by: "alice" };
+    expect(asked([first, middle, privateLatest])).toEqual([["mei-first", "omar"]]);
+  });
+
   it("never compares facts that link to no record", () => {
     const unlinked = { object_entity_id: null };
     expect(asked([owns("mei", 10, unlinked), owns("omar", 20, unlinked)])).toEqual([]);
@@ -572,6 +582,26 @@ describe("brain extraction model output", () => {
     const list = '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"}]}';
     const claims = await claimsOf({ response: `<think>Maybe {"claims": []}?</think>${list}` });
     expect(claims.map((item) => item.subject)).toEqual(["Ada"]);
+  });
+
+  it("preserves a literal closing thinking tag inside a claim", async () => {
+    const claims = await claimsOf({ response: JSON.stringify({
+      claims: [
+        { subject: "Parser", subjectKind: "project", predicate: "note", value: "Delimiter </think>" },
+        { subject: "Ada", subjectKind: "person", predicate: "role", value: "Lead" },
+      ],
+    }) });
+    expect(claims.map((item) => item.value)).toEqual(["Delimiter </think>", "Lead"]);
+  });
+
+  it("does not confuse wholly malformed claims with an empty list", async () => {
+    await expect(claimsOf({ response: '{"claims":[{bad}]}' })).rejects.toThrow(/no valid claims/);
+    await expect(claimsOf({ response: '{"claims":[]}' })).resolves.toEqual([]);
+  });
+
+  it("never accepts a partial answer as a completed room window", async () => {
+    const response = '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"},';
+    await expect(extractSourceClaims({ AI: { run: async () => ({ response }) } } as never, "room", "chat", "Ada leads Atlas.")).rejects.toThrow(/incomplete answer/);
   });
 
   it("asks a short text again without thinking when its answer is cut, and keeps whole claims", async () => {
