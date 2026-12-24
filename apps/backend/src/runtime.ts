@@ -29,6 +29,8 @@ import {
   mergeRunUsage,
   RUN_SIGNAL_KINDS,
   isEphemeralWorkspace,
+  EMPLOYEE_FILES_DIR,
+  WORKSPACE_OUTPUT_PREFIX,
   personalExecutionClaimSchema,
 } from "@shiba/shared";
 import {
@@ -67,6 +69,7 @@ import { type AgentHarness, harnessWorkdir, stripProvider } from "./harness/type
 import type { CodingTaskInput, CodingTaskResult } from "./opencode-input.js";
 import type { RunTracer } from "./observability.js";
 import { runTraceSpanId } from "./run-trace.js";
+import { EMPLOYEE_FILES_NOTE, type EmployeeFile, type EmployeeFileChanges, placeEmployeeFiles } from "./employee-files.js";
 import { placeRunAttachments, withAttachmentNote } from "./run-attachments.js";
 import { DUMMY_PROVIDER_KEY } from "./provider-gateway.js";
 import { runRepoSetup, setupOverlap } from "./repo-setup.js";
@@ -195,6 +198,9 @@ export interface RuntimeAdapter {
       exportDiff?: (diff: string) => Promise<string>;
       exportComputerScreenshot?: (screenshotBase64: string) => Promise<void>;
       exportComputerRecording?: (recordingBase64: string) => Promise<void>;
+      /** The files this employee kept, or `undefined` when nothing can be kept. */
+      loadEmployeeFiles?: () => Promise<EmployeeFile[] | undefined>;
+      onEmployeeFiles?: (changes: EmployeeFileChanges) => void;
       onTerminal?: (stream: "stdout" | "stderr", data: string) => void;
       onDiff?: (diff: string) => void;
       onDiffPreviewStatus?: (status: "limited" | "unavailable", reason?: string) => void;
@@ -246,6 +252,7 @@ export const DELIVERABLE_BLOB_CHUNK_BYTES = 196_608;
 export const DELIVERABLE_BLOB_READER = `const {spawn}=require("node:child_process");const id=process.argv[1],offset=Number(process.argv[2]);if(!/^[a-f0-9]{40,64}$/.test(id||"")||!Number.isSafeInteger(offset)||offset<0||offset>${MAX_BINARY_DELIVERABLE_BYTES})process.exit(2);const child=spawn("git",["--no-replace-objects","cat-file","blob",id],{stdio:["ignore","pipe","ignore"]});const chunks=[];let size=0;child.stdout.on("data",chunk=>{const start=Math.max(0,offset-size),end=Math.min(chunk.length,offset+${DELIVERABLE_BLOB_CHUNK_BYTES}-size);if(start<end)chunks.push(chunk.subarray(start,end));size+=chunk.length;if(size>${MAX_BINARY_DELIVERABLE_BYTES})child.kill()});child.on("error",()=>process.exitCode=1);child.on("close",code=>{if(code!==0)process.exitCode=1;else process.stdout.write(Buffer.concat(chunks).toString("base64"))});`;
 
 export const WORKSPACE_MANIFEST_READER = `const {spawnSync}=require("node:child_process");const ref=process.argv[1];if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64}|refs\\/shiba\\/checkpoints\\/[A-Za-z0-9_-]+\\/[0-9]+)$/.test(ref||""))process.exit(2);const out=spawnSync("git",["--no-replace-objects","ls-tree","-r","-z",ref,"--","out"],{maxBuffer:65537,timeout:60000});if(out.error||out.status!==0||out.stdout.length>65536)process.exit(1);process.stdout.write(JSON.stringify({tree:out.stdout.toString("base64")}));`;
+export const EMPLOYEE_FILES_MANIFEST_READER = WORKSPACE_MANIFEST_READER.replace('"--","out"', `"--","${EMPLOYEE_FILES_DIR}"`);
 const WORKSPACE_BLOB_CHUNK_BYTES = 196_608;
 export const WORKSPACE_BLOB_READER = `const {spawnSync}=require("node:child_process");const id=process.argv[1],offset=Number(process.argv[2]);if(!/^[a-f0-9]{40,64}$/.test(id||"")||!Number.isSafeInteger(offset)||offset<0||offset>1048576)process.exit(2);const out=spawnSync("git",["--no-replace-objects","cat-file","blob",id],{maxBuffer:1048577,timeout:60000});if(out.error||out.status!==0||out.stdout.length>1048576)process.exit(1);process.stdout.write(out.stdout.subarray(offset,offset+196608).toString("base64"));`;
 
@@ -289,6 +296,9 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       exportDiff?: (diff: string) => Promise<string>;
       exportComputerScreenshot?: (screenshotBase64: string) => Promise<void>;
       exportComputerRecording?: (recordingBase64: string) => Promise<void>;
+      /** The files this employee kept, or `undefined` when nothing can be kept. */
+      loadEmployeeFiles?: () => Promise<EmployeeFile[] | undefined>;
+      onEmployeeFiles?: (changes: EmployeeFileChanges) => void;
       openAttachment?: (attachment: RunAttachment) => Promise<ReadableStream<Uint8Array>>;
       onTerminal?: (stream: "stdout" | "stderr", data: string) => void;
       onDiff?: (diff: string) => void;
@@ -318,6 +328,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     }
     input = routineTask(withDeliverableInstructions(input));
     if (computer) input = { ...input, task: `${input.task}\n\n${runComputerInstructions(input.computerDisplay)}` };
+    if (input.employeeFiles) input = { ...input, task: `${input.task}\n\n${EMPLOYEE_FILES_NOTE}` };
     const routineCommands = routineCommandFiles(input);
     const ephemeral = isEphemeralWorkspace(input.executionTarget);
     const workdir = harnessWorkdir(input, input.sandboxId);
@@ -357,6 +368,10 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       ...(input.expectedDeliverables?.length ? [["node", "-e", DELIVERABLE_BLOB_READER] as const] : []),
       ...(ephemeral ? [
         ["node", "-e", WORKSPACE_MANIFEST_READER] as const,
+        ["node", "-e", WORKSPACE_BLOB_READER] as const,
+      ] : []),
+      ...(input.employeeFiles ? [
+        ["node", "-e", EMPLOYEE_FILES_MANIFEST_READER] as const,
         ["node", "-e", WORKSPACE_BLOB_READER] as const,
       ] : []),
       harnessExecPrefix,
@@ -467,6 +482,16 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           milestone("clone.complete", "artifact-workspace");
         } catch (error) {
           return failureResult(`Artifact workspace initialization failed: ${shortError(error, scrub)}`, 0, "", signals);
+        }
+        if (input.employeeFiles) {
+          try {
+            // Only the Cloudflare sandbox can take binary files. Elsewhere the task runs without the folder.
+            const kept = canTakeFiles(ops) ? await opts?.loadEmployeeFiles?.() : undefined;
+            if (kept && canTakeFiles(ops)) await placeEmployeeFiles(ops, workdir, kept, { signals, signal: opts?.signal });
+          } catch (error) {
+            // Without its files the employee would do the task wrong, and nothing has run yet.
+            return failureResult(`The employee's saved files could not be loaded. Start the task again. ${shortError(error, scrub)}`, 0, "", signals);
+          }
         }
       } else {
         await emit({
@@ -647,7 +672,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       throwIfAborted(opts?.signal);
       // Settle checkpoint — captures the harness's mutations (incl.
       // untracked files) so the turn diff is baseline→settle commit-diff.
-      settledCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 1, opts?.signal);
+      settledCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 1, opts?.signal, input.employeeFiles ? baselineCommit : undefined);
       if (!isGitObjectId(settledCommit)) {
         throw new Error("Settled workspace checkpoint has no immutable commit identity.");
       }
@@ -714,6 +739,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           : collectRepositoryChanges(scoped, workdir, baselineCommit, settledCommit, {
             signal: opts?.signal,
             expectedDeliverables: input.expectedDeliverables,
+            ...(input.employeeFiles ? { ignoreDirectory: EMPLOYEE_FILES_DIR } : {}),
             exportDiff: opts?.exportDiff,
             onDiffExported: (key) => milestone("diff.exported", key),
           }),
@@ -842,6 +868,14 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           signals,
           output.usage,
         );
+      }
+      if (input.employeeFiles && opts?.onEmployeeFiles) {
+        try {
+          opts.onEmployeeFiles(await collectEmployeeFileChanges(scoped, workdir, baselineCommit, settledCommit, opts.signal));
+        } catch {
+          // The caller sees that no files arrived and says so. The finished task stays finished.
+          throwIfAborted(opts.signal);
+        }
       }
       if (computer && (opts?.exportComputerScreenshot || opts?.exportComputerRecording)) {
         if (opts?.exportComputerRecording) {
@@ -1539,14 +1573,17 @@ export async function collectExpectedSandboxDeliverables(
   return files;
 }
 
-/** Capture only regular output blobs from the immutable settled snapshot. */
-export async function collectWorkspaceChanges(
-  ops: SandboxOps,
-  workdir: string,
-  checkpoint: string,
-  signal?: AbortSignal,
-): Promise<CollectedChanges> {
-  const manifest = await ops.exec(shellJoin(["node", "-e", WORKSPACE_MANIFEST_READER, checkpoint]), {
+function canTakeFiles(ops: SandboxOps): ops is SandboxOps & Required<Pick<SandboxOps, "writeFileStream">> {
+  return ops.writeFileStream !== undefined;
+}
+
+const REGULAR_FILE_RECORD = /^(?:100644|100755) blob ([a-f0-9]{40,64})\t(.+)$/;
+
+/** The raw Git tree records of one folder in an immutable snapshot. */
+async function readWorkspaceTree(
+  ops: SandboxOps, workdir: string, reader: string, checkpoint: string, signal?: AbortSignal,
+): Promise<string[]> {
+  const manifest = await ops.exec(shellJoin(["node", "-e", reader, checkpoint]), {
     cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 90_000,
   });
   let tree: string;
@@ -1560,62 +1597,119 @@ export async function collectWorkspaceChanges(
   } catch {
     throw new Error("Workspace output manifest is malformed, truncated, or exceeds its limit.");
   }
-  const entries = tree === "" ? [] : tree.slice(0, -1).split("\0");
+  return tree === "" ? [] : tree.slice(0, -1).split("\0");
+}
+
+async function workspaceBlobSize(ops: SandboxOps, workdir: string, path: string, objectId: string, signal?: AbortSignal): Promise<number> {
+  const size = await ops.exec(shellJoin(["git", "--no-replace-objects", "cat-file", "-s", objectId]), { cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal });
+  const bytes = Number(size.stdout.trim());
+  if (size.exitCode !== 0 || !/^\d+\s*$/.test(size.stdout) || !Number.isSafeInteger(bytes)) throw new Error(`Workspace output ${path} exceeds its file size limit or could not be read.`);
+  return bytes;
+}
+
+async function readWorkspaceBlob(
+  ops: SandboxOps, workdir: string, path: string, objectId: string, bytes: number, signal?: AbortSignal,
+): Promise<{ path: string; content: string; encoding: "utf8" | "base64" }> {
+  let encoded = "";
+  for (let offset = 0; offset < bytes; offset += WORKSPACE_BLOB_CHUNK_BYTES) {
+    const blob = await ops.exec(shellJoin(["node", "-e", WORKSPACE_BLOB_READER, objectId, String(offset)]), {
+      cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: Math.ceil(WORKSPACE_BLOB_CHUNK_BYTES / 3) * 4 + 1,
+    });
+    const chunkLength = Math.min(WORKSPACE_BLOB_CHUNK_BYTES, bytes - offset);
+    if (blob.exitCode !== 0 || blob.stdout.length !== Math.ceil(chunkLength / 3) * 4) {
+      throw new Error(`Workspace output ${path} has truncated byte transport.`);
+    }
+    encoded += blob.stdout;
+  }
+  let data: Uint8Array;
+  try {
+    if (encoded.length !== Math.ceil(bytes / 3) * 4) throw new Error("Truncated blob");
+    const raw = atob(encoded);
+    if (btoa(raw) !== encoded || raw.length !== bytes) throw new Error("Noncanonical blob");
+    data = Uint8Array.from(raw, (character) => character.charCodeAt(0));
+    const header = new TextEncoder().encode(`blob ${bytes}\0`);
+    const objectBytes = new Uint8Array(header.byteLength + bytes);
+    objectBytes.set(header); objectBytes.set(data, header.byteLength);
+    const digest = new Uint8Array(await crypto.subtle.digest(objectId.length === 40 ? "SHA-1" : "SHA-256", objectBytes));
+    const actualId = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (actualId !== objectId) throw new Error("Integrity mismatch");
+  } catch {
+    throw new Error(`Workspace output ${path} has invalid, truncated, or corrupt byte transport.`);
+  }
+  try {
+    const content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
+    if (data.some((byte) => (byte < 32 && byte !== 9 && byte !== 10 && byte !== 13) || byte === 127)) throw new Error("Binary data");
+    return { path, content, encoding: "utf8" };
+  } catch {
+    return { path, content: encoded, encoding: "base64" };
+  }
+}
+
+/** Capture only regular output blobs from the immutable settled snapshot. */
+export async function collectWorkspaceChanges(
+  ops: SandboxOps,
+  workdir: string,
+  checkpoint: string,
+  signal?: AbortSignal,
+): Promise<CollectedChanges> {
+  const entries = await readWorkspaceTree(ops, workdir, WORKSPACE_MANIFEST_READER, checkpoint, signal);
   if (entries.length > MAX_WORKSPACE_ARTIFACT_FILES) throw new Error("Workspace output exceeds the file count limit.");
   const files: CollectedChanges["files"] = [];
   const seen = new Set<string>();
   let total = 0;
   for (const entry of entries) {
     signal?.throwIfAborted();
-    const match = /^(100644|100755) blob ([a-f0-9]{40,64})\t(.+)$/.exec(entry);
-    const path = match?.[3];
-    const objectId = match?.[2];
+    const match = REGULAR_FILE_RECORD.exec(entry);
+    const path = match?.[2];
+    const objectId = match?.[1];
     if (!path || !objectId || !isWorkspaceArtifactPath(path) || seen.has(path.toLowerCase())) {
       throw new Error("Workspace output contains a symlink, unsupported path, or duplicate filename.");
     }
     seen.add(path.toLowerCase());
-    const size = await ops.exec(shellJoin(["git", "--no-replace-objects", "cat-file", "-s", objectId]), { cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal });
-    const bytes = Number(size.stdout.trim());
-    if (size.exitCode !== 0 || !/^\d+\s*$/.test(size.stdout) || !Number.isSafeInteger(bytes) || bytes > MAX_WORKSPACE_ARTIFACT_BYTES) {
-      throw new Error(`Workspace output ${path} exceeds its file size limit or could not be read.`);
-    }
+    const bytes = await workspaceBlobSize(ops, workdir, path, objectId, signal);
+    if (bytes > MAX_WORKSPACE_ARTIFACT_BYTES) throw new Error(`Workspace output ${path} exceeds its file size limit or could not be read.`);
     total += bytes;
     if (total > MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES) throw new Error("Workspace output exceeds the total byte limit.");
-    let encoded = "";
-    for (let offset = 0; offset < bytes; offset += WORKSPACE_BLOB_CHUNK_BYTES) {
-      const blob = await ops.exec(shellJoin(["node", "-e", WORKSPACE_BLOB_READER, objectId, String(offset)]), {
-        cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: Math.ceil(WORKSPACE_BLOB_CHUNK_BYTES / 3) * 4 + 1,
-      });
-      const chunkLength = Math.min(WORKSPACE_BLOB_CHUNK_BYTES, bytes - offset);
-      if (blob.exitCode !== 0 || blob.stdout.length !== Math.ceil(chunkLength / 3) * 4) {
-        throw new Error(`Workspace output ${path} has truncated byte transport.`);
-      }
-      encoded += blob.stdout;
-    }
-    let data: Uint8Array;
-    try {
-      if (encoded.length !== Math.ceil(bytes / 3) * 4) throw new Error("Truncated blob");
-      const raw = atob(encoded);
-      if (btoa(raw) !== encoded || raw.length !== bytes) throw new Error("Noncanonical blob");
-      data = Uint8Array.from(raw, (character) => character.charCodeAt(0));
-      const header = new TextEncoder().encode(`blob ${bytes}\0`);
-      const objectBytes = new Uint8Array(header.byteLength + bytes);
-      objectBytes.set(header); objectBytes.set(data, header.byteLength);
-      const digest = new Uint8Array(await crypto.subtle.digest(objectId.length === 40 ? "SHA-1" : "SHA-256", objectBytes));
-      const actualId = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-      if (actualId !== objectId) throw new Error("Integrity mismatch");
-    } catch {
-      throw new Error(`Workspace output ${path} has invalid, truncated, or corrupt byte transport.`);
-    }
-    try {
-      const content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
-      if (data.some((byte) => (byte < 32 && byte !== 9 && byte !== 10 && byte !== 13) || byte === 127)) throw new Error("Binary data");
-      files.push({ path, content, encoding: "utf8" });
-    } catch {
-      files.push({ path, content: encoded, encoding: "base64" });
-    }
+    files.push(await readWorkspaceBlob(ops, workdir, path, objectId, bytes, signal));
   }
   return { files, changedFiles: files.map((file) => file.path), diff: "" };
+}
+
+/**
+ * What a task changed in its employee's lasting files. A file that cannot be kept
+ * is named, not thrown: it must not cost the person a finished task.
+ */
+export async function collectEmployeeFileChanges(
+  ops: SandboxOps, workdir: string, baseline: string, settled: string, signal?: AbortSignal,
+): Promise<EmployeeFileChanges> {
+  const name = (entry: string) => entry.slice(entry.indexOf("\t") + EMPLOYEE_FILES_DIR.length + 2);
+  const before = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, baseline, signal);
+  const after = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, settled, signal);
+  if (after.some((entry) => name(entry) === "")) throw new Error("The folder was replaced by a file or a link.");
+  const present = new Set(after.map(name));
+  const changes: EmployeeFileChanges = { files: [], removed: [], skipped: [] };
+  const notKept = new Set<string | undefined>();
+  const unchanged = new Set(before);
+  let total = 0;
+  for (const entry of after) {
+    if (unchanged.has(entry)) continue;
+    signal?.throwIfAborted();
+    const path = name(entry);
+    const objectId = REGULAR_FILE_RECORD.exec(entry)?.[1];
+    const bytes = objectId && isWorkspaceArtifactPath(`${WORKSPACE_OUTPUT_PREFIX}${path}`)
+      ? await workspaceBlobSize(ops, workdir, path, objectId, signal) : Number.POSITIVE_INFINITY;
+    if (!objectId || bytes > MAX_WORKSPACE_ARTIFACT_BYTES) {
+      changes.skipped.push(path);
+      if (objectId) notKept.add(objectId);
+      continue;
+    }
+    total += bytes;
+    if (changes.files.length >= MAX_WORKSPACE_ARTIFACT_FILES || total > MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES) throw new Error("The employee's files are over the limit.");
+    changes.files.push(await readWorkspaceBlob(ops, workdir, path, objectId, bytes, signal));
+  }
+  // After a rename to a name that cannot be kept, the saved copy is the only one left.
+  changes.removed = before.filter((entry) => !present.has(name(entry)) && !notKept.has(REGULAR_FILE_RECORD.exec(entry)?.[1])).map(name);
+  return changes;
 }
 
 function summarizeRun(
@@ -1736,6 +1830,8 @@ export async function collectRepositoryChanges(
     expectedDeliverables?: string[];
     exportDiff?: (diff: string) => Promise<string>;
     onDiffExported?: (key: string) => void;
+    /** A folder that is not part of the result. */
+    ignoreDirectory?: string;
   } = {},
 ): Promise<CollectedChanges> {
   if (!isGitObjectId(baseline) || !isGitObjectId(settled)) {
@@ -1758,6 +1854,8 @@ export async function collectRepositoryChanges(
   } catch {
     throw new Error("Repository change manifest is malformed, truncated, or exceeds its limit.");
   }
+  const ignored = opts.ignoreDirectory;
+  if (ignored !== undefined) records = records.filter((_, index) => !`${records[index - (index % 2) + 1]}/`.startsWith(`${ignored}/`));
   if (records.length / 2 > MAX_CAPTURED_FILES) {
     throw new Error(`Run changed ${records.length / 2} files; capture limit is ${MAX_CAPTURED_FILES}. Narrow the task or raise MAX_CAPTURED_FILES.`);
   }
@@ -1776,7 +1874,8 @@ export async function collectRepositoryChanges(
     seen.add(path);
     changes.push({ path, objectId: deleted ? null : match[4]! });
   }
-  const diffResult = await ops.exec(shellJoin(["git", "--no-replace-objects", "diff", "--no-ext-diff", "--no-textconv", "--no-color", baseline, settled, "--"]), {
+  const diffResult = await ops.exec(shellJoin(["git", "--no-replace-objects", "diff", "--no-ext-diff", "--no-textconv", "--no-color", baseline, settled, "--",
+    ...(ignored !== undefined ? [".", `:(exclude)${ignored}`] : [])]), {
     cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 20_000_000,
   });
   if (diffResult.exitCode !== 0) throw new Error(`git diff failed with exit code ${diffResult.exitCode}.`);

@@ -15,6 +15,10 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
+- **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.
+- When a page needs a sign-in or a human check, an AI employee sends you a link and waits 15 minutes. After you hand back, it keeps the sign-in of that site for its next task.
+- **Employees → Setup → Browser** shows the browser of an AI employee, also for a team. One conversation uses it at a time, and another one gets a message that it is in use.
 - `pnpm run bootstrap` works on a Cloudflare account that has no Shiba yet. It creates the resources, applies the database migrations and deploys with Wrangler. You can deploy from any computer that has your `.env`.
 - **Home** shows an example before the AI key is connected. **See an example first** opens a message and a finished answer for your type of business. The label says that it was written in advance.
 - **Settings → AI and spending** shows three steps to get an AI key from each provider, with links. **Copy a message for that person** gives the same steps to somebody else who manages the AI account. The message has no key in it.
@@ -242,6 +246,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.
 - All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
 - Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
 - Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.

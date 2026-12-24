@@ -15,6 +15,7 @@ class FakeEventSource {
   static instances: FakeEventSource[] = [];
   listeners = new Map<string, Array<(event: unknown) => void>>();
   closed = false;
+  readyState = 0;
   constructor(readonly url: string) { FakeEventSource.instances.push(this); }
   addEventListener(type: string, listener: (event: unknown) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
@@ -199,5 +200,58 @@ describe("RunComputerPanel", () => {
     expect(signal?.aborted).toBe(true);
     await flush();
     expect(fetcher).toHaveBeenLastCalledWith("/api/runs/next/screen", actionRequest({ action: { type: "shot" } }));
+  });
+});
+
+describe("RunComputerPanel stream recovery", () => {
+  let hidden = false;
+  let shots = 0;
+  const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const setHidden = async (value: boolean) => { hidden = value; await act(async () => { document.dispatchEvent(new Event("visibilitychange")); }); };
+  const refreshes = async () => { const before = shots; await tick(10_000); return shots - before; };
+  const stream = () => FakeEventSource.instances.at(-1)!;
+  beforeEach(() => {
+    hidden = false;
+    shots = 0;
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => hidden ? "hidden" : "visible");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const start = (withStream: boolean) => {
+    vi.stubGlobal("EventSource", withStream ? FakeEventSource : undefined);
+    vi.stubGlobal("fetch", vi.fn(async () => { shots++; return Response.json({ ok: true, control: "agent", screenshotBase64: "iVBORw0KGgo=" }); }));
+    render(<RunComputerPanel runId="r1" status="running" />);
+  };
+  it("refreshes after the tab hides twice", async () => {
+    start(true); await tick(0);
+    stream().emit("ready", {}); await tick(2_000);
+    for (let i = 0; i < 2; i++) { await setHidden(true); await tick(3_000); await setHidden(false); await tick(0); }
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes after a refused reconnect", async () => {
+    start(true); await tick(0);
+    stream().emit("ready", {}); await tick(25_000);
+    stream().readyState = 0; stream().emit("error", {}); await tick(0);
+    expect(screen.getByText("Reconnecting the live screen…")).toBeTruthy();
+    expect(shots).toBe(0);
+    stream().readyState = 2; stream().emit("error", {}); await tick(0);
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes after a slow stream started, then was refused", async () => {
+    start(true); await tick(4_000);
+    stream().emit("ready", {}); await tick(5_000);
+    stream().readyState = 2; stream().emit("error", {}); await tick(0);
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes without stream support after the tab hides", async () => {
+    start(false); await tick(0); await setHidden(true); await tick(3_000); await setHidden(false); await tick(0);
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes when the panel opened in a hidden tab", async () => {
+    hidden = true; start(true); await tick(5_000);
+    expect(shots).toBe(0);
+    await setHidden(false); await tick(0);
+    expect(await refreshes()).toBe(5);
   });
 });

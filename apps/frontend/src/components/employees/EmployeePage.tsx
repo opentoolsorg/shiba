@@ -35,7 +35,7 @@ type Tab = "chat" | "result" | "tasks" | "setup";
 const TAB_LABEL: Record<Tab, string> = { chat: "Chat", result: "Result", tasks: "Tasks", setup: "Setup" };
 /** The section that a tab opens. */
 const TAB_SECTION: Record<Tab, EmployeeSection> = { chat: "chat", result: "result", tasks: "work", setup: "profile" };
-const SECTION_TAB: Record<EmployeeSection, Tab> = { chat: "chat", result: "result", work: "tasks", goals: "tasks", profile: "setup", tools: "setup", slack: "setup", access: "setup" };
+const SECTION_TAB: Record<EmployeeSection, Tab> = { chat: "chat", result: "result", work: "tasks", goals: "tasks", profile: "setup", tools: "setup", browser: "setup", slack: "setup", access: "setup" };
 
 /** From this width the chat and the panel fit beside each other. Below it, the panel takes the place of the chat. */
 const BESIDE_WIDTH = 660;

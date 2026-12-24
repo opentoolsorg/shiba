@@ -23,6 +23,8 @@ export interface BrowserSnapshot {
   settled: boolean;
   cookieBannerRejected: boolean;
   botCheck: BrowserBotCheck;
+  /** Set for an employee's browser when a person must act on this page. */
+  needsPerson?: "human check" | "sign-in";
   elements: BrowserSnapshotElement[];
 }
 
@@ -203,10 +205,21 @@ export function browserPageMetadataInPage(
       };
     });
   const root = document.querySelector("article") ?? document.querySelector("main") ?? document.body;
+  const signInPage = /(^|[^a-z])(log|sign)[\s_-]?(in|on)([^a-z]|$)/i.test(
+    `${document.title} ${location.pathname}`,
+  );
   return {
     title: document.title,
     text: clean(root?.textContent ?? "").slice(0, 12000),
     elements: interactive,
+    asksForUsername: Array.from(document.querySelectorAll("input")).some(
+      (field) =>
+        visible(field) &&
+        (/(^|\s)username(\s|$)/i.test(field.autocomplete) ||
+          (signInPage &&
+            (field.type === "email" ||
+              (field.type === "text" && /user|email|login|account|identifier/i.test(field.name))))),
+    ),
   };
 }
 
@@ -409,6 +422,8 @@ export async function captureBrowserRefs(
 ): Promise<{
   refs: BrowserRefMap;
   exactLabels: Record<string, string>;
+  /** The first page of a sign-in can ask for the username alone. A newsletter form must not count as one. */
+  asksForUsername: boolean;
   snapshot: Omit<
     BrowserSnapshot,
     "url" | "revision" | "settled" | "cookieBannerRejected" | "botCheck"
@@ -418,6 +433,7 @@ export async function captureBrowserRefs(
     title: string;
     text: string;
     elements: RawSnapshotElement[];
+    asksForUsername?: boolean;
   };
   const targets: Record<string, BrowserRefTarget> = {};
   const exactLabels: Record<string, string> = {};
@@ -445,6 +461,7 @@ export async function captureBrowserRefs(
   return {
     refs: { revision, targets },
     exactLabels,
+    asksForUsername: Boolean(raw.asksForUsername),
     snapshot: { title: redact(raw.title), text: redact(raw.text), elements },
   };
 }

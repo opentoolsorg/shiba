@@ -49,6 +49,11 @@ export function chatBrowserKey(threadName: string) {
   return JSON.stringify(["chat", threadName]);
 }
 
+/** One browser for each employee and actor, so the dashboard can find it without a run id. */
+export function employeeBrowserKey(profile: BrowserProfileRef, actorId: string) {
+  return JSON.stringify(["mcp-profile", profile.orgId, profile.employeeId, actorId]);
+}
+
 export function chromeBrowserKey(threadName: string) {
   return JSON.stringify(["chrome", threadName]);
 }
@@ -59,10 +64,14 @@ export function secretRequestKey(toolCallId: string) {
 
 export class BrowserSessionError extends Error {}
 
-export async function browserCommand<T>(env: Pick<Env, "BrowserSession">, key: string, command: BrowserCommand): Promise<T> {
+/** `owner` is the conversation that uses an employee's browser. It must come from the server, never from a tool argument. */
+export type BrowserTarget = string | { key: string; owner?: string };
+
+export async function browserCommand<T>(env: Pick<Env, "BrowserSession">, target: BrowserTarget, command: BrowserCommand): Promise<T> {
   if (!env.BrowserSession) throw new BrowserSessionError("Live browser sessions are not configured.");
+  const { key, owner } = typeof target === "string" ? { key: target } : target;
   const stub = env.BrowserSession.get(env.BrowserSession.idFromName(key));
-  const response = await stub.fetch("https://browser-session.internal/command", { method: "POST", body: JSON.stringify(command) });
+  const response = await stub.fetch("https://browser-session.internal/command", { method: "POST", body: JSON.stringify({ ...command, ...(owner ? { owner } : {}) }) });
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string } | null;
     throw new BrowserSessionError(body?.error ?? "Browser request failed.");

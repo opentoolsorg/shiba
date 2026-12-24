@@ -194,6 +194,7 @@ import {
   unqueueEmailApprovalDraft,
 } from "../email-approvals.js";
 import { resolveOwnedAppSession } from "../employee-app-session.js";
+import { keepsEmployeeFiles } from "../employee-files.js";
 import {
   type EmployeeDraft,
   type EmployeeDraftStore,
@@ -3953,6 +3954,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(reserved.customAgentId !== undefined ? { customAgentId: reserved.customAgentId } : {}),
         ...(reserved.customAgentVersion !== undefined
           ? { customAgentVersion: reserved.customAgentVersion }
+          : {}),
+        ...(isDashboardAgentName(this.name) &&
+        initiatorUserIdFromOrchestratorName(this.name) &&
+        keepsEmployeeFiles(reserved)
+          ? { employeeFiles: true as const }
           : {}),
         ...(reserved.skillPins !== undefined
           ? { skillPins: reserved.skillPins.map((pin) => ({ ...pin })) }

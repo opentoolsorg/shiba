@@ -82,10 +82,17 @@ export function encodePrincipal(record: TokenRecord): string {
 /** Narrow env surface — the registry audits against the D1 binding. */
 export type McpGatewayEnv = Env;
 
+/** The employee that makes a call, vouched for by the Worker. `conversationId` stays the same for every turn; a run id does not. */
+export interface ToolEmployeeContext {
+  orgId: string;
+  employeeId: string;
+  conversationId?: string;
+}
+
 /** Per-call context a tool handler receives alongside its args. */
 export interface ToolCallContext {
   env: McpGatewayEnv;
-  employeeContext?: { orgId: string; employeeId: string };
+  employeeContext?: ToolEmployeeContext;
   /** The verified token record for this request. */
   principal: TokenRecord;
   /** Durable receipt identity for this logical dispatch; stable on receipt replays. */
@@ -127,7 +134,7 @@ export interface ToolRegistry {
     name: string,
     args: unknown,
     principal: TokenRecord | null,
-    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt; employeeContext?: { orgId: string; employeeId: string } },
+    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt; employeeContext?: ToolEmployeeContext },
   ): Promise<CallToolResult>;
   /** Every registered tool, registration order. */
   tools(): RegisteredTool[];

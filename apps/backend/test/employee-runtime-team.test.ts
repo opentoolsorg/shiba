@@ -370,6 +370,23 @@ describe("EmployeeRuntime in a team workspace", () => {
     expect(slack).not.toMatch(/notes_list|knowledge_search/);
   });
 
+  it("uses the browser as one conversation, although each turn has its own run id", async () => {
+    const owners: unknown[] = [];
+    const { company } = await fixture({ BrowserSession: {
+      idFromName: (name: string) => name,
+      get: () => ({ fetch: async (_url: string, init: RequestInit) => { owners.push(JSON.parse(String(init.body)).owner); return Response.json({ text: "page", title: "t", url: "https://a.test/" }); } }),
+    } } as never);
+    const acme = await company("acme", "sk-company-a");
+    const employee = await acme.hire("lead", "Team lead");
+    await acme.grant(employee, { "mcp:shiba:browser_read": [employee.profile.employeeId] });
+    const runtime = employee.runtime as unknown as { runtimeTools(body: object, executionId: string): Promise<Record<string, { execute(input: object, options: object): Promise<unknown> }>> };
+    for (const [conversationId, executionId] of [["chat-a", "run_1"], ["chat-a", "run_2"], ["chat-b", "run_3"]]) {
+      const tools = await runtime.runtimeTools({ profile: employee.profile, conversationId, message: "hi", toolActorId: MEMBER }, executionId!);
+      await tools.employee_tool_call!.execute({ tool: "browser_read", args: {} }, { toolCallId: `call_${executionId}`, messages: [] });
+    }
+    expect(owners).toEqual(["chat-a", "chat-a", "chat-b"]);
+  });
+
   it("gives an enrolled person's app tools to nobody else, not even to an owner", async () => {
     const { company } = await fixture();
     const acme = await company("acme", "sk-company-a");
