@@ -123,7 +123,7 @@ export async function deleteContextVectors(env: VectorEnv, ids: string[]): Promi
  * Before `CONTEXT_VECTORS` (migration 0121) these ids were in the agent memory index, some with a
  * part of their text. Deleting an absent id is safe.
  */
-async function deleteFromMemoryIndex(env: VectorEnv, ids: string[]): Promise<void> {
+export async function deleteFromMemoryIndex(env: VectorEnv, ids: string[]): Promise<void> {
   if (env.MEMORY_VECTORS) await deleteVectors(env.MEMORY_VECTORS, ids);
 }
 
