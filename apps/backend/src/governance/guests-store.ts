@@ -118,15 +118,22 @@ export async function removeWorkspaceGuest(
   if (Number(guest?.meta.changes ?? 0) !== 1) throw new GovernanceError("Guest not found.", 404);
 }
 
+export interface OpenGuestLink {
+  item: GuestItem;
+  invitedBy: string;
+  workspaceName: string;
+  expiresAt: number;
+}
+
 /** The token is the only credential, so each call checks the guest, the grant, the inviter, the policy and the item again. */
 export async function openGuestLink(
   env: Env,
   token: string,
   now = Date.now(),
-): Promise<{ item: GuestItem; invitedBy: string; workspaceName: string; expiresAt: number } | null> {
+): Promise<OpenGuestLink | null> {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const guest = await env.AGENT_AUDIT.prepare(
-    `SELECT guest.guest_id AS guestId, guest.workspace_id AS workspaceId, guest.invited_by AS invitedBy, guest.expires_at AS expiresAt,
+    `SELECT guest.workspace_id AS workspaceId, guest.invited_by AS invitedBy, guest.expires_at AS expiresAt,
        workspace.name AS workspaceName, granted.resource_kind AS itemKind, granted.resource_id AS itemId
      FROM workspace_guests guest JOIN ${GRANTED} JOIN ${INVITER}
      JOIN team_workspaces workspace ON workspace.tenant_id=guest.tenant_id AND workspace.workspace_id=guest.workspace_id
@@ -134,13 +141,14 @@ export async function openGuestLink(
      WHERE guest.tenant_id=? AND guest.token_hash=? AND ${NOT_ENDED} AND COALESCE(policy.guest_invites_allowed,1)=1 LIMIT 1`,
   )
     .bind(COLLAB_TENANT_ID, await hashOpaqueToken(token), now)
-    .first<{ guestId: string; workspaceId: string; invitedBy: string; expiresAt: number; workspaceName: string; itemKind: GuestItemKind; itemId: string }>();
+    .first<{ workspaceId: string; invitedBy: string; expiresAt: number; workspaceName: string; itemKind: GuestItemKind; itemId: string }>();
   const item = guest && await guestItem(env, guest.workspaceId, guest.itemKind, guest.itemId);
-  if (!item) return null;
-  await env.AGENT_AUDIT.prepare(
-    "UPDATE workspace_guests SET accepted_at=? WHERE tenant_id=? AND workspace_id=? AND guest_id=? AND accepted_at IS NULL",
-  )
-    .bind(now, COLLAB_TENANT_ID, guest.workspaceId, guest.guestId)
+  return item && { item, invitedBy: guest.invitedBy, workspaceName: guest.workspaceName, expiresAt: guest.expiresAt };
+}
+
+/** Keeps the time of the first opening, for the list of the owner. */
+export async function recordGuestOpening(env: Env, token: string, now = Date.now()): Promise<void> {
+  await env.AGENT_AUDIT.prepare("UPDATE workspace_guests SET accepted_at=? WHERE tenant_id=? AND token_hash=? AND accepted_at IS NULL")
+    .bind(now, COLLAB_TENANT_ID, await hashOpaqueToken(token))
     .run();
-  return { item, invitedBy: guest.invitedBy, workspaceName: guest.workspaceName, expiresAt: guest.expiresAt };
 }

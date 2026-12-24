@@ -102,6 +102,15 @@ describe("workspace guests", () => {
     expect((await f.open(token, "file")).status).toBe(404);
   });
 
+  it("does not count an opening when the content is missing", async () => {
+    const f = await fixture();
+    const { token } = await inviteWorkspaceGuest(f.env, f.workspaceId, OWNER, { email: GUEST, resourceKind: "note", resourceId: f.note.id });
+    expect((await f.open(token, "file")).status).toBe(404);
+    await f.env.FILES!.delete(f.note.r2Key);
+    expect((await f.open(token)).status).toBe(404);
+    expect(await f.list()).toMatchObject([{ openedAt: null }]);
+  });
+
   it("shows an owner why a link does not open, and lets the owner remove it", async () => {
     const f = await fixture();
     const { guestId } = await inviteWorkspaceGuest(f.env, f.workspaceId, OWNER, { email: GUEST, resourceKind: "file", resourceId: f.file.id });

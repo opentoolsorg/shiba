@@ -66,16 +66,19 @@ A guest is a person without an account, such as a client. A guest link opens one
 2. Open **Settings**, turn on **Advanced** and choose **Sharing**.
 3. Under **Guests**, enter the email address and choose the file or note. The list has the 200 newest files and the 200 newest notes.
 4. Select **Invite guest**.
-5. Read the message. If Shiba sent the email, you are done. If not, copy the link and send it yourself.
+5. Read the message. If the email is on its way, you are done. If no email was sent, copy the link and send it yourself. The page shows the link only at this time.
 
 The guest reads a note on the page and downloads a file. The guest always gets the newest version.
 
-**Everybody who has the link can open the item.** The link is not tied to the email address. It works for 7 days, and it stops earlier when:
+**Everybody who has the link can open the item.** The link is not tied to the email address. It works for 7 days. To end it earlier, select **Remove** beside the guest.
 
-- an owner or admin selects **Remove** beside the guest
+The link also does not open while:
+
 - the item is archived
-- the person who sent it is no longer an owner or admin
+- the person who sent it is not an owner or admin
 - **Guest invites** is off on the same page
+
+If this changes back before the 7 days end, the link opens again. Only **Remove** ends it for ever.
 
 The list shows if the link was opened, or why it does not open now. A workspace can invite 100 guests in 7 days.
 

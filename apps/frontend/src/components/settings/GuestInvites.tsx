@@ -1,5 +1,5 @@
 import type { GuestInvitation, KnowledgeFile, KnowledgeNote } from "@shiba/shared";
-import { type FormEvent, type JSX, useCallback, useEffect, useId, useState } from "react";
+import { type FormEvent, type JSX, useCallback, useEffect, useId, useRef, useState } from "react";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
 import { dangerButtonClass, fieldClass, primaryButtonClass } from "../ui/button-classes";
 import { confirmAction } from "../ui/ConfirmDialog";
@@ -36,7 +36,12 @@ export function GuestInvites({ workspaceId, allowed }: { workspaceId: string; al
     [workspaceId],
   );
   const failed = useCallback((caught: unknown) => setError((shown) => shown ?? (caught instanceof Error ? caught.message : "That did not work. Try again.")), []);
-  const loadGuests = useCallback(() => request<{ guests: GuestInvitation[] }>(path).then((list) => setGuests(list.guests), failed), [failed, path, request]);
+  const lastLoad = useRef(0);
+  const loadGuests = useCallback(() => {
+    const load = ++lastLoad.current;
+    // A slow answer must not replace a newer list.
+    return request<{ guests: GuestInvitation[] }>(path).then((list) => { if (load === lastLoad.current) setGuests(list.guests); }, failed);
+  }, [failed, path, request]);
 
   useEffect(() => {
     void loadGuests();
@@ -67,7 +72,7 @@ export function GuestInvites({ workspaceId, allowed }: { workspaceId: string; al
       setLink({ guestId: created.guestId, email: to, url: `${window.location.origin}/guest/#${created.token}` });
       setEmail((typed) => (typed.trim() === to ? "" : typed));
       setNotice(created.emailed
-        ? `Invitation sent to ${to}. You can also copy the link.`
+        ? `The invitation to ${to} is on its way. You can also copy the link.`
         : `The link for ${to} is ready, but no email was sent. Copy the link and send it.`);
     });
   };

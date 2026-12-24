@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmHost } from "../ui/ConfirmDialog";
 import { SharingSettings } from "./Sharing";
@@ -80,6 +80,26 @@ describe("SharingSettings", () => {
     expect(await screen.findByRole("option", { name: "plan.pdf" })).toBeTruthy();
     expect((await screen.findByRole("alert")).textContent).toBe("Database is busy.");
     expect(screen.queryByText("No guests.")).toBeNull();
+  });
+
+  it("keeps the new guest when the first list comes late", async () => {
+    const answers: Array<(guests: unknown[]) => void> = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") return Promise.resolve(Response.json({ guestId: "wgst_1", token: "f".repeat(64), emailed: true }, { status: 201 }));
+      if (String(input).endsWith("/policy")) return Promise.resolve(Response.json({ policy: basePolicy, canManage: true }));
+      if (String(input).endsWith("/guests")) return new Promise<Response>((done) => { answers.push((guests) => done(Response.json({ guests }))); });
+      return Promise.resolve(Response.json({ files: [{ id: "file_1", name: "plan.pdf" }], notes: [] }));
+    }));
+    render(<SharingSettings workspaceId={WS} />);
+    await screen.findByRole("option", { name: "plan.pdf" });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@example.test" } });
+    fireEvent.change(screen.getByLabelText("File or note"), { target: { value: "file:file_1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Invite guest" }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!([{ guestId: "wgst_1", email: "ana@example.test", itemName: "plan.pdf", formerInviter: null, openedAt: null, expiresAt: 1 }]);
+    const remove = await screen.findByRole("button", { name: "Remove ana@example.test from plan.pdf" });
+    await act(async () => { answers[0]!([]); });
+    expect(remove.isConnected).toBe(true);
   });
 
   it("keeps the new link on the page when a switch fails, and uses the new version for the next try", async () => {
