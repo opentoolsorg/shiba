@@ -129,7 +129,7 @@ If the rule is turned off, items that are already shared stay shared. Sharing ne
 
 An employee can hand one question to another employee in the same workspace. The other employee answers in its own conversation. It gets only the tools that the first employee already has, never more. This never starts a repository task, a sandbox or a publication.
 
-This is on by default. You can change it for an employee in your personal workspace. Open **Employees → What it may do**, choose the employee and find **Ask other employees**:
+This is on by default. You can change it for an employee in your personal workspace. Open **Agents → What it may do**, choose the employee and find **Ask other employees**:
 
 | Level | What happens |
 | --- | --- |

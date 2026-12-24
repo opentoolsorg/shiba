@@ -4,8 +4,8 @@ import { Tooltip } from "../Tooltip";
 import { viewButtonClass } from "./button-classes";
 import { EmptyState } from "./EmptyState";
 
-/** Sidebar toggle shared by every view header. Only shown at lg+, where the side panel exists. */
-export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+/** Shows and hides the list beside the page. Only shown at lg+, where that list exists. */
+export function SidebarToggle({ collapsed, onToggle, controls }: { collapsed: boolean; onToggle: () => void; controls: string }) {
   const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
   return (
     <Tooltip content={label} shortcut="⌘B" side="bottom">
@@ -14,6 +14,7 @@ export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onT
         onClick={onToggle}
         aria-label={label}
         aria-expanded={!collapsed}
+        aria-controls={collapsed ? undefined : controls}
         className="hidden size-7 touch:size-11 shrink-0 items-center justify-center rounded-md text-(--icon-muted) transition-colors hover:bg-(--secondary,rgba(0,0,0,0.05)) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) lg:flex"
       >
         <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -58,11 +59,11 @@ export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readon
 
 /**
  * The one header every area uses: a 48px row aligned with the side-panel header.
- * Left: sidebar toggle and a `Workspace > Area > Item` breadcrumb. Right: the view's actions
+ * Left: a `Workspace > Area > Item` breadcrumb. Right: the view's actions
  * (`actions`, or `children` for existing call sites). An optional `description` line and a
  * `tabs` row sit under the 48px row inside the same header, so the page body stays one scroller.
  */
-export function ViewHeader({ workspace = "Personal", section, view, crumbs: crumbsOverride, count, children, actions, description, tabs, leading, sidebarCollapsed = false, onToggleSidebar }: {
+export function ViewHeader({ workspace = "Personal", section, view, crumbs: crumbsOverride, count, children, actions, description, tabs, leading }: {
   workspace?: string;
   section: string;
   view?: string;
@@ -74,14 +75,11 @@ export function ViewHeader({ workspace = "Personal", section, view, crumbs: crum
   description?: ReactNode;
   tabs?: ReactNode;
   leading?: ReactNode;
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
 }) {
   const crumbs = crumbsOverride ?? (view && view !== section ? [workspace, section, view] : [workspace, section]);
   const row = (
     <>
       <div className="flex min-w-0 items-center gap-2.5">
-        {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
         {leading}
         <Breadcrumbs crumbs={crumbs} count={count} />
       </div>

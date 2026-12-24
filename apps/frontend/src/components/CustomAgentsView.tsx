@@ -6,7 +6,6 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Me
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { confirmAction } from "./ui/ConfirmDialog";
 import { EmployeeImportDialog } from "./EmployeeImportDialog";
-import { SidebarToggle } from "./ui/ViewChrome";
 import { pathForView } from "../app-navigation";
 import { LoadErrorState } from "./LoadErrorState";
 import { EmptyPersonalWorkspaceNotice } from "./employees/EmptyPersonalWorkspaceNotice";
@@ -184,9 +183,8 @@ export interface CustomAgentsViewProps {
   latestWorkFor?: (employeeId: string) => string | null;
   /** After a hire, an archive, a restore or a delete, so the other lists of employees read again. */
   onRosterChanged?: () => void;
-  /** True when the employee list beside this page is closed, so this page lists the people itself. */
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
+  /** True when the list beside this page is open on a computer. It already shows the same people. */
+  listBeside?: boolean;
 }
 
 /** Keep drafts and async callbacks in the account/workspace that created them. */
@@ -205,8 +203,7 @@ function ScopedCustomAgentsView({
   statusFor,
   latestWorkFor,
   onRosterChanged,
-  sidebarCollapsed = false,
-  onToggleSidebar,
+  listBeside = false,
   connections = [],
   modelSuggestions = [],
   initialTemplateId = null,
@@ -849,8 +846,7 @@ function ScopedCustomAgentsView({
       <ArrowLeft className="size-4" aria-hidden="true" />{label}
     </button>
   );
-  // On a computer the list beside this page already shows the same people.
-  const listBeside = !showArchived && !sidebarCollapsed && Boolean(onToggleSidebar);
+  const listedBeside = listBeside && !showArchived;
   /** One person: the row opens the employee, and the menu holds the rest. */
   const employeeRow = (agent: CustomAgentWire) => {
     const manageable = canManage(agent.id);
@@ -905,7 +901,7 @@ function ScopedCustomAgentsView({
             {backButton("employee profile", () => void cancelForm())}
             {loadError ? <LoadErrorState message={loadError} onRetry={refresh} /> : <p role="status">Loading employee editor…</p>}
           </> : screen === "hire" ? <>
-            {backButton("Employees", () => void cancelForm())}
+            {backButton("Agents", () => void cancelForm())}
             <h1 className="font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">New employee</h1>
             {noticeLine}
             {canHire && built ? <EmployeeBuilder value={built} onChange={(change) => setBuilt((current) => current && change(current))} busy={busy} workspaceId={workspaceId} onCreate={(config) => void createEmployee(config)} />
@@ -916,7 +912,7 @@ function ScopedCustomAgentsView({
               </> : <HireNotAllowed members={workspaceMembers} />}
           </> : screen === "form" ? (
             <>
-              {backButton(pageEditor ? "employee profile" : "Employees", () => void cancelForm())}
+              {backButton(pageEditor ? "employee profile" : "Agents", () => void cancelForm())}
               {noticeLine}
                 <form
                   className={`rounded-(--radius-card) border border-(--border-1) bg-(--card) p-5 flex flex-col gap-5 shadow-card w-full max-w-3xl`}
@@ -1324,10 +1320,7 @@ function ScopedCustomAgentsView({
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
-                  <h1 className="min-w-0 font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">Employees</h1>
-                </div>
+                <h1 className="min-w-0 font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">Agents</h1>
                 <div className="flex flex-wrap items-center gap-2">
                   {canHire ? <button type="button" className={`${BTN} inline-flex items-center gap-1.5`} onClick={() => setImportOpen(true)}>
                     <Upload className="size-4" aria-hidden="true" />Import
@@ -1366,9 +1359,9 @@ function ScopedCustomAgentsView({
                     }} onReviewToolPolicy={onOpenToolPolicy ? (employeeId) => onOpenToolPolicy(employeeId) : undefined} />
                   ) : (
                     <>
-                      {listBeside && agents && agents.length > 0 ? <p className="hidden text-sm text-(--muted-foreground-1) lg:block">Pick an employee in the list to open its chat, its work and its setup.</p> : null}
+                      {listedBeside && agents && agents.length > 0 ? <p className="hidden text-sm text-(--muted-foreground-1) lg:block">Pick an agent in the list to open its chat, its work and its setup.</p> : null}
                       {agents && agents.length > 0 ? (
-                        <label className={`relative flex min-w-0 max-w-xl items-center ${listBeside ? "lg:hidden" : ""}`}>
+                        <label className={`relative flex min-w-0 max-w-xl items-center ${listedBeside ? "lg:hidden" : ""}`}>
                           <span className="sr-only">Search employees</span>
                           <Search className="pointer-events-none absolute left-3 size-4 text-(--muted-foreground-3)" aria-hidden="true" />
                           <input type="search" value={directoryQuery} onChange={(event) => setDirectoryQuery(event.target.value)}
@@ -1397,7 +1390,7 @@ function ScopedCustomAgentsView({
                         </div>
                       ) : null}
                       {visibleAgents && visibleAgents.length > 0 ? (
-                        <ul aria-label={showArchived ? "Archived employees" : "Saved employees"} className={`flex max-w-xl flex-col gap-1 ${listBeside ? "lg:hidden" : ""}`}>
+                        <ul aria-label={showArchived ? "Archived employees" : "Saved employees"} className={`flex max-w-xl flex-col gap-1 ${listedBeside ? "lg:hidden" : ""}`}>
                           {showArchived ? visibleAgents.map(employeeRow) : (
                             <EmployeeDepartments groups={groupByDepartment(visibleAgents, statusFor)} openAll={Boolean(directoryQuery.trim())}>{employeeRow}</EmployeeDepartments>
                           )}

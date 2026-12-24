@@ -5,6 +5,8 @@ import {
   areaEntryView,
   areaForView,
   areaShortcutTarget,
+  areaSubpages,
+  areasForScope,
   areaViewsForScope,
   isAppNavView,
   navigationLabel,
@@ -15,18 +17,16 @@ import {
 } from "./app-navigation";
 
 describe("deployed navigation contracts", () => {
-  it("assigns every current destination to exactly one of eleven areas", () => {
+  it("assigns every current destination to exactly one of nine areas", () => {
     expect(APP_AREAS.map((area) => area.label)).toEqual([
-      "Home",
-      "Needs you",
-      "Chats",
-      "Work",
+      "Agents",
       "Library",
       "Apps",
-      "Employees",
-      "Skills",
-      "Memory",
       "Automations",
+      "All tasks",
+      "Memory",
+      "Skills",
+      "Activity",
       "Settings",
     ]);
     expect(APP_NAV_ITEMS).toHaveLength(7);
@@ -70,7 +70,7 @@ describe("deployed navigation contracts", () => {
       expect(navigationLabel(view)).not.toBe(view);
     }
   });
-  it("maps Alt+1..7 to Employees, Chats, Work, Library, Apps, Automations, Settings", () => {
+  it("keeps Alt+1..7 on Agents, Chats, All tasks, Library, Apps, Automations, Settings", () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(areaShortcutTarget)).toEqual([
       "custom-agents",
       "threads",
@@ -82,24 +82,19 @@ describe("deployed navigation contracts", () => {
     ]);
     expect(areaShortcutTarget(8)).toBeNull();
   });
-  it("lists Home for a team only, and keeps normalized targets resolvable", () => {
-    expect(areaForView("home").id).toBe("home");
-    expect(areaViewsForScope(areaForView("home"), true)).toEqual(["home"]);
-    expect(areaViewsForScope(areaForView("home"), false)).toEqual([]);
-    expect(areaForView("dashboard").id).toBe("home");
-    expect(areaForView("chief-of-staff").id).toBe("agents");
-    expect(areaForView("approvals").id).toBe("needs-you");
+  it("puts every page about the agents in Agents, and keeps normalized targets resolvable", () => {
+    for (const view of ["home", "dashboard", "operations", "approvals", "threads", "collaboration", "chief-of-staff"] as const)
+      expect(areaForView(view).id).toBe("agents");
+    expect(areaForView("work").id).toBe("work");
     expect(areaForView("memory").id).toBe("memory");
     expect(areaForView("inbox").id).toBe("extensions");
   });
   it("lists only the views that open for a team, and keeps every personal view for a person", () => {
     const listed = (team: boolean) => APP_AREAS.map((area) => [area.id, areaViewsForScope(area, team)]);
     expect(Object.fromEntries(listed(true))).toEqual({
-      home: ["home"],
-      "needs-you": ["operations"],
-      chat: ["threads"],
+      agents: ["custom-agents", "threads", "jobs"],
       work: ["work"],
-      agents: ["custom-agents", "jobs"],
+      activity: [],
       files: ["library", "files", "notes", "pages", "projects"],
       extensions: ["integrations"],
       skills: ["skills"],
@@ -123,15 +118,24 @@ describe("deployed navigation contracts", () => {
     // Old links still resolve, so a direct address reaches the personal-workspace notice.
     expect(readNavigationView("/work/", "?tab=automations")).toBe("automations");
   });
-  it("keeps the group chats address in Chats, and lists it nowhere because Chats is the same page", () => {
-    expect(areaForView("collaboration").id).toBe("chat");
-    expect(areaViewsForScope(areaForView("collaboration"), true)).toEqual(["threads"]);
+  it("lists Group chats once for a team, and not for a person, whose own chats open from Agents", () => {
+    const pages = (team: boolean) => areaSubpages(areaForView("custom-agents"), { team }).map((page) => page.label);
+    expect(pages(true)).toEqual(["Group chats", "Jobs"]);
+    expect(pages(false)).toEqual(["Jobs", "What it may do", "Chief of staff"]);
     expect(TEAM_WORKSPACE_VIEWS.has("collaboration")).toBe(true);
   });
-  it("has one Needs you page, and its older approvals address opens in both workspaces", () => {
+  it("leaves out an area or a page that the deployment has off", () => {
+    const areas = (companyBrainAvailable: boolean) => areasForScope({ team: true, companyBrainAvailable }).map((area) => area.id);
+    expect(areas(true)).toContain("memory");
+    expect(areas(false)).not.toContain("memory");
+    const library = (pagesAvailable: boolean) => areaSubpages(areaForView("library"), { team: true, pagesAvailable }).map((page) => page.label);
+    expect(library(true)).toEqual(["Files", "Notes", "Pages", "Projects"]);
+    expect(library(false)).toEqual(["Files", "Notes", "Projects"]);
+  });
+  it("lists the Needs you page nowhere, and its older approvals address opens in both workspaces", () => {
     for (const team of [false, true]) {
-      expect(areaViewsForScope(areaForView("approvals"), team)).toEqual(["operations"]);
-      expect(areaEntryView(areaForView("approvals"), team)).toBe("operations");
+      expect(areaViewsForScope(areaForView("approvals"), team)).not.toContain("operations");
+      expect(areaEntryView(areaForView("approvals"), team)).toBe("custom-agents");
     }
     expect(TEAM_WORKSPACE_VIEWS.has("approvals")).toBe(true);
     expect(navigationLabel("approvals")).toBe("Needs you");
