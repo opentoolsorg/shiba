@@ -150,8 +150,7 @@ export async function runBrainExtractionWrite(
   if (source) {
     const { extractBrainClaims } = await import("./brain-extract.js");
     // The same parts `runBrainExtraction` reads.
-    const texts = message.sourceKind === "room" ? ingest.roomTextParts(source.text) : [source.text];
-    for (const text of texts)
+    for (const text of ingest.sourceTextParts(message.sourceKind, source.text))
       parts.push({
         key: await partKey(source.label, text),
         claims: await extractBrainClaims(env, source.label, text),

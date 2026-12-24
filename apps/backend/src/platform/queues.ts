@@ -37,6 +37,11 @@ export async function enqueue(kind: QueueKind, payload: Record<string, unknown>,
   await queue.send({ kind, v: 1, body: payload });
 }
 
+/** A preview or test stage adds its name to each queue ("shiba-ingest-pr-12"); handlers use the base name. */
+function baseQueueName(queueName: string): string {
+  return queueName.replace(/-(?:pr-\d+|test-[\w-]+)$/, "");
+}
+
 export async function dispatchQueueBatch(
   batch: MessageBatch<unknown>,
   env: Env,
@@ -45,7 +50,7 @@ export async function dispatchQueueBatch(
   const { ensureQueueConsumersRegistered } = await import("./queue-consumers.js");
   await ensureQueueConsumersRegistered();
   const queueName = batch.queue;
-  const handlers = handlersByQueue[queueName] ?? [];
+  const handlers = handlersByQueue[baseQueueName(queueName)] ?? [];
   if (handlers.length === 0) {
     log.info(`queue ${queueName}: no handlers registered (${batch.messages.length} message(s) acked)`);
     for (const message of batch.messages) message.ack();

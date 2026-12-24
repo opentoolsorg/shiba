@@ -4,7 +4,7 @@ import { acceptBrainClaim, pruneBrainVectors, stateBrainFact } from "../src/brai
 import { brainThreadContextBlock } from "../src/brain/brain-context.js";
 import {
   parseBrainExtractMessage,
-  roomTextParts,
+  sourceTextParts,
   runBrainExtraction,
   setCompanyBrainEnabled,
 } from "../src/brain/brain-ingest.js";
@@ -95,8 +95,9 @@ async function fixture(options: { brain?: boolean } = {}) {
     scope: "personal" | "workspace",
     claims: Claim[],
     name = `doc-${++fileCount}.md`,
+    text = `Notes for ${name}`,
   ) {
-    objects.set(name, new TextEncoder().encode(`Notes for ${name}`));
+    objects.set(name, new TextEncoder().encode(text));
     replies.push(claims);
     const file = await insertFileRecord(env, {
       workspaceId,
@@ -435,6 +436,23 @@ describe("company brain extraction and reads", () => {
     ).toMatchObject({ found: false });
   });
 
+  it("never shows the model a secret that starts where a chunk of the file starts", async () => {
+    const f = await fixture();
+    const secret = "hunter2-correct-horse";
+    // The second chunk starts 2,800 characters into the text, between the label and the secret.
+    const label = "Database password: ";
+    const text = `${"Atlas notes. ".repeat(300).slice(0, 2_800 - label.length)}${label}${secret} is for Atlas.\n${"More notes. ".repeat(300)}`;
+    await f.ingest("workspace", [], "long.md", text);
+    expect(f.sqlite.prepare("SELECT text FROM knowledge_chunks WHERE ordinal=1").get()).toMatchObject({
+      text: expect.stringMatching(/^hunter2/),
+    });
+    const prompts = vi.mocked(f.env.AI!.run).mock.calls.map(([, input]) => JSON.stringify(input)).filter((input) => input.includes("messages"));
+    expect(prompts.join()).toContain("is for Atlas");
+    expect(prompts.join()).not.toContain(secret);
+    // The overlap of two chunks is read once.
+    expect(prompts.join().split("is for Atlas")).toHaveLength(2);
+  });
+
   it("never brings back a dismissed fact and never lets extraction change a confirmed one", async () => {
     const f = await fixture();
     const store = new BrainStore(f.env.AGENT_AUDIT);
@@ -692,9 +710,24 @@ describe("company brain extraction and reads", () => {
     expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(false);
   });
 
+  it("reads a long file to its end, in parts, up to the limit for one document", async () => {
+    const f = await fixture();
+    // ingest() queues the first part's answer; this one is for the second part.
+    const text = `${"x".repeat(99)}\n`.repeat(300);
+    const reading = f.ingest("workspace", [role("Engineer")], "long.txt", text);
+    f.replies.push([{ ...role("Platform"), predicate: "team" }]);
+    await reading;
+    const values = f.sqlite.prepare("SELECT value FROM brain_claims ORDER BY value").all();
+    expect(values).toEqual([{ value: "Engineer" }, { value: "Platform" }]);
+
+    const huge = "y\n".repeat(200);
+    expect(sourceTextParts("file", huge, 4)).toHaveLength(10);
+    expect(sourceTextParts("room", huge, 4).length).toBeGreaterThan(10);
+  });
+
   it("redacts room text before it is split, so a secret's label and value stay together", () => {
     const text = `${"x".repeat(14)} password=hunter2secret`;
-    const parts = roomTextParts(text, 24);
+    const parts = sourceTextParts("room", text, 24);
     expect(parts.join("")).not.toContain("hunter2secret");
     expect(parts.join("")).toContain("[redacted]");
   });

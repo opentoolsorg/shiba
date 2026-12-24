@@ -22,51 +22,40 @@ import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import { flag } from "../config/flags.js";
 import type { Env } from "../env.js";
 import { redactContextImportText } from "../owner-memory-ingestion.js";
+import { joinChunks } from "../knowledge/knowledge-chunk.js";
 import { enqueue, type QueuePayload } from "../platform/queues.js";
 import { collaborationWorkspaceFor } from "./brain-access.js";
 import { pruneBrainVectors } from "./brain-confirm.js";
 import { resolveEntity } from "./brain-entities.js";
 import { BRAIN_EXTRACT_MAX_INPUT_CHARS, extractBrainClaims } from "./brain-extract.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
+import { splitBrainText } from "./brain-text.js";
 import { autoAcceptTrustedClaims } from "./brain-trusted.js";
+
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
-/** Part size for room text. Below the extraction budget, so redaction never pushes a part over. */
-const BRAIN_ROOM_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
+/** Part size for source text. Below the extraction budget, so redaction never pushes a part over. */
+const BRAIN_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
+/**
+ * Most parts of one file or note that are read, about 230,000 characters. One job makes one model
+ * call per part and several D1 queries per claim, and an invocation has a limit for both.
+ */
+export const BRAIN_MAX_DOCUMENT_PARTS = 10;
 
 /**
- * Room text in parts for extraction. Redaction runs on the whole text first, so a secret's label
- * and its value never fall into two parts that are redacted apart.
+ * Source text in parts for extraction, one model call each. Redaction runs on the whole text
+ * first, so a secret's label and its value never fall into two parts that are redacted apart.
  */
-export function roomTextParts(text: string, size = BRAIN_ROOM_PART_CHARS): string[] {
-  return splitBrainText(redactContextImportText(text), size);
-}
-
-/**
- * Split text into parts of at most `size` characters, on line breaks where it can and inside a
- * line only when one line is longer than `size`.
- */
-export function splitBrainText(text: string, size: number): string[] {
-  const parts: string[] = [];
-  let current = "";
-  for (const line of text.split("\n")) {
-    const pieces: string[] = [];
-    for (let start = 0; start < line.length || start === 0; start += size) {
-      pieces.push(line.slice(start, start + size));
-      if (line.length <= size) break;
-    }
-    for (const piece of pieces) {
-      const joined = current ? `${current}\n${piece}` : piece;
-      if (joined.length <= size) current = joined;
-      else {
-        if (current) parts.push(current);
-        current = piece;
-      }
-    }
-  }
-  if (current) parts.push(current);
-  // Every part is read: the job marks the message read afterwards, so a dropped part would be
-  // lost for good. A window holds at most one message longer than the budget.
-  return parts;
+export function sourceTextParts(
+  kind: BrainExtractMessage["sourceKind"],
+  text: string,
+  size = BRAIN_PART_CHARS,
+): string[] {
+  const parts = splitBrainText(redactContextImportText(text), size);
+  // Every part of a room is read: its messages are marked read when the job is queued, so a
+  // dropped part would be lost for good. A window holds at most one message over the budget.
+  if (kind === "room" || parts.length <= BRAIN_MAX_DOCUMENT_PARTS) return parts;
+  console.warn(`brain extraction reads the first ${BRAIN_MAX_DOCUMENT_PARTS} of ${parts.length} parts`);
+  return parts.slice(0, BRAIN_MAX_DOCUMENT_PARTS);
 }
 
 /** Deployment gate. One install serves many workspaces, so each one also opts in (`companyBrainOnFor`). */
@@ -184,7 +173,7 @@ export async function knowledgeSourceText(
   )
     .bind(message.sourceKind, message.sourceId, message.version)
     .all<{ text: string }>();
-  const text = chunks.results.map((row) => row.text).join("\n");
+  const text = joinChunks(chunks.results.map((row) => row.text));
   if (!text.trim()) return null;
   return {
     text,
@@ -265,11 +254,9 @@ export async function runBrainExtraction(
       ? await roomSourceText(env, message)
       : await knowledgeSourceText(env, message);
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
-  // A room window holds at most one message longer than the budget; read such text in parts,
-  // so nothing past the budget is cut. Files and notes keep one call per version.
   const claims: BrainExtractedClaim[] = [];
-  const parts = message.sourceKind === "room" ? roomTextParts(source.text) : [source.text];
-  for (const part of parts) claims.push(...(await extract(env, source.label, part)));
+  for (const part of sourceTextParts(message.sourceKind, source.text))
+    claims.push(...(await extract(env, source.label, part)));
   // Fence again: the model call can outlast an edit, archive or a newer version.
   if (message.sourceKind !== "room" && !(await knowledgeSourceText(env, message)))
     return { ...empty, skipped: "stale" };

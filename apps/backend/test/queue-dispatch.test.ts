@@ -25,4 +25,15 @@ describe("queue dispatch", () => {
     expect(handler).toHaveBeenCalled();
     expect(ack).toHaveBeenCalled();
   });
+
+  it("runs the base queue's handler for a preview stage's queue", async () => {
+    const handler = vi.fn(async () => {});
+    registerQueueHandler("shiba-base", handler);
+    const batch = {
+      queue: "shiba-base-pr-12",
+      messages: [{ ack: vi.fn(), retry: vi.fn(), body: {} }],
+    } as unknown as MessageBatch<unknown>;
+    await dispatchQueueBatch(batch, {} as Env, {} as ExecutionContext);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
 });

@@ -289,7 +289,8 @@
       { "binding": "JOBS_QUEUE", "queue": "shiba-jobs" },
     ],
     "consumers": [
-      { "queue": "shiba-ingest", "dead_letter_queue": "shiba-ingest-dlq", "max_batch_size": 10, "max_retries": 5 },
+      // Two minutes between tries: a short Workers AI outage must not send room facts to the DLQ.
+      { "queue": "shiba-ingest", "dead_letter_queue": "shiba-ingest-dlq", "max_batch_size": 10, "max_retries": 5, "retry_delay": 120 },
       { "queue": "shiba-webhooks", "dead_letter_queue": "shiba-webhooks-dlq", "max_batch_size": 10, "max_retries": 5 },
       { "queue": "shiba-email", "dead_letter_queue": "shiba-email-dlq", "max_batch_size": 5, "max_retries": 5 },
       { "queue": "shiba-jobs", "dead_letter_queue": "shiba-jobs-dlq", "max_batch_size": 10, "max_retries": 3 },

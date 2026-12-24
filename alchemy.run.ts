@@ -174,6 +174,12 @@ const AgentTokens = Cloudflare.KV.Namespace("AGENT_TOKENS", {
   title: `shiba-agent-tokens${resSuffix}`,
 });
 
+const IngestQueue = Cloudflare.Queues.Queue("INGEST_QUEUE", { name: `shiba-ingest${resSuffix}` });
+const IngestDlq = Cloudflare.Queues.Queue("INGEST_DLQ", { name: `shiba-ingest-dlq${resSuffix}` });
+const WebhookQueue = Cloudflare.Queues.Queue("WEBHOOK_QUEUE", { name: `shiba-webhooks${resSuffix}` });
+const WebhookDlq = Cloudflare.Queues.Queue("WEBHOOK_DLQ", { name: `shiba-webhooks-dlq${resSuffix}` });
+const EmailQueue = Cloudflare.Queues.Queue("EMAIL_QUEUE", { name: `shiba-email${resSuffix}` });
+const EmailDlq = Cloudflare.Queues.Queue("EMAIL_DLQ", { name: `shiba-email-dlq${resSuffix}` });
 const JobsQueue = Cloudflare.Queues.Queue("JOBS_QUEUE", { name: `shiba-jobs${resSuffix}` });
 const JobsDlq = Cloudflare.Queues.Queue("JOBS_DLQ", { name: `shiba-jobs-dlq${resSuffix}` });
 
@@ -415,9 +421,9 @@ export const Worker = Cloudflare.Worker("Worker", {
       simple: { limit: 6, period: 60 },
     }),
 
-  INGEST_QUEUE: Cloudflare.Queues.Queue("INGEST_QUEUE", { name: `shiba-ingest${resSuffix}` }),
-  WEBHOOK_QUEUE: Cloudflare.Queues.Queue("WEBHOOK_QUEUE", { name: `shiba-webhooks${resSuffix}` }),
-  EMAIL_QUEUE: Cloudflare.Queues.Queue("EMAIL_QUEUE", { name: `shiba-email${resSuffix}` }),
+  INGEST_QUEUE: IngestQueue,
+  WEBHOOK_QUEUE: WebhookQueue,
+  EMAIL_QUEUE: EmailQueue,
   JOBS_QUEUE: JobsQueue,
 
   SLACK_IMPORT_WORKFLOW: Cloudflare.Workflow("SlackImportWorkflow", {
@@ -732,14 +738,44 @@ export default Alchemy.Stack(
       );
     }
     const worker = yield* Worker;
+    // A queue with no consumer accepts messages and never runs them, so every consumer in
+    // wrangler.jsonc has one here with the same limits (check-alchemy-drift.ts compares them).
+    const ingest = yield* IngestQueue;
+    const ingestDlq = yield* IngestDlq;
+    const webhooks = yield* WebhookQueue;
+    const webhooksDlq = yield* WebhookDlq;
+    const email = yield* EmailQueue;
+    const emailDlq = yield* EmailDlq;
     const jobs = yield* JobsQueue;
     const jobsDlq = yield* JobsDlq;
-    yield* Cloudflare.Queues.Consumer("JobsConsumer", {
-      queueId: jobs.queueId,
-      scriptName: worker.workerName,
-      deadLetterQueue: jobsDlq.queueName,
-      settings: { batchSize: 10, maxRetries: 3 },
-    });
+    // The locked Worker refuses each message, and a few refusals move a message to the dead letter
+    // queue. So a locked install has no consumers, and its queues keep their messages.
+    if (deployPhase === "open") {
+      yield* Cloudflare.Queues.Consumer("IngestConsumer", {
+        queueId: ingest.queueId,
+        scriptName: worker.workerName,
+        deadLetterQueue: ingestDlq.queueName,
+        settings: { batchSize: 10, maxRetries: 5, retryDelay: 120 },
+      });
+      yield* Cloudflare.Queues.Consumer("WebhookConsumer", {
+        queueId: webhooks.queueId,
+        scriptName: worker.workerName,
+        deadLetterQueue: webhooksDlq.queueName,
+        settings: { batchSize: 10, maxRetries: 5 },
+      });
+      yield* Cloudflare.Queues.Consumer("EmailConsumer", {
+        queueId: email.queueId,
+        scriptName: worker.workerName,
+        deadLetterQueue: emailDlq.queueName,
+        settings: { batchSize: 5, maxRetries: 5 },
+      });
+      yield* Cloudflare.Queues.Consumer("JobsConsumer", {
+        queueId: jobs.queueId,
+        scriptName: worker.workerName,
+        deadLetterQueue: jobsDlq.queueName,
+        settings: { batchSize: 10, maxRetries: 3 },
+      });
+    }
     // The sibling is deployed separately from unmodified upstream source.
     if (!isPreview && process.env.OPEN_CONNECTOR_WORKER) {
       yield* worker.bind`OPEN_CONNECTOR`({

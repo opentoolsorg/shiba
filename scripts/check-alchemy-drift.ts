@@ -17,6 +17,9 @@
  *      bindings are drift
  *  (f) `...secrets([...])` matches `apps/backend/worker-secrets.json` exactly
  *      (set equality — the canonical secret binding list for both deploy paths)
+ *  (g) every queue consumer in wrangler.jsonc has a Cloudflare.Queues.Consumer
+ *      in alchemy.run.ts with the same dead-letter queue and limits — a queue
+ *      without one accepts messages and never runs them
  *
  * Usage: node scripts/check-alchemy-drift.ts [--wrangler=<path>]
  *          [--alchemy=<path>] [--help]
@@ -136,7 +139,7 @@ const parseJsonc = (text) => JSON.parse(stripTrailingCommas(stripJsoncComments(t
 
 // --- wrangler declared names: same env-producing set as check-env-types.ts
 // (bindings + vars; queues consumers, placement, routes, crons, migrations
-// produce no env.X and are excluded). `containers[]` produces no binding —
+// produce no env.X and are excluded; consumers are compared in (g)). `containers[]` produces no binding —
 // its class_name is a durable_objects.bindings entry — but its settings are
 // compared separately below.
 const BINDING_ARRAY_FIELDS = [
@@ -646,6 +649,43 @@ for (const name of manifestSet) {
 for (const name of alchemySet) {
   if (!manifestSet.has(name)) {
     drift.push(`secrets: "${name}" in alchemy.run.ts secrets([...]) missing from worker-secrets.json`);
+  }
+}
+
+// (g) queue consumers. `const X = Cloudflare.Queues.Queue("ID", { name: `base${resSuffix}` })`
+// names a queue, `const x = yield* X` resolves it, and a Consumer block uses `x.queueId`.
+const queueNames = new Map(
+  [...alchemyText.matchAll(/const\s+(\w+)\s*=\s*Cloudflare\.Queues\.Queue\(\s*"[^"]+"\s*,\s*\{\s*name:\s*`([^`$]+)\$\{resSuffix\}`/g)]
+    .map((m) => [m[1], m[2]]),
+);
+const queueOfVariable = new Map(
+  [...alchemyText.matchAll(/const\s+(\w+)\s*=\s*yield\*\s*(\w+)\s*;/g)]
+    .filter((m) => queueNames.has(m[2]))
+    .map((m) => [m[1], queueNames.get(m[2])]),
+);
+const alchemyConsumers = new Map();
+for (const m of alchemyText.matchAll(/Cloudflare\.Queues\.Consumer\(\s*"[^"]+"\s*,\s*\{/g)) {
+  const { body } = blockBody(alchemyText, m.index + m[0].length - 1);
+  const consumer = membersToMap(splitMembers(body));
+  const variable = (key) => (consumer.get(key) ?? "").split(".")[0];
+  const settings = membersToMap(subMembers(consumer.get("settings") ?? ""));
+  alchemyConsumers.set(queueOfVariable.get(variable("queueId")), {
+    dead_letter_queue: queueOfVariable.get(variable("deadLetterQueue")),
+    max_batch_size: literal(settings.get("batchSize") ?? "undefined"),
+    max_retries: literal(settings.get("maxRetries") ?? "undefined"),
+    retry_delay: literal(settings.get("retryDelay") ?? "undefined"),
+  });
+}
+for (const consumer of cfg.queues?.consumers ?? []) {
+  const mirrored = alchemyConsumers.get(consumer.queue);
+  if (!mirrored) {
+    drift.push(`queue "${consumer.queue}": wrangler.jsonc has a consumer but alchemy.run.ts has none`);
+    continue;
+  }
+  for (const [key, value] of Object.entries(mirrored)) {
+    if (consumer[key] !== value) {
+      drift.push(`queue "${consumer.queue}": ${key} is ${JSON.stringify(consumer[key])} in wrangler.jsonc but ${JSON.stringify(value)} in alchemy.run.ts`);
+    }
   }
 }
 
