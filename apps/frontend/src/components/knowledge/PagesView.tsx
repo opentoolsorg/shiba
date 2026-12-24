@@ -5,8 +5,10 @@ import {
   type HostedPageSummary,
   type HostedPageVersion,
 } from "@shiba/shared";
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { teamWorkspaceHeaders } from "../../team-workspaces-client";
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { type JSX, useEffect, useState } from "react";
+import { queryClient, useChange } from "../../query-client";
+import { TeamWorkspaceRequestError, teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { takeLibraryTarget } from "./library-open-intent";
@@ -63,17 +65,17 @@ function formatTime(at: number): string {
   return new Date(at).toLocaleString();
 }
 
-async function readJson<T>(response: Response, fallback: string): Promise<T> {
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(body.error ?? fallback);
-  return body;
+/** The files belong to one page, so the parent gives this a `key` with the page. */
+function NewVersionFiles({ busy, onUpload }: { busy: boolean; onUpload: (files: File[], done: () => void) => void }): JSX.Element {
+  const [files, setFiles] = useState<File[]>([]);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input aria-label="New version files" type="file" multiple className="text-xs"
+        onChange={(event) => setFiles(Array.from(event.target.files ?? []))} />
+      <button type="button" className={buttonClass} disabled={busy || files.length === 0} onClick={() => onUpload(files, () => setFiles([]))}>Upload new version</button>
+    </div>
+  );
 }
-
-type ListState =
-  | { kind: "loading" }
-  | { kind: "disabled" }
-  | { kind: "failed"; message: string }
-  | { kind: "ready"; pages: HostedPageSummary[]; canApprove: boolean; publicLinksAllowed: boolean };
 
 /**
  * Pages: small static sites employees or members save into the workspace.
@@ -81,110 +83,66 @@ type ListState =
  * request and an owner or admin who approves the exact list of files below.
  */
 export function PagesView({ workspaceId }: { workspaceId?: string | null } = {}): JSX.Element {
-  const headers = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
-  const jsonHeaders = useMemo(() => ({ ...headers, "Content-Type": "application/json" }), [headers]);
-  const [list, setList] = useState<ListState>({ kind: "loading" });
   const [selectedId, setSelectedId] = useState<string | null>(() => takeLibraryTarget("pages")?.id ?? null);
-  const [loadedDetail, setDetail] = useState<HostedPageDetail | null>(null);
-  // Approve and Delete act on what is on screen, so only the selected page may show.
-  const detail = loadedDetail?.pageId === selectedId ? loadedDetail : null;
-  /** The selected page, for an answer that comes after the person chose another one. */
-  const openId = useRef(selectedId);
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<File[]>([]);
-  const [versionFiles, setVersionFiles] = useState<File[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [reviewed, setReviewed] = useState(false);
+  /** The request that the person reviewed. A newer request needs a new review. */
+  const [reviewedId, setReviewedId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch("/api/pages", { credentials: "same-origin", cache: "no-store", headers });
-      if (response.status === 404) {
-        setList({ kind: "disabled" });
-        return;
-      }
-      const body = await readJson<{ pages: HostedPageSummary[]; canApprove: boolean; publicLinksAllowed: boolean }>(
-        response,
-        "Pages are unavailable.",
-      );
-      setList({ kind: "ready", pages: body.pages, canApprove: body.canApprove, publicLinksAllowed: body.publicLinksAllowed });
-      setSelectedId((current) => (current && body.pages.some((page) => page.pageId === current) ? current : body.pages[0]?.pageId ?? null));
-    } catch (failure) {
-      setList({ kind: "failed", message: failure instanceof Error ? failure.message : "Pages are unavailable." });
-    }
-  }, [headers]);
+  const scope = [workspaceId ?? "personal", "pages"];
+  const headers = teamWorkspaceHeaders(workspaceId ?? undefined);
+  const pagePath = (pageId: string) => `/api/pages/${encodeURIComponent(pageId)}`;
+  const post = (path: string, body: unknown) => teamWorkspaceRequest<{ page?: HostedPageDetail }>(path, { method: "POST", headers, body: JSON.stringify(body) });
 
-  const loadDetail = useCallback(
-    async (pageId: string) => {
-      const response = await fetch(`/api/pages/${encodeURIComponent(pageId)}`, { credentials: "same-origin", cache: "no-store", headers });
-      const body = await readJson<{ page: HostedPageDetail }>(response, "Page unavailable.");
-      if (openId.current !== pageId) return;
-      setDetail(body.page);
-      setReviewed(false);
-    },
-    [headers],
-  );
+  const list = useQuery({
+    queryKey: [...scope, "list"],
+    queryFn: ({ signal }) => teamWorkspaceRequest<{ pages: HostedPageSummary[]; canApprove: boolean; publicLinksAllowed: boolean }>("/api/pages", { headers, signal }),
+  }, queryClient);
+  const open = useQuery({
+    queryKey: [...scope, "detail", selectedId],
+    queryFn: selectedId
+      ? async ({ signal }) => (await teamWorkspaceRequest<{ page: HostedPageDetail }>(pagePath(selectedId), { headers, signal })).page
+      : skipToken,
+  }, queryClient);
+  const change = useChange<{ page?: HostedPageDetail }>(scope);
+  const busy = change.isPending;
+  const detail = open.data;
+  const error = (change.error ?? list.error ?? open.error)?.message;
 
   useEffect(() => {
-    void load();
-  }, [load]);
-  useEffect(() => {
-    openId.current = selectedId;
-    setVersionFiles([]);
-    setError(null);
-    if (!selectedId) return;
-    loadDetail(selectedId).catch((failure: unknown) => {
-      if (openId.current === selectedId) setError(failure instanceof Error ? failure.message : "Page unavailable.");
-    });
-  }, [selectedId, loadDetail]);
+    if (!list.data) return;
+    const { pages } = list.data;
+    setSelectedId((current) => (pages.some((page) => page.pageId === current) ? current : (pages[0]?.pageId ?? null)));
+  }, [list.data]);
 
-  /** Runs one change, then reloads the list and the open page so both show the server's state. */
-  const act = useCallback(
-    async (run: () => Promise<Response>, fallback: string): Promise<{ page?: HostedPageDetail } | null> => {
-      setBusy(true);
-      setError(null);
-      try {
-        const body = await readJson<{ page?: HostedPageDetail }>(await run(), fallback);
-        await load();
-        if (body.page && body.page.pageId === openId.current) {
-          setDetail(body.page);
-          setReviewed(false);
-        }
-        return body;
-      } catch (failure) {
-        setError(failure instanceof Error ? failure.message : fallback);
-        return null;
-      } finally {
-        setBusy(false);
-      }
-    },
-    [load],
-  );
-
-  const upload = async (pageId: string | null) => {
-    const chosen = pageId ? versionFiles : picked;
-    if (chosen.length === 0) return;
-    const files = await readPageUpload(chosen);
-    const body = pageId
-      ? await act(() => fetch(`/api/pages/${encodeURIComponent(pageId)}/versions`, {
-          method: "POST", credentials: "same-origin", headers: jsonHeaders, body: JSON.stringify({ files }),
-        }), "Couldn’t save the new version.")
-      : await act(() => fetch("/api/pages", {
-          method: "POST", credentials: "same-origin", headers: jsonHeaders, body: JSON.stringify({ title: title.trim() || "Untitled page", files }),
-        }), "Couldn’t create the page.");
-    if (body?.page && pageId) {
-      if (openId.current === pageId) setVersionFiles([]);
-    } else if (body?.page) {
+  const selectPage = (pageId: string) => {
+    setSelectedId(pageId);
+    setReviewedId(null);
+    if (change.isError) change.reset();
+  };
+  const createPage = () => change.mutate({
+    send: async () => post("/api/pages", { title: title.trim() || "Untitled page", files: await readPageUpload(picked) }),
+    done: ({ page }) => {
       setPicked([]);
       setTitle("");
-      setSelectedId(body.page.pageId);
-    }
+      if (page) selectPage(page.pageId);
+    },
+  });
+  const deletePage = async (page: HostedPageDetail) => {
+    if (!(await confirmAction({ title: `Delete ${page.title}?`, description: "Every version and any public link are removed.", confirmLabel: "Delete page" }))) return;
+    change.mutate({
+      send: () => teamWorkspaceRequest(pagePath(page.pageId), { method: "DELETE", headers }),
+      done: () => {
+        queryClient.removeQueries({ queryKey: [...scope, "detail", page.pageId] });
+        // The person may have opened another page before this answer.
+        setSelectedId((current) => (current === page.pageId ? null : current));
+      },
+    });
   };
 
   const pageTitle = <h1 className="sr-only">Pages</h1>;
-  if (list.kind === "loading") return <>{pageTitle}<p className="p-6 text-sm text-(--muted-foreground)">Loading pages…</p></>;
-  if (list.kind === "disabled") {
+  if (list.isPending) return <>{pageTitle}<p className="p-6 text-sm text-(--muted-foreground)">Loading pages…</p></>;
+  if (!list.data && list.error instanceof TeamWorkspaceRequestError && list.error.status === 404) {
     return (
       <section className="p-6 text-sm text-(--muted-foreground)">
         <h1 className="text-base font-medium text-(--fg)">Pages</h1>
@@ -192,9 +150,11 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
       </section>
     );
   }
-  if (list.kind === "failed") return <>{pageTitle}<LoadErrorState message={list.message} onRetry={() => void load()} /></>;
+  if (!list.data) return <>{pageTitle}<LoadErrorState message={list.error?.message ?? "Pages are unavailable."} onRetry={() => void list.refetch()} /></>;
+  const { pages, publicLinksAllowed } = list.data;
 
   const pending = detail?.pendingRequest ?? null;
+  const reviewed = pending !== null && reviewedId === pending.requestId;
   const pendingVersion: HostedPageVersion | undefined = pending ? detail?.versions.find((item) => item.version === pending.version) : undefined;
 
   return (
@@ -205,7 +165,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
           className="flex flex-col gap-2 rounded-md border border-(--border-1) p-3"
           onSubmit={(event) => {
             event.preventDefault();
-            void upload(null);
+            if (picked.length > 0) createPage();
           }}
         >
           <label className="text-xs font-medium text-(--muted-foreground)" htmlFor="new-page-title">New page</label>
@@ -219,11 +179,11 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
           <button type="submit" className={buttonClass} disabled={busy || picked.length === 0}>Create page</button>
         </form>
         <nav aria-label="Pages" className="flex flex-col gap-1">
-          {list.pages.length === 0 ? <p className="text-sm text-(--muted-foreground)">No pages yet. Employees with the publish_page tool can save one here too.</p> : null}
-          {list.pages.map((page) => (
+          {pages.length === 0 ? <p className="text-sm text-(--muted-foreground)">No pages yet. Employees with the publish_page tool can save one here too.</p> : null}
+          {pages.map((page) => (
             <button key={page.pageId} type="button" aria-current={page.pageId === selectedId ? "page" : undefined}
               className={`rounded-md px-3 py-2 text-left text-sm hover:bg-(--card-hover) ${page.pageId === selectedId ? "bg-(--panel-2)" : ""}`}
-              onClick={() => setSelectedId(page.pageId)}>
+              onClick={() => selectPage(page.pageId)}>
               <span className="block truncate text-(--fg)">{page.title}</span>
               <span className="block text-xs text-(--muted-foreground)">
                 {page.publishedVersion !== null ? `Public link · v${page.publishedVersion}` : "Private"}
@@ -243,20 +203,13 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
                 <button type="button" className={buttonClass} onClick={() => void navigator.clipboard?.writeText(detail.publicUrl ?? "")}>Copy public link</button>
                 {detail.canManage ? (
                   <button type="button" className={buttonClass} disabled={busy}
-                    onClick={() => void act(() => fetch(`/api/pages/${encodeURIComponent(detail.pageId)}/unpublish`, {
-                      method: "POST", credentials: "same-origin", headers: jsonHeaders, body: "{}",
-                    }), "Couldn’t unpublish the page.")}>Unpublish</button>
+                    onClick={() => change.mutate({ send: () => post(`${pagePath(detail.pageId)}/unpublish`, {}) })}>Unpublish</button>
                 ) : null}
               </>
             ) : null}
             {detail.canManage ? (
               <button type="button" className={buttonClass} disabled={busy}
-                onClick={async () => {
-                  if (!(await confirmAction({ title: `Delete ${detail.title}?`, description: "Every version and any public link are removed.", confirmLabel: "Delete page" }))) return;
-                  await act(() => fetch(`/api/pages/${encodeURIComponent(detail.pageId)}`, {
-                    method: "DELETE", credentials: "same-origin", headers,
-                  }), "Couldn’t delete the page.");
-                }}>Delete</button>
+                onClick={() => void deletePage(detail)}>Delete</button>
             ) : null}
           </header>
           {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
@@ -295,15 +248,14 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
               {detail.canApprove ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <label className="mr-auto flex items-center gap-2 text-xs">
-                    <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />
+                    <input type="checkbox" checked={reviewed} onChange={(event) => setReviewedId(event.target.checked ? pending.requestId : null)} />
                     I reviewed the preview and these files
                   </label>
                   {[true, false].map((approved) => (
                     <button key={String(approved)} type="button" className={buttonClass} disabled={busy || (approved && !reviewed)}
-                      onClick={() => void act(() => fetch(`/api/pages/${encodeURIComponent(detail.pageId)}/publish-requests/${pending.requestId}`, {
-                        method: "POST", credentials: "same-origin", headers: jsonHeaders,
-                        body: JSON.stringify({ approved, reviewed: true, expectedManifestSha256: pending.manifestSha256 }),
-                      }), approved ? "Couldn’t approve the request." : "Couldn’t reject the request.")}>
+                      onClick={() => change.mutate({
+                        send: () => post(`${pagePath(detail.pageId)}/publish-requests/${pending.requestId}`, { approved, reviewed: true, expectedManifestSha256: pending.manifestSha256 }),
+                      })}>
                       {approved ? "Approve public link" : "Reject"}
                     </button>
                   ))}
@@ -315,11 +267,9 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
           <section aria-label="Versions" className="flex flex-col gap-2">
             <h3 className="text-sm font-medium text-(--fg)">Versions</h3>
             {detail.canManage ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <input aria-label="New version files" type="file" multiple className="text-xs"
-                  onChange={(event) => setVersionFiles(Array.from(event.target.files ?? []))} />
-                <button type="button" className={buttonClass} disabled={busy || versionFiles.length === 0} onClick={() => void upload(detail.pageId)}>Upload new version</button>
-              </div>
+              <NewVersionFiles key={detail.pageId} busy={busy} onUpload={(files, done) => change.mutate({
+                send: async () => post(`${pagePath(detail.pageId)}/versions`, { files: await readPageUpload(files) }), done,
+              })} />
             ) : null}
             <ul className="flex flex-col divide-y divide-(--border-1) rounded-md border border-(--border-1)">
               {detail.versions.map((version) => (
@@ -333,21 +283,17 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
                   <span className="ml-auto flex gap-2">
                     {detail.canManage && version.version !== detail.previewVersion ? (
                       <button type="button" className={buttonClass} disabled={busy}
-                        onClick={() => void act(() => fetch(`/api/pages/${encodeURIComponent(detail.pageId)}/preview`, {
-                          method: "POST", credentials: "same-origin", headers: jsonHeaders, body: JSON.stringify({ version: version.version }),
-                        }), "Couldn’t change the preview.")}>Use as preview</button>
+                        onClick={() => change.mutate({ send: () => post(`${pagePath(detail.pageId)}/preview`, { version: version.version }) })}>Use as preview</button>
                     ) : null}
-                    {list.publicLinksAllowed && !pending && version.version !== detail.publishedVersion ? (
+                    {publicLinksAllowed && !pending && version.version !== detail.publishedVersion ? (
                       <button type="button" className={buttonClass} disabled={busy}
-                        onClick={() => void act(() => fetch(`/api/pages/${encodeURIComponent(detail.pageId)}/publish-requests`, {
-                          method: "POST", credentials: "same-origin", headers: jsonHeaders, body: JSON.stringify({ version: version.version }),
-                        }), "Couldn’t request a public link.")}>Request public link</button>
+                        onClick={() => change.mutate({ send: () => post(`${pagePath(detail.pageId)}/publish-requests`, { version: version.version }) })}>Request public link</button>
                     ) : null}
                   </span>
                 </li>
               ))}
             </ul>
-            {!list.publicLinksAllowed ? <p className="text-xs text-(--muted-foreground)">Public links are turned off for this workspace.</p> : null}
+            {!publicLinksAllowed ? <p className="text-xs text-(--muted-foreground)">Public links are turned off for this workspace.</p> : null}
           </section>
         </section>
       ) : (

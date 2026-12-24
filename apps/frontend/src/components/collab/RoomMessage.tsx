@@ -123,6 +123,7 @@ export const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId
   on: MessageHandlers;
 }): JSX.Element {
   const senderLabel = messageSenderLabel(item, senderMember);
+  const mirrorLabel = item.mirroredFrom === "teams" ? "Teams" : "Slack";
   const agent = item.senderKind === "agent";
   const time = messageTimeFormatter.format(new Date(item.createdAt));
   const card = isCardMessage(item.messageKind) && !item.deletedAt;
@@ -235,7 +236,7 @@ export const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId
       )}
       {item.mirroredFrom && !item.deletedAt ? (
         <p className="mt-0.5 text-[12px] text-(--muted-foreground-2)">
-          Mirrored from {item.mirroredFrom === "teams" ? "Teams" : "Slack"}. Edit or delete it there; it can't be changed here.
+          From {mirrorLabel}. It can't be changed here. An edit in {mirrorLabel} shows here only while the channel is linked.
         </p>
       ) : null}
       {item.sourceRunId && (

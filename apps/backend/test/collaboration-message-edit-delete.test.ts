@@ -216,7 +216,7 @@ describe("editing and deleting your own room messages", () => {
     for (const id of ["legacy_1", "smsg_orphan"]) {
       const response = await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "DELETE");
       expect(response.status).toBe(403);
-      expect(((await response.json()) as { error: string }).error).toMatch(/mirrored from Slack/);
+      expect(((await response.json()) as { error: string }).error).toMatch(/from Slack/);
       expect(f.row(id).deleted_at).toBeNull();
     }
   });

@@ -4,8 +4,10 @@ import type {
   KnowledgeProject,
   KnowledgeProjectDetail,
 } from "@shiba/shared";
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { teamWorkspaceHeaders } from "../../team-workspaces-client";
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { type JSX, useEffect, useMemo, useState } from "react";
+import { queryClient, useChange } from "../../query-client";
+import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
 import { confirmAction } from "../ui/ConfirmDialog";
@@ -14,12 +16,6 @@ const inputClass =
   "h-9 min-h-9 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--card) px-3 text-base text-(--fg) outline-hidden transition-shadow focus-visible:border-(--border-3) focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)] sm:text-sm touch:min-h-11";
 const buttonClass =
   "h-9 min-h-9 shrink-0 rounded-full border border-(--border-1) bg-(--panel) px-4 text-sm text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50 touch:min-h-11";
-
-async function readJson<T>(response: Response, fallback: string): Promise<T> {
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error((body as { error?: string }).error ?? fallback);
-  return body;
-}
 
 function readProjectQuery(): string | null {
   if (typeof window === "undefined") return null;
@@ -56,230 +52,145 @@ export function ProjectsView({
   workspaceRole?: "owner" | "admin" | "member";
   actorId?: string;
 } = {}): JSX.Element {
-  const [projects, setProjects] = useState<KnowledgeProject[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() => readProjectQuery());
-  const [loadedDetail, setDetail] = useState<KnowledgeProjectDetail | null>(null);
-  // Rename and Delete act on what is on screen, so only the selected project may show.
-  const detail = loadedDetail?.project.id === selectedId ? loadedDetail : null;
-  const [availableFiles, setAvailableFiles] = useState<KnowledgeFile[]>([]);
-  const [availableNotes, setAvailableNotes] = useState<KnowledgeNote[]>([]);
-  const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState("");
-  const [rename, setRename] = useState("");
+  /** A typed name for one project. A newer answer does not replace it. */
+  const [draft, setDraft] = useState<{ projectId: string; name: string } | null>(null);
   const [fileChoice, setFileChoice] = useState("");
   const [noteChoice, setNoteChoice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const workspaceHeaders = useMemo(
-    () => teamWorkspaceHeaders(workspaceId ?? undefined),
-    [workspaceId],
-  );
 
-  // Mirrored synchronously so deep-link validation never races the renderer.
-  const projectsRef = useRef<KnowledgeProject[]>([]);
-  const firstLoadRef = useRef<Promise<unknown> | null>(null);
-  /** The selected project, for an answer that comes after the person chose another one. */
-  const openId = useRef(selectedId);
+  const scope = [workspaceId ?? "personal", "projects"];
+  const detailKey = (projectId: string | null) => [...scope, "detail", projectId];
+  const request = <T,>(path: string, init: RequestInit) =>
+    teamWorkspaceRequest<T>(path, { ...init, headers: teamWorkspaceHeaders(workspaceId ?? undefined) });
 
-  const load = useCallback(async () => {
-    const response = await fetch("/api/projects", {
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: workspaceHeaders,
-    });
-    const body = await readJson<{ projects?: KnowledgeProject[] }>(
-      response,
-      "Projects unavailable.",
-    );
-    if (!Array.isArray(body.projects)) throw new Error("Projects unavailable.");
-    const loadedProjects = body.projects;
-    const firstProjectId = loadedProjects[0]?.id ?? null;
-    const requestedProjectId = readProjectQuery();
-    projectsRef.current = loadedProjects;
-    setProjects(loadedProjects);
-    setLoaded(true);
-    setSelectedId((current) => {
-      // A requested project keeps the benefit of the doubt here: the list is
-      // capped at one page, so the detail load — not list membership — decides
-      // whether the deep link can be opened.
-      if (requestedProjectId) return requestedProjectId;
-      if (current && loadedProjects.some((item) => item.id === current)) return current;
-      return firstProjectId;
-    });
-  }, [workspaceHeaders]);
-
-  const loadDetail = useCallback(
-    async (projectId: string) => {
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}`, {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: workspaceHeaders,
-      });
-      const body = await readJson<KnowledgeProjectDetail>(response, "Project unavailable.");
-      if (openId.current !== projectId) return;
-      setDetail(body);
-      setRename(body.project.name);
-      setError(null);
-      // A deep-linked project can sit beyond the first list page; once its detail
-      // loads it is known to exist here, so the sidebar reflects the selection.
-      if (!projectsRef.current.some((item) => item.id === body.project.id)) {
-        projectsRef.current = [body.project, ...projectsRef.current];
-        setProjects(projectsRef.current);
-      }
+  const list = useQuery({
+    queryKey: [...scope, "list"],
+    queryFn: async ({ signal }) => {
+      const { projects } = await request<{ projects?: KnowledgeProject[] }>("/api/projects", { signal });
+      if (!Array.isArray(projects)) throw new Error("Projects unavailable.");
+      return projects;
     },
-    [workspaceHeaders],
-  );
+  }, queryClient);
+  const open = useQuery({
+    queryKey: detailKey(selectedId),
+    queryFn: selectedId
+      ? ({ signal }) => request<KnowledgeProjectDetail>(`/api/projects/${encodeURIComponent(selectedId)}`, { signal })
+      : skipToken,
+  }, queryClient);
+  // When this fails, only the pickers stay empty. The project still shows.
+  const library = useQuery({
+    queryKey: [...scope, "library"],
+    queryFn: async ({ signal }) => {
+      const files = (of: string) => request<{ files?: KnowledgeFile[] }>(`/api/files?scope=${of}`, { signal });
+      const notes = (of: string) => request<{ notes?: KnowledgeNote[] }>(`/api/notes?scope=${of}`, { signal });
+      const [myFiles, teamFiles, myNotes, teamNotes] = await Promise.all([files("personal"), files("workspace"), notes("personal"), notes("workspace")]);
+      return {
+        files: [...(myFiles.files ?? []), ...(teamFiles.files ?? [])],
+        notes: [...(myNotes.notes ?? []), ...(teamNotes.notes ?? [])],
+      };
+    },
+  }, queryClient);
+  const change = useChange<{ project?: KnowledgeProject }>(scope);
+  const busy = change.isPending;
 
-  const loadLibrary = useCallback(async () => {
-    const [personalFiles, workspaceFiles, personalNotes, workspaceNotes] = await Promise.all([
-      fetch("/api/files?scope=personal", {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: workspaceHeaders,
-      }).then((r) => readJson<{ files?: KnowledgeFile[] }>(r, "Files unavailable.")),
-      fetch("/api/files?scope=workspace", {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: workspaceHeaders,
-      }).then((r) => readJson<{ files?: KnowledgeFile[] }>(r, "Files unavailable.")),
-      fetch("/api/notes?scope=personal", {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: workspaceHeaders,
-      }).then((r) => readJson<{ notes?: KnowledgeNote[] }>(r, "Notes unavailable.")),
-      fetch("/api/notes?scope=workspace", {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: workspaceHeaders,
-      }).then((r) => readJson<{ notes?: KnowledgeNote[] }>(r, "Notes unavailable.")),
-    ]);
-    setAvailableFiles([...(personalFiles.files ?? []), ...(workspaceFiles.files ?? [])]);
-    setAvailableNotes([...(personalNotes.notes ?? []), ...(workspaceNotes.notes ?? [])]);
-  }, [workspaceHeaders]);
+  const detail = open.data;
+  const project = detail?.project ?? null;
+  const listed = list.data?.some((item) => item.id === selectedId) ?? false;
+  // The list is capped at one page, so a linked project can be missing from it.
+  const projects = project && !listed ? [project, ...(list.data ?? [])] : (list.data ?? []);
+  const rename = draft && draft.projectId === project?.id ? draft.name : (project?.name ?? "");
+  const error = change.error ?? list.error ?? (listed ? open.error : null);
 
   useEffect(() => {
-    const request = load().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : "Projects failed to load."),
-    );
-    firstLoadRef.current ??= request;
-  }, [load]);
+    if (!list.data) return;
+    const rows = list.data;
+    // The detail read, and not the list, decides whether a linked project can open.
+    const linked = readProjectQuery();
+    setSelectedId((current) => linked ?? (rows.some((item) => item.id === current) ? current : (rows[0]?.id ?? null)));
+  }, [list.data]);
+  // Without an answer and outside the list, a link is dead. The list must settle first.
+  const deadLink = open.isError && !open.data && !list.isPending && !listed;
   useEffect(() => {
-    openId.current = selectedId;
-    if (!selectedId) return;
-    let active = true;
-    void (async () => {
-      const failure = await loadDetail(selectedId).then(
-        () => null,
-        (err: unknown) => err,
-      );
-      if (!failure) return;
-      // List membership decides whether this is a load error or a dead deep
-      // link, and the list is capped at one page — so the first list load must
-      // settle before the miss is believed.
-      if (firstLoadRef.current) await firstLoadRef.current.catch(() => undefined);
-      if (!active) return;
-      if (projectsRef.current.some((item) => item.id === selectedId)) {
-        setError(failure instanceof Error ? failure.message : "Project failed to load.");
-        return;
-      }
-      // A link that names another workspace is routed by the app: keep its
-      // selectors intact and show what is available here meanwhile.
-      const urlWorkspace = new URLSearchParams(window.location.search).get("workspace");
-      const foreign = Boolean(urlWorkspace && urlWorkspace !== (workspaceId ?? ""));
-      if (!foreign) writeProjectQuery(null, "replace");
-      setDetail(null);
-      setSelectedId((current) =>
-        current === selectedId ? (projectsRef.current[0]?.id ?? null) : current,
-      );
-    })();
-    return () => {
-      active = false;
-    };
-  }, [selectedId, loadDetail, workspaceId]);
-  useEffect(() => {
-    void loadLibrary().catch(() => {
-      /* The picker remains unavailable; project contents still load. */
-    });
-  }, [loadLibrary]);
+    if (!deadLink) return;
+    // A link that names another workspace is routed by the app: keep its
+    // selectors intact and show what is available here meanwhile.
+    const urlWorkspace = new URLSearchParams(window.location.search).get("workspace");
+    const foreign = Boolean(urlWorkspace && urlWorkspace !== (workspaceId ?? ""));
+    if (!foreign) writeProjectQuery(null, "replace");
+    setSelectedId(list.data?.[0]?.id ?? null);
+  }, [deadLink, list.data, workspaceId]);
   useEffect(() => {
     function syncSelectionFromLocation() {
       // As with the initial load, a requested project is validated by its detail
       // load; it may simply sit beyond the first list page.
       const requestedProjectId = readProjectQuery();
-      setSelectedId(requestedProjectId ?? (projects[0]?.id ?? null));
+      setSelectedId(requestedProjectId ?? (list.data?.[0]?.id ?? null));
     }
     window.addEventListener("popstate", syncSelectionFromLocation);
     return () => window.removeEventListener("popstate", syncSelectionFromLocation);
-  }, [projects]);
+  }, [list.data]);
 
   function selectProject(projectId: string) {
+    if (change.isError) change.reset();
     setSelectedId(projectId);
     writeProjectQuery(projectId, "push", workspaceId);
   }
 
   const unassignedFiles = useMemo(
-    () => availableFiles.filter((file) => file.projectId !== selectedId),
-    [availableFiles, selectedId],
+    () => (library.data?.files ?? []).filter((file) => file.projectId !== selectedId),
+    [library.data, selectedId],
   );
   const unassignedNotes = useMemo(
-    () => availableNotes.filter((note) => note.projectId !== selectedId),
-    [availableNotes, selectedId],
+    () => (library.data?.notes ?? []).filter((note) => note.projectId !== selectedId),
+    [library.data, selectedId],
   );
 
-  async function mutate(input: RequestInit & { url: string }, fallback: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const headers = new Headers(input.headers);
-      for (const [key, value] of Object.entries(workspaceHeaders)) headers.set(key, value);
-      const response = await fetch(input.url, { credentials: "same-origin", ...input, headers });
-      await readJson(response, fallback);
-      await Promise.all([
-        load(),
-        selectedId ? loadDetail(selectedId) : Promise.resolve(),
-        loadLibrary(),
-      ]);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : fallback);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function create() {
+  function create() {
     if (!name.trim()) return;
-    const response = await fetch("/api/projects", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { ...workspaceHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    try {
-      const body = await readJson<{ project?: KnowledgeProject }>(response, "Create failed.");
-      setName("");
-      if (body.project) selectProject(body.project.id);
-      await load();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Create failed.");
-    }
-  }
-
-  async function setMembership(resourceKind: "file" | "note", resourceId: string, assign: boolean) {
-    if (!selectedId) return;
-    await mutate(
-      {
-        url: `/api/projects/${encodeURIComponent(selectedId)}/membership`,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resourceKind, resourceId, assign }),
+    change.mutate({
+      send: () => request("/api/projects", { method: "POST", body: JSON.stringify({ name }) }),
+      done: (answer) => {
+        setName("");
+        if (answer.project) selectProject(answer.project.id);
       },
-      assign ? "Could not add the resource." : "Could not remove the resource.",
-    );
-    setFileChoice("");
-    setNoteChoice("");
+    });
   }
 
-  const project = detail?.project ?? null;
+  function renameProject(projectId: string) {
+    change.mutate({
+      send: () => request(`/api/projects/${encodeURIComponent(projectId)}`, { method: "PATCH", body: JSON.stringify({ name: rename }) }),
+      done: ({ project: renamed }) => {
+        if (renamed) queryClient.setQueryData<KnowledgeProjectDetail>(detailKey(projectId), (last) => last && { ...last, project: { ...last.project, name: renamed.name } });
+        setDraft(null);
+      },
+    });
+  }
+
+  async function deleteProject({ id, name: title }: KnowledgeProject) {
+    if (!(await confirmAction({ title: `Delete ${title}?`, description: "Files and notes are kept.", confirmLabel: "Delete project" }))) return;
+    change.mutate({
+      send: () => request(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+      done: () => {
+        queryClient.removeQueries({ queryKey: detailKey(id) });
+        // The person may have opened another project before this answer.
+        if (readProjectQuery() === id) writeProjectQuery(null, "replace");
+        setSelectedId((current) => (current === id ? null : current));
+      },
+    });
+  }
+
+  function setMembership(resourceKind: "file" | "note", resourceId: string, assign: boolean) {
+    if (!selectedId) return;
+    change.mutate({
+      send: () => request(`/api/projects/${encodeURIComponent(selectedId)}/membership`, { method: "POST", body: JSON.stringify({ resourceKind, resourceId, assign }) }),
+      done: () => {
+        setFileChoice("");
+        setNoteChoice("");
+      },
+    });
+  }
+
   const normalizedActorId = actorId?.trim().toLowerCase();
   const canMutateProject =
     !workspaceId ||
@@ -308,14 +219,14 @@ export function ProjectsView({
           <button
             type="button"
             className={buttonClass}
-            disabled={!name.trim()}
-            onClick={() => void create()}
+            disabled={!name.trim() || busy}
+            onClick={create}
           >
             Create
           </button>
         </div>
-        {error ? <LoadErrorState message={error} onRetry={() => void load()} /> : null}
-        {loaded && !projects.length && !error ? (
+        {error ? <LoadErrorState message={error.message} onRetry={() => { change.reset(); void queryClient.invalidateQueries({ queryKey: scope }); }} /> : null}
+        {list.data && !projects.length && !error ? (
           <div className="rounded-md border border-dashed border-(--border-1) px-4 py-8 text-center text-sm">
             <h2 className="font-medium">No projects yet</h2>
             <p className="mt-1 text-(--muted-foreground-2)">
@@ -352,7 +263,7 @@ export function ProjectsView({
                       className={`${inputClass} max-sm:basis-full`}
                       aria-label="Rename project"
                       value={rename}
-                      onChange={(e) => setRename(e.target.value)}
+                      onChange={(e) => setDraft({ projectId: project.id, name: e.target.value })}
                     />
                     <button
                       type="button"
@@ -363,17 +274,7 @@ export function ProjectsView({
                         !rename.trim() ||
                         rename.trim() === project.name
                       }
-                      onClick={() =>
-                        void mutate(
-                          {
-                            url: `/api/projects/${encodeURIComponent(project.id)}`,
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ name: rename }),
-                          },
-                          "Could not rename project.",
-                        )
-                      }
+                      onClick={() => renameProject(project.id)}
                     >
                       Rename
                     </button>
@@ -381,35 +282,7 @@ export function ProjectsView({
                       type="button"
                       className={buttonClass}
                       disabled={!canMutateProject || busy}
-                      onClick={async () => {
-                        if (await confirmAction({ title: `Delete ${project.name}?`, description: "Files and notes are kept.", confirmLabel: "Delete project" }))
-                          void (async () => {
-                            setBusy(true);
-                            setError(null);
-                            try {
-                              const response = await fetch(
-                                `/api/projects/${encodeURIComponent(project.id)}`,
-                                {
-                                  method: "DELETE",
-                                  credentials: "same-origin",
-                                  headers: workspaceHeaders,
-                                },
-                              );
-                              await readJson(response, "Could not delete project.");
-                              if (openId.current === project.id) {
-                                writeProjectQuery(null, "replace");
-                                setSelectedId(null);
-                              }
-                              await Promise.all([load(), loadLibrary()]);
-                            } catch (err: unknown) {
-                              setError(
-                                err instanceof Error ? err.message : "Could not delete project.",
-                              );
-                            } finally {
-                              setBusy(false);
-                            }
-                          })();
-                      }}
+                      onClick={() => void deleteProject(project)}
                     >
                       Delete
                     </button>
@@ -449,7 +322,7 @@ export function ProjectsView({
                           type="button"
                           className={buttonClass}
                           disabled={!canMutateProject || busy || !fileChoice}
-                          onClick={() => void setMembership("file", fileChoice, true)}
+                          onClick={() => setMembership("file", fileChoice, true)}
                         >
                           Add
                         </button>
@@ -465,7 +338,7 @@ export function ProjectsView({
                               type="button"
                               className="shrink-0 text-xs underline underline-offset-2 touch:-my-2 touch:min-h-11 touch:min-w-11"
                               disabled={!canMutateProject || busy}
-                              onClick={() => void setMembership("file", file.id, false)}
+                              onClick={() => setMembership("file", file.id, false)}
                             >
                               Remove
                             </button>
@@ -507,7 +380,7 @@ export function ProjectsView({
                           type="button"
                           className={buttonClass}
                           disabled={!canMutateProject || busy || !noteChoice}
-                          onClick={() => void setMembership("note", noteChoice, true)}
+                          onClick={() => setMembership("note", noteChoice, true)}
                         >
                           Add
                         </button>
@@ -523,7 +396,7 @@ export function ProjectsView({
                               type="button"
                               className="shrink-0 text-xs underline underline-offset-2 touch:-my-2 touch:min-h-11 touch:min-w-11"
                               disabled={!canMutateProject || busy}
-                              onClick={() => void setMembership("note", note.id, false)}
+                              onClick={() => setMembership("note", note.id, false)}
                             >
                               Remove
                             </button>

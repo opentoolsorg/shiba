@@ -9,6 +9,7 @@ import {
   getWorkspaceSharingPolicy,
   hashOpaqueToken,
   newShareLinkId,
+  requireManager,
 } from "./governance-store.js";
 
 type StoreEnv = Pick<Env, "AGENT_AUDIT">;
@@ -121,10 +122,7 @@ export async function revokeShareLink(
   linkId: string,
   now = Date.now(),
 ): Promise<void> {
-  const membership = await getTeamWorkspaceMembership(env, workspaceId, userId);
-  if (!membership || (membership.role !== "owner" && membership.role !== "admin")) {
-    throw new GovernanceError("Workspace admin required.", 403);
-  }
+  await requireManager(env, workspaceId, userId);
   const result = await env
     .AGENT_AUDIT!.prepare(
       `UPDATE share_links SET revoked_at=? WHERE tenant_id=? AND workspace_id=? AND link_id=? AND revoked_at IS NULL`,
