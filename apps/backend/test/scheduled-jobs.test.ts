@@ -209,6 +209,16 @@ describe("scheduled jobs", () => {
     expect(duplicate.retry).not.toHaveBeenCalled();
   });
 
+  it("removes only its own claims that are older than 2016 slots", async () => {
+    const db = database();
+    const claims = [["founder.meta", slot - 2017], ["founder.meta", slot - 2016], ["founder.stripe", slot - 2017]] as const;
+    for (const claim of claims) await db.prepare("INSERT INTO scheduled_job_slots VALUES (?, ?, 'complete', 0, 0)").bind(...claim).run();
+    await worker.queue(batch([message({ job: "founder.meta", slot })]), { AGENT_AUDIT: db } as unknown as Env, ctx().context);
+    const kept = await Promise.all(claims.map(async (claim) =>
+      Boolean(await db.prepare("SELECT 1 FROM scheduled_job_slots WHERE job_name = ? AND slot = ?").bind(...claim).first())));
+    expect(kept).toEqual([false, true, true]);
+  });
+
   it("keeps queue binding, DLQ and per-job consumer settings in both deploy paths", () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
     const wrangler = read("../wrangler.jsonc"), alchemy = read("../../../alchemy.run.ts");
