@@ -1142,7 +1142,7 @@ export function ProvidersBoard({
         </p>
       ) : null}
 
-      {error && snapshot === null ? <h2 className="sr-only">Coding connections</h2> : (
+      {error && snapshot === null ? null : (
         <>
           {snapshot && !loading ? (
             <ModelStatus

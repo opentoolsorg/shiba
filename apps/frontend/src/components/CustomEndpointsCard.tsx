@@ -128,7 +128,7 @@ export function CustomEndpointsCard(): JSX.Element {
   return (
     <section className="flex flex-col gap-3" data-testid="custom-endpoints-section">
       <div>
-        <h3 className="text-sm font-semibold text-(--fg)">Custom endpoints</h3>
+        <h2 className="text-sm font-semibold text-(--fg)">Custom endpoints</h2>
         <p className="mt-0.5 text-[13px] leading-5 text-(--muted-foreground-2)">
           Connect any OpenAI-compatible API with your own key. The key is encrypted for your account.
         </p>
@@ -145,9 +145,9 @@ export function CustomEndpointsCard(): JSX.Element {
               className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-(--border-1) bg-(--card)"
             >
               <header className="flex items-center justify-between gap-3 px-4 py-3">
-                <h4 className="truncate text-[13px] font-semibold text-(--fg)">
+                <h3 className="truncate text-[13px] font-semibold text-(--fg)">
                   {endpoint.label}
-                </h4>
+                </h3>
                 <button
                   type="button"
                   className={SECONDARY}
