@@ -111,6 +111,8 @@ To see the files, open the employee and select **Computer**. Under **Saved files
 - When two tasks end at the same time, Shiba keeps the changes of both. If both changed the same file, the last one stays.
 - When you delete the employee, Shiba deletes its files.
 - A new file that a `.gitignore` in the task hides is not kept. A file that Shiba saved before stays.
+- Shiba deletes a saved file only when it is sure that the task wanted that. If the task leaves a file that cannot be kept, or removes the whole folder, the saved files stay. The task summary tells you which ones. You can remove them under **Saved files**.
+- A required output of a task cannot be in the folder `employee-files`.
 
 If you host Shiba, this needs the database step `0124_employee_workspaces.sql` and the Cloudflare sandbox.
 
