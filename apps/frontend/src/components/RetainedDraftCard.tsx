@@ -146,7 +146,7 @@ function DraftReview({ id, metadataUrl, downloadUrl, reviewUrl }: NonNullable<Re
         <label className="flex flex-col gap-1">Review note
           <textarea value={note} onChange={(event) => setNote(event.target.value)} disabled={saving} maxLength={500} className="bg-(--card) border border-(--border-1) rounded p-2" />
         </label>
-        <button type="button" onClick={() => void saveReview()} disabled={saving} className="self-start border border-(--border-1) rounded px-3 py-2">{saving ? "Saving review…" : "Save review"}</button>
+        <button type="button" onClick={() => void saveReview()} disabled={saving} className="self-start border border-(--border-1) rounded-full px-3 py-2">{saving ? "Saving review…" : "Save review"}</button>
       </>}
       {message ? <p role="status">{message}</p> : null}
       {error ? <p role="alert">{error}</p> : null}

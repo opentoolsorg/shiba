@@ -96,7 +96,7 @@ function LinkRow({ children }: { children: ReactNode }): JSX.Element {
 function GroupCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }): JSX.Element {
   return (
     <Card>
-      <h2 className="border-b border-(--border-1) px-4 py-2.5 font-mono text-[12px] font-semibold text-(--muted-foreground-2)">
+      <h2 className="border-b border-(--border-1) px-4 py-2.5 text-[12px] font-semibold text-(--muted-foreground-2)">
         {title}
       </h2>
       {children}
@@ -252,11 +252,11 @@ function RoleModelRow({ row }: { row: RoleModelWire }): JSX.Element {
         />
       </div>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="border border-(--border-1) bg-(--panel) px-2.5 py-1.5">
+        <div className="rounded-lg border border-(--border-1) bg-(--panel) px-2.5 py-1.5">
           <div className="text-[12px] text-(--muted-foreground-2)">Harness</div>
           <div className="font-mono text-xs text-(--fg)">{row.harness || "Not resolved"}</div>
         </div>
-        <div className="border border-(--border-1) bg-(--panel) px-2.5 py-1.5">
+        <div className="rounded-lg border border-(--border-1) bg-(--panel) px-2.5 py-1.5">
           <div className="text-[12px] text-(--muted-foreground-2)">Model</div>
           <div className="break-all font-mono text-xs text-(--fg)">{row.model || "Default"}</div>
         </div>
@@ -309,7 +309,7 @@ function HostedModelsStoppedNotice(): JSX.Element | null {
   const setup = useSetupStatus();
   if (setup.state.kind !== "data" || !setup.state.data.gateway?.hostedAccessStopped) return null;
   return (
-    <div role="status" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3">
+    <div role="status" className="rounded-lg border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3">
       <div className="text-sm font-medium text-(--warning-fg)">Hosted models are paused</div>
       <p className="mt-1 text-xs leading-relaxed text-(--fg)">
         An admin turned on the emergency stop, so tasks that use this deployment&apos;s AI Gateway won&apos;t start. Connect your own provider
@@ -562,7 +562,7 @@ function SlackSection({
         <GatewayAccessRows status={status} />
         <TechnicalDetails items={[...SLACK_TECHNICAL_DETAILS, ...GATEWAY_TECHNICAL_DETAILS]} />
       </GroupCard>
-      <div role="note" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3 text-xs leading-relaxed text-(--fg)">
+      <div role="note" className="rounded-lg border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3 text-xs leading-relaxed text-(--fg)">
         Only configured Slack approvers may approve a request. An empty approver list means nobody can approve from Slack.
       </div>
       <LinkRow>
@@ -863,7 +863,7 @@ function SandboxOrgSettingsSection({
                 type="button"
                 disabled={saving}
                 onClick={() => void save()}
-                className="self-start text-[12px] font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-button"
+                className="self-start text-[12px] font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-full"
               >
                 {saving ? "Saving…" : "Save org default"}
               </button>
@@ -1190,7 +1190,7 @@ export function SettingsSectionBody({
             <div key={flag.flag} className="border-b border-(--border-1) px-4 py-4 last:border-b-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="text-sm font-medium text-(--fg)">{flag.title}</div>
-                <span className="border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-[12px] text-(--muted-foreground-2)">
+                <span className="rounded-full border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-[12px] text-(--muted-foreground-2)">
                   Admin setup
                 </span>
               </div>
@@ -1314,7 +1314,7 @@ function RepositoriesSection({
           <button
             type="button"
             onClick={add}
-            className="min-h-11 text-[12px] bg-(--primary-soft) hover:bg-(--primary-soft) border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-(--text-link) font-medium py-1.5 px-3 rounded-button transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
+            className="min-h-11 text-[12px] bg-(--primary-soft) hover:bg-(--primary-soft) border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-(--text-link) font-medium py-1.5 px-3 rounded-full transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
           >
             Save repo
           </button>
@@ -1339,7 +1339,7 @@ function RepositoriesSection({
               type="button"
               onClick={() => removeRepo(repo)}
               aria-label={`Remove ${repo}`}
-              className="shrink-0 text-[12px] bg-transparent hover:bg-(--destructive-soft) border border-(--border-1) hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-(--muted-foreground-2) hover:text-(--destructive) font-medium py-1 px-2.5 rounded-button transition-colors"
+              className="shrink-0 text-[12px] bg-transparent hover:bg-(--destructive-soft) border border-(--border-1) hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-(--muted-foreground-2) hover:text-(--destructive) font-medium py-1 px-2.5 rounded-full transition-colors"
             >
               Remove
             </button>

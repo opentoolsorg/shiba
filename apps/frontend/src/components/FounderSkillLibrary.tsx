@@ -8,6 +8,7 @@ import { FounderEvidenceReports } from "./FounderEvidenceReports";
 import { FounderAutomaticReads } from "./FounderAutomaticReads";
 import { FounderAutomaticSlack } from "./FounderAutomaticSlack";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
+import { viewButtonClass } from "./ui/button-classes";
 
 interface LibrarySkill {
   id: string;
@@ -22,7 +23,7 @@ interface LibrarySkill {
   installedStatus?: "draft" | "review" | "active" | "disabled";
   installedVersion?: number;
 }
-const button = "min-h-11 border border-(--border-1) rounded px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const button = viewButtonClass;
 function librarySkill(value: unknown): value is LibrarySkill {
   if (!value || typeof value !== "object") return false;
   const row = value as LibrarySkill;

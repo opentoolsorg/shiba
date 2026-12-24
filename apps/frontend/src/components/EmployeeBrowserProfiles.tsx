@@ -1,7 +1,8 @@
 import { useEffect, useState, type JSX } from "react";
+import { dangerButtonClass, fieldClass, viewButtonClass } from "./ui/button-classes";
 
-const FIELD = "min-h-11 w-full border border-(--border-1) bg-(--panel) px-3 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
-const BUTTON = "inline-flex min-h-11 items-center justify-center gap-2 border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) disabled:opacity-50";
+const FIELD = fieldClass;
+const BUTTON = viewButtonClass;
 
 type Profile = { origin: string; revision: number; updatedAt: number };
 
@@ -48,7 +49,7 @@ export function EmployeeBrowserProfiles({ employeeId }: { employeeId: string }):
     } finally { setBusy(false); }
   };
 
-  return <section aria-label="Employee browser profiles" className="border border-(--border-1) bg-(--panel) p-3 space-y-3">
+  return <section aria-label="Employee browser profiles" className="rounded-(--radius-card) border border-(--border-1) bg-(--panel) p-3 space-y-3">
     <div>
       <h4 className="text-xs font-semibold text-(--fg)">Browser profiles</h4>
       <p className="mt-1 text-xs text-(--muted-foreground-2)">Encrypted exact-origin cookie state for this employee. Bootstrapping creates the bound profile; cookies are captured only after browser actions and never appear here.</p>
@@ -61,12 +62,12 @@ export function EmployeeBrowserProfiles({ employeeId }: { employeeId: string }):
       </label>
       <button type="submit" className={`${BUTTON} self-end`} disabled={busy || !origin.trim()}>Bootstrap profile</button>
     </form>
-    {profiles.length ? <ul className="divide-y divide-(--border-1) border border-(--border-1) bg-(--card)">
+    {profiles.length ? <ul className="divide-y divide-(--border-1) rounded-lg border border-(--border-1) bg-(--card)">
       {profiles.map((profile) => <li key={profile.origin} className="flex flex-wrap items-center justify-between gap-2 p-2 text-xs">
         <span className="min-w-0 break-all text-(--fg)"><code>{profile.origin}</code><span className="ml-2 text-(--muted-foreground-2)">revision {profile.revision}</span></span>
         <button type="button" className={BUTTON} disabled={busy} onClick={() => void mutate("DELETE", profile.origin)}>Revoke</button>
       </li>)}
     </ul> : <p className="text-xs text-(--muted-foreground-2)">No employee browser profile state is stored.</p>}
-    {profiles.length ? <button type="button" className={`${BUTTON} text-(--destructive-fg)`} disabled={busy} onClick={() => void mutate("DELETE")}>Revoke all origins</button> : null}
+    {profiles.length ? <button type="button" className={dangerButtonClass} disabled={busy} onClick={() => void mutate("DELETE")}>Revoke all origins</button> : null}
   </section>;
 }

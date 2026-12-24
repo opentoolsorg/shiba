@@ -24,7 +24,7 @@ export function LoadErrorState({
         <button
           type="button"
           onClick={action.onClick}
-          className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) hover:bg-(--primary-soft-hover) rounded-button px-3 py-1.5 touch:min-h-11 transition-colors"
+          className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) hover:bg-(--primary-soft-hover) rounded-full px-3 py-1.5 touch:min-h-11 transition-colors"
         >
           {action.label}
         </button>
@@ -32,7 +32,7 @@ export function LoadErrorState({
       <button
         type="button"
         onClick={onRetry}
-        className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) hover:bg-(--primary-soft-hover) rounded-button px-3 py-1.5 touch:min-h-11 transition-colors"
+        className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) hover:bg-(--primary-soft-hover) rounded-full px-3 py-1.5 touch:min-h-11 transition-colors"
       >
         {retryLabel}
       </button>

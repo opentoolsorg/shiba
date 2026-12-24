@@ -22,7 +22,7 @@ export function LibraryTopBar({ title, canBack, canForward, onBack, onForward, v
     <div role="group" aria-label="View" className="flex gap-0.5">
       {VIEWS.map(([id, label, Icon]) => <button key={id} type="button" aria-label={label} title={label} aria-pressed={view === id} onClick={() => onView(id)} className={`${iconButton} ${view === id ? "bg-(--surface-subtle) text-(--fg)!" : ""}`}><Icon aria-hidden="true" size={16} /></button>)}
     </div>
-    <button type="button" aria-pressed={selectMode} onClick={onSelectMode} className={`inline-flex h-8 items-center rounded-lg px-3 text-sm outline-hidden transition-colors hover:bg-(--surface-muted) hover:text-(--fg) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11 ${selectMode ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-2)"}`}>{selectMode ? "Done" : "Select"}</button>
+    <button type="button" aria-pressed={selectMode} onClick={onSelectMode} className={`inline-flex h-8 items-center rounded-full px-3 text-sm outline-hidden transition-colors hover:bg-(--surface-muted) hover:text-(--fg) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11 ${selectMode ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-2)"}`}>{selectMode ? "Done" : "Select"}</button>
     {onAddFiles ? <button type="button" onClick={onAddFiles} className={`${viewButtonClass} shrink-0`}>Add files</button> : null}
   </header>;
 }

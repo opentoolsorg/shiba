@@ -11,14 +11,15 @@ import {
   uninstallSkillBundle,
 } from "../skill-marketplace-client";
 import { LoadErrorState } from "./LoadErrorState";
+import { fieldClass, primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 type Target = "team" | "personal";
 type SourceFilter = "all" | SkillBundleSource;
 interface Selected { detail: SkillBundleDetail; upload?: { bundle: SkillBundle; ignoredFiles: string[] } }
 
-const button = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) px-3 text-sm font-medium text-(--fg) hover:bg-(--surface-subtle) disabled:opacity-50";
-const primary = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--accent-border) bg-(--primary) px-3 text-sm font-semibold text-(--primary-text) disabled:opacity-50";
-const field = "min-h-11 rounded-button border border-(--border-1) bg-(--card) px-3 text-sm outline-hidden focus:border-(--accent)";
+const button = viewButtonClass;
+const primary = primaryButtonClass;
+const field = `${fieldClass} sm:w-auto`;
 const SOURCE_LABEL: Record<SkillBundleSource, string> = { local: "Built in", remote: "Remote catalog", upload: "Uploaded" };
 
 function stateLabel(bundle: Pick<SkillBundleSummary, "installed" | "updateAvailable">): string | null {
@@ -88,8 +89,8 @@ export function SkillMarketplace({ workspaceId, canManage, onOpenSkills }: { wor
         <h2 id="skill-marketplace-heading" className="text-base font-semibold text-(--fg)">Skill bundles</h2>
         <p className="mt-1 max-w-2xl text-xs text-(--muted-foreground-2)">Read every instruction before you install. Installed skills wait for an owner or admin to activate them; nothing connects an app or starts work.</p>
       </div>
-      {workspaceId ? <div role="group" aria-label="Install into" className="flex rounded-button border border-(--border-1) p-0.5 text-[12px]">
-        {(["team", "personal"] as const).map((value) => <button key={value} type="button" aria-pressed={target === value} onClick={() => setTarget(value)} className={`min-h-11 rounded-button px-3 ${target === value ? "bg-(--secondary) text-(--fg)" : "text-(--muted-foreground-2)"}`}>{value === "team" ? "Team workspace" : "Personal"}</button>)}
+      {workspaceId ? <div role="group" aria-label="Install into" className="flex rounded-full border border-(--border-1) p-0.5 text-[12px]">
+        {(["team", "personal"] as const).map((value) => <button key={value} type="button" aria-pressed={target === value} onClick={() => setTarget(value)} className={`min-h-11 rounded-full px-3 ${target === value ? "bg-(--secondary) text-(--fg)" : "text-(--muted-foreground-2)"}`}>{value === "team" ? "Team workspace" : "Personal"}</button>)}
       </div> : null}
     </div>
     {!canInstall ? <p className="text-xs text-(--muted-foreground-2)">Only workspace owners and admins can install team skills. You can still read every bundle.</p> : null}
@@ -101,7 +102,7 @@ export function SkillMarketplace({ workspaceId, canManage, onOpenSkills }: { wor
     {selected ? <BundleDetailPanel selected={selected} busy={busy} canInstall={canInstall} onInstall={() => void install(selected)} onUninstall={() => void uninstall(selected.detail)} onExport={() => void run(() => downloadSkillBundle(selected.detail.source, selected.detail.id, scope))} onClose={() => setSelected(null)} /> : null}
 
     <div className="flex flex-wrap items-center gap-2">
-      <label className="relative min-w-56 flex-1"><span className="sr-only">Search skill bundles</span><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-(--muted-foreground-2)" aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search bundles and skills" className={`${field} w-full pl-9`} /></label>
+      <label className="relative min-w-56 flex-1"><span className="sr-only">Search skill bundles</span><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-(--muted-foreground-2)" aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search bundles and skills" className={`${fieldClass} pl-9`} /></label>
       <label className="text-xs"><span className="sr-only">Source</span><select value={source} onChange={(event) => setSource(event.target.value as SourceFilter)} className={field}><option value="all">All sources</option><option value="local">Built in</option><option value="remote">Remote catalog</option></select></label>
       <label className="text-xs"><span className="sr-only">Tag</span><select value={tag} onChange={(event) => setTag(event.target.value)} className={field}><option value="">All tags</option>{tags.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
       <label className="flex min-h-11 items-center gap-2 text-xs text-(--fg)"><input type="checkbox" checked={installedOnly} onChange={(event) => setInstalledOnly(event.target.checked)} />Installed only</label>
@@ -135,7 +136,7 @@ export function SkillMarketplace({ workspaceId, canManage, onOpenSkills }: { wor
     {canInstall ? <section aria-labelledby="skill-upload-heading" className="flex flex-col gap-3 rounded-card border border-(--border-1) bg-(--card) p-4">
       <div><h3 id="skill-upload-heading" className="text-sm font-semibold text-(--fg)">Add your own skill</h3><p className="mt-1 text-xs text-(--muted-foreground-2)">Upload a folder as .zip (one folder per skill, each with a SKILL.md; an optional bundle.json) or paste a SKILL.md. Text files only. You review the parsed contents before anything is installed.</p></div>
       <label className="text-xs text-(--fg)">Skill folder (.zip)<input type="file" accept=".zip,application/zip" disabled={busy} className="mt-1 block text-xs" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void preview(() => previewSkillArchive(file, scope)); }} /></label>
-      <label className="text-xs text-(--fg)">Or paste a SKILL.md<textarea value={pasted} onChange={(event) => setPasted(event.target.value)} maxLength={20_000} placeholder={"---\nname: Release notes\ndescription: Draft release notes for review\n---\n\nInstructions…"} className={`${field} mt-1 block min-h-28 w-full py-2 font-mono`} /></label>
+      <label className="text-xs text-(--fg)">Or paste a SKILL.md<textarea value={pasted} onChange={(event) => setPasted(event.target.value)} maxLength={20_000} placeholder={"---\nname: Release notes\ndescription: Draft release notes for review\n---\n\nInstructions…"} className={`${fieldClass} mt-1 block min-h-28 font-mono`} /></label>
       <div><button type="button" className={button} disabled={busy || !pasted.trim()} onClick={() => void preview(() => previewSkillMarkdown(pasted, scope))}>Preview pasted skill</button></div>
     </section> : null}
   </section>;

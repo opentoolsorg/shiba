@@ -521,7 +521,7 @@ export function AutomationsView({
           </label>
 
           <div
-            className="flex items-center gap-0.5 rounded-lg bg-(--panel) p-0.5"
+            className="flex items-center gap-0.5 rounded-full bg-(--panel) p-0.5"
             role="group"
             aria-label="Automation views"
           >
@@ -532,7 +532,7 @@ export function AutomationsView({
                 aria-pressed={tab === value}
                 onClick={() => { setTab(value); onSelectAutomation?.(value); }}
                 className={
-                  "rounded px-2.5 py-1 text-xs capitalize transition-colors  min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" +
+                  "rounded-full px-2.5 py-1 text-xs capitalize transition-colors min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" +
                   (tab === value
                     ? "bg-(--card) font-medium text-(--fg) shadow-card"
                     : "text-(--muted-foreground-1) hover:text-(--fg)")
@@ -549,7 +549,7 @@ export function AutomationsView({
               setQuery("");
               setTab("recipes");
             }}
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) min-h-11"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) min-h-11"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             New automation
@@ -570,7 +570,7 @@ export function AutomationsView({
           ) : null}
 
           {draftVisible ? (
-            <form aria-label="Suggested automation" className="space-y-3 border border-(--border-1) p-4" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}>
+            <form aria-label="Suggested automation" className="space-y-3 rounded-(--radius-card) border border-(--border-1) p-4" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}>
               <h2 className="text-lg">Make this task a routine</h2>
               <label className="block">Automation name<input className="block w-full" required pattern="[a-zA-Z0-9_-]+" value={draftId} onChange={(event) => setDraftId(event.target.value)} /></label>
               <label className="block">Routine prompt<textarea className="block w-full" required value={draftPrompt} onChange={(event) => setDraftPrompt(event.target.value)} /></label>
@@ -616,7 +616,7 @@ export function AutomationsView({
                 <button
                   type="button"
                   onClick={refresh}
-                  className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                  className="h-8 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                 >
                   Refresh
                 </button>
@@ -712,7 +712,7 @@ export function AutomationsView({
                                   aria-label={`${a.enabled ? "Disable" : "Enable"} ${a.id}`}
                                   disabled={busyId !== null}
                                   onClick={() => void setAutomationEnabled(a.id, !a.enabled)}
-                                  className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                                  className="h-8 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                                 >
                                   {busyId === `toggle-${a.id}`
                                     ? "Updating…"
@@ -725,7 +725,7 @@ export function AutomationsView({
                                     type="button"
                                     disabled={busyId !== null}
                                     onClick={() => void triggerNow(a.id)}
-                                    className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                                    className="h-8 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                                   >
                                     {busyId === `run-${a.id}` ? "Queuing…" : "Run now"}
                                   </button>
@@ -738,7 +738,7 @@ export function AutomationsView({
                                     aria-controls={`schedule-editor-${a.id}`}
                                     disabled={busyId !== null}
                                     onClick={() => editingScheduleId === a.id ? setEditingScheduleId(null) : startScheduleEdit(a)}
-                                    className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                                    className="h-8 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                                   >
                                     Edit schedule
                                   </button>
@@ -777,7 +777,7 @@ export function AutomationsView({
                                       <button
                                         type="submit"
                                         disabled={busyId !== null}
-                                        className="h-8 rounded-lg bg-(--fg) px-3 text-xs font-medium text-(--bg) disabled:opacity-50 min-h-11"
+                                        className="h-8 rounded-full bg-(--primary) px-3 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-50 min-h-11"
                                       >
                                         {busyId === `schedule-${a.id}` ? "Saving…" : "Save schedule"}
                                       </button>
@@ -785,7 +785,7 @@ export function AutomationsView({
                                         type="button"
                                         disabled={busyId !== null}
                                         onClick={() => setEditingScheduleId(null)}
-                                        className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) disabled:opacity-50 min-h-11"
+                                        className="h-8 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) disabled:opacity-50 min-h-11"
                                       >
                                         Cancel
                                       </button>
@@ -861,7 +861,7 @@ export function AutomationsView({
                       type="button"
                       disabled={busyId !== null}
                       onClick={() => void deployRecipe(reviewing)}
-                      className="h-8 rounded-lg bg-(--fg) px-3 text-xs font-medium text-(--bg) hover:bg-zinc-800 disabled:opacity-50 dark:hover:bg-zinc-200"
+                      className="h-8 rounded-full bg-(--primary) px-3 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-50"
                     >
                       {busyId === reviewing.id ? "Creating…" : "Confirm and create"}
                     </button>
@@ -869,7 +869,7 @@ export function AutomationsView({
                       type="button"
                       disabled={busyId !== null}
                       onClick={() => setReviewId(null)}
-                      className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50"
+                      className="h-8 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -905,7 +905,7 @@ export function AutomationsView({
                           busyId !== null || deployed || automations === null || loadError !== null
                         }
                         onClick={() => setReviewId(recipe.id)}
-                        className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                        className="h-8 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         {deployed ? "Created" : "Use recipe"}
                       </button>
@@ -985,7 +985,7 @@ export function AutomationsView({
                             type="button"
                             aria-label={`Copy ${label?.toLowerCase()} endpoint`}
                             onClick={() => void copyToClipboard(endpoint!, endpoint!)}
-                            className="h-7 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                            className="h-7 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                           >
                             {copiedEndpoint === endpoint ? "Copied" : "Copy"}
                           </button>

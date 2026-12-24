@@ -50,7 +50,7 @@ export function McpCoworkerPanel({
           <button
             type="button"
             onClick={onOpenAgents}
-            className="shrink-0 self-start rounded-button border border-(--border-1) bg-(--bg) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)]"
+            className="shrink-0 self-start rounded-full border border-(--border-1) bg-(--bg) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)]"
           >
             Open Agents & MCP →
           </button>

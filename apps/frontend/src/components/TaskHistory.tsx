@@ -216,7 +216,7 @@ export function TaskHistory({
                       <button
                         type="button"
                         onClick={() => onSelectRun(latestRunId)}
-                        className="inline-flex items-center rounded px-2 py-0.5 text-xs text-(--muted-foreground-1) hover:bg-(--border-1) max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                        className="inline-flex items-center rounded-full px-2 py-0.5 text-xs text-(--muted-foreground-1) hover:bg-(--border-1) max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         Open
                       </button>
@@ -226,7 +226,7 @@ export function TaskHistory({
                       <button
                         type="button"
                         onClick={() => onCancel(task.taskId, latest.attempt)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-(--destructive-fg) hover:bg-rose-50 dark:hover:bg-rose-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-(--destructive-fg) hover:bg-rose-50 dark:hover:bg-rose-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         <Square size={12} aria-hidden="true" /> Cancel
                       </button>
@@ -236,7 +236,7 @@ export function TaskHistory({
                       <button
                         type="button"
                         onClick={() => onRetry(task.taskId)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         <RotateCcw size={12} aria-hidden="true" /> Retry
                       </button>

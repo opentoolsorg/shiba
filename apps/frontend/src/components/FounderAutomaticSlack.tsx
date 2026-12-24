@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { AUTOMATIC_SLACK_MAX_TTL_MS, founderSkillIdSchema, type AutomaticSlackGrant, type AutomaticSlackState } from "@shiba/shared";
 import { FounderAutomaticSlackClient } from "../founder-automatic-slack-client";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
-const FIELD = "mt-1 min-h-11 min-w-0 w-full border border-(--input-line) bg-(--paper) px-3 py-2 text-xs";
+const BUTTON = viewButtonClass;
+const FIELD = `mt-1 ${fieldClass}`;
 export type AutomaticSlackSample = { readGrantId: string; readGrantVersion: number; sampleOccurrenceId: string; sampleReportHash: string; expiresAt: number; readGrantExpiresAt: number };
 const localDateInput = (at: number) => new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 type Props = { workspaceId: string; libraryId: string; actorId: string; sample?: AutomaticSlackSample; onClose?: () => void; client?: FounderAutomaticSlackClient };
@@ -71,7 +72,7 @@ function ScopedAutomaticSlack({ workspaceId, libraryId, actorId, sample, onClose
       : action === "approve" ? "Future-delivery decision returned. This approval is not a send receipt; only qualifying later occurrences can be delivered within the reviewed limits."
         : "Future delivery disabled. A request already in flight may have reached Slack; unknown outcomes are not retried.");
   };
-  return <section aria-label="Automatic founder reports to Slack" className="mt-4 min-w-0 space-y-3 border border-(--line) bg-(--paper) p-4 text-xs text-(--ink)">
+  return <section aria-label="Automatic founder reports to Slack" className="mt-4 min-w-0 space-y-3 rounded-(--radius-card) border border-(--line) bg-(--paper) p-4 text-xs text-(--ink)">
     <header className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Future fixed-read reports to Slack</h4>{onClose && <button type="button" className={BUTTON} disabled={busy} onClick={onClose}>Close future Slack delivery</button>}</header>
     <p>This is separate standing permission for future completed reports from one exact scheduled-read grant. It does not authorize new app actions, models, employee work, invitations or channel creation.</p>
     <p>New drafts use complete compact JSON containing every stored report field and result, up to 3,500 UTF-8 bytes. Captures are bounded, dataset completeness is unknown and business success is unverified. Oversized reports are blocked without splitting or truncation.</p>

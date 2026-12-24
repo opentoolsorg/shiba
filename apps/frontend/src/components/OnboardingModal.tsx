@@ -273,10 +273,10 @@ export function OnboardingModal({
 
         {/* 3 Core Steps Checklist */}
         <div className="py-4 flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto">
-          <section aria-label="Setup paths" className="border border-(--border-1) bg-(--bg) p-3 text-xs">
+          <section aria-label="Setup paths" className="rounded-lg border border-(--border-1) bg-(--bg) p-3 text-xs">
             <p className="text-(--muted-foreground-2)">Start with an optional employee role and a draft task. Review actual connection status and supported runtimes before approving work.</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {[["/custom-agents/", "Choose employees"], ["/settings/?tab=providers", "Claude and Codex providers"], ["/settings/?tab=remote", "Pair a computer"], ["/settings/?tab=integrations", "Apps and MCP servers"], ["/memory/?tab=skills", "Review skills"]].map(([href, label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center border border-(--border-1) px-3 text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">{label}</a>)}
+              {[["/custom-agents/", "Choose employees"], ["/settings/?tab=providers", "Claude and Codex providers"], ["/settings/?tab=remote", "Pair a computer"], ["/settings/?tab=integrations", "Apps and MCP servers"], ["/memory/?tab=skills", "Review skills"]].map(([href, label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-full border border-(--border-1) px-4 text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">{label}</a>)}
             </div>
           </section>
           {CORE_STEPS.map((step, idx) => {
@@ -337,7 +337,7 @@ export function OnboardingModal({
                   <button
                     type="button"
                     onClick={() => setExpandedStep(isExpanded ? null : step.id)}
-                    className="text-xs text-(--muted-foreground-2) hover:text-(--fg) font-mono px-2 py-1 rounded-button hover:bg-(--secondary) transition-colors shrink-0"
+                    className="text-xs text-(--muted-foreground-2) hover:text-(--fg) font-mono px-2 py-1 rounded-full hover:bg-(--secondary) transition-colors shrink-0"
                   >
                     {isExpanded ? "▲ Hide" : "▼ Setup"}
                   </button>
@@ -404,7 +404,7 @@ export function OnboardingModal({
                             type="button"
                             onClick={() => void connections.testSandbox()}
                             disabled={connections.testingSandbox || connections.savingSandbox}
-                            className="text-xs font-semibold px-3 py-1 rounded-button bg-(--secondary) hover:bg-[color-mix(in_oklch,var(--secondary)_80%,transparent)] text-(--fg) border border-(--border-1)"
+                            className="text-xs font-semibold px-3 py-1 rounded-full bg-(--secondary) hover:bg-[color-mix(in_oklch,var(--secondary)_80%,transparent)] text-(--fg) border border-(--border-1)"
                           >
                             {connections.testingSandbox ? "Testing..." : "Test Runner"}
                           </button>
@@ -412,7 +412,7 @@ export function OnboardingModal({
                             type="button"
                             onClick={() => void connections.saveSandbox()}
                             disabled={!connections.canSaveSandbox || connections.savingSandbox}
-                            className={`text-xs font-semibold px-3 py-1 rounded-button border transition-colors ${
+                            className={`text-xs font-semibold px-3 py-1 rounded-full border transition-colors ${
                               connections.canSaveSandbox
                                 ? "bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) border-transparent"
                                 : "bg-(--card) text-(--muted-foreground-2) border-(--border-1) cursor-not-allowed opacity-60"
@@ -485,7 +485,7 @@ export function OnboardingModal({
                             type="button"
                             onClick={() => void connections.testModel()}
                             disabled={connections.testingModel || connections.savingModel}
-                            className="text-xs font-semibold px-3 py-1 rounded-button bg-(--secondary) hover:bg-[color-mix(in_oklch,var(--secondary)_80%,transparent)] text-(--fg) border border-(--border-1)"
+                            className="text-xs font-semibold px-3 py-1 rounded-full bg-(--secondary) hover:bg-[color-mix(in_oklch,var(--secondary)_80%,transparent)] text-(--fg) border border-(--border-1)"
                           >
                             {connections.testingModel ? "Testing..." : "Test Key"}
                           </button>
@@ -493,7 +493,7 @@ export function OnboardingModal({
                             type="button"
                             onClick={() => void connections.saveModel()}
                             disabled={!connections.canSaveModel || connections.savingModel}
-                            className={`text-xs font-semibold px-3 py-1 rounded-button border transition-colors ${
+                            className={`text-xs font-semibold px-3 py-1 rounded-full border transition-colors ${
                               connections.canSaveModel
                                 ? "bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) border-transparent"
                                 : "bg-(--card) text-(--muted-foreground-2) border-(--border-1) cursor-not-allowed opacity-60"
@@ -528,7 +528,7 @@ export function OnboardingModal({
                         <button
                           type="button"
                           onClick={() => copySnippet(step.id, step.codeSnippet!)}
-                          className="absolute top-2 right-2 px-2 py-1 rounded-button bg-(--panel) hover:bg-(--secondary) border border-(--border-2) text-[12px] font-mono text-(--muted-foreground-2) hover:text-(--fg) transition-colors"
+                          className="absolute top-2 right-2 px-2 py-1 rounded-full bg-(--panel) hover:bg-(--secondary) border border-(--border-2) text-[12px] font-mono text-(--muted-foreground-2) hover:text-(--fg) transition-colors"
                         >
                           {copiedId === step.id ? "✓ Copied" : "Copy"}
                         </button>
@@ -539,7 +539,7 @@ export function OnboardingModal({
                       <button
                         type="button"
                         onClick={() => toggleStep(step.id)}
-                        className={`text-xs px-3 py-1.5 rounded-button border font-medium transition-colors ${
+                        className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${
                           isDone
                             ? "border-(--border-2) bg-(--card) text-(--muted-foreground-2) hover:text-(--fg)"
                             : "border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] bg-(--primary-soft) text-(--text-link) hover:bg-(--primary-soft)"
@@ -566,7 +566,7 @@ export function OnboardingModal({
                 <strong className="block text-(--fg) font-semibold">Setup options reviewed</strong>
                 <span className="text-(--muted-foreground-2)">You can draft a task. Its selected connection, runtime, resources and human approval are checked separately.</span>
               </div>
-              <label className="flex min-w-0 flex-col gap-1 text-(--fg)">Starter task coding tool<select aria-label="Starter task coding tool" value={starterHarness} onChange={(event) => setStarterHarness(event.target.value)} className="min-h-11 border border-(--border-1) bg-(--card) px-2 text-xs"><option value="">Choose a tool</option><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="opencode">OpenCode</option></select></label>
+              <label className="flex min-w-0 flex-col gap-1 text-(--fg)">Starter task coding tool<select aria-label="Starter task coding tool" value={starterHarness} onChange={(event) => setStarterHarness(event.target.value)} className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--card) px-2 text-xs"><option value="">Choose a tool</option><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="opencode">OpenCode</option></select></label>
               <button
                 type="button"
                 disabled={!starterHarness || !onSelectStarterTask}
@@ -578,7 +578,7 @@ export function OnboardingModal({
                   );
                   onClose();
                 }}
-                className="min-h-11 bg-(--primary) text-(--primary-text) font-semibold text-[12px] px-3.5 py-1.5 rounded-button hover:bg-(--button-primary-hover) transition-colors shadow-card shrink-0 disabled:opacity-40"
+                className="min-h-11 bg-(--primary) text-(--primary-text) font-semibold text-[12px] px-3.5 py-1.5 rounded-full hover:bg-(--button-primary-hover) transition-colors shadow-card shrink-0 disabled:opacity-40"
               >
                 Draft Starter Task →
               </button>
@@ -644,7 +644,7 @@ export function OnboardingModal({
             </button>
           </div>
           <DialogClose
-            className="rounded-button border border-(--border-1) bg-(--card) px-4 py-1.5 text-xs font-medium text-(--fg) transition-colors hover:bg-(--secondary)"
+            className="rounded-full border border-(--border-1) bg-(--card) px-4 py-1.5 text-xs font-medium text-(--fg) transition-colors hover:bg-(--secondary)"
           >
             Close Guide
           </DialogClose>

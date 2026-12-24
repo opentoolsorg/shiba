@@ -16,7 +16,7 @@ const FOCUS =
 const INPUT = `mt-1.5 block w-full rounded-md border border-(--border-2) bg-(--card) px-3 py-2 text-base text-(--fg) placeholder:text-(--muted-foreground-3) disabled:opacity-60 sm:text-sm ${FOCUS}`;
 const CODE = `${INPUT} font-mono text-[12px] sm:text-[12px]`;
 const LABEL = "block text-[13px] font-medium text-(--fg)";
-const BUTTON_BASE = `inline-flex min-h-9 touch:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
+const BUTTON_BASE = `inline-flex min-h-9 touch:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 const PRIMARY = `${BUTTON_BASE} bg-(--primary) text-(--primary-text) hover:brightness-110`;
 const SECONDARY = `${BUTTON_BASE} border border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--secondary)`;
 

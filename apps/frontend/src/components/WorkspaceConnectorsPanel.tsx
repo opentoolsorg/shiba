@@ -8,9 +8,9 @@ import { IntegrationCatalogDirectory } from "./IntegrationCatalogDirectory";
 import { IntegrationsBrowseCatalogDialog } from "./IntegrationsBrowseCatalogDialog";
 import { OperatorEnrollmentReviews } from "./OperatorEnrollmentReviews";
 import { WorkspaceSharedAppAccounts } from "./WorkspaceSharedAppAccounts";
+import { viewButtonClass } from "./ui/button-classes";
 
-const BUTTON =
-  "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs text-(--ink) hover:bg-(--panel-2) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const BUTTON = viewButtonClass;
 export interface WorkspaceConnectorsPanelProps {
   bindingInputs: IntegrationBindingInputs;
   actorId?: string | null;
@@ -49,7 +49,7 @@ export function WorkspaceConnectorsPanel(props: WorkspaceConnectorsPanelProps): 
   }, [props.workspaceId]);
   return <div className="flex h-full min-h-0 flex-1 flex-col">
     {/* An invited account has no personal accounts, so there is nothing to choose. */}
-    {(props.workspaceId ? props.allowPersonalScope !== false : props.onChooseWorkspace) && <fieldset className="border-b border-(--line) bg-(--card) px-4 py-3 text-xs lg:px-8"><legend className="sr-only">App account ownership</legend><label className="flex flex-wrap items-center gap-3">Account ownership<select aria-label="App account ownership" value={props.workspaceId ? "workspace" : "personal"} className="min-h-11 min-w-0 max-w-full border border-(--input-line) bg-(--paper) px-3" onChange={(event) => { if (event.target.value === "personal") props.onPersonalScope?.(); else props.onChooseWorkspace?.(); }}><option value="personal" disabled={props.workspaceId ? !props.allowPersonalScope || !props.onPersonalScope : false}>Personal, only you</option><option value="workspace">Workspace-shared{props.workspaceName ? `, ${props.workspaceName}` : ", select a team"}</option></select></label><p className="mt-2 text-(--ink-2)">{props.workspaceId ? "Personal account management opens your personal workspace. Accounts are never transferred by changing this selector." : "Personal accounts stay private. Select a team workspace before starting a separate shared consent."}</p></fieldset>}
+    {(props.workspaceId ? props.allowPersonalScope !== false : props.onChooseWorkspace) && <fieldset className="border-b border-(--line) bg-(--card) px-4 py-3 text-xs lg:px-8"><legend className="sr-only">App account ownership</legend><label className="flex flex-wrap items-center gap-3">Account ownership<select aria-label="App account ownership" value={props.workspaceId ? "workspace" : "personal"} className="min-h-11 min-w-0 max-w-full rounded-(--radius-control) border border-(--input-line) bg-(--paper) px-3" onChange={(event) => { if (event.target.value === "personal") props.onPersonalScope?.(); else props.onChooseWorkspace?.(); }}><option value="personal" disabled={props.workspaceId ? !props.allowPersonalScope || !props.onPersonalScope : false}>Personal, only you</option><option value="workspace">Workspace-shared{props.workspaceName ? `, ${props.workspaceName}` : ", select a team"}</option></select></label><p className="mt-2 text-(--ink-2)">{props.workspaceId ? "Personal account management opens your personal workspace. Accounts are never transferred by changing this selector." : "Personal accounts stay private. Select a team workspace before starting a separate shared consent."}</p></fieldset>}
     {!props.workspaceId && operatorReviewEnabled === true ? <OperatorEnrollmentReviews actorId={props.actorId} /> : null}
     {props.workspaceId ? <WorkspaceSharedAppAccounts key={scope} workspaceId={props.workspaceId} workspaceName={props.workspaceName} actorId={props.actorId} role={props.workspaceRole} isCurrent={() => current.current === scope} onChanged={props.onChanged} /> : <OwnedAppAccounts
       key={scope}
@@ -233,7 +233,7 @@ function OwnedAppAccounts({
             </div>
           </div>
           {connections.length > 0 && <div className="mt-4 flex flex-wrap gap-2">
-            <input aria-label="Search app accounts" value={search} onChange={(event) => setSearch(event.target.value)} className="min-h-11 min-w-0 flex-1 border border-(--input-line) bg-(--paper) px-3 text-sm" placeholder="Search your app accounts…" />
+            <input aria-label="Search app accounts" value={search} onChange={(event) => setSearch(event.target.value)} className="min-h-11 min-w-0 flex-1 rounded-(--radius-control) border border-(--input-line) bg-(--paper) px-3 text-sm" placeholder="Search your app accounts…" />
           </div>}
           {(error || oauth.error) && (
             <p role="alert" className="mt-3 text-xs text-(--danger-fg)">

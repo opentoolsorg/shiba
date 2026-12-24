@@ -150,7 +150,7 @@ function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, can
             <input aria-label="Custom amount in dollars" inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9]/g, ""))}
               className="w-16 bg-transparent tabular-nums text-(--fg) focus:outline-hidden focus:ring-1 focus:ring-(--ring)" />
           </label>
-          <button type="button" className={`${viewButtonClass} bg-(--fg) text-(--bg) hover:bg-zinc-800`} disabled={!amountValid || busy !== null} onClick={() => go("checkout")}>
+          <button type="button" className={`${viewButtonClass} bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover)`} disabled={!amountValid || busy !== null} onClick={() => go("checkout")}>
             {busy === "checkout" ? "Opening checkout…" : amountValid ? `Add $${parsed}` : "Add credits"}
           </button>
         </div>

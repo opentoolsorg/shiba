@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { operatorEnrollmentDirectorySchema, type OperatorEnrollmentDecision, type OperatorEnrollmentReview } from "@shiba/shared";
+import { viewButtonClass } from "./ui/button-classes";
 
 const BASE = "/api/operator-enrollment-reviews";
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs text-(--ink) hover:bg-(--panel-2) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const BUTTON = viewButtonClass;
 
 /** Changing owner remounts this private view and discards pending responses and decisions. */
 export function OperatorEnrollmentReviews({ actorId }: { actorId?: string | null }): JSX.Element | null {
@@ -74,7 +75,7 @@ function OwnerReviews({ actorId }: { actorId: string }): JSX.Element | null {
     {error ? <p role="alert" className="mt-2">{error}</p> : null}
     {notice ? <p role="status" className="mt-2">{notice}</p> : null}
     {loading ? <p role="status">Loading reviews…</p> : enabled && rows.length === 0 && !error ? <p className="mt-2">No operator proposals to review.</p> : null}
-    {rows.map((row) => <article key={row.enrollmentId} className="mt-3 min-w-0 border border-(--line) p-3">
+    {rows.map((row) => <article key={row.enrollmentId} className="mt-3 min-w-0 rounded-lg border border-(--line) p-3">
       <h4 className="wrap-break-word font-semibold">{row.provider}: {row.accountLabel}</h4>
       <p className="mt-1">{row.expiresAt <= Date.now() && row.state !== "revoked" ? "Expired" : row.state === "accepted" ? "Accepted for review only" : row.state} · Execution unavailable</p>
       <dl className="mt-2 grid gap-1 break-all text-(--ink-2)">

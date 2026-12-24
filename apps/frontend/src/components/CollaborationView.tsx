@@ -599,7 +599,7 @@ function ArtifactReviewControls({ artifactUrl, workspaceId }: { artifactUrl: str
         type="button"
         disabled={busy || !reviewCurrent}
         onClick={() => void decide("approved")}
-        className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline disabled:opacity-50"
+        className="min-h-[44px] rounded-full border border-(--border-1) bg-(--card) px-3 disabled:opacity-50"
       >
         Approve revision
       </button>
@@ -614,14 +614,14 @@ function ArtifactReviewControls({ artifactUrl, workspaceId }: { artifactUrl: str
         type="button"
         disabled={busy || !reviewCurrent || !note.trim()}
         onClick={() => void decide("changes_requested")}
-        className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline disabled:opacity-50"
+        className="min-h-[44px] rounded-full border border-(--border-1) bg-(--card) px-3 disabled:opacity-50"
       >
         Request change
       </button>
       {!reviewCurrent && !busy && (
         <button
           type="button"
-          className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline"
+          className="min-h-[44px] rounded-full border border-(--border-1) bg-(--card) px-3"
           onClick={() => {
             setBusy(true);
             void refresh().finally(() => setBusy(false));
@@ -772,7 +772,7 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
             className="w-full min-w-0 resize-y rounded-xl border border-(--input-border) bg-(--input) px-3 py-2 text-base leading-6 text-(--fg) sm:text-sm"
           />
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={on.cancelEdit} className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
+            <button type="button" onClick={on.cancelEdit} className="min-h-11 rounded-full px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
               Cancel edit
             </button>
             <button type="submit" disabled={busy || !editDraft.trim() || editDraft.trim() === decodeMentions(item.body, mentions)} className={`${viewButtonClass} disabled:opacity-50`}>
@@ -2703,7 +2703,7 @@ function ScopedCollaborationView({
                         <div className="flex flex-col items-center gap-1">
                           <button
                             type="button"
-                            className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:text-(--muted-foreground-2)"
+                            className="min-h-11 rounded-full px-3 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:text-(--muted-foreground-2)"
                             disabled={olderLoad === "loading"}
                             onClick={() => void loadOlderMessages()}
                           >
@@ -2805,7 +2805,7 @@ function ScopedCollaborationView({
                       <div className="mx-auto w-full max-w-3xl px-2 pb-2 @3xl:px-4">
                         <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-(--primary-soft) py-1 pl-4 pr-1 text-[13px] text-(--fg)">
                           <span>{plural(selectedForTask, "source", "sources")} ready for the next task</span>
-                          <button type="button" onClick={() => openDetails("work")} className="min-h-11 rounded-lg px-3 font-medium text-(--text-link) hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)">Continue the request</button>
+                          <button type="button" onClick={() => openDetails("work")} className="min-h-11 rounded-full px-3 font-medium text-(--text-link) hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)">Continue the request</button>
                         </div>
                       </div>
                     ) : null}
@@ -2873,7 +2873,7 @@ function ScopedCollaborationView({
                             </span>
                             {member.actorKind === "human" && member.status !== "removed" && member.userId !== detail.currentUserId && (
                               <button type="button" disabled={busy} onClick={() => void startDirectMessage(member.userId)}
-                                aria-label={`Message ${memberLabel(member, member.userId)}`} className="min-h-11 shrink-0 rounded-lg px-2 font-medium text-(--text-link) hover:bg-(--secondary)">
+                                aria-label={`Message ${memberLabel(member, member.userId)}`} className="min-h-11 shrink-0 rounded-full px-2 font-medium text-(--text-link) hover:bg-(--secondary)">
                                 Message
                               </button>
                             )}
@@ -2956,7 +2956,7 @@ function ScopedCollaborationView({
                               !inviteUserId.trim() ||
                               Boolean(workspaceId && !workspaceRoster)
                             }
-                            className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+                            className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                           >
                             Invite
                           </button>
@@ -2999,7 +2999,7 @@ function ScopedCollaborationView({
                             aria-describedby={addAgentRefused ? addAgentRefusalId : undefined}
                             disabled={busy || !selectedProfileId}
                             onClick={addAgent}
-                            className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+                            className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                           >
                             Add
                           </button>
@@ -3114,7 +3114,7 @@ function ScopedCollaborationView({
                         <button
                           type="submit"
                           disabled={busy || !memoryTitle.trim() || !memoryContent.trim()}
-                          className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+                          className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                         >
                           Share note with room
                         </button>
@@ -3162,7 +3162,7 @@ function ScopedCollaborationView({
                             type="button"
                             disabled={busy || !selectedSlackSource}
                             onClick={linkSlackSource}
-                            className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+                            className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                           >
                             Link
                           </button>
@@ -3272,12 +3272,12 @@ function ScopedCollaborationView({
                             }
                           }} /></div>}
                       </div>}
-                      {workspaceId && canStartRuns && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowBootstrapVerification((shown) => !shown)}>{showBootstrapVerification ? "Close account verification" : "Check my account verification"}</button>{showBootstrapVerification && detailTab === "work" && <BootstrapVerificationPanel identityKey={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`} />}</div>}
-                      {workspaceId && canUseTextSessions && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowTeamModels((shown) => !shown)}>{showTeamModels ? "Close funded text sessions" : "Open funded team text sessions"}</button>{showTeamModels && detailTab === "work" && <TeamModelSessions workspaceId={workspaceId} roomId={activeRoomId} actorId={detail.currentUserId}
+                      {workspaceId && canStartRuns && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowBootstrapVerification((shown) => !shown)}>{showBootstrapVerification ? "Close account verification" : "Check my account verification"}</button>{showBootstrapVerification && detailTab === "work" && <BootstrapVerificationPanel identityKey={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`} />}</div>}
+                      {workspaceId && canUseTextSessions && <div className="mb-3 rounded-md border border-(--border-1) p-3"><button type="button" className="min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs" onClick={() => setShowTeamModels((shown) => !shown)}>{showTeamModels ? "Close funded text sessions" : "Open funded team text sessions"}</button>{showTeamModels && detailTab === "work" && <TeamModelSessions workspaceId={workspaceId} roomId={activeRoomId} actorId={detail.currentUserId}
                         messages={detail.messages.filter((item) => item.senderKind === "human" && !item.sourceSlackEventId && !item.sourceSlackTeamId && !item.sourceSlackChannelId && !item.sourceSlackThreadTs && !item.sourceSlackUserId && !item.sourceRunId && !item.sourceHandoffId && !item.sourceArtifactRefs?.length).map((item) => ({ id: item.messageId, author: item.senderUserId, body: item.body }))}
                         notes={(detail.memory ?? []).filter((note) => note.revokedAt === null).map((note) => ({ id: note.id, version: note.version, sha256: note.sha256, title: note.title, body: note.content }))} />}</div>}
                       {workspaceId && canUseSharedComputer && <div className="mb-3 rounded-md border border-(--border-1) p-3">
-                        <button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 text-xs" aria-expanded={showSharedComputer} onClick={() => setShowSharedComputer((shown) => !shown)}>
+                        <button type="button" className="min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs" aria-expanded={showSharedComputer} onClick={() => setShowSharedComputer((shown) => !shown)}>
                           {showSharedComputer ? "Close shared computer" : "Open shared computer"}
                         </button>
                         {showSharedComputer && detailTab === "work" && <SharedComputerSessions key={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`} workspaceId={workspaceId} roomId={activeRoomId} actorId={detail.currentUserId} />}
@@ -3287,8 +3287,8 @@ function ScopedCollaborationView({
                         <blockquote className="whitespace-pre-wrap wrap-break-word">{incomingTaskDraft.text}</blockquote>
                         {!validSlackDraft && <p role="alert">This draft must contain 1–4,000 characters before it can be used. It has not been shortened.</p>}
                         {task && !replaceReviewed && <p>Your current unsent task will be preserved unless you explicitly confirm its replacement.</p>}
-                        {task && !replaceReviewed ? <button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 py-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50" disabled={!validSlackDraft || busy} onClick={() => setDraftReplacement({ id: incomingTaskDraft.id, roomId: activeRoomId, previousTask: task, text: incomingTaskDraft.text, provenance: draftProvenance })}>Review replacing my unsent task</button>
-                          : <button type="button" className="min-h-11 rounded-md border border-(--border-1) bg-(--card) px-3 py-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50" disabled={!validSlackDraft || busy} onClick={useSlackDraft}>{task ? "Confirm replacing my unsent task" : incomingTaskDraft.source === "team-onboarding" ? "Use saved task in this room" : "Use Slack draft in this room task"}</button>}
+                        {task && !replaceReviewed ? <button type="button" className="min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 py-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50" disabled={!validSlackDraft || busy} onClick={() => setDraftReplacement({ id: incomingTaskDraft.id, roomId: activeRoomId, previousTask: task, text: incomingTaskDraft.text, provenance: draftProvenance })}>Review replacing my unsent task</button>
+                          : <button type="button" className="min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 py-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50" disabled={!validSlackDraft || busy} onClick={useSlackDraft}>{task ? "Confirm replacing my unsent task" : incomingTaskDraft.source === "team-onboarding" ? "Use saved task in this room" : "Use Slack draft in this room task"}</button>}
                       </section>}
                       <form onSubmit={createHandoff} className="flex flex-col gap-2">
                         {!assignsPerson && <p className="text-[12px] text-(--muted-foreground-2)">
@@ -3427,7 +3427,7 @@ function ScopedCollaborationView({
                         <button
                           type="submit"
                           disabled={busy || !recipientActorId || !task.trim() || (!assignsPerson && (parentUnavailable || (personalExecutionMode && !personalGrant)))}
-                          className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+                          className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                         >
                           {asksEmployee ? "Request / create handoff" : "Assign task"}
                         </button>

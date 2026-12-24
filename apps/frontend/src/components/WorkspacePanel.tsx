@@ -11,9 +11,9 @@ import { RunOutputArchivePolicy } from "./RunOutputArchivePolicy";
 import { RunStageRail, runStages } from "./RunStageRail";
 
 const ACCENT_BUTTON =
-  "text-sm bg-(--inverse) hover:bg-(--inverse-hover) text-(--inverse-text) font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "text-sm bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) font-medium min-h-11 min-w-11 px-4 rounded-full transition-colors disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const DANGER_BUTTON =
-  "text-sm bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "text-sm bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) font-medium min-h-11 min-w-11 px-4 rounded-full transition-colors disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const WORK_LINK =
   "ml-auto min-h-11 rounded px-2 text-xs text-(--muted-foreground-2) underline-offset-2 hover:text-(--fg) hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
@@ -190,12 +190,12 @@ export function StoredApprovalCard({
         </p>
       ) : null}
       {conflict ? (
-        <div className="border border-(--warning-fg) bg-(--warning-subtle) p-3 text-sm mb-2" role="status">
+        <div className="rounded-lg border border-(--warning-fg) bg-(--warning-subtle) p-3 text-sm mb-2" role="status">
           <p>{conflict.actorId} is already working on {conflict.branch} in {conflict.repo} (task {conflict.runId}).</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("queue")}>Queue after it</button>
-            <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("new_branch")}>Use a new branch</button>
-            <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("cancel")}>Cancel</button>
+            <button type="button" className="min-h-11 rounded-full border px-4" onClick={() => onClaimChoice?.("queue")}>Queue after it</button>
+            <button type="button" className="min-h-11 rounded-full border px-4" onClick={() => onClaimChoice?.("new_branch")}>Use a new branch</button>
+            <button type="button" className="min-h-11 rounded-full border px-4" onClick={() => onClaimChoice?.("cancel")}>Cancel</button>
           </div>
         </div>
       ) : null}

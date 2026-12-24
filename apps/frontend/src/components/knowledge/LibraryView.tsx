@@ -123,7 +123,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
     <section aria-label="Library items" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-4">
       {selectMode ? <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-(--muted-foreground-2)">
         <span>{selected.size} selected</span>
-        <button type="button" disabled={downloadable.length === 0} onClick={() => void downloadSelected()} className="inline-flex h-8 items-center rounded-lg bg-(--surface-subtle) px-3 text-[13px] font-medium text-(--fg) outline-hidden hover:bg-(--surface-muted) focus-visible:ring-1 focus-visible:ring-(--border-3) disabled:opacity-40 touch:h-11">Download {downloadable.length}</button>
+        <button type="button" disabled={downloadable.length === 0} onClick={() => void downloadSelected()} className="inline-flex h-8 items-center rounded-full bg-(--surface-subtle) px-3 text-[13px] font-medium text-(--fg) outline-hidden hover:bg-(--surface-muted) focus-visible:ring-1 focus-visible:ring-(--border-3) disabled:opacity-40 touch:h-11">Download {downloadable.length}</button>
         {downloadable.length < selected.size ? <span>Only stored files can be downloaded, so the rest is skipped.</span> : null}
         {saveError ? <span role="alert" className="text-(--danger-fg)">Some downloads failed.</span> : null}
       </div> : null}
@@ -141,7 +141,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
         : visible.length === 0 ? <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
           <p className="text-[13px] font-medium text-(--fg)">{emptyTitle(section, searching)}</p>
           {!searching && section.kind === "all" && typeFilter === "all" ? <p className="max-w-prose text-[13px] text-(--muted-foreground-1)">Your files, media, notes, pages and finished work show here.</p> : null}
-          {searching ? <button type="button" onClick={() => setQuery("")} className="inline-flex h-8 items-center rounded-lg bg-(--surface-muted) px-3 text-[13px] text-(--fg) outline-hidden transition-colors hover:bg-(--surface-subtle) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11">Clear search</button> : null}
+          {searching ? <button type="button" onClick={() => setQuery("")} className="inline-flex h-8 items-center rounded-full bg-(--surface-muted) px-3 text-[13px] text-(--fg) outline-hidden transition-colors hover:bg-(--surface-subtle) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11">Clear search</button> : null}
         </div>
         : <ul className={GRID_CLASS[view]}>{visible.map((item) => <li key={item.id} className={view === "masonry" ? "mb-2 break-inside-avoid" : ""}><LibraryCard item={item} workspaceId={workspaceId} view={view} selectMode={selectMode} selected={selected.has(item.id)} onToggle={() => toggleSelected(item.id)} onOpen={onOpen && ((opened) => opened.open && onOpen(opened.open))} /></li>)}</ul>}
     </section>

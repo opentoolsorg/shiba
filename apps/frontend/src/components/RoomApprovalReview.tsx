@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
 import { APPROVAL_TTL_MS, approvalPresentation, approvalTargetText, describeRoute, personalExecutionSnapshotSchema, type PendingApproval, storedApprovalRequester} from "@shiba/shared";
 import { teamWorkspaceHeaders, TeamWorkspaceRequestError } from "../team-workspaces-client";
+import { viewButtonClass } from "./ui/button-classes";
 
 export interface RoomApprovalReviewProps {
   workspaceId: string;
@@ -18,8 +19,7 @@ interface RoomApprovalCard {
   requesterUserId: string;
   handoffId: string;
 }
-const BUTTON =
-  "min-h-11 border border-(--line) bg-(--card) px-4 text-xs text-(--ink) hover:bg-(--panel-2) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const BUTTON = viewButtonClass;
 function approvalExpiry(approval: Omit<PendingApproval, "envSealed">): number {
   return Math.min(approval.createdAt + APPROVAL_TTL_MS, approval.personalExecution?.expiresAt ?? Infinity);
 }
@@ -252,7 +252,7 @@ function ScopedRoomApproval({
   return (
     <section
       aria-label="Review shared run approval"
-      className="min-w-0 border border-(--line) bg-(--card) p-4 text-(--ink)"
+      className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card) p-4 text-(--ink)"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>

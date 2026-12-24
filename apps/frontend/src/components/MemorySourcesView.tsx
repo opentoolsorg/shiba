@@ -60,9 +60,9 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
 const FIELD =
   "w-full border border-(--border-1) bg-(--card) rounded-lg px-2.5 py-1.5 text-xs text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring) touch:min-h-11";
 const BUTTON =
-  "border border-(--border-1) bg-(--card) px-3 py-1.5 text-xs font-medium text-(--fg) rounded-lg hover:bg-(--panel) disabled:opacity-50 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "border border-(--border-1) bg-(--card) px-3 py-1.5 text-xs font-medium text-(--fg) rounded-full hover:bg-(--panel) disabled:opacity-50 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const PRIMARY =
-  "bg-(--fg) text-(--bg) px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-card touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) px-3 py-1.5 text-xs font-medium rounded-full disabled:opacity-50 transition-colors shadow-card touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const KINDS: SourceKind[] = ["note", "document", "conversation", "reference", "other"];
 
 export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChange?: (counts: { sources: number }) => void; onNavigate?: (view: AppNavView) => void } = {}): JSX.Element {
@@ -489,7 +489,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       aria-label="Workspace memory sources"
       className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 text-(--ink)"
     >
-      <header className="overflow-hidden border border-(--line) bg-(--card) shadow-card">
+      <header className="overflow-hidden rounded-(--radius-card) border border-(--line) bg-(--card) shadow-card">
         <div className="flex items-center justify-between border-b border-(--border-1) bg-(--surface-subtle) px-4 py-2.5 text-xs font-mono text-(--muted-foreground-1)">
           <span>WORKSPACE MEMORY · OWNER PRIVATE</span>
           <button className="text-[12px] underline hover:text-(--fg) transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" onClick={() => void load()} type="button">
@@ -519,7 +519,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           { label: "Import context", detail: "From ChatGPT, Claude or Gemini", section: importSection },
         ].map((tool) => (
           <button key={tool.label} type="button" onClick={() => goToSection(tool.section.current)}
-            className="min-h-16 min-w-0 border border-(--line) bg-(--card) p-3 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy)">
+            className="min-h-16 min-w-0 rounded-(--radius-control) border border-(--line) bg-(--card) p-3 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy)">
             <span className="block text-xs font-medium text-(--ink)">{tool.label}</span>
             <span className="mt-1 block text-[12px] text-(--ink-2)">{tool.detail}</span>
           </button>
@@ -854,7 +854,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                     <button
                       type="button"
                       disabled={busy}
-                      className="border border-rose-200 dark:border-rose-900 px-2.5 py-1 text-xs text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                      className="border border-rose-200 dark:border-rose-900 px-2.5 py-1 text-xs text-rose-600 dark:text-rose-400 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       onClick={() => void remove(source)}
                     >
                       Delete

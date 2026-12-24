@@ -18,7 +18,7 @@ export interface MarketplaceConnectedApp {
 /** Who is looking. `unknown` is a workspace whose role has not loaded yet: it gets no actions. */
 export type AppsViewer = "personal" | "manager" | "member" | "unknown";
 
-const buttonBase = "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-button px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+const buttonBase = "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 export const appButtonClass = `${buttonBase} border border-(--border-1) bg-(--button) text-(--fg) hover:bg-(--button-hover)`;
 export const appPrimaryButtonClass = `${buttonBase} bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover)`;
 export const appQuietButtonClass = `${buttonBase} text-(--text-link) hover:bg-(--secondary)`;

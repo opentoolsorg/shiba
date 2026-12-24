@@ -42,11 +42,11 @@ import {
 } from "./ui/ContextPanel";
 
 const GHOST_BUTTON =
-  "text-[12px] bg-transparent hover:bg-(--panel) border border-(--border-1) text-(--muted-foreground-1) hover:text-(--fg) font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "text-[12px] bg-transparent hover:bg-(--panel) border border-(--border-1) text-(--muted-foreground-1) hover:text-(--fg) font-medium py-1.5 px-3 rounded-full transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const ACCENT_BUTTON =
-  "text-[12px] bg-(--inverse) hover:bg-(--inverse-hover) text-(--inverse-text) font-medium py-1.5 px-3 rounded-lg transition-colors shadow-card inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "text-[12px] bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) font-medium py-1.5 px-3 rounded-full transition-colors shadow-card inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const SECONDARY_BUTTON =
-  "text-[12px] bg-(--secondary) hover:bg-(--secondary-hover) border border-transparent text-(--fg) font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-50 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "text-[12px] bg-(--secondary) hover:bg-(--secondary-hover) border border-transparent text-(--fg) font-medium py-1.5 px-3 rounded-full transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-50 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
 async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -606,7 +606,7 @@ export function InboxTab({
             aria-expanded={settingsOpen}
             aria-label="Mailbox settings"
             title="Configure mailboxes"
-            className="h-8 px-2.5 rounded-lg border border-(--border-1) hover:bg-(--panel) text-[12px] font-medium text-(--fg) flex items-center gap-1.5 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+            className="h-8 px-2.5 rounded-full border border-(--border-1) hover:bg-(--panel) text-[12px] font-medium text-(--fg) flex items-center gap-1.5 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
           >
             <Settings className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden sm:inline">Settings</span>
@@ -617,7 +617,7 @@ export function InboxTab({
               type="button"
               onClick={onOpenApprovals}
               aria-label="View queued approvals"
-              className="h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-medium flex items-center gap-1.5 transition-colors shadow-card touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+              className="h-8 px-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-medium flex items-center gap-1.5 transition-colors shadow-card touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
             >
               <Clock className="size-3.5" strokeWidth={2} aria-hidden="true" />
               <span>{queuedDraftsCount} Queued</span>
@@ -879,14 +879,14 @@ export function InboxTab({
 
         {/* Fallback filter switcher if operated standalone (no externalFolder passed) */}
         <div className={`flex flex-wrap items-center gap-2 ${externalFolder === undefined || showFolderSwitcher ? "" : "lg:hidden"}`}>
-        <div role="group" aria-label="Mailbox folders" className={`flex items-center gap-1 bg-(--panel) p-1 rounded-lg w-fit max-w-full overflow-x-auto`}>
+        <div role="group" aria-label="Mailbox folders" className={`flex items-center gap-1 bg-(--panel) p-1 rounded-full w-fit max-w-full overflow-x-auto`}>
           {(["inbox", "unread", "sent", "drafts", "queued"] as const).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => setFolder(key)}
               aria-pressed={folder === key}
-              className={`text-[12px] font-medium px-3 py-1 min-h-11 lg:min-h-0 rounded-md transition focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${
+              className={`text-[12px] font-medium px-3 py-1 min-h-11 lg:min-h-0 rounded-full transition focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${
                 folder === key
                   ? "bg-(--card) text-(--fg) shadow-card"
                   : "text-(--muted-foreground-1) hover:text-(--fg)"
@@ -1149,7 +1149,7 @@ export function InboxTab({
                                         href={`/api/emails/${encodeURIComponent(detail.email.id)}/attachments/${encodeURIComponent(attachment.part_id)}`}
                                         download={attachment.filename ?? "attachment"}
                                         aria-label={`Download ${attachment.filename ?? attachment.part_id}`}
-                                        className="text-[12px] font-mono text-(--fg) border border-(--border-1) bg-(--card) rounded-lg px-2.5 py-1.5 flex items-center gap-2 shadow-card hover:bg-(--surface-subtle) transition-colors"
+                                        className="text-[12px] font-mono text-(--fg) border border-(--border-1) bg-(--card) rounded-full px-2.5 py-1.5 flex items-center gap-2 shadow-card hover:bg-(--surface-subtle) transition-colors"
                                       >
                                         <span>📎</span>
                                         <span className="font-medium">{attachment.filename ?? attachment.part_id}</span>

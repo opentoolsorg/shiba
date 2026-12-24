@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Tabs, TabsList, TabsTab } from "../ui/Tabs";
+import { fieldClass } from "../ui/button-classes";
 
-export const FIELD_CLASS =
-  "min-h-9 w-full border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg) placeholder:text-(--muted-foreground-2) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+export const FIELD_CLASS = fieldClass;
 
 /**
  * One settings row that expands in place, like the profile drawer it mirrors.
@@ -109,7 +109,7 @@ export function BotNotice({ notice }: { notice: { tone: BotNoticeTone; text: str
 /** A load or empty state that says which one it is, so an empty list is never a mystery. */
 export function BotSectionState({ tone = "info", children, retry }: { tone?: "info" | "error"; children: ReactNode; retry?: () => void }) {
   return (
-    <div className={`flex flex-wrap items-center gap-2 border border-dashed border-(--border-1) px-3 py-4 text-[12px] ${tone === "error" ? "text-(--destructive)" : "text-(--muted-foreground-2)"}`}>
+    <div className={`flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-(--border-1) px-3 py-4 text-[12px] ${tone === "error" ? "text-(--destructive)" : "text-(--muted-foreground-2)"}`}>
       <p role={tone === "error" ? "alert" : "status"} className="min-w-0 flex-1">{children}</p>
       {retry ? <button type="button" onClick={retry} className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Retry</button> : null}
     </div>

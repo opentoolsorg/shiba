@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { RunOutputArchivePage } from "@shiba/shared";
 import { RunOutputArchiveClient } from "../run-output-archive-client";
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+import { viewButtonClass } from "./ui/button-classes";
+const BUTTON = viewButtonClass;
 const MAX_DISPLAY = 250_000;
 export function RunOutputArchivePanel(props: { runId: string; sessionId: string; onClose: () => void }) {
   return <ArchiveContent key={`${props.runId}:${props.sessionId}`} {...props} />;
@@ -59,7 +60,7 @@ function ArchiveContent({ runId, sessionId, onClose }: { runId: string; sessionI
     const timer = window.setTimeout(() => { if (current && active(current.signal)) { clear(); setError("The private output archive lease expired."); } }, Math.min(2_147_483_647, Math.max(1, page.expiresAt - Date.now() + 1)));
     return () => window.clearTimeout(timer);
   }, [page]);
-  return <section aria-label="Private retained terminal archive" className="min-w-0 border border-(--line) bg-(--paper) p-3 text-xs">
+  return <section aria-label="Private retained terminal archive" className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--paper) p-3 text-xs">
     <header className="flex flex-wrap items-center justify-between gap-2"><h4>Private retained terminal archive</h4><button type="button" className={BUTTON} onClick={onClose}>Close retained archive</button></header>
     <p className="mt-2">Read-only sanitized output for the original native account. Recovery never starts a command, model or replacement process. This is separate from the live display history.</p>
     <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => { const signal = controller.current?.signal; if (signal) void load(signal); }}>Refresh retained prefix</button>

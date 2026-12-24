@@ -222,6 +222,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
 - Shiba tests a new AI key with one very short answer before it saves the key. A refused key or an account without credit is not saved, and an older key that works stays in use.
 - **Get started** in a team always opens the setup on **Home**, also after **Hide**. The older setup form for a team task is gone.
 - **Not for me** skips **Connect one app** and **Invite your team**, so a business with one person can finish the setup. A reload keeps the answers of the setup.

@@ -24,7 +24,7 @@ export function NotificationPrefsSection({ workspaceId, pushAvailable = true, on
     <>
       {pushAvailable ? <WebPushCard /> : null}
       <NotificationPrefsCard key={workspaceId ?? "personal"} workspaceId={workspaceId} />
-      <section role="note" aria-label="Preferences do not grant approval" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3 text-xs leading-relaxed text-(--fg)">
+      <section role="note" aria-label="Preferences do not grant approval" className="rounded-lg border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3 text-xs leading-relaxed text-(--fg)">
         <p className="font-medium">Preferences do not grant approval</p>
         <p className="mt-1">Muting a notification does not approve a run or publish a pull request. Decisions remain in the approval queue.</p>
         {onNavigate ? (

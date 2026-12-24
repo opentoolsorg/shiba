@@ -18,11 +18,11 @@ import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 import { confirmAction } from "./ui/ConfirmDialog";
 
 const BUTTON_PRIMARY =
-  "h-9 px-3.5 rounded-lg bg-(--fg) text-(--bg) hover:opacity-90 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
+  "h-9 px-3.5 rounded-full bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const BUTTON_SECONDARY =
-  "h-9 px-3 rounded-lg border border-(--border-1) bg-(--card) text-xs font-medium text-(--fg) hover:bg-(--panel) transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
+  "h-9 px-3 rounded-full border border-(--border-1) bg-(--card) text-xs font-medium text-(--fg) hover:bg-(--panel) transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const BUTTON_DANGER =
-  "h-9 px-3 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-100/70 dark:hover:bg-red-900/40 transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
+  "h-9 px-3 rounded-full border border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-100/70 dark:hover:bg-red-900/40 transition-colors disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-1.5";
 const FIELD =
   "h-9 min-w-0 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg) placeholder-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring) disabled:opacity-50";
 const PANEL =
@@ -587,7 +587,7 @@ function TeamWorkspaceSurface({
                 type="button"
                 aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as TeamWorkspaceTab)}
-                className={`min-h-11 shrink-0 px-3 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                className={`min-h-11 shrink-0 px-3 rounded-full text-xs font-medium transition-colors flex items-center gap-1.5 ${
                   activeTab === tab.id
                     ? "bg-(--border-1) text-(--fg)"
                     : "text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg)"
@@ -736,21 +736,21 @@ function TeamWorkspaceSurface({
                 <li className="min-w-0">
                   <h3 className="text-sm font-semibold">1. Bring your team</h3>
                   <p className="mt-1 text-xs text-(--ink-2)">Workspace membership does not automatically grant access to every room.</p>
-                  {manager ? <button type="button" className="mt-2 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={() => setActiveTab("invitations")}>Invite teammates</button>
+                  {manager ? <button type="button" className="mt-2 min-h-11 rounded-full border border-(--line) px-4 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={() => setActiveTab("invitations")}>Invite teammates</button>
                     : <p className="mt-2 text-xs text-(--ink-2)">Ask a workspace owner or admin to invite teammates.</p>}
                 </li>
                 <li className="min-w-0">
                   <h3 className="text-sm font-semibold">2. Collaborate in a room</h3>
                   <p className="mt-1 text-xs text-(--ink-2)">Choose room members, chat live, and select shared notes for employee work. Execution still needs human approval.</p>
-                  {onOpenChat && <button type="button" className="mt-2 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenChat}>Open shared rooms</button>}
+                  {onOpenChat && <button type="button" className="mt-2 min-h-11 rounded-full border border-(--line) px-4 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenChat}>Open shared rooms</button>}
                 </li>
                 <li className="min-w-0">
                   <h3 className="text-sm font-semibold">3. Connect Slack deliberately</h3>
                   <p className="mt-1 text-xs text-(--ink-2)">An owner manages the installation in Apps. Each member links their own identity and reviews exact-thread intake. Room sharing and outbound messages require separate review.</p>
-                  {onOpenApps && <button type="button" className="mt-2 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenApps}>Open Slack setup</button>}
+                  {onOpenApps && <button type="button" className="mt-2 min-h-11 rounded-full border border-(--line) px-4 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenApps}>Open Slack setup</button>}
                 </li>
               </ol>
-              {onOpenAgents && <button type="button" className="mt-4 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenAgents}>Set up the team’s employees</button>}
+              {onOpenAgents && <button type="button" className="mt-4 min-h-11 rounded-full border border-(--line) px-4 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenAgents}>Set up the team’s employees</button>}
             </section>}
             {/* General Settings Tab (Workspace name & info) */}
             {membersOnly ? null : <div className={`${PANEL} ${activeTab === "settings" ? "block" : "hidden"}`}>

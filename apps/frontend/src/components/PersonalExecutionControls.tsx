@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { PersonalExecutionClient, type PersonalHarnessApproval, type PersonalHarnessRun } from "../personal-execution-client";
+import { viewButtonClass } from "./ui/button-classes";
 
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const BUTTON = viewButtonClass;
 export function PersonalExecutionControls({ workspaceId, actorId }: { workspaceId: string; actorId: string }): JSX.Element {
   return <ScopedPersonalExecutionControls key={`${workspaceId}:${actorId}`} workspaceId={workspaceId} />;
 }
@@ -31,7 +32,7 @@ function ScopedPersonalExecutionControls({ workspaceId }: { workspaceId: string 
   };
   const decide = (run: PersonalHarnessRun, approval: PersonalHarnessApproval, decision: "allow" | "deny") =>
     submit(`${run.sandboxId}:${approval.requestId}:${approval.actionHash}`, () => client.decide(run, approval, decision, controller.current.signal));
-  return <section aria-label="My local CLI permission requests" className="mt-3 min-w-0 border border-(--line) p-3">
+  return <section aria-label="My local CLI permission requests" className="mt-3 min-w-0 rounded-lg border border-(--line) p-3">
     <h4 className="font-medium">My local CLI permissions</h4>
     <p className="mt-2 text-xs text-(--ink-2)">Only the verified machine owner can use these controls. Allow and deny also require current server-confirmed approval authority. There is no approve-all action.</p>
     {error && <p role="status" className="mt-2 text-xs">{error}</p>}{notice && <p role="status" className="mt-2 text-xs">{notice}</p>}
@@ -42,7 +43,7 @@ function ScopedPersonalExecutionControls({ workspaceId }: { workspaceId: string 
       {run.approvals.map((approval) => {
         const key = `${run.sandboxId}:${approval.requestId}:${approval.actionHash}`;
         const done = Boolean(approval.decision || approval.consumedAt || used.current.has(key)), expired = approval.expiresAt <= now;
-        return <article key={key} className="mt-2 min-w-0 border border-(--line) bg-(--paper) p-3">
+        return <article key={key} className="mt-2 min-w-0 rounded-(--radius-card) border border-(--line) bg-(--paper) p-3">
           <p className="wrap-break-word text-xs font-medium">{approval.title}</p><pre className="mt-2 whitespace-pre-wrap wrap-break-word text-xs">{approval.detail}</pre>
           <p className="mt-2 text-xs text-(--ink-2)">{approval.reviewIncomplete ? "Complete safe review is unavailable. Approval is disabled." : "Complete sanitized request. The decision binds its source action hash and expiry."}</p>
           <p className="mt-1 text-xs text-(--ink-2)">Frozen grant v{run.grantVersion} · machine revision {run.machineRevision}</p>

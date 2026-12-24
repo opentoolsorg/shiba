@@ -232,7 +232,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 </select></label>
               <label className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-(--muted-foreground-2)">Reference</span>
                 <input value={itemRef} maxLength={256} onChange={(event) => setItemRef(event.target.value)} className="min-h-11 rounded border border-(--border-1) bg-(--section) px-3" /></label>
-              <button type="submit" disabled={itemBusy || !itemRef.trim()} className="min-h-11 rounded bg-(--primary) px-4 font-semibold text-(--primary-text) disabled:opacity-50">Add</button>
+              <button type="submit" disabled={itemBusy || !itemRef.trim()} className="min-h-11 rounded-full bg-(--primary) px-4 font-semibold text-(--primary-text) disabled:opacity-50">Add</button>
             </form>
             <p className="text-xs text-(--muted-foreground-2)">Adding an item links it to this space. It does not grant tool access.</p>
             {itemError ? <p role="alert" className="text-xs text-(--danger)">{itemError}</p> : null}
@@ -276,7 +276,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 input.scrollIntoView({ behavior: "smooth", block: "center" });
               }
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full bg-(--primary) px-3 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) shadow-card"
           >
             <Plus className="size-3.5" /> New Space
           </button>
@@ -314,7 +314,7 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 ))}
               </div>
             </fieldset>
-            <button type="button" disabled={busy} onClick={() => void createSpace()} className="self-start bg-(--primary) text-(--primary-text) min-h-10 rounded-button text-[13px] font-semibold px-4 flex items-center gap-2 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => void createSpace()} className="self-start bg-(--primary) text-(--primary-text) min-h-10 rounded-full text-[13px] font-semibold px-4 flex items-center gap-2 disabled:opacity-50">
               <Plus aria-hidden className="size-4" />
               Create Space
             </button>

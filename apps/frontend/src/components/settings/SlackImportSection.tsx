@@ -118,7 +118,7 @@ export function SlackImportSection({ workspaceId }: { workspaceId?: string }): J
               aria-label="Slack import target room"
               value={roomId}
               onChange={(event) => setRoomId(event.target.value)}
-              className="min-h-11 border border-(--border-1) bg-(--input) px-2 text-sm"
+              className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--input) px-2 text-sm"
             >
               {rooms.length === 0 ? <option value="">No rooms yet</option> : null}
               {rooms.map((room) => (
@@ -134,7 +134,7 @@ export function SlackImportSection({ workspaceId }: { workspaceId?: string }): J
               aria-label="Slack team ID"
               value={slackTeamId}
               onChange={(event) => setSlackTeamId(event.target.value)}
-              className="min-h-11 border border-(--border-1) bg-(--input) px-2 font-mono text-sm"
+              className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--input) px-2 font-mono text-sm"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs text-(--fg)">
@@ -143,13 +143,13 @@ export function SlackImportSection({ workspaceId }: { workspaceId?: string }): J
               aria-label="Slack channel ID"
               value={slackChannelId}
               onChange={(event) => setSlackChannelId(event.target.value)}
-              className="min-h-11 border border-(--border-1) bg-(--input) px-2 font-mono text-sm"
+              className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--input) px-2 font-mono text-sm"
             />
           </label>
           <button
             type="submit"
             disabled={busy || !roomId || !slackTeamId.trim() || !slackChannelId.trim()}
-            className="self-start border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-(--primary-soft) px-3 py-2 text-xs font-semibold text-(--text-link) disabled:opacity-50"
+            className="self-start rounded-full border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-(--primary-soft) px-3 py-2 text-xs font-semibold text-(--text-link) disabled:opacity-50"
           >
             {busy ? "Starting…" : "Start Slack import"}
           </button>
@@ -168,7 +168,7 @@ export function SlackImportSection({ workspaceId }: { workspaceId?: string }): J
                 type="button"
                 disabled={busy}
                 onClick={() => void cancelJob()}
-                className="border border-(--border-1) px-2 py-1 text-[12px]"
+                className="rounded-full border border-(--border-1) px-2 py-1 text-[12px]"
               >
                 Cancel import
               </button>

@@ -3,9 +3,10 @@ import type { ConnectedComputer, PairingTokenResponse } from "@shiba/shared";
 import { currentPersonalAccounts, PersonalExecutionClient, personalGrantAvailable, type PersonalExecutionGrant } from "../personal-execution-client";
 import { isDesktopShell } from "../desktop-status";
 import { PersonalExecutionControls } from "./PersonalExecutionControls";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
-const FIELD = "mt-1 min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) p-2 text-sm";
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const FIELD = `mt-1 ${fieldClass}`;
+const BUTTON = viewButtonClass;
 // The same shell-wide rule as Remote Access: a desktop window never mints or
 // shows a single-use code, whichever bridge version it runs.
 const SHELL_PAIRING_INSTRUCTION = "Open this Shiba in your browser to generate a personal pairing code. This window never creates or shows one.";
@@ -132,7 +133,7 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
     setNotice("Computer unpaired. Reloaded grants must be reviewed before another task."); await reload();
   });
 
-  return <section aria-label="Personal Claude or Codex execution" className="min-w-0 border border-(--line) bg-(--card) p-3">
+  return <section aria-label="Personal Claude or Codex execution" className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card) p-3">
     <h4 className="font-medium">Use my own Claude or Codex</h4>
     <p className="mt-2 text-xs text-(--ink-2)">Only your paired computer and explicitly selected native subscription account can run this public repository task. There is no deployment account or cloud fallback.</p>
     {error && <p role="alert" className="mt-2 text-xs text-(--danger-fg)">{error}</p>}
@@ -159,8 +160,8 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
             <button type="button" className={`${BUTTON} mt-2`} disabled={busy || !pairHarness || !/^[a-f0-9]{64}$/.test(pairFingerprint.trim())} onClick={() => { void pair(); }}>Generate my personal pairing code</button>
           </>
         )}
-        {pairing && !inShell && <div className="mt-2 min-w-0 border border-(--line) p-2"><p className="text-xs">Run this on your own computer. This single-use code expires in 15 minutes and stays only in this open setup.</p><pre className="mt-2 whitespace-pre-wrap break-all text-xs">{pairing.connectCommand}</pre><button type="button" className={`${BUTTON} mt-2`} onClick={() => setPairing(null)}>Hide pairing code</button></div>}
-        {computers.length > 0 && <ul aria-label="My personal computers" className="mt-3 space-y-2">{computers.map((computer) => <li key={computer.machineId} className="flex flex-wrap items-center justify-between gap-2 border border-(--line) p-2 text-xs"><span className="min-w-0 break-all">{computer.hostname} · {computer.status} · {computer.machineId.slice(-8)}</span><button type="button" className={`${BUTTON} max-w-full break-all`} disabled={busy} onClick={() => { void unpair(computer); }}>Unpair computer {computer.hostname}</button></li>)}</ul>}
+        {pairing && !inShell && <div className="mt-2 min-w-0 rounded-lg border border-(--line) p-2"><p className="text-xs">Run this on your own computer. This single-use code expires in 15 minutes and stays only in this open setup.</p><pre className="mt-2 whitespace-pre-wrap break-all text-xs">{pairing.connectCommand}</pre><button type="button" className={`${BUTTON} mt-2`} onClick={() => setPairing(null)}>Hide pairing code</button></div>}
+        {computers.length > 0 && <ul aria-label="My personal computers" className="mt-3 space-y-2">{computers.map((computer) => <li key={computer.machineId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--line) p-2 text-xs"><span className="min-w-0 break-all">{computer.hostname} · {computer.status} · {computer.machineId.slice(-8)}</span><button type="button" className={`${BUTTON} max-w-full break-all`} disabled={busy} onClick={() => { void unpair(computer); }}>Unpair computer {computer.hostname}</button></li>)}</ul>}
         <form onSubmit={create} className="mt-3 flex min-w-0 flex-col gap-3">
           <label className="text-xs">Locally observed account<select className={FIELD} value={accountId} disabled={busy} onChange={(event) => { setAccountId(event.target.value); setModel(""); setConsent(false); setHostingConsent(false); }}><option value="">Choose your computer and observed account</option>{accounts.map(({ computer, account, id }) => <option key={id} value={id}>{computer.hostname} · {account.harness} · account {account.accountFingerprint.slice(0, 10)} · CLI {account.cliVersion}</option>)}</select></label>
           {accounts.length === 0 && <p className="text-xs text-(--ink-2)">No idle personal computer with fresh supported account proof is available. Pair your computer and use the daemon's personal account inspection, then reload.</p>}

@@ -5678,7 +5678,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 type="button"
                 onClick={() => setCommandMenuOpen(true)}
                 aria-label="Open command menu"
-                className="shiba-command-trigger min-h-11 sm:min-h-9 touch:min-h-11 justify-center rounded-(--radius-button) border border-(--border-1) bg-(--card) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) flex items-center gap-2 px-3 text-xs transition-colors"
+                className="shiba-command-trigger min-h-11 sm:min-h-9 touch:min-h-11 justify-center rounded-full border border-(--border-1) bg-(--card) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) flex items-center gap-2 px-3 text-xs transition-colors"
               >
                 <svg
                   aria-hidden="true"
@@ -5724,7 +5724,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 if (identityIssue) retryIdentity();
                 else if (privateDataEnabled) agent.reconnect();
               }}
-              className="shrink-0 touch:min-h-11 px-3 py-1 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-(--card) text-(--destructive-fg) font-medium hover:bg-(--destructive-soft) transition-colors"
+              className="shrink-0 touch:min-h-11 px-3 py-1 rounded-full border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-(--card) text-(--destructive-fg) font-medium hover:bg-(--destructive-soft) transition-colors"
             >
               Retry now
             </button>
@@ -5834,7 +5834,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     </p>
                     <button
                       type="button"
-                      className="mt-4 min-h-11 border border-(--border-1) px-4"
+                      className="mt-4 min-h-11 rounded-full border border-(--border-1) px-4"
                       onClick={() => {
                         void teamDirectory.refresh();
                       }}
@@ -5844,7 +5844,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     {roomLinkProblem && (teamWorkspaceId || restrictedTeamMember) ? (
                       <button
                         type="button"
-                        className="ml-3 min-h-11 border border-(--border-1) px-4"
+                        className="ml-3 min-h-11 rounded-full border border-(--border-1) px-4"
                         onClick={roomRoute.clear}
                       >
                         {teamWorkspace ? `Open ${teamWorkspace.name}` : "Open my workspaces"}
@@ -5852,7 +5852,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     ) : (
                       <button
                         type="button"
-                        className="ml-3 min-h-11 border border-(--border-1) px-4"
+                        className="ml-3 min-h-11 rounded-full border border-(--border-1) px-4"
                         onClick={() => {
                           roomRoute.clear();
                           employeeRoute.clearForWorkspaceSelection("");
@@ -5910,7 +5910,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 {restrictedTeamMember ? null : (
                   <button
                     type="button"
-                    className="mr-3 mt-4 min-h-11 border border-(--border-1) px-4"
+                    className="mr-3 mt-4 min-h-11 rounded-full border border-(--border-1) px-4"
                     onClick={() => {
                       roomRoute.clear();
                       employeeRoute.clearForWorkspaceSelection("");
@@ -5922,7 +5922,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 )}
                 <button
                   type="button"
-                  className="mt-4 min-h-11 border border-(--border-1) px-4"
+                  className="mt-4 min-h-11 rounded-full border border-(--border-1) px-4"
                   onClick={() => openView("threads")}
                 >
                   Open team chat
@@ -5931,7 +5931,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   // The company brain is team data, so it stays one click away in a team.
                   <button
                     type="button"
-                    className="ml-3 min-h-11 border border-(--border-1) px-4"
+                    className="ml-3 min-h-11 rounded-full border border-(--border-1) px-4"
                     onClick={() => setMemoryView("brain")}
                   >
                     Open Company brain
@@ -6517,7 +6517,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                             <button
                               type="button"
                               onClick={() => setMainView("approvals")}
-                              className="min-h-9 shrink-0 rounded-(--radius-button) px-3 text-xs font-medium text-(--warning-fg) transition-colors hover:bg-(--secondary) touch:min-h-11"
+                              className="min-h-9 shrink-0 rounded-full px-3 text-xs font-medium text-(--warning-fg) transition-colors hover:bg-(--secondary) touch:min-h-11"
                             >
                               Review
                             </button>
@@ -6833,7 +6833,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                             role="alertdialog"
                             aria-modal="false"
                             aria-label="Replace unsent task"
-                            className="mx-3 mt-3 border border-(--border-1) bg-(--card) p-3 text-xs text-(--fg)"
+                            className="mx-3 mt-3 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-3 text-xs text-(--fg)"
                           >
                             <p>Replace the unsent task with your saved first task draft?</p>
                             <div className="mt-2 flex gap-3">
@@ -7394,7 +7394,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             ) : mainView === "providers" ? (
               restrictedTeamMember ? (
                 <section
-                  className="m-4 border border-(--border-1) bg-(--card) p-6 text-sm text-(--fg)"
+                  className="m-4 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-6 text-sm text-(--fg)"
                   aria-label="Personal provider setup unavailable"
                 >
                   <h1 className="text-xl font-medium">
@@ -7552,7 +7552,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <button
                       type="button"
-                      className="m-4 mb-0 min-h-11 self-start border border-(--border-1) px-3 text-xs"
+                      className="m-4 mb-0 min-h-11 self-start rounded-full border border-(--border-1) px-3 text-xs"
                       onClick={() => employeeRoute.close()}
                     >
                       Back to employees
@@ -7740,14 +7740,14 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 <div className="flex items-center justify-end gap-3">
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-(--radius-button) text-sm font-medium text-(--muted-foreground-2) hover:text-(--fg) bg-(--card) border border-(--border-1) transition-colors"
+                    className="px-4 py-2 rounded-full text-sm font-medium text-(--muted-foreground-2) hover:text-(--fg) bg-(--card) border border-(--border-1) transition-colors"
                     onClick={() => setShowClearModal(false)}
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-(--radius-button) text-sm font-semibold text-(--destructive-text) bg-(--destructive) hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-card"
+                    className="px-4 py-2 rounded-full text-sm font-semibold text-(--destructive-text) bg-(--destructive) hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-card"
                     onClick={confirmClearAll}
                   >
                     Yes, Clear History

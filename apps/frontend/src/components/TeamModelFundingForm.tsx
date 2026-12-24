@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type JSX } from "react";
 import { parseMicroUsd, formatMicroUsd, teamModelMaximumDebitMicroUsd, type TeamModelFundingInput } from "@shiba/shared";
 import { TEAM_MODEL_COST_DISCLOSURE } from "./TeamModelMoneyDetails";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
-const FIELD = "mt-1 min-h-11 min-w-0 w-full border border-(--input-line) bg-(--paper) px-3 py-2 text-sm";
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const FIELD = `mt-1 ${fieldClass}`;
+const BUTTON = viewButtonClass;
 
 /** Preparing a review never enables funding or starts a model request. */
 export function TeamModelFundingForm({ model, employees, actors, disabled, onChanged, onPrepare }: {
