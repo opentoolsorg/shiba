@@ -47,29 +47,48 @@ async function embed(env: VectorEnv, input: string[]): Promise<number[][]> {
   return vectors;
 }
 
+/** Recognize input-specific errors, not outages, rate limits or malformed model responses.
+ * Workers AI documents codes 3006 (request too large) and 5004 (invalid data).
+ * The binding may expose a code only in the Error message.
+ */
+function isInputRejection(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const response = error as { status?: unknown; statusCode?: unknown; code?: unknown; message?: unknown };
+  const status = response.status ?? response.statusCode;
+  if (status === 413 || status === 422) return true;
+  // An explicit retryable/unavailable status takes precedence over a message.
+  if (typeof status === "number" && status !== 400) return false;
+  if (response.code === 3006 || response.code === "3006" || response.code === 5004 || response.code === "5004")
+    return true;
+  return typeof response.message === "string" && /^(?:\w+Error:\s*)?\[?(?:3006|5004)\]?(?::|\s)/.test(response.message);
+}
+
 /**
- * The vectors of the texts the model takes. One refused text fails its whole call, so a failed
- * batch is halved until that text is alone. A text is refused when it fails alone twice, and the
- * model takes a known text after each failure. When the known text fails, the model is down: this
- * throws, and no text counts as refused.
+ * The vectors of the texts the model takes. An input-rejected batch is
+ * halved until the refused text is alone. Permanent refusal requires two input-specific
+ * failures, and the model must take a known text after each failure. All other failures throw
+ * so the caller leaves the text pending for a later run.
  */
 async function embedAccepted(
   env: VectorEnv,
   texts: ContextText[],
-  tryAgain = true,
+  previousInputRejection?: boolean,
 ): Promise<VectorizeVector[]> {
   try {
     // The prefix is the document form the model expects.
     const values = await embed(env, texts.map(({ text }) => `title: none | text: ${text}`));
     return texts.map(({ id, metadata }, index) => ({ id, metadata, values: values[index]! }));
   } catch (error) {
+    const inputRejection = isInputRejection(error);
     if (texts.length > 1) {
+      if (!inputRejection) throw error;
       const middle = texts.length >> 1;
       const first = await embedAccepted(env, texts.slice(0, middle));
       return [...first, ...(await embedAccepted(env, texts.slice(middle)))];
     }
     await embed(env, [KNOWN_GOOD_TEXT]);
-    if (tryAgain) return embedAccepted(env, texts, false);
+    if (previousInputRejection === undefined) return embedAccepted(env, texts, inputRejection);
+    if (!inputRejection || !previousInputRejection) throw error;
     console.error(
       `the embedding model refused ${texts[0]?.id}`,
       error instanceof Error ? error.message : String(error),

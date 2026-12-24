@@ -354,6 +354,11 @@ describe("brain extraction model output", () => {
     expect(claims.map((item) => item.subject)).toEqual(lines.map((line) => line.split(" ")[0]));
   });
 
+  it("fails an incomplete answer without a whole valid claim", async () => {
+    await expect(run({ response: '{"claims":[' })).rejects.toThrow(/incomplete answer/);
+    await expect(run({ response: '{"claims":[]}' })).resolves.toEqual([]);
+  });
+
   it("keeps the whole claims of a short text when the answer is cut off", async () => {
     const claims = await run({
       response:

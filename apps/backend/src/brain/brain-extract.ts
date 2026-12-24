@@ -166,7 +166,12 @@ async function askForClaims(
   if (!cut) return parseBrainExtraction(output);
   // The text holds more facts than one answer has room for. Ask again about each half, so the
   // facts after the cut are read too. Text this short keeps the claims that arrived whole.
-  if (input.length < MIN_SPLIT_CHARS) return cut;
+  if (input.length < MIN_SPLIT_CHARS) {
+    // An incomplete answer with no complete valid claim is not evidence of an empty source.
+    // Let the queue retry without retiring any earlier claims for this version.
+    if (!cut.length) throw new Error("Brain extraction returned an incomplete answer without claims.");
+    return cut;
+  }
   const claims: BrainExtractedClaim[] = [];
   for (const half of splitBrainText(input, Math.ceil(input.length / 2)))
     claims.push(...(await askForClaims(env, sourceLabel, half)));
