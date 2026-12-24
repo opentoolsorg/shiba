@@ -23,6 +23,8 @@ export interface BrowserSnapshot {
   settled: boolean;
   cookieBannerRejected: boolean;
   botCheck: BrowserBotCheck;
+  /** Set for an employee's browser when a person must act on this page. */
+  needsPerson?: "human check" | "sign-in";
   elements: BrowserSnapshotElement[];
 }
 

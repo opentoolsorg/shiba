@@ -47,6 +47,7 @@ export * from "./device-auth.js";
 export * from "./discord-installations.js";
 export * from "./dry-run.js";
 export * from "./employee-bundles.js";
+export * from "./employee-files.js";
 export * from "./employee-goals.js";
 export * from "./employee-runtime.js";
 export * from "./employee-surfaces.js";

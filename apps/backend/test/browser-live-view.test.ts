@@ -702,7 +702,7 @@ describe("dashboard browser access", () => {
     const { browser, page } = rendering();
     await f.command({ kind: "open", runId: owner, url: site });
     expect(acquire.mock.calls[0]?.[1]).toMatchObject({
-      guardrails: { allowedDomains: ["accounts.example.test"] },
+      guardrails: { allowedDomains: expect.arrayContaining(["example.test", "*.example.test"]) },
     });
     expect(
       await f.command({
@@ -1731,5 +1731,74 @@ describe("browser snapshot safety contracts", () => {
         .success,
     ).toBe(false);
     expect(browserStepsSchema.safeParse([{ kind: "wait", ms: 100 }]).success).toBe(true);
+  });
+});
+
+describe("sign-in saved on hand-back", () => {
+  const profile = { orgId: "self-hosted", employeeId: "employee-hb" };
+  const cookie = { name: "session", value: "after-login", domain: ".example.test", path: "/", expires: 4102444800, httpOnly: true, secure: true };
+  const control = (f: ReturnType<typeof fixture>, action: "takeover" | "handback") =>
+    f.command({ kind: "control", actor: owner, runId: owner, control: { action } });
+  const rows = (f: ReturnType<typeof fixture>) =>
+    f.db.prepare("SELECT origin FROM browser_profile_states WHERE employee_id = ?").all("employee-hb") as Array<{ origin: string }>;
+
+  it("saves cookies that arrive after the last input", async () => {
+    const f = fixture();
+    const first = rendering();
+    await f.command({ kind: "open", runId: owner, url: site, profile });
+    await control(f, "takeover");
+    first.cookies.push(cookie);
+    expect(rows(f)).toEqual([]);
+    expect(await control(f, "handback")).toEqual({ state: "live" });
+    expect(rows(f)).toEqual([{ origin: site }]);
+    const second = rendering();
+    await f.command({ kind: "open", runId: owner, url: site, profile });
+    expect(second.page.setCookie).toHaveBeenCalledWith(expect.objectContaining({ value: "after-login", domain: ".example.test" }));
+  });
+  it("does not save a Google session as the employee's sign-in", async () => {
+    const f = fixture();
+    const first = rendering();
+    await f.command({ kind: "open", runId: owner, url: site, profile });
+    await control(f, "takeover");
+    first.cookies.push({ ...cookie, domain: ".google.com" });
+    first.page.setUrl("https://accounts.google.com/signin");
+    expect(await control(f, "handback")).toEqual({ state: "live" });
+    expect(rows(f)).toEqual([]);
+  });
+  it("still hands back when the browser cannot be read", async () => {
+    const f = fixture();
+    const first = rendering();
+    await f.command({ kind: "open", runId: owner, url: site, profile });
+    await control(f, "takeover");
+    first.page.cookies.mockRejectedValueOnce(new Error("gone"));
+    expect(await control(f, "handback")).toEqual({ state: "live" });
+    expect(await f.command({ kind: "frame", actor: owner })).toMatchObject({ state: "live" });
+  });
+});
+
+describe("help from a person", () => {
+  const employeeId = "cag-0123456789abcdef01234567";
+  const profile = { orgId: "self-hosted", employeeId };
+  const opened = (f: ReturnType<typeof fixture>, use = true) =>
+    f.command({ kind: "open", runId: owner, url: site, ...(use ? { profile } : {}) }) as Promise<{ snapshot: { needsPerson?: string } }>;
+  const live = async (f: ReturnType<typeof fixture>) => (await f.command({ kind: "frame", actor: owner }) as { state: string }).state;
+
+  it("waits 15 minutes for the person, and 3 minutes in Chat", async () => {
+    const start = 1_800_000_000_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    const f = fixture();
+    rendering();
+    expect((await opened(f)).snapshot.needsPerson).toBe("sign-in");
+    expect(acquire.mock.calls.at(-1)?.[1]).toMatchObject({ keep_alive: 15 * 60_000 + 30_000 });
+    await f.command({ kind: "read" });
+    clock.mockReturnValue(start + 14 * 60_000);
+    expect(await live(f)).toBe("live");
+    clock.mockReturnValue(start + 15 * 60_000);
+    expect(await live(f)).toBe("closed");
+    rendering();
+    expect((await opened(f, false)).snapshot.needsPerson).toBeUndefined();
+    expect(acquire.mock.calls.at(-1)?.[1]).toMatchObject({ keep_alive: 3 * 60_000 + 30_000 });
+    clock.mockReturnValue(start + 18 * 60_000);
+    expect(await live(f)).toBe("closed");
   });
 });

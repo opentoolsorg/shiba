@@ -97,6 +97,22 @@ After every five completed replies in a conversation, a model can review the cha
 
 When you clear a conversation, Shiba removes the memories that this review created. It keeps the memories that you added.
 
+## Files that an employee keeps
+
+An AI employee can keep files between your tasks, such as a price list or its own notes. It finds them in the folder `employee-files` at the start of a task. Shiba saves what the employee changed there when the task succeeds.
+
+To see the files, open the employee and select **Computer**. Under **Saved files** you can download a file, remove one, or remove all of them. You cannot undo a removal.
+
+- Only you can see the files. Each person has a separate set with the same employee.
+- It works for cloud tasks that you start in the dashboard and that have no repository.
+- Tasks in a shared room, in a team workspace, from Slack or from a routine do not use the files.
+- An employee can keep 64 files, up to 1 MB each and 8 MB in total.
+- When a task fails or you cancel it, the files stay as they were.
+- When two tasks end at the same time, Shiba keeps the changes of both. If both changed the same file, the last one stays.
+- When you delete the employee, Shiba deletes its files.
+
+If you host Shiba, this needs the database step `0121_employee_workspaces.sql` and the Cloudflare sandbox.
+
 ## Export or wipe your memory
 
 Go to **Settings → General → Your memory** to export or delete your own saved facts and session summaries. API keys cannot do this.

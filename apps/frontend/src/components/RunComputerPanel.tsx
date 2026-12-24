@@ -195,6 +195,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
         stream?.close();
         streamActive = false;
         streamReady = false;
+        pollingStarted = false;
         return;
       }
       if (!streamActive) startPolling();
@@ -203,7 +204,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
     let streamReady = false;
     let pollingStarted = false;
     const startPolling = () => {
-      if (pollingStarted || streamReady || scope.closed) return;
+      if (pollingStarted || streamReady || scope.closed || document.hidden) return;
       pollingStarted = true;
       void poll();
     };
@@ -212,6 +213,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
       stream.addEventListener("ready", () => {
         streamReady = true;
         streamActive = true;
+        pollingStarted = false;
         window.clearTimeout(timer);
         setMessage("");
       });
@@ -235,9 +237,11 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
         } catch { /* malformed control events are ignored */ }
       });
       stream.addEventListener("error", () => {
-        if (!streamReady && !scope.closed) {
+        // CLOSED means the browser gave up, for example after a refused reconnect.
+        if ((!streamReady || stream?.readyState === 2) && !scope.closed) {
           stream?.close();
           streamActive = false;
+          streamReady = false;
           startPolling();
         } else if (!scope.closed) {
           setMessage("Reconnecting the live screen…");

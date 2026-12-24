@@ -4809,6 +4809,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     );
     return [...mine].sort((a, b) => b.createdAt - a.createdAt);
   }, [retainedRuns, customAgentId]);
+  // Rows stay on screen while the next scope loads, so a run's link must carry
+  // the session its own answer came from — not the one just selected.
+  const runsSourceSession = runsSession ?? selectedSessionId;
   const botRunRows = useMemo(
     () =>
       botRuns.slice(0, 8).map((run) => ({
@@ -4817,12 +4820,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         task: run.task,
         createdAt: run.createdAt,
         updatedAt: run.updatedAt,
+        computer: run.computer,
+        computerDisplay: run.computerDisplay,
+        sessionId: runsSourceSession,
       })),
-    [botRuns],
+    [botRuns, runsSourceSession],
   );
-  // Rows stay on screen while the next scope loads, so a run's link must carry
-  // the session its own answer came from — not the one just selected.
-  const runsSourceSession = runsSession ?? selectedSessionId;
   // Runs are stored per session and the deliverable route reads only the session
   // it is given, so every captured file carries the conversation that owns it.
   const botRunOutputs = useMemo(

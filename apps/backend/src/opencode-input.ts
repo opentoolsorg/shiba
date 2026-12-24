@@ -37,6 +37,8 @@ const codingTaskInputSchema = z.object({
   sandboxProvider: z.string().min(1).max(64).optional(),
   customAgentId: z.string().min(1).max(128).optional(),
   customAgentVersion: z.number().int().positive().optional(),
+  /** Worker-authored: this private task reads and saves its employee's lasting files. */
+  employeeFiles: z.literal(true).optional(),
   skillPins: z.array(z.object({
     skillId: z.string().regex(/^skill-[a-f0-9]{24}$/),
     version: z.number().int().positive(),

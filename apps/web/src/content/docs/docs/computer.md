@@ -3,7 +3,7 @@ title: Cloud computer
 description: Give one approved cloud run a temporary desktop, watch its screen, take control for a manual step, and find the recording afterwards.
 ---
 
-A cloud computer is a temporary Linux desktop with a browser, inside one approved cloud run. Use it when a task needs a screen and you want to watch or step in. It starts when the run starts. When the run ends, the desktop, its browser profile and any unsaved files are deleted.
+A cloud computer is a temporary Linux desktop with a browser, inside one approved cloud run. Use it when a task needs a screen and you want to watch or step in. It starts when the run starts. When the run ends, the desktop, its browser profile and any unsaved files are deleted. An AI employee can keep some files for its next task. See [Files that an employee keeps](/docs/context-and-memory/#files-that-an-employee-keeps).
 
 ## Request a computer
 

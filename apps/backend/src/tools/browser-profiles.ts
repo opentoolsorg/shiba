@@ -35,6 +35,7 @@ export function normalizeBrowserProfileState(origin: string, cookies: CookiePara
       name: cookie.name,
       value: cookie.value,
       url: origin,
+      ...(cookie.domain?.startsWith(".") ? { domain: cookie.domain } : {}),
       ...(cookie.path ? { path: cookie.path } : {}),
       ...(cookie.secure !== undefined ? { secure: cookie.secure } : {}),
       ...(cookie.httpOnly !== undefined ? { httpOnly: cookie.httpOnly } : {}),

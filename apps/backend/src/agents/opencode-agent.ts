@@ -62,7 +62,7 @@ import type { RunSignal } from "@shiba/shared";
 import { boundTail, parseGitHubRepoUrl, redactSecrets } from "../security.js";
 import { captureBrowserE2eEvidence, formatBrowserE2ePrSection } from "../browser-e2e/capture.js";
 import { captureRunPreview } from "../screenshot.js";
-import { guardRunEnvLeak, openRunEnv, runEnvDiffLeakName, runEnvScrubber } from "../run-env-seal.js";
+import { guardRunEnvLeak, openRunEnv, runEnvDiffLeakName, runEnvLeakName, runEnvScrubber } from "../run-env-seal.js";
 import { openRunAttachment } from "../run-attachments.js";
 import { assertChildDispatchAuthorized } from "../child-dispatch.js";
 import { createSlackRunProgress } from "../slack.js";
@@ -81,6 +81,7 @@ import { isQuietRoutine } from "../routine-outcome.js";
 import { recordBlockedWrite } from "../dry-run.js";
 import { DASHBOARD_ORG_ID } from "../org-request-auth.js";
 import { saveRunComputerRecording, saveRunComputerScreenshot } from "../run-computer-output.js";
+import { type EmployeeFileChanges, EmployeeFilesError, type EmployeeFilesRef, loadEmployeeFiles, saveEmployeeFiles } from "../employee-files.js";
 import { log } from "../obs/log.js";
 
 export async function pinSandboxEgress(
@@ -398,6 +399,10 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           let result: CodingTaskResult;
           let computerScreenshot: string | undefined;
           let computerRecording: string | undefined;
+          const employeeFilesRef: EmployeeFilesRef | undefined = input.employeeFiles && input.customAgentId && input.initiatorUserId
+            ? { orgId: input.orgId ?? DASHBOARD_ORG_ID, employeeId: input.customAgentId, ownerId: input.initiatorUserId } : undefined;
+          let employeeFileChanges: EmployeeFileChanges | undefined;
+          let employeeFilesLeak = false;
           if (verifyStandinEnabled(this.env)) {
             result = await runVerifyStandInTask(input, emit);
           } else {
@@ -532,6 +537,14 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
                     exportComputerRecording: async (recordingBase64) => { computerRecording = recordingBase64; },
                   }
                 : {}),
+              ...(employeeFilesRef ? {
+                loadEmployeeFiles: () => loadEmployeeFiles(this.env, employeeFilesRef),
+                onEmployeeFiles: (changes: EmployeeFileChanges) => {
+                  employeeFileChanges = changes;
+                  employeeFilesLeak = runEnv !== undefined && changes.files.some((file) =>
+                    runEnvLeakName(file.encoding === "base64" ? atob(file.content) : file.content, runEnv) !== undefined);
+                },
+              } : {}),
               // T44: an oversize diff lands in R2 instead of being truncated
               // away — the settle receipt carries this key.
               exportDiff: async (diff) => {
@@ -650,6 +663,13 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             }
             noteSignal("pr.opened", pullUrl);
           }
+          // Last: a task that failed above must not change what the employee keeps.
+          if (employeeFilesRef && result.status === "completed" && !verifyStandinEnabled(this.env)) {
+            const note = employeeFilesLeak
+              ? "The employee's saved files did not change: one contains the value of an approved environment variable."
+              : await this.keepEmployeeFiles(employeeFilesRef, employeeFileChanges, input.runId ?? input.sandboxId);
+            if (note) result = { ...result, summary: `${result.summary}\n\n${note}` };
+          }
           const safeResult = this.uiResult(result);
           const quiet = isQuietRoutine({ routineRun: input.routineRun, routineOutcome: safeResult.routineOutcome, status: safeResult.status === "completed" ? "completed" : "error" });
           if (!quiet) await slackProgress?.finish(safeResult.status === "completed" ? "completed" : "error",
@@ -750,6 +770,23 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
       },
     });
     return createUIMessageStreamResponse({ stream });
+  }
+
+  /** Saves what the task changed. Returns what the person must know: a finished task stays finished when this fails. */
+  private async keepEmployeeFiles(
+    ref: EmployeeFilesRef, changes: EmployeeFileChanges | undefined, runId: string,
+  ): Promise<string | undefined> {
+    const lost = "The employee's saved files did not change:";
+    if (!changes) return `${lost} the changes of this task could not be read.`;
+    try {
+      await saveEmployeeFiles(this.env, ref, changes, runId);
+    } catch (error) {
+      log.warn("employee_files_not_saved", { runId, error: error instanceof Error ? error.message : String(error) });
+      return `${lost} ${error instanceof EmployeeFilesError ? error.message : "the save failed."}`;
+    }
+    return changes.skipped.length > 0
+      ? `These files were not kept for the next task: ${changes.skipped.slice(0, 5).join(", ")}. A link, a hidden or unusual name, or a file over 1 MB cannot be kept.`
+      : undefined;
   }
 
   /** T68: set once the run's sealed env opens; every safeText output passes through it. */

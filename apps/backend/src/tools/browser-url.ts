@@ -1,3 +1,5 @@
+import { getDomain } from "tldts";
+
 function isPrivateIpv4(part: number[]): boolean {
   if (part.length !== 4) return false;
   if (part[0] === 0 || part[0] === 10 || (part[0] ?? 0) >= 224) return true;
@@ -37,6 +39,33 @@ export function assertPublicBrowserUrl(raw: string): URL {
     throw new Error("Metadata hosts are not allowed.");
   }
   return url;
+}
+
+/** Google and Microsoft sign-in pages with their static files, for a person who signs in through Take over. */
+const SIGN_IN_DOMAINS = [
+  "accounts.google.com",
+  "*.gstatic.com",
+  "login.microsoftonline.com",
+  "login.live.com",
+  "*.msauth.net",
+  "*.msftauth.net",
+];
+
+/**
+ * The site a host belongs to: `app.example.com` and `login.example.com` are both `example.com`.
+ * Hosts under a shared suffix, such as `alice.github.io`, are each their own site.
+ */
+export function browserSite(hostname: string): string {
+  return getDomain(hostname, { allowPrivateDomains: true }) ?? hostname;
+}
+
+/** Hosts one browser session may reach: the opened site, common CDNs and the sign-in pages above. */
+export function browserGuardrails(hostname: string) {
+  const site = getDomain(hostname, { allowPrivateDomains: true });
+  return {
+    allowedDomains: [...(site ? [site, `*.${site}`] : [hostname]), ...SIGN_IN_DOMAINS],
+    allowedDomainSets: ["common-cdns"],
+  };
 }
 
 export function selectorRequiresSubmitApproval(selector: string, text?: string): boolean {

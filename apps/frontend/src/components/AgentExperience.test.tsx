@@ -527,10 +527,10 @@ describe("bot panel workflows", () => {
     expect(screen.getByText("1 task waiting for approval.")).toBeTruthy();
   });
 
-  it("says a persistent employee computer does not exist instead of offering a fake power control", async () => {
+  it("says that the machine ends with each run instead of offering a fake power control", async () => {
     render(<AgentDetailsPanel agent={withFiles} onClose={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    expect(await screen.findByText(/A persistent employee computer/)).toBeTruthy();
+    expect(await screen.findByText(/The machine itself ends with each run/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /wake|start|power|take over/i })).toBeNull();
   });
 

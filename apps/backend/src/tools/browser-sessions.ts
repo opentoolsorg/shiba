@@ -49,6 +49,11 @@ export function chatBrowserKey(threadName: string) {
   return JSON.stringify(["chat", threadName]);
 }
 
+/** One browser for each employee and actor, so the dashboard can find it without a run id. */
+export function employeeBrowserKey(profile: BrowserProfileRef, actorId: string) {
+  return JSON.stringify(["mcp-profile", profile.orgId, profile.employeeId, actorId]);
+}
+
 export function chromeBrowserKey(threadName: string) {
   return JSON.stringify(["chrome", threadName]);
 }

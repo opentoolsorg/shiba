@@ -1,5 +1,9 @@
-import type { RunStatus } from "@shiba/shared";
+import type { ComputerDisplay, RunStatus } from "@shiba/shared";
+import { EmployeeBrowserPanel } from "../BrowserPanel";
+import { useEmployeeAccessLevel } from "../employees/useEmployeeAccessLevel";
+import { RunComputerPanel } from "../RunComputerPanel";
 import { BotSectionState, botRunsScopeNote, type BotRunsScope } from "./BotPanel";
+import { EmployeeFiles } from "./EmployeeFiles";
 import { TabsPanel } from "../ui/Tabs";
 
 export interface BotPairedComputer {
@@ -32,6 +36,11 @@ export interface BotRunRow {
   task: string;
   createdAt: number;
   updatedAt: number;
+  /** This run was approved with a cloud computer. */
+  computer?: boolean;
+  computerDisplay?: ComputerDisplay;
+  /** The conversation that owns the run; the screen route needs it. */
+  sessionId?: string;
 }
 
 const RUN_TONE: Partial<Record<RunStatus, string>> = {
@@ -50,7 +59,27 @@ const relative = (timestamp: number): string => {
   return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 };
 
+/** What this employee has on screen now: its own browser, and the desktop of a running task. */
+function LiveScreen({ employee, workspaceId, run }: { employee: { id: string; name: string }; workspaceId?: string; run?: BotRunRow }) {
+  const [access] = useEmployeeAccessLevel(employee.id, workspaceId, undefined);
+  const canControlBrowser = !workspaceId || (access.status === "ready" && access.level === "manage");
+  return (
+    <section aria-labelledby="bot-computer-live" className="flex flex-col gap-2">
+      <h3 id="bot-computer-live" className="text-xs font-medium text-(--muted-foreground-2)">Live screen</h3>
+      <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
+        {canControlBrowser
+          ? `The browser and desktop show here while ${employee.name} uses them. Take control to sign in or to help, then hand back.`
+          : `The desktop shows here while ${employee.name} uses it. Only people who manage this employee can see its browser.`}
+      </p>
+      {canControlBrowser ? <EmployeeBrowserPanel employeeId={employee.id} name={employee.name} workspaceId={workspaceId} /> : null}
+      {run ? <RunComputerPanel runId={run.runId} sessionId={run.sessionId} status={run.status} display={run.computerDisplay} /> : null}
+    </section>
+  );
+}
+
 export function BotComputerTab({
+  employee,
+  workspaceId,
   runtime,
   configuredHarness,
   configuredSandbox,
@@ -61,6 +90,8 @@ export function BotComputerTab({
   onOpenRun,
   onOpenApprovals,
 }: {
+  employee?: { id: string; name: string };
+  workspaceId?: string;
   runtime?: BotRuntimeInfo;
   configuredHarness?: string;
   configuredSandbox?: string;
@@ -78,6 +109,10 @@ export function BotComputerTab({
   const waiting = pendingApprovals;
   return (
     <TabsPanel value="computer" id="agent-panel-computer" className="flex flex-col gap-4 pt-2">
+      {employee ? (
+        <LiveScreen employee={employee} workspaceId={workspaceId} run={runs.find((run) => run.computer && run.status === "running")} />
+      ) : null}
+      {employee && !workspaceId ? <EmployeeFiles employeeId={employee.id} name={employee.name} /> : null}
       <section aria-labelledby="bot-computer-where" className="flex flex-col gap-2">
         <h3 id="bot-computer-where" className="text-xs font-medium text-(--muted-foreground-2)">Where this employee runs</h3>
         <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
@@ -145,8 +180,8 @@ export function BotComputerTab({
             : "Without an override this employee runs in the deployment's sandbox: the workspace's provider, or the deployment's own fallback. Nothing starts until you approve the task."}
         </p>
         <BotSectionState>
-          A persistent employee computer — one machine an employee keeps between runs — does not exist in Shiba. Runs are created per
-          approval, so there is no employee machine to wake, reserve or take over here.
+          The machine itself ends with each run. Browser sign-ins stay with the employee.{" "}
+          {workspaceId ? "Files end with the run, because team tasks run in shared rooms." : "Saved files stay too. Everything else on the desktop ends with the run."}
         </BotSectionState>
       </section>
 

@@ -24,11 +24,28 @@ Only the signed-in owner of the thread can see or control this browser. The audi
 
 - It closes when the Chat reply ends, unless an approval is still waiting.
 - It closes after three minutes with no action from you or Shiba. Watching does not reset the timer.
+- The browser of an AI employee waits 15 minutes when a page needs a person.
 
 ### Limits
 
-- The browser stays on the hostname it opened first. A site that needs other hostnames might not work.
+- The browser stays on the site it opened first, such as `example.com` with all its hosts. It can also load common file hosts and open the sign-in pages of Google and Microsoft. Other sites are blocked.
+- A site that signs in through another company, such as Okta, might not work.
 - The panel hides query parameters and fragments in the address.
+
+## Help an AI employee
+
+An AI employee has its own browser. When a page asks for a sign-in or a human check, the employee sends you a link and stops.
+
+1. Open the link, or open the employee and select **Computer**.
+2. Select **Take over** and do the step on the page yourself. Never type the password in the chat.
+3. Select **Hand back**. Shiba saves the cookies of that site, encrypted, for this employee.
+4. Tell the employee to continue. The next time, it opens the site with the saved sign-in.
+
+You have 15 minutes. After that, ask the employee to open the page again.
+
+When you sign in through Google or Microsoft, Shiba saves only the sign-in of the site itself. It does not keep your Google or Microsoft session.
+
+In a team workspace, only people who manage the employee can see or control its browser.
 
 ## Use a saved login
 
@@ -36,7 +53,7 @@ Save a login once, then approve each use of it. Shiba never shows the password a
 
 1. Open the vault. In your personal workspace, go to **Apps** and open the **Saved logins** tab. In a team workspace that you own or administer, go to **Apps** and select **Browser logins**.
 2. Select **Add login**. Enter a label, the exact site origin, such as `https://accounts.example.com`, a username and a password.
-3. If the site asks for a code on the same page, add its **TOTP setup key**. This is the Base32 key, not the six-digit code.
+3. If the site asks for a code, add its **TOTP setup key**. This is the Base32 key, not the six-digit code.
 4. Copy the login ID.
 5. In Chat with **Browser** on, ask Shiba to open the site and sign in with that ID.
 6. Check the live address, then approve the sign-in within two minutes. After that, ask Shiba to try again.
@@ -52,7 +69,7 @@ Shared rooms, unattended work and MCP clients cannot use saved logins. A person 
 
 The page and the form must both match the saved HTTPS origin. A sibling host, a different port or a redirect to another origin does not match.
 
-Saved login works with a normal sign-in form in the main tab. Use **Take over** for a CAPTCHA, an embedded form or a login with several steps. Use it also when the form needs JavaScript to submit.
+Saved login works with a normal sign-in form in the main tab. The site can ask for the username, the password and the code on one page or on separate pages. Use **Take over** for a CAPTCHA or an embedded form. Use it also when the form needs JavaScript to submit.
 
 ### Enter a secret once
 

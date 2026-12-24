@@ -42,9 +42,11 @@ import {
   redactBrowserLoginOutput,
   submitBrowserLogin,
 } from "./browser-sign-in.js";
-import { assertPublicBrowserUrl } from "./browser-url.js";
+import { assertPublicBrowserUrl, browserGuardrails, browserSite } from "./browser-url.js";
 
 const IDLE_MS = 3 * 60_000;
+/** An employee's browser waits longer when a person must come and act. Browser Rendering allows 20 minutes. */
+const PERSON_WAIT_MS = 15 * 60_000;
 const APPROVAL_MS = 2 * 60_000;
 const SECRET_REQUEST_MS = 2 * 60_000;
 const SECRET_PURPOSE = "browser-secret";
@@ -75,6 +77,7 @@ type Session = {
   cookieBannerRejected?: boolean;
   recording?: { startedAt: number; actor: string; origin: string; steps: RecordedStep[] };
   origin?: string;
+  site?: string;
 };
 
 type ChromeCommandState = {
@@ -288,7 +291,7 @@ export class BrowserSession extends DurableObject<Env> {
     session.snapshotRevision = revision;
     session.refs = captured.refs;
     const url = displayUrl(page, session, secrets);
-    return {
+    const snapshot: BrowserSnapshot = {
       url,
       title: captured.snapshot.title,
       text: captured.snapshot.text.replace(/\s+/g, " ").trim().slice(0, 12_000),
@@ -298,6 +301,14 @@ export class BrowserSession extends DurableObject<Env> {
       botCheck: classifyBotCheck(captured.snapshot.title, captured.snapshot.text, url),
       elements: captured.snapshot.elements,
     };
+    const secretField = Object.values(captured.refs.targets).some(
+      (target) => target.tag === "input" && target.sensitive,
+    );
+    if (session.profile && (snapshot.botCheck.takeoverRecommended || secretField)) {
+      snapshot.needsPerson = snapshot.botCheck.takeoverRecommended ? "human check" : "sign-in";
+      session.expiresAt = Date.now() + PERSON_WAIT_MS;
+    }
+    return snapshot;
   }
 
   private async persistProfileState(session: Session, page: Page) {
@@ -309,6 +320,8 @@ export class BrowserSession extends DurableObject<Env> {
       return;
     }
     if (!origin.startsWith("https:")) return;
+    // A person's Google or Microsoft session must not become the employee's own sign-in.
+    if (session.site && browserSite(new URL(origin).hostname) !== session.site) return;
     if (typeof page.cookies !== "function") return;
     const cookies = await page.cookies(origin).catch(() => null);
     if (!cookies) return;
@@ -498,13 +511,14 @@ export class BrowserSession extends DurableObject<Env> {
     const { default: puppeteer } = await import("@cloudflare/puppeteer");
     const expiresAt = Date.now() + IDLE_MS;
     const { sessionId: remoteId } = await puppeteer.acquire(this.env.BROWSER, {
-      keep_alive: IDLE_MS + 30_000,
-      guardrails: { allowedDomains: [target.hostname] },
+      keep_alive: (command.profile ? PERSON_WAIT_MS : IDLE_MS) + 30_000,
+      guardrails: browserGuardrails(target.hostname),
     });
     const session: Session = {
       remoteId,
       expiresAt,
       origin: target.origin,
+      site: browserSite(target.hostname),
       ...(command.profile ? { profile: command.profile } : {}),
     };
     let browser: Browser | undefined;
@@ -768,6 +782,11 @@ export class BrowserSession extends DurableObject<Env> {
           return json({ key, url: null, bytes: png.byteLength });
         }
         case "control": {
+          if (command.control.action === "handback") {
+            await this.persistProfileState(session, page);
+            await this.save(session);
+            return json(this.state(session, command.actor));
+          }
           if (command.control.action !== "input") break;
           const input = command.control.input;
           const preClick =
@@ -1250,6 +1269,9 @@ export class BrowserSession extends DurableObject<Env> {
             command.runId,
             controller ? "browser_takeover" : "browser_handback",
           );
+          // The site often answers a sign-in after the last input, so save the cookies again here.
+          if (!controller && session.profile)
+            await this.browserPage(session, command).catch(() => undefined);
         }
         return json(this.state(session, command.actor));
       }
@@ -1282,7 +1304,7 @@ export class BrowserSession extends DurableObject<Env> {
         throw new BrowserCommandError("Take over the browser before sending input.");
     }
     if (command.kind !== "frame") {
-      const expiresAt = Date.now() + IDLE_MS;
+      const expiresAt = Math.max(session.expiresAt, Date.now() + IDLE_MS);
       await this.save(session, expiresAt);
       session = { ...session, expiresAt };
     }

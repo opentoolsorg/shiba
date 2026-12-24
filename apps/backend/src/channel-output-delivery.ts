@@ -1,4 +1,5 @@
 import { deliverableMediaType, isSafeDeliverablePath, parseChatThreadName, type DelegatedRun } from "@shiba/shared";
+import { dashboardOrigin } from "./app-host-routing.js";
 import { teamsTaskOutputAdapter } from "./channels/teams/connection.js";
 import { createChannelAdapter } from "./ports/channel/registry.js";
 import type { ChannelAdapter, ChannelMessageRef } from "./ports/channel/index.js";
@@ -54,14 +55,6 @@ export async function channelOutputAdapter(env: Env, destination: OutputDestinat
   }
   const adapter = createChannelAdapter(env, destination.channel);
   return adapter && (canUpload === undefined ? adapter : { ...adapter, canUpload });
-}
-
-/** The https dashboard origin that links posted in chat point at. */
-export function dashboardOrigin(env: Pick<Env, "WORKER_HOSTNAME">): string {
-  const host = env.WORKER_HOSTNAME?.trim() || "app.tryshiba.dev";
-  const base = new URL(host.includes("://") ? host : `https://${host}`);
-  if (base.protocol !== "https:" || base.username || base.password) throw new Error("Invalid dashboard origin.");
-  return base.origin;
 }
 
 export function outputDashboardUrl(env: Pick<Env, "WORKER_HOSTNAME">, kind: "runs" | "outputs"): string {

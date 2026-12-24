@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Monitor, Square } from "lucide-react";
 import { type FormEvent, type JSX, useCallback, useEffect, useId, useRef, useState } from "react";
+import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { ToneChip } from "./ToneChip";
 
 type BrowserState = "none" | "live" | "paused" | "closed";
@@ -35,12 +36,13 @@ const KEYS = ["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "Arrow
 const POLL_MS = 1750;
 const QUIET_POLL_MS = 10_000;
 
-async function requestFrame(endpoint: string, signal: AbortSignal, action?: BrowserAction): Promise<BrowserFrame> {
+async function requestFrame(endpoint: string, workspaceId: string | undefined, signal: AbortSignal, action?: BrowserAction): Promise<BrowserFrame> {
   const response = await fetch(endpoint, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
     credentials: "same-origin",
     cache: "no-store",
-    ...(action ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) } : {}),
+    headers: { ...teamWorkspaceHeaders(workspaceId), ...(action ? { "Content-Type": "application/json" } : {}) },
+    ...(action ? { method: "POST", body: JSON.stringify(action) } : {}),
   });
   if (!response.ok) throw new Error(String(response.status));
   const frame = await response.json() as BrowserFrame | null;
@@ -65,13 +67,27 @@ function viewportPoint(image: HTMLImageElement | null, frame: BrowserFrame, clie
 
 /** `quiet` says that no response runs in this chat, so a browser that is not open is checked less often. */
 export function BrowserPanel({ sessionId, quiet = false }: { sessionId: string; quiet?: boolean }): JSX.Element {
-  return <SessionBrowserPanel key={sessionId} sessionId={sessionId} quiet={quiet} />;
+  const endpoint = sessionId === "default" ? "/api/sessions/browser" : `/api/sessions/browser?session=${encodeURIComponent(sessionId)}`;
+  return <LiveBrowserPanel key={endpoint} endpoint={endpoint} name="Shiba" inChat quiet={quiet} />;
 }
 
-function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: boolean }): JSX.Element {
+/** The browser that one employee uses with its own saved sign-ins. */
+export function EmployeeBrowserPanel({ employeeId, name, workspaceId }: { employeeId: string; name: string; workspaceId?: string }): JSX.Element {
+  const endpoint = `/api/custom-agents/${encodeURIComponent(employeeId)}/browser`;
+  return <LiveBrowserPanel key={`${workspaceId ?? ""}|${endpoint}`} endpoint={endpoint} workspaceId={workspaceId} name={name} quiet />;
+}
+
+function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }: {
+  endpoint: string;
+  workspaceId?: string;
+  /** Who uses this browser when no person controls it. */
+  name: string;
+  /** The chat page needs outer margins, and only its browser can save a demo as a skill. */
+  inChat?: boolean;
+  quiet: boolean;
+}): JSX.Element {
   const titleId = useId();
   const previewId = useId();
-  const endpoint = sessionId === "default" ? "/api/sessions/browser" : `/api/sessions/browser?session=${encodeURIComponent(sessionId)}`;
   const [frame, setFrame] = useState<BrowserFrame | null>(null);
   const [offline, setOffline] = useState(false);
   const [actionError, setActionError] = useState(false);
@@ -96,7 +112,7 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
       const request = new AbortController();
       poll.current = request;
       try {
-        const next = await requestFrame(endpoint, AbortSignal.any([current.signal, request.signal]));
+        const next = await requestFrame(endpoint, workspaceId, AbortSignal.any([current.signal, request.signal]));
         if (!request.signal.aborted && !current.signal.aborted) {
           setFrame(next);
           setOffline(false);
@@ -126,7 +142,7 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [endpoint]);
+  }, [endpoint, workspaceId]);
 
   const send = useCallback(async (action: BrowserAction) => {
     const current = lifecycle.current;
@@ -136,7 +152,7 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
     setBusy(true);
     setActionError(false);
     try {
-      const next = await requestFrame(endpoint, current.signal, action);
+      const next = await requestFrame(endpoint, workspaceId, current.signal, action);
       if (!current.signal.aborted) {
         if (action.action === "takeover") setExpanded(true);
         setFrame((previous) => previous && (next.state === "live" || next.state === "paused") &&
@@ -150,7 +166,7 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
       pending.current = false;
       if (!current.signal.aborted) setBusy(false);
     }
-  }, [endpoint]);
+  }, [endpoint, workspaceId]);
 
   const controlling = frame?.state === "paused" && frame.controlling === true;
   const hasImage = Boolean(frame?.image && frame.width && frame.height);
@@ -197,12 +213,12 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
   return (
     <section aria-labelledby={titleId} hidden={idle} data-browser-expanded={active && expanded ? "" : undefined}
       className={active
-        ? "mx-3 mt-3 max-h-[35dvh] min-w-0 shrink-0 overflow-y-auto overscroll-contain rounded-lg border border-(--border-1) bg-(--card) sm:mx-5 sm:max-h-[44dvh] xl:mx-8"
-        : "mx-3 mt-2 min-w-0 shrink-0 overflow-hidden sm:mx-5 xl:mx-8"}>
+        ? `${inChat ? "mx-3 mt-3 sm:mx-5 xl:mx-8" : ""} max-h-[35dvh] min-w-0 shrink-0 overflow-y-auto overscroll-contain rounded-lg border border-(--border-1) bg-(--card) sm:max-h-[44dvh]`
+        : `${inChat ? "mx-3 mt-2 sm:mx-5 xl:mx-8" : ""} min-w-0 shrink-0 overflow-hidden`}>
       <div className={active
         ? "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-(--card) px-3 py-2"
         : "flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 py-1"}>
-        <div className={active ? "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1" : "flex min-w-0 flex-1 items-center gap-x-2 gap-y-1"}>
+        <div className={active ? "flex min-w-min flex-1 flex-wrap items-center gap-x-3 gap-y-1" : "flex min-w-0 flex-1 items-center gap-x-2 gap-y-1"}>
           <h2 id={titleId} className={active
             ? "inline-flex items-center gap-1.5 text-xs font-medium text-(--fg)"
             : "inline-flex items-center gap-1.5 text-[12px] font-medium text-(--muted-foreground-1)"}>
@@ -218,8 +234,8 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
               </>
             )}
           </div>
-          {frame?.state === "none" ? <p className={active ? "text-xs text-(--muted-foreground-1)" : "min-w-0 flex-1 truncate text-[12px] text-(--muted-foreground-3)"}>Turn on Browser in Chat and ask Shiba to open a site.</p> : null}
-          {frame?.state === "closed" ? <p className={active ? "text-xs text-(--muted-foreground-1)" : "min-w-0 flex-1 truncate text-[12px] text-(--muted-foreground-3)"}>Ask Shiba to open a site to start a new session.</p> : null}
+          {frame?.state === "none" ? <p className={active ? "text-xs text-(--muted-foreground-1)" : "min-w-0 flex-1 truncate text-[12px] text-(--muted-foreground-3)"}>Turn on Browser in Chat and ask {name} to open a site.</p> : null}
+          {frame?.state === "closed" ? <p className={active ? "text-xs text-(--muted-foreground-1)" : "min-w-0 flex-1 truncate text-[12px] text-(--muted-foreground-3)"}>Ask {name} to open a site to start a new session.</p> : null}
         </div>
         {active ? <div className="flex flex-wrap gap-1">
           {controlling ? (
@@ -227,9 +243,9 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
               <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "handback" }); }}>Hand back</button>
               {frame.recording ? (
                 <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "record-stop" }); }}>Finish demo</button>
-              ) : (
+              ) : inChat ? (
                 <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "record-start" }); }}>Record demo</button>
-              )}
+              ) : null}
             </>
           ) : frame.state === "live" ? (
             <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "takeover" }); }}>Take over</button>
@@ -249,7 +265,7 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
         <div>
           <div className="flex min-w-0 flex-wrap justify-between gap-2 border-t border-(--border-1) px-3 py-2 text-[12px]">
             <div className="min-w-0 break-all text-(--muted-foreground-1)"><span className="sr-only">Current URL: </span>{frame.url ?? "Waiting for browser address…"}</div>
-            {frame.state === "paused" ? <p className="text-(--fg)">{controlling ? frame.recording ? "You’re recording a demonstration. Secrets you type are masked." : "You’re in control. Shiba is paused." : "Shiba is paused while a person controls the browser."}</p> : null}
+            {frame.state === "paused" ? <p className="text-(--fg)">{controlling ? frame.recording ? "You’re recording a demonstration. Secrets you type are masked." : `You’re in control. ${name} is paused.` : `${name} is paused while a person controls the browser.`}</p> : null}
             {frame.skillId ? <p className="text-(--fg)">Demo drafted as a disabled skill ({frame.steps ?? 0} steps). Review it in Skills before enabling.</p> : null}
           </div>
           <div id={previewId} hidden={!expanded}>

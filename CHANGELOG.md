@@ -15,6 +15,9 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0121_employee_workspaces.sql`.
+- **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.
+- When a page needs a sign-in or a human check, an AI employee sends you a link and waits 15 minutes. After you hand back, it keeps the sign-in of that site for its next task.
 - Routines for the AI employees of a team. In **Tasks**, an owner or admin writes what the employee must do and chooses the days and the time. The employee then starts by itself. Its result shows there and on **Home** under **From routines**. **Run now** starts a routine at once. A routine has no apps, no web access and no files. Only the AI provider that the company chose reads its words. Each run counts as one AI reply of the company. An employee can have 5 routines and a workspace 20. This needs the database step `0120_team_routines.sql`.
 - Shiba is ready for 14 types of small business, such as home services, restaurants, clinics, real estate, accounting and law offices. **Home** asks one question about the type. Then it adds AI employees that fit, shows up to three facts to fill in, and adds careful rules for that type to the workspace instructions. A clinic, a law office, an accountant and a school also see what they must not paste. Each new employee has an example message in its chat, so a person gets a first draft without any data of their own. Teams that chose "Local business" keep it. No database step.
 - **Hire employee** starts with ready employees for the type of business. Open one, read it, test it and save it. Only the test needs an AI key. **Suggest jobs for my business** gives four ideas that fit the text about your company. There are 16 new templates, such as **Estimate Writer**, **Payment Reminder Writer**, **Listing Writer** and **Job Ad Writer**.
@@ -211,6 +214,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
 - The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.

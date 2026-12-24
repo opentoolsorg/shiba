@@ -39,6 +39,9 @@ import {
   listBrowserProfileStates,
   revokeBrowserProfileStates,
 } from "./tools/browser-profiles.js";
+import { handleEmployeeBrowser } from "./tools/browser-routes.js";
+import { deleteAllEmployeeFiles } from "./employee-files.js";
+import { handleEmployeeFiles } from "./employee-files-routes.js";
 import { assertPublicBrowserUrl } from "./tools/browser-url.js";
 import { handleSlackEmployeeRoute, SLACK_EMPLOYEE_ROUTE } from "./slack-employee-routes.js";
 import { revokeSlackConnectionsForEmployee } from "./slack-employee-store.js";
@@ -103,7 +106,7 @@ export async function handleCustomAgents(
   if (EMPLOYEE_BUILDER_ROUTE.test(url.pathname)) return handleEmployeeBuilder(request, env, auth);
 
   const browserProfilesRoute = url.pathname.match(
-    /^\/api\/custom-agents\/([^/]+)\/browser-profiles\/?$/,
+    /^\/api\/custom-agents\/([^/]+)\/(browser-profiles|browser|files)\/?$/,
   );
   if (browserProfilesRoute) {
     let profileAgentId: string;
@@ -118,6 +121,11 @@ export async function handleCustomAgents(
       includeArchived: true,
     });
     if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+    if (browserProfilesRoute[2] === "files") {
+      // Team tasks run in shared rooms, and those keep no private files.
+      if (auth.workspace) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+      return handleEmployeeFiles(request, env, { orgId: auth.orgId, employeeId: agent.id });
+    }
     if (auth.workspace) {
       const userId = auth.principal?.principal ?? auth.workspace.userId;
       if (
@@ -128,6 +136,8 @@ export async function handleCustomAgents(
       }
     }
     const profile = { orgId: auth.orgId, employeeId: agent.id };
+    if (browserProfilesRoute[2] === "browser")
+      return handleEmployeeBrowser(request, env, profile, agent.version);
     if (request.method === "GET") {
       return Response.json(
         { ok: true, profiles: await listBrowserProfileStates(env, profile) },
@@ -556,6 +566,7 @@ export async function handleCustomAgents(
           () => 0,
         );
         await revokeSlackConnectionsForEmployee(env, auth.orgId, agentId).catch(() => undefined);
+        await deleteAllEmployeeFiles(env, auth.orgId, agentId).catch(() => undefined);
       });
       return Response.json({ ok: true });
     } catch {

@@ -1,7 +1,7 @@
 /** Local integration: real approval, executor, Git capture, ZIP and completion
  * code. Cloudflare bindings, the model CLI and Slack HTTP are test fixtures. */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { unzipSync } from "fflate";
@@ -10,12 +10,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
 import { OpenCodeAgent } from "../src/agents/opencode-agent.js";
 import { handleArtifactDownload } from "../src/artifact-download.js";
+import { createCustomAgent } from "../src/custom-agents-store.js";
+import { loadEmployeeFiles } from "../src/employee-files.js";
 import { tokenizeCommand } from "../src/exec-allowlist.js";
 import { OpenCodeHarness } from "../src/harness/opencode.js";
 import type { Env } from "../src/env.js";
 import { parseAgentResultText, parseAgentToolInput, type CodingTaskResult } from "../src/opencode-input.js";
 import { LOCAL_INTAKE_HEADER, LOCAL_INTAKE_DASHBOARD } from "@shiba/shared";
 import { LocalRuntimeAdapter, SandboxRuntimeAdapter, type SandboxOps } from "../src/runtime.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), acquire: vi.fn(), adapter: vi.fn(), destroy: vi.fn() }));
@@ -162,11 +165,12 @@ function post(path: string, body: unknown) {
   return new Request(`https://internal${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
-async function approvedRun(context: ReturnType<typeof fixture>, local = false) {
+async function approvedRun(context: ReturnType<typeof fixture>, local = false, customAgentId?: string) {
   const request = post("/api/runs", { repoUrl: "", task: "Produce the phase one report.",
     workspaceTarget: { type: "ephemeral", workspaceId: "phase1-report", template: "report" }, publishPullRequest: false,
     reviewAfterPublish: false, threadKey: THREAD,
     ...(local ? { runtime: "local", expectedDeliverables: ["out/brief.md"] } : {}),
+    ...(customAgentId ? { customAgentId } : {}),
   });
   if (local) request.headers.set(LOCAL_INTAKE_HEADER, LOCAL_INTAKE_DASHBOARD);
   const queued = await sendWorkerRequest(context.instance, request);
@@ -249,6 +253,54 @@ describe("local new-ephemeral approval to archive completion integration", () =>
     }
     expect(JSON.stringify(context.childResult())).not.toContain("INTERNAL_NOT_AN_ARTIFACT");
   }, 30_000);
+
+  it("gives an employee its saved files in the next approved task, and saves nothing when a task fails", async () => {
+    const { database } = customAgentD1();
+    const stored = new Map<string, Uint8Array<ArrayBuffer>>();
+    const seen: string[] = [];
+    const task = async (mode: "outputs" | "storage-failure") => {
+      vi.clearAllMocks();
+      const context = fixture(mode);
+      const archive = context.env.ARTIFACTS!;
+      Object.assign(context.env, { AGENT_AUDIT: database, SHIBA_VERIFY_STANDIN: undefined, ARTIFACTS: {
+        put: async (key: string, body: never, options: never) => {
+          if (!key.startsWith("employee-files/")) return archive.put(key, body, options);
+          stored.set(key, (body as Uint8Array<ArrayBuffer>).slice());
+          return { key };
+        },
+        get: async (key: string) => {
+          const bytes = stored.get(key);
+          return bytes ? { arrayBuffer: async () => bytes.slice().buffer } : archive.get(key);
+        },
+        delete: async (key: string) => { stored.delete(key); },
+      } });
+      Object.assign(context.instance, { name: "U_PHASE1" });
+      const { exec } = context.ops;
+      const notes = join(roots.at(-1)!, "employee-files/notes.md");
+      context.ops.writeFileStream = async () => { throw new Error("This test has text files only."); };
+      context.ops.exec = async (command, options) => {
+        if (command.includes("phase1-fixture-harness")) {
+          const before = existsSync(notes) ? readFileSync(notes, "utf8") : "";
+          seen.push(before);
+          writeFileSync(notes, `${before}${mode};`);
+        }
+        return exec(command, options);
+      };
+      return approvedRun(context, false, employee.id);
+    };
+    const employee = await createCustomAgent({ AGENT_AUDIT: database } as unknown as Env, "self-hosted", "nova", { name: "Nova", instructions: "Help.", harness: "opencode" });
+    const kept = async (ownerId: string) => (await loadEmployeeFiles({ AGENT_AUDIT: database, ARTIFACTS: {
+      get: async (key: string) => ({ arrayBuffer: async () => stored.get(key)!.slice().buffer }),
+    } } as unknown as Env, { orgId: "self-hosted", employeeId: employee.id, ownerId }))?.map((file) => file.content);
+
+    expect((await task("outputs")).status).toBe("completed");
+    expect((await task("storage-failure")).status).not.toBe("completed");
+    expect(await kept("U_PHASE1")).toEqual(["outputs;"]);
+    expect((await task("outputs")).status).toBe("completed");
+    expect(await kept("U_PHASE1")).toEqual(["outputs;outputs;"]);
+    expect(seen).toEqual(["", "outputs;", "outputs;"]);
+    expect(await kept("U_OTHER")).toEqual([]);
+  }, 60_000);
 
   it.each(["storage-failure", "storage-rejection", "cancel-storage", "missing-config"] as const)("exposes no completion bundle after %s", async (mode) => {
     const context = fixture(mode);

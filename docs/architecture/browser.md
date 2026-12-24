@@ -10,7 +10,8 @@ it sends named commands; the DO is the only owner of the `Page`.
   puppeteer `Browser`/`Page` pair, serializes every command through a single
   promise chain (`this.pending`), and enforces two deadlines: sessions idle
   out after 3 minutes (`IDLE_MS`), a human sign-in approval after 2
-  (`APPROVAL_MS`). Viewport is fixed at 1000×700.
+  (`APPROVAL_MS`). An employee's browser waits 15 minutes (`PERSON_WAIT_MS`)
+  when its page needs a person. Viewport is fixed at 1000×700.
 - `src/tools/browser.ts`, `browser-sessions.ts` — the tool surface: command
   schemas (`BrowserCommand`) and the registry from name → DO stub.
 - `src/tools/browser-page.ts` — server-owned page extraction and the bounded
@@ -24,14 +25,23 @@ it sends named commands; the DO is the only owner of the `Page`.
   removes profile state.
 - `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations,
   saved-login management, and sealed masked-secret submission/cancellation.
+  `handleEmployeeBrowser` serves `/api/custom-agents/:id/browser`: the Computer
+  tab of an employee watches and controls the browser that the employee opened.
+  `custom-agents-routes.ts` checks the access first.
 - `src/tools/browser-url.ts` — `assertPublicBrowserUrl`, the SSRF guard: only
   public http(s) origins; private/link-local IPs are refused before any
   navigation *and* re-checked on every read of `page.url()` (`pageUrl`), so a
-  redirect cannot smuggle the agent onto an internal host.
+  redirect cannot smuggle the agent onto an internal host. `browserGuardrails`
+  gives Browser Rendering the hosts of one session: the opened site
+  (`browserSite`, from the public suffix list), common CDNs, and the Google and
+  Microsoft sign-in pages. Hosts under a shared suffix, such as
+  `alice.github.io`, are each their own site.
 - `src/tools/browser-logins.ts`, `browser-sign-in.ts` — the human sign-in
   flow. An agent can ask a person to log in on a site: the request mints an
   approval (`browserLoginIntent`); only after a human acts does the DO mark
-  the session `signedIn` with the code consumed exactly once.
+  the session `signedIn` with the code consumed exactly once. The form can ask
+  for the username, password and code on one page or one by one. Every step
+  must stay on the approved origin, and the code is sent once.
 
 ## Take-over (human in the loop)
 
@@ -40,6 +50,12 @@ agent commands return `PAUSED` ("a person is controlling the browser") —
 including screenshots, so the model cannot see what the human types.
 Hand-back clears the controller and the agent resumes. There is no merging
 of control: one driver at a time.
+
+An employee gets `needsPerson` with a dashboard link when its page shows a human
+check or a secret field. It sends the link to the person and stops. Hand-back
+saves the cookies again, because a site often answers a sign-in after the last
+input. Only cookies of the opened site are saved, so a person's Google or
+Microsoft session never becomes the employee's sign-in.
 
 ## What the model sees
 
