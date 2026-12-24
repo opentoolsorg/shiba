@@ -75,6 +75,7 @@ import { getEmployeeDelegationLevel, type EmployeeToolLevel } from "./employee-t
 import { capabilityId } from "./employee-tool-policy.js";
 import { takeOverEmployeeActionApprovals } from "./employee-tool-store.js";
 import { isTeamWorkspaceMember } from "./team-workspaces-store.js";
+import { markEmployeeAnswered } from "./team-start.js";
 import { getWorkspaceAiSettings, releaseWorkspaceAiReply, reserveWorkspaceAiReply } from "./workspace-ai-settings-store.js";
 
 type RuntimeState = { startedAt: number };
@@ -579,7 +580,9 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     const deadline = setTimeout(() => { expired = true; controller.abort(new Error("The turn reached its deadline.")); }, TURN_DEADLINE_MS);
     try {
       const answer = await this.keepAliveWhile(() => Promise.race([infer(), stopped(controller.signal)]));
-      return this.settleTurn(execution, { status: "completed", answer }, options);
+      const settled = this.settleTurn(execution, { status: "completed", answer }, options);
+      await this.markAnswered(settled);
+      return settled;
     } catch (error) {
       const settled = this.settleTurn(execution, controller.signal.aborted && !expired ? { status: "cancelled" } : { status: "failed", error }, options);
       await this.returnRefusedReply(settled);
@@ -587,6 +590,13 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     } finally {
       clearTimeout(deadline);
     }
+  }
+
+  /** Home shows the first result after a saved answer. A failed reply stays in the daily count, but it is not a result. */
+  private async markAnswered(settled: SettledTurn): Promise<void> {
+    const orgId = this.store.profile(settled.execution.conversationId)?.orgId;
+    if (!settled.message || !orgId || !isTeamOrg(orgId) || verifyStandinEnabled(this.env)) return;
+    await markEmployeeAnswered(this.env, orgId).catch((error: unknown) => log.warn("workspace_first_answer_not_marked", { error: error instanceof Error ? error.name : "unknown" }));
   }
 
   /** A refused key or an empty account gave no answer and cost nothing, so it does not use up the company's day. */

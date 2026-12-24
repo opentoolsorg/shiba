@@ -7,14 +7,14 @@ import { useState } from "react";
  */
 export function useJobStart(onDone: (job: AgentJob | null) => void) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   async function run(start: () => Promise<AgentJob>) {
     setBusy(true);
     setError(null);
     try {
       onDone(await start());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The job could not start.");
+      setError(cause);
       onDone(null);
     } finally {
       setBusy(false);

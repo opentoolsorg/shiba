@@ -1,8 +1,10 @@
 /**
- * Checks a company AI key and the chosen models with the provider. Answers
- * with Shiba's own sentences only: provider text can hold parts of a key.
+ * Checks a company AI key. The reply model must give one very short answer, so
+ * an account without credit is found before the key is stored. Answers with
+ * Shiba's own sentences only: provider text can hold parts of a key.
  */
-import { ORG_MODEL_PROVIDER_LABELS, type OrgModelProvider } from "@shiba/shared";
+import { ORG_MODEL_PROVIDER_LABELS, type OrgModelProvider, type WorkspaceAiKeyCheck } from "@shiba/shared";
+import { classifyEmployeeRuntimeError } from "./employee-runtime-errors.js";
 
 /** Fixed hosts, so an environment variable can never send a company key elsewhere. */
 export const ORG_PROVIDER_BASE_URLS: Readonly<Record<OrgModelProvider, string>> = {
@@ -13,7 +15,26 @@ export const ORG_PROVIDER_BASE_URLS: Readonly<Record<OrgModelProvider, string>> 
   xai: "https://api.x.ai/v1",
 };
 
-const PROBE_TIMEOUT_MS = 8_000;
+/** Long enough for a model that thinks before a short answer. */
+const PROBE_TIMEOUT_MS = 20_000;
+const PROBE_TEXT = "Reply with the word OK.";
+/**
+ * Keeps the cost of a check small. Thinking counts toward it at most providers, so an answer can be cut off, and
+ * that still proves the account. OpenAI refuses a limit below 16. No thinking setting is sent: no value fits all models.
+ */
+const PROBE_MAX_TOKENS = 64;
+
+/** The list that every answer of a provider has, also an answer that was cut off. */
+const ANSWER_FIELD: Readonly<Record<OrgModelProvider, string>> = {
+  anthropic: "content",
+  openai: "output",
+  google: "candidates",
+  openrouter: "choices",
+  xai: "choices",
+};
+
+type Fields = Record<string, unknown>;
+const fields = (value: unknown): Fields => (value !== null && typeof value === "object" ? (value as Fields) : {});
 
 function authHeaders(provider: OrgModelProvider, apiKey: string): Record<string, string> {
   if (provider === "anthropic") return { "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
@@ -21,69 +42,119 @@ function authHeaders(provider: OrgModelProvider, apiKey: string): Record<string,
   return { authorization: `Bearer ${apiKey}` };
 }
 
-export interface KeyProbeResult {
-  ok: boolean;
-  message: string;
+const modelPath = (provider: OrgModelProvider, model: string) =>
+  `models/${provider === "google" ? model.replace(/^models\//, "") : model}`;
+
+/** The smallest request for one answer, on the same address that replies use. */
+function answerRequest(provider: OrgModelProvider, model: string): { path: string; body: Fields } {
+  const messages = [{ role: "user", content: PROBE_TEXT }];
+  if (provider === "anthropic") return { path: "messages", body: { model, max_tokens: PROBE_MAX_TOKENS, messages } };
+  if (provider === "openai") {
+    // OpenAI stores each answer unless told not to.
+    return { path: "responses", body: { model, input: PROBE_TEXT, max_output_tokens: PROBE_MAX_TOKENS, store: false } };
+  }
+  if (provider === "google") {
+    return {
+      path: `${modelPath(provider, model)}:generateContent`,
+      body: { contents: [{ role: "user", parts: [{ text: PROBE_TEXT }] }], generationConfig: { maxOutputTokens: PROBE_MAX_TOKENS } },
+    };
+  }
+  return { path: "chat/completions", body: { model, messages, max_completion_tokens: PROBE_MAX_TOKENS } };
 }
 
+/**
+ * Without a `model` only the key is checked, because there is nothing to ask.
+ * The background model costs nothing here: the provider only says if it exists.
+ */
 export async function probeOrgModelKey(
   provider: OrgModelProvider,
   apiKey: string,
-  models: readonly string[],
-): Promise<KeyProbeResult> {
+  { model, backgroundModel }: { model?: string | null; backgroundModel?: string | null },
+): Promise<WorkspaceAiKeyCheck> {
   const label = ORG_MODEL_PROVIDER_LABELS[provider];
   const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS);
   // A redirect could carry the key to another host, so it is never followed.
-  const get = (path: string) =>
+  const send = (path: string, body?: Fields) =>
     fetch(`${ORG_PROVIDER_BASE_URLS[provider]}/${path}`, {
-      headers: authHeaders(provider, apiKey),
+      headers: { ...authHeaders(provider, apiKey), ...(body ? { "content-type": "application/json" } : {}) },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
       redirect: "manual",
       signal,
     });
 
   try {
-    const key = await get(provider === "openrouter" ? "key" : "models");
-    await key.body?.cancel();
-    const refused = refusal(provider, label, key.status);
-    if (refused) return { ok: false, message: refused };
-
-    const missing: string[] = [];
-    const wanted = [...new Set(models)];
-    if (provider === "openrouter" && wanted.length > 0) {
-      // Lists only what this account's own privacy and provider rules allow.
-      const list = await get("models/user?limit=1000");
-      if (!list.ok) return { ok: false, message: `${label} could not check the model. Try again in a minute.` };
-      const ids = new Set(
-        ((await list.json()) as { data: { id: string }[] }).data.map((model) => model.id),
-      );
-      // The list leaves out routing suffixes such as ":nitro".
-      missing.push(...wanted.filter((id) => !ids.has(id) && !ids.has(id.split(":")[0] ?? id)));
-    } else {
-      for (const id of wanted) {
-        const found = await get(`models/${provider === "google" ? id.replace(/^models\//, "") : id}`);
-        await found.body?.cancel();
-        if (found.status === 404) missing.push(id);
-        else if (!found.ok) return { ok: false, message: `${label} could not check the model. Try again in a minute.` };
-      }
+    if (!model) {
+      const key = await send(provider === "openrouter" ? "key" : "models");
+      return key.ok ? { ok: true, message: `${label} accepted the key.` } : explain(label, key.status, await key.text());
     }
-    if (missing.length > 0) {
-      return { ok: false, message: `The key works, but ${label} does not offer ${missing.join(" or ")} for it. Choose another model.` };
+    const request = answerRequest(provider, model);
+    const failure = await failureOf(provider, await send(request.path, request.body));
+    if (failure) return explain(label, failure.status, failure.text, model);
+    // The answer already proves the key, so from here only a model that is not there counts.
+    if (backgroundModel && backgroundModel !== model && (await isMissing(provider, backgroundModel, send).catch(() => false))) {
+      return { ok: false, message: unknownModel(label, backgroundModel) };
     }
-    return { ok: true, message: wanted.length > 0 ? `${label} accepted the key and the models.` : `${label} accepted the key.` };
+    return { ok: true, message: `${label} answered. The key works.` };
   } catch {
     // The error can name the request and its headers, so it is not shown or logged.
-    return { ok: false, message: `${label} did not answer. Try again in a minute.` };
+    return { ok: false, open: true, message: `${label} did not answer. Try again in a minute.` };
   }
 }
 
-function refusal(provider: OrgModelProvider, label: string, status: number): string | null {
-  if (status >= 200 && status < 300) return null;
-  // Google and xAI answer 400, not 401, to a key they do not know.
-  if (status === 401 || (status === 400 && (provider === "google" || provider === "xai"))) {
-    return `${label} refused this key. Check that you copied all of it.`;
+/** Null when the AI answered. OpenRouter can also report an error inside a 200, when the model failed after the start. */
+async function failureOf(provider: OrgModelProvider, response: Response): Promise<{ status: number; text: string } | null> {
+  const text = await response.text();
+  const data = fields(parsed(text));
+  const error = data.error ?? fields(Array.isArray(data.choices) ? data.choices[0] : undefined).error;
+  if (fields(fields(error).metadata).error_type === "max_tokens_exceeded") return null;
+  if (!response.ok) return { status: response.status, text };
+  if (!error && Array.isArray(data[ANSWER_FIELD[provider]])) return null;
+  const { code } = fields(error);
+  return { status: typeof code === "number" ? code : 502, text: JSON.stringify({ error }) };
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
   }
-  if (status === 403) return `${label} refused this key, or the key may not read the model list.`;
-  if (status === 402) return `The ${label} account is out of credit.`;
-  if (status === 429) return `${label} is busy, or the account reached its limit. Try again in a minute.`;
-  return `${label} could not check the key. Try again in a minute.`;
+}
+
+async function isMissing(provider: OrgModelProvider, model: string, send: (path: string) => Promise<Response>): Promise<boolean> {
+  if (provider !== "openrouter") {
+    const found = await send(modelPath(provider, model));
+    await found.body?.cancel();
+    return found.status === 404;
+  }
+  // Lists only what this account's own privacy and provider rules allow.
+  const list = await send("models/user?limit=1000");
+  if (!list.ok) return false;
+  const ids = new Set(((await list.json()) as { data: { id: string }[] }).data.map(({ id }) => id));
+  // The list leaves out routing suffixes such as ":nitro".
+  return !ids.has(model) && !ids.has(model.split(":")[0] ?? model);
+}
+
+const unknownModel = (label: string, model: string) => `The key works, but ${label} does not offer ${model} for it. Choose another model.`;
+
+/** Turns a refusal into one of Shiba's sentences, with the same classes as a reply that fails. */
+function explain(label: string, status: number, text: string, model?: string): WorkspaceAiKeyCheck {
+  const refused = (message: string): WorkspaceAiKeyCheck => ({ ok: false, message });
+  const undecided = (message: string): WorkspaceAiKeyCheck => ({ ok: false, open: true, message: `${message} Try again in a minute.` });
+  // A redirect says nothing about the key.
+  if (status < 400) return undecided(`${label} could not check the key.`);
+  if (model && (status === 404 || /model_not_found|not a valid model/i.test(text))) return refused(unknownModel(label, model));
+  switch (classifyEmployeeRuntimeError({ statusCode: status, data: parsed(text), responseBody: text })) {
+    case "bad_key":
+      if (status === 403) return refused(`${label} refused this key, or the key may not use ${model ?? "the AI models"}.`);
+      return refused(`${label} refused this key. Check that you copied all of it.`);
+    case "no_credit":
+      return refused(`The ${label} account has no credit, or it reached its spending limit. Add credit there, then try again.`);
+    case "busy":
+      return undecided(`${label} is busy, or the account reached its limit.`);
+  }
+  if (status >= 500) return undecided(`${label} could not check the key.`);
+  return refused(model
+    ? `${label} gave no answer with ${model}. Check the key and the model.`
+    : `${label} refused this key. Check that you copied all of it.`);
 }
