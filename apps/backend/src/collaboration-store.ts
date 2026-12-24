@@ -268,6 +268,8 @@ export interface CollaborationMessageRow {
   editedAt?: number | null;
   deletedAt?: number | null;
   mirroredFrom?: MirroredProvider | null;
+  /** The name in Slack or Teams. The author of a mirrored message is not always a member here. */
+  senderName?: string;
   createdAt: number;
 }
 
@@ -444,7 +446,7 @@ function rowMessage(row: Record<string, unknown>): CollaborationMessageRow {
     ...(row.also_in_channel ? { alsoInChannel: true } : {}),
     ...(typeof row.edited_at === "number" ? { editedAt: row.edited_at } : {}),
     ...(typeof row.deleted_at === "number" ? { deletedAt: row.deleted_at } : {}),
-    ...(row.mirrored_provider === "slack" || row.mirrored_provider === "teams" ? { mirroredFrom: row.mirrored_provider } : {}),
+    ...(row.mirrored_provider === "slack" || row.mirrored_provider === "teams" ? { mirroredFrom: row.mirrored_provider, ...(typeof row.author_name === "string" ? { senderName: row.author_name } : {}) } : {}),
     createdAt: Number(row.created_at),
   };
 }
@@ -699,6 +701,8 @@ const MIRRORED_PROVIDER_SQL = `COALESCE(
   CASE WHEN collaboration_messages.source_slack_event_id IS NOT NULL OR collaboration_messages.message_id LIKE 'smsg\\_%' ESCAPE '\\'
          OR collaboration_messages.message_id LIKE 'slack\\_evt\\_%' ESCAPE '\\' THEN 'slack'
        WHEN collaboration_messages.message_id LIKE 'tmsg\\_%' ESCAPE '\\' OR collaboration_messages.message_id LIKE 'tdmmsg\\_%' ESCAPE '\\' THEN 'teams' END)`;
+const AUTHOR_NAME_SQL = `(SELECT author.display_name FROM collaboration_memberships author WHERE author.tenant_id=collaboration_messages.tenant_id
+  AND author.workspace_id=collaboration_messages.workspace_id AND author.room_id=collaboration_messages.room_id AND author.actor_id=collaboration_messages.sender_actor_id)`;
 
 /** A message's place in room order: created_at, then message_id to break ties. */
 export interface CollaborationMessagePosition {
@@ -741,7 +745,7 @@ export async function listCollaborationMessagePage(
   await ensureCollaborationScopeSchema(env, scope);
   const before = page.before;
   const rows = await env.AGENT_AUDIT.prepare(
-    `SELECT collaboration_messages.*, ${MIRRORED_PROVIDER_SQL} AS mirrored_provider FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=?${before ? " AND (created_at<? OR (created_at=? AND message_id<?))" : ""} AND EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY created_at DESC,message_id DESC LIMIT ?`,
+    `SELECT collaboration_messages.*, ${MIRRORED_PROVIDER_SQL} AS mirrored_provider, ${AUTHOR_NAME_SQL} AS author_name FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=?${before ? " AND (created_at<? OR (created_at=? AND message_id<?))" : ""} AND EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY created_at DESC,message_id DESC LIMIT ?`,
   )
     .bind(
       scope.tenantId,

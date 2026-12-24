@@ -49,14 +49,15 @@ export function slackMrkdwnToCollaboration(text: string, identities: Map<string,
     return label ?? target;
   });
 }
-async function ensureSlackAuthor(env: Db, scope: { tenantId: string; workspaceId: string }, roomId: string, linkId: string, teamId: string, externalUser: string, displayName: string | null, now: number) {
+/** `source` is the link that brings the messages, or `copy` for a Slack import. */
+export async function ensureSlackAuthor(env: Db, scope: { tenantId: string; workspaceId: string }, roomId: string, source: string, teamId: string, externalUser: string, displayName: string | null, now: number, status: "active" | "removed" = "active") {
   const slackUserId = `slack:${teamId}:${externalUser}`;
-  const actorId = `slack:${linkId}:${externalUser}`;
+  const actorId = `slack:${source}:${externalUser}`;
   await env.AGENT_AUDIT.prepare(
-    `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at)
-     VALUES (?,?,?,?,?,?, 'human','member','active','["room.read"]',NULL,?)
+    `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at,removed_at)
+     VALUES (?,?,?,?,?,?, 'human','member',?,'["room.read"]',NULL,?,?)
      ON CONFLICT(tenant_id,workspace_id,room_id,actor_id) DO UPDATE SET display_name=excluded.display_name`,
-  ).bind(scope.tenantId, scope.workspaceId, roomId, slackUserId, displayName ?? `Slack user ${externalUser}`, actorId, now).run();
+  ).bind(scope.tenantId, scope.workspaceId, roomId, slackUserId, displayName ?? `Slack user ${externalUser}`, actorId, status, now, status === "removed" ? now : null).run();
   return { userId: slackUserId, actorId, displayName: displayName ?? `Slack user ${externalUser}`, kind: "human" as const };
 }
 async function ensureSlackAgentAuthor(env: Db, scope: { tenantId: string; workspaceId: string }, roomId: string, linkId: string, teamId: string, externalUser: string, now: number) {
@@ -72,9 +73,25 @@ async function ensureSlackAgentAuthor(env: Db, scope: { tenantId: string; worksp
 export async function syncedSlackMessageId(tenantId: string, workspaceId: string, channelId: string, ts: string): Promise<string> {
   return `smsg_${await sha(`${tenantId}:${workspaceId}:slack:${channelId}:${ts}`)}`;
 }
-async function insertSyncedMessage(env: Db, input: {
+/** One message copied by a Slack import. The room is part of the id, so two rooms can each have a copy. */
+export async function copiedSlackMessageId(tenantId: string, workspaceId: string, roomId: string, channelId: string, ts: string): Promise<string> {
+  return `smsg_${await sha(`${tenantId}:${workspaceId}:slack-copy:${roomId}:${channelId}:${ts}`)}`;
+}
+export function slackMessageBody(text: string, files: unknown, identities: Parameters<typeof slackMrkdwnToCollaboration>[1]): string {
+  return [slackMrkdwnToCollaboration(text, identities), slackFileNote(files)].filter(Boolean).join("\n");
+}
+export async function insertSyncedMessage(env: Db, input: {
   tenantId: string; workspaceId: string; roomId: string; channelId: string; externalTs: string; senderUserId: string; senderActorId: string; senderKind?: "human" | "agent"; body: string; createdAt: number; threadRootMessageId: string | null;
 }): Promise<string> {
+  // A copy that a Slack import put in this room becomes the synced message, with the text that Slack has now.
+  const copiedId = await copiedSlackMessageId(input.tenantId, input.workspaceId, input.roomId, input.channelId, input.externalTs);
+  const copied = await env.AGENT_AUDIT.prepare("SELECT body FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+    .bind(input.tenantId, input.workspaceId, copiedId).first<{ body: string }>();
+  if (copied) {
+    if (copied.body !== input.body) await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=? WHERE tenant_id=? AND workspace_id=? AND message_id=? AND deleted_at IS NULL")
+      .bind(input.body, input.tenantId, input.workspaceId, copiedId).run();
+    return copiedId;
+  }
   const messageId = await syncedSlackMessageId(input.tenantId, input.workspaceId, input.channelId, input.externalTs);
   await env.AGENT_AUDIT.prepare(
     `INSERT OR IGNORE INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
@@ -263,7 +280,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     if (mapped && String(mapped.room_id) === link.roomId) {
       const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=? AND deleted_at IS NULL")
-        .bind([slackMrkdwnToCollaboration(event.message.text, identities), slackFileNote(event.message.files)].filter(Boolean).join("\n"), now, tenantId, workspaceId, String(mapped.message_id)).run();
+        .bind(slackMessageBody(event.message.text, event.message.files, identities), now, tenantId, workspaceId, String(mapped.message_id)).run();
     }
     return;
   }
@@ -272,11 +289,14 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     const deletedTs = event.deleted_ts ?? event.previous_message?.ts;
     if (!deletedTs) return;
     const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, deletedTs);
+    const deleteMessage = (messageId: string) => env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=?, deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+      .bind(now, now, tenantId, workspaceId, messageId).run();
     if (!mapped) {
+      await deleteMessage(await copiedSlackMessageId(tenantId, workspaceId, link.roomId, mapChannelId, deletedTs));
       await recordDeletedBeforeArrival(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: mapChannelId, externalTs: deletedTs, roomId: link.roomId,
         messageId: await syncedSlackMessageId(tenantId, workspaceId, mapChannelId, deletedTs), now });
     } else if (String(mapped.room_id) === link.roomId) {
-      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=?, deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, now, tenantId, workspaceId, String(mapped.message_id)).run();
+      await deleteMessage(String(mapped.message_id));
       await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, deletedTs, now);
     }
     return;
@@ -317,7 +337,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     : await ensureSlackAuthor(env, { tenantId, workspaceId }, link.roomId, link.linkId, teamId, externalUser, identity?.displayName ?? null, now);
   const threadTs = event.thread_ts && event.thread_ts !== event.ts ? event.thread_ts : null;
   const threadRootMessageId = threadTs ? await mappedThreadRoot(env, tenantId, workspaceId, mapChannelId, threadTs) : null;
-  const body = [slackMrkdwnToCollaboration(event.text, identities), slackFileNote(event.files)].filter(Boolean).join("\n");
+  const body = slackMessageBody(event.text, event.files, identities);
   const createdAt = slackTsMillis(event.ts);
   const messageId = await insertSyncedMessage(env, { tenantId, workspaceId, roomId: link.roomId, channelId: mapChannelId, externalTs: event.ts, senderUserId: author.userId, senderActorId: author.actorId, senderKind: author.kind, body, createdAt, threadRootMessageId });
   await recordMappedMessage(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: mapChannelId, externalTs: event.ts, threadTs, externalUserId: externalUser, roomId: link.roomId, messageId, direction: "inbound", now });

@@ -146,7 +146,7 @@ const PATHS = [
   "/api/approvals",
   "/api/collaboration",
   "/api/workspace-notifications",
-  "/api/slack-import",
+  "/api/slack/sync/imports",
   "/api/computers",
   "/api/dens/one",
   "/api/slack-canvas",
@@ -827,11 +827,6 @@ const INTENDED_SHADOWS = Object.fromEntries(
     [
       "slackEventsResponse",
       "agentResponse apiMiss assets",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
-    ],
-    [
-      "slackImportResponse",
-      "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
