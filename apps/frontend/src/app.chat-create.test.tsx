@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { App, preloadAppViews } from "./app";
+import { App } from "./app";
+import { preloadAppViews } from "./app-views";
 import { writeConversationMode, writeRememberedSessionId } from "./conversation-mode";
 import { ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 

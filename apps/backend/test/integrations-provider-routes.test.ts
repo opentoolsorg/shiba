@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { handleIntegrationProviderRoutes } from "../src/integrations-provider-routes.js";
 import { isPublicRequest } from "../src/public-routes.js";
 import { createConnectorProvider } from "../src/ports/connector/registry.js";
+import { COMPOSIO_FIXTURE_ENV, composioFixture, composioFixtureAccount, composioFixtureUser } from "./fixtures/composio.js";
 
-vi.mock("../src/gmail-routes.js", () => ({ gmailOwner: async () => "alice" }));
+const owner = vi.hoisted(() => ({ id: "alice" }));
+vi.mock("../src/gmail-routes.js", () => ({ gmailOwner: async () => owner.id }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/request-auth.js")>(),
   isAuthorizedRequest: async () => true,
@@ -79,5 +81,49 @@ describe("integration provider connection test", () => {
     expect(await second?.json()).toMatchObject({ ok: false, code: "rate_limited" });
     expect(userIds).toEqual(Array(4).fill(aliceScope));
     expect([...buckets.values()].sort((a, b) => a - b)).toEqual([1, 1, 1, 1, 5]);
+  });
+});
+
+describe("integration provider owner and approval gates", () => {
+  const origin = "https://app.example.test", base = `${origin}/api/integrations/provider`;
+  const setup = () => {
+    const fixture = composioFixture();
+    fixture.accounts.push(composioFixtureAccount(composioFixtureUser("user", "alice"), "github", "ca_alice", "Alice"), composioFixtureAccount(composioFixtureUser("user", "bob"), "github", "ca_bob", "Bob"));
+    return { ...fixture, provider: createConnectorProvider(COMPOSIO_FIXTURE_ENV as Env, { fetchImpl: fixture.transport as typeof fetch }) };
+  };
+  const post = (path: string, body: unknown, from = origin) =>
+    new Request(`${base}/${path}`, { method: "POST", headers: { origin: from, "content-type": "application/json" }, body: JSON.stringify(body) });
+  afterEach(() => { owner.id = "alice"; });
+
+  it("never runs an action for a browser, because an action needs an employee approval", async () => {
+    const f = setup(), [account] = await f.provider.listConnections({ userId: "alice" });
+    const body = { toolkitSlug: "github", toolSlug: "github.create_issue", arguments: {}, connectionId: account!.id };
+    const direct = await handleIntegrationProviderRoutes(post("execute", body), {} as Env, f.provider);
+    expect(direct?.status).toBe(403);
+    expect(await direct!.json()).toMatchObject({ code: "employee_action_approval_required" });
+    const foreign = await handleIntegrationProviderRoutes(post("execute", body, "https://evil.example"), {} as Env, f.provider);
+    expect(foreign?.status).toBe(403);
+    expect(await foreign!.json()).toMatchObject({ error: "Same-origin request required." });
+    expect(f.effects).toEqual([]);
+  });
+
+  it("shows only the accounts of the signed-in person, whatever the address names", async () => {
+    const f = setup();
+    for (const [id, label] of [["alice", "Alice"], ["bob", "Bob"]] as const) {
+      owner.id = id;
+      const response = await handleIntegrationProviderRoutes(new Request(`${base}/connections?userId=bob`), {} as Env, f.provider);
+      const { connections } = await response!.json() as { connections: Array<{ identityLabel: string }> };
+      expect(connections.map((connection) => connection.identityLabel)).toEqual([label]);
+    }
+  });
+
+  it.each(["readiness=live", "collection=everything"])("refuses the unknown catalog filter %s", async (query) => {
+    const f = setup();
+    expect((await handleIntegrationProviderRoutes(new Request(`${base}/catalog?${query}`), {} as Env, f.provider))?.status).toBe(400);
+    expect(f.transport).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 for a direct session, which Composio does not support", async () => {
+    expect((await handleIntegrationProviderRoutes(post("session", {}), {} as Env, setup().provider))?.status).toBe(503);
   });
 });

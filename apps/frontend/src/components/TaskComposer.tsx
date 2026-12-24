@@ -1,7 +1,6 @@
 
 import {
   type JSX,
-  type ReactNode,
   type SyntheticEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
@@ -12,92 +11,50 @@ import {
   useState,
 } from "react";
 import {
+  AnthropicIcon,
   ArrowUp,
-  AtSign,
   Bot,
   Check,
-  ChevronDown,
-  ChevronRight,
   Cloud,
-  Container,
   Cpu,
   Eraser,
   FolderGit2,
-  FileText,
-  Gauge,
-  GitBranch,
-  GitPullRequest,
   Home,
   Laptop,
   Lock,
-  Mic,
-  Paperclip,
   Plus,
   Search,
   SlidersHorizontal,
   Sparkles,
-  Star,
-  Trash2,
-  X,
 } from "lucide-react";
 import { Tooltip } from "./Tooltip";
-import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "./ui/Menu";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Menu";
 import { messageBoxFocusClass } from "./ui/button-classes";
-import { AgentAvatar } from "./AgentAvatar";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "../repository-input";
-import { formatBytes } from "../ui-helpers";
 import { AgentConversationEmpty } from "./AgentExperience";
 import type { SavedSkill } from "../saved";
-import { HARNESS_REASONING_EFFORTS, MODEL_CAPABILITIES, type ComputerDisplay, type ConnectedComputer, type CustomAgentRoleTemplateId } from "@shiba/shared";
-import { hasComposerInput, OUTPUT_QUICK_PICKS, parseArtifactDeliverables } from "../execution-target-input";
-import { useWhoami } from "../live-status";
-import { readModelFavorites, writeModelFavorites } from "../model-favorites";
+import { HARNESS_REASONING_EFFORTS, type ComputerDisplay, type ConnectedComputer, type CustomAgentRoleTemplateId } from "@shiba/shared";
+import { hasComposerInput, parseArtifactDeliverables } from "../execution-target-input";
 import { describeTaskRoute } from "../supported-task-routes";
-import { useVoiceInput } from "../hooks/useVoiceInput";
+import { useDictation } from "../hooks/useDictation";
 import type { ComposerDraft } from "../state/composer-draft";
-
-// Ambient types for browser Web Speech API.
-interface SpeechRecognitionResultItem {
-  readonly transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  readonly isFinal?: boolean;
-  readonly length: number;
-  readonly [index: number]: SpeechRecognitionResultItem;
-}
-
-interface SpeechRecognitionEventLike {
-  readonly resultIndex: number;
-  readonly results: {
-    readonly length: number;
-    readonly [index: number]: SpeechRecognitionResultLike;
-  };
-}
-
-interface SpeechRecognitionInstance {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: unknown) => void) | null;
-  onend: (() => void) | null;
-}
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
-
-interface WindowWithSpeech {
-  SpeechRecognition?: SpeechRecognitionConstructor;
-  webkitSpeechRecognition?: SpeechRecognitionConstructor;
-}
-
-function getSpeechRecognitionClass(): SpeechRecognitionConstructor | null {
-  if (typeof window === "undefined") return null;
-  const win = window as unknown as WindowWithSpeech;
-  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
-}
+import { ArtifactOutputFiles } from "./task-composer/ArtifactOutputFiles";
+import { AttachFilesButton, AttachmentChips } from "./task-composer/Attachments";
+import { CloudComputerOptions } from "./task-composer/CloudComputerOptions";
+import { chevron, inputClass, menuCheckClass, menuIconClass, menuRowClass, pillClass, pillLabelClass, sdkRowClass, sectionLabelClass } from "./task-composer/composer-ui";
+import { ConnectionOptions } from "./task-composer/ConnectionOptions";
+import { DictationButton } from "./task-composer/DictationButton";
+import { EffortMenu } from "./task-composer/EffortMenu";
+import { EnvVarsPopover } from "./task-composer/EnvVarsPopover";
+import { HARNESS_OPTIONS, LOCAL_HARNESS_OPTIONS } from "./task-composer/harness-options";
+import { ModelOptions } from "./task-composer/ModelOptions";
+import { modelTail, repoSlugOf } from "./task-composer/pill-labels";
+import { Popover, type PopoverKind } from "./task-composer/Popover";
+import { ProjectContextPicker } from "./task-composer/ProjectContextPicker";
+import { SkillChips, SkillsSubmenu } from "./task-composer/Skills";
+import { EmployeeOptions, HarnessOptions, RepositoryRunOptions } from "./task-composer/ThreadOptions";
+import { useEnvVarEditor } from "./task-composer/useEnvVarEditor";
+import { WorkTargetMenu, WorkTargetSelect } from "./task-composer/WorkTarget";
 
 export interface TaskComposerProps {
   draft: ComposerDraft;
@@ -149,128 +106,6 @@ export interface TaskComposerProps {
   examplePrompts?: readonly string[];
 }
 
-// Keep everyday API and ChatGPT routes explicit. A pinned or legacy harness
-// remains visible when selected; the server validates its deployment gate and
-// capabilities before approval. Visibility is not a readiness guarantee.
-const HARNESS_OPTIONS: { value: string; label: string; desc: string }[] = [
-  { value: "opencode", label: "OpenCode", desc: "Default autonomous coding engine" },
-  { value: "claude-code", label: "Claude Code", desc: "Anthropic Claude Code CLI" },
-  { value: "codex", label: "Codex (API credential)", desc: "OpenAI Codex CLI using the selected API route" },
-  {
-    value: "codex-subscription",
-    label: "Codex (ChatGPT plan)",
-    desc: "Your ChatGPT subscription — no AI Gateway token",
-  },
-  { value: "pi", label: "Pi", desc: "Earendil Pi agent — Anthropic, OpenAI, Google, xAI" },
-  { value: "builtin", label: "Shiba agent", desc: "Shiba's built-in agent — any API-key model, no CLI" },
-];
-
-// Only these harnesses declare local support — the backend refuses anything
-// else at intake (orchestrator.ts), so the local lane pins to this set.
-const LOCAL_HARNESS_OPTIONS: { value: string; label: string; desc: string }[] = [
-  { value: "opencode", label: "OpenCode", desc: "Default autonomous coding engine" },
-  { value: "claude-code", label: "Claude Code", desc: "Anthropic Claude Code CLI" },
-  { value: "codex", label: "Codex", desc: "OpenAI Codex CLI" },
-];
-
-type PopoverKind = "menu" | "repo" | "branch" | "harness" | "model" | "effort" | "access" | "target" | "config" | "env" | "mention" | null;
-
-function formatEffort(level: string): string {
-  return level ? level.charAt(0).toUpperCase() + level.slice(1) : "";
-}
-
-/** owner/repo from a GitHub URL; falls back to the trimmed raw value. */
-function repoSlugOf(repoUrl: string): string {
-  const clean = repoUrl
-    .trim()
-    .replace(/\/git$/, "")
-    .replace(/\.git$/, "");
-  const parts = clean.split("/").filter(Boolean);
-  return parts.length >= 2 ? parts.slice(-2).join("/") : clean;
-}
-
-/** provider/model → the model tail shown on the pill (provider stays visible in the menu). */
-function modelTail(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
-}
-
-function AnthropicIcon({ className = "size-3.5" }: { className?: string }): JSX.Element {
-  return (
-    <svg role="img" viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" />
-    </svg>
-  );
-}
-
-/**
- * One popover surface anchored to its trigger. Panels open upward — the
- * composer docks at the viewport bottom, so a downward menu would clip.
- * Closes on Escape and on any pointerdown outside its wrapper.
- */
-function Popover({
-  kind,
-  open,
-  onClose,
-  labelledBy,
-  returnFocusId = labelledBy,
-  className = "",
-  children,
-}: {
-  kind: Exclude<PopoverKind, null>;
-  open: boolean;
-  onClose: () => void;
-  labelledBy: string;
-  returnFocusId?: string;
-  className?: string;
-  children: ReactNode;
-}): JSX.Element | null {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const panel = ref.current;
-    if (panel) {
-      const rect = panel.getBoundingClientRect();
-      const shift = Math.max(16 - rect.left, Math.min(0, window.innerWidth - 16 - rect.right));
-      panel.style.transform = `translateX(${shift}px)`;
-      panel.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled), select:not(:disabled)")?.focus();
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      // The trigger owns its toggle. Closing during pointer-down would make
-      // its subsequent click reopen the popover instead of closing it.
-      if (ref.current && !ref.current.contains(target) && !document.getElementById(labelledBy)?.contains(target)) onClose();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-        document.getElementById(returnFocusId)?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [open, onClose, labelledBy, returnFocusId]);
-  if (!open) return null;
-  return (
-    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: both roles name the popover with aria-labelledby; the model list holds buttons and a search field, so it is a dialog rather than a menu.
-    <div
-      ref={ref}
-      role={kind === "model" ? "dialog" : "menu"}
-      aria-labelledby={labelledBy}
-      data-popover={kind}
-      className={`absolute bottom-full mb-1.5 z-40 bg-(--popover) border border-(--border-1) rounded-overlay shadow-overlay max-w-[calc(100vw-2rem)] max-h-[60vh] overflow-y-auto ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
-
 const GENERAL_EXAMPLES = [
   "Draft a marketing campaign brief from the product notes",
   "Prepare a sales account brief from my supplied notes",
@@ -278,102 +113,6 @@ const GENERAL_EXAMPLES = [
   "Turn customer feedback into a product and design brief",
   "Fix a small bug and add a regression test",
 ];
-
-const pillClass =
-  "inline-flex items-center gap-1.5 text-xs text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) border border-(--border-1) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) px-2 py-1.5 min-h-11 rounded-button transition-colors cursor-pointer select-none max-w-[220px]";
-const pillLabelClass = "truncate font-medium";
-const menuRowClass =
-  "w-full min-h-11 flex items-center gap-2.5 px-3 py-1.5 text-left text-xs text-(--fg) hover:bg-(--secondary-hover) transition-colors cursor-pointer";
-const sdkRowClass = "text-xs";
-const menuIconClass = "size-3.5 text-(--icon-muted) shrink-0";
-const menuCheckClass = "size-3.5 text-(--text-link) shrink-0";
-const sectionLabelClass =
-  "text-xs font-medium text-(--muted-foreground-1)";
-const inputClass =
-  "min-w-0 min-h-11 bg-(--input) border border-(--border-1) rounded-sm text-(--fg) px-2.5 py-1.5 text-base sm:text-xs focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-(--primary) placeholder-(--muted-foreground-1) transition-colors";
-
-function ModelOptions({ models, selected, onPick }: {
-  models: readonly string[];
-  selected: string;
-  onPick: (model: string) => void;
-}): JSX.Element {
-  const { state } = useWhoami();
-  const actor = state.kind === "data" && typeof state.data.agent === "string" ? state.data.agent.trim() : "";
-  const stored = useMemo(() => actor ? readModelFavorites(actor) : [], [actor]);
-  const [overrides, setOverrides] = useState<{ actor: string; ids: readonly string[] }>();
-  const favorites = overrides?.actor === actor ? overrides.ids : stored;
-  const prefix = useId();
-  const restoreFocus = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!restoreFocus.current) return;
-    document.getElementById(restoreFocus.current)?.focus();
-    restoreFocus.current = null;
-  }, [favorites]);
-
-  const renderModel = (model: string) => {
-    const favorite = favorites.includes(model);
-    const caps = MODEL_CAPABILITIES[model];
-    const badgeId = `${prefix}-${model}-badges`;
-    const starId = `${prefix}-${model}-star`;
-    return (
-      <div key={model} className="flex min-w-0 items-center">
-        <button
-          type="button"
-          aria-label={model}
-          aria-describedby={caps ? badgeId : undefined}
-          aria-pressed={model === selected}
-          className={`${menuRowClass} min-w-0 flex-1 justify-between font-mono focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)`}
-          onClick={() => onPick(model)}
-        >
-          <span className="min-w-0">
-            <span className="block break-all">{model}</span>
-            {caps ? (
-              <span id={badgeId} className="mt-1 flex flex-wrap gap-1 font-sans text-[11px] text-(--muted-foreground-1)">
-                {caps.imageInput ? <span className="rounded-sm border border-(--border-1) px-1.5">Image input</span> : null}
-                {caps.reasoning ? <span className="rounded-sm border border-(--border-1) px-1.5">Reasoning</span> : null}
-              </span>
-            ) : null}
-          </span>
-          {model === selected ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-        </button>
-        <button
-          id={starId}
-          type="button"
-          aria-label={`Favorite ${model}`}
-          aria-pressed={favorite}
-          disabled={!actor}
-          className="flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-1) hover:bg-(--secondary-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) aria-pressed:text-(--text-link) disabled:opacity-40"
-          onClick={(event) => {
-            if (!actor) return;
-            if (document.activeElement === event.currentTarget) restoreFocus.current = starId;
-            const ids = favorite ? favorites.filter((entry) => entry !== model) : [...favorites, model];
-            writeModelFavorites(actor, ids);
-            setOverrides({ actor, ids });
-          }}
-        >
-          <Star aria-hidden="true" className={`size-4 ${favorite ? "fill-current" : ""}`} />
-        </button>
-      </div>
-    );
-  };
-  const pinned = models.filter((model) => favorites.includes(model));
-  const unpinned = models.filter((model) => !favorites.includes(model));
-  return <>
-    {pinned.length > 0 ? (
-      <div role="group" aria-labelledby={`${prefix}-favorites`}>
-        <p id={`${prefix}-favorites`} className={`px-3 pt-2 ${sectionLabelClass}`}>Favorites</p>
-        {pinned.map(renderModel)}
-      </div>
-    ) : null}
-    {unpinned.length > 0 ? (
-      <div role="group" aria-labelledby={`${prefix}-models`}>
-        <p id={`${prefix}-models`} className={`px-3 pt-2 ${sectionLabelClass}`}>Models</p>
-        {unpinned.map(renderModel)}
-      </div>
-    ) : null}
-  </>;
-}
 
 export function TaskComposer({
   draft,
@@ -420,7 +159,7 @@ export function TaskComposer({
   examplePrompts = [],
 }: TaskComposerProps): JSX.Element {
   const {
-    appToolsWork, repoUrl, baseBranch, publishPullRequest, reviewAfterPublish, runSetup,
+    appToolsWork, repoUrl, baseBranch, publishPullRequest,
     computerDisplay, attachments, harness, runTarget, executionTargetKind, artifactWorkspaceName,
     artifactDeliverables, selectedSkillIds, customAgentId, projectContextId, envVars,
     codingModel, connectionId, reasoningEffort,
@@ -440,7 +179,6 @@ export function TaskComposer({
   );
   const sendDisabled = busy || isSubmitting || clearing || Boolean(blockedReason) || !hasComposerInput({ task, repoUrl, executionTargetKind, appToolsWork }) || (appToolsWork ? appToolsWorkIssue !== null : computerTaskBlocked);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const hero = variant === "hero";
 
   const [open, setOpen] = useState<PopoverKind>(null);
@@ -452,126 +190,12 @@ export function TaskComposer({
   const [modelFilter, setModelFilter] = useState("");
   const [modelDraft, setModelDraft] = useState("");
   const [branchDraft, setBranchDraft] = useState("");
-  const [draftName, setDraftName] = useState("");
-  const [draftValue, setDraftValue] = useState("");
+  const envEditor = useEnvVarEditor(envVars, onDraftChange);
   const envReturnFocus = useRef("menu-button");
   const baseId = useId();
   const idFor = (name: string) => `${baseId}-${name}`;
 
-  // T87 — voice dictation via Web Speech API (fallback when MediaRecorder is unavailable).
-  const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
-  const taskRef = useRef(task);
-  taskRef.current = task;
-  const onTaskChangeRef = useRef(onTaskChange);
-  onTaskChangeRef.current = onTaskChange;
-
-  const cloudVoice = useVoiceInput({
-    onTranscript: (text) => {
-      const currentTask = taskRef.current;
-      onTaskChangeRef.current(currentTask.trimEnd() ? `${currentTask.trimEnd()} ${text}` : text);
-    },
-  });
-
-  const stopListening = useCallback(() => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // Recognition already stopped
-      }
-      recognitionRef.current = null;
-    }
-    setListening(false);
-  }, []);
-
-  const toggleListening = useCallback(() => {
-    if (listening) {
-      stopListening();
-      return;
-    }
-    const SpeechClass = getSpeechRecognitionClass();
-    if (!SpeechClass) return;
-
-    try {
-      const recognition = new SpeechClass();
-      recognition.continuous = true;
-      recognition.interimResults = false;
-      recognition.lang =
-        typeof navigator !== "undefined" && navigator.language
-          ? navigator.language
-          : "en-US";
-
-      recognition.onresult = (event: SpeechRecognitionEventLike) => {
-        let transcript = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const result = event.results[i];
-          if (result && (result.isFinal === undefined || result.isFinal)) {
-            const item = result[0];
-            if (item?.transcript) {
-              transcript += item.transcript;
-            }
-          }
-        }
-        const text = transcript.trim();
-        if (!text) return;
-        const currentTask = taskRef.current;
-        const nextTask = currentTask.trimEnd() ? `${currentTask.trimEnd()} ${text}` : text;
-        onTaskChangeRef.current(nextTask);
-      };
-
-      recognition.onerror = () => {
-        stopListening();
-      };
-
-      recognition.onend = () => {
-        setListening(false);
-        recognitionRef.current = null;
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-      setListening(true);
-    } catch {
-      stopListening();
-    }
-  }, [listening, stopListening]);
-
-  useEffect(() => {
-    return () => {
-      stopListening();
-    };
-  }, [stopListening]);
-
-  useEffect(() => {
-    if (isSubmitting) {
-      stopListening();
-    }
-  }, [isSubmitting, stopListening]);
-
-  const handleAddEnvVar = () => {
-    if (!draftName.trim() && !draftValue) return;
-    const next = [...envVars, { name: draftName.trim(), value: draftValue }];
-    onDraftChange({ envVars: next });
-    setDraftName("");
-    setDraftValue("");
-  };
-
-  const handleUpdateEnvVar = (index: number, field: "name" | "value", val: string) => {
-    const target = envVars[index];
-    if (!target) return;
-    const next = [...envVars];
-    next[index] = {
-      name: field === "name" ? val : target.name,
-      value: field === "value" ? val : target.value,
-    };
-    onDraftChange({ envVars: next });
-  };
-
-  const handleRemoveEnvVar = (index: number) => {
-    const next = envVars.filter((_, i) => i !== index);
-    onDraftChange({ envVars: next });
-  };
+  const { cloudVoice, listening, stopListening, toggleListening } = useDictation({ task, onTaskChange, isSubmitting });
 
   const toggle = useCallback(
     (kind: Exclude<PopoverKind, null>) => {
@@ -811,30 +435,12 @@ export function TaskComposer({
     [task, onTaskChange],
   );
 
-  const chevron = (
-    <ChevronDown aria-hidden="true" className="size-3 text-(--icon-muted) shrink-0" />
-  );
-
-
   // Research and documents can use an artifact workspace; only code work needs a repository.
   const canChooseTarget = Boolean(workTargetPicker);
 
   const workTargetPickerControl = workTargetPicker === "work" ? (
-    <label className="flex items-center gap-2 text-xs text-(--muted-foreground-2)">
-      Work target
-      <select aria-label="Work target" value={appToolsWork ? "app-tools" : executionTargetKind}
-        disabled={isSubmitting || busy}
-        onChange={(event) => {
-          const value = event.target.value;
-          onDraftChange(value === "artifact-workspace" || value === "repository"
-            ? { appToolsWork: false, executionTargetKind: value }
-            : { appToolsWork: value === "app-tools" });
-        }} className={inputClass}>
-        <option value="repository">Repository task</option>
-        <option value="artifact-workspace">Artifact workspace</option>
-        <option value="app-tools">Employee tools and supplied context</option>
-      </select>
-    </label>
+    <WorkTargetSelect appToolsWork={appToolsWork} executionTargetKind={executionTargetKind}
+      disabled={isSubmitting || busy} onDraftChange={onDraftChange} />
   ) : null;
 
   if (appToolsWork) return (
@@ -864,35 +470,8 @@ export function TaskComposer({
       <div className="flex flex-wrap items-center gap-1.5">
         {workTargetPickerControl}
         {workTargetPicker === "execution" ? (
-          <Menu open={open === "target"} onOpenChange={menuOpenChange("target")}>
-            <Tooltip content="Choose where this task produces its work" side="top">
-              <MenuTrigger
-                id={idFor("target-button")}
-                aria-label={`Work in: ${executionTargetKind === "repository" ? "Repository" : "Artifact workspace"}`}
-                className={`${pillClass} bg-(--secondary) hover:bg-(--secondary-hover) font-sans text-(--fg)`}
-              >
-                {executionTargetKind === "repository" ? <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0 text-(--icon-muted)" /> : <FileText aria-hidden="true" className="size-3.5 shrink-0 text-(--icon-muted)" />}
-                <span className={pillLabelClass}>{executionTargetKind === "repository" ? "Repository" : "Artifact workspace"}</span>
-                {chevron}
-              </MenuTrigger>
-            </Tooltip>
-            <MenuContent side="top" align="start" className="w-72">
-              <MenuRadioGroup value={executionTargetKind} onValueChange={(kind) => onDraftChange({ executionTargetKind: kind === "artifact-workspace" ? "artifact-workspace" : "repository" })}>
-                <MenuRadioItem value="repository" closeOnSelect className={sdkRowClass}>
-                  <FolderGit2 aria-hidden="true" className={menuIconClass} />
-                  <span className="flex-1 min-w-0"><span className="block font-medium">Repository</span><span className="block text-[12px] text-(--muted-foreground-2)">Work in an approved GitHub repository</span></span>
-                </MenuRadioItem>
-                <MenuRadioItem value="artifact-workspace" closeOnSelect className={sdkRowClass}>
-                  <FileText aria-hidden="true" className={menuIconClass} />
-                  <span className="flex-1 min-w-0"><span className="block font-medium">Artifact workspace</span><span className="block text-[12px] text-(--muted-foreground-2)">Create reviewable files without a repository</span></span>
-                </MenuRadioItem>
-              </MenuRadioGroup>
-              <MenuItem value="connected-app" disabled className={sdkRowClass}>
-                <Lock aria-hidden="true" className={menuIconClass} />
-                <span className="flex-1 min-w-0"><span className="block font-medium">Connected app</span><span className="block text-[12px] text-(--muted-foreground-2)">Unavailable — no permissioned write adapter</span></span>
-              </MenuItem>
-            </MenuContent>
-          </Menu>
+          <WorkTargetMenu id={idFor("target-button")} executionTargetKind={executionTargetKind}
+            open={open === "target"} onOpenChange={menuOpenChange("target")} onDraftChange={onDraftChange} />
         ) : null}
       </div>
       <p className="text-xs text-(--muted-foreground-2)">
@@ -1113,65 +692,13 @@ export function TaskComposer({
       </div>
 
       {runTarget === "sandbox" && onComputerChange ? (
-        <div className="flex min-h-11 flex-wrap items-center gap-2 self-start text-xs text-(--fg)">
-          <label className="flex min-h-11 cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={computer}
-              onChange={(event) => onComputerChange(event.target.checked)}
-              aria-labelledby={idFor("cloud-computer-label")}
-              aria-describedby={idFor("cloud-computer-hint")}
-              className="size-4 shrink-0 accent-(--primary)"
-            />
-            <span>
-              <span id={idFor("cloud-computer-label")} className="block font-medium">Cloud computer</span>
-              <span id={idFor("cloud-computer-hint")} className="block text-(--muted-foreground-2)">
-                Watch or take control of a temporary desktop after approval.
-              </span>
-            </span>
-          </label>
-          {computer && computerDisplayOptions.length > 0 ? (
-            <label className="flex min-h-11 items-center gap-2 text-(--muted-foreground-1)">
-              Display
-              <select
-                aria-label="Cloud computer display size"
-                value={computerDisplay ?? computerDisplayOptions[1] ?? computerDisplayOptions[0]}
-                onChange={(event) => onDraftChange({ computerDisplay: event.target.value as ComputerDisplay })}
-                className={inputClass}
-              >
-                {computerDisplayOptions.map((display) => <option key={display} value={display}>{display.replace("x", "×")}</option>)}
-              </select>
-            </label>
-          ) : null}
-        </div>
+        <CloudComputerOptions idFor={idFor} computer={computer} onComputerChange={onComputerChange}
+          computerDisplayOptions={computerDisplayOptions} computerDisplay={computerDisplay} onDraftChange={onDraftChange} />
       ) : null}
 
       {executionTargetKind === "artifact-workspace" ? (
-        <div className="rounded-button border border-(--border-1) bg-[color-mix(in_oklch,var(--panel)_60%,transparent)] p-2.5 flex flex-col gap-1.5">
-          <label htmlFor={idFor("artifact-deliverables")} className={sectionLabelClass}>Output files ({runTarget === "local" ? "required" : "optional"}, one path per line)</label>
-          <textarea
-            id={idFor("artifact-deliverables")}
-            aria-label="Artifact deliverables"
-            value={artifactDeliverables}
-            onChange={(event) => onDraftChange({ artifactDeliverables: event.target.value })}
-            rows={2}
-            className={`${inputClass} resize-y font-mono`}
-            placeholder="deliverables/brief.md"
-          />
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Output quick picks">
-            {OUTPUT_QUICK_PICKS.map((pick) => (
-              <button key={pick.path} type="button" className="rounded-full border border-(--border-1) px-2 py-0.5 text-[12px] text-(--fg) hover:bg-(--card)"
-                onClick={() => onDraftChange({ artifactDeliverables: pick.path })}>
-                {pick.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
-            {runTarget === "local"
-              ? "List the files to export: at most 8 files. Text 16 KiB, HTML 512 KiB, PDF 10 MiB each. Only approved paths are captured after approval."
-              : "Leave blank to collect all final files in out/ as a ZIP. Drafts are saved as workspace artifacts after approval."}
-          </p>
-        </div>
+        <ArtifactOutputFiles id={idFor("artifact-deliverables")} runTarget={runTarget}
+          artifactDeliverables={artifactDeliverables} onDraftChange={onDraftChange} />
       ) : null}
 
       {runTarget === "local" ? <p role="status" className={`text-[12px] font-mono ${localTargetBlocked ? "text-(--warning-fg)" : "text-(--muted-foreground-2)"}`}>
@@ -1208,15 +735,8 @@ export function TaskComposer({
       {onRepeat ? <button type="button" disabled={!task.trim() || busy || isSubmitting} className={`${pillClass} w-fit`} onClick={onRepeat}>Repeat this…</button> : null}
       {/* Main Textarea */}
       {showProjectPicker ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="text-(--muted-foreground-2)" htmlFor={idFor("project-context")}>Project context</label>
-          <select id={idFor("project-context")} aria-label="Project context" value={projectContextId} onChange={(event) => onDraftChange({ projectContextId: event.target.value })} className="max-w-64 bg-(--secondary) px-2 py-1 text-(--fg)">
-            <option value="">No project context</option>
-            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </select>
-          {projectContextId && onApplyProjectDefaults ? <button type="button" className="underline text-(--muted-foreground-1)" onClick={() => { const project = projects.find((item) => item.id === projectContextId); if (project) onApplyProjectDefaults({ defaultCustomAgentId: project.defaultCustomAgentId, defaultHarness: project.defaultHarness }); }}>Apply project defaults</button> : null}
-          {projectContextId ? <span className="text-(--muted-foreground-2)">Snapshot freezes for approval; source text is untrusted.</span> : null}
-        </div>
+        <ProjectContextPicker id={idFor("project-context")} projects={projects} projectContextId={projectContextId}
+          onApplyProjectDefaults={onApplyProjectDefaults} onDraftChange={onDraftChange} />
       ) : null}
 
       <input type="checkbox" checked={publishPullRequest} onChange={(e) => onDraftChange({ publishPullRequest: e.target.checked })} className="sr-only" aria-label="Create pull request" tabIndex={-1} /><span className="sr-only">Create PR OpenCode {harness}</span>
@@ -1236,33 +756,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
       {/* Attachment chips */}
       {attachments.length > 0 || attachmentsUploading ? (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {attachments.map((file) => (
-            <span
-              key={file.name}
-              className="inline-flex items-center gap-1 text-[12px] font-medium px-2 py-0.5 rounded-button border border-(--border-1) bg-(--card) text-(--fg)"
-            >
-              <Paperclip aria-hidden="true" className="size-2.5 text-(--muted-foreground-2)" />
-              <span>{file.name}</span>
-              <span className="text-(--muted-foreground-2)">({formatBytes(file.size)})</span>
-              {onRemoveAttachment ? (
-                <button
-                  type="button"
-                  aria-label={`Remove ${file.name}`}
-                  onClick={() => onRemoveAttachment(file.name)}
-                  className="hover:text-(--fg) cursor-pointer text-(--muted-foreground-2)"
-                >
-                  <X aria-hidden="true" className="size-2.5" />
-                </button>
-              ) : null}
-            </span>
-          ))}
-          {attachmentsUploading ? (
-            <span className="text-[12px] text-(--muted-foreground-2) font-medium">
-              Uploading…
-            </span>
-          ) : null}
-        </div>
+        <AttachmentChips attachments={attachments} attachmentsUploading={attachmentsUploading} onRemoveAttachment={onRemoveAttachment} />
       ) : null}
 
       {/* Selected skills removable chips */}
@@ -1284,25 +778,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
       {selectedSkills.length > 0 || namedEnvCount > 0 ? (
         <div className="flex items-center gap-1.5 flex-wrap">
           {selectedSkills.length > 0 ? (
-            <fieldset className="flex items-center gap-1.5 flex-wrap" aria-label="Attached skills">
-              {selectedSkills.map((skill) => (
-                <span
-                  key={skill.id}
-                  className="inline-flex items-center gap-1 text-[12px] font-medium px-2 py-0.5 rounded-button border border-(--primary-soft) bg-(--primary-soft) text-(--text-link)"
-                >
-                  <Sparkles aria-hidden="true" className="size-2.5" />
-                  {skill.name}
-                  <button
-                    type="button"
-                    aria-label={`Remove skill ${skill.name}`}
-                    onClick={() => onToggleSkill?.(skill.id)}
-                    className="hover:text-(--fg) cursor-pointer"
-                  >
-                    <X aria-hidden="true" className="size-2.5" />
-                  </button>
-                </span>
-              ))}
-            </fieldset>
+            <SkillChips selectedSkills={selectedSkills} onToggleSkill={onToggleSkill} />
           ) : null}
           {namedEnvCount > 0 ? (
             <button
@@ -1343,38 +819,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   {repoSlug || "none"}
                 </span>
               </MenuItem>
-              <MenuSub>
-                <MenuSubTrigger className={sdkRowClass}>
-                  <Sparkles aria-hidden="true" className={menuIconClass} />
-                  <span className="flex-1">Skills</span>
-                  {selectedSkillIds.length > 0 ? (
-                    <span className="font-mono text-[12px] text-(--text-link) font-semibold">
-                      {selectedSkillIds.length}
-                    </span>
-                  ) : null}
-                  <ChevronRight aria-hidden="true" className="size-3.5 text-(--icon-muted)" />
-                </MenuSubTrigger>
-                <MenuSubContent className="w-64">
-                  {skills.length === 0 ? (
-                    <MenuItem value="no-saved-skills" disabled className={sdkRowClass}>
-                      No saved skills — add them in the Skills view.
-                    </MenuItem>
-                  ) : (
-                    skills.map((skill) => (
-                      <MenuCheckboxItem
-                        key={skill.id}
-                        value={skill.id}
-                        checked={selectedSkillIds.includes(skill.id)}
-                        onCheckedChange={() => onToggleSkill?.(skill.id)}
-                        className={sdkRowClass}
-                      >
-                        <span className="flex-1 truncate">{skill.name}</span>
-                        <span className="font-mono text-[12px] text-(--muted-foreground-2)">v{skill.activeVersion ?? skill.version}</span>
-                      </MenuCheckboxItem>
-                    ))
-                  )}
-                </MenuSubContent>
-              </MenuSub>
+              <SkillsSubmenu skills={skills} selectedSkillIds={selectedSkillIds} onToggleSkill={onToggleSkill} />
               <MenuItem value="environment" className={sdkRowClass} onSelect={() => { envReturnFocus.current = "menu-button"; setOpen("env"); }}>
                 <Lock aria-hidden="true" className={menuIconClass} />
                 <span className="flex-1">Environment variables</span>
@@ -1393,102 +838,14 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               </MenuItem>
             </MenuContent>
           </Menu>
-          <Popover
-            kind="env"
+          <EnvVarsPopover
+            envVars={envVars}
+            editor={envEditor}
             open={open === "env"}
             onClose={close}
-            labelledBy={idFor("env-popover-title")}
+            titleId={idFor("env-popover-title")}
             returnFocusId={idFor(envReturnFocus.current)}
-            className="left-0 w-80 sm:w-96"
-          >
-            <div className="p-3 flex flex-col gap-2.5 max-h-80 overflow-y-auto">
-              <div className="flex items-center justify-between">
-                <span id={idFor("env-popover-title")} className={sectionLabelClass}>
-                  Environment variables
-                </span>
-                <span className="text-[12px] text-(--muted-foreground-2) font-mono">
-                  Cloud only
-                </span>
-              </div>
-              {envVars.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {envVars.map((row, idx) => (
-                    // Positional key: a name-derived key remounts the row and drops focus on every keystroke.
-                    // biome-ignore lint/suspicious/noArrayIndexKey: rows are controlled and positional
-                    <div key={idx} className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={row.name}
-                        onChange={(e) => handleUpdateEnvVar(idx, "name", e.target.value)}
-                        aria-label="Environment variable name"
-                        placeholder="NAME"
-                        className={`${inputClass} font-mono w-28 sm:w-32`}
-                      />
-                      <input
-                        type="password"
-                        autoComplete="off"
-                        value={row.value}
-                        onChange={(e) => handleUpdateEnvVar(idx, "value", e.target.value)}
-                        aria-label={`Value for ${row.name || "variable"}`}
-                        placeholder="value"
-                        className={`${inputClass} flex-1`}
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Remove ${row.name || "variable"}`}
-                        onClick={() => handleRemoveEnvVar(idx)}
-                        className="p-1.5 text-(--muted-foreground-2) hover:text-(--destructive) hover:bg-(--secondary) rounded-button transition-colors cursor-pointer shrink-0"
-                      >
-                        <Trash2 aria-hidden="true" className="size-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <input
-                  type="text"
-                  value={draftName}
-                  aria-label="New environment variable name"
-                  onChange={(e) => setDraftName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddEnvVar();
-                    }
-                  }}
-                  placeholder="NAME"
-                  className={`${inputClass} font-mono w-28 sm:w-32`}
-                />
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={draftValue}
-                  aria-label="New environment variable value"
-                  onChange={(e) => setDraftValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddEnvVar();
-                    }
-                  }}
-                  placeholder="value"
-                  className={`${inputClass} flex-1`}
-                />
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <button
-                  type="button"
-                  onClick={handleAddEnvVar}
-                  className="text-xs font-medium px-2.5 py-1.5 bg-(--primary) text-(--primary-text) rounded-button hover:opacity-90 transition-opacity cursor-pointer"
-                >
-                  Add variable
-                </button>
-              </div>
-            </div>
-          </Popover>
+          />
         </div>
 
         {/* Sliders icon: Thread configuration (base branch, PR toggle, agent harness) */}
@@ -1545,115 +902,13 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                 </div>
               </div> : null}
 
-              {/* PR Toggle */}
-              {executionTargetKind === "repository" ? <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={publishPullRequest}
-                className="flex items-center gap-2 text-xs text-(--fg) hover:bg-(--secondary-hover) p-1.5 rounded-button transition-colors cursor-pointer text-left"
-                onClick={() => onDraftChange({ publishPullRequest: !publishPullRequest })}
-              >
-                <GitPullRequest aria-hidden="true" className={menuIconClass} />
-                <span className="flex-1">Create pull request <span className="sr-only">Create PR</span></span>
-                {publishPullRequest ? (
-                  <Check aria-hidden="true" className={menuCheckClass} />
-                ) : null}
-              </button> : null}
-              {executionTargetKind === "repository" && publishPullRequest ? (
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={reviewAfterPublish}
-                  aria-label="Read-only review after publish"
-                  className="flex items-center gap-2 text-xs text-(--fg) hover:bg-(--secondary-hover) p-1.5 rounded-button transition-colors cursor-pointer text-left"
-                  onClick={() => onDraftChange({ reviewAfterPublish: !reviewAfterPublish })}
-                >
-                  <span className="flex-1">Read-only review after publish</span>
-                  {reviewAfterPublish ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-                </button>
-              ) : null}
-
-              {executionTargetKind === "repository" ? <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={runSetup}
-                aria-label="Run repo setup"
-                className="flex items-center gap-2 text-xs text-(--fg) hover:bg-(--secondary-hover) p-1.5 rounded-button transition-colors cursor-pointer text-left"
-                onClick={() => onDraftChange({ runSetup: !runSetup })}
-              >
-                <span className="flex-1 min-w-0">
-                  <span className="block">Run repo setup</span>
-                  <span className="block text-[12px] text-(--muted-foreground-2)">
-                    Runs .shiba/setup.json initialize before the agent
-                  </span>
-                </span>
-                {runSetup ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-              </button> : null}
+              <RepositoryRunOptions draft={draft} onDraftChange={onDraftChange} />
 
               {showEmployeePicker ? (
-                <div className="border-t border-(--border-1) pt-2 flex flex-col gap-1.5">
-                  <span className="text-xs text-(--muted-foreground-1)">Employee</span>
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={customAgentId === ""}
-                    className={`flex min-h-11 items-center gap-2 text-xs p-1.5 rounded-button ${
-                      customAgentId === ""
-                        ? "bg-(--secondary-hover) font-medium text-(--fg)"
-                        : "text-(--muted-foreground-1) hover:bg-(--secondary)"
-                    }`}
-                    onClick={() => onDraftChange({ customAgentId: "" })}
-                  >
-                    <AgentAvatar id="shiba" name="Shiba" size={24} decorative /><span className="flex-1 truncate">Shiba</span>
-                    {customAgentId === "" ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-                  </button>
-                  {customAgents.map((agent) => (
-                    <button
-                      key={agent.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={agent.id === customAgentId}
-                      className={`flex min-h-11 items-center gap-2 text-xs p-1.5 rounded-button ${
-                        agent.id === customAgentId
-                          ? "bg-(--secondary-hover) font-medium text-(--fg)"
-                          : "text-(--muted-foreground-1) hover:bg-(--secondary)"
-                      }`}
-                      onClick={() => onDraftChange({ customAgentId: agent.id })}
-                    >
-                      <span className="flex-1 truncate text-left">
-                        {agent.emoji ? `${agent.emoji} ` : ""}
-                        {agent.name}
-                        <span className="text-[12px] text-(--muted-foreground-2) ml-1">{agent.slug}</span>
-                      </span>
-                      {agent.id === customAgentId ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-                    </button>
-                  ))}
-                </div>
+                <EmployeeOptions customAgents={customAgents} customAgentId={customAgentId} onDraftChange={onDraftChange} />
               ) : null}
 
-              <div className="border-t border-(--border-1) pt-2 flex flex-col gap-1.5">
-                <span className="text-xs text-(--muted-foreground-1)">Agent harness</span>
-                <div className="flex flex-col gap-1">
-                  {harnessOptions.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={opt.value === harness}
-                      className={`flex min-h-11 items-center gap-2 text-xs p-1.5 rounded-button ${
-                        opt.value === harness ? "bg-(--secondary-hover) font-medium text-(--fg)" : "text-(--muted-foreground-1) hover:bg-(--secondary)"
-                      }`}
-                      onClick={() => {
-                        onDraftChange({ harness: opt.value });
-                      }}
-                    >
-                      <Bot aria-hidden="true" className="size-3.5 text-(--icon-muted) shrink-0" />
-                      <span className="flex-1 text-left"><span className="block">{opt.label}</span><span className="block text-[12px] text-(--muted-foreground-2)">{opt.desc}</span></span>
-                      {opt.value === harness ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <HarnessOptions harnessOptions={harnessOptions} harness={harness} onDraftChange={onDraftChange} />
             </div>
           </Popover>
         </div>
@@ -1731,35 +986,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                 }} />
               ) : null}
               {connections.length > 0 ? (
-                <>
-                  <div className="mx-3 my-1 border-t border-(--border-1)" aria-hidden="true" />
-                  <p className={`px-3 pt-1.5 pb-0.5 ${sectionLabelClass}`}>Route via</p>
-                  <button
-                    type="button"
-                    aria-pressed={connectionId === ""}
-                    className={menuRowClass}
-                    onClick={() => onDraftChange({ connectionId: "" })}
-                  >
-                    <span className="flex-1">Auto route</span>
-                    {connectionId === "" ? (
-                      <Check aria-hidden="true" className={menuCheckClass} />
-                    ) : null}
-                  </button>
-                  {connections.map((connection) => (
-                    <button
-                      key={connection.id}
-                      type="button"
-                      aria-pressed={connection.id === connectionId}
-                      className={menuRowClass}
-                      onClick={() => onDraftChange({ connectionId: connection.id })}
-                    >
-                      <span className="flex-1 truncate">{connection.label}</span>
-                      {connection.id === connectionId ? (
-                        <Check aria-hidden="true" className={menuCheckClass} />
-                      ) : null}
-                    </button>
-                  ))}
-                </>
+                <ConnectionOptions connections={connections} connectionId={connectionId} onDraftChange={onDraftChange} />
               ) : null}
             </div>
             <div className="border-t border-(--border-1) px-3 py-2.5 flex flex-col gap-2">
@@ -1801,40 +1028,8 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
 
         {/* Effort Chip (Gauge icon + Effort label + Chevron) */}
         {supportedEfforts && supportedEfforts.length > 0 ? (
-          <Menu open={open === "effort"} onOpenChange={menuOpenChange("effort")}>
-            <Tooltip
-              content={
-                selectedEffort
-                  ? `Reasoning effort: ${formatEffort(selectedEffort)}`
-                  : "Reasoning effort — default"
-              }
-              side="top"
-            >
-              <MenuTrigger
-                id={idFor("effort-button")}
-                aria-label={`Reasoning effort: ${selectedEffort || "default"}`}
-                className={`${pillClass} border border-(--border-1) bg-(--card) hover:bg-(--secondary) text-(--fg)`}
-              >
-                <Gauge aria-hidden="true" className="size-3.5 text-(--icon-muted) shrink-0" />
-                <span className={pillLabelClass}>
-                  {selectedEffort ? formatEffort(selectedEffort) : "Effort"}
-                </span>
-                {chevron}
-              </MenuTrigger>
-            </Tooltip>
-            <MenuContent side="top" align="start" className="w-44">
-              <MenuRadioGroup value={selectedEffort} onValueChange={(level) => onDraftChange({ reasoningEffort: supportedEfforts.find((option) => option === level) ?? "" })}>
-                <MenuRadioItem value="" closeOnSelect className={sdkRowClass}>
-                  <span className="flex-1 truncate text-left">Default</span>
-                </MenuRadioItem>
-                {supportedEfforts.map((level) => (
-                  <MenuRadioItem key={level} value={level} closeOnSelect className={sdkRowClass}>
-                    <span className="flex-1 truncate text-left">{formatEffort(level)}</span>
-                  </MenuRadioItem>
-                ))}
-              </MenuRadioGroup>
-            </MenuContent>
-          </Menu>
+          <EffortMenu id={idFor("effort-button")} supportedEfforts={supportedEfforts} selectedEffort={selectedEffort}
+            open={open === "effort"} onOpenChange={menuOpenChange("effort")} onDraftChange={onDraftChange} />
         ) : null}
 
         <div className="flex-1 min-w-0 flex flex-col items-end justify-center gap-0.5">
@@ -1852,70 +1047,11 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
         <div className="ml-auto flex items-center gap-1.5">
         {/* Attach files */}
         {onAttachFiles ? (
-          <>
-            <input
-              type="file"
-              ref={fileInputRef}
-              multiple
-              className="sr-only"
-              tabIndex={-1}
-              onChange={(e) => {
-                const files = e.target.files ? Array.from(e.target.files) : [];
-                if (files.length > 0) {
-                  onAttachFiles(files);
-                }
-                e.target.value = "";
-              }}
-            />
-            <Tooltip content="Attach files" side="top">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={attachmentsUploading}
-                aria-label="Attach files"
-                className="inline-flex items-center justify-center size-8 touch:min-h-11 touch:w-11 rounded-button border text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) border-(--border-1) transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Paperclip aria-hidden="true" className="size-4" />
-              </button>
-            </Tooltip>
-          </>
+          <AttachFilesButton attachmentsUploading={attachmentsUploading} onAttachFiles={onAttachFiles} />
         ) : null}
 
         {/* Voice dictation */}
-        {typeof MediaRecorder !== "undefined" ? (
-          <Tooltip content="Dictate — transcribed with Workers AI Whisper" side="top">
-            <button
-              type="button"
-              onClick={cloudVoice.toggle}
-              aria-label={cloudVoice.recording ? "Stop voice input" : "Voice input"}
-              aria-pressed={cloudVoice.recording}
-              disabled={cloudVoice.busy}
-              className={`inline-flex items-center justify-center size-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) rounded-button border transition-colors cursor-pointer ${
-                cloudVoice.recording
-                  ? "bg-(--primary) text-(--primary-text) border-(--accent-border)"
-                  : "text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) border-(--border-1)"
-              }`}
-            >
-              <Mic aria-hidden="true" className="size-4" />
-            </button>
-          </Tooltip>
-        ) : getSpeechRecognitionClass() ? (
-          <Tooltip content="Dictate — uses your browser's speech recognition" side="top">
-            <button
-              type="button"
-              onClick={toggleListening}
-              aria-label={listening ? "Stop voice input" : "Voice input"}
-              aria-pressed={listening}
-              className={`inline-flex items-center justify-center size-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) rounded-button border transition-colors cursor-pointer ${
-                listening
-                  ? "bg-(--primary) text-(--primary-text) border-(--accent-border)"
-                  : "text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) border-(--border-1)"
-              }`}
-            >
-              <Mic aria-hidden="true" className="size-4" />
-            </button>
-          </Tooltip>
-        ) : null}
+        <DictationButton cloudVoice={cloudVoice} listening={listening} toggleListening={toggleListening} />
 
         {/* Send */}
         <Tooltip content="Send task" shortcut="⌘↵" side="top">

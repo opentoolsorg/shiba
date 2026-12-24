@@ -54,7 +54,7 @@ Steps:
    a Cloudflare account with Workers Paid, and `npx wrangler login` or a
    CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID I provide through .env.
 2. Run `pnpm install`, then `pnpm run bootstrap`. It collects non-secret config
-   into .env, connects Alchemy to Cloudflare via browser OAuth, and deploys.
+   into .env, signs in to Cloudflare in the browser, and deploys.
    Edit .env directly for optional secrets, then re-run bootstrap.
 3. Confirm the bootstrap applied remote D1 migrations. If this is a wrangler-only
    rollback install instead, ask me first, then run
@@ -75,8 +75,8 @@ Rules while you work:
 - Read docs/DEPLOY.md and slack-app-manifest.yaml first. The manifest is YAML;
   use `node scripts/check-slack-setup.ts` to validate what you configure.
 - Slack secrets (SLACK_SIGNING_SECRET, SLACK_BOT_TOKEN) go into .env only —
-  never into the chat, logs, or commits. A redeploy replaces the Worker secret
-  set from .env, so all names must be present there.
+  never into the chat, logs, or commits. A redeploy uploads the secrets in .env
+  and keeps the others. To remove one, use `npx wrangler secret delete`.
 - Stop and ask before redeploying the Worker.
 
 Steps:

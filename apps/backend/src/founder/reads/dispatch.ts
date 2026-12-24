@@ -1,4 +1,4 @@
-import { abortable, boundedBody } from "@shiba/openconnector-read-gateway";
+import { abortable, boundedBody } from "../../bounded-body.js";
 import { ADAPTERS, type ReadProvider } from "./adapter.js";
 
 export interface ReadHttpRequest {

@@ -73,7 +73,7 @@ function providerMetaUnconfigured() {
       provider: "openconnector",
       status: "unconfigured",
       checkedAt: Date.now(),
-      message: "Set OPEN_CONNECTOR_ADMIN_TOKEN",
+      message: "Set COMPOSIO_API_KEY",
     },
   };
 }
@@ -411,7 +411,7 @@ describe("IntegrationsView native catalog", () => {
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "hubspot" } });
     const hubspotRow = await screen.findByTestId("integration-catalog-row-hubspot");
     expect(hubspotRow.textContent).toMatch(/Available|Catalog/i);
-    expect(screen.getByText(/OPEN_CONNECTOR_ADMIN_TOKEN/i)).toBeTruthy();
+    expect(screen.getByText(/Set COMPOSIO_API_KEY/i)).toBeTruthy();
   });
 
   it("shows Microsoft Teams in setup details with live deployment presence signals", async () => {

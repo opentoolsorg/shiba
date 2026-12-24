@@ -2,45 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
 import { connectorProviderContract, type ConnectorContractFactory } from "../src/ports/connector/contract.js";
 import { createConnectorProvider } from "../src/ports/connector/registry.js";
-
-const configuredEnv = {
-  CONNECTOR_PROVIDER: "openconnector",
-  OPEN_CONNECTOR_URL: "https://connector.example.test",
-  OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin",
-  OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime",
-} as Env;
-
-function contractFactory(configured: boolean): ConnectorContractFactory {
-  return {
-    configured,
-    async create(options = {}) {
-      const calls: Array<{ path: string; method: string; body: unknown }> = [];
-      const fetchImpl: typeof fetch = async (input, init) => {
-        const path = new URL(String(input)).pathname;
-        const method = init?.method ?? "GET";
-        calls.push({ path, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-        if (options.status) return new Response("private upstream body", { status: options.status });
-        if (path === "/health") return Response.json({ ok: true });
-        if (path === "/api/providers") return Response.json([{ service: "github", displayName: "GitHub", authTypes: ["oauth2"] }]);
-        if (path === "/api/connections") return Response.json(options.connected ? [
-          { id: "alice-account", service: "github", connectionName: "u_2bd806c97f0e00af", configured: true, virtual: false, oauthAuthorizationId: "alice-consent", profile: { displayName: "Alice" } },
-          { id: "bob-account", service: "github", connectionName: "u_81b637d8fcd2c6da", configured: true, virtual: false, oauthAuthorizationId: "bob-consent", profile: { displayName: "Bob" } },
-        ] : []);
-        if (path === "/v1/providers") return Response.json({ success: true, data: [] });
-        if (path.endsWith("/setup")) return Response.json({ success: true, data: { service: "github", oauthClient: { configured: true, missingFields: [] } } });
-        if (path === "/api/oauth/authorizations") return Response.json({ authorizationUrl: "https://github.example.test/authorize", state: "fixture-state" });
-        if (path === "/api/connections/github" && method === "DELETE") return Response.json({ disconnected: true });
-        if (path === "/v1/actions/search") return Response.json({ success: true, data: [{ id: "github.get_current_user", service: "github", name: "Current user", inputSchema: { type: "object", properties: {} }, operationType: "read" }] });
-        if (path === "/v1/actions/github.get_current_user" && method === "POST") return options.execute?.() ?? Response.json({ success: true, data: { login: "alice" } });
-        throw new Error(`Unexpected fake gateway request: ${method} ${path}`);
-      };
-      return { provider: createConnectorProvider(configured ? configuredEnv : { CONNECTOR_PROVIDER: "none" } as Env, { fetchImpl }), calls,
-        expectedExecuteBody: { input: {} }, expectedDelete: { path: "/api/connections/github", body: { connectionName: "u_2bd806c97f0e00af" } } };
-    },
-  };
-}
-
-connectorProviderContract("OpenConnector", contractFactory(true));
+import { COMPOSIO_FIXTURE_ENV, composioFixture, composioFixtureAccount, composioFixtureUser, type ComposioFixtureAccount } from "./fixtures/composio.js";
 
 const composioEnv = {
   CONNECTOR_PROVIDER: "composio",
@@ -196,29 +158,60 @@ describe("Composio pagination and revocation edge contracts", () => {
   });
 });
 
-connectorProviderContract("none", contractFactory(false));
+connectorProviderContract("none", composioContractFactory(false));
 
 describe("connector registry", () => {
   it("accepts an injected provider", async () => {
-    const { provider } = await contractFactory(false).create();
-    expect(createConnectorProvider(configuredEnv, { provider })).toBe(provider);
+    const { provider } = await composioContractFactory(false).create();
+    expect(createConnectorProvider(composioEnv, { provider })).toBe(provider);
   });
 
   it("selects the composio adapter when configured", () => {
     expect(createConnectorProvider(composioEnv).adapterId).toBe("composio");
   });
 
-  it("preserves the unswitched fallback only when legacy OpenConnector configuration exists", () => {
-    expect(createConnectorProvider({ OPEN_CONNECTOR_URL: "https://connector.example", COMPOSIO_API_KEY: "fixture-composio" } as Env).adapterId).toBe("openconnector");
+  it("selects composio when no adapter is named", () => {
     expect(createConnectorProvider({ COMPOSIO_API_KEY: "fixture-composio" } as Env).adapterId).toBe("composio");
   });
 
-  it("selects the explicit none adapter even with an OpenConnector binding", () => {
-    expect(createConnectorProvider({ ...configuredEnv, CONNECTOR_PROVIDER: "none" }).adapterId).toBe("none");
+  it.each(["none", "openconnector", "unknown"])("turns connectors off for %s, even with a Composio key", async (name) => {
+    const provider = createConnectorProvider({ ...composioEnv, CONNECTOR_PROVIDER: name });
+    expect(provider.adapterId).toBe("none");
+    await expect(provider.listConnections({ userId: "alice" })).rejects.toMatchObject({ code: "not_configured" });
+  });
+});
+
+describe("Composio account ownership", () => {
+  const alice = composioFixtureUser("user", "alice"), bob = composioFixtureUser("user", "bob");
+  const setup = (...accounts: ComposioFixtureAccount[]) => {
+    const fixture = composioFixture();
+    fixture.accounts.push(...accounts);
+    return { ...fixture, provider: createConnectorProvider(COMPOSIO_FIXTURE_ENV as Env, { fetchImpl: fixture.transport as typeof fetch }) };
+  };
+
+  it("runs an action only on the exact approved account", async () => {
+    const f = setup(composioFixtureAccount(alice, "github", "ca_alice", "Alice"), composioFixtureAccount(bob, "github", "ca_bob", "Bob"));
+    const [mine] = await f.provider.listConnections({ userId: "alice" }), [foreign] = await f.provider.listConnections({ userId: "bob" });
+    const run = (approvedConnectionId: string) => f.provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.create_issue", arguments: { title: "x" }, approvedConnectionId });
+    expect(await run(foreign!.id)).toMatchObject({ ok: false });
+    // A new consent for the same app and person is another account.
+    f.accounts[0]!.id = "ca_new_consent";
+    expect(await run(mine!.id)).toMatchObject({ ok: false, error: expect.stringContaining("consent generation") });
+    expect(f.effects).toEqual([]);
   });
 
-  it("reports missing OpenConnector setup through the port error", async () => {
-    const provider = createConnectorProvider({ CONNECTOR_PROVIDER: "openconnector" } as Env);
-    await expect(provider.listConnections({ userId: "alice" })).rejects.toMatchObject({ code: "not_configured" });
+  it.each([["ACTIVE", 0], ["EXPIRED", 1]] as const)("starts a second sign-in only to replace an account that no longer works: %s", async (status, links) => {
+    const f = setup(composioFixtureAccount(alice, "github", "ca_alice", "Alice", status));
+    const connect = { userId: "alice", providerKey: "github", callbackOrigin: "https://shiba.test" };
+    expect(await f.provider.beginConnect(connect)).toMatchObject({ ok: false, error: expect.stringContaining("Disconnect") });
+    expect((await f.provider.beginConnect({ ...connect, replaceUnavailable: true })).ok).toBe(links === 1);
+    expect(f.transport.mock.calls.filter(([url]) => String(url).includes("/connected_accounts/link"))).toHaveLength(links);
+  });
+
+  it("disconnects only the requested app", async () => {
+    const f = setup(composioFixtureAccount(alice, "github", "ca_github", "Alice"), composioFixtureAccount(alice, "slack", "ca_slack", "Alice"));
+    // Composio confirms a revocation later, so the first call always reports it as pending.
+    await expect(f.provider.disconnect({ userId: "alice", providerKey: "github", callbackOrigin: "https://shiba.test" })).rejects.toMatchObject({ code: "revocation_pending" });
+    expect(f.accounts.map((account) => account.id)).toEqual(["ca_slack"]);
   });
 });

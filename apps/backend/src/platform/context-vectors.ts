@@ -15,7 +15,7 @@ const KNOWN_GOOD_TEXT = "hello";
 
 /**
  * The metadata a search filters on. A Vectorize filter works only on a property that has a
- * metadata index, so `alchemy.run.ts` and the setup guides create one for each name here.
+ * metadata index, so `scripts/provision.ts` and the setup guides create one for each name here.
  */
 export const CONTEXT_VECTOR_FILTERS = ["workspace", "kind"] as const;
 

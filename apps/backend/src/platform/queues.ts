@@ -37,7 +37,7 @@ export async function enqueue(kind: QueueKind, payload: Record<string, unknown>,
   await queue.send({ kind, v: 1, body: payload });
 }
 
-/** Every Alchemy stage suffixes the configured queues, not just PR previews. */
+/** Every stage except live suffixes the configured queues, not just PR previews. */
 function baseQueueName(queueName: string): string {
   // Keep a dead-letter queue separate from its live queue, even without a registered handler.
   const configured = /^(shiba-(?:ingest|webhooks|email)(?:-dlq)?)(?:-[a-z0-9-]+)?$/.exec(queueName);

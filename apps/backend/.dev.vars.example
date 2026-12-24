@@ -190,20 +190,11 @@
 # LOCAL_ADAPTER_TOKEN=
 # PAIRING_SECRET=
 
-# New local/self-hosted integrations use Composio. If unset, legacy OpenConnector configuration preserves the legacy fallback; otherwise Composio is selected.
+# App integrations use Composio. Set CONNECTOR_PROVIDER=none to turn them off.
 # CONNECTOR_PROVIDER=composio
 # COMPOSIO_API_KEY=
-# Legacy OpenConnector: set CONNECTOR_PROVIDER=openconnector and the values below.
-# CONNECTOR_PROVIDER=openconnector
 # Voice synthesis provider (wrangler defaults to cloudflare; empty or none disables /api/voice/speak)
 # TTS_PROVIDER=cloudflare
-# OPEN_CONNECTOR_URL=
-# OPEN_CONNECTOR_ADMIN_TOKEN=
-# OPEN_CONNECTOR_RUNTIME_TOKEN=
-# Separate scoped Worker-only key for the default-off audited read gateway.
-# OPEN_CONNECTOR_READ_RUNTIME_TOKEN=
-# Exact workspace/connection/operation runtime keys; JSON array, Worker-only.
-# OPEN_CONNECTOR_SCOPED_READ_RUNTIME_TOKENS=
 # Optional native restricted Stripe reads encryption key (64 hex, Worker-only).
 # FOUNDER_STRIPE_CREDENTIAL_KEY=
 # Workspace credit top-ups: a Stripe test-mode secret key and the webhook signing
@@ -214,9 +205,6 @@
 # FOUNDER_META_CREDENTIAL_KEY=
 # Optional native HubSpot capture encryption key (64 hex, Worker-only).
 # FOUNDER_HUBSPOT_CREDENTIAL_KEY=
-
-# Optional owner-only metadata review. Never enables API-key actions.
-# OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED=false
 
 # Optional Google social-login client ID.
 # BETTER_AUTH_GOOGLE_CLIENT_ID=

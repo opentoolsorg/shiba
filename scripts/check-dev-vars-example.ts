@@ -5,7 +5,7 @@
  * every key named there must exist on the optional `Env` interface.
  *
  * Source of required secret names: `@sensitive` entries in `.env.schema`
- * (minus Alchemy-only Cloudflare deploy credentials). Additional local-only
+ * (minus Cloudflare deploy credentials). Additional local-only
  * toggles and approver lists are listed in LOCAL_DEV_VARS below.
  *
  * Usage: node scripts/check-dev-vars-example.ts
@@ -53,7 +53,7 @@ const LOCAL_DEV_VARS = new Set([
   "TRIGGER_TOKEN",
 ]);
 
-/** Alchemy deploy credentials — documented in `.env.schema`, not wrangler `.dev.vars`. */
+/** Deploy credentials — documented in `.env.schema`, not wrangler `.dev.vars`. */
 const SCHEMA_SENSITIVE_SKIP = new Set(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]);
 
 function collectEnvOptionalFields(text: string) {

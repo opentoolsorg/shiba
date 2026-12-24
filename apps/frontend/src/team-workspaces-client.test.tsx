@@ -192,6 +192,15 @@ describe("team workspace client", () => {
     expect(otherActor.result.current.selectedWorkspaceId).toBe("");
     otherActor.unmount();
   });
+  it("lets a person change the workspace after a refresh that got no answer in time", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ workspaces: [workspace()] })));
+    const hook = renderHook(() => useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true }));
+    await waitFor(() => expect(hook.result.current.selectedWorkspaceId).toBe(id));
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort(new DOMException("signal timed out", "TimeoutError")));
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => { init?.signal?.throwIfAborted(); }));
+    await act(async () => hook.result.current.refresh());
+    expect(hook.result.current).toMatchObject({ loading: false, verified: true, selectedWorkspaceId: id });
+  });
   it("hides all data when disabled and reports failed refreshes without cached authority", async () => {
     const fetcher = vi
       .fn()

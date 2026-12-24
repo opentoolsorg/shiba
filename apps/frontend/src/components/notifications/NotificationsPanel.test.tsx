@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NotificationsPanel } from "./NotificationsPanel";
 
 afterEach(() => {
@@ -54,6 +54,21 @@ describe("NotificationsPanel", () => {
         expect.objectContaining({ method: "POST" }),
       );
     });
+  });
+
+  it("keeps one open request while the server is slow", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<NotificationsPanel workspaceId="ws_test" />);
+      await act(async () => {});
+      const slow = vi.fn(() => new Promise<Response>(() => {}));
+      vi.stubGlobal("fetch", slow);
+      fireEvent.click(screen.getByLabelText(/Notifications, 1 unread/));
+      await act(async () => { await vi.advanceTimersByTimeAsync(45_000); });
+      expect(slow).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("closes on outside pointer activation", async () => {

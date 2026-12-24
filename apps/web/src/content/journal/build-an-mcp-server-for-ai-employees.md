@@ -51,7 +51,7 @@ keep the schema simple.
 
 **The host must be trusted explicitly.** The operator adds your server's exact
 hostname to `MCP_TRUSTED_HOSTS`. The [MCP docs](/docs/mcp/#add-your-own-server)
-say where to set it with an Alchemy deploy. For custom OAuth, both the MCP host
+say where to set it with bootstrap. For custom OAuth, both the MCP host
 and the issuer host must be listed. Trusting a host only permits the connection
 flow. It does not connect an account or enable a tool.
 

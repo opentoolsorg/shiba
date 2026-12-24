@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Deploy plan — the plain-wrangler stand-in for `alchemy plan`. Runs
+ * Deploy plan — runs
  * `wrangler deploy --dry-run` (or parses a saved capture via --fixture),
  * summarizes the resources the deploy would touch, and compares them —
  * name AND resource kind — against the bindings/vars expected from

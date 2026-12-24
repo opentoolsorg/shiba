@@ -90,17 +90,10 @@ function fixture() {
 }
 
 describe("context vectors", () => {
-  it("has a metadata index in the deploy stack for every search filter", () => {
-    const stack = readFileSync(new URL("../../../alchemy.run.ts", import.meta.url), "utf8");
-    const indexed = [
-      ...stack.matchAll(
-        /MetadataIndex\("\w+", \{\s*indexName: contextVectors\.indexName,\s*propertyName: "(\w+)"/g,
-      ),
-    ].map((match) => match[1]);
-    expect(indexed.sort()).toEqual([...CONTEXT_VECTOR_FILTERS].sort());
-    // Alchemy creates the parent index first only when the name is a reference, not text.
-    expect(stack).toMatch(/const contextVectors = yield\* ContextVectors;/);
-    expect(stack).not.toMatch(/MetadataIndex\("\w+", \{\s*indexName: ["'`]/);
+  it("has a metadata index in the deploy setup for every search filter", () => {
+    const setup = readFileSync(new URL("../../../scripts/provision.ts", import.meta.url), "utf8");
+    const indexed = /"shiba-context": \[([^\]]*)\]/.exec(setup)?.[1]?.match(/\w+/g);
+    expect(indexed).toEqual([...CONTEXT_VECTOR_FILTERS]);
   });
 
   it("gives no matches when the vector half fails or is late", async () => {

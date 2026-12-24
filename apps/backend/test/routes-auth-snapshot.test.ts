@@ -138,13 +138,6 @@ const post = (path: string, status: number, note?: string, init?: RouteCase["ini
 // ---------------------------------------------------------------------------
 
 const ROUTES: RouteCase[] = [
-  // -- Pre-gate: founder automatic-read capability permit (index.ts:293) --
-  { method: "GET", path: "/internal/founder-automatic-read/permit", status: 403, note: "pre-gate; non-POST forbidden" },
-  post("/internal/founder-automatic-read/permit", 403, "pre-gate; bad capability", {
-    headers: { "content-type": "application/json" },
-    body: "{}",
-  }),
-
   // -- Pre-gate: artifact download — signed-capability auth (artifact-download.ts) --
   get("/api/artifacts/download", 403, "no token → invalid/expired"),
   get("/api/artifacts/download?landing=1", 200, "landing page is public HTML"),
@@ -287,8 +280,6 @@ const ROUTES: RouteCase[] = [
   get("/api/integrations/linear/status", 401, "integrations-routes"),
   get("/api/integrations/provider/meta", 401, "integrations-provider-routes"),
   post("/api/integrations/provider/execute", 401, "integrations-provider-routes"),
-  get("/api/operator-enrollment-reviews", 401, "operator-enrollment-routes"),
-  post("/api/operator-enrollment-reviews/oe_1/decision", 401, "operator-enrollment-routes"),
   get("/api/v1/threads", 401, "v1-routes (non-org path → Access gate)"),
   get("/api/v1/capabilities", 401, "v1-routes bearerSafe but still gated"),
   get("/api/v1/model-providers", 401, "v1-routes"),
@@ -360,8 +351,6 @@ const ROUTES: RouteCase[] = [
   get("/api/founder-skills/fsk_1/connector-job", 401, "founder-connector-routes"),
   get("/api/founder-skills/fsk_1/reports", 401, "founder-evidence-routes"),
   get("/api/founder-skills/fsk_1/reports/rpt_1/slack", 401, "report-slack-routes"),
-  get("/api/founder-skills/fsk_1/automatic-reads", 401, "founder-auto-read-routes"),
-  get("/api/founder-skills/fsk_1/automatic-slack", 401, "founder-automatic-slack-routes"),
   get("/api/founder-stripe-reads", 401, "founder-stripe-routes"),
   get("/api/founder-meta-reads", 401, "founder-meta-routes"),
   get("/api/founder-hubspot-reads", 401, "founder-hubspot-routes"),

@@ -26,12 +26,11 @@
   "preview_urls": false,
   "previews": {},
   // workers.dev subdomain stays disabled — app.tryshiba.dev is the only
-  // public host. (With `routes` present wrangler defaults this to false;
-  // stated explicitly so the alchemy workersDev parity is unmissable.)
+  // public host.
   "workers_dev": false,
   // Keep dashboard-set plain vars (e.g. GMAIL_CLIENT_ID, AUTOMATIONS_ENABLED)
   // across `wrangler deploy`. Vars declared below still win over the
-  // dashboard. alchemy has no equivalent: an alchemy deploy binds only its list.
+  // dashboard. Self-host and preview deploys turn this off (scripts/stage-config.ts).
   "keep_vars": true,
   // Single public host: app.tryshiba.dev serves the Worker (dashboard +
   // /api/* same-origin). Custom domain auto-manages DNS + edge TLS — the
@@ -93,15 +92,11 @@
     // Hosted pages are off until an operator opts in; PAGES_HOST is an optional separate serving host.
     "SHIBA_HOSTED_PAGES": "0",
     "PAGES_HOST": "",
-    "FOUNDER_AUTOMATIC_READS_ENABLED": "false",
     "FOUNDER_STRIPE_READS_ENABLED": "false",
     "FOUNDER_META_READS_ENABLED": "false",
     "FOUNDER_HUBSPOT_READS_ENABLED": "false",
     "FOUNDER_RECONCILIATION_SCHEDULES_ENABLED": "false",
     "FOUNDER_RECONCILIATION_SLACK_ENABLED": "false",
-    "OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED": "false",
-    "OPEN_CONNECTOR_READ_VERSION_ID": "",
-    "OPEN_CONNECTOR_READ_MANIFEST_SHA256": "",
     "SLACK_INSTALLATIONS_ENABLED": "false",
     "SHIBA_CHANNEL_OUTPUT_DELIVERY": "1",
     "SHIBA_TELEGRAM_FREE_TEXT": "0",
@@ -125,7 +120,6 @@
     "SLACK_CANVAS_OWNERS": "[]",
     "SLACK_AGENT_SESSIONS_ENABLED": "false",
     "SLACK_AGENT_SESSIONS_TEAM_ID": "",
-    // Separate open-connector sibling Worker (OPEN_CONNECTOR binding or OPEN_CONNECTOR_URL).
     "GATEWAY_ID": "default",
     "ORCHESTRATOR_MODEL": "@cf/zai-org/glm-4.7-flash",
     "CODING_MODEL": "google/gemini-3.5-flash-lite",
@@ -222,11 +216,6 @@
   "ai": {
     "binding": "AI",
   },
-  // Optional sibling: deploy it first, then uncomment this service binding.
-  // Alchemy equivalent: OPEN_CONNECTOR_WORKER=shiba-openconnector.
-  // Uncomment after the sibling Worker is deployed (never bind production secrets in git).
-  // "services": [{ "binding": "OPEN_CONNECTOR", "service": "shiba-openconnector" }],
-  // HTTP fallback: set OPEN_CONNECTOR_URL to the sibling HTTPS origin in vars.
   "worker_loaders": [
     { "binding": "LOADER" },
   ],
@@ -340,7 +329,7 @@
       "name": "shiba-ai-coworker-sandbox-do",
       "scheduling_policy": "durable_object",
       // instance_type / max_instances: wrangler 4.140+ rejects these on DO-managed
-      // containers — size and caps live in vars.INSTANCE_TYPE + alchemy Container.
+      // containers — the size lives in vars.INSTANCE_TYPE.
       "images": {
         "sandbox": {
           "dockerfile": "./Dockerfile",
@@ -348,8 +337,7 @@
       },
     },
   ],
-  // The live Worker was last deployed through alchemy's declarative exports
-  // flow; Cloudflare refuses to revert it to legacy migrations (code 100403).
+  // The live Worker uses declarative exports; Cloudflare refuses to revert it to legacy migrations (code 100403).
   // Keep the CodingOrchestrator rename tombstone so its namespace and data carry over.
   "exports": {
     "Automations": { "type": "durable-object", "storage": "sqlite" },

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { ConnectedComputer, PairingTokenResponse } from "@shiba/shared";
 import { currentPersonalAccounts, PersonalExecutionClient, personalGrantAvailable, type PersonalExecutionGrant } from "../personal-execution-client";
 import { isDesktopShell } from "../desktop-status";
+import { createCompletionDrivenPoll, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { PersonalExecutionControls } from "./PersonalExecutionControls";
 
 const FIELD = "mt-1 min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) p-2 text-sm";
@@ -52,27 +53,29 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
     setConsent(false); setHostingConsent(false); select.current(null);
   }, []);
   const reload = useCallback(async () => {
-    const epoch = ++reading.current, abort = controller.current;
+    const epoch = ++reading.current, abort = controller.current, timeout = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
+    const signal = AbortSignal.any([abort.signal, timeout]);
     try {
-      const [machines, saved] = await Promise.all([client.computers(abort.signal), client.grants(abort.signal)]);
+      const [machines, saved] = await Promise.all([client.computers(signal), client.grants(signal)]);
       if (!live.current || abort.signal.aborted || epoch !== reading.current) return;
       setComputers(machines.filter((machine) => machine.personalExecution?.scope.actorId === actorId && machine.personalExecution.scope.workspaceId === workspaceId));
       setGrants(saved.filter((grant) => grant.snapshot.actorId === actorId && grant.snapshot.workspaceId === workspaceId));
       setReady(true); setError(""); poll.current = true;
     } catch (cause) {
-      if (!live.current || abort.signal.aborted || epoch !== reading.current) return;
+      // No answer is not a refusal: it must not clear the form or stop this poll.
+      if (timeout.aborted || !live.current || abort.signal.aborted || epoch !== reading.current) return;
       clear(); poll.current = false;
       setError(cause instanceof Error ? cause.message : "Personal setup is unavailable.");
     }
   }, [actorId, clear, client, workspaceId]);
   useEffect(() => {
     live.current = true; const abort = new AbortController(); controller.current = abort;
-    void reload();
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-      if (!operating.current && poll.current) void reload();
-    }, 5_000);
-    return () => { live.current = false; reading.current++; abort.abort(); window.clearInterval(timer); };
+    // What expires must do so on time, also while a read is slow.
+    const clock = window.setInterval(() => setNow(Date.now()), 5_000);
+    const load = () => { setNow(Date.now()); if (!operating.current && poll.current) return reload(); };
+    // Also in a hidden tab: an account counts as offline without a fresh read, and that clears the selection.
+    const reads = createCompletionDrivenPoll({ intervalMs: 5_000, load });
+    return () => { live.current = false; reading.current++; abort.abort(); window.clearInterval(clock); reads.stop(); };
   }, [reload]);
   useEffect(() => {
     if (pairing && pairing.expiresAt <= now) setPairing(null);

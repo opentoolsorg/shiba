@@ -33,7 +33,7 @@ Thank you for helping build Shiba, an **open-source, self-hostable** workspace f
    node scripts/check-dev-vars-example.ts
    ```
 
-   Binding contract: edit **`apps/backend/wrangler.jsonc` first**, then mirror `alchemy.run.ts`. Secret names: keep **`apps/backend/worker-secrets.json`** in sync with `secrets([...])`. Owner deploy steps: **`docs/DEPLOY.md`**.
+   Binding contract: edit **`apps/backend/wrangler.jsonc`**. Add secret names to **`apps/backend/worker-secrets.json`**, and settings that a self-host operator can change to `OPERATOR_VARS` in **`scripts/stage-config.ts`**. Owner deploy steps: **`docs/DEPLOY.md`**.
 
 4. When you change docs under `apps/web/src/content/docs/`:
 

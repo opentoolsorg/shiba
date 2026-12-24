@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- `pnpm run bootstrap` works on a Cloudflare account that has no Shiba yet. It creates the resources, applies the database migrations and deploys with Wrangler. You can deploy from any computer that has your `.env`.
 - **Home** shows an example before the AI key is connected. **See an example first** opens a message and a finished answer for your type of business. The label says that it was written in advance.
 - **Settings → AI and spending** shows three steps to get an AI key from each provider, with links. **Copy a message for that person** gives the same steps to somebody else who manages the AI account. The message has no key in it.
 - After the first answer of an AI employee and under a finished job, an owner or admin sees the next step of the setup, with a button to **Home**.
@@ -179,11 +180,13 @@ How to use this file:
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain finds many more facts. Before, it lost most facts about who owns what, who works on what and who reports to whom. In the last test with the real AI model, it found 185 of 192 facts in 54 texts.
 - The company brain reads a long file or note in parts, up to about 240,000 characters. Before, it read only the first 24,000. A source with many facts no longer stops at 60 facts; dense sources use bounded writer batches.
+- A self-hosted installation no longer sends invitation, email check and password emails with Shiba's own address, which Cloudflare refuses there. Set `BETTER_AUTH_VERIFICATION_FROM` in `.env`; setup now asks for it. While it is empty, these emails stay off and no address is blocked.
 - A person whose first invitation ended before they confirmed their email can sign up with a new invitation. The old account, its password and its sessions are removed.
 - An invitation or confirmation link that does not work says why in the app, and offers **Ask for a new link**.
 - After a refused AI key or an account without credit, the message goes back into the box, and an owner or admin gets **Open AI settings**. A failed message no longer counts as the first result.
 - Without an AI key, a member reads the name of the person who invited them, and not of the first owner.
-- An installation made with Alchemy runs its file, webhook and email queues. Before, only the scheduled jobs queue had a consumer, so work in the other queues waited. Set `BETTER_AUTH_VERIFICATION_FROM` to a sender address of your own before you upgrade. Waiting emails go out after the upgrade, and an address that fails five times gets no more emails. PR previews run the queues too.
+- The company brain reads a long file or note in parts, up to about 230,000 characters. Before, it read only the first 24,000. When the model cuts its answer short, Shiba retries smaller parts or keeps complete claims; dense sources use bounded writer batches.
+- An installation made with Alchemy runs its file, webhook and email queues. Before, only the scheduled jobs queue had a consumer, so work in the other queues waited. With `BETTER_AUTH_VERIFICATION_FROM` set, waiting emails go out after the upgrade. PR previews run the queues too.
 - A chat that is in task mode opens with its task box at once. Before, it could first show the message box of a normal chat for a moment.
 - Text that you type is safe in more places. **Notes** saves your last words when you leave the page or close the tab right after typing. A message that you did not send stays in the chat when one check of your workspace fails. In **Settings → Notifications**, **Save estimate** and **Save check-ins** keep the unsaved changes of the other form.
 - When the network or the server fails for a moment, the open page, the employees and the tasks stay on screen. **All tasks** says that it could not refresh. The page still closes when you lose access.
@@ -227,6 +230,9 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
+- Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.
+- Self-hosted installs deploy with Wrangler. The deploy command is now `pnpm deploy:worker`; `pnpm deploy:alchemy` is gone. Existing installs keep their data and run `pnpm run bootstrap` as before. If you use `ACCESS_EMAILS`, first add `CLOUDFLARE_API_TOKEN` to `.env`, with the deploy permissions and `Access: Apps and Policies Edit`. A deploy no longer removes Worker secrets that `.env` does not name. `SANDBOX_IMAGE` must now end with a digest. The sandbox has no container limit now. File processing, outgoing webhooks and email replies now work on these installs, so the first deploy also sends the messages that still wait in their queues.
 - Shiba tests a new AI key with one very short answer before it saves the key. A refused key or an account without credit is not saved, and an older key that works stays in use.
 - **Get started** in a team always opens the setup on **Home**, also after **Hide**. The older setup form for a team task is gone.
 - **Not for me** skips **Connect one app** and **Invite your team**, so a business with one person can finish the setup. A reload keeps the answers of the setup.
@@ -280,6 +286,9 @@ How to use this file:
   account-local migration helper rather than the checked-in upstream database id.
 
 ### Removed
+- OpenConnector support is gone. Composio is the only service for app sign-ins and app actions. An installation that still uses OpenConnector must set `COMPOSIO_API_KEY`, an owner or admin must disconnect the old shared accounts, and each person must connect their apps again. `CONNECTOR_PROVIDER=openconnector` now turns app integrations off, and the `OPEN_CONNECTOR_*` settings do nothing. The operator review of API-key accounts is gone too. No database table is dropped.
+- Automatic founder reads through OpenConnector, and their Slack posts, are gone. The Stripe, Meta and HubSpot reads stay, and so do the Stripe and reconciliation Slack reports. `FOUNDER_AUTOMATIC_READS_ENABLED` does nothing.
+- `pnpm deploy:destroy` deletes only pull request previews. To remove a self-hosted install, delete its resources in the Cloudflare dashboard.
 - A team workspace has one setup list, on **Home**. The second checklist at the bottom of the menu is only in the personal workspace. A team has one page for chats, **Agents → Group chats**.
 - **Settings** shows no second way back beside the menu, and **General** shows no settings version. A quiet AI employee has no dot on its picture, and an app card without a button is no longer half empty.
 - **New channel** is gone from search, and **Chats** shows the **Channels** tab only when a channel exists, because the dashboard cannot make one.

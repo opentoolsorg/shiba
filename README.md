@@ -175,14 +175,14 @@ pnpm install
 pnpm run bootstrap
 ```
 
-Both paths provision the Worker, Durable Objects, Containers, KV, R2, D1, Vectorize, Queues, Workflows, and Cloudflare Access with [Alchemy](https://alchemy.run). Re-deploy with `pnpm run deploy:alchemy`; preview with `pnpm deploy:preview`; tear down with `pnpm deploy:destroy`. Release channels and tags are documented in [`docs/RELEASES.md`](docs/RELEASES.md).
+Both paths provision the Worker, Durable Objects, Containers, KV, R2, D1, Vectorize, Queues, Workflows, and Cloudflare Access with Wrangler. Deploy again with `pnpm run deploy:worker`; see the planned changes with `pnpm deploy:preview`. Release channels and tags are documented in [`docs/RELEASES.md`](docs/RELEASES.md).
 
 Secure-by-default deployment behavior:
 
 - `REQUIRE_ACCESS=1` is set on live stages. Without verified Access identity the dashboard and API return 401.
 - `ACCESS_EMAILS`, `WORKERS_SUBDOMAIN`, and `ACCESS_AUD` configure the Access application and JWT verification.
-- Secrets come only from `.env`. Alchemy replaces Worker secrets on every deploy.
-- Rollback with `npx wrangler deploy --config apps/backend/wrangler.jsonc` does not create the Access applications.
+- Settings and secrets come from `.env`. A deploy keeps Worker secrets that `.env` does not name.
+- Cloudflare Access needs `CLOUDFLARE_API_TOKEN`, because Wrangler sign-in cannot manage it. Without Access, the built-in sign-in protects the dashboard.
 
 ## Architecture and safety
 
