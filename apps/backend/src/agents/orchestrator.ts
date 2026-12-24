@@ -12025,6 +12025,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ...(run.expectedDeliverables !== undefined ? { expectedDeliverables: run.expectedDeliverables } : {}),
             ...(run.deliverables !== undefined ? { deliverables: run.deliverables } : {}),
             ...(run.artifactBundle !== undefined ? { artifactBundle: run.artifactBundle } : {}),
+            ...(run.screenshotUrl ? { screenshotUrl: run.screenshotUrl } : {}),
             ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
             ...(run.queuedBy !== undefined ? { queuedBy: run.queuedBy } : {}),
           })),

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import {
-  deleteEmployeeFiles, type EmployeeFile, type EmployeeFileChanges, type EmployeeFilesRef, keepsEmployeeFiles, listEmployeeFiles, loadEmployeeFiles, saveEmployeeFiles,
+  deleteEmployeeFiles, type EmployeeFile, type EmployeeFileChanges, type EmployeeFilesRef, keepsEmployeeFiles, listEmployeeFiles, listSavedFiles, loadEmployeeFiles, saveEmployeeFiles,
 } from "../src/employee-files.js";
 import type { Env } from "../src/env.js";
 import { tokenizeCommand } from "../src/exec-allowlist.js";
@@ -59,6 +59,21 @@ describe("saved files of an employee", () => {
     const { env, ref } = await setup();
     await saveEmployeeFiles(env, ref, { files: [text("private.md", "salary")], removed: [] }, "run-1");
     expect(await loadEmployeeFiles(env, { ...ref, ownerId: "ben@example.test" })).toEqual([]);
+  });
+
+  it("lists the newest sets of one person, up to a limit of employees and bytes", async () => {
+    const { db, env, ref } = await setup();
+    for (let index = 0; index <= 20; index++) {
+      const agent = await createCustomAgent(env, "self-hosted", `agent-${index}`, { name: `Agent ${index}`, instructions: "Help." } as never);
+      await saveEmployeeFiles(env, { ...ref, employeeId: agent.id }, { files: [text(`${index}.md`, "x")], removed: [] }, "run-1");
+      db.prepare("UPDATE employee_workspaces SET updated_at=? WHERE employee_id=?").run(index, agent.id);
+    }
+    const all = await listSavedFiles(env, ref.orgId, ref.ownerId);
+    expect(all.employees.map((employee) => employee.files[0]?.path)).toEqual(Array.from({ length: 20 }, (_, index) => `${20 - index}.md`));
+    expect(all.incomplete).toBe(true);
+    db.exec("UPDATE employee_workspaces SET bytes=20000000 WHERE updated_at IN (18, 19)");
+    expect((await listSavedFiles(env, ref.orgId, ref.ownerId)).employees.map((employee) => employee.updatedAt)).toEqual([20, 19]);
+    expect(await listSavedFiles(env, ref.orgId, "ben@example.test")).toEqual({ employees: [], incomplete: false });
   });
 
   it("keeps the work of two tasks that save at the same time", async () => {
