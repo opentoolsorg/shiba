@@ -14,7 +14,7 @@ import { takeLibraryTarget } from "./library-open-intent";
 const inputClass =
   "h-9 min-h-9 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--card) px-3 text-sm text-(--fg) outline-hidden transition-shadow focus-visible:border-(--border-3) focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)]";
 const buttonClass =
-  "h-9 min-h-9 shrink-0 rounded-md border border-(--border-1) bg-(--panel) px-3 text-sm text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50";
+  "h-9 min-h-9 shrink-0 rounded-full border border-(--border-1) bg-(--panel) px-3 text-sm text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50";
 
 /** Extensions whose bytes travel as text; everything else is sent as base64. */
 const TEXT_EXTENSIONS = new Set(["html", "htm", "css", "js", "mjs", "json", "txt", "csv", "md", "svg"]);

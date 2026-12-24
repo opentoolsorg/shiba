@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type JSX } from "react
 import { z } from "zod";
 import { teamWorkspaceHeaders, teamWorkspaceRequest, TeamWorkspaceRequestError } from "../team-workspaces-client";
 import { ToneChip, type ChipTone } from "./ToneChip";
+import { viewButtonClass } from "./ui/button-classes";
 
 const connectionSchema = z.object({
   status: z.enum(["not_configured", "disconnected", "connected", "error"]),
@@ -16,7 +17,7 @@ const statuses = {
   connected: { tone: "ok", label: "Enabled" },
   error: { tone: "danger", label: "Status unavailable" },
 } satisfies Record<Connection["status"], { tone: ChipTone; label: string }>;
-const buttonClass = "inline-flex min-h-11 items-center border border-(--line) bg-(--card) px-3 py-2 text-xs font-medium hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
+const buttonClass = viewButtonClass;
 
 export function TeamsConnectionPanel({ workspaceId }: { workspaceId: string }): JSX.Element {
   const headingId = useId();
@@ -65,7 +66,7 @@ export function TeamsConnectionPanel({ workspaceId }: { workspaceId: string }): 
 
   const action = connection?.status === "connected" ? "disconnect" : connection?.status === "disconnected" ? "connect" : null;
   return (
-    <section aria-labelledby={headingId} className="min-w-0 max-w-2xl space-y-3 border border-(--line) bg-(--paper) p-4 text-(--ink)">
+    <section aria-labelledby={headingId} className="min-w-0 max-w-2xl space-y-3 rounded-(--radius-card) border border-(--line) bg-(--paper) p-4 text-(--ink)">
       <h3 id={headingId} className="text-base font-semibold">Microsoft Teams connection</h3>
       <p className="text-xs leading-relaxed text-(--ink-2)">This connection controls whether Shiba accepts Teams activity for this workspace. It doesn’t install or remove the app in Microsoft Teams.</p>
       <div role="status">

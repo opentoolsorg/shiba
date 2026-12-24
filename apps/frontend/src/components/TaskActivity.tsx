@@ -150,7 +150,7 @@ export function TaskActivity({
         <button
           type="submit"
           disabled={!draft.trim()}
-          className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
+          className="rounded-full bg-slate-900 px-3 py-2 text-sm font-medium text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
         >
           Comment
         </button>

@@ -30,7 +30,7 @@ export function EmptyPersonalWorkspaceNotice(): JSX.Element | null {
   return (
     <aside
       aria-label="Empty personal workspace"
-      className="flex items-start gap-2 border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--muted-foreground-1)"
+      className="flex items-start gap-2 rounded-(--radius-card) border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--muted-foreground-1)"
     >
       <p className="min-w-0 flex-1 py-1">
         Your personal workspace has no employees. Hire one here, or get access from the Team members view.

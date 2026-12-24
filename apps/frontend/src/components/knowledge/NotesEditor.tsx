@@ -596,7 +596,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
             <p className="truncate">{noteTitle}</p>
             <p className="text-[12px]">Archived</p>
           </div>
-          {canWriteNote(note) ? <button type="button" aria-label={`Restore ${noteTitle}`} disabled={restoringIds.has(note.id)} onClick={() => void restoreArchivedNote(note)} className="ml-2 min-h-11 shrink-0 rounded-xl border border-(--border-1) px-2 text-xs text-(--fg) disabled:opacity-50">Restore</button> : null}
+          {canWriteNote(note) ? <button type="button" aria-label={`Restore ${noteTitle}`} disabled={restoringIds.has(note.id)} onClick={() => void restoreArchivedNote(note)} className="ml-2 min-h-11 shrink-0 rounded-full border border-(--border-1) px-2 text-xs text-(--fg) disabled:opacity-50">Restore</button> : null}
         </li>;
       })}</ul>
       : <p className="p-2 text-xs text-(--knowledge-muted)">No archived notes</p>;
@@ -609,8 +609,8 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
             {showArchived ? <span className="flex-1 px-1 text-xs font-medium text-(--knowledge-muted)">Archived notes</span> : <button type="button" disabled={creating} className="flex flex-1 items-center gap-2 rounded-xl border border-(--border-1) bg-(--card) px-3 py-2 text-left text-xs disabled:opacity-50 touch:min-h-11" onClick={() => void newNote()}><Plus size={13} /> New note</button>}
           </div>
           <div className="flex gap-1 border-b border-(--border-1) px-3 py-2">
-            <button type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "text-(--knowledge-muted)" : "bg-(--surface-subtle) text-(--fg)"}`}>Active</button>
-            <button type="button" aria-pressed={showArchived} onClick={() => void openArchivedView()} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "bg-(--surface-subtle) text-(--fg)" : "text-(--knowledge-muted)"}`}>Archived</button>
+            <button type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={`min-h-11 flex-1 rounded-full px-2 text-xs ${showArchived ? "text-(--knowledge-muted)" : "bg-(--surface-subtle) text-(--fg)"}`}>Active</button>
+            <button type="button" aria-pressed={showArchived} onClick={() => void openArchivedView()} className={`min-h-11 flex-1 rounded-full px-2 text-xs ${showArchived ? "bg-(--surface-subtle) text-(--fg)" : "text-(--knowledge-muted)"}`}>Archived</button>
           </div>
           <label className="px-3 py-2 text-xs text-(--knowledge-muted)">Scope
             <select aria-label="Scope" className="ml-2 rounded-xl border border-(--border-1) bg-(--card) p-1 touch:min-h-11" value={scope} onChange={(event) => {
@@ -651,7 +651,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
             onTitleChange={(value) => { setTitle(value); markDirty(); }} onSave={async () => { await saveDraft(); }} /> : <div className="flex flex-1 items-center justify-center px-6 py-16 text-center"><div>
               <h1 className="mb-2 text-3xl font-normal" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>notes</h1>
               <p className="mb-4 text-sm text-(--knowledge-muted)">Select a note or create a new one</p>
-              <button type="button" disabled={creating} onClick={() => void newNote()} className="inline-flex items-center gap-2 rounded-xl border border-(--border-1) px-3 py-2 text-sm touch:min-h-11"><Plus size={14} /> New Note</button>
+              <button type="button" disabled={creating} onClick={() => void newNote()} className="inline-flex items-center gap-2 rounded-full border border-(--border-1) px-3 py-2 text-sm touch:min-h-11"><Plus size={14} /> New Note</button>
             </div></div>}
           {onNavigate && memoryAvailable && <p className="shrink-0 border-t border-(--border-1) py-1 pl-5 pr-20 text-xs text-(--knowledge-muted)">
             Notes are not memory until you add them as a source.{" "}

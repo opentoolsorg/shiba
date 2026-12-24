@@ -8,7 +8,7 @@ export function RoleCapabilityFilter({ value, onChange, label = "Recommendations
 }) {
   return <label className="flex min-w-0 flex-col gap-1 text-xs text-(--muted-foreground-2)">
     {label}
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as CapabilityRoleFilter)} className="min-h-11 border border-(--border-1) bg-(--card) px-3 py-2 text-xs text-(--fg)">
+    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as CapabilityRoleFilter)} className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--card) px-3 py-2 text-xs text-(--fg)">
       <option value="all">All roles</option>
       {EMPLOYEE_ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
     </select>

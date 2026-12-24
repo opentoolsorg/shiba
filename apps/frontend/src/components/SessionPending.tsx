@@ -22,7 +22,7 @@ export function SessionPending({ onRetry, message = "Checking your session…", 
         </div>
         <div className="flex min-h-0 flex-1 flex-col p-5 sm:p-8">
           <p role="status" className="text-sm text-(--muted-foreground-2)">{slow ? slowMessage : message}</p>
-          {slow && onRetry ? <button type="button" onClick={onRetry} className="mt-3 min-h-11 w-fit rounded border border-(--border-1) px-4 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Retry session check</button> : null}
+          {slow && onRetry ? <button type="button" onClick={onRetry} className="mt-3 min-h-11 w-fit rounded-full border border-(--border-1) px-4 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Retry session check</button> : null}
           <div aria-hidden="true" className="mt-8 flex min-h-0 flex-1 flex-col gap-3">
             {[0, 1, 2, 3].map((item) => <div key={item} className="h-12 w-full max-w-3xl rounded-lg bg-(--secondary)" />)}
           </div>

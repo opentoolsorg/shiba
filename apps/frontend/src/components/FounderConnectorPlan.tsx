@@ -3,9 +3,10 @@ import type { FounderConnectorOptions, FounderConnectorState, FounderConnectorAc
 import { founderConnectorPrepareInputSchema } from "@shiba/shared";
 import { FounderConnectorClient, canonicalFounderArguments } from "../founder-connector-client";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
-const FIELD = "mt-1 min-h-11 min-w-0 w-full border border-(--input-line) bg-(--paper) px-3 py-2 text-xs";
+const BUTTON = viewButtonClass;
+const FIELD = `mt-1 ${fieldClass}`;
 type Props = { workspaceId: string; libraryId: string; name: string; timezone: string; onClose: () => void };
 function hideExpired(value: FounderConnectorState, now = Date.now()): FounderConnectorState {
   const plan = value.plan;
@@ -146,7 +147,7 @@ function FounderConnectorPlanContent({ workspaceId, libraryId, name, timezone: s
   };
   const plan = view?.plan, stale = view?.stalePlan, selected = actions.find((item) => item.id === actionId);
   const accounts = options?.connections.filter((item) => item.state === "active" && item.upstreamReady) ?? [];
-  return <section aria-label={`Scheduled app action: ${name}`} className="mt-3 min-w-0 border border-(--line) bg-(--card) p-4 text-xs">
+  return <section aria-label={`Scheduled app action: ${name}`} className="mt-3 min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card) p-4 text-xs">
     <header className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Scheduled app action reviews: {name}</h4><button type="button" className={BUTTON} disabled={busy} onClick={onClose}>Close app action plan</button></header>
     <p className="mt-3">Schedules one fixed app action for human review. The timer creates a private occurrence only. It calls no model, reads no app data and sends no Slack message. This does not generate the template's full report. Hosting and storage use this deployment.</p>
     <button type="button" className={`${BUTTON} mt-3`} disabled={busy} onClick={() => { void refresh(); }}>Refresh app action plan</button>
@@ -185,7 +186,7 @@ function FounderConnectorPlanContent({ workspaceId, libraryId, name, timezone: s
       <div className="mt-3 flex flex-wrap gap-2">{plan.canPause && <button type="button" className={BUTTON} disabled={busy || needsRefresh} onClick={() => decidePlan("pause")}>Pause app action reviews</button>}{plan.canRevoke && <button type="button" className={BUTTON} disabled={busy || needsRefresh} onClick={() => decidePlan("revoke")}>Revoke app action plan</button>}</div>
     </div>}
     {!plan && stale?.canRevoke && <button type="button" className={`${BUTTON} mt-3`} disabled={busy || needsRefresh} onClick={() => decidePlan("revoke")}>Revoke unavailable app action plan</button>}
-    {plan && view && view.occurrences.length > 0 && <div className="mt-4"><h5 className="font-semibold">Private action occurrences</h5><p className="mt-2">Expired receipts hide their protected arguments and output. Expiry does not undo an external action.</p><ul className="mt-2 grid gap-3">{view.occurrences.map((item) => <li key={item.id} className="min-w-0 border border-(--line) p-3">
+    {plan && view && view.occurrences.length > 0 && <div className="mt-4"><h5 className="font-semibold">Private action occurrences</h5><p className="mt-2">Expired receipts hide their protected arguments and output. Expiry does not undo an external action.</p><ul className="mt-2 grid gap-3">{view.occurrences.map((item) => <li key={item.id} className="min-w-0 rounded-lg border border-(--line) p-3">
       <p>{new Date(item.scheduledAt).toISOString()} · {item.status}</p><p className="mt-1">Expires {new Date(item.expiresAt).toISOString()}</p>
       {item.approval && <><p className="mt-2">Requested by {item.approval.requesterId} · {item.approval.status}</p><p className="mt-1 break-all font-mono">Exact input {item.approval.inputHash}</p><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word">{JSON.stringify(item.approval.arguments, null, 2)}</pre>{item.approval.error && <p className="mt-2">The action needs inspection before further work. Refresh its current source permissions and receipt; nothing is retried automatically.</p>}{item.approval.result !== null && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3">Private completion receipt</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word">{JSON.stringify(item.approval.result, null, 2)}</pre></details>}</>}
       {unconfirmed[item.id] && <p role="status" className="mt-2">Execution response unconfirmed. This panel will not retry it.</p>}

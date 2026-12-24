@@ -56,7 +56,7 @@ export function ExtensionMcpServersView({ scope = "personal", workspaceId }: Ext
           <button
             type="button"
             onClick={handleAddServer}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full bg-(--primary) px-3 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) shadow-card"
           >
             <Plus className="size-3.5" /> Add Server
           </button>

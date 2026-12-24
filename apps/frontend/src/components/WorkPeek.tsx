@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { budgetHoldPeriodLabel, isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
 import { DecidedApprovalRow, StoredApprovalCard } from "./WorkspacePanel";
 import type { WorkTask } from "./WorkView";
+import { viewButtonClass } from "./ui/button-classes";
 
 const FAILED_RUN_STATUSES = new Set<RetainedRun["status"]>(["error", "aborted", "cancelled", "unknown"]);
 
@@ -53,8 +54,7 @@ const TABS = [
   { id: "diff", label: "Diff" },
   { id: "output", label: "Output" },
 ] as const;
-const control =
-  "inline-flex min-h-11 items-center justify-center border border-(--border-1) px-3 text-xs focus-visible:outline-2 focus-visible:outline-(--ring) [@media(hover:hover)]:hover:bg-(--card-hover)";
+const control = viewButtonClass;
 
 /** Elapsed time of a finished run, from its recorded timestamps; running or timeless runs have none. */
 function runWorkedFor(run: RetainedRun): string | null {
@@ -113,14 +113,14 @@ export function WorkPeek(props: WorkPeekProps) {
       storedApproval && props.decisionResults?.[task.id] === "queued" ? (
         <div className="flex flex-col gap-3">
           <p role="status">Approved — queued behind another run on this branch. It has not started yet.</p>
-          <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-3 font-mono text-xs">
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-(--border-1) p-3 font-mono text-xs">
             {JSON.stringify(storedApproval.payload ?? { repoUrl: storedApproval.repoUrl, task: storedApproval.task }, null, 2)}
           </pre>
         </div>
       ) : serverDecided ? (
         <div className="flex flex-col gap-3">
           <DecidedApprovalRow approval={storedApproval} />
-          <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-3 font-mono text-xs">
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-(--border-1) p-3 font-mono text-xs">
             {JSON.stringify(storedApproval.payload ?? { repoUrl: storedApproval.repoUrl, task: storedApproval.task }, null, 2)}
           </pre>
         </div>
@@ -151,7 +151,7 @@ export function WorkPeek(props: WorkPeekProps) {
               : "No approval request is linked to this item."}
           </p>
           {frozen !== undefined ? (
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-3 font-mono text-xs">
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-(--border-1) p-3 font-mono text-xs">
               {typeof frozen === "string" ? frozen : JSON.stringify(frozen, null, 2)}
             </pre>
           ) : null}
@@ -310,7 +310,7 @@ export function WorkPeek(props: WorkPeekProps) {
       <Tabs className="flex min-h-0 flex-1 flex-col" value={tab} onValueChange={(next) => { if (next) onTabChange(next as WorkPeekTab); }}>
         <TabsList aria-label="Work inspector sections" className="shrink-0 overflow-x-auto">
           {TABS.map((item) => (
-            <TabsTab key={item.id} value={item.id} className={`${control} flex-1 border-0 border-b-2 data-selected:border-b-(--primary) data-selected:font-semibold`}>
+            <TabsTab key={item.id} value={item.id} className={"inline-flex min-h-11 flex-1 items-center justify-center border-b-2 border-transparent px-3 text-xs focus-visible:outline-2 focus-visible:outline-(--ring) data-selected:border-(--primary) data-selected:font-semibold"}>
               {item.label}
             </TabsTab>
           ))}

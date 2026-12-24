@@ -70,7 +70,7 @@ function PersonalSkillsView({ embedded, scope, onNavigate }: { embedded: boolean
 interface TeamSkillVersion { version: number; name: string; instructions: string }
 const PAGE_SIZE = 25;
 const TEAM_FIELD = "min-h-11 w-full rounded-(--radius-control) border border-(--input-border) bg-(--input) px-3 py-2 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
-const QUIET = "inline-flex min-h-11 items-center rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const QUIET = "inline-flex min-h-11 items-center rounded-full px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const CONTROL = `${viewButtonClass} disabled:cursor-not-allowed disabled:opacity-50`;
 const TEAM_STATUS: Record<SavedSkill["status"], string> = { draft: "Draft", review: "Reviewed, not active", active: "Active", disabled: "Disabled" };
 
@@ -449,7 +449,7 @@ function RunAttachedSkillsView({ page }: { page: SkillsPageFrame }): JSX.Element
         {savedSkills.legacySkills.length > 0 ? (
           <div className="rounded-(--radius-button) border border-(--border-2) bg-(--section) p-3 flex flex-wrap items-center gap-2 text-xs">
             <span>{savedSkills.legacySkills.length} browser-local skill{savedSkills.legacySkills.length === 1 ? "" : "s"} can be imported as unreviewed drafts. Their original local records will be kept.</span>
-            <button type="button" disabled={saving} onClick={() => void importLegacy()} className="text-[12px] border border-(--border-1) rounded px-2 py-1 disabled:opacity-50">Import legacy skills as drafts</button>
+            <button type="button" disabled={saving} onClick={() => void importLegacy()} className="text-[12px] border border-(--border-1) rounded-full px-2 py-1 disabled:opacity-50">Import legacy skills as drafts</button>
           </div>
         ) : null}
         {legacyImported !== null ? <p role="status" className="text-xs">Imported {legacyImported} legacy skill{legacyImported === 1 ? "" : "s"} as drafts. Review them before activation.</p> : null}
@@ -472,11 +472,11 @@ function RunAttachedSkillsView({ page }: { page: SkillsPageFrame }): JSX.Element
                     {skill.activeVersion !== undefined && skill.activeVersion !== skill.version ? <div className="text-[12px] text-(--muted-foreground-2)">Active version v{skill.activeVersion}</div> : null}
                   </div>
                   <div className="flex min-w-0 max-w-full flex-wrap gap-1.5 sm:justify-end">
-                    {skill.owned && skill.status !== "disabled" ? <button type="button" onClick={() => { draftRevision.current += 1; setEditingId(skill.id); setName(skill.name); setSourceUrl(skill.sourceUrl ?? ""); setInstructions(skill.instructions); setFormOpen(true); }} className="text-[12px] border border-(--border-1) rounded px-2 py-1">Edit</button> : null}
-                    <button type="button" onClick={() => void toggleHistory(skill.id)} className="text-[12px] border border-(--border-1) rounded px-2 py-1">{historyId === skill.id ? "Hide history" : "Versions"}</button>
-                    {skill.owned && (skill.status === "draft" || (skill.status === "active" && skill.activeVersion !== skill.version && skill.reviewedVersion !== skill.version)) ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => reviewSkill(skill.id, skill.version, skill.instructions))} className="text-[12px] border border-(--border-1) rounded px-2 py-1 disabled:opacity-50">Mark reviewed</button> : null}
-                    {skill.owned && (skill.status === "review" || (skill.status === "active" && skill.activeVersion !== skill.version && skill.reviewedVersion === skill.version)) ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => activateSkill(skill.id, skill.version, skill.instructions))} className="text-[12px] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] text-(--text-link) rounded px-2 py-1 disabled:opacity-50">Activate reviewed version</button> : null}
-                    {skill.owned && skill.status !== "disabled" ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => removeSkill(skill.id))} className="text-[12px] border border-(--border-1) rounded px-2 py-1 disabled:opacity-50">Disable</button> : null}
+                    {skill.owned && skill.status !== "disabled" ? <button type="button" onClick={() => { draftRevision.current += 1; setEditingId(skill.id); setName(skill.name); setSourceUrl(skill.sourceUrl ?? ""); setInstructions(skill.instructions); setFormOpen(true); }} className="text-[12px] border border-(--border-1) rounded-full px-2 py-1">Edit</button> : null}
+                    <button type="button" onClick={() => void toggleHistory(skill.id)} className="text-[12px] border border-(--border-1) rounded-full px-2 py-1">{historyId === skill.id ? "Hide history" : "Versions"}</button>
+                    {skill.owned && (skill.status === "draft" || (skill.status === "active" && skill.activeVersion !== skill.version && skill.reviewedVersion !== skill.version)) ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => reviewSkill(skill.id, skill.version, skill.instructions))} className="text-[12px] border border-(--border-1) rounded-full px-2 py-1 disabled:opacity-50">Mark reviewed</button> : null}
+                    {skill.owned && (skill.status === "review" || (skill.status === "active" && skill.activeVersion !== skill.version && skill.reviewedVersion === skill.version)) ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => activateSkill(skill.id, skill.version, skill.instructions))} className="text-[12px] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] text-(--text-link) rounded-full px-2 py-1 disabled:opacity-50">Activate reviewed version</button> : null}
+                    {skill.owned && skill.status !== "disabled" ? <button type="button" disabled={busyId === skill.id} onClick={() => void perform(skill.id, () => removeSkill(skill.id))} className="text-[12px] border border-(--border-1) rounded-full px-2 py-1 disabled:opacity-50">Disable</button> : null}
                   </div>
                 </div>
                 <pre className="whitespace-pre-wrap wrap-break-word text-[12px] leading-relaxed text-(--muted-foreground-2)">{skill.instructions || "No instructions saved."}</pre>
@@ -485,7 +485,7 @@ function RunAttachedSkillsView({ page }: { page: SkillsPageFrame }): JSX.Element
             ))}
           </ul>
         )}
-        {showLoadMore ? <button type="button" disabled={saving} onClick={() => void loadMore()} className="self-center text-[12px] border border-(--border-1) rounded px-3 py-1.5 disabled:opacity-50">Load more skills</button> : null}
+        {showLoadMore ? <button type="button" disabled={saving} onClick={() => void loadMore()} className="self-center text-[12px] border border-(--border-1) rounded-full px-3 py-1.5 disabled:opacity-50">Load more skills</button> : null}
         <SkillLibraryCards />
         <FounderSkillLibrary />
       </div>

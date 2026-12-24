@@ -3,8 +3,8 @@ import { deliveryTargetLabel, parseDeliveryTarget, reportRoutineSource, routineC
 import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "../polling";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
+import { fieldClass, primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
-const control = "min-h-11 rounded border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--fg) disabled:opacity-50";
 
 export function useRoutines(enabled: boolean, refreshToken = 0) {
   const [routines, setRoutines] = useState<RoutineRecord[]>([]);
@@ -153,15 +153,15 @@ export function DeliveryTargetsEditor({ targets, onChange }: { targets: RoutineD
     {external.length ? <ul className="space-y-1">
       {external.map((target, index) => <li key={JSON.stringify(target)} className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 break-all">{deliveryTargetLabel(target)}</span>
-        <button type="button" className={control} aria-label={`Remove ${deliveryTargetLabel(target)}`} onClick={() => onChange(external.filter((_, at) => at !== index))}>Remove</button>
+        <button type="button" className={viewButtonClass} aria-label={`Remove ${deliveryTargetLabel(target)}`} onClick={() => onChange(external.filter((_, at) => at !== index))}>Remove</button>
       </li>)}
     </ul> : <p className="text-xs text-(--muted-foreground-2)">Only Tasks. Reports always appear in this routine's history.</p>}
     <div className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1">Where<select className={control} value={kind} onChange={(event) => setKind(event.target.value as DeliveryKind)}>
+      <label className="flex flex-col gap-1">Where<select className={fieldClass} value={kind} onChange={(event) => setKind(event.target.value as DeliveryKind)}>
         {(Object.keys(DELIVERY_KIND_LABEL) as DeliveryKind[]).map((item) => <option key={item} value={item}>{DELIVERY_KIND_LABEL[item].label}</option>)}
       </select></label>
-      <label className="flex min-w-0 flex-1 flex-col gap-1">Destination<input className={control} value={value} placeholder={DELIVERY_KIND_LABEL[kind].placeholder} onChange={(event) => setValue(event.target.value)} /></label>
-      <button type="button" className={control} disabled={!value.trim()} onClick={add}>Add</button>
+      <label className="flex min-w-0 flex-1 flex-col gap-1">Destination<input className={fieldClass} value={value} placeholder={DELIVERY_KIND_LABEL[kind].placeholder} onChange={(event) => setValue(event.target.value)} /></label>
+      <button type="button" className={viewButtonClass} disabled={!value.trim()} onClick={add}>Add</button>
     </div>
     {error ? <p role="alert" className="text-xs text-(--destructive-fg)">{error}</p> : null}
     <p className="text-xs text-(--muted-foreground-2)">You can only pick places you can post to yourself: a Slack channel you are in, a Teams conversation Shiba already replies in, or your own or a workspace member's email. Test runs never post outside Shiba.</p>
@@ -185,14 +185,14 @@ function RoutineDelivery({ record, onChanged }: { record: RoutineRecord; onChang
   return <div className="w-full min-w-0 space-y-2 text-xs">
     <p className="flex flex-wrap items-center gap-2">
       <span>Report goes to: Tasks{targets.map((target) => `, ${deliveryTargetLabel(target)}`).join("")}</span>
-      {!editing ? <button type="button" className={control} onClick={() => { setDraft(record.delivery ?? []); setEditing(true); }}>Edit delivery</button> : null}
+      {!editing ? <button type="button" className={viewButtonClass} onClick={() => { setDraft(record.delivery ?? []); setEditing(true); }}>Edit delivery</button> : null}
     </p>
     {editing ? <div className="space-y-2 border-t border-(--border-1) pt-2">
       <DeliveryTargetsEditor targets={draft} onChange={setDraft} />
       {error ? <p role="alert" className="text-(--destructive-fg)">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={control} disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save delivery"}</button>
-        <button type="button" className={control} disabled={busy} onClick={() => { setEditing(false); setError(""); }}>Cancel</button>
+        <button type="button" className={viewButtonClass} disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save delivery"}</button>
+        <button type="button" className={viewButtonClass} disabled={busy} onClick={() => { setEditing(false); setError(""); }}>Cancel</button>
       </div>
     </div> : null}
     {receipts.length ? <ul aria-label={`Recent deliveries for ${routineInfo(record).name}`} className="space-y-1">
@@ -246,7 +246,7 @@ export function UpcomingReminders() {
             {reminder.onlyIfNoReply ? " · only if nobody replied" : ""}
           </p>
         </div>
-        <button type="button" className={control} disabled={busy === reminder.id} aria-label={`Cancel reminder: ${reminder.text.slice(0, 60)}`} onClick={() => void cancel(reminder.id)}>Cancel</button>
+        <button type="button" className={viewButtonClass} disabled={busy === reminder.id} aria-label={`Cancel reminder: ${reminder.text.slice(0, 60)}`} onClick={() => void cancel(reminder.id)}>Cancel</button>
       </li>)}
     </ul>
   </section>;
@@ -310,7 +310,7 @@ export function RoutinesList({ routines, error, onChanged, showReminders = false
     {error || mutationError ? <p role="alert">{error || mutationError}</p> : null}
     {testRunNotice ? <p role="status" className="border-b border-(--border-1) pb-2 text-sm">{testRunNotice}</p> : null}
     {showReminders ? <UpcomingReminders /> : null}
-    {employees ? <div className="flex justify-end py-2"><button type="button" className={control} onClick={() => setReportSource(reportRoutineSource(""))}>New report routine</button></div> : null}
+    {employees ? <div className="flex justify-end py-2"><button type="button" className={viewButtonClass} onClick={() => setReportSource(reportRoutineSource(""))}>New report routine</button></div> : null}
     {reportSource && employees ? <RepeatRoutineDialog source={reportSource} editablePrompt employees={employees} onClose={() => setReportSource(null)} onCreated={onChanged} /> : null}
     {!error && !routines.length ? <p className="text-sm text-(--muted-foreground-2)">No routines yet. Choose “Repeat this…” on a task to schedule recurring work{employees ? ", or start a report routine" : ""}.</p> : null}
     {routines.map((record) => {
@@ -324,13 +324,13 @@ export function RoutinesList({ routines, error, onChanged, showReminders = false
           {record.triggers.find((trigger) => trigger.watch)?.watch?.url ? <p className="mt-1 break-all text-xs text-(--muted-foreground-2)">Watches {record.triggers.find((trigger) => trigger.watch)?.watch?.url}</p> : null}
           {record.triggers.some((trigger) => trigger.kind === "webhook") ? <div className="mt-2 flex flex-wrap items-center gap-2">
             <code className="break-all">{`${window.location.origin}/api/hooks/${encodeURIComponent(record.id)}`}</code>
-            <button type="button" className={control} disabled={busy === record.id} onClick={() => void changeSecret(record.id, "POST")}>Rotate secret</button>
-            <button type="button" className={control} disabled={busy === record.id} onClick={() => void changeSecret(record.id, "DELETE")}>Revoke secret</button>
-            {revealed?.id === record.id ? <div><p>Save this secret now. It will not be shown again.</p><code className="break-all">{revealed.secret}</code><button type="button" className={control} onClick={() => void navigator.clipboard.writeText(revealed.secret).catch(() => setMutationError("Could not copy secret."))}>Copy secret</button><button type="button" className={control} onClick={() => setRevealed(null)}>Hide secret</button></div> : null}
+            <button type="button" className={viewButtonClass} disabled={busy === record.id} onClick={() => void changeSecret(record.id, "POST")}>Rotate secret</button>
+            <button type="button" className={viewButtonClass} disabled={busy === record.id} onClick={() => void changeSecret(record.id, "DELETE")}>Revoke secret</button>
+            {revealed?.id === record.id ? <div><p>Save this secret now. It will not be shown again.</p><code className="break-all">{revealed.secret}</code><button type="button" className={viewButtonClass} onClick={() => void navigator.clipboard.writeText(revealed.secret).catch(() => setMutationError("Could not copy secret."))}>Copy secret</button><button type="button" className={viewButtonClass} onClick={() => setRevealed(null)}>Hide secret</button></div> : null}
           </div> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={control} disabled={busy === `test-${record.id}`} onClick={() => void startTestRun(record)}>Start test run</button>
+        <button type="button" className={viewButtonClass} disabled={busy === `test-${record.id}`} onClick={() => void startTestRun(record)}>Start test run</button>
         <label className="flex min-h-11 items-center gap-2 text-sm text-(--fg)">
           <SwitchControl ref={setSwitchRef(record.id)} aria-label={`Enable ${routine.name}`} checked={record.enabled} disabled={busy === record.id} onCheckedChange={() => void toggle(record)}><SwitchControlThumb /></SwitchControl>
           <span>{record.enabled ? "On" : "Off"}</span>
@@ -394,23 +394,23 @@ export function RepeatRoutineDialog({ source, employees, onClose, onCreated, edi
   const effectivePrompt = editablePrompt ? prompt : source.prompt;
   return <WorkDetailModal label={editablePrompt ? "New report routine" : "Repeat this task"} compact onClose={onClose}>
     <form className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <div className="flex items-center justify-between"><h2 className="text-xl">{editablePrompt ? "New report routine" : "Repeat this…"}</h2><button type="button" aria-label="Close task" onClick={onClose} className={control}>Close</button></div>
-      <label className="flex flex-col gap-1 text-sm">Routine name<input required maxLength={120} className={control} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      {editablePrompt ? <label className="flex flex-col gap-1 text-sm">What should the report cover?<textarea required rows={4} maxLength={8000} className={control} value={prompt} placeholder="Summarize last week's open support tickets by priority." onChange={(event) => { const next = event.target.value; if (!name.trim() || name === (prompt.split("\n")[0] ?? "").slice(0, 120)) setName((next.split("\n")[0] ?? "").slice(0, 120)); setPrompt(next); }} /></label>
+      <div className="flex items-center justify-between"><h2 className="text-xl">{editablePrompt ? "New report routine" : "Repeat this…"}</h2><button type="button" aria-label="Close task" onClick={onClose} className={viewButtonClass}>Close</button></div>
+      <label className="flex flex-col gap-1 text-sm">Routine name<input required maxLength={120} className={fieldClass} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      {editablePrompt ? <label className="flex flex-col gap-1 text-sm">What should the report cover?<textarea required rows={4} maxLength={8000} className={fieldClass} value={prompt} placeholder="Summarize last week's open support tickets by priority." onChange={(event) => { const next = event.target.value; if (!name.trim() || name === (prompt.split("\n")[0] ?? "").slice(0, 120)) setName((next.split("\n")[0] ?? "").slice(0, 120)); setPrompt(next); }} /></label>
         : <p className="whitespace-pre-wrap wrap-break-word text-sm">{source.prompt}</p>}
-      <label className="flex flex-col gap-1 text-sm">Cadence<select className={control} value={preset} onChange={(event) => setPreset(event.target.value as RoutinePreset)}><option value="daily">Daily</option><option value="weekdays">Weekdays</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="custom">Custom cron</option></select></label>
-      {preset === "weekly" ? <label className="flex flex-col gap-1 text-sm">Day<select className={control} value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>{WEEKDAYS.map((label, value) => <option key={label} value={value}>{label}</option>)}</select></label> : null}
-      {preset === "monthly" ? <label className="flex flex-col gap-1 text-sm">Date of month<input className={control} type="number" min={1} max={31} value={day} onChange={(event) => setDay(Number(event.target.value))} /></label> : null}
-      {preset === "custom" ? <label className="flex flex-col gap-1 text-sm">Cron expression<input required className={control} value={custom} onChange={(event) => setCustom(event.target.value)} /><span>Five fields; at most one run every five minutes.</span></label> : <label className="flex flex-col gap-1 text-sm">Time<input required className={control} type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>}
-      <label className="flex flex-col gap-1 text-sm">Timezone<input required className={control} value={timezone} onChange={(event) => setTimezone(event.target.value)} /></label>
-      <label className="flex flex-col gap-1 text-sm">Watch URL (optional)<input className={control} type="url" inputMode="url" placeholder="https://status.example.com/feed" value={watchUrl} onChange={(event) => setWatchUrl(event.target.value)} /><span className="text-xs text-(--muted-foreground-2)">The first read records a baseline. Later ticks wake the model only when the bounded response changes.</span></label>
-      <label className="flex flex-col gap-1 text-sm">Employee<select className={control} value={employee} onChange={(event) => setEmployee(event.target.value)}><option value="">Workspace default</option>{employees.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="flex flex-col gap-1 text-sm">Cadence<select className={fieldClass} value={preset} onChange={(event) => setPreset(event.target.value as RoutinePreset)}><option value="daily">Daily</option><option value="weekdays">Weekdays</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="custom">Custom cron</option></select></label>
+      {preset === "weekly" ? <label className="flex flex-col gap-1 text-sm">Day<select className={fieldClass} value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>{WEEKDAYS.map((label, value) => <option key={label} value={value}>{label}</option>)}</select></label> : null}
+      {preset === "monthly" ? <label className="flex flex-col gap-1 text-sm">Date of month<input className={fieldClass} type="number" min={1} max={31} value={day} onChange={(event) => setDay(Number(event.target.value))} /></label> : null}
+      {preset === "custom" ? <label className="flex flex-col gap-1 text-sm">Cron expression<input required className={fieldClass} value={custom} onChange={(event) => setCustom(event.target.value)} /><span>Five fields; at most one run every five minutes.</span></label> : <label className="flex flex-col gap-1 text-sm">Time<input required className={fieldClass} type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>}
+      <label className="flex flex-col gap-1 text-sm">Timezone<input required className={fieldClass} value={timezone} onChange={(event) => setTimezone(event.target.value)} /></label>
+      <label className="flex flex-col gap-1 text-sm">Watch URL (optional)<input className={fieldClass} type="url" inputMode="url" placeholder="https://status.example.com/feed" value={watchUrl} onChange={(event) => setWatchUrl(event.target.value)} /><span className="text-xs text-(--muted-foreground-2)">The first read records a baseline. Later ticks wake the model only when the bounded response changes.</span></label>
+      <label className="flex flex-col gap-1 text-sm">Employee<select className={fieldClass} value={employee} onChange={(event) => setEmployee(event.target.value)}><option value="">Workspace default</option>{employees.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <DeliveryTargetsEditor targets={delivery} onChange={setDelivery} />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={skip} onChange={(event) => setSkip(event.target.checked)} />Skip while the previous run is waiting for approval</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />Enabled</label>
       <p className="text-xs text-(--muted-foreground-2)">Each occurrence needs human approval before work starts, and the report is posted only after the approved run finishes. Monthly dates absent from a month are skipped.</p>
       {error ? <p role="alert" className="text-sm">{error}</p> : null}
-      <button className={control} type="submit" disabled={busy || !effectivePrompt.trim()}>{busy ? "Creating…" : "Create routine"}</button>
+      <button className={primaryButtonClass} type="submit" disabled={busy || !effectivePrompt.trim()}>{busy ? "Creating…" : "Create routine"}</button>
     </form>
   </WorkDetailModal>;
 }

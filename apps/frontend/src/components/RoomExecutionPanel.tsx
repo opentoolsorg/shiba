@@ -186,7 +186,7 @@ export function RoomExecutionPanel({ workspaceId, roomId, handoffId, runId, onAc
     return () => { stopped = true; controller?.abort(); if (timer !== undefined) clearTimeout(timer); };
   }, [key, workspaceId, roomId, handoffId, runId]);
 
-  return <section aria-label="Shared execution" className="min-w-0 border border-(--line) bg-(--card)">
+  return <section aria-label="Shared execution" className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card)">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-(--line) px-3 py-2">
       <span className="font-mono text-xs text-(--ink)">Shared execution · Read only</span>
       <span className="text-xs text-(--ink-2)">{view.runtime === "local" ? "Paired local runtime" : view.runtime === "sandbox" ? "Cloud sandbox" : "Checking runtime"}</span>

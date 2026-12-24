@@ -75,9 +75,9 @@ export function AgentsView({ workspace, workspaceId }: { workspace?: string; wor
       <h1 className="sr-only">MCP</h1>
       <ViewHeader workspace={workspace} section="Apps" view="MCP" count={loading ? "Loading clients" : clientsError ? "Clients unavailable" : `${principals.length} clients`}>
         <button type="button" aria-label="Search clients" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)} className={viewButtonClass}><Search aria-hidden="true" className="size-4" /></button>
-        <fieldset aria-label="MCP configuration" className="flex min-w-0 flex-wrap gap-1 rounded-lg bg-(--secondary) p-1">
+        <fieldset aria-label="MCP configuration" className="flex min-w-0 flex-wrap gap-1 rounded-3xl bg-(--secondary) p-1">
           {([{ id: "claude", label: "Claude Desktop", icon: Monitor }, { id: "cursor", label: "Cursor", icon: Code }, { id: "cli", label: "Mint token CLI", icon: Terminal }] as const).map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-pressed={mcpTab === id} onClick={() => { setMcpTab(id); setCopiedSnippet(null); }} className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${mcpTab === id ? "bg-(--card) text-(--fg) shadow-plate" : "text-(--muted-foreground-1) hover:text-(--fg)"}`}><ClientIcon client={id} fallback={Icon} />{label}</button>
+            <button key={id} type="button" aria-pressed={mcpTab === id} onClick={() => { setMcpTab(id); setCopiedSnippet(null); }} className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${mcpTab === id ? "bg-(--card) text-(--fg) shadow-plate" : "text-(--muted-foreground-1) hover:text-(--fg)"}`}><ClientIcon client={id} fallback={Icon} />{label}</button>
           ))}
         </fieldset>
       </ViewHeader>

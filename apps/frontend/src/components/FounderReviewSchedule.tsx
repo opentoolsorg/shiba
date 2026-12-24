@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 import type { FounderReviewOccurrence, FounderReviewScheduleRecord } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
 type Options = { employees: Array<{ id: string; version: number; name: string }>; skill: { id: string; version: number; name: string } | null };
 type View = { schedule: FounderReviewScheduleRecord | null; occurrences: FounderReviewOccurrence[]; unavailableReason?: string;
   staleSchedule?: Pick<FounderReviewScheduleRecord, "id" | "version" | "digest" | "state"> };
-const control = "min-h-11 rounded border border-(--border-1) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
-const field = `${control} w-full bg-(--card)`;
+const control = viewButtonClass;
+const field = `mt-1 ${fieldClass}`;
 const errorText = (error: unknown, fallback: string) => error === "native_founder_schedule_required"
   ? "Sign in with a verified native account to configure private review drafts. Access-only identities cannot use this scope."
   : typeof error === "string" ? error : fallback;
@@ -105,7 +106,7 @@ function FounderReviewScheduleContent({ libraryId, name, suggested, workspaceId,
     finally { if (active(signal)) { pending.current = false; setBusy(false); } }
   };
 
-  return <section aria-label={`Review draft schedule: ${name}`} className="mt-3 min-w-0 border border-(--border-1) bg-(--card) p-4 text-xs">
+  return <section aria-label={`Review draft schedule: ${name}`} className="mt-3 min-w-0 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4 text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Schedule review drafts: {name}</h4><button type="button" className={control} disabled={busy} onClick={onClose}>Close schedule</button></div>
     <p className="mt-3">Creates private dashboard task drafts for you to review. It does not run an employee, call a model, read connected apps, start a computer, approve work or send a digest. Hosting and storage use this deployment. Scheduled connector execution still requires an explicit account, funding and execution contract.</p>
     <button type="button" className={`${control} mt-3`} disabled={busy} onClick={() => { void refresh(); }}>Refresh review drafts</button>
@@ -139,6 +140,6 @@ function FounderReviewScheduleContent({ libraryId, name, suggested, workspaceId,
       {view.schedule.state === "enabled" && <button type="button" className={`${control} mt-2`} disabled={busy} onClick={() => decide("pause")}>Pause review drafts</button>}
     </div>}
     {record && record.state !== "revoked" && <button type="button" className={`${control} ml-2 mt-2`} disabled={busy} onClick={() => decide("revoke")}>Revoke review drafts</button>}
-    {view?.occurrences.length ? <div className="mt-4"><h5 className="font-semibold">Private review receipts</h5><p className="mt-2">No source data was fetched. Review and copy a task into the normal task approval flow when ready; this receipt cannot execute it.</p><ul>{view.occurrences.map((item) => <li key={item.id} className="mt-3 border border-(--border-1) p-3"><p>{new Date(item.scheduledAt).toISOString()} · {item.status}</p><pre className="mt-2 whitespace-pre-wrap wrap-break-word">{item.task}</pre>{item.status === "pending" && view.schedule?.state === "enabled" && <button type="button" className={`${control} mt-2`} disabled={busy} onClick={() => decide("dismiss", item.id)}>Dismiss reviewed draft</button>}</li>)}</ul><p className="mt-2">Shows up to 50 retained receipts. Pausing or revoking cancels pending drafts.</p></div> : null}
+    {view?.occurrences.length ? <div className="mt-4"><h5 className="font-semibold">Private review receipts</h5><p className="mt-2">No source data was fetched. Review and copy a task into the normal task approval flow when ready; this receipt cannot execute it.</p><ul>{view.occurrences.map((item) => <li key={item.id} className="mt-3 rounded-lg border border-(--border-1) p-3"><p>{new Date(item.scheduledAt).toISOString()} · {item.status}</p><pre className="mt-2 whitespace-pre-wrap wrap-break-word">{item.task}</pre>{item.status === "pending" && view.schedule?.state === "enabled" && <button type="button" className={`${control} mt-2`} disabled={busy} onClick={() => decide("dismiss", item.id)}>Dismiss reviewed draft</button>}</li>)}</ul><p className="mt-2">Shows up to 50 retained receipts. Pausing or revoking cancels pending drafts.</p></div> : null}
   </section>;
 }

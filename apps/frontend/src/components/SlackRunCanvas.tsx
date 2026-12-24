@@ -136,7 +136,7 @@ export function SlackRunCanvas({ search }: { search: string }) {
   return (
     <main className="min-h-dvh min-w-0 bg-(--paper) px-4 py-6 text-(--ink) sm:px-6">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
-        <header className="border border-(--line) bg-(--card) p-4">
+        <header className="rounded-(--radius-card) border border-(--line) bg-(--card) p-4">
           <h1 className="font-display text-2xl">Slack run canvas</h1>
           <p className="mt-1 text-xs text-(--ink-2)">Read only. Approve actions in Slack.</p>
         </header>
@@ -144,10 +144,10 @@ export function SlackRunCanvas({ search }: { search: string }) {
         {locator && state.kind === "loading" ? <p role="status" className="text-sm text-(--ink-2)">Checking access to this run…</p> : null}
         {locator && state.kind === "error" ? <LoadErrorState message={state.message} onRetry={() => setRefresh((current) => current + 1)} /> : null}
         {target ? (
-          <section aria-label="Slack task" className="min-w-0 border border-(--line) bg-(--card) p-4">
-            <h2 className="font-mono text-xs text-(--ink-2)">Target workspace</h2>
+          <section aria-label="Slack task" className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card) p-4">
+            <h2 className="text-xs text-(--ink-2)">Target workspace</h2>
             <p className="mt-1 wrap-break-word text-sm">{target.workspaceLabel}</p>
-            <h2 className="mt-4 font-mono text-xs text-(--ink-2)">Task</h2>
+            <h2 className="mt-4 text-xs text-(--ink-2)">Task</h2>
             <p className="mt-1 whitespace-pre-wrap wrap-break-word text-sm">{target.task}</p>
             {data?.state === "pending" ? <p role="status" className="mt-4 text-sm text-(--ink-2)">Awaiting approval in Slack. Execution has not started.</p> : null}
             {run ? <p role="status" className="mt-4 font-mono text-xs">{run.status.replaceAll("_", " ")}</p> : null}

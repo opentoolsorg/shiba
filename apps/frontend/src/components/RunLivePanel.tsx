@@ -100,7 +100,7 @@ function ScopedRunLivePanel({ runId, sessionId = "default", showDiff = true, roo
   return (
     <section
       aria-label="Live run workspace"
-      className="relative min-w-0 border border-(--line) bg-(--card)"
+      className="relative min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card)"
       onPointerMove={(event) => {
         const bounds = event.currentTarget.getBoundingClientRect();
         if (bounds.width > 0 && bounds.height > 0) room.setCursor({
@@ -116,7 +116,7 @@ function ScopedRunLivePanel({ runId, sessionId = "default", showDiff = true, roo
         {room.viewers.filter((viewer) => viewer.viewerId !== room.viewerId && viewer.cursor).map((viewer) => <span
           key={viewer.viewerId}
           data-room-cursor={viewer.viewerId}
-          className="absolute max-w-48 truncate border border-(--line) bg-(--paper) px-1 font-mono text-[12px] text-(--ink)"
+          className="absolute max-w-48 truncate rounded-full border border-(--line) bg-(--paper) px-1 font-mono text-[12px] text-(--ink)"
           style={{ left: `${(viewer.cursor?.x ?? 0) * 100}%`, top: `${(viewer.cursor?.y ?? 0) * 100}%`, transform: "translate(-50%, -50%)" }}
         >{viewer.label || "Viewer"}</span>)}
       </div>
@@ -133,7 +133,7 @@ function ScopedRunLivePanel({ runId, sessionId = "default", showDiff = true, roo
           </ul>
         </div> : null}
         <TerminalView text={terminal.text} totalChars={terminal.totalChars} epoch={terminal.epoch} />
-        {!roomUrl && <button type="button" className="min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" aria-expanded={archiveOpen} onClick={() => setArchiveOpen((value) => !value)}>{archiveOpen ? "Hide retained terminal archive" : "Review retained terminal archive"}</button>}
+        {!roomUrl && <button type="button" className="min-h-11 rounded-full border border-(--line) bg-(--card) px-4 py-2 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" aria-expanded={archiveOpen} onClick={() => setArchiveOpen((value) => !value)}>{archiveOpen ? "Hide retained terminal archive" : "Review retained terminal archive"}</button>}
         {!roomUrl && archiveOpen && <RunOutputArchivePanel runId={runId} sessionId={sessionId} onClose={() => setArchiveOpen(false)} />}
         {showDiff && diffNotice ? <p role="status" className="text-xs text-(--ink-2)">{diffNotice}</p> : null}
         {showDiff && diff ? <DiffViewer diff={diff} runId={runId} /> : null}

@@ -95,7 +95,7 @@ export function useComputerInventory({ workspaceId, actorId }: InventoryScope): 
 
 const CARD = "rounded-xl border border-(--border-1) bg-(--card) p-4 shadow-card flex flex-col gap-2";
 const ACTION =
-  "h-7 touch:min-h-11 px-2 rounded-md text-xs border transition-colors";
+  "h-7 touch:min-h-11 px-2 rounded-full text-xs border transition-colors";
 const REVOKE =
   `${ACTION} text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:bg-red-100`;
 const CANCEL = `${ACTION} border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--panel)`;

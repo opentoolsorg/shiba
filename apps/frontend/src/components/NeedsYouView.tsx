@@ -83,7 +83,7 @@ export function NeedsYouView({
           >
             <Search className="size-4" aria-hidden="true" />
           </button>
-          <button type="button" onClick={onRefresh} className={`flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--secondary) ${focusRing}`}>
+          <button type="button" onClick={onRefresh} className={`flex min-h-11 items-center rounded-full px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--secondary) ${focusRing}`}>
             Refresh
           </button>
         </div>
@@ -138,14 +138,14 @@ function History({ decided, onOpenInWork }: { decided: StoredApproval[]; onOpenI
           <section aria-labelledby="decided-heading">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-1) pb-3">
               <h2 id="decided-heading" className="text-sm font-medium text-(--fg)">Decided</h2>
-              <div className="flex flex-wrap items-center gap-0.5 rounded-lg bg-(--secondary) p-0.5">
+              <div className="flex flex-wrap items-center gap-0.5 rounded-3xl bg-(--secondary) p-0.5">
                 {(["all", "approved", "rejected", "executed"] as const).map((filter) => (
                   <button
                     key={filter}
                     type="button"
                     onClick={() => setOutcome(filter)}
                     aria-pressed={outcome === filter}
-                    className={`min-h-11 rounded px-3 text-xs capitalize transition-colors ${focusRing} ${outcome === filter ? "bg-(--surface-muted) font-medium text-(--fg) shadow-card" : "text-(--muted-foreground-2) hover:text-(--fg)"}`}
+                    className={`min-h-11 rounded-full px-3 text-xs capitalize transition-colors ${focusRing} ${outcome === filter ? "bg-(--surface-muted) font-medium text-(--fg) shadow-card" : "text-(--muted-foreground-2) hover:text-(--fg)"}`}
                   >
                     {filter}
                   </button>

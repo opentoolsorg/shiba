@@ -140,7 +140,7 @@ export function PurposeRoutingCard(): JSX.Element {
           type="button"
           onClick={save}
           disabled={saving || draft === null}
-          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-full text-xs disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {saving ? "Saving…" : "Save routing"}
         </button>
@@ -277,7 +277,7 @@ export function RolePinsCard(): JSX.Element {
           type="button"
           onClick={() => void save()}
           disabled={saving || draft === null}
-          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40"
+          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-full text-xs disabled:opacity-40"
         >
           {saving ? "Saving…" : "Save role pins"}
         </button>
@@ -397,7 +397,7 @@ export function ConnectionsCard(): JSX.Element {
                   disabled={busy || index === 0}
                   aria-label={`Move ${connection.displayName} up`}
                   onClick={() => void move(connection.id, -1)}
-                  className="text-[12px] border border-(--border-1) px-1 disabled:opacity-30"
+                  className="text-[12px] rounded-full border border-(--border-1) px-1 disabled:opacity-30"
                 >
                   ↑
                 </button>
@@ -406,7 +406,7 @@ export function ConnectionsCard(): JSX.Element {
                   disabled={busy || index === connections.length - 1}
                   aria-label={`Move ${connection.displayName} down`}
                   onClick={() => void move(connection.id, 1)}
-                  className="text-[12px] border border-(--border-1) px-1 disabled:opacity-30"
+                  className="text-[12px] rounded-full border border-(--border-1) px-1 disabled:opacity-30"
                 >
                   ↓
                 </button>
@@ -438,7 +438,7 @@ export function ConnectionsCard(): JSX.Element {
                 aria-label={`Test connection ${connection.displayName}`}
                 data-testid="test-connection"
                 onClick={() => void testConnection(connection.id)}
-                className="text-xs text-(--text-link) border border-(--border-1) px-2 py-1 transition-colors"
+                className="text-xs text-(--text-link) rounded-full border border-(--border-1) px-2 py-1 transition-colors"
               >
                 Test
               </button>
@@ -447,7 +447,7 @@ export function ConnectionsCard(): JSX.Element {
                   type="button"
                   disabled={busy}
                   onClick={() => void call(`/connections/${connection.id}`, { method: "DELETE" }, "Connection disabled.")}
-                  className="text-xs text-(--muted-foreground-2) hover:text-(--destructive) border border-(--border-1) px-2 py-1 transition-colors"
+                  className="text-xs text-(--muted-foreground-2) hover:text-(--destructive) rounded-full border border-(--border-1) px-2 py-1 transition-colors"
                 >
                   Disable
                 </button>
@@ -489,7 +489,7 @@ export function ConnectionsCard(): JSX.Element {
           type="button"
           disabled={busy || displayName.trim() === ""}
           onClick={() => void register()}
-          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40"
+          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-full text-xs disabled:opacity-40"
         >
           Add connection
         </button>

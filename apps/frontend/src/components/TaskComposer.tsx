@@ -457,7 +457,7 @@ export function TaskComposer({
         <div className="flex items-center justify-between gap-3">
           {onOpenEmployeeTools ? <button type="button" onClick={onOpenEmployeeTools} className="text-xs text-(--text-link)">Review app permissions</button> : <span />}
           <button type="submit" aria-label={isSubmitting ? "Sending…" : "Send task"} disabled={sendDisabled || isSubmitting || clearing}
-            className="rounded-button bg-(--primary) px-3 py-2 text-xs font-semibold text-(--primary-text) disabled:opacity-40">
+            className="rounded-full bg-(--primary) px-3 py-2 text-xs font-semibold text-(--primary-text) disabled:opacity-40">
             {isSubmitting ? "Sending…" : "Send task"}
           </button>
         </div>
@@ -571,7 +571,7 @@ export function TaskComposer({
                   type="button"
                   disabled={!repoUrlDraft.trim()}
                   onClick={() => pickRepo(repoUrlDraft.trim())}
-                  className="min-h-11 min-w-11 text-xs font-medium px-2 py-1.5 border border-(--border-1) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) rounded-button transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="min-h-11 min-w-11 text-xs font-medium px-2 py-1.5 border border-(--border-1) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Use
                 </button>
@@ -788,7 +788,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               } attached`}
               id={idFor("env-button")}
               onClick={() => { envReturnFocus.current = "env-button"; setOpen("env"); }}
-              className="inline-flex items-center gap-1 text-[12px] font-mono font-medium px-2 py-0.5 rounded-button border border-(--border-1) bg-(--card) hover:bg-(--secondary) text-(--fg) cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 text-[12px] font-mono font-medium px-2 py-0.5 rounded-full border border-(--border-1) bg-(--card) hover:bg-(--secondary) text-(--fg) cursor-pointer transition-colors"
             >
               <Lock aria-hidden="true" className="size-2.5 text-(--icon-muted)" />
               <span>ENV ×{namedEnvCount}</span>
@@ -894,7 +894,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   />
                   <button
                     type="button"
-                    className="text-xs font-medium px-2 py-1.5 bg-(--primary) text-(--primary-text) rounded-button hover:opacity-90 transition-opacity"
+                    className="text-xs font-medium px-2 py-1.5 bg-(--primary) text-(--primary-text) rounded-full hover:opacity-90 transition-opacity"
                     onClick={applyBranch}
                   >
                     Set
@@ -1012,7 +1012,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   type="button"
                   disabled={!modelDraft.trim()}
                   onClick={applyCustomModel}
-                  className="min-h-11 min-w-11 text-xs font-medium px-2 py-1.5 border border-(--border-1) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) rounded-button transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="min-h-11 min-w-11 text-xs font-medium px-2 py-1.5 border border-(--border-1) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Use
                 </button>

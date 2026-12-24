@@ -3,7 +3,7 @@ import { employeeMcpAssignments, isNotOffered, MCP_STATE_COPY, type McpAssignmen
 import { employeeToolPolicyHref, isPlainClick } from "../../employee-tool-policy-link";
 
 const MUTED = "text-(--muted-foreground-2)";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-full border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const STATE_LABEL: Record<McpAssignmentState, string> = { ready: "Ready", inactive: "Not in profile", stale: "Needs review", unavailable: "Unavailable", server_unhealthy: "Server unhealthy", tool_unreviewed: "Tool unreviewed", off: "Off" };
 const STATE_TONE: Record<McpAssignmentState, string> = { ready: "text-(--success-fg)", inactive: "text-(--warning-fg)", stale: "text-(--warning-fg)", unavailable: "text-(--danger-fg)", server_unhealthy: "text-(--danger-fg)", tool_unreviewed: "text-(--warning-fg)", off: "text-(--muted-foreground-2)" };
 

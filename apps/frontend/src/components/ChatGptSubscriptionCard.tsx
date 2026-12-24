@@ -144,7 +144,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
           <button
             type="button"
             data-testid="chatgpt-subscription-begin"
-            className="rounded bg-(--primary) px-3 py-1.5 text-[12px] font-semibold text-(--primary-text) disabled:opacity-50"
+            className="rounded-full bg-(--primary) px-3 py-1.5 text-[12px] font-semibold text-(--primary-text) disabled:opacity-50"
             disabled={busy}
             onClick={() => void beginSignIn()}
           >
@@ -153,7 +153,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
           <button
             type="button"
             data-testid="chatgpt-subscription-connect"
-            className="rounded border border-(--border-1) px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
+            className="rounded-full border border-(--border-1) px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
             disabled={busy || callbackPaste.trim() === ""}
             onClick={() => void completeSignIn()}
           >
@@ -163,7 +163,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
             <button
               type="button"
               data-testid="chatgpt-subscription-disconnect"
-              className="rounded border border-(--border-1) px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
+              className="rounded-full border border-(--border-1) px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
               disabled={busy}
               onClick={() => void disconnect()}
             >
