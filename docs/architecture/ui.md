@@ -176,6 +176,20 @@ note or a job shows only to its owner. A file downloads from there. A note, a pa
 response, and `library-open-intent.ts` carries it to its own page. Files (folders and uploads), Notes, Pages
 and Projects are under Library in the menu. A type tab shows only when it has something.
 
+The Library marks what a tool or an employee made with `generated`: images and videos (`media_generations`),
+documents and charts (`generated-documents/`), screenshots and recordings of a cloud computer, run
+deliverables, and the page preview of a run. The card says "Made by" with the name when a run names the employee, or
+"Generated", and shows the prompt of an image or a video. The Generated filter works together with the type tabs.
+Generated items and other items each have their own limit of 500, so new uploads never hide generated work.
+A video, and each preview in a team, loads when its card is on the screen.
+
+Files that an employee keeps between tasks show as "Saved by" with its name. They follow the rule of
+`employee-files-routes.ts`: only the signed-in person, only their own files, never a team or an API key. Their
+names are only inside the stored object, so the Library reads at most 20 employees and 32 MB, and marks "saved files" as
+incomplete after that or after a failed read. A person removes them in Computer > Saved files.
+Not in the Library, because no row names an owner: pictures that an MCP client makes, screenshots of the
+employee browser, and the single frames of a browser test.
+
 One thing has one name on screen: Apps (not extensions, connectors or integrations), Needs you (not
 inbox or approvals), All tasks (not work), and What it may do (not tool policy). The menu and the list say
 Agents. The pages still say employee until the rename has its own change.

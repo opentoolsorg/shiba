@@ -101,7 +101,7 @@ When you clear a conversation, Shiba removes the memories that this review creat
 
 An AI employee can keep files between your tasks, such as a price list or its own notes. It finds them in the folder `employee-files` at the start of a task. Shiba saves what the employee changed there when the task succeeds.
 
-To see the files, open the employee and select **Computer**. Under **Saved files** you can download a file, remove one, or remove all of them. You cannot undo a removal.
+To see the files, open the employee and select **Computer**. Under **Saved files** you can download a file, remove one, or remove all of them. You can also find and download them in **Library**. You cannot undo a removal.
 
 - Only you can see the files. Each person has a separate set with the same employee.
 - It works for cloud tasks that you start in the dashboard and that have no repository.

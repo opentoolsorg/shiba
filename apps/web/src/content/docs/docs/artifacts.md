@@ -85,6 +85,10 @@ Select **Share to room** under a completed file, then choose the room. The peopl
 
 Open **Library** to see your files, media, notes, pages and finished work in one place. Search it, or choose a tab for one type. A note, a page or a job opens on its own page.
 
+Select **Generated** to see only what your AI employees and tools made: images, videos, reports, documents, charts and files from tasks. The card shows who made a file when Shiba knows it, and the description that you gave for an image or a video. You can use **Generated** together with a type, for example **Images**.
+
+In your personal workspace, the Library also shows the files that an employee keeps between your tasks. The card says **Saved by** and the name of the employee. Only you can see them. To remove one, open the employee and select **Computer**, then use **Saved files**.
+
 Open **Library → Files** for folders and uploads, or **Library → Notes** for your notes. **Scope** there shows either **Personal** or **Workspace** items.
 
 To give the workspace a copy of a personal file or note:

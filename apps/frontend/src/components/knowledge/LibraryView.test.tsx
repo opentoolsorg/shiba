@@ -1,10 +1,22 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { LibraryItem, LibraryResponse } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LibraryView } from "./LibraryView";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
+
+/** The page has no layout in this DOM, so a test says when a card comes on the screen. */
+function screenObserver() {
+  const watched = new Set<() => void>();
+  vi.stubGlobal("IntersectionObserver", class {
+    private readonly show: () => void;
+    constructor(callback: IntersectionObserverCallback) { this.show = () => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver); }
+    observe() { watched.add(this.show); }
+    disconnect() { watched.delete(this.show); }
+  });
+  return () => act(() => { for (const show of [...watched]) show(); });
+}
 
 const NOW = 1_730_000_000_000;
 function item(id: string, title: string, over: Partial<LibraryItem> = {}): LibraryItem {
@@ -122,7 +134,11 @@ describe("Library view", () => {
     const revoked = vi.fn();
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }));
     const mock = api();
+    const showAll = screenObserver();
     const { unmount } = render(<LibraryView workspaceId="team-1" />);
+    await screen.findByText("release-notes-v4.md");
+    expect(mock.mock.calls.some(([url]) => String(url).startsWith("/api/files/img/preview"))).toBe(false);
+    showAll();
     const img = await screen.findByRole("img", { name: "hero.png" });
     await waitFor(() => expect(img.getAttribute("src")).toBe("blob:preview-1"));
     const call = mock.mock.calls.find(([url]) => String(url).startsWith("/api/files/img/preview"));
@@ -164,6 +180,46 @@ describe("Library view", () => {
     // Choosing files to download covers the button that opens a note.
     fireEvent.click(screen.getByRole("button", { name: "Select" }));
     expect(screen.queryByRole("button", { name: /^Open Launch/ })).toBeNull();
+  });
+
+  it("filters what employees and tools made, together with the type, and says who made it", async () => {
+    const run = { kind: "run-deliverable" as const, label: "Run deliverable" };
+    api({ ...response, items: [...items,
+      item("gen", "Generated image.png", { type: "images", mime: "image/png", previewPath: "/api/files/gen/download", generated: true, prompt: "A town at sunrise" }),
+      item("brief", "brief.md", { generated: true, source: { ...run, agentId: "atlas", agentName: "Atlas" } }),
+      item("kept", "kept.md", { description: "plans/kept.md", source: { kind: "saved-file", label: "Saved by Atlas", agentId: "atlas", agentName: "Atlas" } }),
+    ] });
+    render(<LibraryView />);
+    expect((await screen.findByRole("img", { name: "A town at sunrise" })).getAttribute("src")).toBe("/api/files/gen/download?inline=1");
+    expect(screen.getByText("Generated · A town at sunrise")).toBeTruthy();
+    expect(screen.getByText("Made by Atlas · About brief.md")).toBeTruthy();
+    expect(screen.getByText("Saved by Atlas · plans/kept.md")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Generated 2" }));
+    expect(screen.queryByText("pricing-sources.pdf")).toBeNull();
+    expect(screen.queryByText("kept.md")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Images 1" }));
+    expect(screen.queryByText("brief.md")).toBeNull();
+    expect(screen.getByRole("button", { name: "Generated 1" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(sidebar().getByRole("button", { name: "Deleted files 1" }));
+    expect(screen.getByText("Nothing generated here")).toBeTruthy();
+  });
+
+  it("has no Generated filter when nothing was generated", async () => {
+    api();
+    render(<LibraryView />);
+    await screen.findByText("release-notes-v4.md");
+    expect(screen.queryByRole("button", { name: /^Generated/ })).toBeNull();
+  });
+
+  it("loads a video only when its card is on the screen", async () => {
+    api({ ...response, items: [item("clip", "Generated video.mp4", { type: "audio-video", mime: "video/mp4", previewPath: "/api/files/clip/download", generated: true, prompt: "Waves" })] });
+    const showAll = screenObserver();
+    const { container } = render(<LibraryView />);
+    await screen.findByText("Generated · Waves");
+    expect(container.querySelector("video")).toBeNull();
+    showAll();
+    const video = container.querySelector("video")!;
+    expect([video.getAttribute("src"), video.getAttribute("preload"), video.getAttribute("aria-label")]).toEqual(["/api/files/clip/download?inline=1#t=0.1", "metadata", "Waves"]);
   });
 
   it("explains an empty search", async () => {
