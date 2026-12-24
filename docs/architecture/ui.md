@@ -130,7 +130,7 @@ renders "not available to you", a 501 or 503 renders unavailable, and anything e
 renders a retryable error.
 
 The desktop has a bar and a list. The bar, `AppNavRail`, is 80px wide: an icon with its word for Agents,
-Library, Apps and Automations (personal only), then More with All tasks, Memory, Skills and Activity, then
+Library, Apps, Automations (personal only) and Skills, then More with All tasks, Memory and Activity, then
 Settings and the account. The Shiba mark opens Home for a team. The list is beside the bar, 288px wide, and
 belongs to the open area. On every Agents page it is `AgentsPanel`: Needs you, the agents, then the other
 pages of the area at its end. Library, Settings, Automations, Memory and Mailbox have a list of their own, and
@@ -143,7 +143,8 @@ list, in More and in the phone drawer. A second address of a page (`approvals`, 
 and Alt+1 to Alt+7 keep the pages that they had before.
 
 Below `lg` (1024px) `PhoneTabBar` takes the place of the bar: Agents with the count, Library, Apps,
-Automations (personal only) and More. Agents opens the list first, and a tap on a row opens the page. The bar
+Automations (personal only) and More. A phone has room for five words, so Skills is in More there. Agents
+opens the list first, and a tap on a row opens the page. The bar
 is the last row of the page column, so it never covers content, and it keeps the safe area of the phone. A
 page that ends with a message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`.
 The bar goes away while the on-screen keyboard is open. More opens every area as a drawer (`AppNavRail` with
@@ -153,14 +154,15 @@ Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): 
 apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
 cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is
 signed out or the connector service is not set up. A team member asks for an app from the tile, and an
-owner or admin sees the open requests above the list. Everything for a developer or for setup is behind
-Advanced at the end (`AdvancedApps`). The switch is off at first and stays as the person left it in that
-browser (`advanced-switch.ts`). Each part has its own address, `/settings/?tab=integrations&integration=<part>`,
+owner or admin sees the open requests above the list. At the end is `AdvancedApps`: MCP servers and MCP
+clients and tokens are in sight, and everything else for a developer or for setup is behind Advanced. The
+switch is off at first and stays as the person left it in that browser (`advanced-switch.ts`). Each part
+has its own address, `/settings/?tab=integrations&integration=<part>`,
 and `apps-parts.ts` is the one owner of those names and of the older ones (`?marketplace=`, `mcps`, the
 Slack and Discord install returns). An invited person does not see MCP servers, MCP clients and tokens,
 Custom APIs or **Add it as a custom app**, also as a team owner: the server keeps these for the person who
 runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
-keep their own views and addresses, but only the Advanced list links to them.
+keep their own views and addresses, but only these two lists link to them.
 
 When the apps cannot load, `useAppsData` returns one `problem`. `failed` is about one search or category and
 shows **Try again**. `email` means that the server found no verified email for this sign-in
