@@ -419,8 +419,8 @@ describe("an AI employee in a team's group chat", () => {
     const f = await fixture();
     breakD1(f, words);
     const root = await f.say(ASHA, `@agent:${f.ids.mia} hi`);
-    await f.quiet();
-    expect(f.fromEmployees()).toMatchObject([{ thread_root_id: root, sender_actor_id: `agent:${f.ids.mia}`, body: FAILED }]);
+    // The failure text comes after the inbox closes the message, so "quiet" is too early here.
+    await vi.waitFor(() => expect(f.fromEmployees()).toMatchObject([{ thread_root_id: root, sender_actor_id: `agent:${f.ids.mia}`, body: FAILED }]));
   });
 
   it("says that it failed when the employee cannot be reached, and tries twice first", async () => {
