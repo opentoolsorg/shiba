@@ -151,6 +151,48 @@ describe("createCompletionDrivenPoll", () => {
     poll.stop();
   });
 
+  it("waits one interval before the first load when the caller has just read", async () => {
+    const load = vi.fn();
+    const poll = createCompletionDrivenPoll({ intervalMs: 10_000, load, waitFirst: true });
+    vi.advanceTimersByTime(9_999);
+    expect(load).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    poll.stop();
+  });
+
+  it("refresh() joins an open load, and otherwise loads and starts the interval again", async () => {
+    const gate = deferred();
+    const load = vi.fn().mockReturnValueOnce(gate.promise).mockReturnValue(undefined);
+    const poll = createCompletionDrivenPoll({ intervalMs: 10_000, load });
+    poll.refresh();
+    expect(load).toHaveBeenCalledTimes(1);
+    gate.resolve();
+    await settle();
+    vi.advanceTimersByTime(6_000);
+    poll.refresh();
+    expect(load).toHaveBeenCalledTimes(2);
+    await settle();
+    vi.advanceTimersByTime(9_999);
+    expect(load).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(1);
+    expect(load).toHaveBeenCalledTimes(3);
+    poll.stop();
+  });
+
+  it("refresh() loads once in a hidden tab without starting the interval", async () => {
+    const pause = fakePause(true);
+    const load = vi.fn();
+    const poll = createCompletionDrivenPoll({ intervalMs: 10_000, load, pause: pause.source });
+    poll.refresh();
+    await settle();
+    vi.advanceTimersByTime(60_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    pause.setPaused(false);
+    expect(load).toHaveBeenCalledTimes(2);
+    poll.stop();
+  });
+
   it("stop() prevents any further loads, including after resume", async () => {
     const pause = fakePause(false);
     const load = vi.fn();

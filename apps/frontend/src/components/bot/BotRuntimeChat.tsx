@@ -4,6 +4,7 @@ import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_M
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { joinDraft, runtimeDraftKey, runtimeDrafts, takeQueuedMessage } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
 import { employeeRole, employeeRoleLabel, starterTasks, type EmployeeRole } from "../../employee-roles";
 import { AgentAvatar } from "../AgentAvatar";
 import { messageBoxFocusClass } from "../ui/button-classes";
@@ -182,13 +183,13 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     if (!response.ok || !body || !Array.isArray(body.messages)) throw new Error(`Exchange could not be loaded (${response.status}).`);
     return body;
   }, [runtimePath, conversationId, workspaceId]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const request = ++loadRequest.current;
     setLoading(true);
     setLoadError(null);
     try {
       const response = await fetch(`${runtimePath("/state")}?conversationId=${encodeURIComponent(conversationId)}`, {
-        credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId),
+        credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId), signal,
       });
       const body = await response.json().catch(() => ({})) as Partial<EmployeeRuntimeState> & { error?: string };
       if (!response.ok || !Array.isArray(body.messages)) throw new Error(plainError(body.error, `The chat could not be loaded (${response.status}).`));
@@ -200,7 +201,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         setCanRecover(body.permissions?.canRecover === true);
       }
     } catch (cause) {
-      if (request === loadRequest.current) setLoadError(cause instanceof Error ? cause.message : "The chat could not be loaded.");
+      if (request === loadRequest.current && !signal?.aborted) setLoadError(cause instanceof Error ? cause.message : "The chat could not be loaded.");
     } finally {
       if (request === loadRequest.current) setLoading(false);
     }
@@ -480,8 +481,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   useEffect(() => {
     if (!delegationToolActive) return;
-    const timer = window.setInterval(() => { void load(); }, 1500);
-    return () => window.clearInterval(timer);
+    const poll = createCompletionDrivenPoll({ intervalMs: 1500, waitFirst: true, load: () => load(AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)), pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [delegationToolActive, load]);
 
   // Without recovery a person sends the message again, and then the old interruption no longer matters.

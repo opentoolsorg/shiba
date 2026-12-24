@@ -10,9 +10,12 @@ beforeEach(() => vi.stubGlobal("WebSocket", undefined));
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+const nextPoll = () => act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
 
 const roomDetail = {
   room: { roomId: "room-1", title: "Shared room", visibility: "private" },
@@ -407,12 +410,7 @@ describe("CollaborationView room access polling", () => {
     const sockets: RoomSocket[] = [];
     const reads: ReturnType<typeof deferredResponse>[] = [];
     let pending = false;
-    let poll: (() => void) | undefined;
-    vi.spyOn(window, "setInterval").mockImplementation((callback, delay) => {
-      if (delay === 5_000) poll = callback as () => void;
-      return {} as ReturnType<typeof window.setInterval>;
-    });
-    vi.spyOn(window, "clearInterval").mockImplementation(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const withDerivedContext = {
       ...roomDetail,
       messages: [{ ...roomDetail.messages[0]!, sourceRunId: "run-private", sourceHandoffId: "handoff-private", sourceArtifactRefs: [{ index: 0, path: "reports/private.md" }] }],
@@ -435,10 +433,8 @@ describe("CollaborationView room access polling", () => {
     await waitFor(() => expect(sockets).toHaveLength(1));
     pending = true;
     act(() => sockets[0]!.open());
-    await act(async () => {
-      if (source === "poll") poll?.();
-      else sockets[0]!.receive({ type: "collaboration:refresh", roomId: "room-1" });
-    });
+    if (source === "poll") await nextPoll();
+    else await act(async () => { sockets[0]!.receive({ type: "collaboration:refresh", roomId: "room-1" }); });
     expect(reads).toHaveLength(2);
     await act(async () => { reads[1]!.resolve(jsonResponse({ ...roomDetail, messages: [], memory: [], handoffs: [{ ...withDerivedContext.handoffs[0]!, execution: { unavailable: true } }] })); });
     expect(screen.getByText("Run status is temporarily unavailable.")).toBeTruthy();
@@ -454,12 +450,7 @@ describe("CollaborationView room access polling", () => {
     const reads: ReturnType<typeof deferredResponse>[] = [];
     const lists: ReturnType<typeof deferredResponse>[] = [];
     let pending = false;
-    let poll: (() => void) | undefined;
-    vi.spyOn(window, "setInterval").mockImplementation((callback, delay) => {
-      if (delay === 5_000) poll = callback as () => void;
-      return {} as ReturnType<typeof window.setInterval>;
-    });
-    vi.spyOn(window, "clearInterval").mockImplementation(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubGlobal("WebSocket", class extends RoomSocket { constructor() { super(); sockets.push(this); } });
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       if (String(input) === "/api/collaboration/rooms") {
@@ -478,7 +469,7 @@ describe("CollaborationView room access polling", () => {
     await waitFor(() => expect(sockets).toHaveLength(1));
     pending = true;
     act(() => sockets[0]!.open());
-    act(() => poll?.());
+    await nextPoll();
     act(() => sockets[0]!.receive({ type: "collaboration:refresh", roomId: "room-1" }));
     await act(async () => { reads[1]!.resolve(jsonResponse({ error: "Room not found." }, 404)); });
     await waitFor(() => expect(lists).toHaveLength(2));
@@ -997,12 +988,7 @@ describe("CollaborationView room access polling", () => {
 
   it("removes stale room content when another session revokes this member before the next poll", async () => {
     let revokedBySecondSession = false;
-    let poll: (() => void) | undefined;
-    vi.spyOn(window, "setInterval").mockImplementation((callback) => {
-      poll = callback as () => void;
-      return {} as ReturnType<typeof window.setInterval>;
-    });
-    vi.spyOn(window, "clearInterval").mockImplementation(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -1030,10 +1016,7 @@ describe("CollaborationView room access polling", () => {
 
     // A separate authenticated session removes this member from the room.
     revokedBySecondSession = true;
-    await act(async () => {
-      poll?.();
-      await Promise.resolve();
-    });
+    await nextPoll();
 
     await waitFor(() => expect(screen.queryByText("Confidential room note")).toBeNull());
     expect(screen.queryByLabelText("Message")).toBeNull();
@@ -1042,12 +1025,7 @@ describe("CollaborationView room access polling", () => {
 
   it("keeps room content visible during a transient network failure and offers retry", async () => {
     let failNextRead = false;
-    let poll: (() => void) | undefined;
-    vi.spyOn(window, "setInterval").mockImplementation((callback) => {
-      poll = callback as () => void;
-      return {} as ReturnType<typeof window.setInterval>;
-    });
-    vi.spyOn(window, "clearInterval").mockImplementation(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -1068,10 +1046,7 @@ describe("CollaborationView room access polling", () => {
     render(<CollaborationView />);
     expect(await screen.findByText("Confidential room note")).toBeTruthy();
     failNextRead = true;
-    await act(async () => {
-      poll?.();
-      await Promise.resolve();
-    });
+    await nextPoll();
     expect(await screen.findByText("Confidential room note")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
   });

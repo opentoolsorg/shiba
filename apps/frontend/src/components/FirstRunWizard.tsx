@@ -1,6 +1,7 @@
 import type { AcpProviderCard, AcpProvidersSnapshot, OnboardingStatus } from "@shiba/shared";
 import { type JSX, useEffect, useRef, useState } from "react";
 import { useMailboxes, useSetupStatus } from "../live-status";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import type { AppNavView } from "./AppNavRail";
 import { providerPhaseLabel } from "./provider-phase";
 import { ToneChip } from "./ToneChip";
@@ -237,9 +238,9 @@ export function FirstRunWizard({
         }
       }
     })();
-    const timer = window.setInterval(() => { void onRefresh?.().catch(() => {}); }, 15_000);
+    const poll = createCompletionDrivenPoll({ intervalMs: 15_000, waitFirst: true, load: () => onRefresh?.(), pause: documentVisibilityPause() });
     return () => {
-      window.clearInterval(timer);
+      poll.stop();
       if (progressRequestGeneration.current === generation) progressRequestGeneration.current += 1;
     };
   }, [open, onRefresh, onResume]);

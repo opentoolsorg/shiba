@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { PersonalExecutionClient, type PersonalHarnessApproval, type PersonalHarnessRun } from "../personal-execution-client";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 
 const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
 export function PersonalExecutionControls({ workspaceId, actorId }: { workspaceId: string; actorId: string }): JSX.Element {
@@ -13,14 +14,18 @@ function ScopedPersonalExecutionControls({ workspaceId }: { workspaceId: string 
   const controller = useRef(new AbortController());
   const current = () => live.current && !controller.current.signal.aborted;
   const reload = useCallback(async () => {
-    const generation = ++epoch.current, abort = controller.current;
-    try { const result = await client.harness(abort.signal); if (live.current && !abort.signal.aborted && generation === epoch.current) { setRuns(result); setError(""); } }
-    catch { if (live.current && !abort.signal.aborted && generation === epoch.current) { setRuns([]); setError("Personal run controls are unavailable. No permission decision was made."); } }
+    const generation = ++epoch.current, abort = controller.current, timeout = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
+    try { const result = await client.harness(AbortSignal.any([abort.signal, timeout])); if (live.current && !abort.signal.aborted && generation === epoch.current) { setRuns(result); setError(""); } }
+    // No answer is not a refusal: it must not clear a request that the person reads.
+    catch { if (!timeout.aborted && live.current && !abort.signal.aborted && generation === epoch.current) { setRuns([]); setError("Personal run controls are unavailable. No permission decision was made."); } }
   }, [client]);
   useEffect(() => {
-    live.current = true; const abort = new AbortController(); controller.current = abort; void reload();
-    const timer = window.setInterval(() => { setNow(Date.now()); if (!operation.current) void reload(); }, 5_000);
-    return () => { live.current = false; epoch.current++; abort.abort(); window.clearInterval(timer); };
+    live.current = true; const abort = new AbortController(); controller.current = abort;
+    // What expires must do so on time, also while a read is slow.
+    const clock = window.setInterval(() => setNow(Date.now()), 5_000);
+    const load = () => { setNow(Date.now()); if (!operation.current) return reload(); };
+    const poll = createCompletionDrivenPoll({ intervalMs: 5_000, load, pause: documentVisibilityPause() });
+    return () => { live.current = false; epoch.current++; abort.abort(); window.clearInterval(clock); poll.stop(); };
   }, [reload]);
   const submit = async (key: string, action: () => Promise<void>) => {
     if (operation.current || used.current.has(key) || !current()) return;

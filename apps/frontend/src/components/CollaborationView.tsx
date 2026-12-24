@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
 import { useLiveRead, useWorkspaceEvents } from "../state/workspace-events";
+import { createCompletionDrivenPoll, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { roomLinkUrl } from "../room-links";
 import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
@@ -1412,16 +1413,23 @@ function ScopedCollaborationView({
       const epoch = ++roomReadEpoch.current;
       const listEpoch = ++roomListEpoch.current;
       const startedAt = patchClock.current;
+      const signal = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
+      const read = async <T,>(path: string) => {
+        const body = await api<T>(path, { signal });
+        // A time limit that ends the body gives an empty answer, which must not empty the page.
+        signal.throwIfAborted();
+        return body;
+      };
       // Read the live selection, like refresh does: a poll that started before
       // activeRoomId was set must not clear the room this surface is showing.
       let selected = activeRoomRef.current;
       try {
         if (roomListTab === "saved") {
-          const saved = await api<{ saved: SavedMessageRef[] }>("/api/collaboration/saved");
+          const saved = await read<{ saved: SavedMessageRef[] }>("/api/collaboration/saved");
           if (!cancelled) setSavedItems(saved.saved ?? []);
           return;
         }
-        const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
+        const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(read, roomListTab);
         if (cancelled || roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
@@ -1437,7 +1445,7 @@ function ScopedCollaborationView({
         setActiveRoomId(selected);
         if (selected) {
             setDetailFailureRoomId(null);
-          const loaded = await api<RoomDetail>(
+          const loaded = await read<RoomDetail>(
             `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
           );
           if (cancelled || !isCurrentRoomRead(epoch, selected)) return;
@@ -1460,17 +1468,14 @@ function ScopedCollaborationView({
         }
       }
     };
-    void load();
-    const live = workspaceLive;
-    const timer = live
-      ? undefined
-      : window.setInterval(() => {
-          void load();
-        }, 5_000);
+    // Also in a hidden tab: the server saves an employee's finished result in the room when a member reads that room.
+    const poll = workspaceLive ? undefined : createCompletionDrivenPoll({ intervalMs: 5_000, load });
+    if (poll) poll.refresh();
+    else void load();
     return () => {
       cancelled = true;
       roomReadEpoch.current++;
-      if (timer !== undefined) window.clearInterval(timer);
+      poll?.stop();
     };
   }, [activeRoomId, api, isCurrentRoomRead, loseRoomAccess, roomListTab, workspaceId, workspaceLive, mergeRoomList, mergeRoomDetail]);
 

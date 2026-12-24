@@ -78,7 +78,7 @@ On 22 December 2026 the sign-in screen needed 165 KB of code and styles (Brotli)
 
 ## Polls
 
-For a new poll, use `createCompletionDrivenPoll` with `documentVisibilityPause` from `src/polling.ts`. The next request starts only after the last one ends. A hidden tab stops asking, and asks once when the person returns. Task history, the Live session panel, Remote access, Routines, and the Slack and Teams sync settings work this way. Give the request a timeout, because the next one waits for it. Some other panels still use `setInterval`.
+For a new poll, use `createCompletionDrivenPoll` with `documentVisibilityPause` from `src/polling.ts`. The next request starts only after the last one ends. A hidden tab stops asking, and asks once when the person returns. Give the request a timeout (`POLL_REQUEST_TIMEOUT_MS`), because the next one waits for it. Set `waitFirst` when the page has just read the data. Call `refresh()` to read now, for example when the window gets the focus. The panels that read data on a timer work this way. An open group chat without a live socket also reads in a hidden tab, because the server saves an employee's finished result when a member reads the room. A few places still use `setInterval`: a clock that makes no request, and a sign-in or a screen capture that must continue or stop by its own rules.
 
 ## Session check
 
