@@ -29,7 +29,7 @@ const included = [
 ];
 const bills = [
 	{ coat: 'main', title: 'The plan', who: 'You pay Shiba', text: 'One price for the company each month. You do not pay for each person, or for each AI employee.' },
-	{ coat: 'operations', title: 'Run credit', who: 'In the plan', text: `It pays for the computer that a run uses. That is about ${hourPrice} for one hour. Credit that you do not use stays on your account.` },
+	{ coat: 'operations', title: 'Run credit', who: 'In the plan', text: `It pays for the computer that a run uses, about ${hourPrice} for one hour. It also pays for the AI chat beside a team note. Credit that you do not use stays on your account.` },
 	{ coat: 'research', title: 'The AI model', who: 'You pay your AI provider', text: 'You connect your own key, and your provider sends you the bill. Shiba adds nothing to it.' },
 ] as const;
 
@@ -38,6 +38,7 @@ type Row = { name: string; href?: string; text: string; cells: string[] | true |
 const table: { title: string; rows: Row[] }[] = [
 	{ title: 'The plan', rows: [
 		{ name: 'Who hosts it', text: 'Where the app and the runs are.', cells: ['You, on Cloudflare', 'Shiba', 'Shiba or you'] },
+		{ name: 'Your own installation', text: 'Without it, each company has its own workspace, but companies share the app and its database.', cells: ['Yes', 'Not yet', 'When you host it'] },
 		{ name: 'Your own server', text: 'Approved tasks can run on a computer that you pair.', cells: ['When you turn it on', 'No', 'When you host it'] },
 		{ name: 'People', text: 'In one workspace.', cells: [`Up to ${FREE_PEOPLE}`, `${FIRST_LEVEL.maxPeople} to ${LAST_LEVEL.maxPeople}`, `Up to ${FREE_PEOPLE}`] },
 		{ name: 'Credit', text: 'It pays for computer hours.', cells: ['Not needed', `$${FIRST_LEVEL.creditUsd} to $${LAST_LEVEL.creditUsd} a month`, 'We agree on it'] },
@@ -73,16 +74,16 @@ const table: { title: string; rows: Row[] }[] = [
 	] },
 ];
 const questions = [
-	{ q: 'What does run credit pay for?', a: 'The computer time that a code or file run uses. With your own AI key, the model is not in it. Team plans cannot start these runs yet.' },
+	{ q: 'What does run credit pay for?', a: 'The computer time that a code or file run uses. With your own AI key, the model is not in it. Team plans cannot start these runs yet. The AI chat beside a team note also uses credit, because Shiba pays for that model.' },
 	{ q: 'How many computer hours do I get?', a: `About ${FIRST_LEVEL.hours} hours a month for $${FIRST_LEVEL.priceUsd}, and about ${LAST_LEVEL.hours} hours for $${LAST_LEVEL.priceUsd}. You choose the size. One hour is about ${hourPrice} of credit. This is an estimate from the current rate. A chat with an employee uses your AI key, and not this credit.` },
-	{ q: 'What happens when the credit is gone?', a: `New runs do not start, and running ones stop. An owner or admin can add ${topUp} at any time.` },
+	{ q: 'What happens when the credit is gone?', a: `New runs do not start, and running ones stop. This is also true for runs with your own AI key. An owner or admin can add ${topUp} at any time.` },
 	{ q: 'Do I lose the credit that I do not use?', a: 'No. Plan credit that you do not use stays on your account.' },
 	{ q: 'Do I pay for each person or each AI employee?', a: 'No. You pay one price for the company. The size of the plan sets how many people can join.' },
 	{ q: 'How does the price compare with other AI tools?', a: `Many AI tools ask a price for each person. With Shiba, ${FIRST_LEVEL.maxPeople} people share one $${FIRST_LEVEL.priceUsd} plan. Check one thing when you compare: some tools have the AI model in their price. With Shiba you pay your AI provider directly.` },
 	{ q: 'Who pays for the AI model?', a: 'You do. You connect your own key, and pay your AI provider directly.' },
 	{ q: 'Can I use my own AI subscription?', a: 'Yes, when you host Shiba, for tasks that you start. You can sign in with a ChatGPT plan. Team chat, jobs and routines need the company API key. A Claude plan works only on a computer that you pair, because Anthropic does not let other products use it.' },
-	{ q: 'Can I try a paid plan first?', a: `Yes, when the plans open. The trial is ${WORKSPACE_TRIAL_DAYS} days, for up to ${trial.maxPeople} people, with $${trial.creditUsd} of credit and no card. Each workspace gets one trial.` },
-	{ q: 'Can I change or cancel a plan?', a: 'Yes. An owner or admin does it on the billing page.' },
+	{ q: 'Can I try a paid plan first?', a: `Yes, when the plans open. The trial is ${WORKSPACE_TRIAL_DAYS} days, for up to ${trial.maxPeople} people, with $${trial.creditUsd} of credit and no card. Each workspace gets one trial. After it, we charge nothing, and the limit of ${trial.maxPeople} people stays until you choose a plan.` },
+	{ q: 'Can I change or cancel a plan?', a: 'Yes. An owner or admin does it on the billing page. When you change the size, the new limit of people starts at once. The new credit starts with your next paid month.' },
 	{ q: 'Can I run Shiba for free?', a: 'Yes. Shiba is open source, and you can run it in your own Cloudflare account. The app needs Cloudflare. Approved tasks can also run on your own server, after you pair it. Hosting and model use still cost money.' },
 	{ q: 'Who gets a forward deployed engineer?', a: `It is a Shiba engineer who works with your team, on your own job. Plans from $${ENGINEER_FROM} a month have help from one. Plans from $${PRIORITY_FROM} a month and Enterprise have priority, so we answer them first. They also set up your first workflow with you.` },
 	{ q: 'What if you set it up for us?', a: `Plans from $${ENGINEER_FROM} a month include an engineer who sets up your first workflow. On a smaller Team plan, setup starts at ${SETUP_PRICE.from}, and care is ${SETUP_PRICE.care} a month.` },
@@ -164,6 +165,7 @@ const schema = [
 						<li>Credit that you do not use stays</li>
 						<li>Add {topUp} of credit at any time</li>
 						<li class="less">Code and file runs are not open yet</li>
+						<li class="less">Companies share one installation</li>
 					</ul>
 				</article>
 
