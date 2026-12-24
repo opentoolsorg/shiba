@@ -1,10 +1,14 @@
 import { slackBotToken } from "./slack-installations-store.js";
-import { findMappedMessage, isShibaSlackUpload, linkById, mappedThreadRoot, recordMappedMessage, updateChannelLink, upsertSyncIdentity, syncIdentityMap, connectionForWorkspace } from "./sync-store.js";
-import { ensureSlackAuthor, insertSyncedMessage, slackMessageBody, slackTsMillis } from "./slack-sync.js";
+import { findMappedMessage, isShibaSlackUpload, linkById, recordMappedMessage, updateChannelLink, upsertSyncIdentity, syncIdentityMap, connectionForWorkspace } from "./sync-store.js";
+import { ensureSlackAuthor, insertSyncedMessage, slackMessageBody, slackThreadRoot, slackTsMillis } from "./slack-sync.js";
 import { isSlackPersonSubtype } from "./slack-context.js";
 import type { Env } from "./env.js";
 
-export interface SlackHistoryMessage { ts: string; user?: string; text?: string; thread_ts?: string; bot_id?: string; subtype?: string; reply_count?: number; files?: unknown }
+export interface SlackHistoryMessage {
+  ts: string; user?: string; text?: string; thread_ts?: string; bot_id?: string; subtype?: string; reply_count?: number; files?: unknown;
+  /** Only on a message from an app. */
+  username?: string; bot_profile?: { name?: string }; attachments?: Array<{ fallback?: string }>;
+}
 export interface SlackHistoryPage { messages: SlackHistoryMessage[]; hasMore: boolean; cursor: string | null; oldestTs?: string }
 export interface SlackBackfillDeps {
   now?: () => number;
@@ -35,11 +39,15 @@ export function slackChannelPage(token: string, channel: string, cursor: string 
   return read(token, "conversations.history", { channel, limit: "100", ...(cursor ? { cursor } : {}) });
 }
 export const startsSlackThread = (message: SlackHistoryMessage) => Boolean(message.ts) && (message.reply_count ?? 0) > 0;
-/** One page of the replies in a thread. A thread that somebody deleted has no replies. */
-export async function slackRepliesPage(token: string, channel: string, rootTs: string, cursor: string | null, read = readSlackMessages): Promise<Pick<SlackHistoryPage, "messages" | "cursor">> {
+/** One page of the replies in a thread, with the first message of the thread as `root`. A thread that somebody deleted has no replies. */
+export async function slackRepliesPage(token: string, channel: string, rootTs: string, cursor: string | null, read = readSlackMessages): Promise<Pick<SlackHistoryPage, "messages" | "cursor"> & { root?: SlackHistoryMessage }> {
   try {
     const page = await read(token, "conversations.replies", { channel, ts: rootTs, limit: "200", ...(cursor ? { cursor } : {}) });
-    return { messages: page.messages.filter((message) => message.ts !== rootTs), cursor: page.hasMore ? page.cursor : null };
+    return {
+      root: page.messages.find((message) => message.ts === rootTs),
+      messages: page.messages.filter((message) => message.ts !== rootTs),
+      cursor: page.hasMore ? page.cursor : null,
+    };
   } catch (error) {
     if (error instanceof SlackReadError && error.code === "thread_not_found") return { messages: [], cursor: null };
     throw error;
@@ -76,7 +84,7 @@ export async function insertHistoricalSlackMessage(env: Env, tenantId: string, w
   const identities = await syncIdentityMap(env, tenantId, workspaceId, link.connectionId);
   const author = await ensureSlackAuthor(env, { tenantId, workspaceId }, roomId, linkId, connection.externalWorkspaceId, message.user, identities.get(message.user)?.displayName ?? null, now);
   const threadTs = message.thread_ts && message.thread_ts !== message.ts ? message.thread_ts : null;
-  const threadRootMessageId = threadTs ? await mappedThreadRoot(env, tenantId, workspaceId, channelId, threadTs) : null;
+  const threadRootMessageId = threadTs ? await slackThreadRoot(env, { tenantId, workspaceId }, roomId, channelId, threadTs) : null;
   const messageId = await insertSyncedMessage(env, {
     tenantId, workspaceId, roomId, channelId, externalTs: message.ts, senderUserId: author.userId, senderActorId: author.actorId,
     body: slackMessageBody(message.text, message.files, identities), createdAt: slackTsMillis(message.ts), threadRootMessageId,

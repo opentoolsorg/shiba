@@ -227,6 +227,31 @@ describe("copying a Slack channel once", () => {
     expect(await getSlackImport(f.env, key)).toMatchObject({ status: "completed", importedCount: 4 });
   });
 
+  it("copies the message of an app when a person replied to it, also for replies after a later link", async () => {
+    const f = await fixture();
+    const deploy = { ts: "1700000001.000100", bot_id: "B9", bot_profile: { name: "Deploys" }, text: "", attachments: [{ fallback: "Build 7 failed" }], reply_count: 2 };
+    const quiet = { ts: "1700000002.000100", bot_id: "B9", username: "Alerts", text: "disk is full", reply_count: 1 };
+    slack.messages = [quiet, deploy];
+    slack.replies = {
+      [deploy.ts]: [deploy, { ts: "1700000003.000100", user: "U1", text: "I look at it", thread_ts: deploy.ts }],
+      [quiet.ts]: [quiet, { ts: "1700000004.000100", bot_id: "B9", text: "still full", thread_ts: quiet.ts }],
+    };
+    const key = await f.start();
+    await runSlackImport(f.env, key, step);
+
+    const [root, ...replies] = await f.room();
+    expect(root).toMatchObject({ body: "Build 7 failed", senderName: "Deploys (app)" });
+    expect(replies).toMatchObject([{ body: "I look at it", senderName: "Ana", threadRootId: root!.messageId }]);
+    expect(await getSlackImport(f.env, key)).toMatchObject({ status: "completed", importedCount: 2 });
+    // The name of an app is not a person that Slack knows.
+    expect(slack.calls.filter((method) => method === "users.info")).toHaveLength(1);
+
+    const link = await f.link();
+    await f.event("EvReply", { ts: "1700000005.000100", user: "U2", text: "fixed", thread_ts: deploy.ts });
+    await f.backfill(link.linkId, { ts: "1700000006.000100", user: "U1", text: "thanks", thread_ts: deploy.ts });
+    expect((await f.room()).slice(2)).toMatchObject([{ body: "fixed", threadRootId: root!.messageId }, { body: "thanks", threadRootId: root!.messageId }]);
+  });
+
   it("keeps the order of messages that Slack got in the same millisecond", async () => {
     const f = await fixture();
     slack.messages = Array.from({ length: 8 }, (_, n) => ({ ts: `1700000001.00000${8 - n}`, user: "U1", text: String(8 - n) }));

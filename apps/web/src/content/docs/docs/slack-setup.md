@@ -229,7 +229,7 @@ An owner or admin of a team workspace can copy a Slack channel into a [room](/do
 5. Select the room and enter the Slack channel ID, such as `C0123456789`.
 6. Choose **Copy history once**, or choose **Link channel** to also keep both sides in sync.
 
-Shiba copies what people wrote, with their Slack name, the time and the thread. Without `users:read`, you see the Slack user ID and not the name. It does not copy messages from bots, reactions or files. A message that had a file names the file. Copied messages do not count as unread, and their authors do not become members of the room. You cannot copy a direct message between two people.
+Shiba copies what people wrote, with their Slack name, the time and the thread. Without `users:read`, you see the Slack user ID and not the name. It does not copy reactions, files or messages from apps. But when a person replied to the message of an app, Shiba copies that message too, so the replies keep their thread. A message that had a file names the file. Copied messages do not count as unread, and their authors do not become members of the room. You cannot copy a direct message between two people.
 
 A long channel takes time, because Slack limits how fast Shiba can read. You can close the page. To end the copy, choose **Stop**. Messages that are already in the room stay there.
 

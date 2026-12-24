@@ -87,6 +87,14 @@ async function copiedSlackTs(tenantId: string, workspaceId: string, roomId: stri
   const ts = /^smsg_(\d+-\d+)_/.exec(messageId)?.[1]?.replace("-", ".");
   return ts && messageId === await copiedSlackMessageId(tenantId, workspaceId, roomId, channelId, ts) ? ts : undefined;
 }
+/** The first message of a Slack thread in this room. Channel sync knows most of them, and an import can have copied it. */
+export async function slackThreadRoot(env: Db, scope: { tenantId: string; workspaceId: string }, roomId: string, channelId: string, threadTs: string): Promise<string | null> {
+  const synced = await mappedThreadRoot(env, scope.tenantId, scope.workspaceId, channelId, threadTs);
+  if (synced) return synced;
+  const copied = await env.AGENT_AUDIT.prepare("SELECT message_id FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+    .bind(scope.tenantId, scope.workspaceId, await copiedSlackMessageId(scope.tenantId, scope.workspaceId, roomId, channelId, threadTs)).first<{ message_id: string }>();
+  return copied?.message_id ?? null;
+}
 export function slackMessageBody(text: string, files: unknown, identities: Parameters<typeof slackMrkdwnToCollaboration>[1]): string {
   return [slackMrkdwnToCollaboration(text, identities), slackFileNote(files)].filter(Boolean).join("\n");
 }
@@ -347,7 +355,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     ? await ensureSlackAgentAuthor(env, { tenantId, workspaceId }, link.roomId, link.linkId, teamId, externalUser, now)
     : await ensureSlackAuthor(env, { tenantId, workspaceId }, link.roomId, link.linkId, teamId, externalUser, identity?.displayName ?? null, now);
   const threadTs = event.thread_ts && event.thread_ts !== event.ts ? event.thread_ts : null;
-  const threadRootMessageId = threadTs ? await mappedThreadRoot(env, tenantId, workspaceId, mapChannelId, threadTs) : null;
+  const threadRootMessageId = threadTs ? await slackThreadRoot(env, { tenantId, workspaceId }, link.roomId, mapChannelId, threadTs) : null;
   const body = slackMessageBody(event.text, event.files, identities);
   const createdAt = slackTsMillis(event.ts);
   const messageId = await insertSyncedMessage(env, { tenantId, workspaceId, roomId: link.roomId, channelId: mapChannelId, externalTs: event.ts, senderUserId: author.userId, senderActorId: author.actorId, senderKind: author.kind, body, createdAt, threadRootMessageId });
