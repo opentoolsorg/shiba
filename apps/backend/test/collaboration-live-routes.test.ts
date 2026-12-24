@@ -1,7 +1,8 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runInputHash, type DelegatedRun } from "@shiba/shared";
+import { LOCAL_INTAKE_HEADER, runInputHash, type DelegatedRun } from "@shiba/shared";
 import { handleCollaborationLive, type CollaborationLiveScopeResolver } from "../src/collaboration-live-routes.js";
+import { handleCollaborationScreen } from "../src/collaboration-screen-routes.js";
 import { bindCollaborationContextApproval, freezeCollaborationContext } from "../src/collaboration-context.js";
 import { createCollaborationMemory, revokeCollaborationMemory } from "../src/collaboration-memory.js";
 import { addCollaborationMember, createCollaborationRoom, createCollaborationSlackLink, createRootCollaborationHandoff, humanActorId,
@@ -13,16 +14,19 @@ import { MAX_RUN_ROOM_EVENTS, type RunRoomIdentity } from "../src/run-room-event
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 
-const state = vi.hoisted(() => ({ runs: new Map<string, DelegatedRun>(), names: [] as string[], requests: [] as Request[] }));
+const state = vi.hoisted(() => ({ runs: new Map<string, DelegatedRun>(), names: [] as string[], requests: [] as Request[],
+  screen: undefined as ((request: Request) => Response | Promise<Response>) | undefined }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/request-auth.js")>(),
-  isAuthorizedRequest: async (request: Request) => request.headers.get("Authorization") === "Bearer fixture",
+  isAuthorizedRequest: async (request: Request) => request.headers.get("Authorization") === "Bearer fixture" ||
+    request.headers.get("Cookie") === "fixture-human",
   resolveUserId: async (request: Request) => request.headers.get("X-Fixture-User"),
 }));
 vi.mock("agents/routing", () => ({ getAgentByName: async (_namespace: unknown, name: string) => {
   state.names.push(name);
   return { fetch: async (request: Request) => {
     state.requests.push(request);
+    if (state.screen && new URL(request.url).pathname.includes("/screen")) return state.screen(request);
     const runId = decodeURIComponent(new URL(request.url).pathname.split("/").pop()!);
     const run = state.runs.get(`${name}|${runId}`);
     return run ? Response.json({ run }) : Response.json({ error: "Not found" }, { status: 404 });
@@ -40,7 +44,7 @@ const APPROVAL = "approval-task";
 const RUN = `agent-tool:${APPROVAL}`;
 const scope = { tenantId: "self-hosted", workspaceId: "default", userId: OWNER };
 const databases: DatabaseSync[] = [];
-beforeEach(() => { state.runs.clear(); state.names.length = 0; state.requests.length = 0; });
+beforeEach(() => { state.runs.clear(); state.names.length = 0; state.requests.length = 0; state.screen = undefined; });
 afterEach(() => { for (const database of databases.splice(0)) database.close(); });
 
 async function fixture(selectedSource = false, teamWorkspace = false) {
@@ -341,5 +345,84 @@ describe("binding-only bounded run replay", () => {
     const f = durableFixture();
     expect(await f.room.readRunEvents(f.identity, 0)).toMatchObject({ frames: [], nextCursor: 0, gap: false, hasMore: false });
     expect(f.db.prepare("SELECT * FROM room_identity").all()).toHaveLength(0);
+  });
+});
+
+describe("shared computer of a room task", () => {
+  async function computer() {
+    const f = await fixture(false, true);
+    Object.assign(f.run, { computer: true, computerDisplay: "1440x900", runtime: "sandbox", sandboxProvider: "cloudflare" });
+    f.run.approval!.inputHash = runInputHash(f.run);
+    const seen: Array<{ path: string; intake: string | null; signed: boolean; body: string }> = [];
+    state.screen = async (request) => {
+      seen.push({ path: new URL(request.url).pathname, intake: request.headers.get(LOCAL_INTAKE_HEADER),
+        signed: (await verifyInternalRequest(request, f.env)).ok && request.headers.has(INTERNAL_SIGNATURE_HEADER), body: await request.clone().text() });
+      return Response.json({ ok: true, control: "agent" });
+    };
+    const send = (body?: object, user = MEMBER, headers: Record<string, string> = {}) =>
+      handleCollaborationScreen(new Request(`https://dashboard.test/api/collaboration/rooms/${ROOM}/handoffs/${HANDOFF}/screen${body ? "" : "/stream"}?workspaceId=${f.roomScope.workspaceId}`, {
+        method: body ? "POST" : "GET",
+        headers: { Cookie: "fixture-human", "X-Fixture-User": user, "X-Agent-Principal": "spoof", ...(body ? { Origin: "https://dashboard.test", "Content-Type": "application/json" } : {}), ...headers },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      }), f.env);
+    const watchOnly = () => f.sqlite.prepare("UPDATE collaboration_memberships SET capabilities_json='[\"room.read\"]' WHERE actor_id=?").run(humanActorId(MEMBER));
+    return { ...f, seen, sendScreen: send, watchOnly };
+  }
+  const take = { control: "take" }, shot = { action: { type: "shot" } };
+
+  it("lets a room member watch and take control under their own name", async () => {
+    const f = await computer();
+    for (const body of [take, shot, undefined]) expect((await f.sendScreen(body))?.status).toBe(200);
+    const path = `/api/runs/${encodeURIComponent(RUN)}/screen`;
+    expect(f.seen).toEqual([
+      { path, intake: `room-screen:${MEMBER}`, signed: true, body: JSON.stringify(take) },
+      { path, intake: `room-screen:${MEMBER}`, signed: true, body: JSON.stringify(shot) },
+      { path: `${path}/stream`, intake: `room-screen:${MEMBER}`, signed: true, body: "" },
+    ]);
+    expect(state.names.every((name) => name === TEAM_EXECUTOR)).toBe(true);
+    const live = await (await f.send(MEMBER, "", { "X-Shiba-Workspace": f.roomScope.workspaceId }))!.json();
+    expect(live).toMatchObject({ computer: { display: "1440x900", canControl: true } });
+  });
+
+  it("lets a person who can only read the room watch, but not control", async () => {
+    const f = await computer();
+    f.watchOnly();
+    expect((await f.sendScreen(shot))?.status).toBe(200);
+    expect((await f.sendScreen(take))?.status).toBe(403);
+    expect(f.seen).toHaveLength(1);
+    const live = await (await f.send(MEMBER, "", { "X-Shiba-Workspace": f.roomScope.workspaceId }))!.json();
+    expect(live).toMatchObject({ computer: { canControl: false } });
+  });
+
+  it("refuses outsiders, API credentials and other sites before the computer hears of them", async () => {
+    const f = await computer();
+    expect((await f.sendScreen(take, "outsider@example.test"))?.status).toBe(404);
+    expect((await f.sendScreen(take, MEMBER, { Authorization: "Bearer fixture" }))?.status).toBe(401);
+    expect((await f.sendScreen(take, MEMBER, { Origin: "https://other.test" }))?.status).toBe(403);
+    expect(f.seen).toHaveLength(0);
+  });
+
+  it("drops a picture, and ends a live picture, when the viewer loses access", async () => {
+    const f = await computer();
+    const remove = () => f.sqlite.prepare("UPDATE collaboration_memberships SET status='removed' WHERE actor_id=?").run(humanActorId(MEMBER));
+    const restore = () => f.sqlite.prepare("UPDATE collaboration_memberships SET status='active' WHERE actor_id=?").run(humanActorId(MEMBER));
+    state.screen = () => { remove(); return Response.json({ ok: true, screenshotBase64: "late" }); };
+    expect(await (await f.sendScreen(shot))!.text()).not.toContain("late");
+    restore();
+    let push!: ReadableStreamDefaultController<Uint8Array>;
+    const cancelled = vi.fn();
+    state.screen = () => new Response(new ReadableStream<Uint8Array>({ start: (controller) => { push = controller; }, cancel: cancelled }));
+    const clock = vi.spyOn(Date, "now");
+    const start = Date.now();
+    try {
+      const reader = (await f.sendScreen())!.body!.getReader();
+      push.enqueue(new TextEncoder().encode("first"));
+      expect(new TextDecoder().decode((await reader.read()).value)).toBe("first");
+      remove();
+      clock.mockReturnValue(start + 10_000);
+      push.enqueue(new TextEncoder().encode("second"));
+      expect((await reader.read()).done).toBe(true);
+    } finally { clock.mockRestore(); }
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce());
   });
 });

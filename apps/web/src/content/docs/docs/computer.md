@@ -14,11 +14,23 @@ A cloud computer is a temporary Linux desktop with a browser, inside one approve
 
 The approval fixes the computer and its display size. Nobody can add or change them later without a new approval.
 
+## Share a computer in a room
+
+You and your team can use the same computer as the employee.
+
+1. In a shared room, open **Work** and choose the employee.
+2. Choose **Cloud sandbox** and turn on **Cloud computer**.
+3. Send the request, then review and approve it in the room.
+
+Everyone in the room can watch the screen on the task. Each person who can request work in that room can take control, one at a time. They then have the same access as the task: its approved repository, its allowed hosts and its model account. Approve a computer only in a room where you trust those people.
+
+Only the account that owns the installation can start cloud work. People who joined by invitation can watch and help, but they cannot start a computer.
+
 ## Watch the screen
 
 Open **Computer** on the running task. Shiba streams the screen at up to five frames a second. If the stream is not available, the view takes a new picture about every two seconds.
 
-Only a person who is allowed to see the run can open its screen or take control.
+Only a person who is allowed to see the run can open its screen. Up to 20 people can watch one screen at the same time.
 
 ## Take control
 
@@ -57,7 +69,7 @@ Take-over does not isolate the desktop from code in the same sandbox. Approve on
 
 A cloud computer is not available:
 
-- in shared rooms or for team workspace runs
+- for team workspace work that does not come from a shared room, such as a team routine
 - on a sandbox provider other than Cloudflare
 - with a model route that keeps a login inside the container, such as Codex device sign-in or an Antigravity subscription
 - when the run has environment variables

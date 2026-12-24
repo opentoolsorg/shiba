@@ -88,6 +88,13 @@ describe("approved run desktop", () => {
     expect(save).toHaveBeenCalledExactlyOnceWith(PNG);
   });
 
+  it("starts the desktop of an approved team task", async () => {
+    const { events, ops } = fixture();
+    const result = await new SandboxRuntimeAdapter().runCodingTask(ops, { ...INPUT, orgId: "team:ws_fixture" }, () => {});
+    expect(result.status).toBe("completed");
+    expect(events).toContain("desktop");
+  });
+
   it("pins and initializes an empty workspace before desktop start", async () => {
     const { events, ops } = fixture();
     const result = await new SandboxRuntimeAdapter().runCodingTask(ops, {
