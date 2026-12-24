@@ -18,7 +18,7 @@ fixtures for these contracts; they do not imply that the endpoints are live.
 - MCP responses may expose `hasAuth`, but must never return bearer tokens,
   custom header values, encrypted credential blobs, or OAuth tokens. The backend
   must encrypt submitted auth configuration at rest.
-- Keep OpenConnector's admin/runtime credentials in Worker secrets. Connector
+- Keep `COMPOSIO_API_KEY` in Worker secrets. Connector
   association must verify that the `connectedAccountId` belongs to the current
   authenticated owner and matches `providerKey`.
 
@@ -73,7 +73,7 @@ Base path: `/api/v1/extensions/connectors`.
 ```ts
 type WorkspaceConnector = {
   id: string;
-  provider: "openconnector";
+  provider: "composio" | "openconnector"; // "openconnector" only on old rows
   providerKey: string;
   scope: "personal" | "workspace";
   identityLabel?: string | null;
@@ -84,7 +84,7 @@ type WorkspaceConnector = {
 | Method and path | Contract |
 |---|---|
 | `GET /?view=personal\|workspace\|archived` | `{ connectors: WorkspaceConnector[] }` |
-| `POST /` | `{ provider: "openconnector", providerKey, connectedAccountId, scope }` → `{ connector }` |
+| `POST /` | `{ providerKey, connectedAccountId, scope }` → `{ connector }` |
 | `DELETE /:id` | Removes the connector association; `{ ok: true }` |
 | `POST /:id/archive` | Archives the association; `{ ok: true }` |
 | `POST /:id/restore` | Restores the association; `{ ok: true }` |
@@ -95,7 +95,7 @@ opens the returned HTTPS URL, listens for the existing
 `shiba-integrations-oauth` completion signal, then refetches
 `GET /api/integrations/provider/connections`. The callback signal is only a
 refresh hint; the server response is the source of truth. It then associates
-the matching OpenConnector account using `POST /api/v1/extensions/connectors`.
+the matching app account using `POST /api/v1/extensions/connectors`.
 
 ## Existing APIs kept separate
 

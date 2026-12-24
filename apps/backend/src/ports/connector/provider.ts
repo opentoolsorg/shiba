@@ -10,7 +10,7 @@ import type {
 export interface ConnectorProvider {
   /** Public wire identity; adapterId identifies the selected implementation. */
   readonly id: IntegrationsProviderId;
-  readonly adapterId: "openconnector" | "composio" | "none";
+  readonly adapterId: "composio" | "none";
   readonly capabilities: ConnectorCapabilities;
   health(): Promise<IntegrationProviderHealth>;
   listCatalog(query: IntegrationCatalogQuery): Promise<IntegrationCatalogPage>;

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
 import { APPROVAL_TTL_MS, approvalPresentation, approvalTargetText, describeRoute, personalExecutionSnapshotSchema, type PendingApproval, storedApprovalRequester} from "@shiba/shared";
 import { teamWorkspaceHeaders, TeamWorkspaceRequestError } from "../team-workspaces-client";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 
 export interface RoomApprovalReviewProps {
   workspaceId: string;
@@ -67,14 +68,14 @@ function ScopedRoomApproval({
     setCard(null);
     setReviewed(false);
   };
-  const request = async <T,>(method: "GET" | "POST", body?: unknown): Promise<T> => {
+  const request = async <T,>(method: "GET" | "POST", body?: unknown, signal = controller.current.signal): Promise<T> => {
     if (!workspaceId || !actorId || !active())
       throw new Error("Select a workspace and sign in before reviewing this approval.");
     const response = await fetch(path, {
       method,
       credentials: "same-origin",
       cache: "no-store",
-      signal: controller.current.signal,
+      signal,
       headers: {
         ...teamWorkspaceHeaders(workspaceId),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
@@ -95,9 +96,10 @@ function ScopedRoomApproval({
   const load = async () => {
     if (!actorId || !workspaceId || !active() || pending.current || outcome) return;
     const generation = ++epoch.current;
+    const timeout = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
     setLoading(true);
     try {
-      const next = await request<RoomApprovalCard>("GET");
+      const next = await request<RoomApprovalCard>("GET", undefined, AbortSignal.any([controller.current.signal, timeout]));
       if (!active() || generation !== epoch.current) return;
       if (
         next.approval?.status !== "pending" ||
@@ -136,7 +138,8 @@ function ScopedRoomApproval({
       setCard(next);
       setError(null);
     } catch (cause) {
-      if (active() && generation === epoch.current) {
+      // No answer is not a refusal: it must not clear a card that the person reviews.
+      if (!timeout.aborted && active() && generation === epoch.current) {
         clear();
         setError(cause instanceof Error ? cause.message : "Approval unavailable.");
         if (closed(cause)) settle();
@@ -145,23 +148,20 @@ function ScopedRoomApproval({
       if (active() && generation === epoch.current) setLoading(false);
     }
   };
-  const refresh = useEffectEvent(() => {
-    void load();
-  });
+  const refresh = useEffectEvent(() => load());
   useEffect(() => {
     alive.current = true;
     const abort = new AbortController();
     controller.current = abort;
-    refresh();
-    const timer = setInterval(refresh, 10_000);
-    const focus = () => refresh();
-    window.addEventListener("focus", focus);
+    const poll = createCompletionDrivenPoll({ intervalMs: 10_000, load: () => refresh(), pause: documentVisibilityPause() });
+    poll.refresh();
+    window.addEventListener("focus", poll.refresh);
     return () => {
       alive.current = false;
       epoch.current++;
       abort.abort();
-      clearInterval(timer);
-      window.removeEventListener("focus", focus);
+      poll.stop();
+      window.removeEventListener("focus", poll.refresh);
     };
   }, []);
   const expire = useEffectEvent(() => {

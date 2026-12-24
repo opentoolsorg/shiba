@@ -16,7 +16,6 @@
       "!**/*.min.js",
       "!**/.wrangler",
       "!**/.astro",
-      "!**/.alchemy",
       "!**/routeTree.gen.ts",
       "!.opencode",
       "!.omc",
@@ -113,7 +112,6 @@
         "apps/**/*.tsx",
         "packages/**/*.ts",
         "packages/**/*.tsx",
-        "infra/**/*.ts",
         "scripts/**/*.ts"
       ],
       "linter": {

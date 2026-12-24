@@ -29,15 +29,6 @@ function route(
 // existing ingress policies and handler verification still enforce it.
 export const ROUTES: readonly RouteEntry[] = [
   route(
-    "permit",
-    "capability",
-    "*",
-    "^/internal/founder-automatic-read/permit$",
-    "internal",
-    handlers.permit,
-    "One-purpose signed permit; verified before identity or D1.",
-  ),
-  route(
     "artifactDownload",
     "ingress",
     "*",
@@ -704,14 +695,6 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.reportSlackResponse,
   ),
   route(
-    "founderAutomaticResponse",
-    "authenticated",
-    "*",
-    "^/api/founder-skills/[^/]+/automatic-reads",
-    "session",
-    handlers.founderAutomaticResponse,
-  ),
-  route(
     "founderStripeResponse",
     "authenticated",
     "*",
@@ -766,14 +749,6 @@ export const ROUTES: readonly RouteEntry[] = [
     "^/api/founder-stripe-slack(?:/|$)",
     "session",
     handlers.stripeSlackResponse,
-  ),
-  route(
-    "founderAutomaticSlackResponse",
-    "authenticated",
-    "*",
-    "^/api/founder-skills/[^/]+/automatic-slack",
-    "session",
-    handlers.founderAutomaticSlackResponse,
   ),
   route(
     "founderEvidenceResponse",
@@ -1159,14 +1134,6 @@ export const ROUTES: readonly RouteEntry[] = [
     "^/api/integrations/",
     "session",
     handlers.integrationsResponse,
-  ),
-  route(
-    "enrollment",
-    "model",
-    "*",
-    "^/api/operator-enrollment-reviews(?:/|$)",
-    "session",
-    handlers.enrollment,
   ),
   route(
     "provider-callback",

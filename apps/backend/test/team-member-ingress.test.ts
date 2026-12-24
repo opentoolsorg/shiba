@@ -181,20 +181,6 @@ async function member(f: ReturnType<typeof fixture>) {
 }
 
 describe("full Worker ingress for restricted native team members", () => {
-  it("rejects forged automatic-read permits before native auth, storage or agent lookup", async () => {
-    const f = fixture();
-    const prepare = vi.fn(() => { throw new Error("Unauthorized storage lookup"); });
-    const env = { ...f.env, AGENT_AUDIT: { prepare } } as unknown as Env;
-    const response = await worker.fetch(request("/internal/founder-automatic-read/permit", "POST", {
-      stage: "dispatch", requestDigest: "a".repeat(64), capability: "forged.signature",
-    }), env);
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: "Forbidden." });
-    expect(prepare).not.toHaveBeenCalled();
-    expect(routing.getAgentByName).not.toHaveBeenCalled();
-    expect(routing.routeAgentRequest).not.toHaveBeenCalled();
-  });
-
   it("routes funded text through native member policy without a legacy orchestrator or implicit billing", async () => {
     const f = fixture(), m = await member(f);
     const anonymousProbe = await worker.fetch(request("/api/__shiba_preview_auth_probe__"), f.env);

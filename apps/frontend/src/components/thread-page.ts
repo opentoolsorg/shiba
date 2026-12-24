@@ -1,4 +1,4 @@
-/** The parts of a conversation page, in one file for app.tsx to load together. */
+/** The parts of a conversation page, in one file for app-views.ts to load together. */
 export { AgentChatEmptyState } from "./AgentChatEmptyState";
 export { AgentChatHeader } from "./AgentChatHeader";
 export { AgentComposerShell } from "./AgentComposerShell";

@@ -130,7 +130,7 @@ account charge, and the docs say so.
 - **Daily container budget.** An operator can set
   `SHIBA_DAILY_CONTAINER_BUDGET_USD`. It blocks new starts when harness-reported
   usage reaches the threshold. It cannot stop costs already incurred or account
-  for runs with no reported cost. With an Alchemy deploy, this value in `.env`
+  for runs with no reported cost. With bootstrap, this value in `.env`
   does not reach the Worker. See [configuration](/docs/configuration/).
 - **Automation request limit.** Each automation defaults to 20 requests per UTC
   day.

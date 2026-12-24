@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Env-type drift check — the plain-wrangler stand-in for Alchemy's InferEnv.
+ * Env-type drift check.
  * Asserts both directions between wrangler.jsonc and the hand-maintained
  * `Env` interface in src/env.ts:
  *

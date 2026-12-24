@@ -50,9 +50,9 @@ export const integrationCatalogEntrySchema = z.object({
   priority: integrationPrioritySchema,
   summary: z.string().min(1),
   nativeBinding: integrationNativeBindingSchema.optional(),
-  /** Exact service IDs in pinned OpenConnector; mapping alone does not imply a live connection path. */
+  /** Exact app ids. The name is from OpenConnector, but Composio uses them too when `composioServiceIds` is not set. A mapping alone does not imply a live connection path. */
   openConnectorServiceIds: z.array(z.string().min(1)).min(1).optional(),
-  /** Exact Composio toolkit slugs when they differ from the legacy OpenConnector ids. */
+  /** Exact Composio toolkit slugs when they differ from `openConnectorServiceIds`. */
   composioServiceIds: z.array(z.string().min(1)).min(1).optional(),
 });
 

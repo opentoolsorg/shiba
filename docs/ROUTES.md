@@ -10,7 +10,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 
 | ID | Phase | Method | Pattern | Auth | Note |
 | --- | --- | --- | --- | --- | --- |
-| permit | capability | `*` | `^/internal/founder-automatic-read/permit$` | internal | One-purpose signed permit; verified before identity or D1. |
 | artifactDownload | ingress | `*` | `^/api/artifacts/download$` | signature | Signed archive capability; public landing only, verified download token. |
 | fileAppPreviewResponse | ingress | `*` | `^/api/files/[^/]+/app-preview$` | access | Verified Access identity, active workspace and personal file ownership; reads only, before session refresh and model preflight. |
 | betterAuthResponse | ingress | `*` | `^/api/auth/` | public | Sign-in protocol; package excludes subscription routes and verifies protected verbs. |
@@ -90,7 +89,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | spacesResponse | authenticated | `*` | `^/api/spaces` | bearer | Session or scoped API bearer, verified by org resolver. |
 | founderConnectorResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/connector-job` | session |  |
 | reportSlackResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/reports/[^/]+/slack` | session |  |
-| founderAutomaticResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/automatic-reads` | session |  |
 | founderStripeResponse | authenticated | `*` | `^/api/founder-stripe-reads` | session |  |
 | founderMetaResponse | authenticated | `*` | `^/api/founder-meta-reads` | session |  |
 | founderHubSpotResponse | authenticated | `*` | `^/api/founder-hubspot-reads` | session |  |
@@ -98,7 +96,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | standingComparisonResponse | authenticated | `*` | `^/api/founder-reconciliation-schedules` | session |  |
 | reconciliationSlackResponse | authenticated | `*` | `^/api/founder-reconciliation-slack(?:/\|$)` | session |  |
 | stripeSlackResponse | authenticated | `*` | `^/api/founder-stripe-slack(?:/\|$)` | session |  |
-| founderAutomaticSlackResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/automatic-slack` | session |  |
 | founderEvidenceResponse | authenticated | `*` | `^/api/founder-skills/[^/]+/reports` | session |  |
 | founderSkillsResponse | authenticated | `*` | `^/api/founder-skills` | session |  |
 | orgSandboxResponse | authenticated | `*` | `^/api/org/sandbox(?:/test)?$` | bearer | Session or scoped API bearer, verified by org resolver. |
@@ -160,7 +157,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | webhookResponse | model | `*` | `^/api/github/webhook$` | signature |  |
 | linearWebhookResponse | model | `*` | `^/api/linear/webhook$` | signature |  |
 | integrationsResponse | model | `*` | `^/api/integrations/` | session |  |
-| enrollment | model | `*` | `^/api/operator-enrollment-reviews(?:/\|$)` | session |  |
 | provider-callback | model | `*` | `^/api/integrations/provider/callback$` | public | OAuth callback with state; ingress permits GET only. |
 | provider | model | `*` | `^/api/integrations/provider(?:$\|/(?!callback$))` | session |  |
 | sentryResponse | model | `*` | `^/api/sentry/webhook$` | signature |  |

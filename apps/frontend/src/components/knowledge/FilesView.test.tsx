@@ -5,7 +5,9 @@ import { ConfirmHost } from "../ui/ConfirmDialog";
 import { injectTailwindUtilities, pointerClick, removeInjectedStyles } from "../ui/pointer-test-utils";
 import { FilesView } from "./FilesView";
 
-afterEach(() => { cleanup(); removeInjectedStyles(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); removeInjectedStyles(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+const nextPoll = () => act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
 
 function mockApi(failFirst = false) {
   const uploaded: Array<{ id: string; name: string; mime: string; size: number; version: number; folderId?: string | null; ingestion: { state: string } }> = [];
@@ -93,28 +95,62 @@ describe("FilesView", () => {
   });
 
   it("refreshes ingestion state while a listed file is pending", async () => {
-    let poll: (() => void) | undefined;
-    vi.spyOn(globalThis, "setInterval").mockImplementation((callback) => {
-      poll = callback as () => void;
-      return 1 as unknown as ReturnType<typeof setInterval>;
-    });
-    vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let lists = 0;
     // Microtask-only responses: real Response.json() bodies resolve through
     // stream IO the test cannot flush inside act(), so the done-state render
     // depended on wall-clock timing in serial CI lanes. With json() resolving
-    // in microtasks, the manual poll below is the sole clock the test needs.
+    // in microtasks, the poll below is the sole clock the test needs.
     const jsonResponse = (data: unknown) => ({ ok: true, status: 200, json: async () => data }) as Response;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/folders")
       ? jsonResponse({ folders: [] })
       : jsonResponse({ files: [{ id: "file-1", name: "pending.md", size: 12, ingestion: { state: ++lists === 1 ? "pending" : "done" } }] })));
     render(<FilesView />);
     await screen.findByText("pending", { selector: "span" });
-    expect(poll).toBeTypeOf("function");
-    await act(async () => { poll?.(); });
+    await nextPoll();
     await waitFor(() => expect(screen.getByText("done", { selector: "span" })).toBeTruthy());
     expect(lists).toBe(2);
   }, 15000);
+
+  it("waits for a slow ingestion read and shows its answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const jsonResponse = (data: unknown) => ({ ok: true, status: 200, json: async () => data }) as Response;
+    const list = (state: string) => jsonResponse({ files: [{ id: "file-1", name: "pending.md", size: 12, ingestion: { state } }] });
+    let lists = 0;
+    let answer!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/folders")) return jsonResponse({ folders: [] });
+      return ++lists === 1 ? list("pending") : new Promise<Response>((resolve) => { answer = resolve; });
+    }));
+    render(<FilesView />);
+    await screen.findByText("pending", { selector: "span" });
+    await nextPoll();
+    await nextPoll();
+    expect(lists).toBe(2);
+    await act(async () => { answer(list("done")); });
+    expect(screen.getByText("done", { selector: "span" })).toBeTruthy();
+  });
+
+  it("keeps the list when an ingestion read never answers, and reads again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    const jsonResponse = (data: unknown) => ({ ok: true, status: 200, json: async () => data }) as Response;
+    const list = (state: string) => jsonResponse({ files: [{ id: "file-1", name: "pending.md", size: 12, ingestion: { state } }] });
+    let lists = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/folders")) return jsonResponse({ folders: [] });
+      if (++lists !== 2) return list(lists === 1 ? "pending" : "done");
+      return new Promise<Response>((_resolve, reject) => { init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)); });
+    }));
+    render(<FilesView />);
+    await screen.findByText("pending", { selector: "span" });
+    await nextPoll();
+    await act(async () => { timeout.abort(); });
+    expect(screen.getByText("pending", { selector: "span" })).toBeTruthy();
+    await nextPoll();
+    expect(screen.getByText("done", { selector: "span" })).toBeTruthy();
+  });
 
 
   it("filters the file list by name as you type and shows an empty state", async () => {
@@ -745,12 +781,7 @@ describe("FilesView", () => {
   });
 
   it("keeps a dirty draft on its base version after the file changes elsewhere and surfaces the conflict", async () => {
-    const polls: Array<() => void> = [];
-    vi.spyOn(globalThis, "setInterval").mockImplementation((callback) => {
-      polls.push(callback as () => void);
-      return 1 as unknown as ReturnType<typeof setInterval>;
-    });
-    vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = { version: 1, ingestion: "pending", content: "# Release checklist\n\nShip it." };
     const record = () => ({
       id: "file-1", name: "notes.md", mime: "text/markdown", size: server.content.length,
@@ -783,7 +814,7 @@ describe("FilesView", () => {
     server.version = 2;
     server.ingestion = "done";
     server.content = "# Release checklist\n\nShipped by someone else.";
-    await act(async () => { for (const cb of polls) cb(); });
+    await nextPoll();
     // Flush the list refresh and the viewer refetch chains so the viewer is ready.
     await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
     await waitFor(() => expect(api.mock.calls.filter(([url]) => String(url).startsWith("/api/files?")).length).toBeGreaterThan(1));
@@ -801,12 +832,7 @@ describe("FilesView", () => {
   });
 
   it("drops an undone draft so a newer revision becomes the clean editing base", async () => {
-    const polls: Array<() => void> = [];
-    vi.spyOn(globalThis, "setInterval").mockImplementation((callback) => {
-      polls.push(callback as () => void);
-      return 1 as unknown as ReturnType<typeof setInterval>;
-    });
-    vi.spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = { version: 1, ingestion: "pending", content: "before" };
     const record = () => ({
       id: "file-undo", name: "notes.md", mime: "text/markdown", size: server.content.length,
@@ -832,7 +858,7 @@ describe("FilesView", () => {
     server.version = 2;
     server.ingestion = "done";
     server.content = "changed elsewhere";
-    await act(async () => { for (const cb of polls) cb(); });
+    await nextPoll();
     await act(async () => { await new Promise((res) => setTimeout(res, 20)); });
     await waitFor(() => expect((screen.getByLabelText("File contents") as HTMLTextAreaElement).value).toBe("changed elsewhere"));
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();

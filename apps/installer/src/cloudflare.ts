@@ -166,7 +166,8 @@ export class CloudflareApi {
         cursor = nextCursor;
         continue;
       }
-      const totalPages = Number(info.total_pages);
+      // Some lists report only the number of rows, such as KV namespaces.
+      const totalPages = Number(info.total_pages ?? Math.ceil(Number(info.total_count) / Number(info.per_page)));
       if (Number.isFinite(totalPages) && totalPages > page) {
         page += 1;
         cursor = undefined;

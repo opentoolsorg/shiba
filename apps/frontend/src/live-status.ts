@@ -592,7 +592,7 @@ export function useModelConfig(enabled = true): {
   return useApiJson<ModelConfigWire>("/api/model-config", enabled);
 }
 
-/** One ready connection as the coding-model picker lists it (app.tsx). */
+/** One ready connection as the coding-model picker lists it (state/model-pickers.ts). */
 export interface ConnectionOption {
   id: string;
   label: string;

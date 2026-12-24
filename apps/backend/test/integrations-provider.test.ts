@@ -35,7 +35,7 @@ describe("integrations provider factory", () => {
     resetIntegrationProviderCacheForTests();
   });
 
-  it("defaults to composio without legacy connector configuration", () => {
+  it("defaults to composio", () => {
     expect(getIntegrationProvider(env()).id).toBe("composio");
   });
 
@@ -52,12 +52,12 @@ describe("integrations provider factory", () => {
     const firstEnv = env();
     const first = getIntegrationProvider(firstEnv);
     expect(getIntegrationProvider(firstEnv)).toBe(first);
-    expect(getIntegrationProvider(env({ OPEN_CONNECTOR_ADMIN_TOKEN: "key" }))).not.toBe(first);
+    expect(getIntegrationProvider(env({ COMPOSIO_API_KEY: "key" }))).not.toBe(first);
   });
 });
 
 describe("integrations provider contract", () => {
-  it("allows the supported connector provider ids", () => {
+  it("still reads the provider id of old OpenConnector rows", () => {
     expect(integrationsProviderIdSchema.options).toEqual(["openconnector", "composio", "none"]);
     expect(integrationsProviderIdSchema.safeParse("unknown").success).toBe(false);
   });

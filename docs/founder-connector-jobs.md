@@ -69,28 +69,23 @@ call provider endpoints directly.
 
 ## Why autonomous reads remain unavailable
 
-Shiba preserves the provider-declared `operationType` as advisory `read`, `write`
-or `destructive` metadata. Missing or unknown upstream values become
-`unclassified`; older Shiba wire responses may omit the field, which also means
-unclassified. This classification never removes exact-action human approval,
+Composio does not declare a safe operation type, so Shiba marks each of its actions
+`unclassified`. The wire field `operationType` can also hold `read`, `write` or
+`destructive`, and an older response can omit it, which also means unclassified. This classification never removes exact-action human approval,
 changes grants or authorizes a scheduled call.
 
-The pinned upstream illustrates why that boundary matters. Linear's
+The earlier OpenConnector source shows why that boundary matters. Linear's
 [`run_query` declaration](https://github.com/oomol-lab/open-connector/blob/d89dc9f24f5a057bb500272d7dbf333837c77c68/src/providers/linear/actions.ts#L381)
-calls it a read, while its
+called it a read, while its
 [`executor`](https://github.com/oomol-lab/open-connector/blob/d89dc9f24f5a057bb500272d7dbf333837c77c68/src/providers/linear/executors.ts#L1160)
-forwards the supplied GraphQL document without rejecting mutations. The common
-transport posts that document to Linear. With sufficient upstream credentials,
-the label alone therefore cannot establish read-only behavior. This is source
+forwarded the supplied GraphQL document without rejecting mutations. So a label
+alone cannot establish read-only behavior. This is source
 inspection, not a live mutation test. A fixture regression proves Shiba still
 requests human approval when a read-labelled action receives mutation text.
 
 There is no audited manifest binding exact action IDs, argument restrictions,
-schemas and executors to read-only behavior, nor authenticated proof of the
-active sibling deployment revision. Upstream action policy checks action IDs;
-its declaration is not an enforcement boundary for arbitrary query bodies.
-A checked-out source pin and successful metadata health check do not attest to
-the live deployment's code or configuration.
+schemas and executors to read-only behavior. A successful health check of the
+connector service does not prove what an action does.
 
 There is also no scheduler-attributed standing read grant with exact source
 scope, expiry, revocation, funding authority and call budget. A connected app
@@ -105,7 +100,7 @@ validation using intercepted HTTP fixtures. They cover exact receipts, separate
 human steps, duplicate clicks, uncertain outcomes, permission flags, expiry,
 revoked reads and late responses after a workspace switch. The bounded Chromium
 fixture uses the actual panel and product CSS with external traffic blocked;
-it replaces authentication, Worker/D1, scheduling, OpenConnector and vendor
+it replaces authentication, Worker/D1, scheduling, the connector service and vendor
 effects. Neither fixture proves a live account integration.
 
 The [Chromium report](verification/founder-connector-browser-20261105.json)
@@ -116,6 +111,6 @@ and [320-pixel light](verification/founder-connector-browser-20261105-320-light.
 layouts. Its two HTTP 403 console entries are the deliberate access-revocation
 fixture; there were no browser page exceptions.
 
-Actual provider calls require configured, authorized workspace accounts and the
-deployed sibling service. No live model, OAuth, vendor mutation, Slack delivery,
+Actual provider calls require configured, authorized workspace accounts and a
+working Composio key. No live model, OAuth, vendor mutation, Slack delivery,
 production deployment or credential creation is implied by these local checks.

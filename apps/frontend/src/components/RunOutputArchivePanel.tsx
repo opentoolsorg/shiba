@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RunOutputArchivePage } from "@shiba/shared";
 import { RunOutputArchiveClient } from "../run-output-archive-client";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
 const MAX_DISPLAY = 250_000;
 export function RunOutputArchivePanel(props: { runId: string; sessionId: string; onClose: () => void }) {
@@ -49,9 +50,9 @@ function ArchiveContent({ runId, sessionId, onClose }: { runId: string; sessionI
   };
   useEffect(() => {
     const current = new AbortController(); controller.current = current; pending.current = false; void load(current.signal);
-    const refresh = () => { if (document.visibilityState !== "hidden") void load(current.signal); };
-    const timer = window.setInterval(refresh, 20_000); window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
-    return () => { current.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+    const refresh = () => { if (document.visibilityState !== "hidden") return load(current.signal); };
+    const poll = createCompletionDrivenPoll({ intervalMs: 20_000, waitFirst: true, load: refresh, pause: documentVisibilityPause() }); window.addEventListener("focus", refresh);
+    return () => { current.abort(); poll.stop(); window.removeEventListener("focus", refresh); };
     // biome-ignore lint/correctness/useExhaustiveDependencies: The wrapper fixes the run/session and all continuations require its exact controller.
   }, []);
   useEffect(() => {

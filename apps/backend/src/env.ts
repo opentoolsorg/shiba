@@ -59,8 +59,6 @@ export interface Env {
    * Worker serves only page files there. Empty = pages share the dashboard host.
    */
   PAGES_HOST?: string;
-  /** Default-off bounded standing reads through an operator-pinned service. */
-  FOUNDER_AUTOMATIC_READS_ENABLED?: string;
   /** Separate opt-in native-owner restricted Stripe read lane. */
   FOUNDER_STRIPE_READS_ENABLED?: string;
   /** Worker-only purpose-separated encryption key; never a Stripe account key. */
@@ -75,13 +73,6 @@ export interface Env {
   /** Separate two-human consent for combined scheduled-result Slack disclosure. */
   FOUNDER_RECONCILIATION_SLACK_ENABLED?: string;
   FOUNDER_HUBSPOT_CREDENTIAL_KEY?: string;
-  OPEN_CONNECTOR_READ_GATEWAY?: Fetcher;
-  /** Separate least-privilege read-lane runtime key; never the manual runtime key. */
-  OPEN_CONNECTOR_READ_RUNTIME_TOKEN?: string;
-  /** Reviewed one-operation keys selected by exact workspace and connection. */
-  OPEN_CONNECTOR_SCOPED_READ_RUNTIME_TOKENS?: string;
-  OPEN_CONNECTOR_READ_VERSION_ID?: string;
-  OPEN_CONNECTOR_READ_MANIFEST_SHA256?: string;
   /** Bound to the Automations Durable Object class in wrangler.jsonc. */
   Automations: DurableObjectNamespace;
   /**
@@ -708,18 +699,11 @@ export interface Env {
   SHIBA_ELEVATED_CONCURRENCY?: string;
   /** Phase 2b: optional UTC-day USD cap on summed run.usage.costUsd. */
   SHIBA_DAILY_CONTAINER_BUDGET_USD?: string;
-  /** Connector adapter selection: composio, openconnector (explicit legacy adapter), or none. Unset preserves a configured legacy deployment, otherwise composio. */
+  /** Connector adapter: composio or none. Unset selects composio; any other value turns connectors off. */
   CONNECTOR_PROVIDER?: string;
   COMPOSIO_API_KEY?: string;
   /** Test/self-host override; production uses the pinned Composio API origin. */
   COMPOSIO_API_BASE_URL?: string;
-  /** Review metadata only; never enables non-OAuth execution. */
-  OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED?: string;
-  /** Optional sibling Worker; preferred over OPEN_CONNECTOR_URL. */
-  OPEN_CONNECTOR?: Fetcher;
-  OPEN_CONNECTOR_URL?: string;
-  OPEN_CONNECTOR_ADMIN_TOKEN?: string;
-  OPEN_CONNECTOR_RUNTIME_TOKEN?: string;
   /** WS01 platform queues — consumers attach in later workstreams. */
   INGEST_QUEUE?: Queue;
   WEBHOOK_QUEUE?: Queue;

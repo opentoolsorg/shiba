@@ -109,8 +109,8 @@ people and channels
 ## Cloudflare platform map
 
 Shiba is one Cloudflare Worker (`shiba-ai-coworker`) plus one container
-application. Every binding below is declared in `apps/backend/wrangler.jsonc`
-and mirrored in `alchemy.run.ts`; `pnpm check:deploy` fails when they drift.
+application. Every binding below is declared in `apps/backend/wrangler.jsonc`,
+the one source for every stage.
 
 ```text
                  app.tryshiba.dev  (Cloudflare Access on the dashboard;
@@ -194,10 +194,11 @@ creates one.
 
 ### Deploy path
 
-Alchemy (`alchemy.run.ts`, ADR 0015) deploys every stage: `live`, dogfood, and
-`pr-<n>` previews with suffixed resource names. Wrangler (`wrangler.jsonc`) is
-the binding source of truth and the prod rollback path. Durable Object migration
-tags are append-only. Read [docs/DEPLOY.md](docs/DEPLOY.md) before changing a
+`scripts/deploy.ts` deploys every stage with Wrangler (ADR 0018). Hosted `live`
+and dogfood use their committed configs. Self-host installs and `pr-<n>`
+previews use a config that `scripts/stage-config.ts` builds from
+`wrangler.jsonc`, after `scripts/provision.ts` creates the missing resources.
+Read [docs/DEPLOY.md](docs/DEPLOY.md) before changing a
 binding or a class name.
 
 ## Topic index
@@ -207,7 +208,7 @@ Open the row that matches the task. Do not preload the full set.
 | Task or branch | Open | What it owns |
 | --- | --- | --- |
 | Repository layout, package boundaries, or domain ownership | [Repository structure](docs/architecture/structure.md) | One-paragraph system map, domain model, and layer breakdown |
-| Deployment shape, integration sibling, bounded reads, or isolated computers | [Topology](docs/architecture/topology.md) | Employee platform topology and deployment boundaries |
+| Deployment shape, app connections, bounded reads, or isolated computers | [Topology](docs/architecture/topology.md) | Employee platform topology and deployment boundaries |
 | Durable Object state, SQLite ownership, or coordination state | [State ownership](docs/architecture/durable-objects.md) | Which object owns shared, coordination, and runtime state |
 | Credentials, approval authority, scoped tokens, sync secrets, or auth boundaries | [Security and authority model](docs/architecture/security-model.md) | Credential lanes, approval boundaries, external-channel secret handling |
 | Slack/Discord/Teams/Telegram lane invariants or channel synchronization acceptance | [Channel acceptance matrix](docs/architecture/channel-acceptance.md) | Cross-channel security invariants and sync-vs-execution separation |

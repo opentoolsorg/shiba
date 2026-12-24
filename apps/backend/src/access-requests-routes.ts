@@ -1,4 +1,4 @@
-import { boundedBody } from "@shiba/openconnector-read-gateway";
+import { boundedBody } from "./bounded-body.js";
 import { addAccessRequest, deleteAccessRequest, inviteAccessRequest, listAccessRequests } from "./access-requests-store.js";
 import { isBetterAuthConfigured, resolveBetterAuthSessionAccount } from "./better-auth.js";
 import { rejectCrossOriginMutation } from "./dashboard-mutation.js";

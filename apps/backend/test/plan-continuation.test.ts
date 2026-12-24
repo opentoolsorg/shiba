@@ -173,3 +173,32 @@ describe("orchestrator completion hook", () => {
     }
   });
 });
+
+describe("approval cards after a stopped turn", () => {
+  const call = (toolCallId: string, state: string) => ({ type: "tool-generate_video", toolCallId, state, input: { prompt: "A boat" }, approval: { id: `approval-${toolCallId}` } });
+  const stopped = (parts: unknown[]) => {
+    const { instance, held } = host();
+    const addMessages = vi.fn(async () => {});
+    const message = { id: "answer-2", role: "assistant", parts } as unknown as ChatResponseResult["message"];
+    Object.assign(instance, {
+      addMessages,
+      // Think's default for a tool call that a stop cut off.
+      repairInterruptedToolPart: (part: object) => ({ ...part, state: "output-error", errorText: "interrupted" }),
+      messages: [...instance.messages, { id: "answer-1", role: "assistant", parts: [call("video-1", "approval-responded")] }, message],
+    });
+    instance.onChatResponse({ requestId: "turn-2", continuation: true, status: "aborted", message });
+    return Promise.all(held).then(() => addMessages);
+  };
+
+  it("closes the card of a call the person already answered, and keeps a new one open", async () => {
+    const addMessages = await stopped([call("video-1", "approval-requested"), call("video-2", "approval-requested")]);
+    expect(addMessages).toHaveBeenCalledExactlyOnceWith([{
+      id: "answer-2", role: "assistant",
+      parts: [expect.objectContaining({ toolCallId: "video-1", state: "output-error" }), call("video-2", "approval-requested")],
+    }], { mode: "upsert" });
+  });
+
+  it("does not touch a stopped turn that only asks a new question", async () => {
+    expect(await stopped([call("video-2", "approval-requested")])).not.toHaveBeenCalled();
+  });
+});

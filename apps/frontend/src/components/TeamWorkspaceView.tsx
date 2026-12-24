@@ -13,6 +13,7 @@ import {
 } from "../team-workspaces-client";
 import { forgetAnswers, keepAnswer, recallAnswer } from "../last-answers";
 import { markChecklistDone } from "../onboarding-checklist";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "../polling";
 import { WorkspaceAiPanel } from "./WorkspaceAiPanel";
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 import { confirmAction } from "./ui/ConfirmDialog";
@@ -176,14 +177,12 @@ function TeamWorkspaceSurface({
   const manager = workspace?.membership.role === "owner" || workspace?.membership.role === "admin";
   const path = `/api/workspaces/${encodeURIComponent(workspaceId ?? "")}`;
 
-  const readWorkspace = async (): Promise<TeamWorkspaceDetail | null> => {
+  const readWorkspace = async (signal = abort.current.signal): Promise<TeamWorkspaceDetail | null> => {
     if (!workspaceId || !actorId) return null;
     const generation = ++readEpoch.current;
     let body: { workspace: TeamWorkspaceDetail };
     try {
-      body = await teamWorkspaceRequest<{ workspace: TeamWorkspaceDetail }>(path, {
-        signal: abort.current.signal,
-      });
+      body = await teamWorkspaceRequest<{ workspace: TeamWorkspaceDetail }>(path, { signal });
     } catch (cause) {
       if (active() && generation === readEpoch.current) throw cause;
       return null;
@@ -216,19 +215,21 @@ function TeamWorkspaceSurface({
 
   const refreshWorkspace = useEffectEvent(async () => {
     if (busyRef.current || !workspaceId || !actorId) return;
+    const timeout = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
     try {
-      const next = await readWorkspace();
+      const next = await readWorkspace(AbortSignal.any([abort.current.signal, timeout]));
       if (active() && next) {
         setError(null);
         setLoadFailed(false);
       }
     } catch (cause) {
-      if (active()) {
+      // No answer is not a refusal: a page that shows stays, with its one-time invitation link.
+      if (active() && !(timeout.aborted && workspace)) {
         forgetAnswers(memoryKey);
         setWorkspace(null);
         setCreatedLink(null);
-        setLoadFailed(!lostWorkspaceAccess(cause));
-        setError(cause instanceof Error ? cause.message : "Workspace unavailable.");
+        setLoadFailed(timeout.aborted || !lostWorkspaceAccess(cause));
+        setError(readErrorText(cause, "Workspace unavailable."));
         if (cause instanceof TeamWorkspaceRequestError && [401, 403, 404].includes(cause.status))
           onChanged?.();
       }
@@ -241,19 +242,14 @@ function TeamWorkspaceSurface({
     alive.current = true;
     const controller = new AbortController();
     abort.current = controller;
-    void refreshWorkspace();
-    const timer = setInterval(() => {
-      void refreshWorkspace();
-    }, 15_000);
-    const onFocus = () => {
-      void refreshWorkspace();
-    };
-    window.addEventListener("focus", onFocus);
+    const poll = createCompletionDrivenPoll({ intervalMs: 15_000, load: () => refreshWorkspace(), pause: documentVisibilityPause() });
+    poll.refresh();
+    window.addEventListener("focus", poll.refresh);
     return () => {
       alive.current = false;
       controller.abort();
-      clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
+      poll.stop();
+      window.removeEventListener("focus", poll.refresh);
     };
   }, []);
 

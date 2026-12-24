@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { V1Principal } from "../src/v1-auth.js";
 import type { Env } from "../src/env.js";
 import { getIntegrationProvider } from "../src/integrations/runtime.js";
-import { OpenConnectorIntegrationProviderError } from "../src/integrations/openconnector-provider.js";
+import { ComposioConnectorError } from "../src/adapters/connector/composio/provider.js";
 import { handleV1 } from "../src/v1-routes.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { assertConnectorRegistryAllowsRuntime } from "../src/extensions/connectors-store.js";
@@ -44,11 +44,9 @@ describe("workspace connectors registry", () => {
 
   it("preserves 503 for configured directory outages", async () => {
     const f = fixture();
-    f.env.OPEN_CONNECTOR_URL = "https://oc.example.test";
-    f.env.OPEN_CONNECTOR_ADMIN_TOKEN = "fixture-admin";
-    f.env.OPEN_CONNECTOR_RUNTIME_TOKEN = "fixture-runtime";
+    f.env.COMPOSIO_API_KEY = "fixture-composio";
     const spy = vi.spyOn(getIntegrationProvider(f.env), "listCatalog")
-      .mockRejectedValue(new OpenConnectorIntegrationProviderError("Could not reach OpenConnector."));
+      .mockRejectedValue(new ComposioConnectorError("Could not reach Composio."));
     try {
       const response = await f.send("/api/v1/extensions/connectors/directory");
       expect(response?.status).toBe(503);
