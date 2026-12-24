@@ -48,7 +48,7 @@ function askPerson(env: Env, profile: BrowserProfileRef | undefined, snapshot: B
     const url = new URL("/custom-agents/", dashboardOrigin(env));
     const workspaceId = profile.orgId.replace(/^team:/, "");
     url.searchParams.set("employee", profile.employeeId);
-    if (isTeamWorkspaceId(workspaceId)) url.searchParams.set("workspace", workspaceId);
+    url.searchParams.set("workspace", isTeamWorkspaceId(workspaceId) ? workspaceId : "personal");
     url.searchParams.set("section", "browser");
     link = url.href;
   } catch {

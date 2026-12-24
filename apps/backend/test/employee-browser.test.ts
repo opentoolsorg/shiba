@@ -174,7 +174,7 @@ describe("the browser of an employee", () => {
       ? { title: "Check", text: "Complete the CAPTCHA", elements: [] } as never : before(fn, ...args));
     const asked = await open(employee);
     expect(asked.ok).toBe(true);
-    expect(asked.needsPerson?.link).toBe(base && `${base}/custom-agents/?employee=${agent.id}&section=browser`);
+    expect(asked.needsPerson?.link).toBe(base && `${base}/custom-agents/?employee=${agent.id}&workspace=personal&section=browser`);
     if (base) expect(asked.needsPerson?.reason).toBe("human check");
     expect((await open({ principal })).needsPerson).toBeUndefined();
   });

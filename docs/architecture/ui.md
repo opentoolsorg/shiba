@@ -298,7 +298,9 @@ Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&section=chat|result|work|goals|profile|tools|slack|access` for one part of the page
 (`employee-links.ts`; no `section` means the chat, and an unknown or repeated one is
 read as no section). A link without a workspace opens from the list of the workspace that is
-open and never switches it. The selector is a request, not a grant: verified membership may select the workspace, and the employee opens only
+open and never switches it. `&workspace=personal` selects the personal workspace, for a person who may use it; an
+employee sends such a link when its browser needs a person. The team list is read again every 30 seconds and on focus:
+an open employee stays during that read, and closes when the answer says that access was removed. The selector is a request, not a grant: verified membership may select the workspace, and the employee opens only
 if it is in the roster the reader already loads. Unknown, unauthorized and
 other-workspace ids share one "Employee unavailable" state. An archived employee
 the reader may list opens read-only (Chat and edit controls absent, Restore for a
