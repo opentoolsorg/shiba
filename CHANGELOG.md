@@ -170,6 +170,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The company brain reads a long file or note in parts, up to about 230,000 characters. Before, it read only the first 24,000. When the model cuts its answer short, Shiba retries smaller parts or keeps complete claims; dense sources use bounded writer batches.
+- An installation made with Alchemy runs its file, webhook and email queues. Before, only the scheduled jobs queue had a consumer, so work in the other queues waited. Set `BETTER_AUTH_VERIFICATION_FROM` to a sender address of your own before you upgrade. Waiting emails go out after the upgrade, and an address that fails five times gets no more emails. PR previews run the queues too.
 - A chat that is in task mode opens with its task box at once. Before, it could first show the message box of a normal chat for a moment.
 - Text that you type is safe in more places. **Notes** saves your last words when you leave the page or close the tab right after typing. A message that you did not send stays in the chat when one check of your workspace fails. In **Settings → Notifications**, **Save estimate** and **Save check-ins** keep the unsaved changes of the other form.
 - When the network or the server fails for a moment, the open page, the employees and the tasks stay on screen. **All tasks** says that it could not refresh. The page still closes when you lose access.

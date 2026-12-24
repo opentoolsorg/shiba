@@ -291,7 +291,8 @@
         "queue": "shiba-ingest-dogfood",
         "dead_letter_queue": "shiba-ingest-dlq-dogfood",
         "max_batch_size": 10,
-        "max_retries": 5
+        "max_retries": 5,
+        "retry_delay": 120
       },
       {
         "queue": "shiba-webhooks-dogfood",
