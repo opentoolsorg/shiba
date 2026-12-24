@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- An owner or admin can show one workspace file or note to a person without an account. **Settings → Sharing → Guests** sends the link by email, or gives it to you to copy. The guest can only read. The link ends after 7 days, or at once when you remove the guest or turn **Guest invites** off. Before, the switch was there but no invitation was sent.
 - An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
 - **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.
 - When a page needs a sign-in or a human check, an AI employee sends you a link and waits 15 minutes. After you hand back, it keeps the sign-in of that site for its next task.
