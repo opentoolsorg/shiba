@@ -111,7 +111,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | approvalsResponse | authenticated | `*` | `^/api/approvals$` | session |  |
 | collaborationResponse | authenticated | `*` | `^/api/collaboration(?:/\|$)` | session |  |
 | notificationsResponse | authenticated | `*` | `^/api/workspace-notifications(?:/\|$)` | session |  |
-| slackImportResponse | authenticated | `*` | `^/api/slack-import(?:/\|$)` | session |  |
 | computersResponse | authenticated | `*` | `^/api/computers(?:/\|$)` | session |  |
 | sandboxResponse | model | `*` | `^/` | session | SDK inspects request and returns null when not applicable. |
 | denResponse | model | `*` | `^/api/(?:dens\|captains)/` | session |  |

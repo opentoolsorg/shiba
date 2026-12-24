@@ -855,14 +855,6 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.notificationsResponse,
   ),
   route(
-    "slackImportResponse",
-    "authenticated",
-    "*",
-    "^/api/slack-import(?:/|$)",
-    "session",
-    handlers.slackImportResponse,
-  ),
-  route(
     "computersResponse",
     "authenticated",
     "*",

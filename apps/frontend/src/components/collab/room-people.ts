@@ -26,5 +26,5 @@ export function messageSender(message: Message, members: readonly Member[]): Mem
 export function messageSenderLabel(message: Message, sender: Member | undefined): string {
   if (message.sourceSlackUserId) return `Slack user ${message.sourceSlackUserId}`;
   if (message.senderKind === "agent") return sender?.displayName ?? "Employee";
-  return memberLabel(sender, message.senderUserId);
+  return memberLabel(sender, message.senderName ?? message.senderUserId);
 }

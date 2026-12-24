@@ -1,8 +1,7 @@
-import { activeSlackInstallationForTeam, readSlackInstallationCredential, slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
+import { slackBotToken } from "./slack-installations-store.js";
 import { findMappedMessage, isShibaSlackUpload, linkById, mappedThreadRoot, recordMappedMessage, updateChannelLink, upsertSyncIdentity, syncIdentityMap, connectionForWorkspace } from "./sync-store.js";
-import { slackMrkdwnToCollaboration, slackTsMillis, syncedSlackMessageId } from "./slack-sync.js";
-import { isSlackPersonSubtype, slackFileNote } from "./slack-context.js";
-import { attachMessageV2Metadata } from "./collaboration-mentions.js";
+import { ensureSlackAuthor, insertSyncedMessage, slackMessageBody, slackTsMillis } from "./slack-sync.js";
+import { isSlackPersonSubtype } from "./slack-context.js";
 import type { Env } from "./env.js";
 
 export interface SlackHistoryMessage { ts: string; user?: string; text?: string; thread_ts?: string; bot_id?: string; subtype?: string; reply_count?: number; files?: unknown }
@@ -14,53 +13,75 @@ export interface SlackBackfillDeps {
 }
 export class SlackRateLimited extends Error { constructor(readonly retryAfterMs: number) { super("Slack rate limited."); } }
 
-export async function slackHistoryPage(token: string, channel: string, cursor: string | null): Promise<SlackHistoryPage> {
-  const body = new URLSearchParams({ channel, limit: "100" });
-  if (cursor) body.set("cursor", cursor);
-  const response = await fetch("https://slack.com/api/conversations.history", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString(), signal: AbortSignal.timeout(10_000) });
+/** A message that a person wrote, so not a bot message or a notice such as "joined the channel". */
+export type SlackPersonMessage = SlackHistoryMessage & { user: string; text: string };
+export function isSlackPersonMessage(message: SlackHistoryMessage): message is SlackPersonMessage {
+  return Boolean(message.ts && message.user) && !message.bot_id && typeof message.text === "string" && isSlackPersonSubtype(message.subtype);
+}
+
+/** Slack refused a read. `code` is Slack's own word for the reason. */
+export class SlackReadError extends Error { constructor(readonly code: string) { super(code); } }
+
+export async function readSlackMessages(token: string, method: "conversations.history" | "conversations.replies", params: Record<string, string>): Promise<SlackHistoryPage> {
+  const response = await fetch(`https://slack.com/api/${method}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params).toString(), signal: AbortSignal.timeout(10_000) });
   const value = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; messages?: SlackHistoryMessage[]; has_more?: boolean; response_metadata?: { next_cursor?: string } };
   if (response.status === 429 || value.error === "ratelimited") throw new SlackRateLimited(Number(response.headers.get("retry-after") ?? 60) * 1000);
-  if (!response.ok || value.ok !== true || !Array.isArray(value.messages)) throw new Error(typeof value.error === "string" ? value.error : "Slack history unavailable.");
-  const messages = [...value.messages];
-  // conversations.history returns thread roots but not their replies. Pull each
-  // visible thread immediately after its root so backfill and live ingestion share
-  // the same deterministic message identity and thread repair behavior.
-  for (const root of value.messages) {
-    if (!root.ts || !root.reply_count || root.reply_count < 1) continue;
-    let replyCursor: string | null = null;
-    for (let pageNumber = 0; pageNumber < 10; pageNumber++) {
-      const replyBody = new URLSearchParams({ channel, ts: root.ts, limit: "200" });
-      if (replyCursor) replyBody.set("cursor", replyCursor);
-      const replyResponse = await fetch("https://slack.com/api/conversations.replies", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: replyBody.toString(), signal: AbortSignal.timeout(10_000) });
-      const replies = await replyResponse.json().catch(() => ({})) as { ok?: boolean; error?: string; messages?: SlackHistoryMessage[]; has_more?: boolean; response_metadata?: { next_cursor?: string } };
-      if (replyResponse.status === 429 || replies.error === "ratelimited") throw new SlackRateLimited(Number(replyResponse.headers.get("retry-after") ?? 60) * 1000);
-      if (!replyResponse.ok || replies.ok !== true || !Array.isArray(replies.messages)) throw new Error(typeof replies.error === "string" ? replies.error : "Slack thread history unavailable.");
-      messages.push(...replies.messages.filter((message) => message.ts !== root.ts));
-      replyCursor = replies.response_metadata?.next_cursor || null;
-      if (!replies.has_more || !replyCursor) break;
-    }
-  }
-  return { messages, hasMore: value.has_more === true, cursor: value.response_metadata?.next_cursor || null };
+  if (!response.ok || value.ok !== true || !Array.isArray(value.messages)) throw new SlackReadError(typeof value.error === "string" ? value.error : "Slack history unavailable.");
+  return { messages: value.messages, hasMore: value.has_more === true, cursor: value.response_metadata?.next_cursor || null };
 }
+
+/** One page of the channel, newest first. It has the first message of each thread, but not the replies. */
+export function slackChannelPage(token: string, channel: string, cursor: string | null, read = readSlackMessages): Promise<SlackHistoryPage> {
+  return read(token, "conversations.history", { channel, limit: "100", ...(cursor ? { cursor } : {}) });
+}
+export const startsSlackThread = (message: SlackHistoryMessage) => Boolean(message.ts) && (message.reply_count ?? 0) > 0;
+/** One page of the replies in a thread. A thread that somebody deleted has no replies. */
+export async function slackRepliesPage(token: string, channel: string, rootTs: string, cursor: string | null, read = readSlackMessages): Promise<Pick<SlackHistoryPage, "messages" | "cursor">> {
+  try {
+    const page = await read(token, "conversations.replies", { channel, ts: rootTs, limit: "200", ...(cursor ? { cursor } : {}) });
+    return { messages: page.messages.filter((message) => message.ts !== rootTs), cursor: page.hasMore ? page.cursor : null };
+  } catch (error) {
+    if (error instanceof SlackReadError && error.code === "thread_not_found") return { messages: [], cursor: null };
+    throw error;
+  }
+}
+async function slackThreadReplies(token: string, channel: string, rootTs: string): Promise<SlackHistoryMessage[]> {
+  const replies: SlackHistoryMessage[] = [];
+  let cursor: string | null = null;
+  for (let pageNumber = 0; pageNumber < 10; pageNumber++) {
+    const page = await slackRepliesPage(token, channel, rootTs, cursor);
+    replies.push(...page.messages);
+    cursor = page.cursor;
+    if (!cursor) break;
+  }
+  return replies;
+}
+
+/** A channel page with the replies of its threads, so that backfill and live events give the same messages. */
+export async function slackHistoryPage(token: string, channel: string, cursor: string | null): Promise<SlackHistoryPage> {
+  const page = await slackChannelPage(token, channel, cursor);
+  const messages = [...page.messages];
+  for (const root of page.messages.filter(startsSlackThread)) messages.push(...await slackThreadReplies(token, channel, root.ts));
+  return { ...page, messages };
+}
+
 export async function insertHistoricalSlackMessage(env: Env, tenantId: string, workspaceId: string, linkId: string, message: SlackHistoryMessage) {
   const link = await linkById(env, tenantId, workspaceId, linkId); if (!link) return;
-  if (!message.ts || message.bot_id || !message.user || typeof message.text !== "string" || !isSlackPersonSubtype(message.subtype)) return;
+  if (!isSlackPersonMessage(message)) return;
   if (await findMappedMessage(env, tenantId, workspaceId, link.externalChannelId, message.ts)) return;
   if (message.subtype === "file_share" && await isShibaSlackUpload(env, { tenantId, workspaceId, channelId: link.externalChannelId, externalUserId: message.user, files: message.files })) return;
   const connection = await connectionForWorkspace(env, tenantId, workspaceId);
   if (!connection) return;
-  const slackUserId = `slack:${connection.externalWorkspaceId}:${message.user}`, actorId = `slack:${link.linkId}:${message.user}`, now = Date.now();
-  await env.AGENT_AUDIT.prepare(`INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,created_at)
-    VALUES (?,?,?,?,?,?, 'human','member','active','["room.read"]',?) ON CONFLICT(tenant_id,workspace_id,room_id,actor_id) DO NOTHING`)
-    .bind(tenantId, workspaceId, link.roomId, slackUserId, `Slack user ${message.user}`, actorId, now).run();
-  const threadTs = message.thread_ts && message.thread_ts !== message.ts ? message.thread_ts : null;
-  const threadRootMessageId = threadTs ? await mappedThreadRoot(env, tenantId, workspaceId, link.externalChannelId, threadTs) : null;
-  const messageId = await syncedSlackMessageId(tenantId, workspaceId, link.externalChannelId, message.ts);
+  const now = Date.now(), channelId = link.externalChannelId, roomId = link.roomId;
   const identities = await syncIdentityMap(env, tenantId, workspaceId, link.connectionId);
-  await env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
-    VALUES (?,?,?,?,?,?, 'human',?,?)`).bind(tenantId, workspaceId, link.roomId, messageId, slackUserId, actorId, [slackMrkdwnToCollaboration(message.text, identities), slackFileNote(message.files)].filter(Boolean).join("\n"), slackTsMillis(message.ts)).run();
-  await attachMessageV2Metadata(env, { tenantId, workspaceId, userId: slackUserId }, { roomId: link.roomId, messageId, threadRootMessageId }).catch(() => {});
-  await recordMappedMessage(env, { tenantId, workspaceId, connectionId: link.connectionId, linkId, channelId: link.externalChannelId, externalTs: message.ts, threadTs, externalUserId: message.user, roomId: link.roomId, messageId, direction: "inbound", now });
+  const author = await ensureSlackAuthor(env, { tenantId, workspaceId }, roomId, linkId, connection.externalWorkspaceId, message.user, identities.get(message.user)?.displayName ?? null, now);
+  const threadTs = message.thread_ts && message.thread_ts !== message.ts ? message.thread_ts : null;
+  const threadRootMessageId = threadTs ? await mappedThreadRoot(env, tenantId, workspaceId, channelId, threadTs) : null;
+  const messageId = await insertSyncedMessage(env, {
+    tenantId, workspaceId, roomId, channelId, externalTs: message.ts, senderUserId: author.userId, senderActorId: author.actorId,
+    body: slackMessageBody(message.text, message.files, identities), createdAt: slackTsMillis(message.ts), threadRootMessageId,
+  });
+  await recordMappedMessage(env, { tenantId, workspaceId, connectionId: link.connectionId, linkId, channelId, externalTs: message.ts, threadTs, externalUserId: message.user, roomId, messageId, direction: "inbound", now });
   await upsertSyncIdentity(env, { tenantId, workspaceId, connectionId: link.connectionId, externalUserId: message.user, displayName: null, now });
 }
 /** One newest-first page per invocation. Retry-After is persisted before sleeping or returning. */
@@ -71,10 +92,7 @@ export async function runSlackBackfill(env: Env, tenantId: string, workspaceId: 
   if (link.retryAfterAt && link.retryAfterAt > now) return { imported: 0, complete: false };
   const connection = await connectionForWorkspace(env, tenantId, workspaceId);
   if (!connection || connection.status !== "connected") return { imported: 0, complete: false };
-  const config = slackOAuthConfiguration(env as SlackInstallationEnv);
-  const installation = await activeSlackInstallationForTeam(env as SlackInstallationEnv, config.appId, connection.externalWorkspaceId);
-  if (!installation) throw new Error("Slack installation is unavailable.");
-  const { token } = await readSlackInstallationCredential(env as SlackInstallationEnv, installation);
+  const token = await slackBotToken(env, workspaceId, connection.externalWorkspaceId);
   const cursorRow = await env.AGENT_AUDIT.prepare("SELECT history_cursor FROM sync_channel_links WHERE tenant_id=? AND workspace_id=? AND link_id=?").bind(tenantId, workspaceId, linkId).first<{ history_cursor: string | null }>();
   try {
     let totalImported = 0;

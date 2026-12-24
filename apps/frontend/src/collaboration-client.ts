@@ -42,6 +42,7 @@ export interface Message {
   deletedAt?: number;
   reactions?: MessageReaction[];
   mirroredFrom?: "slack" | "teams";
+  senderName?: string;
   sourceRunId?: string;
   sourceHandoffId?: string;
   sourceArtifactRefs?: Array<{

@@ -1,291 +1,116 @@
-import { ensureCollabV2Migrated, finalizeMessageV2 } from "../collaboration-v2-store.js";
-import { createCollaborationMessage, humanActorId } from "../collaboration-store.js";
+/** The state of each copy. The column `cursor_ts` and the tables `slack_import_mappings` and `slack_imported_messages` are from an older version, and nothing uses them. */
+import type { SlackImportJob } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
+import { SlackInstallationError } from "../slack-installations-crypto.js";
 
-export class SlackImportStoreError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message);
-    this.name = "SlackImportStoreError";
-  }
-}
+type Db = Pick<Env, "AGENT_AUDIT">;
 
-export type SlackImportJobStatus = "pending" | "running" | "completed" | "cancelled" | "failed";
-
-export interface SlackImportJobRow {
-  jobId: string;
+export interface SlackImportKey {
   tenantId: string;
   workspaceId: string;
-  roomId: string;
-  slackTeamId: string;
-  slackChannelId: string;
-  requestedByUserId: string;
-  status: SlackImportJobStatus;
-  cursorTs: string | null;
-  importedCount: number;
-  errorDetail: string | null;
-  workflowInstanceId: string | null;
-  createdAt: number;
-  updatedAt: number;
-  completedAt: number | null;
+  jobId: string;
 }
 
-function rowJob(row: Record<string, unknown>): SlackImportJobRow {
+/** Where a copy goes on. Each workflow step returns it. */
+export interface CopyPlace {
+  /** Slack's cursor for the next channel page: empty for the first page, null after the last one. */
+  cursor: string | null;
+  /** Slack times of the messages whose replies are still missing. */
+  threads: string[];
+  /** Slack's cursor in the first of these threads. */
+  repliesCursor: string | null;
+}
+export const COPY_START: CopyPlace = { cursor: "", threads: [], repliesCursor: null };
+
+/** A long copy uses more than one workflow instance. The first one has only the key. */
+export interface SlackImportParams extends SlackImportKey {
+  part?: number;
+  place?: CopyPlace;
+}
+
+export interface SlackImport extends SlackImportKey, SlackImportJob {
+  slackTeamId: string;
+}
+
+const BY_KEY = "tenant_id=? AND workspace_id=? AND job_id=?";
+const keyValues = (key: SlackImportKey) => [key.tenantId, key.workspaceId, key.jobId];
+
+/** The part of a row that the browser gets. */
+function importJob(row: Record<string, unknown>): SlackImportJob {
   return {
     jobId: String(row.job_id),
-    tenantId: String(row.tenant_id),
-    workspaceId: String(row.workspace_id),
     roomId: String(row.room_id),
-    slackTeamId: String(row.slack_team_id),
     slackChannelId: String(row.slack_channel_id),
-    requestedByUserId: String(row.requested_by_user_id),
-    status: row.status as SlackImportJobStatus,
-    cursorTs: typeof row.cursor_ts === "string" ? row.cursor_ts : null,
-    importedCount: Number(row.imported_count ?? 0),
-    errorDetail: typeof row.error_detail === "string" ? row.error_detail : null,
-    workflowInstanceId: typeof row.workflow_instance_id === "string" ? row.workflow_instance_id : null,
+    status: row.status as SlackImportJob["status"],
+    importedCount: Number(row.imported_count),
+    error: typeof row.error_detail === "string" ? row.error_detail : null,
     createdAt: Number(row.created_at),
-    updatedAt: Number(row.updated_at),
-    completedAt: row.completed_at === null || row.completed_at === undefined ? null : Number(row.completed_at),
   };
 }
 
-export async function ensureSlackImportMigrated(env: Pick<Env, "AGENT_AUDIT">): Promise<void> {
-  await ensureCollabV2Migrated(env);
-  const table = await env.AGENT_AUDIT.prepare(
-    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='slack_import_jobs'",
-  ).first();
-  if (!table) throw new SlackImportStoreError("Slack import storage is not migrated.", 503);
-}
-
-export async function createSlackImportJob(
-  env: Pick<Env, "AGENT_AUDIT">,
-  input: {
-    tenantId: string;
-    workspaceId: string;
-    roomId: string;
-    slackTeamId: string;
-    slackChannelId: string;
-    requestedByUserId: string;
-    workflowInstanceId?: string;
-    createdAt: number;
-  },
-): Promise<SlackImportJobRow> {
-  await ensureSlackImportMigrated(env);
-  const jobId = `sij_${randomHex(10)}`;
-  await env.AGENT_AUDIT.prepare(
-    `INSERT INTO slack_import_jobs (job_id,tenant_id,workspace_id,room_id,slack_team_id,slack_channel_id,requested_by_user_id,status,workflow_instance_id,created_at,updated_at)
-     VALUES (?,?,?,?,?,?,?,'pending',?,?,?)`,
-  )
-    .bind(
-      jobId,
-      input.tenantId,
-      input.workspaceId,
-      input.roomId,
-      input.slackTeamId,
-      input.slackChannelId,
-      input.requestedByUserId,
-      input.workflowInstanceId ?? null,
-      input.createdAt,
-      input.createdAt,
-    )
-    .run();
-  return (await getSlackImportJob(env, input.tenantId, input.workspaceId, jobId))!;
-}
-
-export async function getSlackImportJob(
-  env: Pick<Env, "AGENT_AUDIT">,
-  tenantId: string,
-  workspaceId: string,
-  jobId: string,
-): Promise<SlackImportJobRow | null> {
-  await ensureSlackImportMigrated(env);
-  const row = await env.AGENT_AUDIT.prepare(
-    "SELECT * FROM slack_import_jobs WHERE tenant_id=? AND workspace_id=? AND job_id=?",
-  )
-    .bind(tenantId, workspaceId, jobId)
+export async function getSlackImport(env: Db, key: SlackImportKey): Promise<SlackImport | null> {
+  const row = await env.AGENT_AUDIT.prepare(`SELECT * FROM slack_import_jobs WHERE ${BY_KEY}`)
+    .bind(...keyValues(key))
     .first<Record<string, unknown>>();
-  return row ? rowJob(row) : null;
+  return row && { ...importJob(row), tenantId: key.tenantId, workspaceId: key.workspaceId, slackTeamId: String(row.slack_team_id) };
 }
 
-export async function cancelSlackImportJob(
-  env: Pick<Env, "AGENT_AUDIT">,
-  tenantId: string,
-  workspaceId: string,
-  jobId: string,
-  updatedAt: number,
-): Promise<boolean> {
-  const result = await env.AGENT_AUDIT.prepare(
-    `UPDATE slack_import_jobs SET status='cancelled', updated_at=?, completed_at=?
-     WHERE tenant_id=? AND workspace_id=? AND job_id=? AND status IN ('pending','running')`,
+/** All running copies, so that each one can be stopped, and the last five that ended. Only the older version wrote `pending` or `cursor_ts`, and it copied nothing. */
+export async function listSlackImports(env: Db, tenantId: string, workspaceId: string): Promise<SlackImportJob[]> {
+  const rows = await env.AGENT_AUDIT.prepare(
+    `WITH jobs AS (SELECT * FROM slack_import_jobs WHERE tenant_id=? AND workspace_id=? AND status<>'pending' AND cursor_ts IS NULL)
+     SELECT * FROM jobs WHERE status='running' OR job_id IN (SELECT job_id FROM jobs WHERE status<>'running' ORDER BY created_at DESC LIMIT 5)
+     ORDER BY status='running' DESC, created_at DESC`,
   )
-    .bind(updatedAt, updatedAt, tenantId, workspaceId, jobId)
+    .bind(tenantId, workspaceId)
+    .all<Record<string, unknown>>();
+  return rows.results.map(importJob);
+}
+
+export async function startSlackImport(
+  env: Pick<Env, "AGENT_AUDIT" | "SLACK_IMPORT_WORKFLOW">,
+  input: { tenantId: string; workspaceId: string; roomId: string; slackTeamId: string; slackChannelId: string; userId: string; now: number },
+): Promise<void> {
+  if (!env.SLACK_IMPORT_WORKFLOW) throw new SlackInstallationError("slack_import_unavailable", 503);
+  const key = { tenantId: input.tenantId, workspaceId: input.workspaceId, jobId: `sij_${randomHex(10)}` };
+  const inserted = await env.AGENT_AUDIT.prepare(
+    `INSERT INTO slack_import_jobs (job_id,tenant_id,workspace_id,room_id,slack_team_id,slack_channel_id,requested_by_user_id,status,created_at,updated_at)
+     SELECT ?1,?2,?3,?4,?5,?6,?7,'running',?8,?8 WHERE NOT EXISTS
+       (SELECT 1 FROM slack_import_jobs WHERE tenant_id=?2 AND workspace_id=?3 AND room_id=?4 AND slack_channel_id=?6 AND status='running')`,
+  )
+    .bind(key.jobId, key.tenantId, key.workspaceId, input.roomId, input.slackTeamId, input.slackChannelId, input.userId, input.now)
     .run();
+  if (Number(inserted.meta?.changes ?? 0) !== 1) throw new SlackInstallationError("slack_import_running");
+  try {
+    await env.SLACK_IMPORT_WORKFLOW.create({ id: `slack-import-${key.jobId}`, params: key });
+  } catch (error) {
+    await endSlackImport(env, key, "failed", "The copy could not start. Try again.");
+    throw error;
+  }
+}
+
+/** A step can run again after it started the instance, so an instance that is already there is fine. */
+export async function continueSlackImport(env: Pick<Env, "SLACK_IMPORT_WORKFLOW">, params: SlackImportParams & { part: number }): Promise<void> {
+  if (!env.SLACK_IMPORT_WORKFLOW) throw new SlackInstallationError("slack_import_unavailable", 503);
+  try {
+    await env.SLACK_IMPORT_WORKFLOW.create({ id: `slack-import-${params.jobId}-${params.part}`, params });
+  } catch (error) {
+    if (!String(error).includes("already_exists")) throw error;
+  }
+}
+
+/** Returns false when the copy already ended, and then changes nothing. */
+export async function endSlackImport(env: Db, key: SlackImportKey, status: Exclude<SlackImportJob["status"], "running">, error: string | null = null): Promise<boolean> {
+  const now = Date.now();
+  const result = await env.AGENT_AUDIT.prepare(
+    `UPDATE slack_import_jobs SET status=?, error_detail=?, updated_at=?, completed_at=? WHERE ${BY_KEY} AND status='running'`,
+  ).bind(status, error, now, now, ...keyValues(key)).run();
   return Number(result.meta?.changes ?? 0) === 1;
 }
 
-export async function advanceSlackImportJob(
-  env: Pick<Env, "AGENT_AUDIT">,
-  tenantId: string,
-  workspaceId: string,
-  jobId: string,
-  input: { status: SlackImportJobStatus; cursorTs?: string; importedCount?: number; errorDetail?: string; updatedAt: number; completedAt?: number },
-): Promise<void> {
+export async function addSlackImportCount(env: Db, key: SlackImportKey, copied: number): Promise<void> {
   await env.AGENT_AUDIT.prepare(
-    `UPDATE slack_import_jobs SET status=?, cursor_ts=COALESCE(?, cursor_ts),
-      imported_count=COALESCE(?, imported_count), error_detail=COALESCE(?, error_detail),
-      updated_at=?, completed_at=COALESCE(?, completed_at)
-     WHERE tenant_id=? AND workspace_id=? AND job_id=?`,
-  )
-    .bind(
-      input.status,
-      input.cursorTs ?? null,
-      input.importedCount ?? null,
-      input.errorDetail ?? null,
-      input.updatedAt,
-      input.completedAt ?? null,
-      tenantId,
-      workspaceId,
-      jobId,
-    )
-    .run();
-}
-
-export interface SlackPageMessage {
-  ts: string;
-  threadTs?: string;
-  text: string;
-  userId: string;
-}
-
-/** Reads one page of a Slack channel's history. */
-export type SlackHistoryPager = (input: {
-  teamId: string;
-  channelId: string;
-  cursorTs?: string | null;
-}) => Promise<{ messages: SlackPageMessage[]; nextCursorTs: string | null }>;
-
-/**
- * No import can start while this is null. Channel sync already reads real Slack history with
- * `slackHistoryPage` in `slack-sync-backfill.ts`, with the author of each message, Slack's rate limits
- * and an owner or admin check.
- */
-export const slackHistoryPager: SlackHistoryPager | null = null;
-
-export async function recordSlackImportedMessage(
-  env: Pick<Env, "AGENT_AUDIT">,
-  input: {
-    tenantId: string;
-    workspaceId: string;
-    jobId: string;
-    slackChannelId: string;
-    slackTs: string;
-    slackThreadTs?: string;
-    messageId: string;
-    importedAt: number;
-  },
-): Promise<boolean> {
-  const result = await env.AGENT_AUDIT.prepare(
-    `INSERT INTO slack_imported_messages (tenant_id,workspace_id,job_id,slack_channel_id,slack_ts,slack_thread_ts,message_id,imported_at)
-     VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
-  )
-    .bind(
-      input.tenantId,
-      input.workspaceId,
-      input.jobId,
-      input.slackChannelId,
-      input.slackTs,
-      input.slackThreadTs ?? null,
-      input.messageId,
-      input.importedAt,
-    )
-    .run();
-  return Number(result.meta?.changes ?? 0) === 1;
-}
-
-async function mirrorSlackMessageIntoRoom(
-  env: Pick<Env, "AGENT_AUDIT">,
-  job: SlackImportJobRow,
-  message: SlackPageMessage,
-  messageId: string,
-  now: number,
-): Promise<void> {
-  const scope = {
-    tenantId: job.tenantId,
-    workspaceId: job.workspaceId,
-    userId: job.requestedByUserId,
-  };
-  const saved = await createCollaborationMessage(env, scope, {
-    messageId,
-    tenantId: job.tenantId,
-    workspaceId: job.workspaceId,
-    roomId: job.roomId,
-    senderUserId: job.requestedByUserId,
-    senderActorId: humanActorId(job.requestedByUserId),
-    senderKind: "human",
-    body: message.text.slice(0, 4000),
-    profileVersion: null,
-    createdAt: now,
-  });
-  if (!saved) return;
-  const parentTs = message.threadTs && message.threadTs !== message.ts ? message.threadTs : null;
-  let threadRoot: string | null = null;
-  if (parentTs) {
-    const parent = await env.AGENT_AUDIT.prepare(
-      `SELECT message_id FROM slack_imported_messages
-       WHERE tenant_id=? AND workspace_id=? AND slack_channel_id=? AND slack_ts=?`,
-    )
-      .bind(job.tenantId, job.workspaceId, job.slackChannelId, parentTs)
-      .first<{ message_id: string }>();
-    threadRoot = parent?.message_id ?? null;
-  }
-  await finalizeMessageV2(env, scope, messageId, {
-    roomId: job.roomId,
-    threadRootMessageId: threadRoot,
-    messageKind: "text",
-  });
-}
-
-export async function processSlackImportPage(
-  env: Pick<Env, "AGENT_AUDIT">,
-  job: SlackImportJobRow,
-  pager: SlackHistoryPager,
-  now: number,
-  writeMessage: (message: SlackPageMessage) => Promise<string>,
-): Promise<SlackImportJobRow> {
-  const page = await pager({
-    teamId: job.slackTeamId,
-    channelId: job.slackChannelId,
-    cursorTs: job.cursorTs,
-  });
-  let imported = 0;
-  for (const message of page.messages) {
-    const messageId = await writeMessage(message);
-    const inserted = await recordSlackImportedMessage(env, {
-      tenantId: job.tenantId,
-      workspaceId: job.workspaceId,
-      jobId: job.jobId,
-      slackChannelId: job.slackChannelId,
-      slackTs: message.ts,
-      slackThreadTs: message.threadTs,
-      messageId,
-      importedAt: now,
-    });
-    if (inserted) {
-      imported += 1;
-      await mirrorSlackMessageIntoRoom(env, job, message, messageId, now);
-    }
-  }
-  const done = !page.nextCursorTs;
-  await advanceSlackImportJob(env, job.tenantId, job.workspaceId, job.jobId, {
-    status: done ? "completed" : "running",
-    cursorTs: page.nextCursorTs ?? job.cursorTs ?? undefined,
-    importedCount: job.importedCount + imported,
-    updatedAt: now,
-    completedAt: done ? now : undefined,
-  });
-  return (await getSlackImportJob(env, job.tenantId, job.workspaceId, job.jobId))!;
+    `UPDATE slack_import_jobs SET imported_count=imported_count+?, updated_at=? WHERE ${BY_KEY}`,
+  ).bind(copied, Date.now(), ...keyValues(key)).run();
 }

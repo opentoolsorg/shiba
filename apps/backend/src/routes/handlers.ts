@@ -554,10 +554,6 @@ export const handlers = {
       env,
     );
   },
-  async slackImportResponse(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    return (await import("../slack-import/routes.js")).handleSlackImport(request, env);
-  },
   async computersResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleComputers(request, env);

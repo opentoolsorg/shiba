@@ -191,7 +191,8 @@ How to use this file:
 - **Ask on the side** in an employee thread, **Workspace facts** in **Settings** and a change of the **Spending limits** in **Analytics** work. Before, the server did not know their addresses and answered "Not found".
 - **Ask on the side** reads the employee chat that is on screen. Before, it could read only older threads.
 - **API keys** shows when a key was last used.
-- **Settings** no longer offers a Slack import. It never read Slack, and it added two sample messages to a room. In a team workspace, an owner or admin can use **Slack channel sync**, which copies the history of a channel.
+- The Slack import reads Slack. Before, it never did, and it added two sample messages to a room. In a team workspace, an owner or admin opens **Settings → Slack and Teams** and chooses **Copy history once**. Shiba copies what people wrote in the channel into a room, with their names, times and threads.
+- A message that came from Slack or Teams shows its author in a team room by name, or by Slack user ID when Shiba does not know the name. Before, it showed an internal ID.
 - **Projects** and **Pages** show only the item that you chose, also on a slow network. Before, a late answer could put another item on screen, and **Rename**, **Delete** or an approval then changed that one. After you delete a page, the next one opens.
 - **Mailbox** shows only the mail of the mailbox that you chose. A reply that you type stays when the reply before it saves.
 - After you change the workspace, the Slack, Teams, import and check-in cards in **Settings** and the employees in the search start again. Before, they could show data of the last workspace.
