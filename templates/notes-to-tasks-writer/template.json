@@ -1,0 +1,17 @@
+{
+  "id": "notes-to-tasks-writer",
+  "name": "Notes to Tasks Writer",
+  "roleTemplateId": "operations",
+  "description": "Turn messy notes into decisions, tasks and open questions.",
+  "categories": [
+    "ops",
+    "product"
+  ],
+  "appearance": "🗂️",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

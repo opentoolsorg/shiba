@@ -66,9 +66,9 @@ export function TryEmployee({ draft, live, examples = [], employeeId, workspaceI
       <p id={help} className={`mt-1 text-xs ${MUTED}`}>Send a message as you would in a chat. A test has no apps, files or memory, and it saves nothing.{compare ? " It asks your draft and the saved version, so it counts as two." : ""}</p>
     </div>
     {examples.length ? <ul aria-label="Example messages" className="flex flex-col items-start gap-2">
-      {examples.map((example) => <li key={example} className="max-w-full"><button type="button" disabled={busy} className={`${ACTION} h-auto py-2 text-left whitespace-normal`} onClick={() => { setMessage(example); field.current?.focus(); }}>{example}</button></li>)}
+      {examples.map((example) => <li key={example} className="max-w-full"><button type="button" disabled={busy} className={`${ACTION} h-auto py-2 text-left whitespace-pre-line`} onClick={() => { setMessage(example); field.current?.focus(); }}>{example}</button></li>)}
     </ul> : null}
-    <textarea ref={field} aria-label="Test message" aria-describedby={help} rows={3} maxLength={8000} value={message} disabled={busy}
+    <textarea ref={field} aria-label="Test message" aria-describedby={help} rows={5} maxLength={8000} value={message} disabled={busy}
       onChange={(event) => setMessage(event.target.value)}
       // The page's own shortcut saves the form. Here it sends the test.
       onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); event.stopPropagation(); void run(); } }}

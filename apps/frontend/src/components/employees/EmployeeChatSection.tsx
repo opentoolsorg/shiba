@@ -32,7 +32,7 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
           variant="main"
           foldSteps
           employeeNames={names}
-          employee={{ id, slug, name: config.name, role: employeeRole(slug, config.roleTemplateId), mascotPreset: config.mascotPreset, look: config.look, avatar: config.avatar }}
+          employee={{ id, slug, name: config.name, role: employeeRole(slug, config.roleTemplateId), mascotPreset: config.mascotPreset, look: config.look, avatar: config.avatar, starterMessages: config.starterMessages }}
           onTurnEnd={() => void refresh()}
         />
       </div>

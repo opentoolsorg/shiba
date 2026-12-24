@@ -1,8 +1,8 @@
 /** Draft, change and try an AI employee before it is saved. Each request is one call to the workspace's own AI. */
-import { employeeChangeInputSchema, employeeTrialInputSchema, hireDraftInputSchema } from "@shiba/shared";
+import { employeeChangeInputSchema, employeeIdeasInputSchema, employeeTrialInputSchema, hireDraftInputSchema, withoutBusinessRules } from "@shiba/shared";
 import type { z } from "zod";
 import { getCustomAgentById } from "./custom-agents-store.js";
-import { changeEmployeeInstructions, draftEmployee, tryEmployee } from "./employee-builder.js";
+import { changeEmployeeInstructions, draftEmployee, suggestEmployeeWork, tryEmployee } from "./employee-builder.js";
 import type { Env } from "./env.js";
 import { resolveEmployeeAccess } from "./governance/employee-access.js";
 import { JobError, type JobModel, resolveJobModel } from "./jobs/job-model.js";
@@ -10,7 +10,7 @@ import { DAILY_CALL_LIMIT, JobsStore } from "./jobs/jobs-store.js";
 import { log } from "./obs/log.js";
 import type { ResolvedOrgAuth } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
-import { loadWorkspaceBehaviourPrompt } from "./workspace-behaviour-store.js";
+import { getWorkspaceBehaviour, loadWorkspaceBehaviourPrompt } from "./workspace-behaviour-store.js";
 
 export const EMPLOYEE_BUILDER_ROUTE = /^\/api\/custom-agents\/builder(?:\/|$)/;
 /** The longest instructions, in a script with three bytes for each character, and the message. */
@@ -20,7 +20,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 
 /** The caller already checked the session, the origin and the content type. */
 export async function handleEmployeeBuilder(request: Request, env: Env, auth: ResolvedOrgAuth): Promise<Response> {
-  const action = /^\/api\/custom-agents\/builder\/(draft|change|try)\/?$/.exec(new URL(request.url).pathname)?.[1];
+  const action = /^\/api\/custom-agents\/builder\/(draft|change|try|ideas)\/?$/.exec(new URL(request.url).pathname)?.[1];
   if (!action) return json({ ok: false, error: "not_found" }, 404);
   if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
   // The company pays for each call, so only a signed-in person may cause one.
@@ -62,6 +62,15 @@ export async function handleEmployeeBuilder(request: Request, env: Env, auth: Re
       return await run(hireDraftInputSchema as z.ZodType<z.output<typeof hireDraftInputSchema> & { employeeId?: string }>, "Describe the work in a few words.", async (input, model) => ({
         draft: await draftEmployee(input, model, await loadWorkspaceBehaviourPrompt(env, auth.orgId)),
       }));
+    if (action === "ideas") {
+      const about = withoutBusinessRules((await getWorkspaceBehaviour(env, auth.orgId)).instructions);
+      return await run(
+        // Checked before the call is counted: without a word about the business, the ideas would fit any business.
+        employeeIdeasInputSchema.refine(({ business }) => Boolean(business || about)) as z.ZodType<z.output<typeof employeeIdeasInputSchema> & { employeeId?: string }>,
+        "Write what your business does first, for example: a bakery with two shops.",
+        async ({ business }, model) => ({ ideas: await suggestEmployeeWork([about, business].filter(Boolean).join("\n"), model) }),
+      );
+    }
     if (action === "change")
       return await run(employeeChangeInputSchema, "Say what to change.", async (input, model) => ({ change: await changeEmployeeInstructions(input, model) }));
     return await run(

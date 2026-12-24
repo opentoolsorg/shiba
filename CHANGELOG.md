@@ -15,6 +15,8 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Shiba is ready for 14 types of small business, such as home services, restaurants, clinics, real estate, accounting and law offices. **Home** asks one question about the type. Then it adds AI employees that fit, shows up to three facts to fill in, and adds careful rules for that type to the workspace instructions. A clinic, a law office, an accountant and a school also see what they must not paste. Each new employee has an example message in its chat, so a person gets a first draft without any data of their own. Teams that chose "Local business" keep it. No database step.
+- **Hire employee** starts with ready employees for the type of business. Open one, read it, test it and save it. Only the test needs an AI key. **Suggest jobs for my business** gives four ideas that fit the text about your company. There are 16 new templates, such as **Estimate Writer**, **Payment Reminder Writer**, **Listing Writer** and **Job Ad Writer**.
 - **Hire employee → Draft with Shiba** writes an AI employee from your description of the work. It writes a name, a job title and instructions, asks at most two questions, and names the apps that the work uses. You can correct each part before you save. It marks each number, link or quote that you did not write.
 - You can test an AI employee before you save it. A test has no apps, files or memory, and it saves nothing. When you edit an employee, one test shows the answer of your draft beside the answer of the saved version. **Ask for a change** shows each changed line, and you accept it or keep the old text. Drafts, changes and tests count toward the 100 jobs a day of a workspace, and the company's own AI key pays.
 - **Setup → Instructions → Earlier versions** lists the saved texts of an AI employee, for each person who manages it. **Use this version again** saves the old job title, instructions, response style and required files as a new version. The name, the apps and the access do not change.
@@ -193,6 +195,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
+- An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
 - An invitation asks only for a name, an email address and a password. After sign-up, one screen says which inbox to check, and the email link opens a sign-in form with the address in it.
 - The first AI employee of a new team is the one that fits its type of business best, such as **Client Report Writer** for an agency. **Home** offers one thing at a time while the setup asks its questions. The jobs of a team use the full page.
 - **Skills** is one page: what a skill is, one switch (**For one task** or **For all work**), your saved skills, then the templates. **New skill** opens the form. The steps **Mark reviewed** and **Activate reviewed version** are the same as before.

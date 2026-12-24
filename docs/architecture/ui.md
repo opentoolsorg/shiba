@@ -197,7 +197,12 @@ not show:
    page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
 2. Setup (`TeamStartCard`) while a team is new. Only the next step shows, with the count of done
-   steps. **Show all steps** lists the others, and a press on one opens that step. The first-job choices belong to the step "Get your first result". A team has no other checklist: the ring
+   steps. **Show all steps** lists the others, and a press on one opens that step. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
+   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. The second
+   screen shows the text from the website, up to three facts to fill in, the employees, and the rules that Shiba adds
+   (`business-kits.ts`). The server puts the rules at the end of the workspace instructions, and another type replaces
+   them. The first result then comes from a chat with one of these employees, which offers an example message
+   (`starterMessages` in the employee's settings). **Change** on that step offers the ready-made jobs instead. A team has no other checklist: the ring
    at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
 3. The message box (`AskEmployee.tsx`). In a team it sends: the text waits in `runtime-drafts.ts`, and the
    employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
@@ -206,7 +211,7 @@ not show:
    the last one for each workspace. Without an employee, one line says how to hire or who to ask. That line
    hides while the setup asks its questions, because the answer adds the first employees.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
-   of its starter pack first. They hide while the setup asks for the first job. Each job page says when the
+   of its starter pack first. They hide while the setup asks its questions. Each job page says when the
    team has no AI key (`team-ai-gate.ts`, shared with the chat). Every job but SEO can fill in an example
    (`jobs/examples.ts`), so a person without a file or a call still gets a first result.
 5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A
@@ -324,10 +329,13 @@ context". An archived team employee has no chat. Edit
 profile, Edit avatar, New chat (teams: a room with the employee), Archive and Delete are in the header menu,
 and a department saves from its row with the same versioned PATCH.
 
-Hiring starts with one question, "What takes your time every week?", then a name
+Hiring starts with a list of ready employees for the team's type of business (`ReadyEmployees.tsx`). A person can pick
+another type there. **Open** puts the template in the draft screen below, with no AI call and no key. Under it, the form
+asks one question, "What takes your time every week?", then a name
 (`HireForm.tsx`, `employee-hire.ts`). The answer picks a role by whole words, with no model, and
-the person can change it. The answer goes to the top of the instructions, before the rules of the
-role. Nothing else is saved: no tool, app, model or access, and no work starts. A name that is in
+the person can change it. The answer goes to the top of the instructions, before the general rules.
+**Suggest jobs for my business** asks the workspace's AI for four jobs, from the text about the company in Settings and
+from what the person typed. Nothing else is saved: no tool, app, model or access, and no work starts. A name that is in
 use gets a free slug, because this form never shows one. **Create employee** stays usable: when a word is
 missing, it puts the cursor in that field and says so. **More options** opens the full form with
 the same words, or the draft that the browser kept. The hire button, the `+` of the menu and the
@@ -336,8 +344,8 @@ the same words, or the draft that the browser kept. The hire button, the `+` of 
 
 **Draft with Shiba** on the same form writes the employee with the workspace's own AI (`EmployeeBuilder.tsx`,
 `employee-builder.ts` in the backend). The person checks each field before **Create employee**, which uses the
-same create route. `POST /api/custom-agents/builder/{draft|change|try}` saves no employee and gives no access.
-An owner or admin may use all three. A member may change and test only an employee that they manage, and an API
+same create route. `POST /api/custom-agents/builder/{draft|change|try|ideas}` saves no employee and gives no access.
+An owner or admin may use all four. A member may change and test only an employee that they manage, and an API
 key may use none. Each call counts toward the 100 AI jobs a day of the workspace. A test sends one message to
 the model with no apps, files or memory. The edit form has the same change and test, and it asks the draft and
 the saved version the same message. The browser tab keeps an unsaved draft in `sessionStorage`. **Earlier
