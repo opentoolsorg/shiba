@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import type { TeamStartStatus } from "@shiba/shared";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { showTeamStart } from "../team-start-saved";
 import { TeamStartCard, type TeamStartCardProps } from "./TeamStartCard";
 
 const EMPTY: TeamStartStatus = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: ["ana@example.com"], guidance: { instructions: false, voice: false }, starterEmployees: {} };
@@ -48,6 +49,20 @@ describe("the first steps of a workspace", () => {
     expect(ready.onOpenJob).toHaveBeenCalledWith("content_draft");
     press("Change");
     screen.getByText("What should Shiba do first?");
+  });
+
+  it("comes back with its choices when a person asks for the setup again", async () => {
+    open({ ...EMPTY, aiReady: true });
+    await screen.findByText("1 of 5 steps done");
+    press("Write posts and newsletters");
+    press("Hide");
+    expect(screen.queryByRole("heading", { name: "Set up Acme" })).toBeNull();
+    act(() => showTeamStart(`ws_${"a".repeat(24)}`, "ana@example.com"));
+    await screen.findByText(/^First job: Write posts and newsletters/);
+    // The next visit shows it too.
+    cleanup();
+    open({ ...EMPTY, aiReady: true });
+    await screen.findByText(/^First job: Write posts and newsletters/);
   });
 
   it("offers a new employee when the workspace has none", async () => {

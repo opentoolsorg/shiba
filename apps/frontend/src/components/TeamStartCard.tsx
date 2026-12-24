@@ -6,13 +6,13 @@
 import { type AgentJobKind, type BusinessType, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
 import { Check } from "lucide-react";
 import { type JSX, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { BusinessSetup } from "./BusinessSetup";
 import { FIRST_WORK } from "./first-work";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 interface Saved { first?: FirstWorkId; hidden?: true; later?: true; business?: BusinessType }
-const storageKey = (workspaceId: string, actorId: string) => `shiba:team-start:${workspaceId}:${encodeURIComponent(actorId)}`;
 function readSaved(key: string): Saved {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}") as Saved | null;
@@ -62,7 +62,7 @@ export interface TeamStartCardProps {
 
 export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
   const { workspaceId, actorId, onBusiness } = props;
-  const key = storageKey(workspaceId, actorId);
+  const key = teamStartKey(workspaceId, actorId);
   const [saved, setSaved] = useState(() => readSaved(key));
   const [status, setStatus] = useState<TeamStartStatus | null>(null);
   const { hidden } = saved;
@@ -87,6 +87,11 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
       window.removeEventListener("focus", read);
     };
   }, [workspaceId, hidden]);
+  useEffect(() => {
+    const show = () => setSaved(({ hidden: _hidden, ...rest }) => rest);
+    window.addEventListener(TEAM_START_SHOWN, show);
+    return () => window.removeEventListener(TEAM_START_SHOWN, show);
+  }, []);
   // A hidden card reads nothing, so it remembers the type of business.
   const business = status ? status.business?.type : saved.business;
   useLayoutEffect(() => onBusiness?.(business), [onBusiness, business]);
