@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useState } from "react";
+
 export type ConversationMode = "chat" | "work";
 
 const MODE_KEY_PREFIX = "shiba:conversation-mode:";
@@ -44,4 +46,22 @@ export function writeConversationMode(sessionId: string, mode: ConversationMode)
   } catch {
     // The mode is a preference; the current view remains usable without storage.
   }
+}
+
+/** The composer mode of the open conversation, kept per conversation. */
+export function useConversationMode(selectedSessionId: string) {
+  const [conversationMode, setConversationModeState] = useState<ConversationMode>(() =>
+    readConversationMode("default"),
+  );
+  useEffect(() => {
+    setConversationModeState(readConversationMode(selectedSessionId));
+  }, [selectedSessionId]);
+  const setConversationMode = useCallback(
+    (mode: ConversationMode) => {
+      setConversationModeState(mode);
+      writeConversationMode(selectedSessionId, mode);
+    },
+    [selectedSessionId],
+  );
+  return { conversationMode, setConversationMode };
 }

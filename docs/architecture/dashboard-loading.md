@@ -39,7 +39,7 @@ On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a
 
 `lazyView` in `src/lazy-view.tsx` puts a view in its own file. Three rules decide when that file loads:
 
-- **The first view.** `VIEW_CODE` in `src/app.tsx` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
+- **The first view.** `VIEW_CODE` in `src/app-views.ts` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
 - **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus and the run cards when the browser is idle. It waits until the person's access is verified.
 - **Everything else.** The file loads when the view first shows.
 
