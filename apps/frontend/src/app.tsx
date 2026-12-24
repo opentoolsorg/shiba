@@ -3696,10 +3696,15 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       draftTask: modelSkippedPatch(firstRunDraft ?? { skippedSteps: [] }),
     });
   const firstRunHandoff = useRef(false);
+  // The setup screen flashes while its reads are open, so only a settled one counts.
+  const firstRunScreenShown = useRef(false);
+  if (firstRunTakeover && !providerReadiness.pending && !customAgentsLoading) firstRunScreenShown.current = true;
   useEffect(() => {
     if (!showFirstRun || !privateDataEnabled || teamWorkspaceId || !firstRunEmployee) return;
     if (isTakeoverStep(firstRunStep) || firstRunHandoff.current) return;
-    if (firstRunStep === "done" || firstRunInEmployeeThread) {
+    // An address that names a chat or a page wins over a guide that opened itself after a reload.
+    const addressWins = landing === null && journeyAutoOpened.current && !firstRunScreenShown.current;
+    if (firstRunStep === "done" || firstRunInEmployeeThread || addressWins) {
       setShowFirstRun(false);
       return;
     }

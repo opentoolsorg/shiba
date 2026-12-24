@@ -8,7 +8,7 @@ import { preloadAppViews } from "./app-views";
 import { fetchSharedGet } from "./live-status";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./onboarding-progress-client";
-import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
+import { EMPTY_ONBOARDING_DRAFT, type OnboardingDraft } from "./onboarding-draft";
 import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import { rememberLastEmployee } from "./last-employee";
@@ -3870,6 +3870,52 @@ describe("first-run setup reminders", () => {
       action: "save-draft",
       draftTask: expect.objectContaining({ employeeId: "employee_1", employeeVersion: 3, currentStep: "goal", completedSteps: ["employee"] }),
     })));
+  });
+
+  describe("with an employee whose first task is not sent yet", () => {
+    const SCOUT_CHAT = "11111111-1111-4111-8111-111111111111", OTHER_CHAT = "22222222-2222-4222-8222-222222222222";
+    const openAt = (address: string, draft: Partial<OnboardingDraft> = {}) => {
+      window.history.replaceState(null, "", address);
+      installProgress({ dismissedAt: null, draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "goal", employeeId: "employee_1", employeeVersion: 3, completedSteps: ["employee"], skippedSteps: ["connections"], ...draft } });
+      const progressFetch = fetch;
+      const chat = (id: string, name: string, updatedAt: number, metadata = {}) => ({ id, name, agentName: `web:test-operator:${id}`, createdAt: 1, updatedAt, metadata });
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/custom-agents") return Response.json({ agents: [{ id: "employee_1", orgId: "self-hosted", slug: "scout", version: 3, config: { name: "Scout", instructions: "Research carefully.", harness: "opencode" } }] });
+        const sessions = [chat(OTHER_CHAT, "Budget questions", 9), chat(SCOUT_CHAT, "Scout", 5, { customAgentId: "employee_1" })];
+        if (path === "/api/sessions") return Response.json({ sessions, defaultSessionId: "default" });
+        const resumed = /^\/api\/sessions\/([^/]+)\/resume$/.exec(path)?.[1];
+        if (resumed) return Response.json({ session: sessions.find((session) => session.id === resumed), resumed: true });
+        return progressFetch(url, options);
+      }));
+      render(<App />);
+    };
+    const openChat = () => new URLSearchParams(window.location.search).get("session");
+    const settled = async () => {
+      await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/onboarding/progress", expect.anything()));
+      await screen.findByRole("button", { name: "Rename thread" });
+      for (let turn = 0; turn < 5; turn += 1) await act(async () => {});
+    };
+
+    it("ends the setup in the employee's chat from the bare address", async () => {
+      openAt("/");
+      await waitFor(() => expect(openChat()).toBe(SCOUT_CHAT));
+    });
+
+    it("keeps the chat that the address names", async () => {
+      openAt(`/threads/?session=${OTHER_CHAT}`);
+      await settled();
+      expect(openChat()).toBe(OTHER_CHAT);
+      expect(fetch).not.toHaveBeenCalledWith(`/api/sessions/${SCOUT_CHAT}/resume`, expect.anything());
+    });
+
+    it("still ends in the employee's chat when the person finishes the setup screen at another address", async () => {
+      openAt(`/threads/?session=${OTHER_CHAT}`, { currentStep: "employee", employeeId: null, employeeVersion: null, completedSteps: [] });
+      const setup = await screen.findByRole("region", { name: "What should your first AI employee help with?" });
+      fireEvent.click(await within(setup).findByRole("radio", { name: "Scout" }));
+      fireEvent.click(within(setup).getByRole("button", { name: "Continue with Scout" }));
+      await waitFor(() => expect(openChat()).toBe(SCOUT_CHAT));
+    });
   });
 
   it("resumes a prepared first task at Providers without writing progress", async () => {
