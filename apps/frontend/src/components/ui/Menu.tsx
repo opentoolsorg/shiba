@@ -1,4 +1,4 @@
-import type { ComponentProps, JSX, ReactNode } from "react";
+import { type ComponentProps, type JSX, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   Menu,
   MenuCheckboxItem as SdkCheckboxItem,
@@ -66,6 +66,56 @@ export function MenuSubTrigger({ className, ...props }: WithClass<ComponentProps
 
 export function MenuSubContent({ className, flush, sideOffset = 4, collisionPadding = 8, ...props }: WithClass<ComponentProps<typeof SdkSubContent>> & { flush?: boolean }): JSX.Element | null {
   return <SdkSubContent sideOffset={sideOffset} collisionPadding={collisionPadding} className={join(POPUP, flush ? undefined : "p-1.5", className)} {...props} />;
+}
+
+/**
+ * A menu of a row in a list. Each menu has its own state and listeners, so a
+ * list of 100 rows would start 200 of them. A row holds a plain button with the
+ * same look, and the menu starts at the first press. `children` gives the
+ * `MenuContent`. Pass `open` with `onOpenChange` when something else opens it too.
+ */
+export function RowMenu({ trigger, children, open, onOpenChange }: {
+  trigger: ComponentProps<"button">;
+  children: () => ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}): JSX.Element {
+  const [started, setStarted] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  // It stays after its first use, so the focus has a button to return to.
+  if (open && !started) setStarted(true);
+  // The menu moves the focus into itself only for a press on its own button. So that button gets the first press again.
+  useLayoutEffect(() => {
+    if (!started || !pressed.current) return;
+    pressed.current = false;
+    button.current?.focus();
+    button.current?.click();
+  }, [started]);
+  if (started || open) {
+    return (
+      <Menu {...(open === undefined ? {} : { open })} onOpenChange={onOpenChange}>
+        <MenuTrigger {...trigger} ref={button} />
+        {children()}
+      </Menu>
+    );
+  }
+  const start = () => { pressed.current = true; setStarted(true); };
+  return (
+    <button
+      type="button"
+      aria-haspopup="menu"
+      aria-expanded={false}
+      {...trigger}
+      onClick={(event) => { trigger.onClick?.(event); start(); }}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        event.stopPropagation();
+        start();
+      }}
+    />
+  );
 }
 
 export { Menu, MenuSub, MenuTrigger, MenuRadioGroup };

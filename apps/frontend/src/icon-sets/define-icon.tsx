@@ -2,6 +2,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   type ForwardRefExoticComponent,
   forwardRef,
+  memo,
   type RefAttributes,
   type SVGProps,
 } from "react";
@@ -15,9 +16,10 @@ type LucideProps = SVGProps<SVGSVGElement> & {
 export type LucideIcon = ForwardRefExoticComponent<LucideProps & RefAttributes<SVGSVGElement>>;
 
 export function defineIcon(name: string, icon: IconSvgElement): LucideIcon {
-  const Component = forwardRef<SVGSVGElement, LucideProps>(({ size = 24, ...props }, ref) => (
+  // A page holds hundreds of icons, and their props almost never change.
+  const Component = memo(forwardRef<SVGSVGElement, LucideProps>(({ size = 24, ...props }, ref) => (
     <HugeiconsIcon ref={ref} icon={icon} size={size} {...props} />
-  ));
+  )));
   Component.displayName = name;
   return Component;
 }

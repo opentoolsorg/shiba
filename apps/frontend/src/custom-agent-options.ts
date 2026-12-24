@@ -13,8 +13,8 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
   refresh: () => void;
   /** Reload for entering a view: joins a load that just started; never use it after a write. */
   revalidate: () => void;
-  /** Replace one record with the server's answer, so its version stays current. */
-  applyAgent: (agent: CustomAgentWire) => void;
+  /** Replace one record with the server's answer, so its version stays current. With `add`, a record that the list does not hold yet joins it. */
+  applyAgent: (agent: CustomAgentWire, add?: boolean) => void;
 } {
   const scope = enabled ? JSON.stringify([actorId?.trim().toLowerCase() ?? "", workspaceId ?? "", archived]) : "";
   const current = useRef({ scope, generation: 0 });
@@ -69,10 +69,13 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
 
   // A saved record replaces its own row instead of waiting for the next list
   // fetch: a second edit must carry the version the first save returned.
-  const applyAgent = useCallback((agent: CustomAgentWire) => {
+  const applyAgent = useCallback((agent: CustomAgentWire, add = false) => {
     setState((previous) => previous.scope !== scope || previous.generation !== generation
       ? previous
-      : { ...previous, agents: previous.agents.map((item) => item.id === agent.id ? agent : item) });
+      : add
+        // A record that is in the list already can be newer than this one, so it stays.
+        ? previous.agents.some((item) => item.id === agent.id) ? previous : { ...previous, agents: [...previous.agents, agent] }
+        : { ...previous, agents: previous.agents.map((item) => item.id === agent.id ? agent : item) });
   }, [scope, generation]);
 
   const visible = enabled && state.scope === scope && state.generation === generation;

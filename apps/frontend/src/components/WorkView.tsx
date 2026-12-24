@@ -1,7 +1,7 @@
 import { RoutinesList, useRoutines } from "./RoutinesView";
 import { routineCadence, routineInfo, type RoutineInfo } from "../routines";
 import { ListChecks, Search, X } from "lucide-react";
-import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isRoomTask, selectTeamWorkItems, type TeamWorkFilter, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete, teamWorkWaitsForAsk } from "../team-work-items";
 import { TeamWorkspaceRequestError } from "../team-workspaces-client";
 import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutations";
@@ -12,6 +12,8 @@ import type { RetainedRun, StoredApproval } from "../types";
 import { type PendingApproval as ChatPendingApproval, parseRepoName, pullRequestLabel, pullRequestPhase, pullRequestWorkStatus, type PullRequestPhase, statusLabel } from "../ui-helpers";
 import type { WorkTaskPatch } from "../work-mutations";
 import { parseWorkSearch, updateWorkSearch, type WorkPeekTab, type WorkSearchState, type WorkTaskKind } from "../work-search";
+import { useRowLimit } from "../row-limit";
+import { reuseSame } from "../same-answer";
 import type { SessionItem } from "./SessionsSidebar";
 import { AskOwner, type TaskDetailAgent, TaskDetailPanel } from "./TaskDetailPanel";
 import { ViewGroup, viewButtonClass } from "./ui/ViewChrome";
@@ -310,6 +312,35 @@ function TasksLoadFailed(): JSX.Element {
   );
 }
 
+/** Memoized: this list can hold hundreds of runs, and most updates change none of them. */
+const PersonalTaskRow = memo(function PersonalTaskRow({ task, canReview, onOpenPeek }: { task: WorkTask; canReview: boolean; onOpenPeek: PersonalWorkViewProps["onOpenPeek"] }): JSX.Element {
+  return (
+    <div className="border-b border-(--border-1) last:border-b-0">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onOpenPeek(task)}
+          aria-haspopup="dialog"
+          className="grid min-h-11 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded px-3 py-2 text-left hover:bg-(--card-hover) focus-visible:outline-2 focus-visible:outline-(--ring) sm:flex"
+        >
+          <WorkStatusIcon group={personalListGroup(task)} className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 text-[13px] text-(--fg) wrap-anywhere">{task.title}</span>
+          <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
+            {task.routine ? <span title={`Routine: ${task.routine.name}`} className="rounded border border-(--border-1) px-2 py-0.5 text-[12px]">Routine · {routineCadence(task.routine.schedule, task.routine.timezone)}</span> : null}
+            {task.repo ? <span className="min-w-0 text-xs text-(--muted) wrap-anywhere">{task.repo}</span> : null}
+            <span className="rounded-full bg-(--section) px-2 py-0.5 text-[12px] text-(--muted-foreground-1)">{task.stateLabel}</span>
+          </span>
+        </button>
+        {task.group === "needs-approval" && task.rawStatus !== "needs-provider" && canReview ? (
+          <button type="button" onClick={() => onOpenPeek(task, "approval")} className={viewButtonClass}>
+            Review
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+});
+
 function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   const {
     runs = [],
@@ -341,6 +372,8 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   const [searchOpen, setSearchOpen] = useState(false);
   const focusSearch = useCallback((input: HTMLInputElement | null) => { input?.focus(); }, []);
 
+  /** A row whose task did not change keeps its object, so it is not drawn again. */
+  const lastTasks = useRef<WorkTask[]>([]);
   const tasks = useMemo(() => {
     const map = new Map<string, WorkTask>();
     for (const a of storedApprovals) {
@@ -381,7 +414,8 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       task.stateLabel = "Question for you";
       task.updatedAt = Math.max(task.updatedAt, question.updatedAt);
     }
-    return Array.from(map.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+    lastTasks.current = reuseSame(lastTasks.current, Array.from(map.values()).sort((a, b) => b.updatedAt - a.updatedAt));
+    return lastTasks.current;
   }, [runs, sessions, storedApprovals, pendingApprovals, routineState.routines, questions]);
 
   const q = filterQuery.trim().toLowerCase();
@@ -479,6 +513,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     if (task) props.onOpenPeek(task, "approval");
   };
 
+  const rowLimit = useRowLimit(filteredTasks.length);
   const boardTasks = useMemo(() => {
     return filteredTasks.map((t) => ({
       id: personalTaskKey(t),
@@ -500,34 +535,6 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       endDate: recordedDay(t.updatedAt),
     }));
   }, [filteredTasks]);
-
-  const taskRow = (task: WorkTask) => {
-    return (
-      <div key={`${task.kind}-${task.id}`} className="border-b border-(--border-1) last:border-b-0">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => props.onOpenPeek(task)}
-            aria-haspopup="dialog"
-            className="grid min-h-11 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded px-3 py-2 text-left hover:bg-(--card-hover) focus-visible:outline-2 focus-visible:outline-(--ring) sm:flex"
-          >
-            <WorkStatusIcon group={personalListGroup(task)} className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1 text-[13px] text-(--fg) wrap-anywhere">{task.title}</span>
-            <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
-              {task.routine ? <span title={`Routine: ${task.routine.name}`} className="rounded border border-(--border-1) px-2 py-0.5 text-[12px]">Routine · {routineCadence(task.routine.schedule, task.routine.timezone)}</span> : null}
-              {task.repo ? <span className="min-w-0 text-xs text-(--muted) wrap-anywhere">{task.repo}</span> : null}
-              <span className="rounded-full bg-(--section) px-2 py-0.5 text-[12px] text-(--muted-foreground-1)">{task.stateLabel}</span>
-            </span>
-          </button>
-          {task.group === "needs-approval" && task.rawStatus !== "needs-provider" && onReviewApproval ? (
-            <button type="button" onClick={() => props.onOpenPeek(task, "approval")} className={viewButtonClass}>
-              Review
-            </button>
-          ) : null}
-        </div>
-      </div>
-    );
-  };
 
   // A failed runs load with nothing cached is not an empty list: never show "No tasks yet" or "0 open" for it.
   const tasksLoadFailed = Boolean(props.runsError) && tasks.length === 0;
@@ -625,7 +632,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
                 return (
                   <section key={group.id} aria-label={`${group.label} - ${grouped.length}`}>
                     <ViewGroup title={group.label} count={grouped.length} icon={<WorkStatusIcon group={group.id} className="size-3.5" />}>
-                      {grouped.map(taskRow)}
+                      {grouped.slice(0, rowLimit).map((task) => <PersonalTaskRow key={`${task.kind}-${task.id}`} task={task} canReview={onReviewApproval !== undefined} onOpenPeek={props.onOpenPeek} />)}
                     </ViewGroup>
                   </section>
                 );

@@ -1,3 +1,5 @@
+import { answersBelongTo } from "./last-answers";
+
 type EarlyReads = { createdAt: number; account: string; reads: Record<string, Promise<Response>> };
 const holder = globalThis as { __shibaEarlyReads?: EarlyReads };
 const ACCOUNT_KEY = "shiba:signed-in-account";
@@ -16,6 +18,7 @@ export function rememberSignedInAccount(account: string): void {
 
 /** A signed-out browser must not start reads that can only fail. */
 export function forgetSignedInAccount(): void {
+  answersBelongTo(null);
   try {
     localStorage.removeItem(ACCOUNT_KEY);
   } catch {
@@ -31,6 +34,7 @@ export function dropEarlyReads(): void {
 
 /** The session check that left together with the early reads named `account`. */
 export function confirmEarlyReads(account: string): void {
+  answersBelongTo(account);
   const early = holder.__shibaEarlyReads;
   dropEarlyReads();
   if (early?.account === account) confirmed = early;
