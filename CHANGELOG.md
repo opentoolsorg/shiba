@@ -186,6 +186,7 @@ How to use this file:
 - The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
 - In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
+- An AI employee keeps its tools when you change its name, picture, department or email. If it lost tools before, turn them on again once. **Settings → Archived** also shows archived skills, restores employees, and says when the list is not complete.
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain finds many more facts. Before, it lost most facts about who owns what, who works on what and who reports to whom. In the last test with the real AI model, it found 185 of 192 facts in 54 texts.
 - The company brain reads a long file or note in parts, up to about 240,000 characters. Before, it read only the first 24,000. A source with many facts no longer stops at 60 facts; dense sources use bounded writer batches.
