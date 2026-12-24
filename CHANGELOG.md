@@ -169,6 +169,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A chat that is in task mode opens with its task box at once. Before, it could first show the message box of a normal chat for a moment.
 - On a phone, the page stays when the menu does not load. The menu's place shows what happened and a **Reload** button. Before, an error page replaced the whole dashboard.
 - Small faults on the dashboard. **Ask** shows at once on a new task of an AI employee, and the Tasks tab of an employee shows the full task names. An old link to an employee opens in the team that is open and never changes the workspace. **Account** starts from your saved name, not your email. An employee has the same face on every page. **Create employee** says what is missing. **Files** lists **Pages** only when the deployment has them.
 - A task that a person gets from **Assign a task** in a chat is a normal task in **Work**. Its owner can change its status, comment on it and finish it. A message in the chat names the task and opens it. Work that was handed over in a chat before, and work for an AI employee, opens read-only in Work with **Open chat**. A rejected request is no longer under Done. A direct message shows the other person's name.

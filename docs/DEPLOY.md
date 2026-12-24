@@ -20,7 +20,7 @@ The following files describe the same Worker surface:
 
 ## PR preview wiring
 
-The checked-in preview workflow uses the `preview:deploy` label on same-repository PRs, updates on new heads while that label remains, and destroys the stage on close or merge. Applying that label authorizes subsequent same-repository heads to run with the preview deployment credentials; review the PR before opting in. Forks never enter the credential-bearing job. The old `preview:update-existing` label no longer deploys.
+The checked-in preview workflow uses the `preview:deploy` label on same-repository PRs, updates on new heads while that label remains, and destroys the stage on close or merge. Keep the label until the PR closes: without it, the close does not destroy the stage. Applying that label authorizes subsequent same-repository heads to run with the preview deployment credentials; review the PR before opting in. Forks never enter the credential-bearing job. The old `preview:update-existing` label no longer deploys.
 
 The guard runs from the PR's own checkout: it is a tripwire against mistakes, not a defense against a malicious same-repository writer. The real boundaries must be a Cloudflare token scoped **only to a separate preview account**, and a GitHub Environment named `preview` with required reviewers attached to the deploy job. That Environment attachment is recommended but deliberately **not configured or verified** in this workflow change. The `preview:deploy` label persists across pushes, so new commits deploy without a fresh label; do not treat it as per-commit approval.
 
