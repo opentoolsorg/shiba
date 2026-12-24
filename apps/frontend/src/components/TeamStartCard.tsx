@@ -6,6 +6,7 @@
 import { type AgentJobKind, type BusinessType, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
 import { Check } from "lucide-react";
 import { type JSX, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { lazyView } from "../lazy-view";
 import { TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { BusinessSetup } from "./BusinessSetup";
@@ -142,6 +143,10 @@ function StartFrame({ title, detail, onHide, headingRef, children }: { title: st
 
 const linkClass = "min-h-11 font-medium text-(--text-link) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring)";
 
+const ExampleResult = lazyView(() => import("./ExampleResult").then((m) => ({ default: m.ExampleResult })), {
+  failed: () => <p role="status" className="w-full text-[13px] text-(--fg) sm:pl-9">The example did not load. Reload the page to try again.</p>,
+});
+
 function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, onShown, ...props }: TeamStartCardProps & {
   status: TeamStartStatus;
   saved: Saved;
@@ -156,6 +161,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const [choosing, setChoosing] = useState(false);
   const [picked, setPicked] = useState<string>();
   const [listed, setListed] = useState(false);
+  const [example, setExample] = useState(false);
   const listId = useId();
   const pack = business ? STARTER_PACKS[business.type] : undefined;
   const first = choosing ? undefined : (saved.first ?? business?.firstWork);
@@ -262,7 +268,13 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
                   <span className="block text-[13px] text-(--muted-foreground-1)">{step.detail}</span>
                   {step.id === "result" && first ? <span className="block text-[13px] text-(--muted-foreground-1)">First job: {FIRST_WORK[first].choice}. <button type="button" className={linkClass} onClick={() => choose(undefined)}>Change</button></span> : null}
                 </span>
-                {step.action ? <button type="button" className={`${mainClass} max-sm:ml-9`} onClick={step.action.run}>{step.action.label}</button> : null}
+                {step.action ? (
+                  <span className="flex flex-wrap gap-2 max-sm:ml-9">
+                    <button type="button" className={mainClass} onClick={step.action.run}>{step.action.label}</button>
+                    {step.id === "ai" ? <button type="button" aria-expanded={example} className={viewButtonClass} onClick={() => setExample(!example)}>{example ? "Close the example" : "See an example first"}</button> : null}
+                  </span>
+                ) : null}
+                {step.id === "ai" && example ? <ExampleResult type={business?.type ?? "other"} /> : null}
                 {asksJob ? (
                   <div role="group" aria-label="What should Shiba do first?" className="flex w-full flex-wrap gap-2 sm:pl-9">
                     {choices.map((id) => (

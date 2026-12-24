@@ -51,6 +51,26 @@ describe("the first steps of a workspace", () => {
     screen.getByText("What should Shiba do first?");
   });
 
+  it("shows a finished example before the key, for the type of business or the general type", async () => {
+    open({ ...EMPTY, business: { type: "home-services", website: "", firstWork: "chat" } });
+    const button = await screen.findByRole("button", { name: "See an example first" });
+    expect(screen.queryByRole("region", { name: "Example" })).toBeNull();
+    fireEvent.click(button);
+    await screen.findByRole("heading", { name: "You write to Estimate Writer" });
+    screen.getByText(/^Estimate for Ms\. Lopez/);
+    // The key is still the next thing to do.
+    screen.getByRole("button", { name: "Connect a key" });
+    press("Close the example");
+    expect(screen.queryByRole("region", { name: "Example" })).toBeNull();
+    openStep("Invite your team");
+    expect(screen.queryByRole("button", { name: "See an example first" })).toBeNull();
+    cleanup();
+    open({ ...EMPTY, business: null }, {});
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    press("See an example first");
+    await screen.findByRole("heading", { name: "You write to Customer Reply Writer" });
+  });
+
   it("comes back with its choices when a person asks for the setup again", async () => {
     open({ ...EMPTY, aiReady: true });
     await screen.findByText("1 of 5 steps done");
