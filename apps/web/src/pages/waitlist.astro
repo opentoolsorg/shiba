@@ -185,6 +185,8 @@ const schema = [
 </MarketingPage>
 
 <script>
+  import { formUrl } from '../data/forms';
+
   const form = document.querySelector<HTMLFormElement>('#waitlist-form');
   const status = document.querySelector<HTMLElement>('#form-status');
   const formError = document.querySelector<HTMLElement>('#form-error');
@@ -279,7 +281,7 @@ const schema = [
     try {
       let response: Response;
       try {
-        response = await fetch('/api/waitlist', {
+        response = await fetch(formUrl('/api/waitlist'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

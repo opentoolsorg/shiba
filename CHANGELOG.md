@@ -223,6 +223,7 @@ How to use this file:
 - The home page of the website shows the company brain at work: a found fact, your yes, and an answer with its source.
 - The last block of the home page has two clear buttons. You still light the street with your yes, in a small question from Shiba.
 - **Book a demo** is the main button on the website: in the header, at the top and the end of each page, and on the price cards. **Get early access** is the second one.
+- The early access form on `tryshiba.dev` reaches the server again. Before, the website could not forward it.
 - **Book a demo** is a new page on the website. The owner of the hosted app sees each request on **Home**, under **Requests for access**.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.

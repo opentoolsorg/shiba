@@ -35,6 +35,8 @@ A team workspace can start a 14-day trial with $5 of credits, once, with no card
 
 To sell plans, create one recurring monthly Stripe price for each plan. Set their ids as the Worker secrets `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_BUSINESS` and `STRIPE_PRICE_SCALE`. The price in Stripe must be the same as the price here. A plan without a price id shows as not for sale. Then select the plan events for the webhook, as in [Turn on credits](#turn-on-credits).
 
+When a price changes, move each subscription to the new Stripe price first. Then set the new price id. A renewal on a price id that is not set adds no credits.
+
 A workspace holds one open plan Checkout at a time. A second click reuses it, and a click for another plan ends the open one first. People change or cancel a paid plan in the Billing Portal.
 
 ## Client-owned model keys

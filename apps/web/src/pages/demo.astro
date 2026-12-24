@@ -47,7 +47,7 @@ const schema = { '@context': 'https://schema.org', '@type': 'ContactPage', name:
 						<!-- People do not see this field. The server drops a request that fills it. -->
 						<div class="sr-only" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
 						<p class="problem wide" role="alert" hidden></p>
-						<button type="submit" class="btn">{BOOKING_URL ? 'Continue' : 'Ask for a demo'}</button>
+						<button type="submit" class="btn" disabled>{BOOKING_URL ? 'Continue' : 'Ask for a demo'}</button>
 						<p class="fine wide">We use your details only to answer you. Read our <a href="/privacy/">privacy policy</a>.</p>
 					</form>
 
@@ -74,10 +74,14 @@ const schema = { '@context': 'https://schema.org', '@type': 'ContactPage', name:
 </MarketingPage>
 
 <script>
+	import { formUrl } from '../data/forms';
+
 	const form = document.querySelector<HTMLFormElement>('#demo-form');
 	const sent = document.querySelector<HTMLElement>('#demo-sent');
 	const problem = form?.querySelector<HTMLElement>('.problem');
 	const button = form?.querySelector<HTMLButtonElement>('button');
+	// Off until this script runs, so the form is never posted as a page load.
+	if (button) button.disabled = false;
 
 	form?.addEventListener('submit', async (event) => {
 		event.preventDefault();
@@ -89,7 +93,7 @@ const schema = { '@context': 'https://schema.org', '@type': 'ContactPage', name:
 		problem.hidden = true;
 		button.setAttribute('aria-disabled', 'true');
 		try {
-			const response = await fetch('/api/access-requests', {
+			const response = await fetch(formUrl('/api/access-requests'), {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ email: text('email'), name: `${text('first')} ${text('last')}`, company: text('company'), note: note.filter(Boolean).join(' '), website: text('website') }),
