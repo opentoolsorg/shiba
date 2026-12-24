@@ -416,7 +416,7 @@ Do not:
 - **Book a demo** is the main button of a marketing page, and **Get early access** is the second. Take both from `TALK` in `apps/web/src/data/custom-agents.ts` and `EARLY` in `site-navigation.ts`.
 - The choices on `/waitlist/` must be values that `apps/backend/src/waitlist.ts` accepts, and `/privacy/` lists them.
 - The run time on `/pricing/` uses the rates in `apps/backend/src/sandbox-metering.ts`. Change both together. Move a row out of "Not ready yet" only when the product status page says that it works for a team.
-- The booking link and the setup price are in `apps/web/src/data/custom-agents.ts`. While `CALL_URL` is empty, the buttons go to GitHub. Do not type a price or a booking link in a page.
+- The booking link and the setup price are in `apps/web/src/data/custom-agents.ts`. While `BOOKING_URL` is empty, the demo page shows no calendar. Do not type a price or a booking link in a page.
 - Keep the limits on `/company-brain/` true to `docs/architecture/company-brain.md`. Remove the early access mark only after the feature is on for customers.
 - Set `stage` in `apps/web/src/data/use-cases.ts` to `live` only after that agent passes its live test.
 - Edit API words in `apps/backend/src/v1/openapi-words.json`, then run `pnpm openapi:generate` and `pnpm -C packages/sdk generate:types`.

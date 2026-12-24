@@ -43,7 +43,7 @@ const table: { title: string; rows: Row[] }[] = [
 		{ name: 'Credit', text: 'It pays for computer hours.', cells: ['Not needed', `$${FIRST_LEVEL.creditUsd} to $${LAST_LEVEL.creditUsd} a month`, 'We agree on it'] },
 		{ name: 'Computer hours', text: 'An estimate, for the standard computer.', cells: ['You pay Cloudflare', `${FIRST_LEVEL.hours} to ${LAST_LEVEL.hours} a month`, 'We agree on it'] },
 		{ name: 'More credit', text: 'Add it when you need it.', cells: ['Not needed', topUp, 'We agree on it'] },
-		{ name: 'Try it first', text: 'No card.', cells: ['Free always', `${WORKSPACE_TRIAL_DAYS} days, $${trial.creditUsd} of credit`, 'A demo'] },
+		{ name: 'Try it first', text: 'No card.', cells: ['Free always', `${WORKSPACE_TRIAL_DAYS} days, ${trial.maxPeople} people, $${trial.creditUsd} of credit`, 'A demo'] },
 	] },
 	{ title: 'AI employees', rows: [
 		{ name: 'Ready-made and your own', text: 'Start from a role template, or write the instructions.', cells: true },
@@ -60,7 +60,7 @@ const table: { title: string; rows: Row[] }[] = [
 		{ name: 'Company brain', href: '/company-brain/', text: 'Facts about your company, with their sources.', cells: 'Early access, off by default' },
 	] },
 	{ title: 'Control', rows: [
-		{ name: 'Approval before code and file work', text: 'A person reads the plan, and says yes or no. Routines run alone.', cells: true },
+		{ name: 'Approval before code and file work', text: 'A person reads the plan, and says yes or no. Team routines run alone.', cells: true },
 		{ name: 'Code and file runs', text: 'Invited people can chat and use jobs, but cannot start these runs.', cells: ['The host', 'Not yet', 'The host'] },
 		{ name: 'Roles', text: 'An owner invites any role. An admin invites members.', cells: true },
 		{ name: 'Run credit by person and employee', text: 'Owners and admins see all of it. Members see their own.', cells: ['With credits on', 'Yes', 'With credits on'] },
@@ -155,7 +155,7 @@ const schema = [
 					<a class="btn" href={TALK.href}>{TALK.label}</a>
 					<p class="or">Or <a href={`${EARLY.href}?interest=team-plan`}>get early access</a></p>
 					<ul class="has">
-						<li>First {WORKSPACE_TRIAL_DAYS} days free, no card</li>
+						<li>{WORKSPACE_TRIAL_DAYS}-day trial for up to {trial.maxPeople} people, no card</li>
 						<li>$<span data-show="credit">{FIRST_LEVEL.creditUsd}</span> of credit each month</li>
 						<li>About <span data-show="hours">{FIRST_LEVEL.hours}</span> computer hours each month</li>
 						<li>Up to <span data-show="people">{FIRST_LEVEL.maxPeople}</span> people, with no price for each person</li>
@@ -253,7 +253,12 @@ const schema = [
 	// A click on a price closes the list. The arrow keys only move the choice, and their click has no detail.
 	chooser?.addEventListener('click', (event) => { if (event.target instanceof HTMLInputElement && event.detail) close(); });
 	chooser?.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape' || (event.key === 'Enter' && event.target instanceof HTMLInputElement)) close();
+		if (event.key === 'Escape') close();
+		if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+			// Without this, the same key press lands on the summary and opens the list again.
+			event.preventDefault();
+			close();
+		}
 	});
 	document.addEventListener('pointerdown', (event) => { if (chooser && !chooser.contains(event.target as Node)) chooser.open = false; });
 	chooser?.addEventListener('focusout', (event) => { if (event.relatedTarget && !chooser.contains(event.relatedTarget as Node)) chooser.open = false; });

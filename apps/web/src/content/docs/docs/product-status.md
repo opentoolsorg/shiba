@@ -39,9 +39,11 @@ These features do not work while a team workspace is selected:
 
 - **Turn into task**
 - **What it may do**
-- Automations, routines and the Swarm desk
+- Automations, task routines and the Swarm desk
 - Notification and check-in settings
 - Personal memory sources and project context
+
+An employee in a team workspace can have a [team routine](/docs/routines-and-reminders/#team-routines). It only writes text.
 
 A team asks for files or code from a [room](/docs/collaboration/#ask-an-employee-for-work). An account that joined by invitation [cannot start these runs](/docs/permissions/#what-an-invited-account-cannot-do) today.
 

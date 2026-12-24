@@ -1,6 +1,6 @@
 ---
 import '../styles/crew.css';
-import { WORKSPACE_TRIAL_DAYS } from '@shiba/shared';
+import { WORKSPACE_PLANS, WORKSPACE_TRIAL_DAYS } from '@shiba/shared';
 import Film from '../components/film/Film.astro';
 import HomeBoard from '../components/home/HomeBoard.astro';
 import HomeControl from '../components/home/HomeControl.astro';
@@ -148,7 +148,7 @@ const schema = [
       <div class="top"><h2 id="prices-title">One price for the company, not per person.</h2><p class="lead">Run it yourself for free, always. The Team prices are planned, and not on sale yet. <a href="/pricing/">Compare the plans</a></p></div>
       <div class="prices">
         <article><h3>Free</h3><p class="big">$0<small> always</small></p><p>Cloudflare first, then your own server</p><p class="fine">The whole app, open source. Use your own AI subscription or API key.</p><a class="btn quiet" href="/docs/self-hosting/">Self-host for free</a></article>
-        <article class="mid"><h3>Team</h3><p class="big">$<span data-price>{FIRST_LEVEL.priceUsd}</span><small> a month, or more</small></p><p>For {FIRST_LEVEL.maxPeople} to {LAST_LEVEL.maxPeople} people</p><p class="fine">We host it. Bigger sizes add a forward deployed engineer. First {WORKSPACE_TRIAL_DAYS} days free, no card.</p><a class="btn quiet" href={TALK.href}>{TALK.label}</a></article>
+        <article class="mid"><h3>Team</h3><p class="big">$<span data-price>{FIRST_LEVEL.priceUsd}</span><small> a month, or more</small></p><p>For {FIRST_LEVEL.maxPeople} to {LAST_LEVEL.maxPeople} people</p><p class="fine">We host it. Bigger sizes add a forward deployed engineer. {WORKSPACE_TRIAL_DAYS}-day trial for {WORKSPACE_PLANS.trial.maxPeople} people, no card.</p><a class="btn quiet" href={TALK.href}>{TALK.label}</a></article>
         <article><h3>Enterprise</h3><p class="big">Custom</p><p>For your own systems and limits</p><p class="fine">A forward deployed engineer sets it up with your team, with priority. From {SETUP_PRICE.from}.</p><a class="btn quiet" href={TALK.href}>{TALK.label}</a></article>
       </div>
     </div>
