@@ -10,6 +10,7 @@ import {
   type OrgModelProvider,
   WORKSPACE_AI_DEFAULT_MODELS,
   WORKSPACE_AI_MAX_DAILY_REPLIES,
+  type WorkspaceAiKeyCheck,
   type WorkspaceAiStatus,
 } from "@shiba/shared";
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
@@ -22,17 +23,18 @@ const API = "/api/org/model-keys";
 const FIELD =
   "min-h-11 w-full min-w-0 rounded-lg border border-(--border-1) bg-(--card) px-3 text-[13px] text-(--fg) placeholder-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring) disabled:opacity-50";
 const LABEL = "flex min-w-0 flex-col gap-1.5 text-xs font-medium text-(--fg)";
-/** Where each provider makes a key. */
-const KEY_PAGES: Record<OrgModelProvider, string> = {
-  anthropic: "https://platform.claude.com/settings/keys",
-  openai: "https://platform.openai.com/api-keys",
-  google: "https://aistudio.google.com/apikey",
-  openrouter: "https://openrouter.ai/settings/keys",
-  xai: "https://console.x.ai",
+/** The provider's own pages for an account, for credit and for a key. `site` is the name that a person sees there. */
+const ACCOUNT_PAGES: Record<OrgModelProvider, { site: string; account: string; credit: string; key: string }> = {
+  anthropic: { site: "the Claude Console", account: "https://platform.claude.com/", credit: "https://platform.claude.com/spending/billing", key: "https://platform.claude.com/keys/api-keys" },
+  openai: { site: "the OpenAI Platform", account: "https://platform.openai.com/signup", credit: "https://platform.openai.com/settings/organization/billing", key: "https://platform.openai.com/api-keys" },
+  google: { site: "Google AI Studio", account: "https://aistudio.google.com/", credit: "https://aistudio.google.com/billing", key: "https://aistudio.google.com/api-keys" },
+  openrouter: { site: "OpenRouter", account: "https://openrouter.ai/sign-up", credit: "https://openrouter.ai/settings/credits", key: "https://openrouter.ai/keys" },
+  xai: { site: "the xAI Console", account: "https://console.x.ai/", credit: "https://console.x.ai/team/default/billing", key: "https://console.x.ai/team/default/api-keys" },
 };
 const HINT = "text-[12px] text-(--muted-foreground-1)";
+const SUMMARY = "flex min-h-11 w-fit cursor-pointer items-center text-[13px] font-medium text-(--text-link) hover:underline";
 
-interface ActionResult { ok: boolean; message: string; saved?: true; /** A new key works, so the setup on Home can go on. */ connected?: true }
+interface ActionResult { ok: boolean; message: string; saved?: true; /** The AI answered with the saved key, so the first result is next. */ connected?: true }
 
 interface Form {
   provider: OrgModelProvider;
@@ -61,14 +63,88 @@ async function readStatus(workspaceId: string, signal?: AbortSignal): Promise<Wo
 export const readWorkspaceAiAhead = (workspaceId: string, signal: AbortSignal) =>
   readAhead(memoryKeyOf(workspaceId), signal, () => readStatus(workspaceId, signal));
 
+interface KeyStep { text: string; link: string; href: string }
+
+function keySteps(provider: OrgModelProvider): KeyStep[] {
+  const { site, account, credit, key } = ACCOUNT_PAGES[provider];
+  return [
+    { text: "Open an account for your company.", link: `Open ${site}`, href: account },
+    {
+      // A Google key also answers without billing, but then Google may use and read the messages.
+      text: provider === "google"
+        ? "Set up billing and add credit. Without billing, people at Google may read your messages."
+        : "Add credit with a card. Without credit, the AI does not answer.",
+      link: "Add credit",
+      href: credit,
+    },
+    { text: "Make a key, and copy it at once. The page can show it only one time.", link: "Make a key", href: key },
+  ];
+}
+
+/** For the person who manages the AI account. It has no company name and no key in it. */
+const helperMessage = (provider: OrgModelProvider): string => [
+  `Please help us to connect an AI key from ${ORG_MODEL_PROVIDER_LABELS[provider]} to Shiba.`,
+  "",
+  ...keySteps(provider).map(({ text, href }, index) => `${index + 1}. ${text} ${href}`),
+  "",
+  "Then do one of these two things:",
+  "- Ask me to invite you to Shiba as an admin. Open Settings, then AI and spending, and paste the key there.",
+  "- Give me the key with a password manager.",
+  "Never send the key by email or chat.",
+].join("\n");
+
+/** What a person without a key needs. It folds away when a key is saved. */
+function KeySteps({ provider, dailyReplyLimit, saved }: { provider: OrgModelProvider; dailyReplyLimit: number; saved: boolean }): JSX.Element {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(helperMessage(provider));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <details open={saved ? undefined : true}>
+      <summary className={SUMMARY}>How to get a key from {ORG_MODEL_PROVIDER_LABELS[provider]}</summary>
+      <div className="grid gap-3 text-[13px] text-(--fg)">
+        <p>A ChatGPT or Claude subscription is not an AI key, and it does not pay for one.</p>
+        <ol className="grid gap-1">
+          {keySteps(provider).map(({ text, link, href }, index) => (
+            <li key={href} className="flex flex-wrap items-center gap-x-3">
+              <span className="min-w-56 flex-1">{index + 1}. {text}</span>
+              <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-(--text-link) hover:underline">
+                {link}<span className="sr-only"> (opens a new tab)</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        <p>Then paste the key in the field “AI key” above.</p>
+        <p>A daily limit protects your company: AI employees give at most {dailyReplyLimit.toLocaleString("en-US")} replies a day in total. You can change it in “Models and daily limit”.</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span>Does somebody else manage your AI account?</span>
+          <button type="button" className={viewButtonClass} onClick={() => void copy()}>Copy a message for that person</button>
+          <span role="status" className={HINT}>{copied ? "Copied. Send it to that person." : ""}</span>
+        </div>
+        {copied === false ? (
+          <label className={LABEL}>
+            The message could not be copied. Select the text and copy it yourself.
+            <textarea readOnly rows={10} className={`${FIELD} py-2`} value={helperMessage(provider)} onFocus={(event) => event.target.select()} />
+          </label>
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
 export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithEmployee, onOpenHome }: {
   workspaceId: string;
   canManage: boolean;
   /** Owners and admins a member can ask. */
   managers: readonly string[];
-  /** Opens a chat, offered after a save. Absent while the workspace has no employee. */
+  /** Opens a chat. It is the main button after the AI answered. Absent while the workspace has no employee. */
   onChatWithEmployee?: () => void;
-  /** Offered after a new key works, because the setup goes on there. */
+  /** Offered after the AI answered, because the setup goes on there. */
   onOpenHome?: () => void;
 }): JSX.Element {
   const titleId = useId();
@@ -82,6 +158,11 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   const [busy, setBusy] = useState<"test" | "save" | "remove" | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  // The steps fold away on a save, so the page moves. The buttons and the answer stay in view.
+  useEffect(() => {
+    if (result) actions.current?.scrollIntoView?.({ block: "nearest" });
+  }, [result]);
 
   const request = useCallback(
     <T,>(path: string, init: RequestInit = {}) =>
@@ -137,7 +218,8 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   } else if (!status || !form) {
     content = <p role="status" className={HINT}>Loading AI settings…</p>;
   } else if (!canManage) {
-    const ask = managers.length > 0 ? managers.join(" or ") : "a workspace owner or admin";
+    const people = status.managers ?? managers;
+    const ask = people.length > 0 ? people.join(" or ") : "a workspace owner or admin";
     content = (
       <p className="text-xs text-(--fg)">
         {status.provider
@@ -152,7 +234,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
     const limitValid = /^\d+$/.test(form.dailyReplyLimit) && limit <= WORKSPACE_AI_MAX_DAILY_REPLIES;
     const apiKey = form.apiKey.trim();
     // The defaults are right for a first key. xAI has none, so its model needs an answer.
-    const openDetails = status.provider !== null || WORKSPACE_AI_DEFAULT_MODELS[form.provider] === null;
+    const needsModel = WORKSPACE_AI_DEFAULT_MODELS[form.provider] === null;
     const ready = (stored !== undefined || apiKey !== "") && form.model.trim() !== "";
     const set = (change: Partial<Form>) => {
       typed.current = true;
@@ -161,7 +243,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
     };
 
     const check = () =>
-      request<{ ok: boolean; message: string }>("/test", {
+      request<WorkspaceAiKeyCheck>("/test", {
         method: "POST",
         body: JSON.stringify({
           provider: form.provider,
@@ -170,12 +252,22 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
           backgroundModel: form.backgroundModel,
         }),
       });
-    const test = () => act("test", check);
+    const test = () =>
+      act("test", async () => {
+        const { ok, message } = await check();
+        const inUse = stored && !apiKey && status.provider === form.provider && status.model === form.model;
+        return { ok, message, ...(ok && inUse ? { connected: true } : {}) };
+      });
     const save = (event: FormEvent) => {
       event.preventDefault();
       void act("save", async () => {
+        let checked: WorkspaceAiKeyCheck | undefined;
         if (apiKey) {
-          await request(`/${form.provider}`, { method: "PUT", body: JSON.stringify({ apiKey }) });
+          // The server checks the key with these models, and stores it only if the provider does not refuse it.
+          ({ check: checked } = await request<{ check: WorkspaceAiKeyCheck }>(`/${form.provider}`, {
+            method: "PUT",
+            body: JSON.stringify({ apiKey, model: form.model, backgroundModel: form.backgroundModel }),
+          }));
           // The key is stored from here on, even if the choice below is refused.
           setStatus({
             ...status,
@@ -196,14 +288,10 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
           }),
         });
         show(settings);
-        if (!apiKey) return { ok: true, message: "Saved.", saved: true };
-        // A wrong key stops every reply, so a new one is checked at once. The provider can also be busy, so it stays saved.
-        const checked = await check().catch(() => null);
-        return checked
-          ? checked.ok
-            ? { ok: true, message: `Saved. ${checked.message}`, saved: true, connected: true }
-            : { ok: false, message: `Saved, but it does not work yet. ${checked.message}` }
-          : { ok: true, message: "Saved, but Shiba could not check the key now. Press Test in a minute.", saved: true };
+        if (!checked) return { ok: true, message: "Saved.", saved: true };
+        return checked.ok
+          ? { ok: true, message: `Saved. ${checked.message}`, connected: true }
+          : { ok: true, message: `Saved, but the check is still open. ${checked.message} To check again, press Test.` };
       });
     };
     const remove = async () => {
@@ -221,6 +309,8 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
       });
     };
 
+    const goesOn = result?.connected === true && Boolean(onChatWithEmployee ?? onOpenHome);
+
     content = (
       <form onSubmit={save} className="grid gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -237,12 +327,13 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
               }}
             >
               {ORG_MODEL_PROVIDERS.map((id) => (
-                <option key={id} value={id}>{ORG_MODEL_PROVIDER_LABELS[id]}</option>
+                // Shiba takes the first one itself when nobody chooses, and has models ready for it.
+                <option key={id} value={id}>{ORG_MODEL_PROVIDER_LABELS[id]}{id === ORG_MODEL_PROVIDERS[0] && status.provider === null ? " (a good first choice)" : ""}</option>
               ))}
             </select>
           </label>
           <label className={LABEL}>
-            API key
+            AI key
             <input
               type="password"
               autoComplete="off"
@@ -255,14 +346,9 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
             />
           </label>
         </div>
-        {stored ? null : (
-          <p className={HINT}>
-            A key lets Shiba use your company's account at {label}. An admin of that account can make one.{" "}
-            <a href={KEY_PAGES[form.provider]} target="_blank" rel="noreferrer" className="font-medium text-(--text-link) hover:underline">Get a key from {label}<span className="sr-only"> (opens a new tab)</span></a>
-          </p>
-        )}
-        <details open={openDetails || undefined}>
-          <summary className="flex min-h-11 w-fit cursor-pointer items-center text-[13px] font-medium text-(--text-link) hover:underline">Models and daily limit</summary>
+        <KeySteps key={form.provider} provider={form.provider} dailyReplyLimit={status.dailyReplyLimit} saved={stored !== undefined} />
+        <details open={needsModel || undefined}>
+          <summary className={SUMMARY}>Models and daily limit</summary>
           <div className="grid gap-4 pt-2 sm:grid-cols-2">
           <label className={LABEL}>
             Model for replies
@@ -307,9 +393,10 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
           </p>
           </div>
         </details>
+        <div ref={actions} className="grid scroll-my-4 gap-3">
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primaryButtonClass} disabled={busy !== null || !ready || !limitValid}>
-            {busy === "save" ? "Saving…" : "Save"}
+          <button type="submit" className={goesOn ? `${viewButtonClass} disabled:opacity-50` : primaryButtonClass} disabled={busy !== null || !ready || !limitValid}>
+            {busy === "save" ? (apiKey ? "Checking the key…" : "Saving…") : "Save"}
           </button>
           <button type="button" className={`${viewButtonClass} disabled:opacity-50`} disabled={busy !== null || !ready} onClick={() => void test()}>
             {busy === "test" ? "Testing…" : "Test"}
@@ -320,22 +407,26 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
             </button>
           ) : null}
         </div>
+        {/* It is always in the page, because a screen reader can miss a status that arrives together with its text. */}
+        <p role="status" className={result?.ok ? "text-xs text-(--fg)" : "sr-only"}>{result?.ok ? result.message : ""}</p>
+        {result && !result.ok ? <p role="alert" className="text-xs text-red-600 dark:text-red-400">{result.message}</p> : null}
+        {goesOn || (result?.saved && status.provider && onChatWithEmployee) ? (
+          <div className="flex flex-wrap gap-2">
+            {onChatWithEmployee ? <button type="button" className={goesOn ? primaryButtonClass : viewButtonClass} onClick={onChatWithEmployee}>Chat with an employee</button> : null}
+            {goesOn && onOpenHome ? <button type="button" className={onChatWithEmployee ? viewButtonClass : primaryButtonClass} onClick={onOpenHome}>Go on at Home</button> : null}
+          </div>
+        ) : null}
+        </div>
         {!ready ? (
           <p className={HINT}>
             {stored === undefined && apiKey === "" ? `Paste your ${label} key` : "Type the name of a model"}
             {stored === undefined && apiKey === "" && form.model.trim() === "" ? " and type the name of a model" : ""} to save or test.
           </p>
         ) : null}
-        {result ? (
-          <p role={result.ok ? "status" : "alert"} className={`text-xs ${result.ok ? "text-(--fg)" : "text-red-600 dark:text-red-400"}`}>
-            {result.message}
+        {apiKey || !stored ? (
+          <p className={HINT}>
+            When you press Save, Shiba asks the AI for one very short answer. Your AI account pays for it. A key that does not work is not saved.
           </p>
-        ) : null}
-        {result?.saved && status.provider && (onChatWithEmployee || onOpenHome) ? (
-          <div className="flex flex-wrap gap-2">
-            {result.connected && onOpenHome ? <button type="button" className={primaryButtonClass} onClick={onOpenHome}>Go on at Home</button> : null}
-            {onChatWithEmployee ? <button type="button" className={viewButtonClass} onClick={onChatWithEmployee}>Chat with an employee</button> : null}
-          </div>
         ) : null}
       </form>
     );

@@ -7,6 +7,9 @@ import MarketingPage from '../layouts/MarketingPage.astro';
 
 const description = 'Join the Shiba early access list, and we will email you when the plans go on sale. You can also run Shiba yourself today. It is open source.';
 
+/** The way into the app. The list does not open it. */
+const ACCESS_URL = new URL('/app/?access=request', APP_URL).href;
+
 // The values are the ones that `/api/waitlist` accepts.
 const choices = [
   { value: 'early-access', title: 'Try it myself', text: 'Test Shiba, and say what you think' },
@@ -15,7 +18,7 @@ const choices = [
 ];
 const perks = ['Free to join. No card.', 'We use your email for Shiba news only.', 'Ask us to delete your details at any time.'];
 const ways = [
-  { coat: 'main', state: 'asking', title: 'Ask for an invitation', text: 'The Shiba app is open to invited teams. Open it, and choose “Ask for access”.', label: 'Open the app', href: APP_URL },
+  { coat: 'main', state: 'asking', title: 'Ask for an invitation', text: 'The Shiba app is open to invited teams. Say who you are, and what Shiba should do for you.', label: 'Ask for access', href: ACCESS_URL },
   { coat: 'operations', state: 'done', title: 'Run it yourself', text: 'The code is free, under AGPL-3.0-only. You pay your own providers for hosting and AI models.', label: 'Read the guide', href: '/docs/self-hosting/' },
   { coat: 'engineering', state: 'idle', title: 'Have it built with you', text: `A Shiba engineer works with your team, and sets up an agent for your job. From ${SETUP_PRICE.from}.`, label: 'See custom agents', href: '/custom-agents/' },
 ] as const;
@@ -88,10 +91,13 @@ const schema = [
           <fieldset id="interest" role="radiogroup" aria-labelledby="interest-label">
             <legend id="interest-label">What do you want?</legend>
             {choices.map((choice) => (
-              <label class="choice">
-                <input type="radio" name="interest" value={choice.value} required />
-                <span><b>{choice.title}</b><small>{choice.text}</small></span>
-              </label>
+              <>
+                <label class="choice">
+                  <input type="radio" name="interest" value={choice.value} required />
+                  <span><b>{choice.title}</b><small>{choice.text}</small></span>
+                </label>
+                {choice.value === 'early-access' && <p class="fine way-in">This list does not open the app. To try Shiba, <a href={ACCESS_URL}>ask for access in the app</a>.</p>}
+              </>
             ))}
             <p id="interest-error" class="field-error" hidden></p>
           </fieldset>
@@ -139,8 +145,8 @@ const schema = [
         <div id="joined" class="joined" tabindex="-1" hidden>
           <div class="cheer"><Crew coat="main" state="love" /></div>
           <h2>You are on the list.</h2>
-          <p>We will email you with Shiba news. You do not need to do more.</p>
-          <div class="row"><a class="btn" href="/use-cases/">See what Shiba does</a><a class="btn quiet" href="/docs/getting-started/">Read the first steps</a></div>
+          <p>We will email you with Shiba news. This list does not open the app. To try Shiba, ask for access in the app. Access is by invitation, so we cannot promise it.</p>
+          <div class="row"><a class="btn" href={ACCESS_URL}>Ask for access</a><a class="btn quiet" href="/use-cases/">See what Shiba does</a><a class="btn quiet" href="/docs/getting-started/">Read the first steps</a></div>
         </div>
       </div>
 
@@ -344,6 +350,7 @@ const schema = [
   :is([type='checkbox'], [type='radio']) { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
   .choice { display: flex; align-items: center; gap: .9rem; min-height: 64px; margin: 0; padding: .6rem 1rem; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line2); font-weight: 400; line-height: 1.3; cursor: pointer; transition: box-shadow .15s ease; }
   .choice + .choice { margin-top: 8px; }
+  .way-in { margin: .5rem 1rem .9rem; }
   .choice b { display: block; font-weight: 560; }
   .choice small { color: var(--muted); font-size: .92rem; }
   .choice:has(:checked) { box-shadow: inset 0 0 0 2px var(--accent); }

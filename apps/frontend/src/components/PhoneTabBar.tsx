@@ -59,7 +59,8 @@ export function PhoneTabBar({ activeView, teamSelected, needsYouCount, moreOpen,
   // Not drawn at all beside the computer menu, so each page has one button there.
   if (!phoneWidth || keyboardOpen) return null;
   const activeArea = areaForView(activeView).id;
-  const tabs = areasForScope({ team: teamSelected }).filter((area) => area.id !== "settings" && !MORE_MENU_AREAS.includes(area.id));
+  // A phone has room for five words, so Skills stays in More here.
+  const tabs = areasForScope({ team: teamSelected }).filter((area) => area.id !== "settings" && area.id !== "skills" && !MORE_MENU_AREAS.includes(area.id));
   return (
     <nav
       aria-label="Main pages"

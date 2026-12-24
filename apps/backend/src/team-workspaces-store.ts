@@ -224,6 +224,17 @@ export async function validatePendingTeamInvitation(env: StoreEnv, token: string
   return row ? { invitationId: row.invitation_id, workspaceId: row.workspace_id, issuerUserId: row.issuer_user_id } : null;
 }
 
+/** Who invited a person, and to what. The confirmation email names both, so a person can see an invitation that they do not know. */
+export async function readInvitationSource(env: StoreEnv, invitationId: string): Promise<{ workspaceName: string; inviter: string } | null> {
+  await ensureTeamWorkspacesSchema(env);
+  return await env.AGENT_AUDIT.prepare(`SELECT workspace.name AS workspaceName, invitation.issuer_user_id AS inviter
+    FROM team_workspace_invitations invitation JOIN team_workspaces workspace
+    ON workspace.tenant_id=invitation.tenant_id AND workspace.workspace_id=invitation.workspace_id
+    WHERE invitation.tenant_id=? AND invitation.invitation_id=?`)
+    .bind(COLLAB_TENANT_ID, invitationId)
+    .first<{ workspaceName: string; inviter: string }>();
+}
+
 /** Recheck the pinned enrollment before sending or consuming email verification. */
 export async function isPendingTeamEnrollmentCurrent(env: StoreEnv, input: { invitationId: string; workspaceId: string; email: string }, now = Date.now()): Promise<boolean> {
   await ensureTeamWorkspacesSchema(env);

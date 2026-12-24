@@ -15,6 +15,9 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Home** shows an example before the AI key is connected. **See an example first** opens a message and a finished answer for your type of business. The label says that it was written in advance.
+- **Settings → AI and spending** shows three steps to get an AI key from each provider, with links. **Copy a message for that person** gives the same steps to somebody else who manages the AI account. The message has no key in it.
+- After the first answer of an AI employee and under a finished job, an owner or admin sees the next step of the setup, with a button to **Home**.
 - Routines for the AI employees of a team. In **Tasks**, an owner or admin writes what the employee must do and chooses the days and the time. The employee then starts by itself. Its result shows there and on **Home** under **From routines**. **Run now** starts a routine at once. A routine has no apps, no web access and no files. Only the AI provider that the company chose reads its words. Each run counts as one AI reply of the company. An employee can have 5 routines and a workspace 20. This needs the database step `0120_team_routines.sql`.
 - Shiba is ready for 14 types of small business, such as home services, restaurants, clinics, real estate, accounting and law offices. **Home** asks one question about the type. Then it adds AI employees that fit, shows up to three facts to fill in, and adds careful rules for that type to the workspace instructions. A clinic, a law office, an accountant and a school also see what they must not paste. Each new employee has an example message in its chat, so a person gets a first draft without any data of their own. Teams that chose "Local business" keep it. No database step.
 - **Hire employee** starts with ready employees for the type of business. Open one, read it, test it and save it. Only the test needs an AI key. **Suggest jobs for my business** gives four ideas that fit the text about your company. There are 16 new templates, such as **Estimate Writer**, **Payment Reminder Writer**, **Listing Writer** and **Job Ad Writer**.
@@ -170,6 +173,10 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A person whose first invitation ended before they confirmed their email can sign up with a new invitation. The old account, its password and its sessions are removed.
+- An invitation or confirmation link that does not work says why in the app, and offers **Ask for a new link**.
+- After a refused AI key or an account without credit, the message goes back into the box, and an owner or admin gets **Open AI settings**. A failed message no longer counts as the first result.
+- Without an AI key, a member reads the name of the person who invited them, and not of the first owner.
 - The company brain reads a long file or note in parts, up to about 230,000 characters. Before, it read only the first 24,000. When the model cuts its answer short, Shiba retries smaller parts or keeps complete claims; dense sources use bounded writer batches.
 - An installation made with Alchemy runs its file, webhook and email queues. Before, only the scheduled jobs queue had a consumer, so work in the other queues waited. Set `BETTER_AUTH_VERIFICATION_FROM` to a sender address of your own before you upgrade. Waiting emails go out after the upgrade, and an address that fails five times gets no more emails. PR previews run the queues too.
 - A chat that is in task mode opens with its task box at once. Before, it could first show the message box of a normal chat for a moment.
@@ -215,6 +222,11 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- Shiba tests a new AI key with one very short answer before it saves the key. A refused key or an account without credit is not saved, and an older key that works stays in use.
+- **Get started** in a team always opens the setup on **Home**, also after **Hide**. The older setup form for a team task is gone.
+- **Not for me** skips **Connect one app** and **Invite your team**, so a business with one person can finish the setup. A reload keeps the answers of the setup.
+- A new member gets a first job that fits the type of business. For a clinic and other businesses with private data, **Home** and **Jobs** say what must not be pasted.
+- Emails from Shiba have a clear layout with the logo, a title, one button and a dark version, and the sender shows as **Shiba**. The invitation says who invites you, what Shiba is, what happens next and how long the link lives. The confirmation email names the workspace and the person who invited you.
 - Workers Logs are on for the Shiba Worker and the installer. Cloudflare keeps application logs and errors for up to 7 days in your own account. Query strings are redacted and automatic invocation logs stay off, because URLs can hold sign-in codes, search text or private share-link credentials.
 - The first request to a new copy of the server is faster, and the background tasks read far less from the database.
 - The pricing page has three cards. **Free** is Shiba that you host yourself, for $0. **Team** has a list of sizes, from $49 to $999 a month, and shows the credit, the computer hours and the people of each size. **Enterprise** has a custom price. Plans from $199 have help from a forward deployed engineer, who also sets up the first workflow. Plans from $499 and Enterprise have it with priority. The Starter plan is now $49 a month for 10 people with $15 of credit. The Business plan is $99 for 25 people, and the Scale plan has 60 people. The Team prices are planned, and not on sale yet.
