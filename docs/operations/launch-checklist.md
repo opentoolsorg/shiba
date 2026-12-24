@@ -6,10 +6,12 @@ honest about employee profiles, artifact output, connected-app authority, local
 machines, browser/computer sessions, receipts, and which collaboration paths are
 still review-only.
 
-Read-only audit artifact. No deploy was run to produce this. Deploy is
-`alchemy.run.ts` (primary); `apps/backend/wrangler.jsonc` is the rollback path.
-Secrets are never in either file. They ride through `wrangler secret put` or
-alchemy `secrets()` environment bindings.
+Read-only audit artifact. No deploy was run to produce this. Deploys use only
+Wrangler, with `apps/backend/wrangler.jsonc` (see [DEPLOY.md](../DEPLOY.md)).
+Secrets are never in that file. Set them with `wrangler secret put`.
+
+Alchemy was removed in December 2026. The notes below that name it are from
+before that and no longer apply.
 
 Legend: **[REQ]** launch-blocking · **[LANE]** required only if that lane is used.
 
@@ -170,10 +172,10 @@ is set. `isPublicRequest` only exempts GET static pages + `POST /api/waitlist`.
 ## 5. Deploy (operator runs — not part of this audit)
 
 ```sh
-# primary
-pnpm deploy:alchemy          # pnpm build && alchemy deploy
-# rollback
-cd apps/backend && npx wrangler deploy
+# Each merge to main deploys production. To start the same deploy by hand:
+gh workflow run deploy-worker.yml
+# To return to the version before:
+npx wrangler rollback --config apps/backend/wrangler.jsonc
 ```
 
 ## 6. Post-deploy verify (read-only)
@@ -215,7 +217,7 @@ curl -s https://app.tryshiba.dev/api/setup/status \
 npx wrangler tail --status error
 ```
 
-## 7. Known alchemy ↔ wrangler mismatches (audit findings — fix or accept)
+## 7. Known alchemy ↔ wrangler mismatches (closed: Alchemy was removed)
 
 1. ~~`worker_loaders` **LOADER**~~ — fixed: `Cloudflare.WorkerLoader("LOADER")` in
    `alchemy.run.ts`; drift check collects `worker_loaders`.
