@@ -237,7 +237,7 @@ export function DiffView({
                 <div>Run ID: {activeRun.runId}</div>
                 <div>{formatTimeAgo(activeRun.createdAt)}</div>
                 <div className="flex justify-end gap-2">
-                  {onOpenInWork ? <button type="button" onClick={() => onOpenInWork(activeRun.runId)} className="mt-1 min-h-11 rounded px-2 font-sans text-xs underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Open in Work</button> : null}
+                  {onOpenInWork ? <button type="button" onClick={() => onOpenInWork(activeRun.runId)} className="mt-1 min-h-11 rounded px-2 font-sans text-xs underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Open in All tasks</button> : null}
                   {onOpenEvidence ? <button type="button" onClick={() => onOpenEvidence(activeRun.runId)} className="mt-1 min-h-11 rounded px-2 font-sans text-xs underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Evidence</button> : null}
                 </div>
               </div>

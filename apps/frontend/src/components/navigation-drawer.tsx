@@ -2,15 +2,13 @@ import type { ComponentPropsWithRef, JSX, ReactNode } from "react";
 import { Dialog, DialogContent } from "./ui/Dialog";
 
 /** The menu as a drawer, on a small screen. */
-export function NavigationDrawer({ containerRef, onClose, ...props }: Omit<ComponentPropsWithRef<"aside">, "ref"> & {
-  containerRef?: (node: HTMLElement | null) => void;
+export function NavigationDrawer({ onClose, ...props }: Omit<ComponentPropsWithRef<"aside">, "ref"> & {
   onClose?: () => void;
 }): JSX.Element {
   return (
     <Dialog defaultOpen modal="trap-focus" onOpenChange={(next) => { if (!next) onClose?.(); }}>
       <DialogContent
         position="none"
-        ref={containerRef}
         {...props}
         className="shiba-navigation-sheet fixed inset-y-0 left-0 z-50 h-dvh max-h-none w-[min(340px,calc(100vw-1rem))] max-w-none rounded-none border-y-0 border-l-0 shadow-none"
       />

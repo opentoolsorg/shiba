@@ -114,7 +114,7 @@ export function NeedsYouView({
           ) : failed.length > 0 || truncated || liveWaiting ? null : (
             <EmptyState icon={CheckCheck} title="Nothing needs you" description="Approvals, questions and problems appear here." headingLevel={2} className="py-16" />
           )}
-          {truncated ? <p className="text-xs text-(--muted-foreground-2)">There can be more than this list shows. Look in Work and Chats too.</p> : null}
+          {truncated ? <p className="text-xs text-(--muted-foreground-2)">There can be more than this list shows. Look in All tasks and in your chats too.</p> : null}
           {approvals ? <History decided={approvals.decided.filter((approval) => matches(approval, query))} onOpenInWork={approvals.onOpenInWork} /> : null}
         </div>
       </div>
@@ -160,7 +160,7 @@ function History({ decided, onOpenInWork }: { decided: StoredApproval[]; onOpenI
                   <div key={approval.approvalId} className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1"><DecidedApprovalRow approval={approval} /></div>
                     {onOpenInWork ? (
-                      <button type="button" className={`${workLinkClass} mt-3 mr-4 shrink-0`} onClick={() => onOpenInWork(approval)}>Open in Work</button>
+                      <button type="button" className={`${workLinkClass} mt-3 mr-4 shrink-0`} onClick={() => onOpenInWork(approval)}>Open in All tasks</button>
                     ) : null}
                   </div>
                 ))}

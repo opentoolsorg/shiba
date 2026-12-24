@@ -764,7 +764,7 @@ const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sende
       ) : card ? null : (
         <MessageBody body={workTask?.text ?? item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(item)} markdown={isEmployeeAnswer(item)} />
       )}
-      {workTask && !editing ? <a href={workTask.href} onClick={(event) => on.openTask(event, workTask.taskId)} className={`${viewButtonClass} mt-1 w-fit`}>Open in Work</a> : null}
+      {workTask && !editing ? <a href={workTask.href} onClick={(event) => on.openTask(event, workTask.taskId)} className={`${viewButtonClass} mt-1 w-fit`}>Open in All tasks</a> : null}
       {pending ? <span role="status" className="mt-0.5 text-[12px] text-(--muted-foreground-2)">Sending…</span> : null}
       {(item.attachments ?? []).length > 0 ? (
         <ul aria-label="Attachments" className={`mt-1 flex w-full flex-wrap gap-1.5 ${own ? "justify-end" : ""}`}>
@@ -2301,9 +2301,9 @@ function ScopedCollaborationView({
         await api(`/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages`, request("POST", {
           body: `@user:${owner.userId} has a new task: ${title}\n${workTaskUrl(taskWorkspaceId, saved.id, window.location.origin)}`,
         }));
-        toast.success("Task assigned. It is in Work.");
+        toast.success("Task assigned. It is in All tasks.");
       } catch {
-        toast.error("The task is in Work, but the message to this chat was not sent.");
+        toast.error("The task is in All tasks, but the message to this chat was not sent.");
       }
     });
   };
@@ -3202,7 +3202,7 @@ function ScopedCollaborationView({
                     <TabsPanel value="work" id="collaboration-panel-work" keepMounted className="p-3">
                       <h3 className="mb-1 text-xs font-semibold">Handoffs</h3>
                       <p className="mb-3 text-[12px] text-(--muted-foreground-2)">{assignsPerson
-                        ? `Everyone in this workspace can see the task in Work.${selectedForTask > 0 ? " The selected messages and notes stay in this chat." : ""}`
+                        ? `Everyone in this workspace can see the task in All tasks.${selectedForTask > 0 ? " The selected messages and notes stay in this chat." : ""}`
                         : handoffSelectionSummary(selectedMessageIds.length, selectedMemoryIds.length)}</p>
                       {!canStartRuns && <div role="note" className="mb-3 space-y-2 rounded-md border border-(--border-1) p-3 text-xs">
                         <p>Assign a task to a person here. To ask an employee, mention it in the chat. It answers there with the company&apos;s AI key.</p>

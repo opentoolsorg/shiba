@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
-import { ArrowUp, Check, ChevronDown, CircleDot, LoaderCircle, Mic, PanelLeft, SquareArrowOutUpRight } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, CircleDot, LoaderCircle, Mic, SquareArrowOutUpRight } from "lucide-react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { RetainedRun, StoredApproval } from "../types";
 import type { EmployeeRole } from "../employee-roles";
@@ -308,8 +308,6 @@ export function TasksHomeView({
   onSubmit,
   onOpenRun,
   onOpenApproval,
-  onToggleAgents,
-  agentsOpen = true,
   route = {},
   onOpenModels,
   onOpenProviders,
@@ -343,8 +341,6 @@ export function TasksHomeView({
   onAutomationDraft?: (prompt: string) => void;
   onOpenRun?: (runId: string) => void;
   onOpenApproval?: (approvalId: string) => void;
-  onToggleAgents?: () => void;
-  agentsOpen?: boolean;
 }): JSX.Element {
   const [liveQuestions, setLiveQuestions] = useState<TasksHomeQuestion[]>([]);
   const [liveExtras, setLiveExtras] = useState<TasksHomeItem[]>([]);
@@ -484,20 +480,9 @@ export function TasksHomeView({
       {/* Top Header Bar for the tasks page */}
       <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center justify-between border-b border-(--border-1) bg-(--bg) px-4 sm:px-6">
         <div className="flex items-center gap-2.5">
-          {onToggleAgents ? (
-            <button
-              type="button"
-              onClick={onToggleAgents}
-              aria-label={agentsOpen ? "Hide employees sidebar" : "Show employees sidebar"}
-              title={agentsOpen ? "Hide employees sidebar" : "Show employees sidebar"}
-              className="inline-flex size-7 touch:size-11 items-center justify-center rounded text-(--muted-foreground-2) hover:bg-(--secondary) hover:text-(--fg) transition-colors focus-visible:outline-2 focus-visible:outline-(--ring)"
-            >
-              <PanelLeft className="size-4" aria-hidden="true" />
-            </button>
-          ) : null}
           <span className="font-display text-[15px] text-(--fg) font-medium">Shiba Workspace</span>
           <span className="text-(--muted-foreground-3) font-mono text-xs">/</span>
-          <span className="text-xs text-(--muted-foreground-2) font-medium">Tasks</span>
+          <span className="text-xs text-(--muted-foreground-2) font-medium">Task queue</span>
         </div>
         <div className="flex items-center gap-3 text-[12px] font-mono text-(--muted-foreground-2)">
           <span className="inline-flex items-center gap-1.5">

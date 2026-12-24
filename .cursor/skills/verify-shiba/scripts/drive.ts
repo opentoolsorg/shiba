@@ -67,7 +67,7 @@ try {
   page.setDefaultNavigationTimeout(navigationTimeout);
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: navigationTimeout });
   const skip = page.getByRole("button", { name: "Skip setup" });
-  const work = page.getByRole("navigation", { name: "Workspace areas", exact: true }).getByRole("button", { name: "Chats", exact: true });
+  const work = page.getByRole("navigation", { name: "Workspace areas", exact: true }).getByRole("button", { name: /^Agents/ });
   await skip.or(work).first().waitFor({ timeout: 30000 });
   if (await skip.isVisible()) await skip.click();
   await openAppView(page, "Chats");

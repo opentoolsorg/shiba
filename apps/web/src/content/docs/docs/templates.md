@@ -9,7 +9,7 @@ A template gives you a ready-made role and instructions to adapt. Choose one tha
 
 ## Hire from a template
 
-1. Open **Employees** and select the **Templates** tab.
+1. Open **Agents → All agents** and select the **Templates** tab.
 2. Choose a category, or search. **My templates** shows your saved employees.
 3. Select **Details** to read the instructions.
 4. Select **Hire**. Shiba creates the employee in this workspace.
@@ -32,7 +32,7 @@ The new employee has no tool access. **Hire** connects no account, installs no s
 To bring a pack or a bundle into a workspace:
 
 1. Switch to the personal or team workspace that you want.
-2. Open **Employees**, select **Import**, and open **Paste import**.
+2. Open **Agents → All agents**, select **Import**, and open **Paste import**.
 3. Paste the text and read it.
 4. Select **Create employee from pack**.
 
@@ -44,7 +44,7 @@ Treat imported instructions as untrusted. Check the tools, data and outside acti
 
 ## Import an agent from another tool
 
-Shiba can read an agent definition or a package manifest. It turns the file into an employee for you to review. Both options are in **Employees**, under **Import**.
+Shiba can read an agent definition or a package manifest. It turns the file into an employee for you to review. Both options are in **Agents → All agents**, under **Import**.
 
 | Option | Use it for |
 | --- | --- |

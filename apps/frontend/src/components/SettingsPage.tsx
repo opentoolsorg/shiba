@@ -263,8 +263,6 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   initialSection?: string;
   onSectionChange?: (section: string) => void;
   onBack?: () => void;
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
   onNavigate?: (view: AppNavView) => void;
   onOpenSessions?: () => void;
   onFocusRestore?: () => void;
@@ -370,8 +368,6 @@ export function SettingsPage({
   initialSection = "workspace",
   onSectionChange,
   onBack,
-  sidebarCollapsed,
-  onToggleSidebar,
   onNavigate,
   onSignOut,
   actorId,
@@ -411,7 +407,7 @@ export function SettingsPage({
   const currentLabel = getSectionLabel(activeSection);
   const mainCardContent = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Settings" view={currentLabel} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
+      <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Settings" view={currentLabel}>
         {onBack ? (
           <button
             type="button"

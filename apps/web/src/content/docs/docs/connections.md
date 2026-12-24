@@ -11,7 +11,7 @@ Use this page to let an AI employee work in the apps your team already uses. Sta
 | --- | --- | --- |
 | Model connection | Which AI service does the work. | **Providers** in **Settings** |
 | App connection | Which account Shiba may sign in to, such as a project tracker. | **Apps**. To check or remove an account, open **Apps → Advanced → Accounts and access**. |
-| Employee permissions | Which tools and resources one employee may use. | Personal: **Employees → What it may do**. Team: the **Review … permissions** button on the shared account. |
+| Employee permissions | Which tools and resources one employee may use. | Personal: **Agents → What it may do**. Team: the **Review … permissions** button on the shared account. |
 
 A connected account gives no employee access. A person gives access to each employee. A team workspace does not get your personal account. It needs its own account, which an owner or admin connects.
 
@@ -22,7 +22,7 @@ A connected account gives no employee access. A person gives access to each empl
 1. Open **Apps** and find the app.
 2. Read its setup status. A listed app is an option, not a connected account.
 3. Sign in with the account you want the employee to use.
-4. Open **Employees → What it may do**. Grant the employee the tools and resources it needs.
+4. Open **Agents → What it may do**. Grant the employee the tools and resources it needs.
 5. Give the employee a small task. Check the result before you rely on it.
 
 To see your accounts and their state, open **Settings → Connections**.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState, type JSX } from "react";
+import { useEffect, useMemo, useReducer, useState, type JSX, type ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
 import type { LibraryResponse } from "@shiba/shared";
 import { readPinned, writePinned } from "../../agent-pins";
@@ -29,9 +29,9 @@ const GRID_CLASS: Record<ViewMode, string> = {
   list: "flex flex-col gap-2",
 };
 
-type LibraryViewProps = { workspaceId?: string | null; agents?: CustomAgentWire[]; onNewThread?: (agentId: string) => void; newThreadDisabledReason?: string; onAddFiles?: () => void; onOpen?: (target: LibraryTarget) => void };
+type LibraryViewProps = { workspaceId?: string | null; agents?: CustomAgentWire[]; onNewThread?: (agentId: string) => void; newThreadDisabledReason?: string; pages?: ReactNode; onAddFiles?: () => void; onOpen?: (target: LibraryTarget) => void };
 
-export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisabledReason, onAddFiles, onOpen }: LibraryViewProps = {}): JSX.Element {
+export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisabledReason, pages, onAddFiles, onOpen }: LibraryViewProps = {}): JSX.Element {
   const [data, setData] = useState<LibraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -102,7 +102,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
   const showTabs = data !== null && !error && (visible.length > 0 || typeFilter !== "all");
 
   return <div className="flex min-h-0 flex-1 overflow-hidden bg-(--bg) text-(--fg)">
-    <LibrarySidebar data={data} section={section} onSection={setSection} query={query} onQuery={setQuery} agentLooks={agentLooks} pinned={pinned} onTogglePin={togglePin} onNewThread={onNewThread} newThreadDisabledReason={newThreadDisabledReason} />
+    <LibrarySidebar data={data} section={section} onSection={setSection} query={query} onQuery={setQuery} agentLooks={agentLooks} pinned={pinned} onTogglePin={togglePin} onNewThread={onNewThread} newThreadDisabledReason={newThreadDisabledReason} pages={pages} />
     <div className="flex min-w-0 flex-1 flex-col">
     <LibraryTopBar title={sectionTitle(section, data)} canBack={history.index > 0} canForward={history.index < history.stack.length - 1} onBack={() => setHistory((h) => ({ ...h, index: h.index - 1 }))} onForward={() => setHistory((h) => ({ ...h, index: h.index + 1 }))} view={view} onView={setView} selectMode={selectMode} onSelectMode={() => { setSelectMode((on) => !on); setSelected(new Set()); setSaveError(false); }} onAddFiles={onAddFiles} />
     <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-4">

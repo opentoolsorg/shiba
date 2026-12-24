@@ -59,12 +59,12 @@ describe("CustomAgentsView", () => {
 
   it("leaves the list to the panel beside it on a computer, and shows it when that panel is closed", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [{ id: "a", slug: "a", version: 1, config: { name: "Atlas", instructions: "Help." } }] })));
-    const view = render(<CustomAgentsView onToggleSidebar={vi.fn()} sidebarCollapsed={false} />);
+    const view = render(<CustomAgentsView listBeside />);
     expect((await screen.findByRole("list", { name: "Saved employees" })).className).toContain("lg:hidden");
-    expect(screen.getByText(/Pick an employee in the list/)).toBeTruthy();
-    view.rerender(<CustomAgentsView onToggleSidebar={vi.fn()} sidebarCollapsed />);
+    expect(screen.getByText(/Pick an agent in the list/)).toBeTruthy();
+    view.rerender(<CustomAgentsView />);
     expect(screen.getByRole("list", { name: "Saved employees" }).className).not.toContain("lg:hidden");
-    expect(screen.queryByText(/Pick an employee in the list/)).toBeNull();
+    expect(screen.queryByText(/Pick an agent in the list/)).toBeNull();
   });
 
   it.each(["view", "chat", "manage", "error"])("gates card actions with the access endpoint's %s level", async (level) => {
@@ -520,7 +520,7 @@ describe("CustomAgentsView", () => {
     });
     hire();
     expect(screen.getByRole("button", { name: "Create employee" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Agents" }));
 
     await chooseCardAction("Reviewer", "Edit employee");
     expect(screen.getByDisplayValue("Reviewer")).toBeTruthy();
@@ -949,7 +949,7 @@ describe("the short hire form", () => {
       stubHire();
       render(<CustomAgentsView draftScope="owner-a" />);
       await open();
-      fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+      fireEvent.click(screen.getByRole("button", { name: "Back to Agents" }));
       fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
       fireEvent.click(screen.getByRole("button", { name: "Continue your saved draft" }));
       expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Half done");
@@ -1187,7 +1187,7 @@ describe("employee directory and hire design", () => {
     // The edit form replaces the list, so no employee can be opened in the middle of an edit.
     expect(screen.getByRole("heading", { name: "Edit employee" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ledger" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Agents" }));
     expect((screen.getByRole("button", { name: "Ledger" }) as HTMLButtonElement).disabled).toBe(false);
     expect(onOpenEmployee).toHaveBeenCalledTimes(1);
   });

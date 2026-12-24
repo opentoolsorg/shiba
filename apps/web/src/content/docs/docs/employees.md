@@ -5,7 +5,7 @@ description: Create an AI employee for a job you repeat. Set its role, instructi
 
 An AI employee is a saved profile for a job you want help with. It brings its name, instructions, model and task settings to every conversation. Use this page to create one, give it work and control what it can use.
 
-Open **Employees** in the dashboard to manage your employees. Not sure which job to give one first? See [jobs you can start with](/docs/jobs/).
+Open **Agents → All agents** in the dashboard to manage your employees. Not sure which job to give one first? See [jobs you can start with](/docs/jobs/).
 
 **Personal and team workspaces differ.** **Turn into task** and **What it may do** work only in your personal workspace today. In a team workspace, you ask for work in a [group chat](/docs/collaboration/#ask-an-employee-for-work), and an owner or admin gives access to apps.
 
@@ -28,7 +28,7 @@ GTM, HR and Support roles are also available. A role describes a responsibility.
 
 ## Create an employee
 
-1. Open **Employees** and select **Hire employee**. To start from a ready-made profile, open the **Templates** tab instead.
+1. Open **Agents → All agents** and select **Hire employee**. To start from a ready-made profile, open the **Templates** tab instead.
 2. Answer **What takes your time every week?** in your own words. Shiba suggests a **Role** from your words. You can change it.
 3. Enter a **Name** and select **Create employee**.
 
@@ -81,7 +81,7 @@ A template cannot send campaigns, update customer records or make payments by it
 
 ## Use the employee's page
 
-**Employees** lists your employees by department. The ones that need you are first, then the ones that work. Select a department name to close or open it. Search looks at the name, the job and the department.
+**Agents** lists your employees by department. The ones that need you are first, then the ones that work. Select a department name to close or open it. Search looks at the name, the job and the department.
 
 Select an employee to open its page. The chat is in the middle, and three tabs are at the right. On a small screen, the tabs are above the chat.
 
@@ -119,7 +119,7 @@ In your personal workspace, the status comes from the employee's conversations. 
 Open the menu at the top of the employee's page.
 
 - **Edit profile** changes the instructions, the role and the other settings. **Edit avatar** changes the picture.
-- **Archive employee** takes it out of use and keeps its conversation history. Find it in the **Archived** tab of **Employees**, then select **Restore**.
+- **Archive employee** takes it out of use and keeps its conversation history. Find it in the **Archived** tab of **Agents → All agents**, then select **Restore**.
 - **Delete employee** removes it.
 
 **Warning:** You cannot undo a delete. Archive the employee if you might need it again.

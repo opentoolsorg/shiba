@@ -210,7 +210,7 @@ describe("WorkView", () => {
   });
   it("renders one title and counts open tasks", () => {
     render(<WorkView runs={mockRuns} storedApprovals={mockApprovals} />);
-    expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["Work"]);
+    expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["All tasks"]);
     expect(screen.getByText(/3 open/)).toBeTruthy();
     const running = screen.getByRole("region", { name: "In progress - 1" });
     expect(running.querySelector("summary")?.textContent).toBe("In progress1 item");

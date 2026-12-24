@@ -252,8 +252,6 @@ export interface AutomationsViewProps {
   initialDraft?: { prompt: string; repoUrl: string } | null;
   onDraftSaved?: () => void;
   scope?: Scope;
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
   selectedAutomationId?: string | null;
   onSelectAutomation?: (id: string) => void;
   /** Reports the loaded list so the context panel can show the same automations. */
@@ -267,8 +265,6 @@ export function AutomationsView({
   initialDraft,
   onDraftSaved,
   scope = "personal",
-  sidebarCollapsed = false,
-  onToggleSidebar,
   selectedAutomationId = null,
   onSelectAutomation,
   onAutomationsChange,
@@ -510,7 +506,7 @@ export function AutomationsView({
 
   return (
     <MainCard className={className}>
-      <ViewHeader workspace={scopeLabel} section="Automations" view={tabLabel} count={automations && automations.length > 0 ? String(automations.length) : undefined} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
+      <ViewHeader workspace={scopeLabel} section="Automations" view={tabLabel} count={automations && automations.length > 0 ? String(automations.length) : undefined}>
         <div className="ml-auto flex flex-wrap items-center justify-between gap-2 max-sm:w-full sm:justify-end">
           <label className="relative flex w-full items-center sm:w-48">
             <Search className="absolute left-2.5 size-3.5 text-(--muted-foreground-1) pointer-events-none" />

@@ -65,7 +65,7 @@ const mockThreads: WebThread[] = [
 describe("AgentsPanel", () => {
   it("pins the chief tile first without static role group headings", () => {
     render(<AgentsPanel active="" agents={mockAgents} threads={mockThreads} />);
-    const list = screen.getByRole("list", { name: "Employees" });
+    const list = screen.getByRole("list", { name: "Agents" });
     expect(list.querySelector("h3")).toBeNull();
     expect(screen.getByRole("button", { name: /Shiba threads/ })).toBeTruthy();
     const content = list.textContent ?? "";
@@ -76,25 +76,21 @@ describe("AgentsPanel", () => {
     const onScopeChange = vi.fn();
     const onNewAgent = vi.fn();
     const onNewChat = vi.fn();
-    const onSearchAll = vi.fn();
     render(
       <AgentsPanel
         active="agent-1"
         onNewAgent={onNewAgent}
         onNewChat={onNewChat}
-        onSearchAll={onSearchAll}
         agents={mockAgents}
         threads={mockThreads}
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Chats" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Search employees" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Agents" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Search agents" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     expect(onNewChat).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Search all" }));
-    expect(onSearchAll).toHaveBeenCalledOnce();
-    const newBtn = screen.getByRole("button", { name: "New employee" });
+    const newBtn = screen.getByRole("button", { name: "Add an agent" });
     expect(newBtn).toBeTruthy();
     fireEvent.click(newBtn);
     expect(onNewAgent).toHaveBeenCalledOnce();
@@ -102,6 +98,24 @@ describe("AgentsPanel", () => {
     expect(screen.queryByRole("button", { name: "Personal" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Workspace" })).toBeNull();
     expect(onScopeChange).not.toHaveBeenCalled();
+  });
+
+  it("opens Needs you from above the agents, with a count only while something waits", () => {
+    const onOpen = vi.fn();
+    const { rerender } = render(<AgentsPanel active="" agents={mockAgents} waiting={{ count: 2, active: false, onOpen }} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Needs you ?2$/ }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    rerender(<AgentsPanel active="" agents={mockAgents} waiting={{ count: 0, active: false, onOpen }} />);
+    expect(screen.getByRole("button", { name: "Needs you" })).toBeTruthy();
+  });
+
+  it("links the area's other pages under the agents, and marks the open one", () => {
+    const onOpen = vi.fn();
+    render(<AgentsPanel active="" agents={mockAgents} pages={[{ label: "All agents", active: true, onOpen: vi.fn() }, { label: "Group chats", active: false, onOpen }]} />);
+    const pages = within(screen.getByRole("navigation", { name: "Agents pages" }));
+    expect(pages.getByRole("button", { name: "All agents" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(pages.getByRole("button", { name: "Group chats" }));
+    expect(onOpen).toHaveBeenCalledOnce();
   });
 
   it("renders real custom agents without static owner or workspace subtitles", () => {
@@ -193,8 +207,8 @@ describe("AgentsPanel", () => {
         threads={mockThreads}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
-    const search = screen.getByPlaceholderText("Search employees…");
+    fireEvent.click(screen.getByRole("button", { name: "Search agents" }));
+    const search = screen.getByPlaceholderText("Search agents…");
     fireEvent.change(search, { target: { value: "Research" } });
     expect(screen.getByText("Literature review")).toBeTruthy();
     expect(screen.getByText("Competitor analysis")).toBeTruthy();
@@ -212,8 +226,8 @@ describe("AgentsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true }));
     expect(screen.queryByText("Competitor analysis")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
-    const search = screen.getByPlaceholderText("Search employees…");
+    fireEvent.click(screen.getByRole("button", { name: "Search agents" }));
+    const search = screen.getByPlaceholderText("Search agents…");
     fireEvent.change(search, { target: { value: "Competitor analysis" } });
     expect(screen.getByText("Competitor analysis")).toBeTruthy();
     expect(screen.queryByText("Literature review")).toBeNull();
@@ -311,8 +325,8 @@ describe("AgentsPanel", () => {
         threads={mockThreads}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
-    const search = screen.getByRole("searchbox", { name: "Filter employees" });
+    fireEvent.click(screen.getByRole("button", { name: "Search agents" }));
+    const search = screen.getByRole("searchbox", { name: "Filter agents" });
     fireEvent.change(search, { target: { value: "research" } });
     expect(screen.getByText("Literature review")).toBeTruthy();
     expect(screen.getByText("Competitor analysis")).toBeTruthy();
@@ -445,7 +459,7 @@ describe("AgentsPanel", () => {
     expect(screen.queryByText("Shiba")).toBeNull();
     expect(screen.queryByText("Default session")).toBeNull();
     expect(screen.queryByRole("button", { name: "Jobs" })).toBeNull();
-    expect(screen.getByText("No employees yet")).toBeTruthy();
+    expect(screen.getByText("No agents yet")).toBeTruthy();
   });
 
   it("filters agents using the search input", () => {
@@ -456,8 +470,8 @@ describe("AgentsPanel", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
-    const input = screen.getByPlaceholderText("Search employees…");
+    fireEvent.click(screen.getByRole("button", { name: "Search agents" }));
+    const input = screen.getByPlaceholderText("Search agents…");
     fireEvent.change(input, { target: { value: "Lead" } });
 
     expect(screen.getByText("Engineering Lead")).toBeTruthy();
@@ -477,8 +491,8 @@ describe("AgentsPanel", () => {
         threads={[{ id: "orphan", name: "Archived employee thread", agentName: "web:user:orphan", updatedAt: 500, metadata: { customAgentId: "archived-agent" } }]}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Show Unavailable employee threads", expanded: false }));
-    const orphanGroup = screen.getByRole("group", { name: "Unavailable employee threads" });
+    fireEvent.click(screen.getByRole("button", { name: "Show Unavailable agent threads", expanded: false }));
+    const orphanGroup = screen.getByRole("group", { name: "Unavailable agent threads" });
     expect(orphanGroup.textContent).toContain("Archived employee thread");
     expect(screen.queryByRole("button", { name: "New chat with Unavailable employee" })).toBeNull();
     expect(screen.getByRole("group", { name: "Shiba threads" }).textContent).not.toContain("Archived employee thread");
@@ -508,9 +522,9 @@ describe("AgentsPanel", () => {
         agents={mockAgents}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
-    fireEvent.change(screen.getByPlaceholderText("Search employees…"), { target: { value: "zzz" } });
-    expect(screen.getByText("No matching employees")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Search agents" }));
+    fireEvent.change(screen.getByPlaceholderText("Search agents…"), { target: { value: "zzz" } });
+    expect(screen.getByText("No matching agents")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Hire your first teammate" })).toBeNull();
   });
 
@@ -563,8 +577,8 @@ describe("AgentsPanel", () => {
       first.unmount();
       panel();
       expect(screen.getByRole("button", { name: /^Sales/, expanded: false }).textContent).toBe("Sales3");
-      fireEvent.click(screen.getByRole("button", { name: "Search employees" }));
-      const search = screen.getByRole("searchbox", { name: "Filter employees" });
+      fireEvent.click(screen.getByRole("button", { name: "Search agents" }));
+      const search = screen.getByRole("searchbox", { name: "Filter agents" });
       fireEvent.change(search, { target: { value: "lead finder" } });
       expect(names("Sales")).toEqual(["Milo Working"]);
       fireEvent.change(search, { target: { value: "SUPPORT" } });
