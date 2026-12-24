@@ -7,6 +7,8 @@
  * Triggers:
  * - files and notes: the end of `runIngestionJob` (knowledge-ingestion.ts), after chunks commit;
  *   a kept meeting summary is a note (`POST /api/brain/meetings/:id/keep`), so it follows this path;
+ * - files and notes from before the brain was turned on: the `brain.backfill` scheduled job
+ *   (`brain-backfill.ts`);
  * - synced Slack and Teams rooms: the `brain.rooms` scheduled job (`brain-rooms.ts`).
  *
  * The job keeps the version fence of `runIngestionJob`: it writes nothing when a newer
@@ -26,6 +28,7 @@ import { enqueue, type QueuePayload } from "../platform/queues.js";
 import { collaborationWorkspaceFor } from "./brain-access.js";
 import { resolveEntity } from "./brain-entities.js";
 import { extractSourceClaims } from "./brain-extract.js";
+import { BrainSourceReads } from "./brain-source-reads.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
 import { autoAcceptTrustedClaims } from "./brain-trusted.js";
 
@@ -77,12 +80,14 @@ export async function setCompanyBrainEnabled(
   userId: string,
   now = Date.now(),
 ): Promise<void> {
-  await env.AGENT_AUDIT.prepare(
-    `INSERT INTO brain_workspace_settings (workspace_id, enabled, updated_by, updated_at) VALUES (?,?,?,?)
-     ON CONFLICT(workspace_id) DO UPDATE SET enabled=excluded.enabled, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
-  )
-    .bind(workspaceId, enabled ? 1 : 0, userId, now)
-    .run();
+  await env.AGENT_AUDIT.batch([
+    // First, because it acts only while the saved switch is still off.
+    ...(enabled ? [new BrainSourceReads(env.AGENT_AUDIT).forgetDroppedJobs(workspaceId)] : []),
+    env.AGENT_AUDIT.prepare(
+      `INSERT INTO brain_workspace_settings (workspace_id, enabled, updated_by, updated_at) VALUES (?,?,?,?)
+       ON CONFLICT(workspace_id) DO UPDATE SET enabled=excluded.enabled, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
+    ).bind(workspaceId, enabled ? 1 : 0, userId, now),
+  ]);
 }
 
 interface SourceText {
@@ -110,11 +115,16 @@ export async function scheduleBrainExtraction(
   message: BrainExtractMessage,
 ): Promise<void> {
   if (!(await companyBrainOnFor(env, message.workspaceId))) return;
+  const { workspaceId, sourceKind, sourceId, version } = message;
   try {
+    // A job the queue refuses throws here and gets no lease, so the next backfill run tries it again.
     if (env.INGEST_QUEUE)
       await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
+    if (sourceKind !== "room")
+      await new BrainSourceReads(env.AGENT_AUDIT).markSourceQueued(workspaceId, sourceKind, sourceId, version);
     // With no queue the job runs now, still through the workspace's writer.
-    else await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
+    if (!env.INGEST_QUEUE)
+      await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
   } catch (error) {
     console.error(
       "brain extraction could not be scheduled",
@@ -130,7 +140,7 @@ async function knowledgeSourceText(
   const table = message.sourceKind === "file" ? "files" : "notes";
   const nameColumn = message.sourceKind === "file" ? "name" : "title";
   const source = await env.AGENT_AUDIT.prepare(
-    `SELECT ${nameColumn} AS name, version, scope, created_by, updated_at FROM ${table} WHERE id=? AND workspace_id=? AND archived_at IS NULL`,
+    `SELECT ${nameColumn} AS name, version, scope, created_by FROM ${table} WHERE id=? AND workspace_id=? AND archived_at IS NULL`,
   )
     .bind(message.sourceId, message.workspaceId)
     .first<{
@@ -138,14 +148,13 @@ async function knowledgeSourceText(
       version: number;
       scope: string;
       created_by: string;
-      updated_at: number;
     }>();
   if (!source || Number(source.version) !== message.version) return null;
   const chunks = await env.AGENT_AUDIT.prepare(
-    "SELECT text FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version=? ORDER BY ordinal",
+    "SELECT text, created_at FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version=? ORDER BY ordinal",
   )
     .bind(message.sourceKind, message.sourceId, message.version)
-    .all<{ text: string }>();
+    .all<{ text: string; created_at: number }>();
   const text = joinChunks(chunks.results.map((row) => row.text));
   if (!text.trim()) return null;
   return {
@@ -153,7 +162,8 @@ async function knowledgeSourceText(
     label: `${message.sourceKind} "${String(source.name).slice(0, 120)}"`,
     scope: source.scope === "workspace" ? "workspace" : "personal",
     createdBy: String(source.created_by),
-    statedAt: Number(source.updated_at) || Date.now(),
+    // Not `updated_at`: a rename or a move changes it, and old facts would then look new.
+    statedAt: chunks.results[0]!.created_at,
   };
 }
 
@@ -257,6 +267,12 @@ export async function writeBrainClaims(
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
   if (read?.textHash !== (await sourceTextHash(source)))
     throw new Error("Brain source changed while it was read; retry the job.");
+  // A version can be read again: the queue can deliver a job twice, and the backfill reads all files
+  // of an install that used the brain before it had the ledger. A person may have undone or
+  // corrected a fact of the first read, so facts of a later read wait for review.
+  const readBefore =
+    message.sourceKind !== "room" &&
+    (await store.hasSourceClaims(message.sourceKind, message.sourceId, message.version));
   if (message.sourceKind !== "room")
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
   const result: BrainExtractionResult = { ...empty };
@@ -335,13 +351,18 @@ export async function writeBrainClaims(
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
     return { ...empty, skipped: "stale" };
   }
-  const autoAccepted = await autoAcceptTrustedClaims(
-    env,
-    store,
-    message.workspaceId,
-    { kind: message.sourceKind, id: message.sourceId },
-    matched,
-  );
+  const autoAccepted = readBefore
+    ? 0
+    : await autoAcceptTrustedClaims(
+        env,
+        store,
+        message.workspaceId,
+        { kind: message.sourceKind, id: message.sourceId },
+        matched,
+      );
   if (autoAccepted) result.autoAccepted = autoAccepted;
+  // Last, so a job that failed, or skipped its source above, leaves the source unread.
+  if (message.sourceKind !== "room")
+    await new BrainSourceReads(env.AGENT_AUDIT).markSourceRead(message.workspaceId, message.sourceKind, message.sourceId, message.version);
   return result;
 }

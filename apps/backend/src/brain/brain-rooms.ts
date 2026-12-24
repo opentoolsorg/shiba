@@ -10,7 +10,7 @@ import type { Env } from "../env.js";
 import { enqueue } from "../platform/queues.js";
 import { brainWorkspaceForCollaboration } from "./brain-access.js";
 import { BRAIN_ROOM_BATCH_MESSAGES, companyBrainEnabled } from "./brain-ingest.js";
-import { BrainStore } from "./brain-store.js";
+import { BrainSourceReads } from "./brain-source-reads.js";
 
 export const BRAIN_ROOMS_PER_TICK = 25;
 /** Message text that one room job takes, about four model calls. */
@@ -48,7 +48,7 @@ export function roomWindowSize(
 
 export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number> {
   if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return 0;
-  const store = new BrainStore(env.AGENT_AUDIT, () => now);
+  const reads = new BrainSourceReads(env.AGENT_AUDIT, () => now);
   // Only rooms whose backfill is done: backfill brings in a room's whole history, older than the
   // look-back, so a room that finishes backfill starts from its first message. The least
   // recently visited rooms go first, so quiet rooms cannot fill every tick. Only workspaces that
@@ -69,7 +69,7 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
   let queued = 0;
   for (const link of links.results) {
     const workspaceId = brainWorkspaceForCollaboration(link.workspace_id);
-    const newestRead = await store.roomCursor(workspaceId, link.room_id);
+    const newestRead = await reads.roomCursor(workspaceId, link.room_id);
     const unread = await env.AGENT_AUDIT.prepare(
       `SELECT m.message_id, m.created_at, length(m.body) AS chars FROM collaboration_messages m
        WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=? AND m.deleted_at IS NULL AND m.sender_kind='human'
@@ -92,7 +92,7 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
     const window = unread.results.slice(0, roomWindowSize(unread.results, ROOM_WINDOW_CHARS));
     if (!window.length) {
       // Nothing new: note the visit so this room goes to the back of the queue.
-      await store.markRoomRead(workspaceId, link.room_id, [], BRAIN_ROOM_LATE_MS);
+      await reads.markRoomRead(workspaceId, link.room_id, [], BRAIN_ROOM_LATE_MS);
       continue;
     }
     const message = {
@@ -114,7 +114,7 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
       );
       continue;
     }
-    await store.markRoomRead(workspaceId, link.room_id, window, BRAIN_ROOM_LATE_MS);
+    await reads.markRoomRead(workspaceId, link.room_id, window, BRAIN_ROOM_LATE_MS);
     queued += 1;
   }
   return queued;

@@ -316,7 +316,7 @@ describe("BrainView", () => {
     expect(calls.find((call) => call.url === "/api/brain/settings" && call.body)?.body).toEqual({
       enabled: true,
     });
-    expect(screen.getByText(/Files and notes saved before Company brain was on/)).toBeTruthy();
+    expect(screen.getByText(/also reads the files and notes you already have, a few at a time/)).toBeTruthy();
     expect(screen.queryByText(/Needs your review/)).toBeNull();
     expect(screen.getByRole("form", { name: "Add a fact" })).toBeTruthy();
   });

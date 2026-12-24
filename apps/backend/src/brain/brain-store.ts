@@ -1,6 +1,6 @@
 /**
  * The only writer of the company brain tables (migration 0107_company_brain.sql), except
- * `brain_vectors` (`brain-vectors.ts`).
+ * `brain_vectors` (`brain-vectors.ts`) and the read ledger (`brain-source-reads.ts`).
  * Reads here are unfiltered by viewer: callers must pass rows through `brain-access.ts`
  * before anything leaves the Worker.
  */
@@ -447,6 +447,17 @@ export class BrainStore {
       .bind(workspaceId, entityId, predicate)
       .all<BrainClaimRow>();
     return rows.results;
+  }
+
+  /** Does any claim come from this version of a file or note, in any status? */
+  async hasSourceClaims(kind: BrainSourceKind, sourceId: string, version: number): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        "SELECT 1 AS hit FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? LIMIT 1",
+      )
+      .bind(kind, sourceId, version)
+      .first<{ hit: number }>();
+    return Boolean(row);
   }
 
   /**
@@ -1261,50 +1272,5 @@ export class BrainStore {
       )
       .bind(entityId, workspaceId, claimId)
       .run();
-  }
-
-  async roomCursor(workspaceId: string, roomId: string): Promise<number> {
-    const row = await this.db
-      .prepare(
-        "SELECT last_message_at FROM brain_source_cursors WHERE workspace_id=? AND room_id=?",
-      )
-      .bind(workspaceId, roomId)
-      .first<{ last_message_at: number }>();
-    return row?.last_message_at ?? 0;
-  }
-
-  /**
-   * Note a room visit. With messages, record their ids as read and move the cursor to the
-   * newest message time; ids older than the look-back go, since no window reads that far back.
-   */
-  async markRoomRead(
-    workspaceId: string,
-    roomId: string,
-    messages: Array<{ message_id: string; created_at: number }>,
-    lookBackMs: number,
-  ): Promise<void> {
-    const now = this.now();
-    const newest = messages.reduce((top, row) => Math.max(top, row.created_at), 0);
-    await this.db.batch([
-      ...messages.map((row) =>
-        this.db
-          .prepare(
-            "INSERT OR IGNORE INTO brain_room_reads (workspace_id,room_id,message_id,created_at) VALUES (?,?,?,?)",
-          )
-          .bind(workspaceId, roomId, row.message_id, row.created_at),
-      ),
-      this.db
-        .prepare(
-          `INSERT INTO brain_source_cursors (workspace_id,room_id,last_message_at,updated_at) VALUES (?,?,?,?)
-         ON CONFLICT(workspace_id,room_id) DO UPDATE SET last_message_at=MAX(last_message_at, excluded.last_message_at), updated_at=excluded.updated_at`,
-        )
-        .bind(workspaceId, roomId, newest, now),
-      this.db
-        .prepare(
-          `DELETE FROM brain_room_reads WHERE workspace_id=? AND room_id=? AND created_at <
-           (SELECT last_message_at FROM brain_source_cursors WHERE workspace_id=? AND room_id=?) - ?`,
-        )
-        .bind(workspaceId, roomId, workspaceId, roomId, lookBackMs),
-    ]);
   }
 }

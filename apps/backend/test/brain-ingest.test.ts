@@ -1,3 +1,4 @@
+import type { BrainExtractMessage } from "@shiba/shared";
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { acceptBrainClaim, stateBrainFact } from "../src/brain/brain-confirm.js";
@@ -8,6 +9,7 @@ import {
 } from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
+import { BrainSourceReads } from "../src/brain/brain-source-reads.js";
 import { BrainStore } from "../src/brain/brain-store.js";
 import {
   createBrainChatTools,
@@ -22,7 +24,8 @@ import {
 } from "../src/brain/brain-writer.js";
 import { sourceTextParts } from "../src/brain/brain-extract.js";
 import type { Env } from "../src/env.js";
-import { archiveFile, insertFileRecord, updateFileDetails } from "../src/files/files-store.js";
+import { archiveFile, insertFileRecord, restoreFile, updateFileDetails } from "../src/files/files-store.js";
+import { BRAIN_BACKFILL_PER_TICK, tickBrainBackfill } from "../src/brain/brain-backfill.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
 import { createToolRegistry } from "../src/mcp-gateway.js";
 import {
@@ -43,6 +46,7 @@ const EVE = "eve@example.test";
 const DAY = 24 * 60 * 60 * 1000;
 const databases: DatabaseSync[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const database of databases.splice(0)) database.close();
 });
 
@@ -133,6 +137,18 @@ async function fixture(options: { brain?: boolean } = {}) {
   }
   return { env, sqlite, workspaceId, ingest, replies, vectors, acceptAll };
 }
+
+/** Gives the install an ingest queue and returns the brain jobs it takes, in order. */
+function withQueue(env: Env): BrainExtractMessage[] {
+  const jobs: BrainExtractMessage[] = [];
+  (env as { INGEST_QUEUE?: unknown }).INGEST_QUEUE = {
+    send: async (body: unknown) => void jobs.push(parseBrainExtractMessage(body)!),
+  };
+  return jobs;
+}
+
+/** Moves the clock; `afterEach` puts it back. */
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 const role = (value: string, statedOn?: string): Claim => ({
   subject: "Ada Lovelace",
@@ -470,6 +486,171 @@ describe("company brain extraction and reads", () => {
     ).toMatchObject({ found: false });
   });
 
+  it("reads the files a workspace already had once the brain is on, each version once", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    await f.ingest("workspace", [role("CTO")]);
+    // The model finds no fact in this one. It is read all the same.
+    await f.ingest("workspace", []);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    expect(await tickBrainBackfill(f.env)).toBe(2);
+    expect(f.sqlite.prepare("SELECT value, status FROM brain_claims").all()).toEqual([
+      { value: "CTO", status: "pending" },
+    ]);
+    // A file saved while the brain is on is read at once, so the backfill has nothing to do.
+    await f.ingest("workspace", [role("Chief architect")]);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+    later(DAY);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+  });
+
+  it("queues a file again a day after every try of its job failed", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    await f.ingest("workspace", [role("CTO")]);
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    const jobs = withQueue(f.env);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      vi.mocked(f.env.AI!.run).mockRejectedValueOnce(new Error("Workers AI is down"));
+      await expect(runBrainExtractionWrite(f.env, jobs[0]!)).rejects.toThrow("Workers AI is down");
+    }
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+    later(DAY);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    expect(jobs).toHaveLength(2);
+    expect(await runBrainExtractionWrite(f.env, jobs[1]!)).toMatchObject({ pending: 1 });
+    later(DAY);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+  });
+
+  it("with no queue, runs a job that failed again after a day, not in the next run", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    await f.ingest("workspace", [role("CTO")]);
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    vi.mocked(f.env.AI!.run).mockRejectedValueOnce(new Error("Workers AI is down"));
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+    later(DAY);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    expect(f.sqlite.prepare("SELECT value FROM brain_claims").all()).toEqual([{ value: "CTO" }]);
+  });
+
+  it("reads a file whose job ran while the brain was off as soon as it is on again", async () => {
+    const f = await fixture();
+    const jobs = withQueue(f.env);
+    await f.ingest("workspace", [role("CTO")]);
+    // Saving "on" again changes nothing: the job still waits in the queue.
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    expect(await runBrainExtractionWrite(f.env, jobs[0]!)).toMatchObject({ skipped: "disabled" });
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    expect(jobs).toHaveLength(2);
+  });
+
+  it("reads a file that was archived while its job waited, after someone restores it", async () => {
+    const f = await fixture();
+    const jobs = withQueue(f.env);
+    const file = await f.ingest("workspace", [role("CTO")]);
+    await archiveFile(f.env, file.id);
+    expect(await runBrainExtractionWrite(f.env, jobs[0]!)).toMatchObject({ skipped: "stale" });
+    later(DAY);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+    await restoreFile(f.env, file.id);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+  });
+
+  it("keeps a new version unread when the job of the old version ends after it is queued", async () => {
+    const f = await fixture();
+    const jobs = withQueue(f.env);
+    const file = await f.ingest("workspace", [role("CTO")]);
+    f.sqlite.prepare("UPDATE files SET version=2 WHERE id=?").run(file.id);
+    f.sqlite.prepare("UPDATE knowledge_chunks SET version=2 WHERE source_id=?").run(file.id);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    await new BrainSourceReads(f.env.AGENT_AUDIT).markSourceRead(f.workspaceId, "file", file.id, 1);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+    later(DAY);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    expect(jobs.map((job) => job.version)).toEqual([1, 2, 2]);
+  });
+
+  it("does not read a file again when its job ended before the queue call returned", async () => {
+    const f = await fixture();
+    (f.env as { INGEST_QUEUE?: unknown }).INGEST_QUEUE = {
+      send: async (body: unknown) => runBrainExtractionWrite(f.env, parseBrainExtractMessage(body)!),
+    };
+    await f.ingest("workspace", [role("CTO")]);
+    later(DAY);
+    expect(await tickBrainBackfill(f.env)).toBe(0);
+  });
+
+  it("backfills a bounded batch, every workspace in turn, and tries a refused job again", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, "ws_small", true, ADA);
+    const add = (id: string, workspaceId: string, at: number, archived: number | null = null, text = true) => {
+      f.sqlite.prepare(
+        `INSERT INTO files (id,workspace_id,scope,name,mime,size,r2_key,sha256,created_by,version,created_at,updated_at,archived_at,ingestion_state)
+         VALUES (?,?,'workspace',?,'text/plain',1,?,'s',?,1,?,?,?,'done')`,
+      ).run(id, workspaceId, id, id, ADA, at, at, archived);
+      if (text)
+        f.sqlite.prepare(
+          "INSERT INTO knowledge_chunks (id,workspace_id,scope,source_kind,source_id,ordinal,text,sha256,version,created_at) VALUES (?,?,'workspace','file',?,0,'text','s',1,?)",
+        ).run(`chunk-${id}`, workspaceId, id, at);
+    };
+    for (let index = 0; index < BRAIN_BACKFILL_PER_TICK + 5; index += 1) add(`big-${index}`, f.workspaceId, 1000 + index);
+    add("small", "ws_small", 1);
+    add("archived", "ws_small", 2, 3);
+    add("picture", "ws_small", 4, null, false);
+    const sent: string[] = [];
+    let refuse = true;
+    (f.env as { INGEST_QUEUE?: unknown }).INGEST_QUEUE = {
+      send: async (body: unknown) => {
+        const sourceId = parseBrainExtractMessage(body)!.sourceId;
+        if (refuse && sourceId === "small") throw new Error("queue is full");
+        sent.push(sourceId);
+      },
+    };
+    const newest = (from: number, count: number) => Array.from({ length: count }, (_, index) => `big-${from - index}`);
+    await tickBrainBackfill(f.env);
+    expect(sent.splice(0)).toEqual(newest(BRAIN_BACKFILL_PER_TICK + 4, BRAIN_BACKFILL_PER_TICK - 1));
+    refuse = false;
+    await tickBrainBackfill(f.env);
+    expect(sent.splice(0).sort()).toEqual([...newest(5, 6), "small"].sort());
+    await tickBrainBackfill(f.env);
+    expect(sent).toEqual([]);
+  });
+
+  it("keeps the decisions of a person when a trusted file is read a second time", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const file = await f.ingest("workspace", []);
+    await store.setTrustedSource(f.workspaceId, "file", file.id, true, ADA);
+    const read = (claims: Claim[]) => {
+      f.replies.push(claims);
+      return runBrainExtractionWrite(f.env, {
+        type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file", sourceId: file.id, version: 1,
+      });
+    };
+    const atlas = { subject: "Ada Lovelace", subjectKind: "person", predicate: "works_on", value: "Atlas", object: "Atlas", objectKind: "project" };
+    expect(await read([role("Head of sales"), atlas])).toMatchObject({ autoAccepted: 2 });
+    const idOf = (value: string) =>
+      (f.sqlite.prepare("SELECT id FROM brain_claims WHERE value=?").get(value) as { id: string }).id;
+    const correct = async (correction: Extract<BrainWriteOp, { kind: "correction" }>["correction"]) =>
+      (await runBrainWrite(f.env, f.workspaceId, { kind: "correction", actor: ADA, correction })).status;
+    expect(await correct({ action: "undo_auto_accept", claimId: idOf("Head of sales") })).toBe(200);
+    expect(await correct({ action: "edit_claim", claimId: idOf("Atlas"), value: "Apollo" })).toBe(200);
+    // An install that used the brain before the ledger: its backfill reads the same version again.
+    f.sqlite.prepare("DELETE FROM brain_source_reads").run();
+    f.replies.push([role("Head of sales"), atlas]);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    const current = f.sqlite.prepare("SELECT value FROM brain_claims WHERE status='current'").all();
+    expect(current).toEqual([{ value: "Apollo" }]);
+  });
+
   it("never shows the model a secret that starts where a chunk of the file starts", async () => {
     const f = await fixture();
     const secret = "hunter2-correct-horse";
@@ -485,6 +666,21 @@ describe("company brain extraction and reads", () => {
     expect(prompts.join()).not.toContain(secret);
     // The overlap of two chunks is read once.
     expect(prompts.join().split("is for Atlas")).toHaveLength(2);
+  });
+
+  it("dates a fact from the text of its file, not from a later rename", async () => {
+    const f = await fixture();
+    await setCompanyBrainEnabled(f.env, f.workspaceId, false, ADA);
+    vi.setSystemTime(Date.parse("2026-01-10T00:00:00Z"));
+    const file = await f.ingest("workspace", []);
+    vi.setSystemTime(Date.parse("2026-12-10T00:00:00Z"));
+    await updateFileDetails(f.env, file.id, { name: "old org chart.md" });
+    await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
+    f.replies.splice(0, f.replies.length, [role("Engineer")]);
+    expect(await tickBrainBackfill(f.env)).toBe(1);
+    expect(f.sqlite.prepare("SELECT stated_at FROM brain_claims").get()).toEqual({
+      stated_at: Date.parse("2026-01-10T00:00:00Z"),
+    });
   });
 
   it("makes one record when two writes look for the same new person at the same time", async () => {
@@ -763,14 +959,19 @@ describe("company brain extraction and reads", () => {
           "SELECT predicate, value, status, confirmed_by FROM brain_claims WHERE source_id=? AND status<>'rejected' ORDER BY predicate",
         )
         .all(sourceId);
-    const rerun = (sourceId: string) =>
-      runBrainExtractionWrite(f.env, {
+    let version = 1;
+    const saveAgain = (sourceId: string) => {
+      version += 1;
+      f.sqlite.prepare("UPDATE files SET version=? WHERE id=?").run(version, sourceId);
+      f.sqlite.prepare("UPDATE knowledge_chunks SET version=? WHERE source_id=?").run(version, sourceId);
+      return runBrainExtractionWrite(f.env, {
         type: "brain-extract",
         workspaceId: f.workspaceId,
         sourceKind: "file",
         sourceId,
-        version: 1,
+        version,
       });
+    };
     // Off by default: nothing is accepted without a person.
     const trusted = await f.ingest("workspace", [role("Head of engineering", "2026-01-01")]);
     const other = await f.ingest("workspace", [team("Platform")]);
@@ -779,7 +980,7 @@ describe("company brain extraction and reads", () => {
     ]);
     await store.setTrustedSource(f.workspaceId, "file", trusted.id, true, ADA);
     f.replies.push([role("Head of engineering", "2026-01-01")]);
-    expect(await rerun(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 0, autoAccepted: 1 });
+    expect(await saveAgain(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 0, autoAccepted: 1 });
     expect(rows(trusted.id)).toEqual([
       { predicate: "role", value: "Head of engineering", status: "current", confirmed_by: `auto:${ADA}` },
     ]);
@@ -790,7 +991,7 @@ describe("company brain extraction and reads", () => {
     // A trusted fact whose accept would disagree with an accepted one waits for a person too.
     await f.acceptAll();
     f.replies.push([role("Head of engineering", "2026-01-01"), team("Data")]);
-    expect(await rerun(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 1 });
+    expect(await saveAgain(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 1 });
     expect(rows(trusted.id)).toContainEqual({
       predicate: "team",
       value: "Data",
@@ -806,7 +1007,7 @@ describe("company brain extraction and reads", () => {
     // Once the file is no longer trusted, its new facts wait for review again.
     await store.setTrustedSource(f.workspaceId, "file", trusted.id, false, ADA);
     f.replies.push([{ ...role("Board member"), predicate: "note" }]);
-    expect(await rerun(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 0 });
+    expect(await saveAgain(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 0 });
     expect(rows(trusted.id)).toContainEqual({
       predicate: "note",
       value: "Board member",

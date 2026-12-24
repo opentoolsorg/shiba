@@ -170,8 +170,8 @@ function BrainFirstRun(): JSX.Element {
         <li>Accept the facts that are right. Shiba uses only accepted facts.</li>
       </ol>
       <p className="text-xs text-(--muted-foreground-2)">
-        Files and notes saved before Company brain was on are not read. Edit or upload one again
-        to have it read. You can also add a fact you know below.
+        Shiba also reads the files and notes you already have, a few at a time. You can also add
+        a fact you know below.
       </p>
     </section>
   );
@@ -753,7 +753,7 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
           title="Company brain is off for this workspace"
           description={
             gate.canEdit
-              ? "Turn it on to let Shiba learn facts from this workspace's files, notes and synced chats. People review every fact before it is used. You can turn it off in Settings → General."
+              ? "Turn it on to let Shiba learn facts from this workspace's files, notes and synced chats. It also reads the files and notes you already have. People review every fact before it is used. You can turn it off in Settings → General."
               : "Ask a workspace owner or admin to turn it on in Settings → General."
           }
           action={
