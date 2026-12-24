@@ -182,6 +182,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.
+- **Settings → Archived** shows archived tasks. It offers no **Restore** for them, because Shiba cannot restore a task yet.
+- A sandbox test and an OAuth client registration with a wrong request body now get a clear 400 answer instead of a server error.
 - The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
 - In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
