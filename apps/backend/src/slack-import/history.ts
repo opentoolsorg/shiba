@@ -95,7 +95,7 @@ export function copyNext(env: Env, key: SlackImportKey, place: CopyPlace, wait =
     let { threads, repliesCursor } = place;
     for (let reads = 0; reads < THREAD_READS_PER_STEP && threads[0]; reads += 1) {
       const page = await slackRepliesPage(token, job.slackChannelId, threads[0], repliesCursor, read);
-      if (!await saveMessages(env, job, token, page.messages)) return null;
+      if (!await saveMessages(env, job, token, page.messages, page.root)) return null;
       repliesCursor = page.cursor;
       if (!repliesCursor) threads = threads.slice(1);
     }
@@ -103,22 +103,36 @@ export function copyNext(env: Env, key: SlackImportKey, place: CopyPlace, wait =
   });
 }
 
+/** `app` is the name of the app that wrote it. An app is not a user that Slack can look up. */
+type CopiedMessage = SlackPersonMessage & { app?: string };
+
+/** The first message of a thread, when an app or Slack itself wrote it. */
+function threadStart(root: SlackHistoryMessage): CopiedMessage {
+  const text = root.text?.trim() || root.attachments?.[0]?.fallback || "This message shows only in Slack.";
+  if (root.user && !root.bot_id) return { ...root, user: root.user, text };
+  const app = `${root.username ?? root.bot_profile?.name ?? "Slack"} (app)`;
+  return { ...root, user: `app:${app}`, text, app };
+}
+
 /**
  * Each message has a fixed ID, so a step that failed halfway can run again. Only the count can then be too low.
  * Returns false when the copy is over, and then saves nothing.
  */
-async function saveMessages(env: Env, job: OpenImport, token: string, found: SlackHistoryMessage[]): Promise<boolean> {
-  const messages: SlackPersonMessage[] = [];
+async function saveMessages(env: Env, job: OpenImport, token: string, found: SlackHistoryMessage[], root?: SlackHistoryMessage): Promise<boolean> {
+  const messages: CopiedMessage[] = [];
   for (const message of found.filter(isSlackPersonMessage)) {
     const upload = { tenantId: job.tenantId, workspaceId: job.workspaceId, channelId: job.slackChannelId, externalUserId: message.user, files: message.files };
     if (!await isShibaSlackUpload(env, upload)) messages.push(message);
   }
+  // Messages of apps are not copied. But without the first message, the replies of people would lose their thread.
+  if (root && messages.length > 0 && !isSlackPersonMessage(root)) messages.unshift(threadStart(root));
   const identities = await learnAuthorNames(env, job, token, messages);
   if (!await openImport(env, job)) return false;
 
   const authors = new Map<string, Author>();
-  for (const user of new Set(messages.map((message) => message.user))) {
-    const name = identities.get(user)?.displayName ?? null;
+  for (const { user, app } of messages) {
+    if (authors.has(user)) continue;
+    const name = app ?? identities.get(user)?.displayName ?? null;
     // The author is not a member of the room: an employee answers without a mention only while one person is in it.
     authors.set(user, await ensureSlackAuthor(env, job, job.roomId, "copy", job.slackTeamId, user, name, Date.now(), "removed"));
   }
@@ -132,10 +146,10 @@ async function saveMessages(env: Env, job: OpenImport, token: string, found: Sla
   return true;
 }
 
-async function learnAuthorNames(env: Env, { tenantId, workspaceId, connectionId }: OpenImport, token: string, messages: SlackPersonMessage[]) {
+async function learnAuthorNames(env: Env, { tenantId, workspaceId, connectionId }: OpenImport, token: string, messages: CopiedMessage[]) {
   const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
   const slack = createSlackAdapter({ token });
-  for (const user of new Set(messages.map((message) => message.user))) {
+  for (const user of new Set(messages.filter((message) => !message.app).map((message) => message.user))) {
     const known = identities.get(user);
     if (known?.displayName) continue;
     const displayName = await slack.authorName(user).catch(() => user);
