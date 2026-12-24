@@ -22,7 +22,7 @@ A task does not start in a sandbox before someone approves it. Planning and cond
 | --- | --- |
 | Active tasks | 5, or 10 when `SHIBA_ELEVATED_CONCURRENCY` is on |
 | Container size | `standard-3` |
-| Containers at the same time | 10 with an Alchemy deploy. The Wrangler configuration sets no limit |
+| Containers at the same time | No limit in the configuration. Your Cloudflare plan sets one |
 | Automation tasks | 20 for each automation in one UTC day, by default |
 
 Shiba counts active tasks for each task coordinator, not for the whole installation. Your Cloudflare account and your model provider can have lower limits.
@@ -35,7 +35,7 @@ This number uses **harness reported** costs. The harness is the coding tool that
 
 > **This is not a limit on your invoice.** The limit does not stop tasks that already run. It does not count all Cloudflare or provider charges. Set alerts and limits with Cloudflare and your model provider too.
 
-With Alchemy, these two settings in `.env` do not reach the Worker. See [Configuration](/docs/configuration/).
+With bootstrap, these two settings in `.env` do not reach the Worker. See [Configuration](/docs/configuration/).
 
 ## Task limits
 

@@ -53,7 +53,7 @@ Repeat steps 5 to 7 for each employee and each member who needs the account. Nob
 
 The person who runs your Shiba must set up the service behind app sign-ins. Send them to [Set up integrations](/docs/integrations-setup/). Never paste an API key, a password or a token into a task instead.
 
-New installations use Composio for app sign-ins. Older ones can still use OpenConnector. Both connect apps that offer OAuth sign-in. API-key/custom-account execution is off in both. In OpenConnector, review-only enrollment records an account for review. It does not let an employee use that account.
+Shiba uses Composio for app sign-ins. Most apps open a sign-in page. For an app with an API key, you enter the key on Composio's page.
 
 Some services offer only an API key. An owner or admin can add one as a [custom API](/docs/custom-apis/).
 
@@ -81,7 +81,7 @@ In Slack, Teams, Discord and Telegram, the task stops without this card. Your ad
 
 **MCP** is a standard way to connect AI tools. You can add a remote MCP server or start from a preset.
 
-A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Apps → Advanced → MCP servers** and check the server and its sign-in. Then review and enable each tool.
+A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Apps → MCP servers** and check the server and its sign-in. Then review and enable each tool.
 
 To connect the other way, from an MCP client to Shiba, see [MCP clients](/docs/mcp/).
 

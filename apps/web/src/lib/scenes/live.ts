@@ -11,6 +11,7 @@ const MINA_SAYS = 1.5,
 	REVIEW = 5.2,
 	CHECK = 6.5,
 	YES = 7.2,
+	WORKS = 7.75,
 	SHUT = 8.35;
 const ANSWER = 8.9,
 	RESULT = 10.1,
@@ -29,6 +30,16 @@ const TYPING = [
 // The icons of the Shiba app (Hugeicons), at one stroke weight.
 const ICONS = {
 	back: 'M15 6s-6 4.419-6 6 6 6 6 6',
+	fwd: 'M9 6s6 4.419 6 6-6 6-6 6',
+	down: 'M18 9s-4.419 6-6 6-6-6-6-6',
+	find: 'M17 17l4 4M19 11a8 8 0 1 0-16 0 8 8 0 0 0 16 0',
+	bell: 'M5.158 14.491C5.032 15.318 5.596 15.892 6.287 16.178c2.649 1.097 6.335 1.097 8.984 0h2.442c.691-.286 1.255-.860 1.129-1.687-.077-.508-.460-.931-.744-1.344-.372-.548-.409-1.145-.409-1.780C17.689 8.911 15.142 7 12 7s-5.689 1.911-5.689 4.367c0 .635-.037 1.232-.409 1.780-.284.413-.667.836-.744 1.344ZM9 19c.796.622 1.848 1 3 1s2.204-.378 3-1',
+	bot: 'M12 5V3M8 5h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4ZM9 10v1M15 10v1M6 20.500c0-2.500 2.500-4.500 6-4.500s6 2 6 4.500Z',
+	book: 'M12 6.500v14M12 6.500C10.500 4.800 7.500 4 3.500 4.200A1 1 0 0 0 2.500 5.200v12a1 1 0 0 0 1 1c4 0 6.800.700 8.500 2.300 1.700-1.600 4.500-2.300 8.500-2.300a1 1 0 0 0 1-1v-12a1 1 0 0 0-1-1C16.500 4 13.500 4.800 12 6.500Z',
+	apps: 'M8.500 3.500h7v7h-7ZM3.500 13.500h7v7h-7ZM13.500 13.500h7v7h-7Z',
+	moon: 'M21.500 14.078A8.557 8.557 0 0 1 9.922 2.500C5.668 3.497 2.500 7.315 2.500 11.873a9.627 9.627 0 0 0 9.627 9.627c4.558 0 8.376-3.168 9.373-7.422Z',
+	help: 'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0ZM10 9a2 2 0 1 1 3.500 1.300c-.700.700-1.500 1.200-1.500 2.200M12 16v.010',
+	gear: 'M15.500 12a3.500 3.500 0 1 0-7 0 3.500 3.500 0 0 0 7 0ZM12 2.500l2 2.700 3.300-.600.600 3.300 3 1.600-1.500 2.500 1.500 2.500-3 1.600-.600 3.300-3.300-.600-2 2.700-2-2.700-3.300.600-.600-3.300-3-1.600L4.600 12 3.100 9.500l3-1.600.600-3.300 3.300.600Z',
 	plus: 'M12 4v16M20 12H4',
 	shut: 'M19 19 5 5M19 5 5 19',
 	send: 'M18 15s-4.419-6-6-6-6 6-6 6',
@@ -60,6 +71,14 @@ const live = (who: Person, name: string): string =>
 const said = (n: number, face: string, name: string, time: string, body: string): string =>
 	`<div class="lv-m lv-m${n}">${face}<div class="lv-say"><div class="lv-by"><b>${name}</b>${face.includes('lv-ai') ? MARK : ''}<span>${time}</span></div>${body}</div></div>`;
 
+/** The frame of the app: the bar at the top, and the four areas at the left. */
+const frame = (): string => {
+	const area = (name: keyof typeof ICONS, label: string, more = ''): string =>
+		`<div class="${more ? 'lv-on' : ''}"><i>${icon(name)}${more}</i>${label}</div>`;
+	return `<div class="lv-top"><span class="lv-logo">${crew({ head: true })}</span>${icon('back')}${icon('fwd')}<i class="lv-team">S</i><b>Sample Agency</b>${icon('down')}<span class="lv-find">${icon('find')}Search<small>⌘K</small></span></div>
+	<div class="lv-nav">${area('bot', 'Agents', '<em class="lv-need">1</em>')}${area('book', 'Library')}${area('apps', 'Apps')}${area('more', 'More')}<span></span>${icon('moon')}${icon('help')}${area('gear', 'Settings')}<i class="lv-me">A</i></div>`;
+};
+
 const rail = (): string => {
 	const quiet = (a: number, b: number): string =>
 		`<div class="lv-rm"><i>${icon('people')}</i><div>${bar(a)}${bar(b)}</div></div>`;
@@ -85,7 +104,7 @@ const room =
 	${said(4, employee('research', 'thinking'), 'Research', '10:42', '<div class="lv-thread">Replied in a thread</div><div class="lv-ans"><span class="lv-busy"><i></i><i></i><i></i>Working on it…</span><span class="lv-text"><b>Linen shirts</b>, up 26%. Canvas bags are up 5%.</span></div>')}
 	<div class="lv-m lv-own lv-m5"><div class="lv-say"><div class="lv-by"><span>You</span><span>10:42</span></div><div class="lv-card"><div class="lv-label">${icon('list')}Task for Marketing${chip('Waiting for approval', 'Working', 'Done')}</div>
 		<div class="lv-title">Write the October client report</div><div class="lv-ends"><small>Asked by Asha</small><span class="lv-go"><span class="lv-pill lv-review">Review request</span><span class="lv-pill lv-open">Open thread</span></span></div></div></div></div>
-	${said(6, employee('marketing', 'done'), 'Marketing', '10:49', `<span class="lv-text lv-news">The report is ready. One number needs a source.</span><div class="lv-card"><div class="lv-label">${icon('done')}Result<span class="lv-chip"><u data-tone="2"><i></i>Done</u></span></div><div class="lv-file">${icon('file')}october-report.docx</div></div><span class="lv-thumb">👍 <b>1</b></span>`)}
+	${said(6, employee('marketing', 'thinking'), 'Marketing', '10:43', `<span class="lv-busy lv-job"><i></i><i></i><i></i>Working on it…</span><div class="lv-out"><span class="lv-text lv-news">The report is ready. One number needs a source.</span><div class="lv-card"><div class="lv-label">${icon('done')}Result<span class="lv-chip"><u data-tone="2"><i></i>Done</u></span></div><div class="lv-file">${icon('file')}october-report.docx</div></div><span class="lv-thumb">👍 <b>1</b></span></div>`)}
 	${said(7, person('ben'), 'Ben', '10:51', '<span class="lv-text">I have that source. I will add it.</span>')}
 	</div></div>
 	<div class="lv-foot"><div class="lv-type"></div><div class="lv-box"><span>Message this group…</span><div>${icon('clip')}${icon('at')}<i>${icon('send')}</i></div></div><small>Mention an AI employee and it answers here. Everyone in this chat sees it.</small></div>
@@ -124,7 +143,7 @@ const mark = (el: HTMLElement, name: 'is' | 'state', value: string): void => {
 	if (el.dataset[name] !== value) el.dataset[name] = value;
 };
 
-/** A live Shiba room: people and AI employees work at the same time. The names and the work are made up. */
+/** The group chat of the Shiba app: people and AI employees work at the same time. The names and the work are made up. */
 export const liveFilm: Kind = {
 	wide: [1120, 640],
 	slim: [390, 660],
@@ -137,7 +156,7 @@ export const liveFilm: Kind = {
 		['Answers', 8.8, 11.15],
 		['Reply', 12, 14],
 	],
-	html: () => `<div class="lv-win">${rail()}${room()}${details()}</div>${cursor('you')}`,
+	html: () => `<div class="lv-win">${frame()}<div class="lv-page">${rail()}${room()}${details()}</div></div>${cursor('you')}`,
 	draw(t, q, f) {
 		// After RESET every part shows its first state again, behind the short fade.
 		const s = t < RESET ? t : 0,
@@ -152,11 +171,12 @@ export const liveFilm: Kind = {
 		[MINA_SAYS, BEN_ASKS, WORKING, TASK].forEach((at, i) => {
 			lift(q(`.lv-m${i + 2}`), seg(s, at, at + 0.4), 18);
 		});
-		lift(q('.lv-m6'), seg(s, RESULT, RESULT + 0.45), 22);
+		lift(q('.lv-m6'), seg(s, WORKS, WORKS + 0.4), 18);
+		swap([q('.lv-job'), q('.lv-out')], s, [RESULT]);
 		lift(q('.lv-m7'), seg(s, BEN_REPLIES, BEN_REPLIES + 0.4), 18);
 		swap(q('.lv-ans').children, s, [ANSWER]);
 		all('.lv-busy i').forEach((el, i) => {
-			el.style.opacity = (0.65 + 0.35 * Math.cos((s - i * 0.2) * 3.927)).toFixed(3);
+			el.style.opacity = (0.65 + 0.35 * Math.cos((s - (i % 3) * 0.2) * 3.927)).toFixed(3);
 		});
 		const up = seg(s, THUMB, THUMB + 0.3);
 		q('.lv-thumb').style.opacity = up.toFixed(3);
@@ -182,6 +202,8 @@ export const liveFilm: Kind = {
 			s < TASK ? 'idle' : s < YES ? 'asking' : s < RESULT ? 'thinking' : 'done',
 		);
 		mark(q('.lv-m4 .crew'), 'state', s < ANSWER ? 'thinking' : 'done');
+		mark(q('.lv-m6 .crew'), 'state', s < RESULT ? 'thinking' : 'done');
+		q('.lv-need').style.opacity = (seg(s, TASK, TASK + 0.2) - seg(s, YES, YES + 0.2)).toFixed(3);
 
 		// The details: People first, then the request that waits for Asha.
 		const turn = f.slim ? REVIEW - 0.4 : REVIEW + 0.05,
@@ -205,10 +227,11 @@ export const liveFilm: Kind = {
 		swap(q('.lv-run').children, s, [RESULT]);
 
 		// The list follows the newest message.
-		const need = (n: number): number => {
+		const need = (n: number, less = 0): number => {
 			const el = q(`.lv-m${n}`);
-			return Math.max(0, el.offsetTop + el.offsetHeight + 12 - q('.feed').clientHeight);
+			return Math.max(0, el.offsetTop + el.offsetHeight - less + 12 - q('.feed').clientHeight);
 		};
+		const growth = q('.lv-out').offsetHeight - q('.lv-job').offsetHeight;
 		let was = need(1),
 			y = was;
 		(
@@ -217,11 +240,12 @@ export const liveFilm: Kind = {
 				[3, BEN_ASKS],
 				[4, WORKING],
 				[5, TASK],
+				[6, WORKS, growth],
 				[6, RESULT],
 				[7, BEN_REPLIES],
-			] as const
-		).forEach(([n, at]) => {
-			const now = need(n);
+			] as [number, number, number?][]
+		).forEach(([n, at, less]) => {
+			const now = need(n, less);
 			y += (now - was) * seg(s, at - 0.1, at + 0.45, INOUT);
 			was = now;
 		});

@@ -30,7 +30,18 @@ function returnNotice(): string | null {
   return null;
 }
 
-export function WorkspaceBillingCard({ sessionId, sessionApiAvailable, workspaceId = null, canManage = true }: { sessionId: string; sessionApiAvailable: boolean; workspaceId?: string | null; canManage?: boolean }): JSX.Element | null {
+/** No plan, no credits, no payment and no run that cost something. */
+const neverUsed = (billing: WorkspaceBilling): boolean =>
+  !billing.plan && !billing.hasCustomer && billing.topUps.length === 0 && billing.creditedUsd === 0 && billing.spentUsd === 0 && billing.pendingUsd === 0;
+
+export function WorkspaceBillingCard({ sessionId, sessionApiAvailable, workspaceId = null, canManage = true, hideUntilUsed = false }: {
+  sessionId: string;
+  sessionApiAvailable: boolean;
+  workspaceId?: string | null;
+  canManage?: boolean;
+  /** For the page of the AI key: a second kind of money there confuses a team that never bought credits. */
+  hideUntilUsed?: boolean;
+}): JSX.Element | null {
   const billing = useWorkspaceBilling(sessionId, sessionApiAvailable, workspaceId);
   if (billing.state.kind === "loading") return null;
   if (billing.state.kind === "error") {
@@ -41,7 +52,7 @@ export function WorkspaceBillingCard({ sessionId, sessionApiAvailable, workspace
     );
   }
   const data = billing.state.data.billing;
-  if (data === undefined) return null;
+  if (data === undefined || (hideUntilUsed && neverUsed(data) && returnNotice() === null)) return null;
   return <BillingShell mode={data.mode}>{data.enabled ? <BillingBody billing={data} sessionId={sessionId} sessionApiAvailable={sessionApiAvailable} workspaceId={workspaceId} canManage={canManage} onChanged={billing.reload} /> : <BillingOff missing={data.missing} />}</BillingShell>;
 }
 

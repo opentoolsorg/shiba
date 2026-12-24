@@ -18,7 +18,6 @@
   "workspaces": {
     ".": {
       "entry": [
-        "alchemy.run.ts",
         "scripts/**/*.ts",
         "eslint.config.ts"
       ],

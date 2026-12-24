@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { boundedBody } from "@shiba/openconnector-read-gateway";
+import { boundedBody } from "../bounded-body.js";
 import { founderReconciliationDecisionSchema } from "@shiba/shared";
 import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import { resolveWorkspaceNativeMember } from "../workspace-native-authority.js";

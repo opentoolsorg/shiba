@@ -58,7 +58,9 @@ export function ProjectsView({
 } = {}): JSX.Element {
   const [projects, setProjects] = useState<KnowledgeProject[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() => readProjectQuery());
-  const [detail, setDetail] = useState<KnowledgeProjectDetail | null>(null);
+  const [loadedDetail, setDetail] = useState<KnowledgeProjectDetail | null>(null);
+  // Rename and Delete act on what is on screen, so only the selected project may show.
+  const detail = loadedDetail?.project.id === selectedId ? loadedDetail : null;
   const [availableFiles, setAvailableFiles] = useState<KnowledgeFile[]>([]);
   const [availableNotes, setAvailableNotes] = useState<KnowledgeNote[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -76,6 +78,8 @@ export function ProjectsView({
   // Mirrored synchronously so deep-link validation never races the renderer.
   const projectsRef = useRef<KnowledgeProject[]>([]);
   const firstLoadRef = useRef<Promise<unknown> | null>(null);
+  /** The selected project, for an answer that comes after the person chose another one. */
+  const openId = useRef(selectedId);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/projects", {
@@ -112,6 +116,7 @@ export function ProjectsView({
         headers: workspaceHeaders,
       });
       const body = await readJson<KnowledgeProjectDetail>(response, "Project unavailable.");
+      if (openId.current !== projectId) return;
       setDetail(body);
       setRename(body.project.name);
       setError(null);
@@ -159,6 +164,7 @@ export function ProjectsView({
     firstLoadRef.current ??= request;
   }, [load]);
   useEffect(() => {
+    openId.current = selectedId;
     if (!selectedId) return;
     let active = true;
     void (async () => {
@@ -390,9 +396,10 @@ export function ProjectsView({
                                 },
                               );
                               await readJson(response, "Could not delete project.");
-                              writeProjectQuery(null, "replace");
-                              setSelectedId(null);
-                              setDetail(null);
+                              if (openId.current === project.id) {
+                                writeProjectQuery(null, "replace");
+                                setSelectedId(null);
+                              }
                               await Promise.all([load(), loadLibrary()]);
                             } catch (err: unknown) {
                               setError(

@@ -24,7 +24,7 @@ You do not need every step. Choose what your first task needs:
 | Ask for work from chat | The same, plus Slack or another chat app. |
 | Let a cloud agent read mail | A mailbox and an agent token. |
 
-> **Keep secrets in one place.** If you deployed with `pnpm run bootstrap`, put secrets in the root `.env` file and run bootstrap again. The next deploy removes a secret that you set only with `wrangler secret put`. The checklist in the app shows the `wrangler` command, which fits an installation that you deploy only with Wrangler. A binding, such as `AI`, `BROWSER` or `FILES`, goes in the Worker config and needs a deploy.
+> **Keep secrets in one place.** If you deployed with `pnpm run bootstrap`, put secrets in the root `.env` file and run bootstrap again. A deploy keeps a secret that `.env` does not name. To remove one, delete it from `.env`, then run `npx wrangler secret delete <NAME> --name shiba-ai-coworker`. The checklist in the app shows the `wrangler` command, which fits an installation that you deploy only with Wrangler. A binding, such as `AI`, `BROWSER` or `FILES`, goes in the Worker config and needs a deploy.
 
 <span id="4-cloudflare-access--mandatory-webhook-bypasses-planmd-6--9"></span>
 
@@ -122,7 +122,7 @@ For the two model cards, open **Settings → Providers**. Sign in with ChatGPT o
 | Web search | `WEB_SEARCH_API_KEY`. Set `WEB_SEARCH_PROVIDER` to `tavily`, `exa` or `brave`. The default is `tavily`. |
 | Image generation | The `AI` binding, and the `FILES` or `ARTIFACTS` storage binding |
 | Browser | The `BROWSER` binding |
-| Knowledge search | The `AGENT_AUDIT` database. Without the `AI` and `MEMORY_VECTORS` bindings, it searches by keyword only. |
+| Knowledge search | The `AGENT_AUDIT` database. Without the `AI` and `CONTEXT_VECTORS` bindings, it searches by keyword only. |
 
 **Ready** means that the value or binding exists. It does not mean that a test passed. An employee also needs [permission to use the tool](/docs/permissions/).
 

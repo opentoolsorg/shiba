@@ -1,11 +1,13 @@
 import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Activity, Bot, Check, Copy, Eraser, ListChecks, LoaderCircle, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
-import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
+import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeErrorCode, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { joinDraft, runtimeDraftKey, runtimeDrafts, takeQueuedMessage } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
 import { employeeRole, employeeRoleLabel, starterTasks, type EmployeeRole } from "../../employee-roles";
 import { AgentAvatar } from "../AgentAvatar";
+import { AiSettingsButton, isKeyProblem } from "../AiSettingsButton";
 import { messageBoxFocusClass } from "../ui/button-classes";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "../ui/button-classes";
@@ -14,6 +16,13 @@ import { RuntimeApprovals } from "./RuntimeApprovals";
 import { ComposerModelNotice, useComposerModelGate } from "../ComposerModelGate";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content" | "executionId">;
+
+/** A turn without a full answer, with the reason that the server gave. */
+class TurnError extends Error {
+  constructor(message: string, readonly code?: EmployeeRuntimeErrorCode) {
+    super(message);
+  }
+}
 
 function runtimeMessage(id: string, role: "user" | "assistant", content: string): ChatMessage {
   return { id, role, content };
@@ -99,7 +108,7 @@ function StepsFold({ fold, children }: { fold: boolean; children: ReactNode }) {
 }
 
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = chatStarters(employee?.role, employee?.starterMessages), beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = chatStarters(employee?.role, employee?.starterMessages), beforeComposer, foldSteps = false, onSent, onTurnEnd, onOpenAiSettings }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
@@ -123,6 +132,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   onSent?: (text: string) => void;
   /** Called when a sent message was answered or refused. */
   onTurnEnd?: () => void;
+  /** Opens the AI settings after a refused key. Only for a person who may change them. */
+  onOpenAiSettings?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pendingUser, setPendingUser] = useState<ChatMessage | null>(null);
@@ -147,7 +158,12 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const draftId = useId();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<EmployeeRuntimeErrorCode>();
+  const setError = useCallback((text: string | null, code?: EmployeeRuntimeErrorCode) => {
+    setErrorText(text);
+    setErrorCode(code);
+  }, []);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [replyAnnouncement, setReplyAnnouncement] = useState("");
   const loadRequest = useRef(0);
@@ -183,13 +199,13 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     if (!response.ok || !body || !Array.isArray(body.messages)) throw new Error(`Exchange could not be loaded (${response.status}).`);
     return body;
   }, [runtimePath, conversationId, workspaceId]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const request = ++loadRequest.current;
     setLoading(true);
     setLoadError(null);
     try {
       const response = await fetch(`${runtimePath("/state")}?conversationId=${encodeURIComponent(conversationId)}`, {
-        credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId),
+        credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId), signal,
       });
       const body = await response.json().catch(() => ({})) as Partial<EmployeeRuntimeState> & { error?: string };
       if (!response.ok || !Array.isArray(body.messages)) throw new Error(plainError(body.error, `The chat could not be loaded (${response.status}).`));
@@ -201,7 +217,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         setCanRecover(body.permissions?.canRecover === true);
       }
     } catch (cause) {
-      if (request === loadRequest.current) setLoadError(cause instanceof Error ? cause.message : "The chat could not be loaded.");
+      if (request === loadRequest.current && !signal?.aborted) setLoadError(cause instanceof Error ? cause.message : "The chat could not be loaded.");
     } finally {
       if (request === loadRequest.current) setLoading(false);
     }
@@ -247,11 +263,12 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     await load();
   }, [load]);
 
-  const consumeExecutionStream = useCallback(async (initialRequest: { path: string; body: Record<string, unknown> }, knownExecutionId: string | null = null): Promise<string | null> => {
+  const consumeExecutionStream = useCallback(async (initialRequest: { path: string; body: Record<string, unknown> }, knownExecutionId: string | null = null): Promise<TurnError | null> => {
     let executionId: string | null = knownExecutionId;
     let lastSeq = 0;
     let terminalType: "done" | "error" | null = null;
     let terminalError: string | null = null;
+    let terminalCode: EmployeeRuntimeErrorCode | undefined;
     let request = initialRequest;
     let lastDisconnect: unknown = null;
     for (let attempt = 0; attempt < 4 && !terminalType; attempt += 1) {
@@ -262,8 +279,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           body: JSON.stringify(request.body),
         });
         if (!response.ok) {
-          const payload = await response.json().catch(() => ({})) as { error?: string };
-          throw new Error(plainError(payload.error, `The employee did not answer (${response.status}).`));
+          const payload = await response.json().catch(() => ({})) as { error?: string; code?: EmployeeRuntimeErrorCode };
+          throw new TurnError(plainError(payload.error, `The employee did not answer (${response.status}).`), payload.code);
         }
         await readSse(response, (event, eventId) => {
           if (typeof eventId === "number" && Number.isFinite(eventId)) lastSeq = Math.max(lastSeq, eventId);
@@ -275,6 +292,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           if (event.type === "done" || event.type === "error") {
             terminalType = event.type;
             terminalError = event.type === "error" ? event.error : null;
+            terminalCode = event.type === "error" ? event.code : undefined;
           }
         });
         if (!terminalType) {
@@ -290,7 +308,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     if (!terminalType) throw lastDisconnect instanceof Error ? lastDisconnect : new Error("Runtime stream disconnected before completion.");
     if (terminalType !== "error") return null;
     // The runtime sends a generic "Employee inference failed." on stream errors; show it in plain language.
-    return !terminalError || terminalError === "Employee inference failed." ? replyFailedMessage : terminalError;
+    return new TurnError(!terminalError || terminalError === "Employee inference failed." ? replyFailedMessage : terminalError, terminalCode);
   }, [conversationId, replyFailedMessage, runtimePath, workspaceId]);
 
   const autoResumeAttempts = useRef(new Set<string>());
@@ -311,7 +329,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     void (async () => {
       try {
         const streamError = await consumeExecutionStream({ path: "/chat/stream/resume", body: { conversationId, executionId: running.id, afterSeq: 0 } }, running.id);
-        setError(streamError);
+        setError(streamError?.message ?? null, streamError?.code);
         if (!streamError) setReplyAnnouncement(`${displayName} replied.`);
         await finishTurn();
       } catch (cause) {
@@ -322,7 +340,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
         setBusy(false);
       }
     })();
-  }, [activeExecution, busy, consumeExecutionStream, conversationId, displayName, executions, finishTurn, loading]);
+  }, [activeExecution, busy, consumeExecutionStream, conversationId, displayName, executions, finishTurn, loading, setError]);
 
   /** Sends the text of the message box, or `queued`: a message that the person sent from another page. */
   const send = async (queued?: string) => {
@@ -343,7 +361,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     onSent?.(text);
     setStreamingText("");
     setToolEvents([]);
-    // A transport failure hands the typed text back unless the person already started a new draft.
+    // A failure hands the typed text back unless the person already started a new draft.
     const restoreDraft = () => {
       if (!mounted.current || currentDraftKey.current !== draftKey) return;
       if (queued !== undefined) setDraft(joinDraft(latestDraft.current, text));
@@ -352,13 +370,15 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     try {
       const streamError = await consumeExecutionStream({ path: "/chat/stream", body: { conversationId, message: text, mode: "chat" } });
       if (streamError) {
-        setError(streamError);
+        setError(streamError.message, streamError.code);
+        // The person sends it again after the key works.
+        if (isKeyProblem(streamError.code)) restoreDraft();
       } else {
         setReplyAnnouncement(`${displayName} replied.`);
       }
       await finishTurn();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : replyFailedMessage);
+      setError(cause instanceof Error ? cause.message : replyFailedMessage, cause instanceof TurnError ? cause.code : undefined);
       restoreDraft();
       await finishTurn();
     } finally {
@@ -451,7 +471,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   const main = variant === "main";
   const visible = [
-    ...messages.filter((message) => !pendingUser || message.role !== "user" || message.content !== pendingUser.content),
+    // A message that got no answer and went out again shows once.
+    ...messages.filter((message, index) => message.role !== "user" || (message.content !== pendingUser?.content && (messages[index + 1]?.role !== "user" || messages[index + 1]?.content !== message.content))),
     ...(pendingUser ? [pendingUser] : []),
     ...(streamingText ? [runtimeMessage("local-assistant-stream", "assistant", streamingText)] : []),
   ];
@@ -481,8 +502,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   useEffect(() => {
     if (!delegationToolActive) return;
-    const timer = window.setInterval(() => { void load(); }, 1500);
-    return () => window.clearInterval(timer);
+    const poll = createCompletionDrivenPoll({ intervalMs: 1500, waitFirst: true, load: () => load(AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)), pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [delegationToolActive, load]);
 
   // Without recovery a person sends the message again, and then the old interruption no longer matters.
@@ -500,7 +521,12 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   return (
     <div className={`flex min-h-0 flex-col ${main ? "flex-1" : ""}`}>
-      {error || (loadError && visible.length > 0) ? <p role="alert" className="mt-3 rounded-md border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft) px-3 py-2 text-[12px] text-(--destructive-fg)">{error ?? loadError}</p> : null}
+      {error || (loadError && visible.length > 0) ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft) px-3 py-2 text-[12px] text-(--destructive-fg)">
+          <p role="alert" className="min-w-0 flex-1">{error ?? loadError}</p>
+          <AiSettingsButton code={errorCode} onOpen={onOpenAiSettings} />
+        </div>
+      ) : null}
       {interrupted ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-(--border-1) bg-(--warning-subtle) px-3 py-2 text-[12px] text-(--fg)">
           <span>{canRecover ? "Some work was interrupted. You can recover it." : "The last reply was interrupted. Send your message again."}</span>
@@ -603,7 +629,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 data-composer-input
                 value={draft}
                 rows={1}
-                aria-describedby={limitNote ? limitNoteId : undefined}
+                aria-describedby={[limitNote && limitNoteId, modelGate.blocked && modelReasonId].filter(Boolean).join(" ") || undefined}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
                   // Safari sends the Enter that commits IME text with isComposing false and keyCode 229.
@@ -616,7 +642,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 placeholder="What do you want to get done?"
                 className="max-h-64 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-sm leading-5 text-(--fg) placeholder:text-(--muted-foreground-2) focus-visible:outline-hidden"
               />
-              <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} aria-describedby={modelGate.blocked ? modelReasonId : undefined} onClick={() => void send()} aria-label="Send runtime message" className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition-colors hover:bg-(--accent-hover) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
+              <button type="button" disabled={busy || activeExecution !== null || !draft.trim() || modelGate.blocked} aria-describedby={modelGate.blocked ? modelReasonId : undefined} onClick={() => void send()} aria-label="Send runtime message" className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition-colors hover:bg-(--accent-hover) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
                 <Send className="size-4" aria-hidden="true" />
                 <span className="sr-only">{busy || activeExecution ? "Sending…" : "Send runtime message"}</span>
               </button>

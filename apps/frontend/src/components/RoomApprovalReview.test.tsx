@@ -64,6 +64,22 @@ describe("requester-only shared run approval", () => {
     expect(actorRow?.querySelector("dd")?.textContent).toBe("web:requester");
     expect(fields.textContent).not.toContain("requester@example.com");
   });
+  it("keeps the card and the review when a later read never answers", async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json(card())); vi.stubGlobal("fetch", fetcher);
+    render(<RoomApprovalReview {...props} />);
+    await screen.findByRole("button", { name: "Approve run" });
+    reviewed();
+    fetcher.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    }));
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await act(async () => { timeout.abort(); });
+    expect(screen.getByRole("checkbox", { name: /I reviewed this exact task/ })).toHaveProperty("checked", true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it("queuedBy wins over threadKey as the canonical requester", async () => {
     const withQueuedBy = { ...card(), approval: { ...approval(), queuedBy: "human:owner@example.test" } };
     const fetcher = vi.fn(async () => Response.json(withQueuedBy)); vi.stubGlobal("fetch", fetcher);

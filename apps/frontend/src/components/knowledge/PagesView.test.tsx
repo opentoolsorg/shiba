@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PagesView, pageUploadPath } from "./PagesView";
 
@@ -64,5 +64,28 @@ describe("PagesView", () => {
     answer(Response.json({ pages: [], canApprove: false, publicLinksAllowed: false }));
     await waitFor(() => expect(screen.queryByText("Loading pages…")).toBeNull());
     expect(title()).toBe("Pages");
+  });
+
+  it("shows the chosen page only, also when the answer for another page comes later", async () => {
+    const other = { ...detail, pageId: "page_other", title: "Hiring", pendingRequest: null, requests: [] };
+    let answerFirst = (_response: Response) => {};
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url === "/api/pages") return Promise.resolve(Response.json({ pages: [page, other], canApprove: true, publicLinksAllowed: true }));
+      if (url.endsWith("/page_other")) return Promise.resolve(Response.json({ page: other }));
+      return new Promise<Response>((resolve) => { answerFirst = resolve; });
+    }));
+    render(<PagesView />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Hiring/ }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Hiring" })).toBeTruthy();
+    await act(async () => answerFirst(Response.json({ page: detail })));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Hiring");
+
+    // Files for a new version belong to the page that they were chosen for.
+    fireEvent.change(screen.getByLabelText("New version files"), { target: { files: [new File(["x"], "index.html")] } });
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Upload new version" }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /^Revenue/ }));
+    expect(screen.getByText("Loading page…")).toBeTruthy();
+    await act(async () => answerFirst(Response.json({ page: detail })));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Upload new version" }).disabled).toBe(true);
   });
 });

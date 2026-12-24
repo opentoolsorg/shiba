@@ -6,10 +6,11 @@ import { scheduleBrainExtraction } from "../brain/brain-ingest.js";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
 import { enqueue } from "../platform/queues.js";
+import { deleteContextVectors } from "../platform/context-vectors.js";
 import { publishWorkspaceEvent } from "../platform/workspace-events-do.js";
+import { embedChunks } from "./context-vector-fill.js";
 import { chunkText } from "./knowledge-chunk.js";
 
-const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 const TO_MARKDOWN = "@cf/meta/to-markdown" as const;
 
 export function filesBucket(env: Env): R2Bucket {
@@ -86,14 +87,8 @@ export async function extractText(bytes: Uint8Array, mime: string, env: Env): Pr
   return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 }
 
-async function embedMany(env: Env, texts: string[]): Promise<number[][]> {
-  if (!texts.length) return [];
-  const result = await env.AI.run(EMBEDDING_MODEL, { text: texts }) as { data?: number[][] };
-  return result.data ?? [];
-}
-
 async function flushVectorCleanup(env: Env, sourceKind: IngestQueueMessage["sourceKind"], sourceId: string): Promise<void> {
-  if (!env.MEMORY_VECTORS) return;
+  if (!env.CONTEXT_VECTORS) return;
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT chunk_id FROM knowledge_vector_cleanup WHERE source_kind=? AND source_id=? ORDER BY created_at, chunk_id`,
   )
@@ -102,7 +97,7 @@ async function flushVectorCleanup(env: Env, sourceKind: IngestQueueMessage["sour
   const ids = rows.results.map((row) => row.chunk_id);
   for (let offset = 0; offset < ids.length; offset += 100) {
     const batch = ids.slice(offset, offset + 100);
-    await env.MEMORY_VECTORS.deleteByIds(batch);
+    await deleteContextVectors(env, batch);
     await env.AGENT_AUDIT.prepare(
       `DELETE FROM knowledge_vector_cleanup WHERE chunk_id IN (SELECT value FROM json_each(?))`,
     )
@@ -179,8 +174,7 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
     const bytes = new Uint8Array(await object.arrayBuffer());
     const text = await extractText(bytes, message.mime, env);
     const chunks = chunkText(text);
-    const embeddings = await embedMany(env, chunks);
-    // Extraction and embedding can outlast an edit or archive; check again before replacing chunks.
+    // Text extraction can outlast an edit or archive; check again before replacing chunks.
     let latest = await currentSource();
     if (!latest || latest.version !== message.version) {
       latest = await finishObsoleteJob();
@@ -232,11 +226,6 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
         `DELETE FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version<=? AND ${currentSourceGuard}`,
       ).bind(message.sourceKind, message.sourceId, message.version, message.sourceId, message.version),
     );
-    const vectors: Array<{
-      id: string;
-      values: number[];
-      metadata: Record<string, string | number>;
-    }> = [];
     const chunkValues = JSON.stringify(chunks);
     if (chunks.length) {
       // Bulk JSON1 inserts keep the atomic replacement small enough for large
@@ -282,30 +271,8 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
         ),
       );
     }
-    for (const [ordinal, chunkTextValue] of chunks.entries()) {
-      const chunkId = `${chunkIdPrefix}${ordinal}`;
-      const values = embeddings[ordinal];
-      if (values?.length) {
-        vectors.push({
-          id: chunkId,
-          values,
-          metadata: {
-            kind: "knowledge",
-            workspace: message.workspaceId,
-            scope: message.scope,
-            source: `${message.sourceKind}:${message.sourceId}`,
-            sourceKind: message.sourceKind,
-            sourceId: message.sourceId,
-            chunkId,
-            ordinal,
-            text: chunkTextValue.slice(0, 800),
-            createdBy,
-          },
-        });
-      }
-    }
     // A guarded write proves the whole chunk replacement committed while the
-    // source was still current, without marking indexing done before vectors.
+    // source was still current, without marking indexing done before the vector cleanup.
     writes.push(
       env.AGENT_AUDIT.prepare(
         `UPDATE ${sourceTable} SET ingestion_state='processing', updated_at=?
@@ -319,7 +286,6 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       return;
     }
     await flushVectorCleanup(env, message.sourceKind, message.sourceId);
-    if (env.MEMORY_VECTORS && vectors.length) await env.MEMORY_VECTORS.upsert(vectors);
     const terminal = await env.AGENT_AUDIT.batch([
       env.AGENT_AUDIT.prepare(
         `UPDATE ingestion_jobs SET state='done', error=NULL, updated_at=?
@@ -353,6 +319,18 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       sourceId: message.sourceId,
       version: message.version,
     });
+    // Last, because the file is complete without its vectors: keyword search and the brain read the
+    // chunks. The `context.vectors` job embeds what fails here.
+    await embedChunks(
+      env,
+      chunks.map((text, ordinal) => ({
+        id: `${chunkIdPrefix}${ordinal}`,
+        workspace_id: message.workspaceId,
+        text,
+      })),
+    ).catch((error: unknown) =>
+      console.error("chunk embedding failed", error instanceof Error ? error.message : String(error)),
+    );
   } catch (error) {
     await markFailed(error);
     throw error;

@@ -27,7 +27,7 @@ export async function GET() {
 - Goals: employee goals connect outcome, materials, required files, immutable plans, approval, and review evidence. Team workspace-file execution uses a dedicated shared-room handoff with only the requesting person and pinned employee; team repository execution is not implemented.
 - Finance and revenue: draft analysis from supplied information, not bookkeeping sync, payroll, payments, autonomous CRM updates, or guaranteed financial outcomes.
 - Ownership and costs: free, open-source software (AGPL-3.0-only). A paid commercial license is a second option by signed agreement; its price is not set. Hosting and model usage are paid to the configured providers. Managed Shiba Cloud plans are planned and not on sale yet.
-- Connections: model accounts, app accounts, and employee tool permissions are separate. OpenConnector catalog listings and MCP presets are not proof of connected accounts or live vendor acceptance. General API-key/custom-account execution in the OpenConnector operator path remains disabled.
+- Connections: model accounts, app accounts, and employee tool permissions are separate. App catalog listings and MCP presets are not proof of connected accounts or live vendor acceptance.
 - Files: named deliverables have captured versions, saved review decisions, and a separate revision-approval workflow. Cloud artifact ZIP links expire after seven days and grant download access to anyone with the complete link.
 - Context: the memory source library is owner-private, supports text/Markdown uploads and local keyword recall, and uses bounded project snapshots frozen at approval. It does not fetch saved reference URLs or automatically share a private library with a team.
 - Skills: current instruction skills and versioned run-attached skills are account- or workspace-scoped. Run-attached drafts need explicit review and activation; legacy browser-local notes can be imported as drafts.
@@ -51,7 +51,8 @@ export async function GET() {
 - Research notes: ${SITE}/research/
 - Security overview: ${SITE}/security/
 - Licensing: ${SITE}/licensing/
-- Pricing (planned Shiba Cloud prices, not on sale yet): ${SITE}/pricing/
+- Pricing (free to self-host; the Shiba Cloud plans from $49 a month are planned, not on sale yet; plans from $199 have help from a forward deployed engineer): ${SITE}/pricing/
+- Book a demo: ${SITE}/demo/
 - About the project: ${SITE}/about/
 - Marketplace (employee templates, plugins, skills, integrations, MCP presets and extensions, each with its status and setup steps): ${SITE}/marketplace/
 - How work moves through Shiba: ${SITE}/network/

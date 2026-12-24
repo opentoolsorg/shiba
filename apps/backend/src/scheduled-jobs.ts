@@ -19,8 +19,6 @@ const jobRunners = {
   "founder.meta": async (env: Env) => tickFounderReads(env, "meta"),
   "founder.hubspot": async (env: Env) => tickFounderReads(env, "hubspot"),
   "founder.reconcile": async (env: Env) => (await import("./founder-reconciliation-schedule-runtime.js")).tickFounderReconciliationSchedules(env),
-  "founder.reads": async (env: Env) => (await import("./founder-auto-read-runtime.js")).tickFounderAutomaticReads(env),
-  "founder.slack": async (env: Env) => (await import("./founder-automatic-slack-tick.js")).tickFounderAutomaticSlack(env),
   "founder.stripe-slack": async (env: Env) => (await import("./founder-automatic-slack-stripe-tick.js")).tickFounderStripeAutomaticSlack(env),
   "founder.reconcile-slack": async (env: Env) => (await import("./founder-reconciliation-slack-tick.js")).tickFounderReconciliationSlack(env),
   "slack.private-status": async (env: Env) => (await import("./slack-coworker-private-status.js")).tickSlackCoworkerPrivateStatus(env),
@@ -62,6 +60,12 @@ const jobRunners = {
   "brain.rooms": async (env: Env, scheduledAt: number) => {
     if (env.AGENT_AUDIT)
       await (await import("./brain/brain-rooms.js")).tickBrainRooms(env, scheduledAt);
+  },
+  "brain.backfill": async (env: Env) => {
+    await (await import("./brain/brain-backfill.js")).tickBrainBackfill(env);
+  },
+  "context.vectors": async (env: Env) => {
+    await (await import("./knowledge/context-vector-fill.js")).fillContextVectors(env);
   },
   "slack.sync-retry": async (env: Env) => {
     if (env.AGENT_AUDIT) await (await import("./slack-sync.js")).retrySlackSyncWork(env);
@@ -146,7 +150,8 @@ export async function runScheduledJobs(scheduledAt: number, env: Env): Promise<v
 async function claimJobSlot(env: Env, job: ScheduledJobMessage["job"], slot: number): Promise<boolean> {
   const db = env.AGENT_AUDIT;
   if (!db) return true;
-  await db.prepare(`DELETE FROM scheduled_job_slots WHERE slot < ?`).bind(slot - 2016).run();
+  // Each job removes its own old rows. The primary key starts with job_name, so this does not read the whole table.
+  await db.prepare(`DELETE FROM scheduled_job_slots WHERE job_name = ? AND slot < ?`).bind(job, slot - 2016).run();
   const result = await db.prepare(`INSERT OR IGNORE INTO scheduled_job_slots (job_name, slot, state, started_at)
     VALUES (?, ?, 'running', ?)`).bind(job, slot, Date.now()).run();
   if (result.meta.changes === 1) return true;

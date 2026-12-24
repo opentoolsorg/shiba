@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentConversationEmpty, AgentPageHeader, BotThreadlessState } from "./AgentExperience";
 import { createEmployeeAgent, employeeExamples } from "../employee-setup";
 import { EmployeeOnboarding } from "./EmployeeOnboarding";
@@ -311,6 +311,8 @@ describe("bot profile tabs", () => {
     version: 3,
     config: { ...agent.config, expectedDeliverables: ["brief.md", "sources.json"] },
   };
+  // The Computer tab reads the employee's browser and saved files. Without this, a refused request shows an alert at a random time.
+  beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async () => Response.json({ state: "none", files: [], tools: [], grants: [] }))); });
 
   it("attaches a required output and saves it through the bot's profile", async () => {
     const save = vi.fn(async () => {});

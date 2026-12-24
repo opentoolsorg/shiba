@@ -9,7 +9,7 @@ import { createCustomAgent } from "../src/custom-agents-store.js";
 import { installSkillDefinition } from "../src/skill-library/install.js";
 import { activateSkill, getSkill, reviewSkill } from "../src/skills-store.js";
 import { getFounderSkillLibraryEntry, founderEvidencePreviewSchema, founderEvidenceRecordSchema, founderEvidenceOptionsSchema, founderEvidenceRevokeResponseSchema, founderEvidenceReportHash } from "@shiba/shared";
-import { openConnectorWorkspaceConnectionName } from "../src/integrations/openconnector-provider.js";
+import { COMPOSIO_FIXTURE_ENV, composioFixtureAccount, composioFixtureFingerprint, composioFixtureUser, type ComposioFixtureAccount } from "./fixtures/composio.js";
 import { sha256Hex } from "../src/agent-tokens.js";
 import { hashToolArgs } from "../src/mcp-gateway.js";
 import type { WorkspaceActionBinding } from "../src/workspace-integration-actions.js";
@@ -23,17 +23,18 @@ import type { ReportSlackState } from "@shiba/shared";
 const session=vi.hoisted(()=>({email:"owner@example.test",accounts:{} as Record<string,string>,available:true}));
 vi.mock("@shiba/auth/better-auth",async original=>({...await original<typeof import("@shiba/auth/better-auth")>(),resolveBetterAuthSessionAccount:async()=>session.available?({policy:{accountId:session.accounts[session.email],email:session.email,kind:"invited",createdAt:1},emailVerified:true}):null}));
 vi.mock("../src/request-auth.js",async original=>({...await original<typeof import("../src/request-auth.js")>(),isAuthorizedRequest:async()=>true,resolveUserId:async()=>session.email}));
-afterEach(()=>{vi.restoreAllMocks();vi.useRealTimers();});
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();vi.useRealTimers();});
 const OWNER="owner@example.test",ADMIN="admin@example.test",MEMBER="member@example.test",LIBRARY="founder-hubspot-stripe-reconcile";
 async function fixture(options:{slack?:boolean}={}) {
   const db=customAgentD1();
   db.sqlite.function("julianday",(_value:unknown)=>2_440_587.5+Date.now()/86_400_000);
   session.email=OWNER;session.accounts={};session.available=true;
   for(const email of [OWNER,ADMIN,MEMBER]){const accountId=crypto.randomUUID();session.accounts[email]=accountId;db.sqlite.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Fixture',1,1)`).run(accountId,email);db.sqlite.prepare("INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id) VALUES(?,?,'invited','fixture-invite','fixture-workspace')").run(accountId,email);}
-  const accounts:Array<{id:string;service:string;connectionName:string;configured:boolean;virtual:boolean;oauthAuthorizationId:string;profile:{displayName:string}}> = [];
+  const accounts:ComposioFixtureAccount[] = [];
   let afterMetadata:(()=>void)|undefined;let metadataBody:string|undefined;
-  const fetcher=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{expect(new URL(String(input)).pathname).toBe("/api/connections");expect(init?.method??"GET").toBe("GET");const snapshot=metadataBody??JSON.stringify(accounts);afterMetadata?.();afterMetadata=undefined;return new Response(snapshot,{headers:{"content-type":"application/json"}});});
-  const env={AGENT_AUDIT:db.database,OPEN_CONNECTOR:{fetch:fetcher},OPEN_CONNECTOR_ADMIN_TOKEN:"fixture-admin"} as unknown as Env;
+  const fetcher=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{expect(new URL(String(input)).pathname).toBe("/connected_accounts");expect(init?.method??"GET").toBe("GET");const snapshot=metadataBody??JSON.stringify({items:accounts,next_cursor:null});afterMetadata?.();afterMetadata=undefined;return new Response(snapshot,{headers:{"content-type":"application/json"}});});
+  vi.stubGlobal("fetch",fetcher);
+  const env={AGENT_AUDIT:db.database,...COMPOSIO_FIXTURE_ENV} as unknown as Env;
   for(const name of ["AI","WorkOrchestrator","Sandbox",...(options.slack?[]:["SLACK_BOT_TOKEN"]),"AI_GATEWAY_TOKEN"])Object.defineProperty(env,name,{get(){throw new Error(`Evidence must not access ${name}`);}});
   const workspace=await createTeamWorkspace(env,OWNER,{name:"Evidence workspace"});
   for(const [email,role]of[[ADMIN,"admin"],[MEMBER,"member"]]as const){const invitation=await createTeamWorkspaceInvitation(env,workspace.workspaceId,OWNER,{email,role});await acceptTeamWorkspaceInvitation(env,email,invitation.token);}
@@ -45,15 +46,13 @@ async function fixture(options:{slack?:boolean}={}) {
   const installed=await installSkillDefinition(env,`team:${workspace.workspaceId}`,OWNER,{slug:LIBRARY,name:recipe.name,instructions:recipe.instructions,sourceUrl:recipe.sourceUrl,version:"1.1.0"},{teamGrant});
   const skill=(await getSkill(env,`team:${workspace.workspaceId}`,OWNER,installed.skillId))!;
   await reviewSkill(env,skill.orgId,OWNER,skill.id,skill.version,skill.content.instructions,Date.now(),{teamGrant});await activateSkill(env,skill.orgId,OWNER,skill.id,skill.version,skill.content.instructions,Date.now(),{teamGrant});
-  const alias=await openConnectorWorkspaceConnectionName(workspace.workspaceId);
   async function receipt(service:string,options:{requester?:WorkspaceNativeMember;issuer?:WorkspaceNativeMember;result?:unknown;arguments?:Record<string,unknown>;status?:string}={}) {
     const requester=options.requester??owner,issuer=options.issuer??owner;
     const connectionId=`connection-${service}`,grantId=`grant-${service}-${requester.accountId}`;
-    const upstream={id:`upstream-${service}`,service,connectionName:alias,configured:true,virtual:false,oauthAuthorizationId:`consent-${service}`,profile:{displayName:`${service} fixture account`}};
-    if(!accounts.some(item=>item.service===service))accounts.push(upstream);
-    const fingerprint=await sha256Hex(JSON.stringify([alias,service,upstream.oauthAuthorizationId]));
-    const providerId=`ocg_${await sha256Hex(JSON.stringify([alias,service,upstream.id,upstream.oauthAuthorizationId]))}`;
-    db.sqlite.prepare("INSERT OR IGNORE INTO workspace_app_connections VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(connectionId,workspace.workspaceId,service,1,1,"active",issuer.userId,issuer.accountId,issuer.version,issuer.role,"pending",0,fingerprint,providerId,upstream.profile.displayName,Date.now(),Date.now());
+    const upstream=composioFixtureAccount(composioFixtureUser("workspace",workspace.workspaceId),service,`ca_${service}`,`${service} fixture account`);
+    if(!accounts.some(item=>item.toolkit.slug===service))accounts.push(upstream);
+    const fingerprint=composioFixtureFingerprint(upstream),providerId=`cmp_${fingerprint}`;
+    db.sqlite.prepare("INSERT OR IGNORE INTO workspace_app_connections VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(connectionId,workspace.workspaceId,service,1,1,"active",issuer.userId,issuer.accountId,issuer.version,issuer.role,"pending",0,fingerprint,providerId,upstream.data.displayName,Date.now(),Date.now());
     db.sqlite.prepare("INSERT OR REPLACE INTO workspace_app_grants VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(grantId,workspace.workspaceId,connectionId,1,1,fingerprint,employee.id,employee.version,requester.userId,requester.accountId,requester.version,requester.role,'["execute","discover"]',"active",1,owner.userId,owner.accountId,owner.version,owner.role,Date.now());
     const binding:WorkspaceActionBinding={workspaceId:workspace.workspaceId,actorId:requester.userId,actorAccountId:requester.accountId,actorVersion:requester.version,actorRole:requester.role,employeeId:employee.id,employeeVersion:employee.version,connectionId,connectionVersion:1,generation:1,fingerprint,providerConnectionId:providerId,providerKey:service,grantId,grantVersion:1,issuer,grantManager:owner,actionSchemaHash:"a".repeat(64),resultAudience:"requester-private"};
     const id=`receipt_${crypto.randomUUID()}`,actionId=`${service}.fixture`,args=options.arguments??{privateArgument:"not exported"},inputHash=await hashToolArgs({binding,actionId,arguments:args}),resultJson=JSON.stringify(options.result??{errors:[{message:"Vendor semantic error"}],has_more:false,items:[{id:"stored-value"}]});
@@ -80,7 +79,7 @@ describe("private deterministic founder evidence using real SQLite and auth-meta
     expect(created.report.markdown).toBe(p.markdown);expect(created.report.json).toBe(p.json);
     const repeated=await createFounderEvidenceReport(f.env,f.owner,LIBRARY,{...f.input,expectedReportHash:p.reportHash,requestId});expect(repeated.report.id).toBe(created.report.id);
     const download=await f.call(`/${created.report.id}/download?format=markdown`);expect(download.status).toBe(200);expect(download.headers.get("cache-control")).toBe("no-store");expect(await download.text()).toBe(p.markdown);
-    expect(f.fetcher.mock.calls.every(([url,init])=>new URL(String(url)).pathname==="/api/connections"&&(init?.method??"GET")==="GET")).toBe(true);
+    expect(f.fetcher.mock.calls.every(([url,init])=>new URL(String(url)).pathname==="/connected_accounts"&&(init?.method??"GET")==="GET")).toBe(true);
   });
   it("normalizes receipt selection order and rejects changed preview hashes or source digests",async()=>{
     const f=await fixture(),first=await f.preview(),second=await previewFounderEvidenceReport(f.env,f.owner,LIBRARY,{...f.input,receipts:[...f.refs].reverse()});expect(first.reportHash).toBe(second.reportHash);
@@ -92,9 +91,10 @@ describe("private deterministic founder evidence using real SQLite and auth-meta
     await expect(f.preview()).rejects.toThrow("report_sources_changed");
   });
   it("rejects revoked upstream authorization and unknown or oversized connection metadata",async()=>{
-    const f=await fixture();f.accounts[0]!.configured=false;await expect(f.preview()).rejects.toThrow("report_connection_authorization_changed");
-    f.accounts[0]!.configured=true;f.metadataBody(" ".repeat(524289));await expect(f.preview()).rejects.toThrow();
-    f.metadataBody(JSON.stringify(Array.from({length:201},()=>f.accounts[0])));await expect(f.preview()).rejects.toThrow();
+    const f=await fixture();f.accounts[0]!.is_disabled=true;await expect(f.preview()).rejects.toThrow("report_connection_authorization_changed");
+    f.accounts[0]!.is_disabled=false;f.metadataBody(" ".repeat(524289));await expect(f.preview()).rejects.toThrow("report_connection_metadata_limit");
+    f.metadataBody(JSON.stringify({items:Array.from({length:201},()=>f.accounts[0]),next_cursor:null}));await expect(f.preview()).rejects.toThrow("report_connection_metadata_limit");
+    f.metadataBody(JSON.stringify(f.accounts));await expect(f.preview()).rejects.toThrow("report_connection_metadata_limit");
   });
   it("does not check upstream metadata when the connector adapter is disabled", async () => {
     const f = await fixture();
@@ -154,6 +154,12 @@ describe("private deterministic founder evidence using real SQLite and auth-meta
   it("returns only qualified source metadata from options and applies its migration to fresh/legacy D1",async()=>{
     const f=await fixture(),options=await founderEvidenceOptions(f.env,f.owner,LIBRARY,f.employee.id,f.employee.version);founderEvidenceOptionsSchema.parse(options);expect(options.receipts).toHaveLength(2);expect(JSON.stringify(options)).not.toContain("stored-value");
     for(const legacy of [false,true]){const db=new DatabaseSync(":memory:");if(legacy)db.exec("CREATE TABLE legacy_runs(id TEXT)");const sql=readFileSync(new URL("../migrations/0015_founder_evidence_reports.sql",import.meta.url),"utf8");db.exec(sql);db.exec(sql);expect(db.prepare("SELECT name FROM sqlite_master WHERE name='founder_evidence_reports'").get()).toBeTruthy();db.close();}
+  });
+  it("leaves a receipt out of the options when its account is gone, and still refuses a report from it",async()=>{
+    const f=await fixture();f.accounts.splice(f.accounts.findIndex(item=>item.toolkit.slug==="hubspot"),1);
+    const options=await founderEvidenceOptions(f.env,f.owner,LIBRARY,f.employee.id,f.employee.version);
+    expect(options.receipts.map(item=>item.approvalId)).toEqual([f.a.approvalId]);
+    await expect(f.preview()).rejects.toThrow("report_connection_authorization_changed");
   });
   it("integrates the real private report and source fence with one explicitly disclosed and approved fixture Slack send",async()=>{
     const f=await fixture({slack:true});

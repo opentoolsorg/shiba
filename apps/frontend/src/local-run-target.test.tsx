@@ -175,6 +175,7 @@ describe("web and desktop local target selection", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
       expect(fetchMock).toHaveBeenCalledTimes(3);
       visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
       await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
       expect(fetchMock).toHaveBeenCalledTimes(3);
     } finally {

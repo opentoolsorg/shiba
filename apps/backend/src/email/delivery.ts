@@ -42,10 +42,8 @@ export async function deliverEmailOutboxMessage(env: Env, message: EmailQueueBod
   const row = await loadOutboxRow(env, message.outboxId);
   if (!row || row.status === "sent" || row.status === "dead") return;
   const config = nativeEnrollmentEmailConfiguration(env);
-  if (!config) {
-    await recordEmailDeliveryFailure(env, message.outboxId, "Transactional email sender is not configured.");
-    throw new Error("Transactional email sender is not configured.");
-  }
+  // Not a failed try: five of those block the recipient, who cannot correct a missing sender.
+  if (!config) throw new Error("Transactional email sender is not configured.");
   let meta: Record<string, string>;
   try {
     const parsed: unknown = JSON.parse(row.meta_json);
@@ -66,7 +64,8 @@ export async function deliverEmailOutboxMessage(env: Env, message: EmailQueueBod
     }
     if (!env.SEND_EMAIL) throw new Error("SEND_EMAIL binding is not configured.");
     await env.SEND_EMAIL.send({
-      from: config.from,
+      // The inbox shows this name, and not only an address that nobody knows.
+      from: { email: config.from, name: "Shiba" },
       to: row.to_address,
       subject: rendered.subject,
       text: rendered.text,

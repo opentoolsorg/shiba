@@ -26,7 +26,7 @@ You need a clone of the repository and access to the Cloudflare account that own
 
 3. Copy the `shb_…` token. The script shows it once and Shiba stores only its hash. If you lose it, create a new one.
 
-`<agentTokensNamespace>` is the id that `pnpm run deploy:alchemy` prints. To find it later, run `npx wrangler kv namespace list` and look for `shiba-agent-tokens`. If your Worker uses the namespace id in `apps/backend/wrangler.jsonc`, leave out `--namespace-id`.
+`<agentTokensNamespace>` is the id that `pnpm run deploy:worker` prints. To find it later, run `npx wrangler kv namespace list` and look for `shiba-agent-tokens`. If your Worker uses the namespace id in `apps/backend/wrangler.jsonc`, leave out `--namespace-id`.
 
 | Flag | Meaning |
 | --- | --- |
@@ -35,7 +35,7 @@ You need a clone of the repository and access to the Cloudflare account that own
 | `--ttl-days N` | Optional. The token stops working after N days. Without it, the token does not expire. |
 | `--host <host>` | Your Worker host. The script puts it in the `claude mcp add` line that it prints. |
 | `--namespace-id <id>` | The Cloudflare KV namespace that holds the tokens. |
-| `--org <org-id>` | Optional. `self-hosted` (the default), or `team:ws_<24 lowercase hex>` for a team workspace. **Apps → Advanced → MCP clients and tokens** shows the correct value for the open workspace. |
+| `--org <org-id>` | Optional. `self-hosted` (the default), or `team:ws_<24 lowercase hex>` for a team workspace. **Apps → MCP clients and tokens** shows the correct value for the open workspace. |
 | `--write` | Stores the token. Without it, the script prints the command and stores nothing, so the token does not work. |
 
 The script also prints the KV key (`tok_<sha256(token)>`). Keep that key. You need it to [revoke the token](#revoke-a-token).
@@ -250,7 +250,7 @@ Private sources and projects that you save in the dashboard are separate from to
 
 An outside server gives your employees more tools. Every tool starts off. You review each one before anyone can use it.
 
-Open **Apps → Advanced → MCP servers**. Use a preset, or add your own server under **External MCP servers**.
+Open **Apps → MCP servers**. Use a preset, or add your own server under **External MCP servers**.
 
 ### Use a preset
 
@@ -285,7 +285,7 @@ Shiba does not register a client for you. A preset is not proof that a vendor ac
    - **Custom OAuth public client**: see [Custom OAuth](#custom-oauth).
 4. Choose who can see it, then choose **Save draft**.
 
-With Alchemy, `MCP_TRUSTED_HOSTS` and `MCP_CREDENTIAL_…` names in `.env` have no effect. Add them in `alchemy.run.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
+With bootstrap, `MCP_TRUSTED_HOSTS` and `MCP_CREDENTIAL_…` names in `.env` have no effect. Set the first in `apps/backend/wrangler.jsonc`, and add the second with `wrangler secret put`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
 
 Trust in a host does not connect an account, turn on a tool or grant access.
 
@@ -376,7 +376,7 @@ OAuth clients also call these addresses. They cannot complete an Access login, s
 - `/oauth/token`
 - `/oauth/revoke`
 
-Do not bypass `/oauth/authorize`. A person signs in and gives consent there. The Alchemy deploy does not add these five bypasses. Add them yourself in Cloudflare One, for both deploy paths.
+Do not bypass `/oauth/authorize`. A person signs in and gives consent there. The bootstrap deploy does not add these five bypasses. Add them yourself in Cloudflare One, for both deploy paths.
 
 ## MCP Registry search and publisher verification
 

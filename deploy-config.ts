@@ -2,15 +2,23 @@ export function validateSandboxImage(image: string | undefined, account: string 
   if (image && (!account || !/^[a-f0-9]{32}$/.test(account) || !image.startsWith(`registry.cloudflare.com/${account}/`))) {
     throw new Error("SANDBOX_IMAGE must belong to CLOUDFLARE_ACCOUNT_ID in registry.cloudflare.com");
   }
+  if (image && !/@sha256:[a-f0-9]{64}$/.test(image)) {
+    throw new Error("SANDBOX_IMAGE must end with its digest, @sha256:<64 hex characters>; Wrangler refuses a tag");
+  }
 }
 
-/** Pure preflight: run before declaring any Alchemy resources. */
+/** Pure preflight: run before the first Cloudflare change. */
 export function deploymentConfig(
   env: Record<string, string | undefined>,
-  { isLiveStage, workerName, liveHost }: { isLiveStage: boolean; workerName: string; liveHost: string },
+  { isLiveStage, workerName, liveHost, keptSecrets = [] }: {
+    isLiveStage: boolean; workerName: string; liveHost: string;
+    /** Secrets that the Worker already has. A deploy keeps them, so `.env` can leave them out. */
+    keptSecrets?: readonly string[];
+  },
 ) {
-  if (env.ALCHEMY_STAGE !== undefined && !/^[a-z][a-z0-9-]*$/.test(env.ALCHEMY_STAGE)) {
-    throw new Error("ALCHEMY_STAGE must contain lowercase letters, digits and hyphens, starting with a letter");
+  const hasSecret = (name: string) => Boolean(env[name]?.trim()) || keptSecrets.includes(name);
+  if (env.SHIBA_DEPLOY_STAGE !== undefined && !/^[a-z][a-z0-9-]*$/.test(env.SHIBA_DEPLOY_STAGE)) {
+    throw new Error("SHIBA_DEPLOY_STAGE must contain lowercase letters, digits and hyphens, starting with a letter");
   }
   const account = env.CLOUDFLARE_ACCOUNT_ID;
   if (!account || !/^[a-f0-9]{32}$/.test(account)) {
@@ -59,8 +67,7 @@ export function deploymentConfig(
   if (env.BETTER_AUTH_SECRET && env.BETTER_AUTH_SECRET.length < 32) {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters");
   }
-  const betterAuthEnabled = Boolean(env.BETTER_AUTH_SECRET &&
-    (env.BETTER_AUTH_BOOTSTRAP_TOKEN?.trim() || env.BETTER_AUTH_OWNER_EMAIL?.trim()));
+  const betterAuthEnabled = hasSecret("BETTER_AUTH_SECRET") && (hasSecret("BETTER_AUTH_BOOTSTRAP_TOKEN") || hasSecret("BETTER_AUTH_OWNER_EMAIL"));
   if (isLiveStage && !accessEnabled && !betterAuthEnabled) {
     throw new Error("Public stages require managed Access or BETTER_AUTH_SECRET with a bootstrap token or owner email");
   }
@@ -71,7 +78,7 @@ export function deploymentConfig(
   // dispatch seal still falls back to MODEL_CREDENTIAL_KEY (dual-verify
   // window). Warn, don't fail — the dedicated key turns mandatory next
   // release, when the legacy verify path is removed.
-  if (!env.INTERNAL_SIGNING_KEY?.trim()) {
+  if (!hasSecret("INTERNAL_SIGNING_KEY")) {
     console.warn(
       "deploy: INTERNAL_SIGNING_KEY is unset — child dispatch signing falls " +
         "back to MODEL_CREDENTIAL_KEY and legacy seals stay accepted. Set " +

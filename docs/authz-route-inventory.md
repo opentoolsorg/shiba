@@ -19,7 +19,7 @@ four distinct layers:
 | # | Layer | Where | Mechanism |
 |---|-------|-------|-----------|
 | 0 | Access-JWT identity rebuild | `access-jwt.ts` `withVerifiedAccessIdentity` | Rebuilds `CF-Access-Authenticated-User-Email` only from a verified Access JWT; strips client-sent copies when `ACCESS_AUD`/`REQUIRE_ACCESS` set. |
-| 1 | Pre-gate handlers | `index.ts:293–349` | Founder permit, artifact download, better-auth, Slack install callback, dev OAuth loopback, marketing/static shells, `handleShare` — all run **before** the identity gate and carry their own auth. |
+| 1 | Pre-gate handlers | `index.ts:293–349` | Artifact download, better-auth, Slack install callback, dev OAuth loopback, marketing/static shells, `handleShare` — all run **before** the identity gate and carry their own auth. |
 | 2 | Identity gate | `index.ts:351` | `!isPublicRequest && !isOrgApiPath && !isAuthorizedRequest` → 401 JSON (or 302 to `/?next=` for `GET /oauth/authorize` with `Accept: text/html`). |
 | 3 | Post-gate handlers | `index.ts:375–757` | ~90 `handle*()` calls in fixed order; each re-checks path internally and returns `null` on miss. Webhook lanes self-authenticate by signature/secret; `/api/*` session routes rely on the gate plus route-local owner/workspace checks. |
 | 4 | Fallbacks | `index.ts:676–757` | `/agents/work-orchestrator/*` DO route (alias `/agents/coding-orchestrator/*`), `routeAgentRequest`, `/internal/*` → 404, unmatched `/api/*` → JSON 404, everything else → `env.ASSETS`. |
@@ -128,7 +128,7 @@ or `authorizeV1Request` directly. Unauthenticated → **401**
 | `GET /api/v1/openapi.json` | `v1-routes.ts`/`v1/openapi.ts` | none — public spec |
 | `GET /api/integrations/provider/callback` | `integrations-provider-routes.ts` | none — static OAuth-return HTML page |
 | `POST /api/waitlist` | `waitlist.ts` | none — Origin allowlist (worker origin or Pages origin) + JSON + DO; `/api/admin/waitlist` stays gated |
-| `POST /api/access-requests` | `access-requests-routes.ts` | none — same origin + JSON + `AUTH_RATE_LIMIT` for each IP + 200 new requests a day. It stores the request only, and every address gets the same answer. Reading, inviting and deleting need the browser session of the first account (`bootstrap` policy) |
+| `POST /api/access-requests` | `access-requests-routes.ts` | none — same origin or the website origin + JSON + `AUTH_RATE_LIMIT` for each IP + 200 new requests a day. It stores the request only, and every address gets the same answer. Reading, inviting and deleting need the browser session of the first account (`bootstrap` policy) |
 | `POST /api/sentry/webhook` | (see §2) | exempt here *and* signature-verified inside |
 | `GET /share/[cf]/{token}`, `GET /api/share/file/{token}` | `share-routes.ts` | none — share-link token is the credential; unknown token → 404 |
 
@@ -286,8 +286,8 @@ Ordered by how much they matter for M08/M09.
     (bearer/pairing), `/oauth/authorize` (session), all §2 webhooks
     (signature/secret), `/api/artifacts/download` (signed token), share links
     (token), `/api/trigger` (bearer), automation triggers (per-automation
-    secret). **No route was found that reaches vault, approvals, or the
-    OpenConnector gateway without one of these auth mechanisms** — every
+    secret). **No route was found that reaches vault or approvals
+    without one of these auth mechanisms** — every
     `/api/*` path that touches those stores sits behind the identity gate or
     an `isOrgApiPath` self-auth handler.
 

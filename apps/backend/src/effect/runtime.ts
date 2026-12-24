@@ -59,10 +59,14 @@ export const toRunFailure = (cause: Cause.Cause<unknown>): RunFailure => {
 
 /**
  * The single edge: run an Effect and get a Promise. Success passes
- * through; any failure rejects with a `RunFailure`.
+ * through; any failure rejects with a `RunFailure`. When `signal` aborts, the
+ * fiber is interrupted and the rejection carries the code `cancelled`.
  */
-export async function runWorkerEffect<A, E>(eff: Effect.Effect<A, E, never>): Promise<A> {
-  const exit = await Effect.runPromiseExit(eff);
+export async function runWorkerEffect<A, E>(
+  eff: Effect.Effect<A, E, never>,
+  options?: { signal?: AbortSignal },
+): Promise<A> {
+  const exit = await Effect.runPromiseExit(eff, options);
   if (Exit.isSuccess(exit)) return exit.value;
   throw toRunFailure(exit.cause);
 }

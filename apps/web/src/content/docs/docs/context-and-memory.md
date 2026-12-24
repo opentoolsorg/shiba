@@ -111,7 +111,7 @@ To see the files, open the employee and select **Computer**. Under **Saved files
 - When two tasks end at the same time, Shiba keeps the changes of both. If both changed the same file, the last one stays.
 - When you delete the employee, Shiba deletes its files.
 
-If you host Shiba, this needs the database step `0121_employee_workspaces.sql` and the Cloudflare sandbox.
+If you host Shiba, this needs the database step `0124_employee_workspaces.sql` and the Cloudflare sandbox.
 
 ## Export or wipe your memory
 

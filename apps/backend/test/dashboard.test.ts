@@ -53,7 +53,8 @@ vi.mock("ai", () => ({
     typeof part.type === "string" && part.type.startsWith("tool-"),
 }));
 
-import { App, preloadAppViews } from "../../frontend/src/app";
+import { App } from "../../frontend/src/app";
+import { preloadAppViews } from "../../frontend/src/app-views";
 import { AnalyticsView } from "../../frontend/src/components/AnalyticsView";
 import { AutomationsView } from "../../frontend/src/components/AutomationsView";
 import { DashboardView } from "../../frontend/src/components/DashboardView";
@@ -244,8 +245,8 @@ describe("dashboard rendering", () => {
 
   it("renders the desktop menu without the retired Architecture view", () => {
     const markup = renderApp();
-    // All tasks, Memory, Skills and Activity sit behind More.
-    for (const area of ["Agents", "Library", "Apps", "Automations", "More", "Settings"]) expect(markup).toMatch(railArea(area));
+    // All tasks, Memory and Activity sit behind More.
+    for (const area of ["Agents", "Library", "Apps", "Automations", "Skills", "More", "Settings"]) expect(markup).toMatch(railArea(area));
     for (const area of ["Files", "Extensions", "All tasks", "Home", "Team", "Knowledge"]) {
       expect(markup).not.toContain(`aria-label="${area}"`);
       expect(markup).not.toMatch(railArea(area));

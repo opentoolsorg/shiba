@@ -69,7 +69,7 @@ export function readToolSetup(env: Env): ToolSetupRow[] {
     // upgrade, so the label says so rather than reporting the tool unavailable.
     {
       id: "knowledge_search",
-      label: env.AI && env.MEMORY_VECTORS ? "Knowledge search" : "Knowledge search (keyword only)",
+      label: env.AI && env.CONTEXT_VECTORS ? "Knowledge search" : "Knowledge search (keyword only)",
       ready: Boolean(env.AGENT_AUDIT),
       env: "AGENT_AUDIT",
     },

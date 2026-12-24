@@ -12,14 +12,14 @@ A default here is the value in `apps/backend/wrangler.jsonc`. "Unset" means that
 | You use | Settings go in | Secrets go in |
 | --- | --- | --- |
 | Local development | `apps/backend/.dev.vars` | `apps/backend/.dev.vars` |
-| Alchemy | The root `.env` file | The root `.env` file |
-| Wrangler | `vars` in `apps/backend/wrangler.jsonc` | `npx wrangler secret put <NAME> --config apps/backend/wrangler.jsonc` |
+| Bootstrap (`pnpm deploy:worker`) | The root `.env` file | The root `.env` file |
+| Your own Wrangler config | `vars` in `apps/backend/wrangler.jsonc` | `npx wrangler secret put <NAME> --config apps/backend/wrangler.jsonc` |
 
 Never commit `.dev.vars` or `.env`. Shiba does not upload `.dev.vars` to Cloudflare.
 
-> **Use one tool for each installation.** Each Alchemy deploy replaces all Worker secrets with the values in `.env`. It removes a secret that is only in Cloudflare.
+> **Use one place for each installation.** Each bootstrap deploy replaces all settings with the values in `.env` and the defaults. It keeps a secret that is only in Cloudflare.
 
-With Alchemy, some names in `.env` have no effect. A name reaches the Worker only when `alchemy.run.ts` lists it. The following settings are not in its lists. To change one, edit `alchemy.run.ts`. If `wrangler.jsonc` also has the setting, change both files.
+With bootstrap, some names in `.env` have no effect. A setting reaches the Worker only when `OPERATOR_VARS` in `scripts/stage-config.ts` lists it. A secret needs its name in `apps/backend/worker-secrets.json`. The following names are in neither list. To use one, add it to the correct list first.
 
 - `GATEWAY_ID`, `ORCHESTRATOR_MODEL`, `CODING_MODEL`, `BUILTIN_MODEL`
 - `RUNTIME`, `INSTANCE_TYPE`, `MCP_TRUSTED_HOSTS`
@@ -36,9 +36,10 @@ After a change, run these checks:
 ```sh
 pnpm env:load
 pnpm env:scan
-pnpm check:deploy
 pnpm check:dev-vars
 ```
+
+`pnpm check:deploy` is for contributors. It compares the committed files with the public Shiba installation, so it fails after you put your own IDs in `wrangler.jsonc`.
 
 ## Address and sign-in
 
@@ -48,15 +49,15 @@ Change the first three values. The defaults belong to the public Shiba installat
 | --- | --- | --- |
 | `WORKER_HOSTNAME` | `app.tryshiba.dev` | Your public hostname, without `https://`. Shiba uses it in links and screenshots |
 | `BETTER_AUTH_URL` | `https://app.tryshiba.dev` | The dashboard address for the built-in sign-in |
-| `BETTER_AUTH_VERIFICATION_FROM` | `no-reply@tryshiba.dev` | The verified sender for invitation and password emails |
-| `REQUIRE_ACCESS` | Unset | Any value requires Cloudflare Access. Set `ACCESS_AUD` too. Alchemy sets both when you set `ACCESS_EMAILS` |
-| `ACCESS_AUD` | Unset, secret | Your Access application audience. Shiba uses it to verify each sign-in. Do not set it with Alchemy |
+| `BETTER_AUTH_VERIFICATION_FROM` | `no-reply@tryshiba.dev` | The verified sender for invitation and password emails. With bootstrap, it is empty until you set it, and these emails stay off. After five failed tries, Shiba stops sending to that address |
+| `REQUIRE_ACCESS` | Unset | Any value requires Cloudflare Access. Set `ACCESS_AUD` too. Bootstrap sets both when you set `ACCESS_EMAILS` |
+| `ACCESS_AUD` | Unset, secret | Your Access application audience. Shiba uses it to verify each sign-in. Do not set it with bootstrap |
 | `BETTER_AUTH_SECRET` | Unset, secret | Turns on email and password sign-in. Use 32 characters or more |
 | `BETTER_AUTH_BOOTSTRAP_TOKEN` | Unset, secret | Unlocks the first account. Required on a public hostname |
 | `BETTER_AUTH_OWNER_EMAIL` | Unset, secret | Limits the first account to one email. It does not replace the token |
 | `DASHBOARD_APPROVERS` | Unset, secret | Emails that can decide shared approvals, separated by commas. Unset means nobody can |
 
-Alchemy sets `WORKER_HOSTNAME` and `BETTER_AUTH_URL` from the hostname that you deploy to.
+Bootstrap sets `WORKER_HOSTNAME` and `BETTER_AUTH_URL` from the hostname that you deploy to.
 
 If you set neither Access nor the built-in sign-in, Shiba accepts requests only from your own computer. The first built-in account runs the installation. Other people then need an invitation and a verified email. To use your identity provider, see [Single sign-on](/docs/single-sign-on/).
 

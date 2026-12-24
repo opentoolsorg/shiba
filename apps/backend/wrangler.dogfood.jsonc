@@ -3,6 +3,14 @@
   "name": "shiba-ai-coworker-dogfood",
   "main": "src/index.ts",
   "placement": { "mode": "smart" },
+  // Share links carry bearer credentials in URL paths. Keep custom logs, but not full invocation logs.
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    }
+  },
   "compatibility_date": "2026-06-01",
   "compatibility_flags": [
     "nodejs_compat",
@@ -48,15 +56,11 @@
     "SHIBA_SHARED_COMPUTER": "0",
     "SHIBA_COMPANY_BRAIN": "0",
     "SHIBA_SHARED_COMPUTER_IMAGE": "",
-    "FOUNDER_AUTOMATIC_READS_ENABLED": "false",
     "FOUNDER_STRIPE_READS_ENABLED": "false",
     "FOUNDER_META_READS_ENABLED": "false",
     "FOUNDER_HUBSPOT_READS_ENABLED": "false",
     "FOUNDER_RECONCILIATION_SCHEDULES_ENABLED": "false",
     "FOUNDER_RECONCILIATION_SLACK_ENABLED": "false",
-    "OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED": "false",
-    "OPEN_CONNECTOR_READ_VERSION_ID": "",
-    "OPEN_CONNECTOR_READ_MANIFEST_SHA256": "",
     "SLACK_INSTALLATIONS_ENABLED": "false",
     "SHIBA_CHANNEL_OUTPUT_DELIVERY": "1",
     "SHIBA_TELEGRAM_FREE_TEXT": "0",
@@ -291,7 +295,8 @@
         "queue": "shiba-ingest-dogfood",
         "dead_letter_queue": "shiba-ingest-dlq-dogfood",
         "max_batch_size": 10,
-        "max_retries": 5
+        "max_retries": 5,
+        "retry_delay": 120
       },
       {
         "queue": "shiba-webhooks-dogfood",
@@ -339,6 +344,10 @@
     {
       "binding": "MEMORY_VECTORS",
       "index_name": "shiba-memory-dogfood"
+    },
+    {
+      "binding": "CONTEXT_VECTORS",
+      "index_name": "shiba-context-dogfood"
     }
   ],
   "send_email": [
@@ -395,8 +404,5 @@
     "DataTable": { "type": "durable-object", "storage": "sqlite" },
     "BrainWriter": { "type": "durable-object", "storage": "sqlite" }
   },
-  // No OPEN_CONNECTOR service binding: shiba-openconnector-dogfood does not
-  // exist in the account, and wrangler.jsonc leaves the same binding commented
-  // out for the HTTP fallback through OPEN_CONNECTOR_URL.
   "services": []
 }

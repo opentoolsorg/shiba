@@ -29,9 +29,9 @@ The trigger is off until you set `TRIGGER_TOKEN`. You need access to the deploym
    npx wrangler secret put TRIGGER_TOKEN --config apps/backend/wrangler.jsonc
    ```
 
-   If you deploy with Alchemy, add `TRIGGER_TOKEN` to the root `.env` file and deploy again. Alchemy removes secrets that are only in Wrangler.
+   If you deploy with bootstrap, add `TRIGGER_TOKEN` to the root `.env` file and deploy again.
 
-3. **Let the request through Cloudflare Access.** The Alchemy deployment does this for you. If you manage Access yourself, add `/api/trigger` to a **Bypass** policy. A Shortcut cannot complete an Access login.
+3. **Let the request through Cloudflare Access.** The bootstrap deploy does this for you. If you manage Access yourself, add `/api/trigger` to a **Bypass** policy. A Shortcut cannot complete an Access login.
 
 </Steps>
 

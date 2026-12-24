@@ -3,6 +3,7 @@ import type { AgentJob } from "@shiba/shared";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queueLibraryTarget } from "../knowledge/library-open-intent";
+import { TeamSetupProvider } from "../NextSetupStep";
 import { JobsView } from "./JobsView";
 
 afterEach(() => {
@@ -43,6 +44,9 @@ function fill() {
   fireEvent.click(screen.getByRole("button", { name: "Write the follow-up" }));
 }
 
+const noKey = { configured: false, provider: null, model: null, backgroundModel: null, dailyReplyLimit: 300, repliesToday: 0, keys: [] };
+const spent = { ...noKey, configured: true, provider: "anthropic", model: "claude-sonnet-5-6", repliesToday: 300 };
+
 describe("JobsView", () => {
   it("starts a call follow-up in the selected workspace and shows the draft with its proof", async () => {
     const fetchMock = api(() => Response.json({ job: ready }, { status: 201 }));
@@ -57,9 +61,15 @@ describe("JobsView", () => {
     expect(headers).toMatchObject({ "X-Shiba-Workspace": "ws_team" });
   });
 
+  it("tells a clinic what must not be pasted", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/start") ? { start: { business: { type: "health-practices" } } } : { jobs: [] })));
+    render(<JobsView workspaceId="ws_team" />);
+    expect((await screen.findByRole("note")).textContent).toMatch(/^Do not paste names, health details/);
+  });
+
   it("asks for the AI key before a person starts a job, and fills in an example", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/settings")
-      ? Response.json({ settings: { configured: false, provider: null, model: null, backgroundModel: null, dailyReplyLimit: 300, repliesToday: 0, keys: [] } })
+      ? Response.json({ settings: noKey })
       : Response.json({ jobs: [] })));
     const onOpenAiSettings = vi.fn();
     render(<JobsView workspaceId="ws_team" onOpenAiSettings={onOpenAiSettings} />);
@@ -68,8 +78,63 @@ describe("JobsView", () => {
     expect(onOpenAiSettings).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Use an example" }));
     expect((screen.getByLabelText("Call title") as HTMLInputElement).value).toContain("Example");
-    expect((screen.getByRole("button", { name: "Write the follow-up" }) as HTMLButtonElement).disabled).toBe(false);
+    const write = screen.getByRole("button", { name: "Write the follow-up" }) as HTMLButtonElement;
+    expect(write.disabled).toBe(true);
+    expect(document.getElementById(write.getAttribute("aria-describedby")!)?.textContent).toBe("This job needs an AI key.");
     expect(screen.queryByRole("button", { name: "Use an example" })).toBeNull();
+  });
+
+  it.each([
+    ["has no AI key", noKey, true],
+    // Only chat replies count for the limit.
+    ["used its replies of the day", spent, false],
+  ])("holds the jobs that need AI, and no other, when the company %s", async (_name, settings, held) => {
+    const file = { id: "file_a", name: "export.csv", mime: "text/csv", scope: "personal", updatedAt: 1 };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/settings") ? { settings }
+      : url.startsWith("/api/files") ? { files: url.includes("personal") ? [file] : [] } : { jobs: [] })));
+    render(<JobsView workspaceId="ws_team" />);
+    await waitFor(() => expect(screen.getByTestId("composer-model-notice").textContent).not.toBe(""));
+    const start = async (tab: string, button: string) => {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      for (const input of await screen.findAllByRole("textbox")) fireEvent.change(input, { target: { value: "https://example.com" } });
+      if (screen.queryByLabelText("File")) {
+        await screen.findByRole("option", { name: /export.csv/ });
+        fireEvent.change(screen.getByLabelText("File"), { target: { value: "file_a" } });
+      }
+      return (screen.getByRole("button", { name: button }) as HTMLButtonElement).disabled;
+    };
+    expect(await start("Call follow-up", "Write the follow-up")).toBe(held);
+    expect(await start("Ask a file", "Get the answer")).toBe(held);
+    expect(await start("Content", "Write the draft")).toBe(held);
+    expect(await start("Ads", "Make the report")).toBe(held);
+    expect(await start("Meeting prep", "Write the brief")).toBe(held);
+    expect(await start("SEO", "Write the brief")).toBe(held);
+    // It reads the file by itself, with no AI.
+    expect((screen.getByRole("button", { name: "Find the pages" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each([["an owner or admin", "bad_key", true, 1], ["an owner or admin", "no_credit", true, 1], ["an owner or admin", undefined, true, 0], ["a member", "bad_key", false, 0]] as const)("leads %s to the AI settings after a job failed with %s", async (_name, code, manages, buttons) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => init?.method === "POST"
+      ? Response.json({ error: "The AI account is out of credit.", code }, { status: 409 })
+      : Response.json(url.endsWith("/settings") ? { settings: { ...spent, repliesToday: 0 } } : { jobs: [] })));
+    const onOpenAiSettings = vi.fn();
+    render(<TeamSetupProvider value={manages ? { workspaceId: "ws_team", actorId: "ana@example.com", onOpenHome: vi.fn() } : null}><JobsView workspaceId="ws_team" onOpenAiSettings={onOpenAiSettings} /></TeamSetupProvider>);
+    fill();
+    expect((await screen.findByRole("alert")).textContent).toBe("The AI account is out of credit.");
+    const open = screen.queryAllByRole("button", { name: "Open AI settings" });
+    expect(open).toHaveLength(buttons);
+    for (const button of open) fireEvent.click(button);
+    expect(onOpenAiSettings).toHaveBeenCalledTimes(buttons);
+  });
+
+  it.each([["ready", 1], ["running", 0]] as const)("shows the next step of the setup only under a finished result (%s)", async (status, lines) => {
+    const job = status === "ready" ? ready : { ...ready, status, result: null };
+    const start = { aiReady: true, firstResult: true, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: [], guidance: { instructions: false, voice: false }, starterEmployees: {} };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/start") ? { start } : url.endsWith("/settings") ? { settings: spent } : url.endsWith(job.id) ? { job } : { jobs: [job] })));
+    render(<TeamSetupProvider value={{ workspaceId: "ws_team", actorId: "ana@example.com", onOpenHome: vi.fn() }}><JobsView workspaceId="ws_team" /></TeamSetupProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /^Launch call/ }));
+    await screen.findByRole("heading", { name: "Launch call" });
+    await waitFor(() => expect(screen.queryAllByText("Next step: Connect one app")).toHaveLength(lines));
   });
 
   it("uploads an example file for a person who has none, and chooses it", async () => {

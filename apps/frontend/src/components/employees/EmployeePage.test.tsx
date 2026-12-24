@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EmployeePage, type EmployeePageProps } from "./EmployeePage";
 import type { CustomAgentWire } from "../CustomAgentsView";
+import { TeamSetupProvider } from "../NextSetupStep";
 import { ConfirmHost } from "../ui/ConfirmDialog";
 import { queueRuntimeMessage, runtimeDrafts } from "../../runtime-drafts";
 
@@ -307,9 +308,14 @@ describe("EmployeePage", () => {
       expect(onOpenAiSettings).toHaveBeenCalledOnce();
     });
 
-    it.each([[[owner], "Ask Sam Chen to connect an AI key."], [[], "Ask a workspace owner to connect an AI key."]])("tells a member who to ask, with no button", async (workspaceMembers, sentence) => {
-      team({ settings: noKey });
-      chat({ workspaceMembers, onOpenAiSettings: vi.fn() });
+    it.each([
+      [["owner@example.test"], "Ask Sam Chen to connect an AI key."],
+      [["new@example.test"], "Ask new@example.test to connect an AI key."],
+      [undefined, "Ask an owner or admin of your workspace to connect an AI key."],
+    ])("tells a member to ask the person that the server names, with no button", async (managers, sentence) => {
+      team({ settings: { ...noKey, managers } });
+      const first = { ...owner, userId: "first@example.test", joinedAt: 0, displayName: "Fran" };
+      chat({ workspaceMembers: [first, owner], onOpenAiSettings: vi.fn() });
       expect(await screen.findByText(sentence)).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Connect an AI key" })).toBeNull();
     });
@@ -322,6 +328,72 @@ describe("EmployeePage", () => {
       expect(sent).toHaveLength(1);
       await waitFor(() => expect(screen.getByTestId("composer-model-notice").textContent).toContain("daily limit of AI replies"));
       expect((screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement).value).toBe("hello");
+    });
+
+    describe("the next step of the setup", () => {
+      const line = "Next step: Connect one app";
+      const start = { aiReady: true, firstResult: true, appConnected: false, hasEmployee: true, employeeAnswered: true, invited: false, managers: [], guidance: { instructions: false, voice: false }, starterEmployees: {} };
+      /** `answers` says for each message whether the AI answers it. The chat already has an older answer. */
+      function openChat(answers: boolean[], manages = true, code = "busy") {
+        const messages = [{ id: "m1", conversationId: "default", role: "user", content: "Earlier", createdAt: 1 }, { id: "m2", conversationId: "default", role: "assistant", content: "Earlier answer", createdAt: 2 }];
+        const execution = { id: "run_1", conversationId: "default", mode: "chat", status: "completed", checkpoint: "terminal", createdAt: 1, updatedAt: 1 };
+        const starts: string[] = [];
+        vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const path = String(input);
+          if (path.endsWith("/access")) return Response.json({ level: "chat" });
+          if (path === "/api/org/model-keys/settings") return Response.json({ ok: true, settings: connected });
+          if (path.includes("/runtime/state")) return Response.json({ conversationId: "default", messages, memories: [], executions: [execution] });
+          if (path === "/api/employee-tools/approvals") return Response.json({ approvals: [] });
+          if (path.endsWith("/start")) { starts.push(path); return Response.json({ start }); }
+          if (!answers.shift()) return Response.json({ error: "The AI provider is busy.", code }, { status: 503 });
+          const content = (JSON.parse(String(init?.body)) as { message: string }).message;
+          const answer = { id: `a${messages.length}`, conversationId: "default", role: "assistant", content: `Answer to ${content}`, createdAt: 4 };
+          messages.push({ id: `u${messages.length}`, conversationId: "default", role: "user", content, createdAt: 3 }, answer);
+          return new Response(`data: ${JSON.stringify({ type: "done", execution, message: answer, answer: answer.content })}\n\n`, { headers: { "content-type": "text/event-stream" } });
+        }));
+        const setup = manages ? { workspaceId: teamWorkspace, actorId: "owner@example.test", onOpenHome: vi.fn() } : null;
+        render(<TeamSetupProvider value={setup}><Page employee={linked} workspaceId={teamWorkspace} workspaceMembers={[owner]} section="chat" onChat={vi.fn()} onOpenAiSettings={vi.fn()} /></TeamSetupProvider>);
+        return starts;
+      }
+
+      it("shows above the message box after an answer, and asks the server for it once", async () => {
+        const starts = openChat([true, true]);
+        expect(await screen.findByText("Earlier answer")).toBeTruthy();
+        expect(screen.queryByText(line)).toBeNull();
+        await type("One");
+        const shown = await screen.findByText(line);
+        expect(shown.compareDocumentPosition(screen.getByLabelText(/Runtime message/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await type("Two");
+        expect(await screen.findByText("Answer to Two")).toBeTruthy();
+        expect(screen.getAllByText(line)).toHaveLength(1);
+        expect(starts).toHaveLength(1);
+      });
+
+      it("waits while the AI refuses, and shows after the answer that follows", async () => {
+        const starts = openChat([false, true]);
+        await type("One");
+        await screen.findByText(/The AI provider is busy/);
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve)); });
+        expect(starts).toEqual([]);
+        await type("Two");
+        expect(await screen.findByText(line)).toBeTruthy();
+      });
+
+      it.each([["an owner or admin", true, 1], ["a member", false, 0]] as const)("leads %s to the AI settings after a refused key", async (_name, manages, buttons) => {
+        openChat([false], manages, "bad_key");
+        await type("One");
+        await screen.findByRole("alert");
+        expect(screen.queryAllByRole("button", { name: "Open AI settings" })).toHaveLength(buttons);
+      });
+
+      it("never shows to a member", async () => {
+        const starts = openChat([true], false);
+        await type("One");
+        expect(await screen.findByText("Answer to One")).toBeTruthy();
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve)); });
+        expect(starts).toEqual([]);
+        expect(screen.queryByText(line)).toBeNull();
+      });
     });
 
     it("sends a message from Home once, when the server has said that the AI answers", async () => {

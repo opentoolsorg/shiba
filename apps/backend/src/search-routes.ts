@@ -13,6 +13,8 @@ const json = (body: unknown, status = 200, extra?: Record<string, string>) =>
 
 /** The palette answers on keystroke time; knowledge yields rather than delay chat and task hits. */
 export const KNOWLEDGE_DEADLINE_MS = 600;
+/** The vector half gets less, so a slow embedding costs its own matches and not the keyword ones. */
+const KNOWLEDGE_SEMANTIC_MS = 450;
 
 export async function knowledgeWithinDeadline(work: Promise<KnowledgeSearchHit[]>): Promise<KnowledgeSearchHit[]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -90,7 +92,7 @@ export async function handleSearch(request: Request, env: Env): Promise<Response
       parsed.bots ? searchPaletteBots(env, workspaceId, orgId, userId, q, limit) : Promise.resolve([]),
       // Knowledge is additive: an indexing outage or a slow embedding must not hide or delay task and chat results.
       parsed.knowledge
-        ? knowledgeWithinDeadline(hybridKnowledgeSearch(env, userId, workspaceId, q, Math.min(limit, 8)).catch(() => []))
+        ? knowledgeWithinDeadline(hybridKnowledgeSearch(env, userId, workspaceId, q, Math.min(limit, 8), { semanticWithinMs: KNOWLEDGE_SEMANTIC_MS }).catch(() => []))
         : Promise.resolve([]),
     ]);
     // The room list hides a room when its Slack channel no longer allows this audience; search does the same.

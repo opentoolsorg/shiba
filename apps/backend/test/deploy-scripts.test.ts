@@ -72,104 +72,30 @@ describe("plan-deploy", () => {
   });
 });
 
-describe("ephemeral-stack", () => {
-  it("--dry-run prints the planned lifecycle without writing the temp config", () => {
-    const out = run("ephemeral-stack.ts", ["--dry-run", "--prefix=ci7"]);
+describe("check-access-bypass", () => {
+  it("proves every bypassed path against the Worker's own exemptions", () => {
+    const out = run("check-access-bypass.ts");
+    expect(out.stderr).toBe("");
     expect(out.status).toBe(0);
-    expect(out.stdout).toContain("shiba-ai-coworker-ci7");
-    expect(out.stdout).toContain(".wrangler-ephemeral-ci7.jsonc");
-    expect(out.stdout).toContain("wrangler deploy --config");
-    expect(out.stdout).toContain("wrangler delete");
-    expect(existsSync(join(ROOT, "apps", "backend", ".wrangler-ephemeral-ci7.jsonc"))).toBe(false);
   });
 
-  it("defaults the prefix to test-<unix-ts>", () => {
-    const out = run("ephemeral-stack.ts", ["--dry-run"]);
-    expect(out.status).toBe(0);
-    expect(out.stdout).toMatch(/shiba-ai-coworker-test-\d+/);
-  });
-
-  it("documents the honest smoke target: GET / where any status counts (L4)", () => {
-    const out = run("ephemeral-stack.ts", ["--dry-run", "--prefix=ci8"]);
-    expect(out.status).toBe(0);
-    expect(out.stdout).toMatch(/workers\.dev\/ /);
-    expect(out.stdout).toContain("any HTTP status");
-  });
-
-  it("--alchemy --dry-run prints the staged alchemy lifecycle", () => {
-    const out = run("ephemeral-stack.ts", ["--alchemy", "--dry-run", "--prefix=ci7"]);
-    expect(out.status).toBe(0);
-    expect(out.stdout).toContain("shiba-ai-coworker-ci7");
-    expect(out.stdout).toContain("ALCHEMY_STAGE=ci7");
-    expect(out.stdout).toContain("alchemy deploy --stage ci7 --yes");
-    expect(out.stdout).toContain("alchemy destroy --stage ci7 --yes");
-    expect(existsSync(join(ROOT, "apps", "backend", ".wrangler-ephemeral-ci7.jsonc"))).toBe(false);
-  });
-
-  it("--alchemy honors --keep and rejects bad prefixes", () => {
-    const kept = run("ephemeral-stack.ts", ["--alchemy", "--dry-run", "--keep", "--prefix=ci9"]);
-    expect(kept.status).toBe(0);
-    expect(kept.stdout).toContain("--keep: teardown skipped");
-    const bad = run("ephemeral-stack.ts", ["--alchemy", "--dry-run", "--prefix=Bad_Prefix"]);
-    expect(bad.status).toBe(1);
-  });
-});
-
-describe("check-alchemy-drift", () => {
-  it("alchemy.run.ts mirrors wrangler.jsonc in the real repo files", () => {
-    const out = run("check-alchemy-drift.ts");
-    expect(out.status).toBe(0);
-    expect(out.stdout).toContain("in sync");
-  });
-
-  it("exits 1 when wrangler.jsonc gains a binding alchemy.run.ts lacks", () => {
-    const out = run("check-alchemy-drift.ts", [
-      `--wrangler=${join(FIXTURES, "drift-wrangler.jsonc")}`,
-    ]);
-    expect(out.status).toBe(1);
-    expect(out.stderr).toContain("MY_KV");
-    expect(out.stderr).toContain("Automations");
-  });
-
-  it("exits 1 when alchemy.run.ts drops a var, renames the worker, or adds a non-secret entry", () => {
-    const out = run("check-alchemy-drift.ts", [
-      `--alchemy=${join(FIXTURES, "drift-alchemy-run.txt")}`,
-    ]);
-    expect(out.status).toBe(1);
-    expect(out.stderr).toContain("RUNTIME");
-    expect(out.stderr).toContain("ROGUE");
-    expect(out.stderr).toContain("renamed-worker");
-  });
-
-  it("recognizes the current artifact download Access-bypass evidence", () => {
-    const out = run("check-alchemy-drift.ts");
-    expect([0, 1]).toContain(out.status);
-    expect(out.stderr).not.toContain('ACCESS_BYPASS_PATHS "/api/artifacts/download"');
-    for (const line of out.stderr.trim().split("\n").filter(Boolean)) expect(line).toMatch(/^check-alchemy-drift:/);
-  });
-
-  it("rejects artifact download bypass when the handler call is removed from all evidence files", () => {
+  it("rejects the artifact download bypass when the handler call is gone from all evidence files", () => {
     const evidence = ["src/index.ts", "src/request-auth.ts", "src/mcp-routes.ts", "src/routes/handlers.ts"]
       .map((file) => join(ROOT, "apps/backend", file));
     const hook = `import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import { fileURLToPath } from "node:url";
 const evidence = ${JSON.stringify(evidence)}, original = fs.readFileSync;
 fs.readFileSync = function(path, ...args) {
   const body = original.call(this, path, ...args);
-  if (!evidence.includes(String(path))) return body;
+  if (!evidence.includes(path instanceof URL ? fileURLToPath(path) : String(path))) return body;
   const stripped = String(body).replace(/handleArtifactDownload\\s*\\(request,\\s*env\\)/g, "undefined");
   return Buffer.isBuffer(body) ? Buffer.from(stripped) : stripped;
 };
 syncBuiltinESMExports();`;
-    const out = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(hook)}`, "scripts/check-alchemy-drift.ts"], { cwd: ROOT, encoding: "utf8" });
+    const out = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(hook)}`, "scripts/check-access-bypass.ts"], { cwd: ROOT, encoding: "utf8" });
     expect(out.status).toBe(1);
     expect(out.stderr).toContain('ACCESS_BYPASS_PATHS "/api/artifacts/download" has no Worker auth exemption');
-  });
-
-  it("prints help", () => {
-    const out = run("check-alchemy-drift.ts", ["--help"]);
-    expect(out.status).toBe(0);
-    expect(out.stdout).toContain("--alchemy");
   });
 });
 
@@ -517,9 +443,7 @@ describe("scripts/ built-ins-only guard (L6)", () => {
     "check-env-types.ts",
     "check-dev-vars-example.ts",
     "plan-deploy.ts",
-    "ephemeral-stack.ts",
     "validate-credentials.ts",
-    "check-alchemy-drift.ts",
     "shiba-dev-lib.ts",
   ];
 
@@ -556,20 +480,5 @@ describe("scripts/ built-ins-only guard (L6)", () => {
         expect(specAllowed(spec)).toBe(true);
       }
     }
-  });
-});
-
-describe("alchemy adoption guards", () => {
-  it("backend/src/ never imports alchemy — the app must stay runtime-agnostic", () => {
-    const walk = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
-      );
-    const offenders = walk(join(ROOT, "apps", "backend", "src")).filter((f) =>
-      /from\s+["']alchemy|import\s*\(\s*["']alchemy|require\s*\(\s*["']alchemy/.test(
-        readFileSync(f, "utf8"),
-      ),
-    );
-    expect(offenders).toEqual([]);
   });
 });

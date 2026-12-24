@@ -116,7 +116,7 @@ Shiba uses the first of these that has a value:
 
 ## Settings
 
-With Alchemy, a value in `.env` has no effect for these names. Add the name in `alchemy.run.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
+With bootstrap, a value in `.env` has no effect for these names. Add the name to `OPERATOR_VARS` in `scripts/stage-config.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
 
 | Setting | Default | What it does |
 | --- | --- | --- |

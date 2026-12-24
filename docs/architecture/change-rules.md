@@ -21,9 +21,9 @@ bring-your-own-agent differentiator, not the first adapter.
 
 ### Cron job queue rollout
 
-The five-minute cron sends one message per queue-safe task to `shiba-jobs`; consumers run independently with five retries delayed by 60 seconds and a `shiba-jobs-dlq`. Batch size is one so jobs do not share an invocation's CPU budget. The registry is `apps/backend/src/scheduled-jobs.ts`; existing claims and occurrence keys prevent duplicate provider reads and Slack sends. `automations.tick` stays inline: its load/dispatch/merge sequence has no tick-wide claim, so stable command IDs alone do not prove concurrent budget accounting safe.
+The five-minute cron sends one message per queue-safe task to `shiba-jobs`; consumers run independently with three retries delayed by 60 seconds, up to ten messages per batch, and a `shiba-jobs-dlq`. The registry is `apps/backend/src/scheduled-jobs.ts`; existing claims and occurrence keys prevent duplicate provider reads and Slack sends. `automations.tick` stays inline: its load/dispatch/merge sequence has no tick-wide claim, so stable command IDs alone do not prove concurrent budget accounting safe.
 
-For an existing Wrangler install, run `pnpm exec wrangler queues create shiba-jobs` and `pnpm exec wrangler queues create shiba-jobs-dlq` in the deployment account before deploying the updated config. Alchemy provisions both queues and the consumer, using the same stage suffix as other resources. No D1 migration is needed.
+The hosted installation needs `shiba-jobs` and `shiba-jobs-dlq` before the deploy that uses them. A self-host or preview deploy creates both queues. No D1 migration is needed.
 
 Queues are optional at runtime: deployments without `JOBS_QUEUE` run each task inline, catching failures independently. To keep that mode on a non-Queues host, omit the jobs producer and consumer entries from its deploy config. A failed queue send is surfaced, not replayed inline, because a partial send may already have accepted jobs.
 
@@ -89,22 +89,34 @@ Not bugs — deliberate or inherited, recorded so they are not rediscovered:
 
 ## Effect usage
 
-Effect 4.0.0 is pinned. Use it where it earns its place: retries, timeouts,
-cancellation, resource cleanup, and parallel fan-out. Do not use it for simple
-reads or pure functions — plain TypeScript stays the default.
+The workspace catalog in `pnpm-workspace.yaml` pins the Effect 4 version. Use
+Effect where it earns its place: retries, timeouts, cancellation, resource
+cleanup, and parallel fan-out. Do not use it for simple reads or pure
+functions — plain TypeScript stays the default.
 
-The single Promise boundary is `apps/backend/src/effect/runtime.ts`
-(`runWorkerEffect`, `tryRunPromise`, `effectWithSignal`). Hono routes, Durable
-Object methods, the frontend, `@shiba/sdk` and `packages/shared` stay
-Promise/plain-TS. No Effect type crosses those boundaries.
+The Promise boundary is `apps/backend/src/effect/runtime.ts`
+(`runWorkerEffect`, `tryRunPromise`, `effectWithSignal`). Pass
+`runWorkerEffect` a `signal` when a person can stop the work. Hono routes,
+Durable Object methods, the frontend and `@shiba/sdk` stay Promise/plain-TS,
+and no Effect type crosses into them.
 
 `runWorkerEffect` converts all failures — tagged errors, defects and
 interruption — into `RunFailure` using the existing `RunErrorCode` vocabulary.
 
-The actual Effect seams are `effect/runtime.ts`, `sandbox/lifecycle.ts`
-(`acquireRelease` for containers), `harness/retry.ts` (`Schedule`-based
-backoff) and `run-errors.ts`. Two further seams use Effect Schema validation;
-see Schema libraries below.
+The Effect seams are:
+
+| Seam | What Effect does there |
+|---|---|
+| `packages/shared/src/api/v1` | the `/api/v1` contract: `HttpApi` groups and their schemas |
+| `apps/backend/src/api/v1` | the handlers of that contract, built with `Layer` |
+| `effect/runtime.ts`, `run-errors.ts` | the Promise boundary and the tagged run error |
+| `sandbox/lifecycle.ts` | `acquireRelease` for containers |
+| `harness/retry.ts` | the one retry law: capped exponential backoff with full jitter. `http-retry.ts` runs on it, so a new HTTP retry must not write its own wait formula |
+| `agents/orchestrator.ts` (`executeDelegatedTask`) | the delegated run and its cancellation |
+| `ai/ai-sdk-language-model.ts` | the Effect `LanguageModel` over the AI SDK, used by `side-question.ts` |
+| `tools/video-gen.ts` | the wait for a paid video job, which a chat stop interrupts |
+
+Two further seams use Effect Schema validation; see Schema libraries below.
 
 Every acquired resource (containers, browser/computer sessions, stream
 readers, permits) must use `acquireRelease` finalizers. Cancellation is not
@@ -116,26 +128,18 @@ Never use a global `ManagedRuntime` that retains Worker request bindings, and
 do not introduce `Layer`/`Context.Service` into a module with no injection need.
 
 Suggested future seams: connector/MCP calls, computer-use and browser
-sessions, notification fan-out, and replacing hand-written `setTimeout`
-retries in `automations-do.ts`. `@effect/platform-*` was removed as unused;
-do not reintroduce it without a real `Platform` consumer.
+sessions, notification fan-out, and the hand-written retry loops in
+`run-output-archive-release.ts` and `provider-oauth/`. `@effect/platform-*`
+was removed as unused; do not reintroduce it without a real `Platform` consumer.
 
 ### Schema libraries
 
 The rule is "zod 4 + Effect Schema for our code". zod 4 is the default for all
 wire/shared contracts — HTTP routes, OpenAPI, `@shiba/sdk`, the frontend and
-`packages/shared`; about 221 source files already use it. Effect Schema is
-reserved for Worker-boundary validation seams where Effect pipelines consume
-decoded values: `apps/backend/src/custom-agents-schema.ts` and
-`local-fleet-schema.ts`. These two are deliberate (plan T52) — do not migrate
-them to zod.
+the rest of `packages/shared`. Effect Schema has two places: the `/api/v1`
+contract in `packages/shared/src/api/v1`, and the Worker-boundary validation
+seams where Effect pipelines consume decoded values,
+`apps/backend/src/custom-agents-schema.ts` and `local-fleet-schema.ts`. These
+two are deliberate (plan T52) — do not migrate them to zod.
 
-Never introduce valibot into source code. The pnpm override `valibot: ^1.4.2`
-is a security pin for a transitive `alchemy > @prisma/dev` dependency
-(GHSA-5qjj-4xww-7phc), not a source dependency; do not remove it.
-
-Alchemy is the deployment system (`alchemy.run.ts`, bootstrap/deploy scripts);
-schema cleanup does not replace it. valibot cannot be removed from the lockfile
-while alchemy pulls `@prisma/dev`: the pin fixes GHSA-5qjj-4xww-7phc. Alchemy
-2.0.0-beta.87 drops `@prisma/dev` and valibot, but also removes the
-`alchemy/Cloudflare` module and breaks typecheck — do not upgrade for this reason.
+Never introduce valibot into source code.

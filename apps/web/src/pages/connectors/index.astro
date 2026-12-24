@@ -3,6 +3,7 @@ import AppMark from '../../components/connectors/AppMark.astro';
 import ConnectorGrid from '../../components/connectors/ConnectorGrid.astro';
 import Crew from '../../components/crew/Crew.astro';
 import Film from '../../components/film/Film.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import { CONNECTORS, KINDS, STATES, type ConnectorKind, type ConnectorState } from '../../data/connectors';
 import { LINK_FILM } from '../../data/films';
@@ -113,6 +114,7 @@ const facts = [
 			</div>
 		</section>
 	</div>
+	<PageEnd title="Bring your apps to a demo." lead="We show you what Shiba can do with them today." />
 </MarketingPage>
 
 <script>

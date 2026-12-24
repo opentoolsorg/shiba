@@ -21,6 +21,7 @@ import { Sandbox, SandboxOutbound } from "./sandbox.js";
 import { ContainerProxy } from "./sandbox/npm-shim.js";
 import { withVerifiedAccessIdentity } from "./access-jwt.js";
 import { enforceTeamMemberApiPolicy } from "./team-member-auth.js";
+import { isWebsiteForm, websitePreflight, withWebsiteCors } from "./website-forms.js";
 import { enforceEmployeeRouteAccess } from "./governance/employee-route-auth.js";
 import { LocalDispatch } from "./local-dispatch.js";
 import { Spaces } from "./spaces-do.js";
@@ -126,6 +127,8 @@ export default {
     const requestId = /^[A-Za-z0-9._:-]{1,128}$/.test(inbound) ? inbound : crypto.randomUUID();
     const startedAt = Date.now();
     const method = request.method;
+    const websiteForm = isWebsiteForm(request);
+    if (websiteForm && method === "OPTIONS") return websitePreflight();
     let route = "unmatched";
     const recordRoute = (id: string) => { route = id; };
     return withLogContext({ requestId }, async () => {
@@ -223,7 +226,7 @@ export default {
         status: response.status,
         durationMs: Date.now() - startedAt,
       });
-      return response;
+      return websiteForm ? withWebsiteCors(response) : response;
     });
   },
 } satisfies ExportedHandler<Env>;

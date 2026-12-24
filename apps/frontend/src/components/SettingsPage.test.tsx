@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { TeamWorkspaceDetail } from "@shiba/shared";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { DEFAULT_CHECKIN_PREFERENCES, type TeamWorkspaceDetail } from "@shiba/shared";
 import { readChecklist } from "../onboarding-checklist";
 import { SettingsPage, SettingsPanel } from "./SettingsPage";
 import { isTeamScopeSection, normalizeSettingsSection, settingsLinkFor, settingsLinksForScope, settingsSectionFromSearch } from "./settings-section-labels";
@@ -323,6 +323,35 @@ describe("SettingsPage", () => {
     view.rerender(<SettingsPage section="slack" workspaceId={id} slackSyncWorkspaceId={id} personalDataBlocked providersBlocked />);
     expect(await screen.findByText("Slack channel sync")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Start Slack import" })).toBeNull();
+  });
+
+  it("drops the data of a team in the channel and check-in cards when the person opens another team", async () => {
+    const first = `ws_${"a".repeat(24)}`, next = `ws_${"b".repeat(24)}`;
+    const connection = { externalWorkspaceId: "First team", status: "disconnected", autoLink: false };
+    const sync = { canManage: true, connection, links: [], memberAccount: null, outbound: [] };
+    const answers: Record<string, unknown> = {
+      "/api/slack/sync": sync,
+      "/api/teams/sync": sync,
+      "/api/collaboration/rooms": { rooms: [{ roomId: "r1", title: "First team room" }] },
+      "/api/workspace-notifications/checkins": { prefs: { ...DEFAULT_CHECKIN_PREFERENCES, weeklyDigest: true }, workspace: { minutesSavedPerRun: 15, isDefault: true }, canReceiveWeeklyDigest: true, canEditWorkspace: true, available: true },
+    };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const answer = answers[String(input)];
+      if (!answer) return Promise.resolve(Response.json({ error: "unavailable" }, { status: 503 }));
+      // The next team does not answer yet, so only data of the first team could show.
+      return new Headers(init?.headers).get("X-Shiba-Workspace") === first ? Promise.resolve(Response.json(answer)) : new Promise<Response>(() => {});
+    }));
+    const page = (section: string, id: string) => <SettingsPage section={section} actorId="test@example.com" workspaceId={id} slackSyncWorkspaceId={id} />;
+    const view = render(page("slack", first));
+    // The Slack card, the Teams card and the room list of the import.
+    await waitFor(() => expect(screen.getAllByText(/^First team/)).toHaveLength(3));
+    view.rerender(page("slack", next));
+    expect(screen.queryAllByText(/^First team/)).toEqual([]);
+
+    view.rerender(page("notifications", first));
+    expect(await screen.findByRole("checkbox", { name: "Send me check-ins" })).toBeTruthy();
+    view.rerender(page("notifications", next));
+    expect(screen.queryByRole("checkbox", { name: "Send me check-ins" })).toBeNull();
   });
 
   it("renders RemoteAccessView when section is remote", async () => {

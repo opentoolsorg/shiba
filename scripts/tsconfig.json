@@ -45,11 +45,15 @@
     "package-chrome-extension.test.ts",
     "package-chrome-extension.ts",
     "pin-dogfood-image.ts",
+    "provision.test.ts",
+    "provision.ts",
     "reason-network-companion.ts",
     "schema-snapshot.test.ts",
     "schema-snapshot.ts",
     "setup-morph-skills.ts",
     "source-layout.ts",
+    "stage-config.test.ts",
+    "stage-config.ts",
     "wrangler-discovery.test.ts"
   ],
   "include": []

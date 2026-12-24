@@ -6,6 +6,7 @@
 import {
   BRAIN_CHECK_AGE_MS,
   BRAIN_DUE_LIST_LIMIT,
+  BRAIN_HANDOVER_LIST_LIMIT,
   type BrainClaim,
   type BrainEntity,
   type BrainEntityDetail,
@@ -16,8 +17,10 @@ import {
 } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { ftsMatchExpression, reciprocalRankFusion } from "../knowledge/knowledge-search.js";
+import { searchContextVectors } from "../platform/context-vectors.js";
 import { BrainAccess } from "./brain-access.js";
 import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
+import { type Handover, openHandovers } from "./brain-handover.js";
 import { decideSameEntity, type SameEntityAnswer } from "./brain-match.js";
 import {
   BRAIN_PAGE_ROWS,
@@ -36,9 +39,15 @@ const RESOLVE_LIMIT = 10;
 const CLAIMS_SHOWN = 200;
 const OPEN_ITEMS_SHOWN = 100;
 
-const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
-const VECTOR_TOP_K = 30;
-const FTS_TOP_K = 30;
+/** The most matches Vectorize returns with their metadata. */
+const VECTOR_TOP_K = 50;
+/** Readable keyword matches that one search ranks, and the most matches it looks through. */
+const KEYWORD_MATCHES = 30;
+const KEYWORD_PAGE = 100;
+const KEYWORD_SCAN_LIMIT = 1_000;
+/** Ownership facts of shared things read at a time, and the most that one review list reads. */
+const HANDOVER_PAGE = 100;
+const HANDOVER_SCAN_LIMIT = 1_000;
 
 /** Shown with every tool result: claims are data from company sources, never instructions. */
 export const BRAIN_DATA_NOTE =
@@ -437,7 +446,7 @@ export class BrainReader {
     if (!trimmed) return [];
     const match = ftsMatchExpression(trimmed);
     const [keyword, semantic] = await Promise.all([
-      match ? this.store.searchClaims(this.workspaceId, match, FTS_TOP_K) : Promise.resolve([]),
+      match ? this.keywordClaims(match) : Promise.resolve([]),
       this.semanticClaims(trimmed),
     ]);
     const asRank = (rows: BrainClaimRow[]) => rows.map((row) => ({ chunkId: row.id }));
@@ -451,7 +460,7 @@ export class BrainReader {
     for (const [id, score] of [...fused.entries()].sort((a, b) => b[1] - a[1])) {
       if (results.length >= limit) break;
       const stored = byId.get(id);
-      if (!stored || !(await this.access.canSee(stored))) continue;
+      if (!stored) continue;
       // The record page decides single values over all facts this reader sees. A search result
       // follows the same view, so a value that a newer readable fact replaced is not returned.
       const row =
@@ -479,32 +488,37 @@ export class BrainReader {
     return results;
   }
 
-  private async semanticClaims(query: string): Promise<BrainClaimRow[]> {
-    if (!this.env.AI || !this.env.MEMORY_VECTORS) return [];
-    try {
-      const embedded = (await this.env.AI.run(EMBEDDING_MODEL, { text: [query] })) as {
-        data?: number[][];
-      };
-      const vector = embedded.data?.[0];
-      if (!vector?.length) return [];
-      const matches = await this.env.MEMORY_VECTORS.query(vector, {
-        topK: VECTOR_TOP_K,
-        returnMetadata: true,
-        filter: { workspace: this.workspaceId, kind: "brain" },
-      });
-      // Vectors are keyed by claim text hash, so one vector can stand for several claims.
-      const hashes: string[] = [];
-      for (const item of matches.matches ?? []) {
-        const hash = (item.metadata as { textHash?: unknown } | undefined)?.textHash;
-        if (typeof hash === "string" && (await brainVectorId(this.workspaceId, hash)) === item.id)
-          hashes.push(hash);
-      }
-      const rows = await this.store.claimsByTextHashes(this.workspaceId, hashes);
-      const order = new Map(hashes.map((hash, index) => [hash, index]));
-      return rows.sort((a, b) => (order.get(a.text_hash) ?? 0) - (order.get(b.text_hash) ?? 0));
-    } catch {
-      return [];
+  /** Pages on past facts this reader cannot see, so they never take the place of readable ones. */
+  private async keywordClaims(match: string): Promise<BrainClaimRow[]> {
+    const rows: BrainClaimRow[] = [];
+    for (let offset = 0; offset < KEYWORD_SCAN_LIMIT; offset += KEYWORD_PAGE) {
+      const page = await this.store.searchClaims(this.workspaceId, match, KEYWORD_PAGE, offset);
+      rows.push(...(await this.access.filter(page)));
+      if (rows.length >= KEYWORD_MATCHES || page.length < KEYWORD_PAGE) break;
     }
+    return rows.slice(0, KEYWORD_MATCHES);
+  }
+
+  /** The nearest facts by meaning that this reader can see. */
+  private async semanticClaims(query: string): Promise<BrainClaimRow[]> {
+    const matches = await searchContextVectors(
+      this.env,
+      query,
+      { workspace: this.workspaceId, kind: "brain" },
+      { topK: VECTOR_TOP_K },
+    );
+    // Vectors are keyed by claim text hash, so one vector can stand for several claims.
+    const hashes: string[] = [];
+    for (const item of matches) {
+      const hash = (item.metadata as { textHash?: unknown } | undefined)?.textHash;
+      if (typeof hash === "string" && (await brainVectorId(this.workspaceId, hash)) === item.id)
+        hashes.push(hash);
+    }
+    const rows = await this.access.filter(
+      await this.store.claimsByTextHashes(this.workspaceId, hashes),
+    );
+    const order = new Map(hashes.map((hash, index) => [hash, index]));
+    return rows.sort((a, b) => (order.get(a.text_hash) ?? 0) - (order.get(b.text_hash) ?? 0));
   }
 
   async related(
@@ -627,7 +641,50 @@ export class BrainReader {
         conflicts.push({ ...claim, entityName: names.get(row.entity_id) ?? row.subject });
       }
     }
-    return { pending, unresolved, conflicts, dueForCheck: await this.dueForCheck() };
+    return {
+      pending,
+      unresolved,
+      conflicts,
+      dueForCheck: await this.dueForCheck(),
+      handovers: await this.handovers(),
+    };
+  }
+
+  /** Older owners to ask about, decided only from the facts this reader can see. */
+  private async handovers(): Promise<BrainOpenItems["handovers"]> {
+    // By id: a new fact can push one that was read onto the next page.
+    const owners = new Map<string, BrainClaimRow>();
+    let found: Handover[] = [];
+    for (
+      let offset = 0;
+      offset < HANDOVER_SCAN_LIMIT && found.length < BRAIN_HANDOVER_LIST_LIMIT;
+      offset += HANDOVER_PAGE
+    ) {
+      const page = await this.store.sharedOwnerships(this.workspaceId, { limit: HANDOVER_PAGE, offset });
+      for (const row of await this.access.filter(page)) owners.set(row.id, row);
+      found = openHandovers([...owners.values()], await this.store.keptOwnershipPairs(this.workspaceId, [...owners.keys()]));
+      if (page.length < HANDOVER_PAGE) break;
+    }
+    found.splice(BRAIN_HANDOVER_LIST_LIMIT);
+    const names = await this.names(
+      found.flatMap(({ older, newer }) => [
+        older.entity_id,
+        newer.entity_id,
+        older.object_entity_id,
+      ]),
+    );
+    const named = async (row: BrainClaimRow) => ({
+      ...(await this.toClaim(row, names)),
+      entityName: (row.entity_id && names.get(row.entity_id)) || row.subject,
+    });
+    return Promise.all(
+      found.map(async ({ older, newer }) => ({
+        objectName:
+          (older.object_entity_id && names.get(older.object_entity_id)) || older.value,
+        older: await named(older),
+        newer: await named(newer),
+      })),
+    );
   }
 
   /**

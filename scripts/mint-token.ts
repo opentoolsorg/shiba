@@ -64,7 +64,7 @@ function parseArgs(argv) {
     } else if (arg === "--help" || arg === "-h") {
       console.log(
         "Usage: node scripts/mint-token.ts --agent <name> --scopes <a,b,c> [--ttl-days N] [--host <worker-host>] [--namespace-id <id>] [--org <org-id>] [--write]\n" +
-          "  --namespace-id: the agentTokensNamespace printed by `pnpm run deploy:alchemy` (Alchemy owns the KV, not wrangler.jsonc)\n" +
+          "  --namespace-id: the agentTokensNamespace printed by `pnpm run deploy:worker` (your install has its own KV, not the one in wrangler.jsonc)\n" +
           "  --org: self-hosted or team:ws_<24 lowercase hex>; omitted means self-hosted\n" +
           `Valid scopes: ${SCOPES.join(", ")}`,
       );
@@ -128,7 +128,7 @@ const wranglerArgs = [
   "kv",
   "key",
   "put",
-  // Alchemy deploys create their own KV; its id wins over wrangler.jsonc's binding.
+  // A self-host deploy creates its own KV; that id wins over wrangler.jsonc's binding.
   ...(opts.namespaceId ? ["--namespace-id", opts.namespaceId] : ["--binding", "AGENT_TOKENS", "--config", WRANGLER_CONFIG]),
   key,
   value,

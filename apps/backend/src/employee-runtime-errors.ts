@@ -38,6 +38,11 @@ const CODE_BY_PROVIDER_TYPE: Record<string, EmployeeRuntimeErrorCode> = {
   billing_not_active: "no_credit",
   insufficient_quota: "no_credit",
   insufficient_credits: "no_credit",
+  credit_balance_exhausted: "no_credit",
+  organization_spend_limit_exceeded: "no_credit",
+  organization_usage_limit_exceeded: "no_credit",
+  project_spend_limit_exceeded: "no_credit",
+  api_key_spend_limit_exceeded: "no_credit",
   context_length_exceeded: "too_long",
   request_too_large: "too_long",
   rate_limit_error: "busy",
@@ -52,7 +57,7 @@ const CODE_BY_STATUS: Record<number, EmployeeRuntimeErrorCode> = {
 };
 
 const CODE_BY_TEXT: Array<[RegExp, EmployeeRuntimeErrorCode]> = [
-  [/credit balance is too low|insufficient (credits|funds|balance)|out of credits?|used all (available )?credits|credits? (is|are|have been) (depleted|exhausted)|have any credits|requires more credits|spending limit|api usage limits|key limit exceeded|used up your .*allocation/, "no_credit"],
+  [/credit balance is too low|insufficient (credits|funds|balance)|out of credits?|used all (available )?credits|credits? (is|are|have been) (depleted|exhausted)|have any credits|requires more credits|spending limit|api usage limits|(key|budget) limit exceeded|used up your .*allocation/, "no_credit"],
   [/(invalid|incorrect|expired|revoked) (x-)?api[- ]?key|api[- ]?key (is |was |has been )?(not valid|invalid|expired|revoked|disabled)/, "bad_key"],
   [/prompt is too long|context (length|window)|maximum (context|prompt length)|token count .*exceed/, "too_long"],
   [/rate.?limit|overloaded|too many requests|resource.?exhausted|capacity/, "busy"],

@@ -152,7 +152,7 @@ SHIBA_VIDEO_BACKEND=google
 ```
 
 - **With Wrangler,** set them under `vars` in `apps/backend/wrangler.jsonc`.
-- **With Alchemy,** these names in `.env` have no effect in this version. First add them to `alchemy.run.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
+- **With bootstrap,** these names in `.env` have no effect in this version. First add them to `OPERATOR_VARS` in `scripts/stage-config.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
 
 Video also needs the `ARTIFACTS` storage binding, the database, and `MODEL_CREDENTIAL_KEY` to store each person's Google key. If something is missing, **Outputs** says why.
 

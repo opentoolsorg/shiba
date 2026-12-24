@@ -93,8 +93,6 @@ const PASSTHROUGH_ENV = new Set([
   "CLOUDFLARE_EMAIL",
   "CLOUDFLARE_API_KEY",
   "SANDBOX_IMAGE",
-  "ALCHEMY_PROFILE",
-  "ALCHEMY_STATE_BACKEND",
 ]);
 
 export class InstallerError extends Error {
@@ -406,7 +404,7 @@ function printPlan(plan: InstallPlan, out: InstallIO) {
     "  actions:   download/verify source, install pinned dependencies, run interactive bootstrap, apply remote D1 migrations, verify /internal/health",
   );
   out.log(
-    "  writes:    install directory only, plus Cloudflare/Wrangler/Alchemy auth profiles if you choose browser sign-in",
+    "  writes:    install directory only, plus the Wrangler auth profile if you choose browser sign-in",
   );
   out.log(
     "  secrets:   application secrets are never requested here; bootstrap writes .env without printing values\n",
@@ -540,12 +538,10 @@ export async function install(options: InstallOptions) {
       run(pnpm.command, ["run", "bootstrap"], { cwd: appDir, env: pnpm.env }),
     );
     await runStep("migrations", () => {
-      // Standard bootstrap sets SHIBA_SELF_HOST=1, which makes alchemy.run.ts
-      // adopt/apply the append-only D1 history with the same credential that
-      // provisioned the database. The wrangler helper remains the fallback for
-      // nonstandard/rollback installs and avoids the committed upstream id.
+      // Bootstrap applies the migrations with the credential that created the
+      // database. This helper covers a checkout that does not use bootstrap.
       if (parseEnvValue(resolve(appDir, ".env"), "SHIBA_SELF_HOST") === "1")
-        return { appliedBy: "alchemy-bootstrap" };
+        return { appliedBy: "bootstrap" };
       return run(process.execPath, ["scripts/apply-remote-d1-migrations.ts"], {
         cwd: appDir,
         env: pnpm.env,

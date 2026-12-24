@@ -51,7 +51,7 @@ keep the schema simple.
 
 **The host must be trusted explicitly.** The operator adds your server's exact
 hostname to `MCP_TRUSTED_HOSTS`. The [MCP docs](/docs/mcp/#add-your-own-server)
-say where to set it with an Alchemy deploy. For custom OAuth, both the MCP host
+say where to set it with bootstrap. For custom OAuth, both the MCP host
 and the issuer host must be listed. Trusting a host only permits the connection
 flow. It does not connect an account or enable a tool.
 
@@ -128,7 +128,7 @@ enum, so the reviewer and the model both see the allowed values.
 Once the server is running, the owner of the Shiba installation takes it
 through these steps. Each one is a separate decision.
 
-1. **Create a draft.** Open **Apps → Advanced → MCP
+1. **Create a draft.** Open **Apps → MCP
    servers**. Under **External MCP servers**, add the HTTPS endpoint. Choose
    the authentication: a Worker credential reference, or a custom OAuth public
    client. Then choose **Save draft**.
@@ -161,7 +161,7 @@ frozen payload. A model retry never dispatches a write.
 ## When MCP is not the right route
 
 - **You only need a read from a supported vendor.** Check the curated presets
-  in **Apps → Advanced → MCP servers** first. There are
+  in **Apps → MCP servers** first. There are
   presets for eight vendors, including read-only GitHub and Linear endpoints.
 - **The tool must run locally.** Shiba does not expose or connect to stdio
   servers from the Worker. A local bridge would be a separate component.

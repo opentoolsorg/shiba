@@ -23,9 +23,9 @@ describe("deployed navigation contracts", () => {
       "Library",
       "Apps",
       "Automations",
+      "Skills",
       "All tasks",
       "Memory",
-      "Skills",
       "Activity",
       "Settings",
     ]);

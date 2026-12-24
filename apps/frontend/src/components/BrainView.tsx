@@ -129,17 +129,18 @@ function messageOf(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
 }
 
-/** Older servers send no due list; a missing list is empty. */
+/** Older servers do not send every list; a missing list is empty. */
 function openItemsOf(body: Partial<BrainOpenItems>): BrainOpenItems {
   return {
     pending: body.pending ?? [],
     unresolved: body.unresolved ?? [],
     conflicts: body.conflicts ?? [],
     dueForCheck: body.dueForCheck ?? [],
+    handovers: body.handovers ?? [],
   };
 }
 
-const NO_OPEN_ITEMS: BrainOpenItems = { pending: [], unresolved: [], conflicts: [], dueForCheck: [] };
+const NO_OPEN_ITEMS: BrainOpenItems = openItemsOf({});
 
 /**
  * Where the brain stands for this viewer. The settings route tells the cases apart: 404 means
@@ -169,8 +170,8 @@ function BrainFirstRun(): JSX.Element {
         <li>Accept the facts that are right. Shiba uses only accepted facts.</li>
       </ol>
       <p className="text-xs text-(--muted-foreground-2)">
-        Files and notes saved before Company brain was on are not read. Edit or upload one again
-        to have it read. You can also add a fact you know below.
+        Shiba also reads the files and notes you already have, a few at a time. You can also add
+        a fact you know below.
       </p>
     </section>
   );
@@ -184,6 +185,55 @@ export function claimSourceLabel(
   claim: Pick<BrainClaim, "sourceName" | "sourceKind" | "statedAt">,
 ): string {
   return `${claim.sourceName ?? claim.sourceKind} · ${day(claim.statedAt)}`;
+}
+
+/** Asks if an older owner still owns a thing that a newer fact gives to someone else. */
+function HandoverItem({
+  handover: { objectName, older, newer },
+  busy,
+  onAction,
+}: {
+  handover: BrainOpenItems["handovers"][number];
+  busy: boolean;
+  onAction: (body: Record<string, unknown>) => void;
+}) {
+  return (
+    <li
+      className="rounded-xl border border-(--border-1) bg-(--card) p-3"
+      data-testid="brain-handover-item"
+    >
+      <p className="text-sm text-(--fg)">
+        <span className="font-semibold">{objectName}</span> · {newer.entityName} owns it now. Does{" "}
+        {older.entityName} still own it too?
+      </p>
+      <p className="mt-1 font-mono text-[12px] text-(--muted-foreground-2)">
+        {newer.entityName}: {claimSourceLabel(newer)}
+      </p>
+      <p className="font-mono text-[12px] text-(--muted-foreground-2)">
+        {older.entityName}: {claimSourceLabel(older)}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={PRIMARY}
+          disabled={busy}
+          onClick={() =>
+            onAction({ action: "end_ownership", claimId: older.id, newerClaimId: newer.id })
+          }
+        >
+          No, only {newer.entityName}
+        </button>
+        <button
+          type="button"
+          className={BUTTON}
+          disabled={busy}
+          onClick={() => onAction({ action: "keep_ownership", claimId: older.id, newerClaimId: newer.id })}
+        >
+          Yes, both own it
+        </button>
+      </div>
+    </li>
+  );
 }
 
 /** "Accepted automatically from <source>" and an Undo button that sends the fact back to review. */
@@ -664,7 +714,8 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
   }, [entities]);
 
   const reviewCount = open.pending.length + open.unresolved.length + open.conflicts.length;
-  const firstRun = !entities.length && !reviewCount && !open.dueForCheck.length;
+  const firstRun =
+    !entities.length && !reviewCount && !open.dueForCheck.length && !open.handovers.length;
 
   if (gate.kind === "loading")
     return (
@@ -702,7 +753,7 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
           title="Company brain is off for this workspace"
           description={
             gate.canEdit
-              ? "Turn it on to let Shiba learn facts from this workspace's files, notes and synced chats. People review every fact before it is used. You can turn it off in Settings → General."
+              ? "Turn it on to let Shiba learn facts from this workspace's files, notes and synced chats. It also reads the files and notes you already have. People review every fact before it is used. You can turn it off in Settings → General."
               : "Ask a workspace owner or admin to turn it on in Settings → General."
           }
           action={
@@ -813,6 +864,23 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
             )}
           </section>
         )}
+        {open.handovers.length ? (
+          <section className="flex flex-col gap-2" aria-label="Changed owner">
+            <p className="text-xs font-semibold text-(--fg)">
+              Changed owner? ({open.handovers.length})
+            </p>
+            <ul className="flex flex-col gap-2">
+              {open.handovers.map((handover) => (
+                <HandoverItem
+                  key={handover.older.id}
+                  handover={handover}
+                  busy={busy}
+                  onAction={act}
+                />
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {open.dueForCheck.length ? (
           <section className="flex flex-col gap-2" aria-label="Due for a check">
             <p className="text-xs font-semibold text-(--fg)">

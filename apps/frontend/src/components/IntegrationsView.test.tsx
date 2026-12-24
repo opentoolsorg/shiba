@@ -73,7 +73,7 @@ function providerMetaUnconfigured() {
       provider: "openconnector",
       status: "unconfigured",
       checkedAt: Date.now(),
-      message: "Set OPEN_CONNECTOR_ADMIN_TOKEN",
+      message: "Set COMPOSIO_API_KEY",
     },
   };
 }
@@ -146,18 +146,19 @@ describe("the Apps page", () => {
     expect(paths.filter((path) => path.startsWith("/api/v1/mcp") || path.startsWith("/api/custom-apis"))).toEqual([]);
   });
 
-  it("opens the list of apps, with the developer pages closed behind Advanced", async () => {
+  it("opens the list of apps, with MCP in sight and the other developer pages closed behind Advanced", async () => {
     stubApps();
     const onNavigate = vi.fn();
     window.history.replaceState(null, "", "/settings/?tab=integrations");
     render(<IntegrationsView actorId="alice" onNavigate={onNavigate} />);
     expect(screen.getAllByRole("heading", { level: 1 }).map((title) => title.textContent)).toEqual(["Apps"]);
     expect(await screen.findByTestId("marketplace-app-slack")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /^MCP servers/ })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    expect(screen.getByRole("link", { name: /^MCP servers/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^MCP clients and tokens/ }));
     expect(onNavigate).toHaveBeenCalledWith("agents");
+    expect(screen.queryByRole("link", { name: /^Custom APIs/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
     fireEvent.click(screen.getByRole("link", { name: /^Custom APIs/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Custom APIs" })).toBeTruthy();
     expect(window.location.search).toBe("?tab=integrations&integration=apis");
@@ -410,7 +411,7 @@ describe("IntegrationsView native catalog", () => {
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "hubspot" } });
     const hubspotRow = await screen.findByTestId("integration-catalog-row-hubspot");
     expect(hubspotRow.textContent).toMatch(/Available|Catalog/i);
-    expect(screen.getByText(/OPEN_CONNECTOR_ADMIN_TOKEN/i)).toBeTruthy();
+    expect(screen.getByText(/Set COMPOSIO_API_KEY/i)).toBeTruthy();
   });
 
   it("shows Microsoft Teams in setup details with live deployment presence signals", async () => {

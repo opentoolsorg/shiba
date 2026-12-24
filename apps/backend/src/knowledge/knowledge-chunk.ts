@@ -16,3 +16,17 @@ export function chunkText(text: string): string[] {
   }
   return chunks;
 }
+
+/**
+ * The text that `chunkText` cut, with each overlap once. Adding a line break between chunks is not
+ * the same: it can part a secret from its label, and then redaction does not find the secret.
+ */
+export function joinChunks(chunks: readonly string[]): string {
+  let text = "";
+  for (const chunk of chunks) {
+    const overlap = chunk.slice(0, OVERLAP_CHARS);
+    if (!text) text = chunk;
+    else text += text.endsWith(overlap) ? chunk.slice(OVERLAP_CHARS) : `\n${chunk}`;
+  }
+  return text;
+}

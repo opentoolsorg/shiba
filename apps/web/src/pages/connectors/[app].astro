@@ -3,10 +3,11 @@ import AppMark from '../../components/connectors/AppMark.astro';
 import ConnectorGrid from '../../components/connectors/ConnectorGrid.astro';
 import Crew from '../../components/crew/Crew.astro';
 import Film from '../../components/film/Film.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import { CONNECTORS, KINDS, STATES, connectorJobs, connectorPath, type Connector } from '../../data/connectors';
 import { CHAT_FILM } from '../../data/films';
-import { EARLY_ACCESS } from '../../data/site-navigation';
+import { TALK } from '../../data/custom-agents';
 import { requestLink } from '../../lib/connector-request';
 
 export function getStaticPaths() {
@@ -59,12 +60,10 @@ const schema = waiting
 				<p class="lead">{line}</p>
 				<p class="state"><span class:list={['tag', state.tag]}>{state.label}</span></p>
 				<div class="row">
-					{waiting
-						? <a class="btn" href={requestLink(app.name)} target="_blank" rel="noopener noreferrer">Ask for {app.name}<span class="sr-only"> on GitHub (opens in a new tab)</span></a>
-						: <a class="btn" href={EARLY_ACCESS}>Get early access</a>}
+					<a class="btn" href={TALK.href}>{TALK.label}</a>
+					{waiting && <a class="btn quiet" href={requestLink(app.name)} target="_blank" rel="noopener noreferrer">Ask for {app.name}<span class="sr-only"> on GitHub (opens in a new tab)</span></a>}
 					{app.guide && <a class="btn quiet" href={app.guide}>Read the guide</a>}
 					{!app.guide && app.market && <a class="btn quiet" href={app.market}>See the setup steps</a>}
-					{waiting && <a class="btn quiet" href="/connectors/">See all apps</a>}
 				</div>
 			</div>
 		</section>
@@ -124,6 +123,7 @@ const schema = waiting
 			</div>
 		</section>
 	</div>
+	<PageEnd title="Bring one job to a demo." lead="We show you how Shiba does it, and which apps it needs." />
 </MarketingPage>
 
 <style>

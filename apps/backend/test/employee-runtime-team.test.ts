@@ -28,6 +28,7 @@ import { handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import type { Env } from "../src/env.js";
 import { setOrgModelKey } from "../src/org-model-keys-store.js";
+import { readTeamStart } from "../src/team-start.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { countWorkspaceAiReplies, saveWorkspaceAiSettings } from "../src/workspace-ai-settings-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -220,6 +221,23 @@ describe("EmployeeRuntime in a team workspace", () => {
     expect(await acme.replies()).toBe(0);
     expect(requests).toHaveLength(1);
     expect(aiRun).not.toHaveBeenCalled();
+  });
+
+  it.each(["chat", "chat/stream"])("does not take a failed %s message for a first result, and still counts it", async (path) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2027, 0, 4) });
+    const { env, company } = await fixture();
+    const acme = await company("acme", "sk-company-a", 2);
+    const employee = await acme.hire("lead", "Team lead");
+    const answered = async () => (await readTeamStart(env, acme.orgId.replace("team:", ""), MEMBER)).employeeAnswered;
+    provider((_request, index) => index === 0 ? { refuse: { status: 529, message: "Overloaded" } } : { text: "ok" });
+    await (await send(employee, "one", path)).text();
+    // It uses up the day, so nobody can send failing messages without an end.
+    expect(await acme.replies()).toBe(1);
+    expect(await answered()).toBe(false);
+    await (await send(employee, "two", path)).text();
+    expect(await answered()).toBe(true);
+    expect(await acme.replies()).toBe(2);
+    expect((await send(employee, "three", path)).status).toBe(429);
   });
 
   it("shares one daily limit between employees, and a delegated employee hears why it was refused", async () => {

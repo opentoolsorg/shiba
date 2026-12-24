@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const authState = vi.hoisted(() => ({ dashboard: false, user: "owner@example.test" }));
 const integrations = vi.hoisted(() => ({
   ready: true,
-  listConnections: vi.fn(async () => [{ id: "connection-github", provider: "openconnector", providerKey: "github", executionReady: integrations.ready }]),
+  listConnections: vi.fn(async () => [{ id: "connection-github", provider: "composio", providerKey: "github", executionReady: integrations.ready }]),
   searchActions: vi.fn(async () => [{ id: "github.create_issue", service: "github", name: "Create issue" }]),
   executeTool: vi.fn(async () => ({ ok: true, status: "completed", output: { id: 1 } })),
 }));
-vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({ id: "openconnector", ...integrations }) }));
+vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({ id: "composio", ...integrations }) }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/request-auth.js")>(),
   isAuthorizedRequest: vi.fn(async () => authState.dashboard),

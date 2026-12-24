@@ -1,4 +1,4 @@
-import { boundedBody } from "@shiba/openconnector-read-gateway";
+import { boundedBody } from "./bounded-body.js";
 import { addAccessRequest, deleteAccessRequest, inviteAccessRequest, listAccessRequests } from "./access-requests-store.js";
 import { isBetterAuthConfigured, resolveBetterAuthSessionAccount } from "./better-auth.js";
 import { rejectCrossOriginMutation } from "./dashboard-mutation.js";
@@ -6,6 +6,7 @@ import type { Env } from "./env.js";
 import { sendWorkspaceInvitationEmail } from "./native-enrollment-email.js";
 import { requireJsonContentType } from "./request-auth.js";
 import { TeamWorkspaceError } from "./team-workspaces-store.js";
+import { PAGES_ORIGIN } from "./waitlist.js";
 
 const PREFIX = "/api/access-requests";
 const BODY_LIMIT = 4096;
@@ -36,7 +37,9 @@ export async function handleAccessRequests(request: Request, env: Env): Promise<
   if (path !== PREFIX && !path.startsWith(`${PREFIX}/`)) return null;
   if (!isBetterAuthConfigured(env)) return json({ error: "This deployment has no built-in sign-in." }, 404);
   if (request.method !== "GET") {
-    const denied = rejectCrossOriginMutation(request) ?? requireJsonContentType(request);
+    // The demo form on the website sends a request too. A request uses no session, so only this route takes that origin.
+    const fromWebsite = path === PREFIX && request.method === "POST" && request.headers.get("Origin") === PAGES_ORIGIN;
+    const denied = (fromWebsite ? null : rejectCrossOriginMutation(request)) ?? requireJsonContentType(request);
     if (denied) return denied;
   }
   try {
