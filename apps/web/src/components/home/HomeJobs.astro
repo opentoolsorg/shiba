@@ -50,6 +50,7 @@ const isPreview = (id: string) => CREW.find((c) => c.id === id)?.soon;
 	@media (scripting: none) {
 		.jobs { display: none; }
 		.pick { grid-template-columns: minmax(0, 1fr); }
-		.stage[hidden] { display: grid !important; }
+		/* The base layer hides these with !important, and only an earlier layer can win. */
+		@layer theme { .stage[hidden] { display: grid !important; } }
 	}
 </style>

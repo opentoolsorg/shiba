@@ -41,6 +41,7 @@ export async function GET() {
 - GitHub source (AGPL-3.0-only): https://github.com/opentoolsorg/shiba
 - How it works (one job, from ask to done): ${SITE}/how-it-works/
 - Company brain (company facts with their sources, off by default, early access): ${SITE}/company-brain/
+- Custom agents (a Shiba engineer sets up an agent for one job; small teams can use a plan): ${SITE}/custom-agents/
 - Connectors (chat, email and apps, each with its real state): ${SITE}/connectors/
 - Why self-host AI employees: ${SITE}/why-shiba/
 - Employee role templates: ${SITE}/employees/

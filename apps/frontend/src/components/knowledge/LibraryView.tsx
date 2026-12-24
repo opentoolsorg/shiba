@@ -3,21 +3,23 @@ import { AlertCircle } from "lucide-react";
 import type { LibraryResponse } from "@shiba/shared";
 import { readPinned, writePinned } from "../../agent-pins";
 import { employeeRole } from "../../employee-roles";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { LibraryCard, LibraryLoadingRows } from "./library/cards";
 import { inSection, isDownloadable, itemText, readView, sectionKey, sectionTitle, TYPE_TABS, writeView, type LibraryView as ViewMode, type Section, type TypeFilter } from "./library/model";
+import type { LibraryTarget } from "./library-open-intent";
 import { saveResource } from "./library-resource";
 import { LibraryTopBar } from "./library/topbar";
 import { LibrarySidebar, SearchInput, SectionSelect, type AgentLook } from "./library/sidebar";
 
 function emptyTitle(section: Section, searching: boolean): string {
-  if (searching) return "No matching files";
+  if (searching) return "Nothing matches";
   if (section.kind === "deleted") return "No deleted files";
   if (section.kind === "deleted-agents") return "No files from deleted AI employees";
   if (section.kind === "recent") return "No files in the last 7 days";
-  return "No files here";
+  return section.kind === "all" ? "Nothing here yet" : "No files here";
 }
 
 const notice = "mb-4 flex items-center gap-2 rounded-lg bg-(--surface-muted) px-3 py-2 text-sm text-(--muted-foreground-2)";
@@ -28,10 +30,24 @@ const GRID_CLASS: Record<ViewMode, string> = {
   list: "flex flex-col gap-2",
 };
 
-type LibraryViewProps = { workspaceId?: string | null; agents?: CustomAgentWire[]; onNewThread?: (agentId: string) => void; newThreadDisabledReason?: string };
+const memoryKeyOf = (workspaceId: string | null | undefined) => `library:${workspaceId ?? "personal"}`;
 
-export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisabledReason }: LibraryViewProps = {}): JSX.Element {
-  const [data, setData] = useState<LibraryResponse | null>(null);
+async function readLibrary(workspaceId: string | null | undefined, signal?: AbortSignal): Promise<LibraryResponse> {
+  const response = await fetch("/api/library", { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId ?? undefined), signal });
+  const body = await response.json().catch(() => ({})) as LibraryResponse & { error?: string };
+  // An answer without its counts shows the error with Retry. The sidebar cannot draw it.
+  if (!response.ok || !body.counts || !Array.isArray(body.items)) throw new Error(body.error ?? `Library unavailable (${response.status}).`);
+  return body;
+}
+
+/** Reads the list before the person opens the Library. */
+export const readLibraryAhead = (workspaceId: string | undefined, signal: AbortSignal) =>
+  readAhead(memoryKeyOf(workspaceId), signal, () => readLibrary(workspaceId, signal));
+
+type LibraryViewProps = { workspaceId?: string | null; agents?: CustomAgentWire[]; onNewThread?: (agentId: string) => void; newThreadDisabledReason?: string; onAddFiles?: () => void; onOpen?: (target: LibraryTarget) => void };
+
+export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisabledReason, onAddFiles, onOpen }: LibraryViewProps = {}): JSX.Element {
+  const [data, setData] = useState<LibraryResponse | null>(() => recallAnswer(memoryKeyOf(workspaceId)) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
@@ -59,13 +75,13 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
 
   useEffect(() => {
     let active = true;
-    setData(null); setError(null);
-    void fetch("/api/library", { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId ?? undefined) }).then(async (response) => {
-      const body = await response.json().catch(() => ({})) as LibraryResponse & { error?: string };
-      if (!response.ok) throw new Error(body.error ?? `Library unavailable (${response.status}).`);
-      if (active) setData(body);
+    setData(recallAnswer(memoryKeyOf(workspaceId)) ?? null); setError(null);
+    void readLibrary(workspaceId).then((body) => {
+      if (!active) return;
+      setData(keepAnswer(memoryKeyOf(workspaceId), body));
     }).catch((err: unknown) => {
       if (!active) return;
+      forgetAnswers(memoryKeyOf(workspaceId));
       setData(null);
       setError(err instanceof Error ? err.message : "Library failed to load.");
     });
@@ -103,12 +119,12 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
   return <div className="flex min-h-0 flex-1 overflow-hidden bg-(--bg) text-(--fg)">
     <LibrarySidebar data={data} section={section} onSection={setSection} query={query} onQuery={setQuery} agentLooks={agentLooks} pinned={pinned} onTogglePin={togglePin} onNewThread={onNewThread} newThreadDisabledReason={newThreadDisabledReason} />
     <div className="flex min-w-0 flex-1 flex-col">
-    <LibraryTopBar title={sectionTitle(section, data)} canBack={history.index > 0} canForward={history.index < history.stack.length - 1} onBack={() => setHistory((h) => ({ ...h, index: h.index - 1 }))} onForward={() => setHistory((h) => ({ ...h, index: h.index + 1 }))} view={view} onView={setView} selectMode={selectMode} onSelectMode={() => { setSelectMode((on) => !on); setSelected(new Set()); setSaveError(false); }} />
+    <LibraryTopBar title={sectionTitle(section, data)} canBack={history.index > 0} canForward={history.index < history.stack.length - 1} onBack={() => setHistory((h) => ({ ...h, index: h.index - 1 }))} onForward={() => setHistory((h) => ({ ...h, index: h.index + 1 }))} view={view} onView={setView} selectMode={selectMode} onSelectMode={() => { setSelectMode((on) => !on); setSelected(new Set()); setSaveError(false); }} onAddFiles={onAddFiles} />
     <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-4">
       {selectMode ? <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-(--muted-foreground-2)">
         <span>{selected.size} selected</span>
         <button type="button" disabled={downloadable.length === 0} onClick={() => void downloadSelected()} className="inline-flex h-8 items-center rounded-lg bg-(--surface-subtle) px-3 text-[13px] font-medium text-(--fg) outline-hidden hover:bg-(--surface-muted) focus-visible:ring-1 focus-visible:ring-(--border-3) disabled:opacity-40 touch:h-11">Download {downloadable.length}</button>
-        {downloadable.length < selected.size ? <span>Archives and files without stored bytes are skipped.</span> : null}
+        {downloadable.length < selected.size ? <span>Only stored files can be downloaded, so the rest is skipped.</span> : null}
         {saveError ? <span role="alert" className="text-(--danger-fg)">Some downloads failed.</span> : null}
       </div> : null}
       <div className="mb-3 space-y-2 md:hidden">
@@ -116,7 +132,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
         <SearchInput query={query} onQuery={setQuery} />
       </div>
       {showTabs ? <nav aria-label="File types" className="mb-3 flex gap-1 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
-        {TYPE_TABS.map(([type, label]) => <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)} className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-sm font-medium outline-hidden transition-colors focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11 touch:px-3 ${typeFilter === type ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--surface-muted) hover:text-(--fg)"}`}>{label}{" "}<span className={`tabular-nums ${typeFilter === type ? "text-(--muted-foreground-1)" : ""}`}>{typeCount(type)}</span></button>)}
+        {TYPE_TABS.filter(([type]) => type === "all" || type === typeFilter || typeCount(type) > 0).map(([type, label]) => <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)} className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-sm font-medium outline-hidden transition-colors focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11 touch:px-3 ${typeFilter === type ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--surface-muted) hover:text-(--fg)"}`}>{label}{" "}<span className={`tabular-nums ${typeFilter === type ? "text-(--muted-foreground-1)" : ""}`}>{typeCount(type)}</span></button>)}
       </nav> : null}
       {data?.incomplete ? <p role="status" className={notice}><AlertCircle size={15} aria-hidden="true" />Some sources could not be loaded{data.incompleteSources?.length ? `: ${data.incompleteSources.join(", ")}` : ""}. Counts reflect the sources that answered.</p> : null}
       {data?.truncated ? <p role="status" className={notice}>This library is large; the first 500 items are shown.</p> : null}
@@ -124,9 +140,10 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
         : data === null ? <LibraryLoadingRows />
         : visible.length === 0 ? <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
           <p className="text-[13px] font-medium text-(--fg)">{emptyTitle(section, searching)}</p>
+          {!searching && section.kind === "all" && typeFilter === "all" ? <p className="max-w-prose text-[13px] text-(--muted-foreground-1)">Your files, media, notes, pages and finished work show here.</p> : null}
           {searching ? <button type="button" onClick={() => setQuery("")} className="inline-flex h-8 items-center rounded-lg bg-(--surface-muted) px-3 text-[13px] text-(--fg) outline-hidden transition-colors hover:bg-(--surface-subtle) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11">Clear search</button> : null}
         </div>
-        : <ul className={GRID_CLASS[view]}>{visible.map((item) => <li key={item.id} className={view === "masonry" ? "mb-2 break-inside-avoid" : ""}><LibraryCard item={item} workspaceId={workspaceId} view={view} selectMode={selectMode} selected={selected.has(item.id)} onToggle={() => toggleSelected(item.id)} /></li>)}</ul>}
+        : <ul className={GRID_CLASS[view]}>{visible.map((item) => <li key={item.id} className={view === "masonry" ? "mb-2 break-inside-avoid" : ""}><LibraryCard item={item} workspaceId={workspaceId} view={view} selectMode={selectMode} selected={selected.has(item.id)} onToggle={() => toggleSelected(item.id)} onOpen={onOpen && ((opened) => opened.open && onOpen(opened.open))} /></li>)}</ul>}
     </main>
     </div>
   </div>;

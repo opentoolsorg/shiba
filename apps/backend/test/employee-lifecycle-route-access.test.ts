@@ -75,6 +75,16 @@ describe("employee lifecycle routes require manage access", () => {
     }
   });
 
+  it.each([...prefixes, "/api/v1/employees"])("%s: earlier versions are refused below manage", async (prefix) => {
+    const { env, employee, grant, as } = await fixture();
+    as(member);
+    const read = () => enforceEmployeeRouteAccess(new Request(`https://app.test${prefix}/${employee.id}/versions`), env);
+    for (const [level, status] of [["none", 404], ["view", 403], ["chat", 403], ["manage", undefined]] as const) {
+      await grant(level);
+      expect((await read())?.status).toBe(status);
+    }
+  });
+
   it.each(prefixes)("%s: a person outside the workspace is refused as if the employee did not exist", async (prefix) => {
     const { env, employee, grant, as, dispatch, stored, orgId } = await fixture();
     await grant("manage");

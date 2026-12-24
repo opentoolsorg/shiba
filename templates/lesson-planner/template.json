@@ -1,0 +1,16 @@
+{
+  "id": "lesson-planner",
+  "name": "Lesson Planner",
+  "roleTemplateId": "operations",
+  "description": "Plan a lesson or a worksheet from a topic, a level and a time.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "📚",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

@@ -1,4 +1,4 @@
-import { AGENT_TEMPLATES, BUSINESS_TYPES, type BusinessDraft, STARTER_PACKS, type TeamStartStatus } from "@shiba/shared";
+import { AGENT_TEMPLATES, BUSINESS_FACTS_MAX, BUSINESS_KITS, BUSINESS_TYPES, type BusinessDraft, sanitizeCustomAgentSlug, STARTER_MESSAGE_MAX_CHARS, STARTER_PACKS, type TeamStartStatus, withBusinessRules } from "@shiba/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteCustomAgent, listCustomAgents } from "../src/custom-agents-store.js";
 import type { Env } from "../src/env.js";
@@ -42,11 +42,21 @@ beforeEach(() => { auth.userId = alice; });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the starter packs", () => {
-  it("name only employees that exist, and three first jobs each", () => {
+  it("have names that give the id back, so an employee from the hire page is known to the setup", () => {
+    for (const id of new Set(BUSINESS_TYPES.flatMap((type) => STARTER_PACKS[type].employees)))
+      expect(sanitizeCustomAgentSlug(AGENT_TEMPLATES.find((template) => template.id === id)!.name)).toBe(id);
+  });
+
+  it("name only employees that exist, with a message to try each one, and three first jobs each", () => {
     const ids = new Set(AGENT_TEMPLATES.map((template) => template.id));
     for (const type of BUSINESS_TYPES) {
       expect(STARTER_PACKS[type].employees.filter((id) => !ids.has(id))).toEqual([]);
       expect(new Set(STARTER_PACKS[type].jobs).size).toBe(3);
+      const kit = BUSINESS_KITS[type];
+      expect(Object.keys(kit.samples).sort()).toEqual([...STARTER_PACKS[type].employees].sort());
+      expect(Object.values(kit.samples).filter((sample) => sample.length > STARTER_MESSAGE_MAX_CHARS)).toEqual([]);
+      expect(kit.questions.length).toBeLessThanOrEqual(BUSINESS_FACTS_MAX);
+      expect(kit.rules.length).toBeGreaterThan(0);
     }
   });
 });
@@ -54,7 +64,7 @@ describe("the starter packs", () => {
 describe("saving the business", () => {
   it("saves the type, the text for every employee, and the chosen employees", async () => {
     const { env, orgId, workspaceId, post } = await setup();
-    const saved = await post(agency);
+    const saved = await post({ ...agency, facts: [{ label: "Report rhythm", value: "By the 5th" }] });
     expect(saved).toMatchObject({
       status: 200,
       // The first of the pack is made last, because lists show the newest first.
@@ -62,11 +72,13 @@ describe("saving the business", () => {
       start: { business: { type: "agencies", website: "https://harbour.example/about", firstWork: "ad_report" }, hasEmployee: true, guidance: { instructions: true, voice: true } },
     });
     expect(await getWorkspaceBehaviour(env, orgId)).toMatchObject({
-      instructions: "About the company:\nThe company plans campaigns for cafes.",
+      instructions: withBusinessRules("About the company:\nThe company plans campaigns for cafes.\nReport rhythm: By the 5th", "agencies"),
       brand: { voice: "Short and warm." },
     });
     const employees = await listCustomAgents(env, orgId);
     expect(employees.map((employee) => employee.config.name).sort()).toEqual(["Client Report Writer", "Proposal Writer"]);
+    const report = employees.find((employee) => employee.slug === "client-report-writer")!;
+    expect(report.config.starterMessages).toEqual([BUSINESS_KITS.agencies.samples["client-report-writer"]]);
     expect(await resolveEmployeeAccess(env, workspaceId, employees[0]!.id, alice)).toBe("manage");
   });
 
@@ -81,10 +93,12 @@ describe("saving the business", () => {
     expect(await listCustomAgents(env, orgId)).toEqual([]);
     expect((await post({ ...agency, about: "" })).status).toBe(200);
     expect(await getWorkspaceBehaviour(env, orgId)).toMatchObject({
-      instructions: "Use British spelling.", responseStyle: "direct", brand: { primaryColor: "#112233", voice: "Short and warm." },
+      instructions: withBusinessRules("Use British spelling.", "agencies"), responseStyle: "direct", brand: { primaryColor: "#112233", voice: "Short and warm." },
     });
     const changed = await post({ ...agency, type: "consulting-coaching", website: "", firstWork: "chat", about: "", voice: "", employees: ["proposal-writer", "intake-brief-writer"] });
     expect(changed).toMatchObject({ created: ["intake-brief-writer"], start: { business: { type: "consulting-coaching", website: "", firstWork: "chat" } } });
+    // Another type replaces the rules of the first one, and nothing else.
+    expect((await getWorkspaceBehaviour(env, orgId)).instructions).toBe(withBusinessRules("Use British spelling.", "consulting-coaching"));
     const report = (await listCustomAgents(env, orgId)).find((employee) => employee.slug === "client-report-writer")!;
     await deleteCustomAgent(env, orgId, report.id);
     const again = await post({ ...agency, about: "", voice: "" });
@@ -97,7 +111,34 @@ describe("saving the business", () => {
     expect((await post(agency)).status).toBe(500);
     sqlite.exec("DROP TRIGGER stop");
     expect(await post({ ...agency, about: "The company plans menus." })).toMatchObject({ status: 200, created: ["client-report-writer"] });
-    expect((await getWorkspaceBehaviour(env, orgId)).instructions).toBe("About the company:\nThe company plans menus.");
+    expect((await getWorkspaceBehaviour(env, orgId)).instructions).toBe(withBusinessRules("About the company:\nThe company plans menus.", "agencies"));
+  });
+
+  it("keeps the rules that a person changed while the type stays, and replaces them with another type", async () => {
+    const { env, orgId, post } = await setup();
+    const edit = async (instructions: string) => {
+      const { version, brand } = await getWorkspaceBehaviour(env, orgId);
+      await saveWorkspaceBehaviour(env, orgId, { expectedVersion: version, instructions, responseStyle: "balanced", brand: { primaryColor: "", accentColor: "", fontFamily: "", voice: brand.voice ?? "" } }, alice);
+    };
+    const quiet = { ...agency, about: "", voice: "" };
+    await post(quiet);
+    await edit("Rules for this type of business:\n- Our own rule.");
+    // Only rules are there, so the page still asks for the text, and the changed rule stays under it.
+    expect((await post(quiet)).start?.guidance.instructions).toBe(false);
+    expect((await post(agency)).status).toBe(200);
+    expect((await getWorkspaceBehaviour(env, orgId)).instructions).toBe("About the company:\nThe company plans campaigns for cafes.\n\nRules for this type of business:\n- Our own rule.");
+    await edit("Line one.\n\n\nLine two.\n\nRules for this type of business:\n- Our own rule.\n\nSign as Harbour.");
+    await post({ ...quiet, type: "other", employees: [] });
+    expect((await getWorkspaceBehaviour(env, orgId)).instructions).toBe(withBusinessRules("Line one.\n\n\nLine two.\n\nSign as Harbour.", "other"));
+  });
+
+  it("still asks for a text about the company when the workspace has only the rules, and says when they do not fit", async () => {
+    const { env, orgId, post } = await setup();
+    expect((await post({ ...agency, about: "", voice: "" })).start?.guidance).toEqual({ instructions: false, voice: false });
+    expect(await post(agency)).toMatchObject({ status: 200, start: { guidance: { instructions: true } } });
+    const { version, brand } = await getWorkspaceBehaviour(env, orgId);
+    await saveWorkspaceBehaviour(env, orgId, { expectedVersion: version, instructions: "x".repeat(4_000), responseStyle: "balanced", brand: { primaryColor: "", accentColor: "", fontFamily: "", voice: brand.voice ?? "" } }, alice);
+    expect(await post({ ...agency, about: "", voice: "" })).toMatchObject({ status: 400, error: expect.stringContaining("no room for the rules") });
   });
 
   it("saves nothing from a member, or for an employee, an address or a type that is not allowed", async () => {

@@ -7,6 +7,7 @@ import { LoadErrorState } from "../LoadErrorState";
 import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
+import { takeLibraryTarget } from "./library-open-intent";
 import { consumeNewNoteIntent } from "./new-note-intent";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { toast } from "sonner";
@@ -37,7 +38,9 @@ async function readNoteBody(id: string, workspaceId: string | null) {
 class NoteVersionConflict extends Error {}
 
 export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memoryAvailable = true, onNavigate }: { workspaceId?: string | null; workspaceRole?: "owner" | "admin" | "member"; actorId?: string; /** False where the memory page does not open: a team whose deployment has the Company brain off. */ memoryAvailable?: boolean; onNavigate?: (view: AppNavView) => void }): JSX.Element {
-  const [scope, setScope] = useState<KnowledgeScope>("personal");
+  const [fromLibrary] = useState(() => takeLibraryTarget("notes"));
+  const wantedNote = useRef(fromLibrary?.id);
+  const [scope, setScope] = useState<KnowledgeScope>(fromLibrary?.scope ?? "personal");
   const [notes, setNotes] = useState<KnowledgeNote[]>([]);
   const copyingNoteIds = useRef(new Set<string>());
   const notesRef = useRef(notes);
@@ -120,6 +123,12 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
       }
       return [...rows.values()].sort((a, b) => b.updatedAt - a.updatedAt);
     });
+    const wanted = loaded.find((note) => note.id === wantedNote.current);
+    if (wanted) {
+      wantedNote.current = undefined;
+      setActiveId(wanted.id); setTitle(wanted.title); activeVersionRef.current = wanted.version;
+      return;
+    }
     const selected = loaded.find((note) => note.id === activeIdRef.current);
     if (selected && !dirty.current && !pendingIdsRef.current.has(selected.id) && selected.version > activeVersionRef.current) {
       activeVersionRef.current = selected.version;

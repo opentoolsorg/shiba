@@ -129,6 +129,7 @@ import {
 import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { queueLibraryTarget } from "./components/knowledge/library-open-intent";
 import { readLastEmployee, rememberLastEmployee } from "./last-employee";
 import { leaveRuntimeDraft, queueRuntimeMessage } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
@@ -605,6 +606,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     const linked = readThreadLink(window.location.search);
     return linked && linked !== "invalid" && linked.threadId !== "default" ? linked.threadId : null;
   });
+  const [taskHistoryOpen, setTaskHistoryOpen] = useState(false);
   const { conversationMode, setConversationMode } = useConversationMode(selectedSessionId);
 
   const { status: desktopStatus } = useDesktopStatus();
@@ -1004,6 +1006,19 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   useEffect(() => {
     if (accessVerified) return whenIdle(() => void preloadAppViews());
   }, [accessVerified]);
+  // Someone with neither a team nor private data has nothing to read yet.
+  const readAheadFor = accessVerified && (teamWorkspaceId || privateDataEnabled) ? orchestratorName?.trim().toLowerCase() : undefined;
+  useEffect(() => {
+    if (!readAheadFor) return;
+    const controller = new AbortController();
+    const cancel = whenIdle(() => void preloadAppViews().then(async () => {
+      // A tab that nobody looks at does not ask for pages that nobody opens.
+      if (controller.signal.aborted || document.hidden) return;
+      const { readPagesAhead } = await import("./read-ahead");
+      await readPagesAhead({ actorId: readAheadFor, workspaceId: teamWorkspaceId || undefined, signal: controller.signal });
+    }).catch(() => undefined));
+    return () => { cancel(); controller.abort(); };
+  }, [readAheadFor, teamWorkspaceId]);
   useEffect(() => {
     if (accessVerified && teamIdentityAvailable && orchestratorName) rememberSignedInAccount(orchestratorName.trim().toLowerCase());
   }, [accessVerified, teamIdentityAvailable, orchestratorName]);
@@ -3217,6 +3232,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         updateWorkDraft({ customAgentId: profile.id });
         applyThreadProfile(profile);
         setNotice(null);
+        // A new employee joins the list now. Without it, the page first shows Shiba's message box and then changes it.
+        applyCustomAgentRecord(profile, true);
         refreshCustomAgents();
         setMainView("threads");
         setMobileSessionsOpen(false);
@@ -3227,6 +3244,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       }
     },
     [
+      applyCustomAgentRecord,
       applyThreadProfile,
       orchestratorName,
       refreshCustomAgents,
@@ -5104,19 +5122,23 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
 
                       <details
                         className={`${runtimeMainEmployee || (taskHistoryItems.length === 0 && !taskHistoryLoading && !taskHistoryError) ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
+                        onToggle={(event) => setTaskHistoryOpen(event.currentTarget.open)}
                       >
                         <summary className="cursor-pointer select-none text-[12px] font-medium text-(--muted-foreground-2) transition-colors hover:text-(--fg)">
                           Task history · {taskHistoryItems.length}
                         </summary>
                         <div className="mt-3 max-h-[35vh] overflow-y-auto">
-                          <TaskHistory
-                            tasks={taskHistoryItems}
-                            loading={taskHistoryLoading}
-                            error={taskHistoryError}
-                            onRetry={retryTaskHistory}
-                            onCancel={cancelTaskHistory}
-                            onSelectRun={openRunInAnalytics}
-                          />
+                          {/* A closed list draws no rows: it can hold hundreds. */}
+                          {taskHistoryOpen ? (
+                            <TaskHistory
+                              tasks={taskHistoryItems}
+                              loading={taskHistoryLoading}
+                              error={taskHistoryError}
+                              onRetry={retryTaskHistory}
+                              onCancel={cancelTaskHistory}
+                              onSelectRun={openRunInAnalytics}
+                            />
+                          ) : null}
                         </div>
                       </details>
 
@@ -5136,6 +5158,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                               ...chatAgent,
                               slug: runtimeMainEmployee.slug,
                               roleTemplateId: runtimeMainEmployee.config.roleTemplateId,
+                              starterMessages: runtimeMainEmployee.config.starterMessages,
                             }}
                             starters={firstRunThreadStep === "task" ? [] : undefined}
                             beforeComposer={renderFirstRunGuide()}
@@ -5172,7 +5195,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                             shown={threadHasWork && !runtimeMainEmployee}
                           />
                         ) : null}
-                        {chat.messages.length > 0 ? (
+                        {chat.messages.length > 0 && !runtimeMainEmployee ? (
                           <StepTimeline
                             messages={chat.messages}
                             isStreaming={chatStreaming}
@@ -5657,6 +5680,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                   void startSidebarAgentThread(
                     customAgentRecords.find((profile) => profile.id === agentId),
                   );
+                }}
+                onAddFiles={() => openView("files")}
+                onOpen={(target) => {
+                  queueLibraryTarget(target);
+                  openView(target.view);
                 }}
               />
             ) : mainView === "files" ? (

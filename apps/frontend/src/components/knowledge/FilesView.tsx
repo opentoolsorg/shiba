@@ -3,6 +3,9 @@ import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSprea
 import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeFilePage, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
+import { useRowLimit } from "../../row-limit";
+import { reuseSame } from "../../same-answer";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
 import type { AppNavView } from "../AppNavRail";
@@ -13,10 +16,28 @@ import { queueNewNoteIntent } from "./new-note-intent";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTitle } from "@ui-sdk/react/popover";
 import { confirmAction } from "../ui/ConfirmDialog";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger, RowMenu } from "../ui/Menu";
 import { viewButtonClass } from "../ui/button-classes";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
+type FilePage = { hasMore: boolean; nextCursor: string | null };
+type KeptFiles = { files: KnowledgeFile[]; filePage: FilePage; folders: FolderRow[] };
+/** The list that every visit opens on: personal scope, no folder, not archived. */
+const OPENING_LIST = "personal||live";
+const memoryKeyOf = (workspaceId: string | null | undefined) => `files:${workspaceId ?? "personal"}`;
+
+/** Reads that list before the person opens Files. */
+export function readFilesAhead(workspaceId: string | undefined, signal: AbortSignal): Promise<void> {
+  return readAhead(memoryKeyOf(workspaceId), signal, async (): Promise<KeptFiles> => {
+    const [page, tree] = await Promise.all(["/api/files?scope=personal", "/api/files/folders?scope=personal"].map(async (path) => {
+      const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId), signal });
+      if (!response.ok) throw new Error(`Files unavailable (${response.status}).`);
+      return await response.json() as Partial<KnowledgeFilePage> & { folders?: FolderRow[] };
+    }));
+    if (!Array.isArray(page?.files) || !Array.isArray(tree?.folders)) throw new Error("Files unavailable.");
+    return { files: page.files, filePage: { hasMore: page.hasMore === true, nextCursor: page.nextCursor ?? null }, folders: tree.folders };
+  });
+}
 
 function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): string {
   if (!folder.parent_id || depth > 12) return folder.name;
@@ -204,16 +225,19 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   onSignIn?: () => void;
 } = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
-  const [files, setFiles] = useState<KnowledgeFile[]>([]);
+  const memoryKey = memoryKeyOf(workspaceId);
+  const [kept] = useState(() => recallAnswer<KeptFiles>(memoryKey));
+  const [files, setFiles] = useState<KnowledgeFile[]>(kept?.files ?? []);
   const filesRef = useRef<KnowledgeFile[]>([]);
-  const [filePage, setFilePage] = useState<{ hasMore: boolean; nextCursor: string | null }>({ hasMore: false, nextCursor: null });
+  const [filePage, setFilePage] = useState<FilePage>(kept?.filePage ?? { hasMore: false, nextCursor: null });
   const [loadingMoreFiles, setLoadingMoreFiles] = useState(false);
   const [query, setQuery] = useState("");
   const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [fileName, setFileName] = useState("");
-  const [folders, setFolders] = useState<FolderRow[]>([]);
+  const [folders, setFolders] = useState<FolderRow[]>(kept?.folders ?? []);
+  const [foldersRead, setFoldersRead] = useState(kept !== undefined);
   const [folderId, setFolderId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const folderUploadRef = useRef<HTMLInputElement>(null);
@@ -233,7 +257,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   // list and its empty state, while a failed delete or move leaves the list up.
   const [filesLoadError, setFilesLoadError] = useState<ListLoadError | null>(null);
   const [foldersLoadError, setFoldersLoadError] = useState<ListLoadError | null>(null);
-  const [loadedListKey, setLoadedListKey] = useState<string | null>(null);
+  const [loadedListKey, setLoadedListKey] = useState<string | null>(kept ? OPENING_LIST : null);
   const [showArchived, setShowArchived] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -271,6 +295,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   const nameNeedle = searchOpen ? query.trim().toLowerCase() : "";
   const shownFolders = nameNeedle ? childFolders.filter((folder) => folder.name.toLowerCase().includes(nameNeedle)) : childFolders;
   const shownFiles = nameNeedle ? files.filter((file) => file.name.toLowerCase().includes(nameNeedle)) : files;
+  const rowLimit = useRowLimit(shownFiles.length);
 
   function updateFileQuery(fileId: string | null) {
     if (typeof window === "undefined") return;
@@ -318,6 +343,10 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   const reportFoldersLoadError = useCallback((err: unknown) => setFoldersLoadError(toListLoadError(err, "Folders failed to load.")), []);
 
   function retryListLoad() {
+    // The refused rows are not an answer to keep, so the list starts empty.
+    setLoadedListKey(null);
+    setFolders([]);
+    setFoldersRead(false);
     setFilesLoadError(null);
     setFoldersLoadError(null);
     void load().catch(reportFilesLoadError);
@@ -346,7 +375,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     let hasMore = first.hasMore === true;
     let nextCursor = first.nextCursor ?? null;
     const seen = new Set(filesAcrossLoadedPages.map((file) => file.id));
-    while (hasMore && nextCursor && filesAcrossLoadedPages.length < previousCount) {
+    // A person can load one more page during this read, so the count is read each time.
+    while (hasMore && nextCursor && filesAcrossLoadedPages.length < Math.max(previousCount, filesRef.current.length)) {
       const page = await fetchPage(nextCursor);
       for (const file of page.files!) {
         if (!seen.has(file.id)) {
@@ -358,8 +388,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       nextCursor = page.nextCursor ?? null;
     }
     if (request === fileRequest.current) {
-      setFiles(filesAcrossLoadedPages);
-      setFilePage({ hasMore, nextCursor });
+      setFiles((current) => reuseSame(current, filesAcrossLoadedPages));
+      setFilePage((current) => reuseSame(current, { hasMore, nextCursor }));
       setFilesLoadError(null);
       setLoadedListKey(listKey);
     }
@@ -375,10 +405,10 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
       if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
       if (request !== fileRequest.current) return;
-      setFiles((current) => {
-        const seen = new Set(current.map((file) => file.id));
-        return [...current, ...body.files!.filter((file) => !seen.has(file.id))];
-      });
+      const seen = new Set(filesRef.current.map((file) => file.id));
+      // A running list read counts these rows at once, before the page draws them.
+      filesRef.current = [...filesRef.current, ...body.files.filter((file) => !seen.has(file.id))];
+      setFiles(filesRef.current);
       setFilePage({ hasMore: body.hasMore === true, nextCursor: body.nextCursor ?? null });
     } catch (error) {
       setError(error instanceof Error ? error.message : "Files failed to load.");
@@ -399,7 +429,9 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     const body = await response.json().catch(() => ({})) as { folders?: FolderRow[]; error?: string };
     if (request !== folderRequest.current) return;
     if (!response.ok || !Array.isArray(body.folders)) throw new FilesLoadError(body.error ?? "Folders unavailable.", response.status);
-    setFolders(body.folders);
+    const loaded = body.folders;
+    setFolders((current) => reuseSame(current, loaded));
+    setFoldersRead(true);
     setFoldersLoadError(null);
   }, [scope, workspaceHeaders]);
 
@@ -407,6 +439,12 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     void loadFolders().catch(reportFoldersLoadError);
     return () => { folderRequest.current++; };
   }, [loadFolders, reportFoldersLoadError]);
+
+  // Every visit opens on the same list, so only that one is kept, once its files and folders are both read.
+  useEffect(() => {
+    if (listError) forgetAnswers(memoryKey);
+    else if (foldersRead && listKey === OPENING_LIST && loadedListKey === listKey) keepAnswer(memoryKey, { files, filePage, folders } satisfies KeptFiles);
+  }, [memoryKey, listError, foldersRead, listKey, loadedListKey, files, filePage, folders]);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
@@ -794,26 +832,32 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   }
 
   function moveControls(file: KnowledgeFile) {
-    return <Menu>
-      <MenuTrigger aria-label={`Move ${file.name}`} title="Move file" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
-        <FolderInput size={13} />
-      </MenuTrigger>
-      <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Move ${file.name} to folder`} className="w-44 text-xs">
-        <MenuItem value="all-files" onSelect={() => void mutateFile(file, "PATCH", { folderId: null })}>All files</MenuItem>
-        {folders.map((folder) => <MenuItem key={folder.id} value={folder.id} onSelect={() => void mutateFile(file, "PATCH", { folderId: folder.id })}><span className="truncate">{folderPathLabel(folder, folders)}</span></MenuItem>)}
-      </MenuContent>
-    </Menu>;
+    return <RowMenu trigger={{
+      "aria-label": `Move ${file.name}`, title: "Move file", disabled: busy, onClick: (event) => event.stopPropagation(),
+      className: "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50",
+      children: <FolderInput size={13} />,
+    }}>
+      {() => (
+        <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Move ${file.name} to folder`} className="w-44 text-xs">
+          <MenuItem value="all-files" onSelect={() => void mutateFile(file, "PATCH", { folderId: null })}>All files</MenuItem>
+          {folders.map((folder) => <MenuItem key={folder.id} value={folder.id} onSelect={() => void mutateFile(file, "PATCH", { folderId: folder.id })}><span className="truncate">{folderPathLabel(folder, folders)}</span></MenuItem>)}
+        </MenuContent>
+      )}
+    </RowMenu>;
   }
 
   function moreControls(file: KnowledgeFile) {
-    return <Menu>
-      <MenuTrigger aria-label={`More actions for ${file.name}`} title="More actions" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
-        <MoreHorizontal size={13} />
-      </MenuTrigger>
-      <MenuContent align="end" aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
-        <MenuItem value="copy-to-workspace" onSelect={() => void copyFileToWorkspace(file)}>Copy to workspace</MenuItem>
-      </MenuContent>
-    </Menu>;
+    return <RowMenu trigger={{
+      "aria-label": `More actions for ${file.name}`, title: "More actions", disabled: busy, onClick: (event) => event.stopPropagation(),
+      className: "inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50",
+      children: <MoreHorizontal size={13} />,
+    }}>
+      {() => (
+        <MenuContent align="end" aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
+          <MenuItem value="copy-to-workspace" onSelect={() => void copyFileToWorkspace(file)}>Copy to workspace</MenuItem>
+        </MenuContent>
+      )}
+    </RowMenu>;
   }
 
   function deleteControl(file: KnowledgeFile) {
@@ -1094,7 +1138,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <span className="text-xs leading-5 text-(--muted-light)">/</span>
           <label className="flex items-center text-xs leading-5 text-(--muted-light)">
             <span className="sr-only">Scope</span>
-            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); exitSelectMode(); closeFile(); }}>
+            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); setFoldersRead(false); exitSelectMode(); closeFile(); }}>
               <option value="personal">Personal</option>
               <option value="workspace">Workspace</option>
             </select>
@@ -1277,7 +1321,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                   </button>
                   <span className="shrink-0 text-xs text-(--muted-light)">Folder</span>
                 </li>)}
-                {shownFiles.map((file) => {
+                {shownFiles.slice(0, rowLimit).map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
@@ -1311,7 +1355,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                     </span>
                   </button>
                 </li>)}
-                {shownFiles.map((file) => {
+                {shownFiles.slice(0, rowLimit).map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&

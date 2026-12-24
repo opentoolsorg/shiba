@@ -17,7 +17,7 @@ async function readBilling(workspaceId: string | undefined, signal: AbortSignal)
 }
 
 export function BillingSettings({ workspaceId }: { workspaceId?: string }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readBilling(workspaceId, signal), workspaceId ?? "personal");
+  const { state, reload } = useSettingsRead((signal) => readBilling(workspaceId, signal), workspaceId ?? "personal", `settings-billing:${workspaceId ?? "personal"}`);
   return (
     <SettingsPageFrame title="Billing" description={`Prepaid credit balance for ${workspaceId ? "this workspace" : "your personal workspace"}. This page only reads the ledger.`}>
       <ReadBoundary state={state} onRetry={reload} what="Billing">

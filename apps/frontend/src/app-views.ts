@@ -140,9 +140,9 @@ export const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
 export function preloadAppViews(): Promise<void> {
   return preloadViews([
     AccessRequestsCard, AgentDetailsPanel, AgentsPanel, BotRuntimeChat, ChatsPanel, ConnectModelDialog,
-    CustomAgentsView, EmployeeOnboarding, FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel,
-    MemoryPanel, PullRequestCard, ReviewFindings, RunProgressCard, SessionsSidebar, SettingsPage,
-    SettingsPanel, ShortcutsDialog, StepTimeline, TaskComposer, TaskConversationCard, TaskHistory,
-    TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
+    CustomAgentsView, DashboardView, EmployeeOnboarding, FilesView, FirstRunSetup, FirstRunThreadGuide,
+    IntegrationsView, InviteTeamCard, LibraryView, MailboxPanel, MemoryPanel, NeedsYouView, PullRequestCard, ReviewFindings,
+    RunProgressCard, SessionsSidebar, SettingsPage, SettingsPanel, ShortcutsDialog, SkillsView, StepTimeline,
+    TaskComposer, TaskConversationCard, TaskHistory, TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
   ]);
 }

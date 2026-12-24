@@ -191,12 +191,13 @@ describe("app host routing", () => {
       "Employees",
       "Chats",
       "Work",
-      "Files",
+      "Library",
       "Apps",
       "Automations",
       "Settings",
+      "Files",
     ]);
-    // Files, Apps and Automations still live as tabs under an older container URL, so each
+    // Library, Files, Apps and Automations still live as tabs under an older container URL, so each
     // destination's emitted path must land on a container the shell serves.
     const dashboardViews = getDashboardViews();
     for (const { id } of APP_NAV_DESTINATIONS) {

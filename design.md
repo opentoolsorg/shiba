@@ -43,23 +43,23 @@ colors:
     scrim-strong: "rgba(0, 0, 0, 0.92)"
     scrim-foreground: "#ffffff"
   dark:
-    background: "#14100e"
-    canvas-deep: "#0f0b0a"
-    foreground: "#f8eee4"
-    muted: "#b9aca2"
-    muted-light: "#a99c92"
-    muted-faint: "#9c8f85"
-    border: "#362d28"
-    border-strong: "#4c413a"
-    surface-elevated: "#1a1512"
-    surface-muted: "#211b18"
-    surface-subtle: "#29221e"
-    sidebar-surface: "#211b18"
+    background: "#101113"
+    canvas-deep: "#0b0c0e"
+    foreground: "#f4f5f7"
+    muted: "#abb1bb"
+    muted-light: "#a0a7b2"
+    muted-faint: "#979eaa"
+    border: "#30343b"
+    border-strong: "#484d57"
+    surface-elevated: "#191b1f"
+    surface-muted: "#24272c"
+    surface-subtle: "#1f2226"
+    sidebar-surface: "#16181b"
     button-primary-bg: "#2f6fed"
-    button-primary-hover: "#2865df"
+    button-primary-hover: "#2560d3"
     button-primary-text: "#ffffff"
-    input-background: "#1a1512"
-    input-border: "#82756c"
+    input-background: "#191b1f"
+    input-border: "#7c838f"
     accent: "#78a6ff"
     accent-hover: "#97bbff"
     accent-contrast: "#0a1a3a"
@@ -71,12 +71,12 @@ colors:
     spot: "#f0127f"
     success: "#10b981"
     success-fg: "#6fdca8"
-    success-soft: "#123525"
+    success-soft: "#143528"
     warning: "#f59e0b"
-    warning-fg: "#ffc978"
-    warning-soft: "#3b2a0c"
+    warning-fg: "#ffcb7d"
+    warning-soft: "#352c18"
     danger: "#ef4444"
-    danger-fg: "#f87171"
+    danger-fg: "#ff8f85"
     provider-claude: "#d97757"
     scrim: "rgba(0, 0, 0, 0.48)"
     scrim-strong: "rgba(0, 0, 0, 0.92)"
@@ -210,9 +210,10 @@ The dashboard applies the saved theme with a blocking document-head script
 before first paint. The mounted theme provider handles changes without adding
 another script.
 
-- `background` is the page fill: white in light theme, warm near-black in dark
-  theme. Never use a blue-black. `canvas-deep` is the darkest recessed canvas
-  used inside product frames and high-depth marketing moments.
+- `background` is the page fill: white in light theme, neutral near-black in
+  dark theme. Never use a brown-black or a blue-black. `canvas-deep` is the
+  darkest recessed canvas used inside product frames and high-depth marketing
+  moments.
 - `surface-elevated` is the main card, dialog, popover, and composer fill.
 - `surface-muted` and `surface-subtle` separate nested regions without heavy
   borders.
@@ -251,7 +252,8 @@ another script.
 
 Do not reintroduce indigo, violet, navy, paper texture, hard offset shadows,
 pixelated chrome, or dot grids. The colors match the website: white pages, warm
-grey panels, and one sky blue.
+grey panels, and one sky blue. The dark theme is neutral grey, so the crew's
+coats and the blue stand out.
 
 ## Typography
 
@@ -330,7 +332,7 @@ dark, and maps the shared names to them. Do not write a hex colour in a page.
 The painted night scene on the home page and the film stage are the exceptions.
 
 - White page, warm grey panels, near-black text.
-- Sky blue `#2f6fed` is the one action colour (`#78a6ff` in dark theme).
+- Sky blue `#2f6fed` is the one action colour, in both themes.
   Text links and focus rings use `--link`, which has more contrast.
 - All other colour comes from the crew's coats and their `--tint-*` panels.
 - `--accent` is not a text colour on panels or tints. Text on a tint is `--ink`
@@ -405,7 +407,15 @@ Do not:
 - Website colours are in `apps/web/src/styles/site-tokens.css`. Dashboard colours are in `packages/theme/tokens.css`. Do not mix them.
 - All rules in `apps/web/src/styles/site.css` sit inside `.site`. Check for a class name clash before you add a class.
 - Films are drawn from one clock in `apps/web/src/lib/film.ts`. A new film needs a poster time, a slim size and a finished frame for reduced motion.
+- The three screens at the top of the home page are films in `apps/web/src/lib/scenes/`. Their words copy what the backend posts in Slack and Teams. After a change to an approval card or a reply, change the film too.
+- The people in all three screens are the same made-up team, and the page says so. Do not add real names, photos or customers.
 - The state of an app on `/connectors/` comes from the shared integration catalog. Do not type a state by hand.
+- Every header menu has named groups in `apps/web/src/data/site-navigation.ts`. Keep each line short enough for one row at 1280px.
+- The header menu sits in the exact middle of the page. If the buttons on the right get wider, it moves to the left, so keep them short.
+- The dark theme is neutral grey on the website and in the dashboard. The website's values are in `site-tokens.css`, and the dashboard's are in the YAML above. Change both together, and check each text and background pair again.
+- The choices on `/waitlist/` must be values that `apps/backend/src/waitlist.ts` accepts, and `/privacy/` lists them.
+- The run time on `/pricing/` uses the rates in `apps/backend/src/sandbox-metering.ts`. Change both together. Move a row out of "Not ready yet" only when the product status page says that it works for a team.
+- The booking link and the setup price are in `apps/web/src/data/custom-agents.ts`. While `CALL_URL` is empty, the buttons go to GitHub. Do not type a price or a booking link in a page.
 - Keep the limits on `/company-brain/` true to `docs/architecture/company-brain.md`. Remove the early access mark only after the feature is on for customers.
 - Set `stage` in `apps/web/src/data/use-cases.ts` to `live` only after that agent passes its live test.
 - Edit API words in `apps/backend/src/v1/openapi-words.json`, then run `pnpm openapi:generate` and `pnpm -C packages/sdk generate:types`.

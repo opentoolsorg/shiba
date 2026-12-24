@@ -11,6 +11,7 @@ import {
   teamWorkspaceRequest,
   TeamWorkspaceRequestError,
 } from "../team-workspaces-client";
+import { forgetAnswers, keepAnswer, recallAnswer } from "../last-answers";
 import { markChecklistDone } from "../onboarding-checklist";
 import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { WorkspaceAiPanel } from "./WorkspaceAiPanel";
@@ -132,11 +133,12 @@ function TeamWorkspaceSurface({
   membersOnly = false,
   isCurrent,
 }: TeamWorkspaceViewProps & { isCurrent: () => boolean }): JSX.Element {
-  const [workspace, setWorkspace] = useState<TeamWorkspaceDetail | null>(null);
-  const [loading, setLoading] = useState(Boolean(workspaceId));
+  const memoryKey = `members:${actorId ?? ""}:${workspaceId ?? ""}`;
+  const [workspace, setWorkspace] = useState<TeamWorkspaceDetail | null>(() => recallAnswer<TeamWorkspaceDetail>(memoryKey) ?? null);
+  const [loading, setLoading] = useState(Boolean(workspaceId) && !workspace);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(workspace?.name ?? "");
   const nameDirty = useRef(false);
   const [email, setEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<TeamWorkspaceRole>("member");
@@ -196,7 +198,7 @@ function TeamWorkspaceSurface({
       body.workspace.membership.role === "member"
         ? { ...body.workspace, invitations: undefined }
         : body.workspace;
-    setWorkspace(next);
+    setWorkspace(keepAnswer(memoryKey, next));
     if (next.membership.role !== "owner") setInviteRole("member");
     if (!nameDirty.current) setName(next.name);
     setCreatedLink((previous) =>
@@ -223,6 +225,7 @@ function TeamWorkspaceSurface({
     } catch (cause) {
       // No answer is not a refusal: a page that shows stays, with its one-time invitation link.
       if (active() && !(timeout.aborted && workspace)) {
+        forgetAnswers(memoryKey);
         setWorkspace(null);
         setCreatedLink(null);
         setLoadFailed(timeout.aborted || !lostWorkspaceAccess(cause));
@@ -280,6 +283,7 @@ function TeamWorkspaceSurface({
         }
         if (lost) {
           if (active()) {
+            forgetAnswers(memoryKey);
             setWorkspace(null);
             setError(lost.message);
             onChanged?.();

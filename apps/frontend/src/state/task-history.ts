@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } 
 import type { TaskHistoryItem } from "../components/TaskHistory";
 import { fetchSharedGet } from "../live-status";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { reuseSame } from "../same-answer";
 import type { MainView } from "../view-url";
 
 /** The task history of the open conversation, with its retry and cancel actions. */
@@ -55,7 +56,8 @@ export function useTaskHistory({
         if (!response.ok)
           throw new Error(body.error ?? `Task history request failed: ${response.status}`);
         if (!cancelled) {
-          setTaskHistoryItems(Array.isArray(body.tasks) ? body.tasks : []);
+          const tasks = Array.isArray(body.tasks) ? body.tasks : [];
+          setTaskHistoryItems((current) => reuseSame(current, tasks));
           setTaskHistoryError(null);
         }
       } catch (error: unknown) {

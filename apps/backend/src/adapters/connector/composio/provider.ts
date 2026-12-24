@@ -78,6 +78,9 @@ const authConfigSchema = z.object({
 type AuthConfig = z.infer<typeof authConfigSchema>;
 const authConfigListSchema = z.object({ items: validRows(authConfigSchema), next_cursor: z.string().nullable().optional() });
 const AUTH_CONFIG_PAGES = 5;
+/** How long one Worker reuses a list that is the same for every person. */
+const TOOLKIT_PAGE_TTL_MS = 10 * 60_000;
+const AUTH_CONFIGS_TTL_MS = 60_000;
 const createdAuthConfigSchema = z.object({
   toolkit: z.object({ slug: z.string().min(1) }),
   auth_config: z.object({ id: z.string().min(1), auth_scheme: z.string() }),
@@ -201,6 +204,8 @@ export class ComposioConnectorProvider implements ConnectorProvider {
   readonly id = "composio" as const;
   private readonly env: Env;
   private readonly fetchImpl: FetchImpl;
+  /** App lists and auth configs of this deployment's key. Never put a person's accounts here. */
+  private readonly shared = new Map<string, { value: unknown; until: number }>();
 
   constructor(options: { env: Env; fetchImpl?: FetchImpl }) {
     this.env = options.env;
@@ -270,6 +275,15 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     }
   }
 
+  /** A failed read is never kept, so the next one can show a repaired service. */
+  private async reuse<T>(key: string, ttlMs: number, read: () => Promise<T>): Promise<T> {
+    const kept = this.shared.get(key);
+    if (kept && kept.until > Date.now()) return kept.value as T;
+    const value = await read();
+    this.shared.set(key, { value, until: Date.now() + ttlMs });
+    return value;
+  }
+
   /** Reads auth configs by toolkit. `complete` is false when the page cap stopped the read. */
   private async authConfigs(toolkitSlug?: string): Promise<{ bySlug: Map<string, AuthConfig[]>; complete: boolean }> {
     const bySlug = new Map<string, AuthConfig[]>();
@@ -294,10 +308,8 @@ export class ComposioConnectorProvider implements ConnectorProvider {
   }
 
   /** Setup for one catalog page from one auth-config read, to stay inside the Workers subrequest limit. */
-  private async setupFor(rows: readonly ToolkitRow[]): Promise<Map<string, ToolkitSetup>> {
-    if (!rows.length) return new Map();
-    let read: Awaited<ReturnType<typeof this.authConfigs>>;
-    try { read = await this.authConfigs(); } catch { return new Map(); }
+  private async setupFor(rows: readonly ToolkitRow[], read: Awaited<ReturnType<typeof this.authConfigs>> | null): Promise<Map<string, ToolkitSetup>> {
+    if (!read) return new Map();
     return new Map(await Promise.all(rows.map(async (row) => {
       const setup = toolkitSetup(row, read.bySlug.get(row.slug) ?? []);
       // Past the page cap, an unseen or disabled config could still change this answer.
@@ -331,38 +343,44 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     };
   }
 
+  /** One page of the app list. Only the first page without a search is reused, so the kept lists stay few. */
+  private async toolkitPage(query: IntegrationCatalogQuery, limit: number, category?: string): Promise<z.infer<typeof toolkitListSchema>> {
+    const text = query.query?.trim();
+    const params = new URLSearchParams({ limit: String(limit), sort_by: text ? "alphabetically" : "usage" });
+    if (text) params.set("search", text);
+    if (category) params.set("category", category);
+    if (query.cursor) params.set("cursor", query.cursor);
+    const read = async () => this.parse(toolkitListSchema, await this.request(`/toolkits?${params}`));
+    return text || category || query.cursor ? read() : this.reuse(`toolkits?${params}`, TOOLKIT_PAGE_TTL_MS, read);
+  }
+
   async listCatalog(query: IntegrationCatalogQuery): Promise<IntegrationCatalogPage> {
-    const connections = new Map((await this.listConnections({ userId: query.userId, ...(query.workspaceId !== undefined ? { workspaceId: query.workspaceId } : {}) })).map((row) => [row.providerKey, row]));
     const limit = Math.max(1, Math.min(50, Math.floor(query.limit) || 8));
     const category = query.category && CATEGORY.test(query.category) ? query.category : undefined;
-    let rows: ToolkitRow[];
-    let nextCursor: string | null = null;
-    let total: number | undefined;
-    if (query.services) {
-      const services = [...new Set(query.services.map(canonicalToolkitSlug))];
-      rows = (await Promise.all(services.map(async (service) => {
-        try { return await this.toolkit(service); } catch { return null; }
-      }))).filter((row) => row !== null);
-      total = rows.length;
-    } else {
-      const text = query.query?.trim();
-      const params = new URLSearchParams({ limit: String(limit), sort_by: text ? "alphabetically" : "usage" });
-      if (text) params.set("search", text);
-      if (category) params.set("category", category);
-      if (query.cursor) params.set("cursor", query.cursor);
-      const page = this.parse(toolkitListSchema, await this.request(`/toolkits?${params}`));
-      rows = page.items;
-      nextCursor = page.next_cursor ?? null;
-      total = page.total_items;
-    }
+    const services = query.services && [...new Set(query.services.map(canonicalToolkitSlug))];
+    // The three reads do not need each other, so the page waits for the slowest one and not for their sum.
+    const configs = this.reuse("auth_configs", AUTH_CONFIGS_TTL_MS, () => this.authConfigs()).catch(() => null);
+    const [accounts, page] = await Promise.all([
+      this.listConnections({ userId: query.userId, ...(query.workspaceId !== undefined ? { workspaceId: query.workspaceId } : {}) }),
+      services
+        ? Promise.all(services.map((service) => this.toolkit(service).catch(() => null))).then((found) => {
+          const items = found.filter((row) => row !== null);
+          return { items, next_cursor: null, total_items: items.length };
+        })
+        : this.toolkitPage(query, limit, category),
+    ]);
+    const connections = new Map(accounts.map((row) => [row.providerKey, row]));
+    const nextCursor = page.next_cursor ?? null, total = page.total_items;
+    let rows: ToolkitRow[] = page.items;
     const search = query.query?.trim().toLowerCase() ?? "";
-    if (query.services && search) rows = rows.filter((row) => `${row.slug} ${row.name} ${row.meta?.description ?? ""}`.toLowerCase().includes(search));
-    if (query.services && category) rows = rows.filter((row) => row.meta?.categories?.some((item) => item.id === category));
-    const setups = await this.setupFor(rows);
+    if (services && search) rows = rows.filter((row) => `${row.slug} ${row.name} ${row.meta?.description ?? ""}`.toLowerCase().includes(search));
+    if (services && category) rows = rows.filter((row) => row.meta?.categories?.some((item) => item.id === category));
+    // A search that finds nothing does not wait for the setup state.
+    const setups = await this.setupFor(rows, rows.length ? await configs : null);
     const setupOf = (row: ToolkitRow): ToolkitSetup => setups.get(row.slug) ?? { state: "unverified" };
     const readinessFiltered = query.readiness ? rows.filter((row) => setupOf(row).state === query.readiness) : rows;
     const items = readinessFiltered.slice(0, limit).map((row) => this.mapCatalogItem(row, connections, setupOf(row)));
-    return { items, nextCursor: query.services ? null : nextCursor, hasMore: query.services ? readinessFiltered.length > items.length : Boolean(nextCursor), ...(total !== undefined ? { total } : {}) };
+    return { items, nextCursor, hasMore: services ? readinessFiltered.length > items.length : Boolean(nextCursor), ...(total !== undefined ? { total } : {}) };
   }
 
   private async ownedConnectionRows(userId: string, workspaceId?: string) {
@@ -425,6 +443,7 @@ export class ComposioConnectorProvider implements ConnectorProvider {
         method: "POST",
         body: JSON.stringify({ toolkit: { slug }, auth_config: authConfig }),
       }));
+      this.shared.delete("auth_configs");
       const expected = method === "oauth" ? isOauthScheme : isApiKeyScheme;
       if (created.toolkit.slug !== slug || !expected(created.auth_config.auth_scheme)) throw new ComposioConnectorError("Composio returned an invalid response.");
       return created.auth_config.id;

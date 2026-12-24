@@ -26,7 +26,7 @@ const orphan = item("orphan", "orphan-report.md", { source: { kind: "run-deliver
 const deleted = [item("gone", "old-brief.md", { deletedAt: NOW, downloadPath: undefined, previewPath: undefined })];
 const response: LibraryResponse = {
   generatedAt: NOW,
-  counts: { all: items.length + 1, recent: items.length + 1, notInFolder: 7, deleted: 1, deletedAgents: 1, types: { images: 1, documents: 2, code: 1, spreadsheets: 1, "audio-video": 1, other: 1 } },
+  counts: { all: items.length + 1, recent: items.length + 1, notInFolder: 7, deleted: 1, deletedAgents: 1, types: { images: 1, documents: 2, code: 1, spreadsheets: 1, "audio-video": 1, notes: 0, pages: 0, results: 0, other: 1 } },
   agents: [{ id: "atlas", name: "Atlas", count: 1 }],
   workflows: [{ id: "w1", name: "Social media", count: 1 }],
   items: [...items, orphan], deletedItems: deleted, truncated: false, incomplete: false,
@@ -47,8 +47,8 @@ describe("Library view", () => {
   it("renders sidebar and tab counts from the response", async () => {
     api();
     render(<LibraryView />);
-    expect(await sidebar().findByRole("button", { name: /All files/ })).toBeTruthy();
-    expect(sidebar().getByRole("button", { name: "All files 8" })).toBeTruthy();
+    expect(await sidebar().findByRole("button", { name: /Everything/ })).toBeTruthy();
+    expect(sidebar().getByRole("button", { name: "Everything 8" })).toBeTruthy();
     expect(sidebar().getByRole("button", { name: "Atlas" })).toBeTruthy();
     expect(sidebar().queryByRole("button", { name: "Atlas 1" })).toBeNull();
     expect(sidebar().getByRole("button", { name: "Social media 1" })).toBeTruthy();
@@ -143,11 +143,27 @@ describe("Library view", () => {
     unmount();
     api({ ...response, counts: { ...response.counts, all: 0, recent: 0, notInFolder: 0, deleted: 0, deletedAgents: 0 }, agents: [], workflows: [], items: [], deletedItems: [] });
     render(<LibraryView />);
-    expect(await screen.findByText("No files here")).toBeTruthy();
+    expect(await screen.findByText("Nothing here yet")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
     expect(sidebar().queryByRole("button", { name: /Deleted files/ })).toBeNull();
-    fireEvent.click(sidebar().getByRole("button", { name: "Deleted AI employees 0" }));
-    expect(screen.getByText("No files from deleted AI employees")).toBeTruthy();
+    expect(sidebar().queryByRole("button", { name: /Deleted AI employees/ })).toBeNull();
+  });
+
+  it("shows notes and job results beside files, and opens each one on its own page", async () => {
+    const note = item("note:n1", "Launch plan. Draft v2.0", { type: "notes", description: "Your note", downloadPath: undefined, source: { kind: "note", label: "Note" }, open: { view: "notes", id: "n1", scope: "personal" } });
+    api({ ...response, items: [...items, note] });
+    const onOpen = vi.fn(), onAddFiles = vi.fn();
+    render(<LibraryView onOpen={onOpen} onAddFiles={onAddFiles} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Notes 1" }));
+    expect(screen.queryByText("agent-keys.ts")).toBeNull();
+    expect(screen.getByText("NOTE")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open Launch plan. Draft v2.0" }));
+    expect(onOpen).toHaveBeenCalledWith({ view: "notes", id: "n1", scope: "personal" });
+    fireEvent.click(screen.getByRole("button", { name: "Add files" }));
+    expect(onAddFiles).toHaveBeenCalledOnce();
+    // Choosing files to download covers the button that opens a note.
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.queryByRole("button", { name: /^Open Launch/ })).toBeNull();
   });
 
   it("explains an empty search", async () => {
@@ -155,7 +171,7 @@ describe("Library view", () => {
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
     fireEvent.change(sidebar().getByRole("searchbox", { name: "Search library" }), { target: { value: "zzz-nothing" } });
-    expect(screen.getByText("No matching files")).toBeTruthy();
+    expect(screen.getByText("Nothing matches")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "File types" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.getByText("release-notes-v4.md")).toBeTruthy();
@@ -166,8 +182,11 @@ describe("Library view", () => {
     api();
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
+    fireEvent.click(screen.getByRole("button", { name: "Code 1" }));
     fireEvent.click(sidebar().getByRole("button", { name: "Deleted files 1" }));
-    fireEvent.click(screen.getByRole("button", { name: "Code 0" }));
+    // A type without files goes away, except the one that is chosen.
+    expect(screen.getByRole("button", { name: "Code 0" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Images 0" })).toBeNull();
     expect(screen.getByText("No deleted files")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All 1" }));
     expect(screen.getByText("old-brief.md")).toBeTruthy();
@@ -179,7 +198,7 @@ describe("Library view", () => {
     await screen.findByText("release-notes-v4.md");
     const select = screen.getByRole("combobox", { name: "Library section" }) as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
-      "All files (8)", "Recent (8)", "Not in a folder (7)", "Atlas", "Social media (1)", "Deleted AI employees (1)", "Deleted files (1)",
+      "Everything (8)", "Recent (8)", "Files not in a folder (7)", "Atlas", "Social media (1)", "Deleted AI employees (1)", "Deleted files (1)",
     ]);
     fireEvent.change(select, { target: { value: "deleted" } });
     expect(screen.getByText("old-brief.md")).toBeTruthy();
@@ -192,7 +211,7 @@ describe("Library view", () => {
     await screen.findByText("release-notes-v4.md");
     const back = screen.getByRole("button", { name: "Back" }) as HTMLButtonElement;
     const forward = screen.getByRole("button", { name: "Forward" }) as HTMLButtonElement;
-    expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Library" })).toBeTruthy();
     expect(back.disabled).toBe(true);
     expect(forward.disabled).toBe(true);
     fireEvent.click(sidebar().getByRole("button", { name: "Recent 8" }));
@@ -202,7 +221,7 @@ describe("Library view", () => {
     expect(screen.getByRole("heading", { name: "Recent" })).toBeTruthy();
     expect(forward.disabled).toBe(false);
     fireEvent.click(back);
-    expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Library" })).toBeTruthy();
     expect(back.disabled).toBe(true);
     fireEvent.click(forward);
     fireEvent.click(forward);
@@ -242,7 +261,7 @@ describe("Library view", () => {
     fireEvent.click(screen.getByRole("button", { name: "Select pricing-sources.pdf" }));
     fireEvent.click(screen.getByRole("button", { name: "Select workspace.zip" }));
     expect(screen.getByText("3 selected")).toBeTruthy();
-    expect(screen.getByText(/Archives and files without stored bytes are skipped/)).toBeTruthy();
+    expect(screen.getByText(/Only stored files can be downloaded/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Download 2" }));
     await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));

@@ -1,0 +1,16 @@
+{
+  "id": "notice-writer",
+  "name": "Notice Writer",
+  "roleTemplateId": "operations",
+  "description": "Turn a change or a policy into a clear notice that anyone understands.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "📌",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

@@ -83,7 +83,9 @@ Select **Share to room** under a completed file, then choose the room. The peopl
 
 ## Keep and share files in your library
 
-Open **More → Files** to see your files and notes. **Scope** shows either **Personal** or **Workspace** items.
+Open **Library** to see your files, media, notes, pages and finished work in one place. Search it, or choose a tab for one type. A note, a page or a job opens on its own page.
+
+Open **Library → Files** for folders and uploads, or **Library → Notes** for your notes. **Scope** there shows either **Personal** or **Workspace** items.
 
 To give the workspace a copy of a personal file or note:
 

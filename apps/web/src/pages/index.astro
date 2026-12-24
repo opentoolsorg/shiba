@@ -6,6 +6,7 @@ import HomeBoard from '../components/home/HomeBoard.astro';
 import HomeControl from '../components/home/HomeControl.astro';
 import HomeJobs from '../components/home/HomeJobs.astro';
 import HomeNight from '../components/home/HomeNight.astro';
+import EngineerPanel from '../components/marketing/EngineerPanel.astro';
 import { CHAT_FILM, JOB_FILMS, ROOM_FILM, WEB_FILM } from '../data/films';
 import { crewName, HOME_FAQ } from '../data/home';
 import { EARLY_ACCESS } from '../data/site-navigation';
@@ -137,6 +138,8 @@ const schema = [
       <p class="fine own">Or run Shiba in your own Cloudflare account. The software is free, under AGPL-3.0. <a href="/docs/self-hosting/">Read how</a></p>
     </div>
   </section>
+
+  <EngineerPanel />
 
   <section id="faq" class="tight" aria-labelledby="faq-title">
     <div class="wrap faq">

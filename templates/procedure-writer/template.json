@@ -1,0 +1,16 @@
+{
+  "id": "procedure-writer",
+  "name": "Procedure Writer",
+  "roleTemplateId": "operations",
+  "description": "Turn rough steps into a checklist that a new colleague can follow.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "✅",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

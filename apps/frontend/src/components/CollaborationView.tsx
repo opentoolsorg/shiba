@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
 import { useLiveRead, useWorkspaceEvents } from "../state/workspace-events";
 import { createCompletionDrivenPoll, POLL_REQUEST_TIMEOUT_MS } from "../polling";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
+import { reuseSame } from "../same-answer";
 import { roomLinkUrl } from "../room-links";
 import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
@@ -77,11 +79,29 @@ import { TeamModelSessions } from "./TeamModelSessions";
 import { SharedComputerSessions } from "./SharedComputerSessions";
 import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
+import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { employeeRole } from "../employee-roles";
 import { INVITED_RUN_NOTICE } from "../run-access";
 import { createTaskRequest } from "../work-mutations";
 
 type RoomListTab = CollabRoomKind | "saved";
+
+/** `fromLastVisit`: the server has not answered for this room yet. */
+type ShownRoomDetail = RoomDetail & { fromLastVisit?: true };
+
+const memoryKeyOf = (viewerUserId: string | undefined, workspaceId: string | undefined) => `chats:${viewerUserId ?? ""}:${workspaceId ?? "personal"}`;
+const listKeyOf = (memoryKey: string) => `${memoryKey}:list:room`;
+/** The room that opens when the address names none. */
+const firstRoomId = (rooms: readonly Room[]) => rooms.find((room) => !room.archivedAt)?.roomId ?? "";
+
+/** Reads the list and its first room before the person opens Chats. Unread and read marks do not change. */
+export async function readChatsAhead(viewerUserId: string, workspaceId: string, signal: AbortSignal): Promise<void> {
+  const memoryKey = memoryKeyOf(viewerUserId, workspaceId);
+  const api = <T,>(path: string) => collaborationApi<T>(path, { signal, headers: teamWorkspaceHeaders(workspaceId) });
+  await readAhead(listKeyOf(memoryKey), signal, () => loadRoomsForTab<{ rooms: Room[] }>(api, "room"));
+  const roomId = signal.aborted ? "" : firstRoomId(recallAnswer<Room[]>(listKeyOf(memoryKey)) ?? []);
+  if (roomId) await readAhead(`${memoryKey}:${roomId}`, signal, () => api<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`));
+}
 
 const OLDER_MESSAGES_PAGE = 50;
 /** A live change reads the earlier pages again, at most this many of the largest size. */
@@ -185,7 +205,13 @@ function ScopedCollaborationView({
       }),
     [workspaceId],
   );
-  const [rooms, setRooms] = useState<Room[]>([]);
+  const memoryKey = memoryKeyOf(viewerUserId, workspaceId);
+  /** The room as it was last on screen. It is shown while the room is read again. */
+  const keptRoom = useCallback((roomId: string): ShownRoomDetail | null => {
+    const kept = roomId ? recallAnswer<RoomDetail>(`${memoryKey}:${roomId}`) : undefined;
+    return kept ? { ...kept, fromLastVisit: true } : null;
+  }, [memoryKey]);
+  const [rooms, setRooms] = useState<Room[]>(() => recallAnswer<Room[]>(listKeyOf(memoryKey)) ?? []);
   const [roomListTab, setRoomListTab] = useState<RoomListTab>("room");
   const [tabUnread, setTabUnread] = useState<Record<CollabRoomKind, number>>({
     channel: 0,
@@ -194,8 +220,8 @@ function ScopedCollaborationView({
   });
   const [hasChannels, setHasChannels] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedMessageRef[]>([]);
-  const [activeRoomId, setActiveRoomId] = useState(initialRoomId ?? "");
-  const [detail, setDetail] = useState<RoomDetail | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState(() => initialRoomId ?? firstRoomId(rooms));
+  const [detail, setDetail] = useState<ShownRoomDetail | null>(() => keptRoom(activeRoomId));
   const shownDetail = useRef(detail);
   shownDetail.current = detail;
   const [detailFailureRoomId, setDetailFailureRoomId] = useState<string | null>(null);
@@ -248,6 +274,8 @@ function ScopedCollaborationView({
     for (const [messageId, { at }] of [...patches]) if (at <= startedAt) patches.delete(messageId);
     return { ...loaded, messages: addRoomMessages(loaded.messages, [...patches.values()].map(({ message }) => message)) };
   }, []);
+  /** Messages that did not change keep their object, so only new ones are drawn. */
+  const showRoomDetail = useCallback((next: RoomDetail) => setDetail((current) => reuseSame(current, next)), []);
   const [openThreadId, setOpenThreadId] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -361,7 +389,11 @@ function ScopedCollaborationView({
   // linked or auto-picked room that never opened is only a stale selection.
   const openedRooms = useRef(new Set<string>());
   const [staleRoomNotice, setStaleRoomNotice] = useState("");
-  const openedRoomId = detail?.room.roomId;
+  // Unread marks and "you lost access" count only a room that the server showed on this visit.
+  const openedRoomId = detail?.fromLastVisit ? undefined : detail?.room.roomId;
+  useEffect(() => {
+    if (detail && !detail.fromLastVisit) keepAnswer(`${memoryKey}:${detail.room.roomId}`, detail);
+  }, [detail, memoryKey]);
   useEffect(() => {
     if (!openedRoomId) return;
     openedRooms.current.add(openedRoomId);
@@ -423,6 +455,8 @@ function ScopedCollaborationView({
       revokedRooms.current.add(roomId);
       roomPatches.current.delete(roomId);
       messagePatches.current.delete(roomId);
+      forgetAnswers(`${memoryKey}:${roomId}`);
+      forgetAnswers(listKeyOf(memoryKey));
       setPendingMessages((current) => current.filter((message) => message.roomId !== roomId));
       setOlderHistory(null);
       activeRoomRef.current = "";
@@ -440,7 +474,7 @@ function ScopedCollaborationView({
       setError("");
       setStaleRoomNotice("That group chat isn't available to you.");
     },
-    [clearRoomDrafts],
+    [clearRoomDrafts, memoryKey],
   );
 
   const realtime = useCollaborationRoomRealtime({
@@ -457,7 +491,7 @@ function ScopedCollaborationView({
       void api<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`)
         .then((loaded) => {
           if (!isCurrentRoomRead(epoch, roomId)) return;
-          setDetail(mergeRoomDetail(loaded, startedAt));
+          showRoomDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
         })
         .catch((cause) => {
@@ -509,7 +543,8 @@ function ScopedCollaborationView({
         if (roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
+        if (roomListTab === "room") keepAnswer(listKeyOf(memoryKey), availableRooms);
+        setRooms((current) => reuseSame(current, mergeRoomList(availableRooms, current, startedAt)));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
@@ -519,7 +554,7 @@ function ScopedCollaborationView({
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
         setActiveRoomId(selected);
-        if (selected !== previousRoomId || !selected) setDetail(null);
+        if (selected !== previousRoomId || !selected) setDetail(keptRoom(selected));
         if (!selected) {
           setDetailFailureRoomId(null);
           return;
@@ -529,7 +564,7 @@ function ScopedCollaborationView({
           `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
         );
         if (!isCurrentRoomRead(epoch, selected)) return;
-        setDetail(mergeRoomDetail(loaded, startedAt));
+        showRoomDetail(mergeRoomDetail(loaded, startedAt));
         setDetailFailureRoomId(null);
         setError("");
         setRetryableError(false);
@@ -543,7 +578,7 @@ function ScopedCollaborationView({
         }
       }
     },
-    [api, isCurrentRoomRead, loseRoomAccess, roomListTab, mergeRoomList, mergeRoomDetail],
+    [api, isCurrentRoomRead, loseRoomAccess, roomListTab, mergeRoomList, mergeRoomDetail, showRoomDetail, memoryKey, keptRoom],
   );
 
   const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
@@ -657,6 +692,7 @@ function ScopedCollaborationView({
         signal.throwIfAborted();
         return body;
       };
+      const readRoom = (roomId: string) => read<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`);
       // Read the live selection, like refresh does: a poll that started before
       // activeRoomId was set must not clear the room this surface is showing.
       let selected = activeRoomRef.current;
@@ -666,11 +702,22 @@ function ScopedCollaborationView({
           if (!cancelled) setSavedItems(saved.saved ?? []);
           return;
         }
+        // A room that is not on screen yet does not wait for the list, and a refusal takes its last contents away at once.
+        // Another error is handled after the list, where the room is used.
+        const shown = shownDetail.current;
+        const early = selected && (shown?.room.roomId !== selected || shown.fromLastVisit) ? { roomId: selected, read: readRoom(selected) } : null;
+        early?.read.then((loaded) => {
+          if (cancelled || !isCurrentRoomRead(epoch, early.roomId)) return;
+          showRoomDetail(mergeRoomDetail(loaded, startedAt));
+        }, (cause) => {
+          if (!cancelled && isCurrentRoomRead(epoch, early.roomId) && isMembershipLost(cause)) loseRoomAccess(early.roomId);
+        }).catch(() => {});
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(read, roomListTab);
         if (cancelled || roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
+        if (roomListTab === "room") keepAnswer(listKeyOf(memoryKey), availableRooms);
+        setRooms((current) => reuseSame(current, mergeRoomList(availableRooms, current, startedAt)));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
@@ -682,11 +729,9 @@ function ScopedCollaborationView({
         setActiveRoomId(selected);
         if (selected) {
             setDetailFailureRoomId(null);
-          const loaded = await read<RoomDetail>(
-            `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
-          );
+          const loaded = await (early?.roomId === selected ? early.read : readRoom(selected));
           if (cancelled || !isCurrentRoomRead(epoch, selected)) return;
-          setDetail(mergeRoomDetail(loaded, startedAt));
+          showRoomDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
           setError("");
           setRetryableError(false);
@@ -714,7 +759,7 @@ function ScopedCollaborationView({
       roomReadEpoch.current++;
       poll?.stop();
     };
-  }, [activeRoomId, api, isCurrentRoomRead, loseRoomAccess, roomListTab, workspaceId, workspaceLive, mergeRoomList, mergeRoomDetail]);
+  }, [activeRoomId, api, isCurrentRoomRead, loseRoomAccess, roomListTab, workspaceId, workspaceLive, mergeRoomList, mergeRoomDetail, showRoomDetail, memoryKey]);
 
   const { presence, roomOwner } = useRoomPresence(api, activeRoomId);
 
@@ -766,9 +811,9 @@ function ScopedCollaborationView({
     activeRoomRef.current = initialRoomId;
     clearRoomDrafts();
     setMessageSource(null);
-    setDetail(null);
+    setDetail(keptRoom(initialRoomId));
     setActiveRoomId(initialRoomId);
-  }, [initialRoomId, clearRoomDrafts]);
+  }, [initialRoomId, clearRoomDrafts, keptRoom]);
 
   const onRoomChangeRef = useRef(onRoomChange);
   useEffect(() => { onRoomChangeRef.current = onRoomChange; }, [onRoomChange]);
@@ -1338,7 +1383,7 @@ function ScopedCollaborationView({
     if (activeRoomRef.current === roomId) return;
     roomReadEpoch.current++;
     activeRoomRef.current = roomId;
-    setDetail(null);
+    setDetail(keptRoom(roomId));
     setActiveRoomId(roomId);
   };
 
@@ -1708,7 +1753,7 @@ function ScopedCollaborationView({
               roomReadEpoch.current++;
               activeRoomRef.current = roomId;
               setMessageSource(null);
-              setDetail(null);
+              setDetail(keptRoom(roomId));
               setDetailFailureRoomId(null);
               setActiveRoomId(roomId);
             }}

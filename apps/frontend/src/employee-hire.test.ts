@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hireInstructions, suggestRole } from "./employee-hire";
+import { draftedConfig, hireInstructions, suggestRole } from "./employee-hire";
 
 describe("suggestRole", () => {
   it.each([
@@ -24,10 +24,18 @@ describe("suggestRole", () => {
 });
 
 describe("hireInstructions", () => {
-  it("puts the person's words first, then the rules of the role or the general ones", () => {
-    const sales = hireInstructions("  Follow up with leads.  ", "sales");
-    expect(sales.split("\n")[1]).toBe("Follow up with leads.");
-    expect(sales).toContain("Do not invent contacts");
-    expect(hireInstructions("Weekly report", "")).toContain("Never invent facts");
+  it("puts the person's words first, then the general rules and no text for work in a repository", () => {
+    const text = hireInstructions("  I check the stock and order from suppliers.  ");
+    expect(text.split("\n")[1]).toBe("I check the stock and order from suppliers.");
+    expect(text).toContain("Never invent facts");
+    expect(text).not.toMatch(/repository|runbook/);
+  });
+});
+
+describe("draftedConfig", () => {
+  it("keeps the example messages for the empty chat, and at most three", () => {
+    const draft = { name: "Mina", title: "", instructions: "Draft replies.", roleTemplateId: null };
+    expect(draftedConfig({ ...draft, examples: ["a", "b", "c", "d"] }).starterMessages).toEqual(["a", "b", "c"]);
+    expect(draftedConfig({ ...draft, examples: [] })).not.toHaveProperty("starterMessages");
   });
 });

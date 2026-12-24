@@ -35,8 +35,10 @@ export interface TeamStartShown {
   main: boolean;
   /** The card asks what to do first, with the ready-made jobs as answers. */
   jobs: boolean;
+  /** The card adds the first employees. */
+  hires: boolean;
 }
-export const NOTHING_SHOWN: TeamStartShown = { main: false, jobs: false };
+export const NOTHING_SHOWN: TeamStartShown = { main: false, jobs: false, hires: false };
 
 export interface TeamStartCardProps {
   workspaceId: string;
@@ -169,7 +171,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const result = !first || !status.aiReady ? undefined
     : first === "chat" ? employee : { label: "Start the job", run: () => props.onOpenJob(first) };
   const steps: Step[] = [
-    ...(business === undefined ? [] : [{ id: "business", title: "Tell Shiba about your business", detail: "Get first jobs and AI employees for your type of business.", done: business !== null,
+    ...(business === undefined ? [] : [{ id: "business", title: "Tell Shiba about your business", detail: "Get AI employees and rules for your type of business.", done: business !== null,
       action: { label: "Start", run: () => showSetup(true) } }]),
     { id: "ai", title: "Connect your company's AI key", detail: "The key lets AI employees answer. It comes from your company's account at Anthropic, OpenAI or another AI provider.", done: status.aiReady,
       action: { label: "Connect a key", run: props.onOpenAiSettings } },
@@ -177,8 +179,9 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
       done: status.firstResult || (first === "chat" && status.employeeAnswered), ...(result ? { action: result } : {}) },
     { id: "app", title: "Connect one app", detail: `Start with ${pack?.firstApp ?? "the app that holds the work"}.`, done: status.appConnected,
       action: { label: "Open apps", run: props.onOpenApps } },
-    { id: "test", title: "Test an AI employee", detail: "Give it one small task, and check the answer yourself.", done: status.hasEmployee && status.employeeAnswered,
-      action: employee },
+    // The first result already comes from a chat, so the same step does not show twice.
+    ...(first === "chat" ? [] : [{ id: "test", title: "Test an AI employee", detail: "Give it one small task, and check the answer yourself.", done: status.hasEmployee && status.employeeAnswered,
+      action: employee }]),
     { id: "invite", title: "Invite your team", detail: "Each person gets their own private chat with every employee.", done: status.invited,
       action: { label: "Invite people", run: props.onOpenInvitations } },
   ];
@@ -190,16 +193,16 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const open = waiting.find((step) => step.id === picked) ?? waiting.find((step) => step.id !== "business" || !saved.later);
   const asksJob = open?.id === "result" && !first;
   const main = asking || (!finished && Boolean(open?.action));
-  const jobs = asking || (!finished && asksJob);
+  const jobs = !asking && !finished && asksJob;
   // Before the paint, so Home never shows two main buttons.
   useLayoutEffect(() => {
-    onShown?.({ main, jobs });
+    onShown?.({ main, jobs, hires: asking });
     return () => onShown?.(NOTHING_SHOWN);
-  }, [onShown, main, jobs]);
+  }, [onShown, main, jobs, asking]);
   const mainClass = quiet ? viewButtonClass : primaryButtonClass;
   if (asking)
     return (
-      <StartFrame title={`Set up ${props.workspaceName}`} detail="Three questions. Then Shiba prepares your first jobs and AI employees." onHide={onHide} headingRef={heading}>
+      <StartFrame title={`Set up ${props.workspaceName}`} detail="Say what kind of business it is. Shiba prepares AI employees that you can try at once." onHide={onHide} headingRef={heading}>
         <BusinessSetup
           workspaceId={props.workspaceId}
           status={status}

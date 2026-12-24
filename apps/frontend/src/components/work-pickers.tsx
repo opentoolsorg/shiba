@@ -2,7 +2,7 @@ import type { JSX, ReactNode } from "react";
 import type { TeamWorkReviewerCandidate } from "../team-work-items";
 import { AgentAvatar } from "./AgentAvatar";
 import type { TaskDetailAgent } from "./TaskDetailPanel";
-import { Menu, MenuContent, MenuGroup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/Menu";
+import { MenuContent, MenuGroup, MenuRadioGroup, MenuRadioItem, MenuSeparator, RowMenu } from "./ui/Menu";
 import { WorkStatusGlyph, type PlanningStatus } from "./work-status";
 
 const menuItemClass = "min-h-8 py-1 text-[13px]";
@@ -29,28 +29,30 @@ export function WorkStatusMenuPicker({
 }): JSX.Element {
   const current = options.find((option) => option.value === value) ?? { value, label };
   return (
-    <Menu>
-      <MenuTrigger
-        aria-label={`${label}: ${current.label}`}
-        title={`${label}: ${current.label}`}
-        disabled={disabled}
-        onClick={(event) => event.stopPropagation()}
-        className={triggerClass}
-      >
-        <WorkStatusGlyph status={value} size={16} />
-      </MenuTrigger>
-      <MenuContent flush side="bottom" align="start" className="min-w-52" onClick={(event) => event.stopPropagation()}>
-        <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as PlanningStatus)}>
-          <div className={sectionLabel}>Status</div>
-          {options.map((option) => (
-            <MenuRadioItem key={option.value} value={option.value} closeOnSelect className={menuItemClass}>
-              <WorkStatusGlyph status={option.value} size={16} />
-              <span className="flex-1">{option.label}</span>
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
-      </MenuContent>
-    </Menu>
+    <RowMenu
+      trigger={{
+        "aria-label": `${label}: ${current.label}`,
+        title: `${label}: ${current.label}`,
+        disabled,
+        onClick: (event) => event.stopPropagation(),
+        className: triggerClass,
+        children: <WorkStatusGlyph status={value} size={16} />,
+      }}
+    >
+      {() => (
+        <MenuContent flush side="bottom" align="start" className="min-w-52" onClick={(event) => event.stopPropagation()}>
+          <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as PlanningStatus)}>
+            <div className={sectionLabel}>Status</div>
+            {options.map((option) => (
+              <MenuRadioItem key={option.value} value={option.value} closeOnSelect className={menuItemClass}>
+                <WorkStatusGlyph status={option.value} size={16} />
+                <span className="flex-1">{option.label}</span>
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuContent>
+      )}
+    </RowMenu>
   );
 }
 
@@ -92,47 +94,49 @@ export function WorkOwnerMenuPicker({
   const humans = owners.filter((owner) => owner.id.startsWith("human:"));
   const ownerAgents = owners.filter((owner) => !owner.id.startsWith("human:"));
   return (
-    <Menu>
-      <MenuTrigger
-        aria-label={`${label}: ${selected?.name ?? "Unassigned"}`}
-        title={`${label}: ${selected?.name ?? "Unassigned"}`}
-        disabled={disabled}
-        onClick={(event) => event.stopPropagation()}
-        className={triggerClass}
-      >
-        {trigger ?? <OwnerAvatar owner={selected} agents={agents} />}
-      </MenuTrigger>
-      <MenuContent flush side="bottom" align="end" className="min-w-56" onClick={(event) => event.stopPropagation()}>
-        <MenuRadioGroup value={selected?.id ?? ""} onValueChange={(next) => onChange(next || null)}>
-          {humans.length ? (
-            <MenuGroup>
-              <div className={sectionLabel}>People</div>
-              {humans.map((owner) => (
-                <MenuRadioItem key={owner.id} value={owner.id} closeOnSelect className={menuItemClass}>
-                  <OwnerAvatar owner={owner} agents={agents} />
-                  <span className="flex-1 truncate">{owner.name}{owner.id === viewerActorId ? " (you)" : ""}</span>
-                </MenuRadioItem>
-              ))}
-            </MenuGroup>
-          ) : null}
-          {ownerAgents.length ? (
-            <MenuGroup>
-              <div className={sectionLabel}>AI employees</div>
-              {ownerAgents.map((owner) => (
-                <MenuRadioItem key={owner.id} value={owner.id} closeOnSelect className={menuItemClass}>
-                  <OwnerAvatar owner={owner} agents={agents} />
-                  <span className="flex-1 truncate">{owner.name}</span>
-                </MenuRadioItem>
-              ))}
-            </MenuGroup>
-          ) : null}
-          <MenuSeparator />
-          <MenuRadioItem value="" closeOnSelect className={menuItemClass}>
-            <OwnerAvatar owner={null} agents={agents} />
-            <span className="flex-1">Unassigned</span>
-          </MenuRadioItem>
-        </MenuRadioGroup>
-      </MenuContent>
-    </Menu>
+    <RowMenu
+      trigger={{
+        "aria-label": `${label}: ${selected?.name ?? "Unassigned"}`,
+        title: `${label}: ${selected?.name ?? "Unassigned"}`,
+        disabled,
+        onClick: (event) => event.stopPropagation(),
+        className: triggerClass,
+        children: trigger ?? <OwnerAvatar owner={selected} agents={agents} />,
+      }}
+    >
+      {() => (
+        <MenuContent flush side="bottom" align="end" className="min-w-56" onClick={(event) => event.stopPropagation()}>
+          <MenuRadioGroup value={selected?.id ?? ""} onValueChange={(next) => onChange(next || null)}>
+            {humans.length ? (
+              <MenuGroup>
+                <div className={sectionLabel}>People</div>
+                {humans.map((owner) => (
+                  <MenuRadioItem key={owner.id} value={owner.id} closeOnSelect className={menuItemClass}>
+                    <OwnerAvatar owner={owner} agents={agents} />
+                    <span className="flex-1 truncate">{owner.name}{owner.id === viewerActorId ? " (you)" : ""}</span>
+                  </MenuRadioItem>
+                ))}
+              </MenuGroup>
+            ) : null}
+            {ownerAgents.length ? (
+              <MenuGroup>
+                <div className={sectionLabel}>AI employees</div>
+                {ownerAgents.map((owner) => (
+                  <MenuRadioItem key={owner.id} value={owner.id} closeOnSelect className={menuItemClass}>
+                    <OwnerAvatar owner={owner} agents={agents} />
+                    <span className="flex-1 truncate">{owner.name}</span>
+                  </MenuRadioItem>
+                ))}
+              </MenuGroup>
+            ) : null}
+            <MenuSeparator />
+            <MenuRadioItem value="" closeOnSelect className={menuItemClass}>
+              <OwnerAvatar owner={null} agents={agents} />
+              <span className="flex-1">Unassigned</span>
+            </MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuContent>
+      )}
+    </RowMenu>
   );
 }

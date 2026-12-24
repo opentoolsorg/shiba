@@ -30,8 +30,9 @@ function plainError(error: string | undefined, fallback: string): string {
   return ROUTE_ERROR_SENTENCES[error] ?? (/^[a-z0-9_]+$/.test(error) ? fallback : error);
 }
 
-/** Prompts for an empty chat, with one job from the employee's own role when it has one. */
-function chatStarters(role: EmployeeRole | undefined): readonly string[] {
+/** Prompts for an empty chat: the employee's own examples, or else one job from its role. */
+function chatStarters(role: EmployeeRole | undefined, own: readonly string[] | undefined): readonly string[] {
+  if (own?.length) return [...own, "Explain what this employee can help with"];
   return [
     "Explain what this employee can help with",
     (role && starterTasks(role)[0]) ?? "Draft a plan for my next task",
@@ -99,7 +100,7 @@ function StepsFold({ fold, children }: { fold: boolean; children: ReactNode }) {
 }
 
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = chatStarters(employee?.role), beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = chatStarters(employee?.role, employee?.starterMessages), beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
@@ -112,7 +113,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
    */
   onPrepareWork?: (seed?: string) => void;
   employeeNames?: Readonly<Record<string, string>>;
-  employee?: { id: string; name: string; slug?: string; role?: EmployeeRole; roleTemplateId?: CustomAgentRoleTemplateId; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
+  employee?: { id: string; name: string; slug?: string; role?: EmployeeRole; roleTemplateId?: CustomAgentRoleTemplateId; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice; starterMessages?: readonly string[] };
   /** Empty-thread prompts; an empty list hides them when the caller shows its own. */
   starters?: readonly string[];
   /** Rendered just above the composer, such as the first-run guide. */
@@ -541,9 +542,10 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                         if (!draft.trim()) setDraft(starter);
                         else if (!draft.includes(starter)) setDraft(`${draft}\n\n${starter}`);
                       }}
-                      className="inline-flex min-h-11 items-center rounded-full border border-(--border-1) bg-(--card) px-3.5 text-[12px] text-(--muted-foreground-1) transition-colors hover:border-(--input-border) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 touch:min-h-11"
+                      className="inline-flex min-h-11 max-w-full items-center rounded-[22px] border border-(--border-1) bg-(--card) px-3.5 py-1.5 text-[12px] text-(--muted-foreground-1) transition-colors hover:border-(--input-border) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 touch:min-h-11"
                     >
-                      {starter}
+                      {/* An example can be long, and the message box shows all of it. */}
+                      <span className="line-clamp-3 min-w-0 whitespace-pre-line wrap-anywhere text-left">{starter}</span>
                     </button>
                   ))}
                 </div> : null}

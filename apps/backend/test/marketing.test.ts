@@ -71,9 +71,9 @@ describe("marketing landing page", () => {
     expect(markup).not.toMatch(/approve every move/i);
     expect(markup).toContain('id="jobs"');
     expect(markup).toContain('id="work"');
-    // The sample board says that it is an example, and that no task starts before approval.
+    // The sample screens say that they are examples, and that no task starts before approval.
     expect(markup).toContain("data-home-board");
-    expect(markup).toContain("An example task board");
+    expect(markup).toContain("Example screens with made-up names.");
     expect(markup).toContain("Nothing starts before your yes.");
     expect(markup).not.toContain("manga-panel");
     for (const scheme of ["light", "dark"]) {

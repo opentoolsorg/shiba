@@ -10,11 +10,13 @@ import {
   type WorkspaceBehaviourSettings as BehaviourSettings,
 } from "@shiba/shared";
 import { type JSX, useEffect, useId, useState } from "react";
+import { keepAnswer, readAhead } from "../../last-answers";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { ReadBoundary, SettingsCard, SettingsNote, settingsActionClass } from "./SettingsPageChrome";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
 
 const ENDPOINT = "/api/workspace-behaviour";
+const memoryKeyOf = (workspaceId: string | undefined) => `settings-behaviour:${workspaceId ?? "personal"}`;
 const fieldClass = "w-full rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-sm text-(--fg) disabled:opacity-70";
 const labelClass = "text-[12px] font-medium text-(--fg)";
 const hintClass = "text-[12px] text-(--muted-foreground-2)";
@@ -24,6 +26,9 @@ async function readBehaviour(workspaceId: string | undefined, signal: AbortSigna
   if (!body.settings || typeof body.canEdit !== "boolean") throw new SettingsReadError("Workspace behaviour settings are unavailable.", 502);
   return body as WorkspaceBehaviourResponse;
 }
+
+export const readBehaviourAhead = (workspaceId: string | undefined, signal: AbortSignal) =>
+  readAhead(memoryKeyOf(workspaceId), signal, () => readBehaviour(workspaceId, signal));
 
 interface Draft {
   instructions: string;
@@ -91,12 +96,30 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
   const ids = { instructions: useId(), style: useId(), font: useId(), voice: useId(), logo: useId() };
   const disabled = !canEdit || busy;
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFrom(settings));
+  // The form can open on the last answer. A newer one replaces it, but never over text that the person changed.
+  if (initial.version > settings.version && !dirty && !busy) {
+    setSettings(initial);
+    setDraft(draftFrom(initial));
+  }
 
   const apply = (next: BehaviourSettings, text: string) => {
+    keepAnswer(memoryKeyOf(workspaceId), { settings: next, canEdit });
     setSettings(next);
     setDraft(draftFrom(next));
     setNotice({ tone: "ok", text });
   };
+
+  /** Someone else saved first, so the server refused. Fields that this person changed keep their value, the others take the newer one. */
+  async function takeNewer(): Promise<never> {
+    const newest = await readBehaviour(workspaceId, new AbortController().signal);
+    const opened = draftFrom(settings);
+    const newer = draftFrom(newest.settings);
+    for (const key of Object.keys(opened) as Array<keyof Draft>) if (draft[key] !== opened[key]) Object.assign(newer, { [key]: draft[key] });
+    keepAnswer(memoryKeyOf(workspaceId), newest);
+    setSettings(newest.settings);
+    setDraft(newer);
+    throw new Error("Someone else changed these settings. Your own changes are still here. Check the page, then try again.");
+  }
 
   async function save(): Promise<void> {
     setBusy(true); setNotice(null);
@@ -109,6 +132,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
           brand: { primaryColor: draft.primaryColor, accentColor: draft.accentColor, fontFamily: draft.fontFamily, voice: draft.voice },
         }),
       });
+      if (response.status === 409) await takeNewer();
       if (!response.ok) throw new Error(await errorText(response));
       apply(((await response.json()) as WorkspaceBehaviourResponse).settings, "Saved. Employees use these settings from their next reply.");
     } catch (error) {
@@ -125,6 +149,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
       const response = await fetch(`${ENDPOINT}/logo?expectedVersion=${settings.version}`, {
         method: "PUT", credentials: "same-origin", headers: { "Content-Type": file.type, ...teamWorkspaceHeaders(workspaceId) }, body: file,
       });
+      if (response.status === 409) await takeNewer();
       if (!response.ok) throw new Error(await errorText(response));
       apply(((await response.json()) as WorkspaceBehaviourResponse).settings, "Logo saved.");
     } catch (error) {
@@ -136,6 +161,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
     setBusy(true); setNotice(null);
     try {
       const response = await fetch(`${ENDPOINT}/logo?expectedVersion=${settings.version}`, { method: "DELETE", credentials: "same-origin", headers: teamWorkspaceHeaders(workspaceId) });
+      if (response.status === 409) await takeNewer();
       if (!response.ok) throw new Error(await errorText(response));
       apply(((await response.json()) as WorkspaceBehaviourResponse).settings, "Logo removed.");
     } catch (error) {
@@ -221,10 +247,10 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
 
 /** Workspace instructions, response style and brand kit. Owners/admins edit; members read. */
 export function WorkspaceBehaviourSettings({ workspaceId }: { workspaceId?: string }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readBehaviour(workspaceId, signal), `behaviour:${workspaceId ?? "personal"}`);
+  const { state, reload } = useSettingsRead((signal) => readBehaviour(workspaceId, signal), `behaviour:${workspaceId ?? "personal"}`, memoryKeyOf(workspaceId));
   return (
     <ReadBoundary state={state} onRetry={reload} what="Workspace behaviour">
-      {(data) => <BehaviourForm key={`${workspaceId ?? "personal"}:${data.settings.version}`} workspaceId={workspaceId} initial={data.settings} canEdit={data.canEdit} />}
+      {(data) => <BehaviourForm key={workspaceId ?? "personal"} workspaceId={workspaceId} initial={data.settings} canEdit={data.canEdit} />}
     </ReadBoundary>
   );
 }
