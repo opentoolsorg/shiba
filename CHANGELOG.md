@@ -204,6 +204,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- **Skills** has its own icon in the menu bar on a computer. Before, it was behind **More**. On a phone it is still in **More**.
+- **Apps** shows **MCP servers** and **MCP clients and tokens** at the end of the page. You do not need to open **Advanced** first. An invited person still does not see them.
 - The first request to a new copy of the server is faster, and the background tasks read far less from the database.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.

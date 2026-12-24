@@ -146,18 +146,19 @@ describe("the Apps page", () => {
     expect(paths.filter((path) => path.startsWith("/api/v1/mcp") || path.startsWith("/api/custom-apis"))).toEqual([]);
   });
 
-  it("opens the list of apps, with the developer pages closed behind Advanced", async () => {
+  it("opens the list of apps, with MCP in sight and the other developer pages closed behind Advanced", async () => {
     stubApps();
     const onNavigate = vi.fn();
     window.history.replaceState(null, "", "/settings/?tab=integrations");
     render(<IntegrationsView actorId="alice" onNavigate={onNavigate} />);
     expect(screen.getAllByRole("heading", { level: 1 }).map((title) => title.textContent)).toEqual(["Apps"]);
     expect(await screen.findByTestId("marketplace-app-slack")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /^MCP servers/ })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    expect(screen.getByRole("link", { name: /^MCP servers/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^MCP clients and tokens/ }));
     expect(onNavigate).toHaveBeenCalledWith("agents");
+    expect(screen.queryByRole("link", { name: /^Custom APIs/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
     fireEvent.click(screen.getByRole("link", { name: /^Custom APIs/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Custom APIs" })).toBeTruthy();
     expect(window.location.search).toBe("?tab=integrations&integration=apis");

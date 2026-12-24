@@ -199,8 +199,8 @@ function localChannelConnectionState(
 }
 
 /**
- * Apps: one list of connected apps and apps to add. The developer pages sit behind Advanced at the end,
- * each with its own address, so old links still open them.
+ * Apps: one list of connected apps and apps to add. MCP and the other developer pages (behind Advanced)
+ * are at the end, each with its own address, so old links still open them.
  */
 export function IntegrationsView({ initialPart, ...props }: IntegrationsViewProps): JSX.Element {
   const [part, setPart] = useState<AppsPart | null>(() => initialPart ?? currentAppsPart());
