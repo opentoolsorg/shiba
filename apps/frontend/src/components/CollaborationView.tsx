@@ -1462,7 +1462,7 @@ function ScopedCollaborationView({
         const early = selected && (shown?.room.roomId !== selected || shown.fromLastVisit) ? { roomId: selected, read: readRoom(selected) } : null;
         early?.read.then((loaded) => {
           if (cancelled || !isCurrentRoomRead(epoch, early.roomId)) return;
-          setDetail(mergeRoomDetail(loaded, startedAt));
+          showRoomDetail(mergeRoomDetail(loaded, startedAt));
         }, (cause) => {
           if (!cancelled && isCurrentRoomRead(epoch, early.roomId) && isMembershipLost(cause)) loseRoomAccess(early.roomId);
         });

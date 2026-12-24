@@ -101,8 +101,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
         const settings = await readStatus(workspaceId, signal);
         if (signal?.aborted || started !== changes.current) return;
         if (typed.current) {
-          keepAnswer(memoryKeyOf(workspaceId), settings);
-          setStatus(settings);
+          setStatus(keepAnswer(memoryKeyOf(workspaceId), settings));
           setLoadError(null);
         } else show(settings);
       } catch (cause) {
