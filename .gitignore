@@ -13,6 +13,7 @@ release/
 .shiba/
 .wrangler/
 .wrangler-ephemeral-*.jsonc
+.wrangler-deploy-*.jsonc
 .dev.vars
 .env
 .env.*
@@ -55,7 +56,7 @@ audit/
 graphify-out/
 .verify/
 
-# Unmodified external open-connector checkout, dependencies and local config.
+# Checkout that the removed OpenConnector scripts made.
 .openconnector/
 
 # Nimbus generated indexes

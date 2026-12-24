@@ -41,7 +41,7 @@ On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a
 
 - **Memory only.** The answers live in the open tab. A reload starts empty.
 - **Same account.** The session check names the account. Another account, or the sign-in screen, removes all answers. Each key also names the workspace.
-- **The server decides.** The new answer always replaces the last one. A refused or failed read removes it, except a failed app list, which stays when the accounts still load.
+- **The server decides.** The new answer always replaces the last one. A refused or failed read removes it, except a failed app list, which stays when the accounts still load. A read that gets no answer in 20 seconds is not a refusal: the kept answer stays, and the next read decides.
 - **Typed text stays.** A form that opens on the last answer keeps what a person typed when a newer answer comes. A read that started before a save never replaces the saved values. Another workspace opens a new Settings page.
 - **Chats count as read later.** A chat from the last visit has `fromLastVisit`. Unread marks and read marks wait until the server shows the chat again.
 
@@ -81,7 +81,7 @@ The dashboard was measured on 24 December 2026 with a large test workspace. The 
 
 `lazyView` in `src/lazy-view.tsx` puts a view in its own file. Three rules decide when that file loads:
 
-- **The first view.** `VIEW_CODE` in `src/app.tsx` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
+- **The first view.** `VIEW_CODE` in `src/app-views.ts` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
 - **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus, the run cards and the pages of the menu when the browser is idle. It waits until the person's access is verified and the code of the first view has loaded. On a slow network it would otherwise delay the page that the person opened. The early load of Chats for a team also waits for the first view. The read ahead starts after the common pieces.
 - **Everything else.** The file loads when the view first shows.
 
@@ -131,7 +131,7 @@ On 22 December 2026 the sign-in screen needed 165 KB of code and styles (Brotli)
 
 ## Polls
 
-For a new poll, use `createCompletionDrivenPoll` with `documentVisibilityPause` from `src/polling.ts`. The next request starts only after the last one ends. A hidden tab stops asking, and asks once when the person returns. Task history, the Live session panel, Remote access, Routines, and the Slack and Teams sync settings work this way. Give the request a timeout, because the next one waits for it. Some other panels still use `setInterval`.
+For a new poll, use `createCompletionDrivenPoll` with `documentVisibilityPause` from `src/polling.ts`. The next request starts only after the last one ends. A hidden tab stops asking, and asks once when the person returns. Give the request a timeout (`POLL_REQUEST_TIMEOUT_MS`), because the next one waits for it. Set `waitFirst` when the page has just read the data. Call `refresh()` to read now, for example when the window gets the focus. The panels that read data on a timer work this way. An open group chat without a live socket also reads in a hidden tab, because the server saves an employee's finished result when a member reads the room. A few places still use `setInterval`: a clock that makes no request, and a sign-in or a screen capture that must continue or stop by its own rules.
 
 ## Session check
 
@@ -163,7 +163,7 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 ## Notes for AI
 
 - To make a page use `last-answers.ts`, put the account and the workspace in the key, and call `forgetAnswers` when a read is refused. For a form, remount it when the version changes, so old text is never saved over new text.
-- Do not use `reuseSame` for the runs and the approvals in `src/app.tsx`. Work compares those objects to see that the server answered again.
+- Do not use `reuseSame` for the runs in `src/state/retained-runs.ts` and the approvals in `src/state/approvals.ts`. Work compares those objects to see that the server answered again.
 - To add an early read, add its address to `browser/session-bootstrap.ts` and let its first reader call `fetchEarly`. Add only a read that every page of that workspace makes at start. Otherwise the request is wasted.
 - The runs summary is early because it decides whether the setup guide opens by itself. When it comes after the setup progress, the guide opens and closes again, and the thread behind it loads twice.
 - Do not import `src/app.tsx`, or a file that imports it, from `dashboard-start.tsx` or from the router. A static import puts the dashboard back in the sign-in screen.

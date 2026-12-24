@@ -26,7 +26,7 @@ describe("queue dispatch", () => {
     expect(ack).toHaveBeenCalled();
   });
 
-  it("dispatches configured queues on a custom Alchemy stage without consuming unrelated dead letters", async () => {
+  it("dispatches configured queues on a custom stage without consuming unrelated dead letters", async () => {
     const handler = vi.fn(async () => {});
     registerQueueHandler("shiba-ingest", handler);
     for (const queue of ["shiba-ingest-staging", "shiba-ingest-pr-12"]) {

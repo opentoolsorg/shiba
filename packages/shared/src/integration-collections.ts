@@ -17,7 +17,7 @@ export interface IntegrationCollection {
   id: IntegrationCollectionId;
   title: string;
   description: string;
-  /** Exact service IDs in pinned OpenConnector, in display order. */
+  /** Exact app ids, in display order. */
   serviceIds: readonly string[];
 }
 

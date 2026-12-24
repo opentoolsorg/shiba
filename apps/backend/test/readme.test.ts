@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const README = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "README.md"), "utf8");
 
 describe("README structure (T24 honest-ship contract)", () => {
-  it("documents the one-command Alchemy deploy, not a one-click button that skips Access", () => {
+  it("documents the one-command deploy, not a one-click button that skips Access", () => {
     expect(README).toContain("pnpm run bootstrap");
     expect(README).toContain("REQUIRE_ACCESS=1");
     expect(README).not.toContain("https://deploy.workers.cloudflare.com/button");

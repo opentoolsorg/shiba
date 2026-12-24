@@ -31,7 +31,7 @@ This guide is for the person who runs Shiba. For everyday use, see [Slack](/docs
 | `SLACK_CHANNEL_REPOS` | No | A JSON map from channel ID to a GitHub address, such as `{"C0123456789":"https://github.com/owner/repo"}` |
 | `SLACK_AGENT_HARNESS` | No | The agent for Slack tasks. If it is not set, Shiba uses `AGENT_HARNESS`, then `claude-code`. |
 
-The Alchemy deployment does not pass `SLACK_AGENT_HARNESS` to the Worker in this version. Use `AGENT_HARNESS` there.
+The bootstrap deploy does not pass `SLACK_AGENT_HARNESS` to the Worker in this version. Use `AGENT_HARNESS` there.
 
 ## Steps
 
@@ -65,7 +65,7 @@ app_home:
 1. Copy the signing secret and the bot token from the Slack app.
 2. Save them with the approver list in your deployment. Never put them in a URL or a Slack message.
 3. If a login service protects your Shiba address, let the three paths above and `/api/slack/employees/*` through. Shiba checks Slack's signature itself.
-4. Deploy. With Alchemy, keep the values in the root `.env`. A secret set apart with Wrangler does not become part of that setup.
+4. Deploy. With bootstrap, keep the values in the root `.env`.
 5. If Slack says that the events address is not verified, open **Event Subscriptions** and try it again.
 
 ### 3. Add the bot to a channel

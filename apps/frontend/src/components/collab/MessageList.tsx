@@ -61,3 +61,28 @@ export function NewMessagesDivider(): JSX.Element {
     <div role="separator" aria-label="New messages" className={`${RULE} mt-4 px-2 font-semibold text-(--text-link) before:bg-(--accent-border) after:bg-(--accent-border)`}>New</div>
   );
 }
+
+/** What stands above the first loaded message: a button for the page before it, or the start of the conversation. */
+export function EarlierMessages({ olderCursor, olderLoad, loadOlderMessages }: {
+  olderCursor: string | null;
+  olderLoad: "idle" | "loading" | "failed";
+  loadOlderMessages: () => Promise<void>;
+}): JSX.Element {
+  return olderCursor ? (
+    <div className="flex flex-col items-center gap-1">
+      <button
+        type="button"
+        className="min-h-11 rounded-full px-3 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:text-(--muted-foreground-2)"
+        disabled={olderLoad === "loading"}
+        onClick={() => void loadOlderMessages()}
+      >
+        {olderLoad === "loading" ? "Loading earlier messages…" : olderLoad === "failed" ? "Try loading earlier messages again" : "Load earlier messages"}
+      </button>
+      {olderLoad === "failed" ? <p role="alert" className="text-xs text-(--danger-fg)">Earlier messages couldn't be loaded.</p> : null}
+    </div>
+  ) : (
+    <p data-testid="conversation-start" className="text-center text-xs text-(--muted-foreground-3)">
+      Beginning of conversation
+    </p>
+  );
+}

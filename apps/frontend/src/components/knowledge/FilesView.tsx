@@ -7,6 +7,7 @@ import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-a
 import { useRowLimit } from "../../row-limit";
 import { reuseSame } from "../../same-answer";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
 import { FileAppPreview } from "./FileAppPreview";
@@ -352,12 +353,12 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     void loadFolders().catch(reportFoldersLoadError);
   }
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const request = ++fileRequest.current;
     const previousCount = filesRef.current.length;
     setError(null);
     const fetchPage = async (cursor: string | null) => {
-      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
+      const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders, signal });
       const body = await response.json().catch(() => ({})) as Partial<KnowledgeFilePage> & { error?: string };
       if (!response.ok || !Array.isArray(body.files)) throw new FilesLoadError(body.error ?? `Files unavailable (${response.status}).`, response.status);
       return body;
@@ -449,11 +450,21 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
 
+  const ingesting = files.some((file) => file.ingestion.state === "pending" || file.ingestion.state === "processing");
   useEffect(() => {
-    if (!files.some((file) => file.ingestion.state === "pending" || file.ingestion.state === "processing")) return;
-    const timer = setInterval(() => { void load().catch(reportFilesLoadError); }, 3000);
-    return () => clearInterval(timer);
-  }, [files, load, reportFilesLoadError]);
+    if (!ingesting) return;
+    const poll = createCompletionDrivenPoll({
+      intervalMs: 3000,
+      waitFirst: true,
+      pause: documentVisibilityPause(),
+      load: () => {
+        const timeout = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
+        // No answer is not a failure to show: the error would replace the list and an open file.
+        return load(timeout).catch((err) => { if (!timeout.aborted) reportFilesLoadError(err); });
+      },
+    });
+    return () => poll.stop();
+  }, [ingesting, load, reportFilesLoadError]);
 
 
   const viewerLoadedRef = useRef<{ id: string; version: number } | null>(null);

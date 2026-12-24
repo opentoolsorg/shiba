@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import type { FounderConnectorOptions, FounderConnectorState, FounderConnectorActions, FounderConnectorPlan as Plan, FounderConnectorOccurrence } from "@shiba/shared";
 import { founderConnectorPrepareInputSchema } from "@shiba/shared";
 import { FounderConnectorClient, canonicalFounderArguments } from "../founder-connector-client";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
 const BUTTON = viewButtonClass;
@@ -56,13 +57,12 @@ function FounderConnectorPlanContent({ workspaceId, libraryId, name, timezone: s
       if (!active(current.signal) || pending.current || document.visibilityState === "hidden") return;
       setView((value) => value ? hideExpired(value) : value);
       pending.current = true; setBusy(true);
-      void load(current.signal).catch((cause) => { if (active(current.signal)) { clear(); setNeedsRefresh(true); setError(cause instanceof Error ? cause.message : "Current source permission is unavailable."); } })
+      return load(current.signal).catch((cause) => { if (active(current.signal)) { clear(); setNeedsRefresh(true); setError(cause instanceof Error ? cause.message : "Current source permission is unavailable."); } })
         .finally(() => { if (active(current.signal)) { pending.current = false; setBusy(false); } });
     };
-    const onVisible = () => { if (document.visibilityState === "visible") refreshIdle(); };
-    const timer = window.setInterval(refreshIdle, 20_000);
-    window.addEventListener("focus", refreshIdle); document.addEventListener("visibilitychange", onVisible);
-    return () => { current.abort(); searchEpoch.current++; window.clearInterval(timer); window.removeEventListener("focus", refreshIdle); document.removeEventListener("visibilitychange", onVisible); };
+    const poll = createCompletionDrivenPoll({ intervalMs: 20_000, waitFirst: true, load: refreshIdle, pause: documentVisibilityPause() });
+    window.addEventListener("focus", refreshIdle);
+    return () => { current.abort(); searchEpoch.current++; poll.stop(); window.removeEventListener("focus", refreshIdle); };
     // biome-ignore lint/correctness/useExhaustiveDependencies: The wrapper keys the native workspace and recipe; every continuation checks this exact controller.
   }, []);
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 import type { FounderEvidenceOptions, FounderEvidenceInput, FounderEvidenceReceipt, FounderEvidencePreview, FounderEvidenceRecord, FounderEvidenceSummary } from "@shiba/shared";
 import { FounderEvidenceClient } from "../founder-evidence-client";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import { ReportSlackDisclosure } from "./ReportSlackDisclosure";
 import { MarkdownPreview } from "./TaskDetailSections";
 import { fieldClass, viewButtonClass } from "./ui/button-classes";
@@ -49,14 +50,13 @@ function FounderEvidenceReportsContent({ workspaceId, libraryId, name, onClose }
     const refresh = () => {
       if (!active(current.signal) || pending.current || document.visibilityState === "hidden") return;
       pending.current = true; setBusy(true);
-      void load(current.signal).catch((cause) => { if (active(current.signal)) { clearAccess(); setNeedsRefresh(true); setError(cause instanceof Error ? cause.message : "Current evidence is unavailable."); } })
+      return load(current.signal).catch((cause) => { if (active(current.signal)) { clearAccess(); setNeedsRefresh(true); setError(cause instanceof Error ? cause.message : "Current evidence is unavailable."); } })
         .finally(() => { if (active(current.signal)) { pending.current = false; setBusy(false); } });
     };
     void load(current.signal).catch((cause) => { if (active(current.signal)) { clearAccess(); setError(cause instanceof Error ? cause.message : "Private evidence reports are unavailable."); } })
       .finally(() => { if (active(current.signal)) { pending.current = false; setBusy(false); } });
-    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
-    const timer = window.setInterval(refresh, 20_000); window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", onVisible);
-    return () => { current.abort(); selectionEpoch.current++; contentEpoch.current++; window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", onVisible); };
+    const poll = createCompletionDrivenPoll({ intervalMs: 20_000, waitFirst: true, load: refresh, pause: documentVisibilityPause() }); window.addEventListener("focus", refresh);
+    return () => { current.abort(); selectionEpoch.current++; contentEpoch.current++; poll.stop(); window.removeEventListener("focus", refresh); };
     // biome-ignore lint/correctness/useExhaustiveDependencies: The wrapper fixes actor/workspace scope; continuations use the exact controller and current selection refs.
   }, []);
   useEffect(() => {

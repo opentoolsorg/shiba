@@ -27,7 +27,7 @@ vi.mock("../src/v1-auth.js", async (original) => ({
   requireV1Read: () => true, requireV1Write: () => true,
 }));
 vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({
-  id: "openconnector", listConnections: async ({ userId }: { userId: string }) => [{ id: `connection:${userId}`, providerKey: "github", executionReady: true }],
+  id: "composio", listConnections: async ({ userId }: { userId: string }) => [{ id: `connection:${userId}`, providerKey: "github", executionReady: true }],
   searchActions: async () => [{ id: "github.create_issue", service: "github", name: "Create issue" }], executeTool: state.execute,
 }) }));
 vi.mock("agents/routing", () => ({ getAgentByName: async () => ({ fetch: async (request: Request | string) => {
@@ -64,7 +64,7 @@ async function fixture(action: Action = "integrations.execute", appSession = fal
   const resourceId = action === "integrations.execute" ? "github" : action === "queue_run" ? "https://github.com/example/repo" : "mailbox-a";
   const accountId = action === "integrations.execute" && !missingPrivateAccount ? ACCOUNT : undefined;
   const connectionId = accountId ? `connection:${accountId}` : `shiba:${employee.id}:${capabilityId}`;
-  const policyVersion = action === "integrations.execute" ? "integrations:openconnector" : "employee-policy-current";
+  const policyVersion = action === "integrations.execute" ? "integrations:composio" : "employee-policy-current";
   await replaceEmployeeToolGrants(env, { orgId: ORG, employeeId: employee.id, employeeVersion: employee.version, actorId, role: "member",
     capabilityIds: [capabilityId], resourcesByCapability: { [capabilityId]: [resourceId] },
     resourceConnectionsByCapability: { [capabilityId]: { [resourceId]: connectionId } },

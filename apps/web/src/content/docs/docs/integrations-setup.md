@@ -25,7 +25,7 @@ Composio is the default for new installations. You need a Composio account and i
    npx wrangler secret put COMPOSIO_API_KEY --config apps/backend/wrangler.jsonc
    ```
 
-   If you deploy with Alchemy, set `COMPOSIO_API_KEY` in its environment source instead. See [Configuration](/docs/configuration/).
+   If you deploy with bootstrap, set `COMPOSIO_API_KEY` in the root `.env` file instead. See [Configuration](/docs/configuration/).
 
 2. In Shiba, open **Apps** and choose **Connect** on one app.
 3. Sign in. The app shows its own consent screen. For an app that uses an API key, type the key on Composio's page, never in Shiba.
@@ -54,17 +54,19 @@ In a team workspace, owners and admins connect apps. Any member can look through
 | Value | Result |
 | --- | --- |
 | `composio` | Shiba uses Composio. |
-| `openconnector` | Shiba uses the older OpenConnector service. |
 | `none` | App integrations are off. Any other unknown value does the same. |
-| Not set | Shiba uses OpenConnector if any of its settings exist. If not, it uses Composio. |
+| Not set | Shiba uses Composio. |
 
-## Keep an older OpenConnector installation
+## Move from OpenConnector
 
-Use OpenConnector only if your installation already runs it. New installations use Composio.
+Shiba no longer supports the OpenConnector service. An installation that still uses it must move to Composio.
 
-1. Set `CONNECTOR_PROVIDER=openconnector`.
-2. Connect the service in one of two ways. Bind its Worker as `OPEN_CONNECTOR`, or set its address in `OPEN_CONNECTOR_URL`.
-3. Add the secrets `OPEN_CONNECTOR_ADMIN_TOKEN` and `OPEN_CONNECTOR_RUNTIME_TOKEN`.
+1. Remove `CONNECTOR_PROVIDER`, or set it to `composio`.
+2. Add the secret `COMPOSIO_API_KEY`, and deploy.
+3. In each team workspace, an owner or admin disconnects the old shared accounts. Until then, the same app cannot be shared again.
+4. Ask each person to connect their apps again. Old accounts do not move to Composio.
+5. Set the access of each employee again for the new accounts.
+6. Remove the old access in each app's own settings, and delete the OpenConnector Worker. Shiba does not do this for you.
 
 ## What an employee still needs
 

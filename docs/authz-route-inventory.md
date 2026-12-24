@@ -19,7 +19,7 @@ four distinct layers:
 | # | Layer | Where | Mechanism |
 |---|-------|-------|-----------|
 | 0 | Access-JWT identity rebuild | `access-jwt.ts` `withVerifiedAccessIdentity` | Rebuilds `CF-Access-Authenticated-User-Email` only from a verified Access JWT; strips client-sent copies when `ACCESS_AUD`/`REQUIRE_ACCESS` set. |
-| 1 | Pre-gate handlers | `index.ts:293–349` | Founder permit, artifact download, better-auth, Slack install callback, dev OAuth loopback, marketing/static shells, `handleShare` — all run **before** the identity gate and carry their own auth. |
+| 1 | Pre-gate handlers | `index.ts:293–349` | Artifact download, better-auth, Slack install callback, dev OAuth loopback, marketing/static shells, `handleShare` — all run **before** the identity gate and carry their own auth. |
 | 2 | Identity gate | `index.ts:351` | `!isPublicRequest && !isOrgApiPath && !isAuthorizedRequest` → 401 JSON (or 302 to `/?next=` for `GET /oauth/authorize` with `Accept: text/html`). |
 | 3 | Post-gate handlers | `index.ts:375–757` | ~90 `handle*()` calls in fixed order; each re-checks path internally and returns `null` on miss. Webhook lanes self-authenticate by signature/secret; `/api/*` session routes rely on the gate plus route-local owner/workspace checks. |
 | 4 | Fallbacks | `index.ts:676–757` | `/agents/work-orchestrator/*` DO route (alias `/agents/coding-orchestrator/*`), `routeAgentRequest`, `/internal/*` → 404, unmatched `/api/*` → JSON 404, everything else → `env.ASSETS`. |
@@ -286,8 +286,8 @@ Ordered by how much they matter for M08/M09.
     (bearer/pairing), `/oauth/authorize` (session), all §2 webhooks
     (signature/secret), `/api/artifacts/download` (signed token), share links
     (token), `/api/trigger` (bearer), automation triggers (per-automation
-    secret). **No route was found that reaches vault, approvals, or the
-    OpenConnector gateway without one of these auth mechanisms** — every
+    secret). **No route was found that reaches vault or approvals
+    without one of these auth mechanisms** — every
     `/api/*` path that touches those stores sits behind the identity gate or
     an `isOrgApiPath` self-auth handler.
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
 import type { SlackImportJob } from "@shiba/shared";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
@@ -34,19 +35,19 @@ export function SlackImportSection({ workspaceId }: { workspaceId?: string }): J
   }, [reloadRooms]);
 
   const refreshJob = useCallback(
-    (jobId: string) => {
-      void fetch(`/api/slack-import/${encodeURIComponent(jobId)}`, {
+    (jobId: string) =>
+      fetch(`/api/slack-import/${encodeURIComponent(jobId)}`, {
         credentials: "same-origin",
         cache: "no-store",
         headers: teamWorkspaceHeaders(workspaceId),
+        signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS),
       })
         .then(async (response) => {
           if (!response.ok) return;
           const body = (await response.json()) as { job?: SlackImportJob };
           if (body.job) setJob(body.job);
         })
-        .catch(() => {});
-    },
+        .catch(() => {}),
     [workspaceId],
   );
 
@@ -54,8 +55,8 @@ export function SlackImportSection({ workspaceId }: { workspaceId?: string }): J
     if (!job?.jobId || job.status === "completed" || job.status === "cancelled" || job.status === "failed") {
       return;
     }
-    const timer = window.setInterval(() => refreshJob(job.jobId), 3_000);
-    return () => window.clearInterval(timer);
+    const poll = createCompletionDrivenPoll({ intervalMs: 3_000, waitFirst: true, load: () => refreshJob(job.jobId), pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [job?.jobId, job?.status, refreshJob]);
 
   const startImport = async (event: FormEvent) => {

@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Monitor, Square } from "lucide-react";
 import { type FormEvent, type JSX, useCallback, useEffect, useId, useRef, useState } from "react";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import { ToneChip } from "./ToneChip";
 
 type BrowserState = "none" | "live" | "paused" | "closed";
@@ -111,19 +112,24 @@ function SessionBrowserPanel({ sessionId, quiet }: { sessionId: string; quiet: b
       }
     };
     void refresh();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      const now = Date.now();
-      // A response can end before its new browser shows here, so look closely for a while after it.
-      if (!idleAndQuiet.current) closeUntil = now + QUIET_POLL_MS;
-      if (now < closeUntil || now - lastRead >= QUIET_POLL_MS) void refresh();
-    }, POLL_MS);
+    const reads = createCompletionDrivenPoll({
+      intervalMs: POLL_MS,
+      waitFirst: true,
+      pause: documentVisibilityPause(),
+      load: () => {
+        const now = Date.now();
+        // A response can end before its new browser shows here, so look closely for a while after it.
+        if (!idleAndQuiet.current) closeUntil = now + QUIET_POLL_MS;
+        if (now < closeUntil || now - lastRead >= QUIET_POLL_MS) return refresh();
+      },
+    });
+    // In a quiet chat the poll can skip its turn, but a return to the tab always reads.
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       current.abort();
       poll.current = null;
-      window.clearInterval(timer);
+      reads.stop();
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [endpoint]);

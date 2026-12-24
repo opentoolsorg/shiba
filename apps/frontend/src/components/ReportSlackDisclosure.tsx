@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 import type { ReportSlackIntent, ReportSlackState } from "@shiba/shared";
 import { ReportSlackClient } from "../report-slack-client";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
 const BUTTON = viewButtonClass;
@@ -28,11 +29,11 @@ function ReportSlackDisclosureContent({ workspaceId, libraryId, report, onClose 
     const read = () => {
       if (!active(current.signal) || pending.current || document.visibilityState === "hidden" || report.expiresAt <= Date.now()) return;
       pending.current = true; setBusy(true);
-      void client.read(current.signal).then((value) => { if (active(current.signal)) adopt(value); }).catch((cause) => { if (active(current.signal)) { clear(); setError(cause instanceof Error ? cause.message : "Current Slack disclosure permission is unavailable."); } })
+      return client.read(current.signal).then((value) => { if (active(current.signal)) adopt(value); }).catch((cause) => { if (active(current.signal)) { clear(); setError(cause instanceof Error ? cause.message : "Current Slack disclosure permission is unavailable."); } })
         .finally(() => { if (active(current.signal)) { pending.current = false; setBusy(false); } });
     };
-    read(); const timer = window.setInterval(read, 20_000); window.addEventListener("focus", read);
-    return () => { current.abort(); window.clearInterval(timer); window.removeEventListener("focus", read); };
+    const poll = createCompletionDrivenPoll({ intervalMs: 20_000, load: read, pause: documentVisibilityPause() }); window.addEventListener("focus", read);
+    return () => { current.abort(); poll.stop(); window.removeEventListener("focus", read); };
     // biome-ignore lint/correctness/useExhaustiveDependencies: Wrapper fixes exact actor/workspace/report scope, every continuation checks its controller.
   }, []);
   useEffect(() => {

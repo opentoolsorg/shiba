@@ -6,7 +6,6 @@ import type { IntegrationBindingInputs } from "../integration-connection-binding
 import { ownedAppConnections, useIntegrationOAuth } from "../integration-oauth";
 import { IntegrationCatalogDirectory } from "./IntegrationCatalogDirectory";
 import { IntegrationsBrowseCatalogDialog } from "./IntegrationsBrowseCatalogDialog";
-import { OperatorEnrollmentReviews } from "./OperatorEnrollmentReviews";
 import { WorkspaceSharedAppAccounts } from "./WorkspaceSharedAppAccounts";
 import { viewButtonClass } from "./ui/button-classes";
 
@@ -29,28 +28,9 @@ export interface WorkspaceConnectorsPanelProps {
 export function WorkspaceConnectorsPanel(props: WorkspaceConnectorsPanelProps): JSX.Element {
   const scope = `${props.actorId ?? "legacy"}\0${props.workspaceId ?? "personal"}\0${props.workspaceRole ?? "private"}`;
   const current = useRef(scope); current.current = scope;
-  const [operatorReviewEnabled, setOperatorReviewEnabled] = useState<boolean | null>(null);
-  useEffect(() => {
-    setOperatorReviewEnabled(null);
-    if (props.workspaceId) return;
-    let active = true;
-    void fetch("/api/setup/status", { cache: "no-store" })
-      .then(async (response) => {
-        if (!active || !response.ok) return;
-        const body = (await response.json()) as { deployment?: { operatorReviewEnabled?: boolean } };
-        if (active) setOperatorReviewEnabled(body.deployment?.operatorReviewEnabled === true);
-      })
-      .catch(() => {
-        if (active) setOperatorReviewEnabled(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [props.workspaceId]);
   return <div className="flex h-full min-h-0 flex-1 flex-col">
     {/* An invited account has no personal accounts, so there is nothing to choose. */}
     {(props.workspaceId ? props.allowPersonalScope !== false : props.onChooseWorkspace) && <fieldset className="border-b border-(--line) bg-(--card) px-4 py-3 text-xs lg:px-8"><legend className="sr-only">App account ownership</legend><label className="flex flex-wrap items-center gap-3">Account ownership<select aria-label="App account ownership" value={props.workspaceId ? "workspace" : "personal"} className="min-h-11 min-w-0 max-w-full rounded-(--radius-control) border border-(--input-line) bg-(--paper) px-3" onChange={(event) => { if (event.target.value === "personal") props.onPersonalScope?.(); else props.onChooseWorkspace?.(); }}><option value="personal" disabled={props.workspaceId ? !props.allowPersonalScope || !props.onPersonalScope : false}>Personal, only you</option><option value="workspace">Workspace-shared{props.workspaceName ? `, ${props.workspaceName}` : ", select a team"}</option></select></label><p className="mt-2 text-(--ink-2)">{props.workspaceId ? "Personal account management opens your personal workspace. Accounts are never transferred by changing this selector." : "Personal accounts stay private. Select a team workspace before starting a separate shared consent."}</p></fieldset>}
-    {!props.workspaceId && operatorReviewEnabled === true ? <OperatorEnrollmentReviews actorId={props.actorId} /> : null}
     {props.workspaceId ? <WorkspaceSharedAppAccounts key={scope} workspaceId={props.workspaceId} workspaceName={props.workspaceName} actorId={props.actorId} role={props.workspaceRole} isCurrent={() => current.current === scope} onChanged={props.onChanged} /> : <OwnedAppAccounts
       key={scope}
       {...props}

@@ -58,13 +58,13 @@ names remain `listCatalog`, `searchActions`, `listConnections`, `beginConnect`,
 `disconnect` and `executeTool` to preserve callers and response shapes.
 
 `registry.ts` creates adapters from an environment and accepts a provider
-instance for dependency injection. `CONNECTOR_PROVIDER=composio` is the deployment
-configuration, `openconnector` remains the legacy self-hosted
-migration path, and `none` disables the port. Adapter selection is reported by
-`adapterId`; public wire responses use `provider: "composio"`,
-`"openconnector"`, or `"none"` so clients can render setup instructions truthfully.
-An unset selector preserves legacy OpenConnector only when OpenConnector
-configuration is already present; otherwise it selects Composio.
+instance for dependency injection. `CONNECTOR_PROVIDER=composio` is the default,
+and `none` disables the port. Any other value also disables it. Adapter selection
+is reported by `adapterId`; public wire responses use `provider: "composio"` or
+`"none"` so clients can render setup instructions truthfully. The wire schema
+still accepts `"openconnector"`, because old D1 rows hold it. That adapter is
+removed: an account with an `ocg_` id cannot run or be checked. An owner or admin
+can disconnect such a shared account, and a person must connect the app again.
 
 The Composio adapter supports OAuth Connect Links. All Composio HTTP access
 stays inside `adapters/connector/composio/`; the rest of the Worker sees only
@@ -79,7 +79,7 @@ Worker-owned permission checks after provider preflight. Cancellation before
 dispatch is marked `cancelledBeforeDispatch` because no external effect was
 possible; cancellation after dispatch remains outcome-unknown.
 
-Both adapters decide the outcome of `executeTool` from facts, not from error text.
+An adapter decides the outcome of `executeTool` from facts, not from error text.
 A failure before dispatch is definite. After dispatch, a 4xx answer is `failed`,
 except 408 and 409. An answer that says the action did not succeed is also
 `failed`. Everything else is unknown: 408, 409, redirects, 5xx, a timeout, a lost
@@ -94,10 +94,6 @@ Composio account deletion with a revocation job reports that job as
 `revocation_pending`, and a successful delete without a job is also unconfirmed
 rather than complete.
 
-The OpenConnector adapter remains for migration. Its API-key and
-custom-credential accounts remain operator-managed and cannot acquire execution
-authority through this OAuth path.
-
 `ConnectorProviderError` distinguishes `not_configured`, `auth_expired`,
 `forbidden`, `rate_limited`, `unavailable`, `cancelled`, and `revocation_pending`. Missing configuration must produce
 a setup state. Catalog and connections reads return HTTP 200 with
@@ -105,7 +101,7 @@ a setup state. Catalog and connections reads return HTTP 200 with
 response bodies or credentials.
 
 The reusable contract suite is `ports/connector/contract.ts`, registered by
-`test/connector-port.test.ts` for Composio, OpenConnector, and `none`. It
+`test/connector-port.test.ts` for Composio and `none`. It
 exercises fake provider transports for catalog, scoping, connect, revoke,
 approval-gated execution, cancellation hooks, and error classification. Live
 Composio account connection still requires real provider verification before

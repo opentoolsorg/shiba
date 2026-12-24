@@ -11,9 +11,8 @@ deploy. Root `AGENTS.md` (tradeoffs) and `CLAUDE.md` (gate) apply first.
   another surface's auth.
 - `src/*-do.ts` — Durable Object classes: orchestrator, per-run sandbox
   control, automations, mailbox, memory, `BrowserSession`, `ComputerSession`,
-  `ChatGptAuth`. A new stateful thing = a new DO + a new `new_sqlite_classes`
-  migration tag in `wrangler.jsonc` **and** `alchemy.run.ts`. Tags are
-  append-only.
+  `ChatGptAuth`. A new stateful thing = a new DO + a binding and
+  an `exports` entry in `wrangler.jsonc`. Never delete an entry there.
 - `src/harness/` — one transport plus a shim per agent CLI. A new harness
   touches `harness/catalog.ts`, `HARNESS_DEFAULT_MODELS`, egress hosts, and
   the image Dockerfile.
@@ -30,7 +29,8 @@ deploy. Root `AGENTS.md` (tradeoffs) and `CLAUDE.md` (gate) apply first.
 - Real credentials never reach this file's callers' containers: the egress
   proxy attaches them; the sandbox sees `shiba-egress-placeholder`.
 - `env.ts` + `worker-secrets.json` own env var names; add vars there, in
-  `wrangler.jsonc` vars, and in alchemy config — then `pnpm check:deploy`.
+  `wrangler.jsonc` vars, and in `OPERATOR_VARS` (`scripts/stage-config.ts`) when a
+  self-host operator can change it — then `pnpm check:deploy`.
 - Domain ownership is mapped file-by-file in `docs/SOURCE-LAYOUT.md`; a new
   file gets a row there.
 

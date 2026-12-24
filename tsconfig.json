@@ -24,7 +24,6 @@
     "outDir": "dist"
   },
   "include": [
-    "alchemy.run.ts",
     "deploy-config.ts"
   ],
   "references": [

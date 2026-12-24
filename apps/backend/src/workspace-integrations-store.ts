@@ -157,14 +157,12 @@ async function accountRemains(env: Env, member: WorkspaceNativeMember, row: Work
   catch { throw new WorkspaceIntegrationError("workspace_disconnect_check_failed", 503, "The connector service could not confirm whether this account still exists. Try again."); }
   return accounts.some((account) => keys.includes(account.providerKey.toLowerCase()) || account.id === row.provider_connection_id || (row.fingerprint !== null && account.authorizationFingerprint === row.fingerprint));
 }
+/** Shiba no longer supports OpenConnector, so no service can check its accounts. Without this exception such a row would block the app for ever. */
+const isRetiredAccount = (row: WorkspaceConnectionRow) => row.provider_connection_id?.startsWith("ocg_") === true;
 /** An account made in another connector service cannot be checked in the current one. */
 function assertSameConnectorService(env: Env, row: WorkspaceConnectionRow) {
-  const issuer = row.provider_connection_id?.startsWith("ocg_") ? "openconnector" : row.provider_connection_id?.startsWith("cmp_") ? "composio" : null;
-  if (issuer && issuer !== getIntegrationProvider(env).id) throw new WorkspaceIntegrationError("workspace_disconnect_requires_inspection", 409, "This account was connected through another connector service. Remove it there first.");
+  if (row.provider_connection_id?.startsWith("cmp_") && getIntegrationProvider(env).id !== "composio") throw new WorkspaceIntegrationError("workspace_disconnect_requires_inspection", 409, "This account was connected through another connector service. Remove it there first.");
 }
-/** OpenConnector lists nothing until sign-in ends, so an open sign-in link can still create an account. Composio lists it from the start. */
-const signInMayStillFinish = (env: Env, row: WorkspaceConnectionRow) => row.provider_connection_id === null && row.fingerprint !== null
-  && getIntegrationProvider(env).id !== "composio" && Date.now() < row.pending_expires_at;
 export async function disconnectWorkspaceConnection(env: Env, member: WorkspaceNativeMember, id: string, expectedVersion: number) {
   const row = await requireWorkspaceConnection(env, member.workspaceId, id, expectedVersion);
   await assertWorkspaceMemberCurrent(env, member, true);
@@ -172,9 +170,9 @@ export async function disconnectWorkspaceConnection(env: Env, member: WorkspaceN
   if (!unclear && !["active", "pending", "error"].includes(row.state)) throw new WorkspaceIntegrationError("workspace_disconnect_requires_inspection");
   const guard = membershipSql(member, true);
   assertSameConnectorService(env, row);
-  if (unclear) {
-    if (signInMayStillFinish(env, row)) throw new WorkspaceIntegrationError("workspace_disconnect_check_failed", 503, "The sign-in link may still be open. Try again in ten minutes.");
-    const remains = await accountRemains(env, member, row);
+  const retired = isRetiredAccount(row);
+  if (unclear || retired) {
+    const remains = !retired && await accountRemains(env, member, row);
     await assertWorkspaceMemberCurrent(env, member, true);
     if (!remains) {
       requireChanged(await updateGuarded(env, "workspace_app_connections", { state: "revoked", version: row.version + 1, updated_at: Date.now() },
@@ -188,7 +186,7 @@ export async function disconnectWorkspaceConnection(env: Env, member: WorkspaceN
   let disconnectError: unknown;
   try { await getIntegrationProvider(env).disconnect({ userId: member.userId, workspaceId: member.workspaceId, providerKey: row.provider_key, callbackOrigin: "" }); confirmed = true; } catch (error) { disconnectError = error; /* The write may have reached the sibling; never repeat it automatically. */ }
   // An unclear row needs proof that the account is gone. A row that never became active had no confirmed credential, so the same proof settles a pending revocation.
-  if (unclear || (!confirmed && row.provider_connection_id === null && !signInMayStillFinish(env, row))) {
+  if (unclear || (!confirmed && row.provider_connection_id === null)) {
     try { confirmed = !await accountRemains(env, member, row); } catch (error) { confirmed = false; disconnectError ??= error; }
   }
   await assertWorkspaceMemberCurrent(env, member, true);

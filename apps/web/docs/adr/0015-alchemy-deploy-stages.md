@@ -1,5 +1,7 @@
 # 0015 — One deploy path through alchemy stages
 
+Superseded by [0018](0018-wrangler-only-deploys.md) on 2026-12-24.
+
 ## Context
 
 Deploy paths today: `alchemy.run.ts` (primary), `apps/backend/wrangler.jsonc`

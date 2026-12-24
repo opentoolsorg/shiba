@@ -85,15 +85,11 @@ The Run Execution Agent receives a structured envelope and coordinates the
 sandbox/runtime flow. It does not independently plan product work or make model
 calls of its own. Harness choice is a lane input, not architectural ownership.
 
-## Integration sibling
+## App connections
 
-OpenConnector (`openconnector/`, worker `shiba-openconnector`) is a sibling
-service, not a module inside `apps/backend`. It owns:
-
-- the public integration/plugin catalog (`catalog/`);
-- OAuth and API-key connection setup;
-- the read gateway and provider auth signing for governed reads;
-- managed execute-provider configurations and connector SDK packages.
+Shiba reaches connected apps through one port, `ports/connector`. Its Composio
+adapter calls the Composio API from the Worker. Composio holds the app catalog,
+the OAuth sign-in pages and the provider tokens.
 
 Shiba remains the control plane. Workspace connections and employee/member
 grants in Shiba decide what may be used; task/run policy decides what may be

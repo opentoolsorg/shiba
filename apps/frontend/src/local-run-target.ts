@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LOCAL_HEARTBEAT_STALE_MS, type ConnectedComputer, type DesktopStatus } from "@shiba/shared";
+import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 
 const POLL_MS = 10_000;
 const LOCAL_DAEMON_HARNESSES: Readonly<Record<string, string>> = {
@@ -144,9 +145,8 @@ export function useLocalRunTarget({
   }, [enabled, refresh]);
   useEffect(() => {
     if (!enabled || !live) return;
-    void refresh();
-    const poll = window.setInterval(() => { if (document.visibilityState !== "hidden") void refresh(); }, POLL_MS);
-    return () => window.clearInterval(poll);
+    const poll = createCompletionDrivenPoll({ intervalMs: POLL_MS, load: refresh, pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [enabled, live, refresh]);
   // Only a listed computer can go stale, so without one there is nothing to count.
   const listed = enabled && Boolean(fleet?.computers.length);

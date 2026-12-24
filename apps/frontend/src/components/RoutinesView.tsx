@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { deliveryTargetLabel, parseDeliveryTarget, reportRoutineSource, routineCadence, routineCron, routineInfo, WEEKDAYS, type ConversationReminder, type DeliveryKind, type RoutineDeliveryTarget, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
-import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "../polling";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 import { fieldClass, primaryButtonClass, viewButtonClass } from "./ui/button-classes";
@@ -22,7 +22,7 @@ export function useRoutines(enabled: boolean, refreshToken = 0) {
         if (!response.ok) throw new Error(`Routines request failed (${response.status}).`);
         const body = await response.json() as { automations?: RoutineRecord[] };
         if (current && generation === requestGeneration) { setRoutines((body.automations ?? []).filter((item) => item.triggers.some((trigger) => trigger.kind === "schedule" || trigger.kind === "webhook"))); setError(""); }
-      } catch (cause) { if (current && generation === requestGeneration) setError(cause instanceof Error ? cause.message : "Could not load routines."); }
+      } catch (cause) { if (current && generation === requestGeneration) setError(readErrorText(cause, "Could not load routines.")); }
     };
     const poll = createCompletionDrivenPoll({ intervalMs: 30_000, load, pause: documentVisibilityPause() });
     return () => { current = false; poll.stop(); };

@@ -4,11 +4,11 @@ import { validateEmployeeBundle } from "@shiba/shared";
 const authState = vi.hoisted(() => ({ dashboard: false, account: '["better-auth","owner-a"]' }));
 const tokenState = vi.hoisted(() => ({ principal: "agent-a", orgId: "self-hosted", scopes: ["runs:read", "sandbox:exec"] as string[] }));
 const integrations = vi.hoisted(() => ({
-  listConnections: vi.fn(async ({ userId }: { userId: string }) => [{ id: `connection:${userId}`, provider: "openconnector", providerKey: "github", executionReady: true }]),
+  listConnections: vi.fn(async ({ userId }: { userId: string }) => [{ id: `connection:${userId}`, provider: "composio", providerKey: "github", executionReady: true }]),
   searchActions: vi.fn(async () => [{ id: "github.create_issue", service: "github", name: "Create issue" }]),
   executeTool: vi.fn(async () => ({ ok: true, status: "completed", output: { id: 1 } })),
 }));
-vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({ id: "openconnector", ...integrations }) }));
+vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: () => ({ id: "composio", ...integrations }) }));
 const orchestrator = vi.hoisted(() => ({ requests: [] as Request[], sessions: [] as unknown[] }));
 
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
@@ -161,7 +161,7 @@ describe("employee tool local workflow", () => {
     authState.dashboard = true;
     const bindings = env();
     const employee = await createCustomAgent(bindings, "self-hosted", "connector", { name: "Connector", instructions: "Use selected app", harness: "opencode" });
-    integrations.listConnections.mockResolvedValueOnce([{ id: "account-a", provider: "openconnector", providerKey: "github", executionReady: true }, { id: "account-b", provider: "openconnector", providerKey: "github", executionReady: true }]);
+    integrations.listConnections.mockResolvedValueOnce([{ id: "account-a", provider: "composio", providerKey: "github", executionReady: true }, { id: "account-b", provider: "composio", providerKey: "github", executionReady: true }]);
     const response = await handleEmployeeTools(policyRequest(employee.id, { "mcp:shiba:integrations.execute": ["github"] }), bindings);
     expect(response?.status).toBe(409);
     expect(await response?.json()).toMatchObject({ error: "integration_connection_ambiguous" });
@@ -171,7 +171,7 @@ describe("employee tool local workflow", () => {
   it("refuses an app grant without current consent provenance before changing employee version", async () => {
     authState.dashboard = true; const bindings = env();
     const employee = await createCustomAgent(bindings, "self-hosted", "connector", { name: "Connector", instructions: "Use selected app", harness: "opencode" });
-    integrations.listConnections.mockResolvedValueOnce([{ id: "configured-static", provider: "openconnector", providerKey: "github", executionReady: false }]);
+    integrations.listConnections.mockResolvedValueOnce([{ id: "configured-static", provider: "composio", providerKey: "github", executionReady: false }]);
     const response = await handleEmployeeTools(policyRequest(employee.id, { "mcp:shiba:integrations.execute": ["github"] }), bindings);
     expect(response?.status).toBe(409); expect(await response?.json()).toMatchObject({ error: "integration_connection_not_ready" });
     expect((await getCustomAgentById(bindings, "self-hosted", employee.id))?.version).toBe(1);
@@ -246,7 +246,7 @@ describe("employee tool local workflow", () => {
     expect(await refused?.json()).toEqual({ ok: false, error: "integration_account_not_granted" });
     const { upsertPersonalConnectorFromProvider, updateConnectorLabels } = await import("../src/extensions/connectors-store.js");
     const rowId = await upsertPersonalConnectorFromProvider(bindings, "self-hosted", authState.account, {
-      id: `connection:${authState.account}`, provider: "openconnector", providerKey: "github", identityLabel: null, executionReady: true,
+      id: `connection:${authState.account}`, provider: "composio", providerKey: "github", identityLabel: null, executionReady: true,
     });
     expect(await updateConnectorLabels(bindings, "self-hosted", authState.account, rowId!, { nickname: "Work GitHub" })).toEqual({ ok: true });
     const pending = await handleEmployeeTools(callRequest(employee.id, "integrations.execute", args), bindings);

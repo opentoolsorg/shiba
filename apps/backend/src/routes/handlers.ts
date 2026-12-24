@@ -117,16 +117,6 @@ export const handlers = {
       context.execution,
     );
   },
-  async permit(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    if (new URL(request.url).pathname === "/internal/founder-automatic-read/permit") {
-      const permit = await (
-        await import("../founder-auto-read-permits.js")
-      ).handleFounderAutomaticReadPermit(request, env);
-      if (permit) return permit;
-    }
-    return null;
-  },
   async agentHostAdmin(context: RequestContext): Promise<Response | null> {
     return handleAgentHostAdmin(context.request, context.env);
   },
@@ -451,13 +441,6 @@ export const handlers = {
     const { request, env } = context;
     return (await import("../report-slack-routes.js")).handleReportSlack(request, env);
   },
-  async founderAutomaticResponse(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    return (await import("../founder-auto-read-routes.js")).handleFounderAutomaticReads(
-      request,
-      env,
-    );
-  },
   async founderStripeResponse(context: RequestContext): Promise<Response | null> {
     return handleFounderReads(context.request, context.env);
   },
@@ -491,13 +474,6 @@ export const handlers = {
     return (
       await import("../founder-automatic-slack-stripe-routes.js")
     ).handleFounderStripeAutomaticSlack(request, env);
-  },
-  async founderAutomaticSlackResponse(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    return (await import("../founder-automatic-slack-routes.js")).handleFounderAutomaticSlack(
-      request,
-      env,
-    );
   },
   async founderEvidenceResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -824,18 +800,6 @@ export const handlers = {
   async integrationsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleIntegrationsRoutes(request, env);
-  },
-  async enrollment(context: RequestContext): Promise<Response | null> {
-    const { request, env, url } = context;
-    if (
-      url.pathname === "/api/operator-enrollment-reviews" ||
-      url.pathname.startsWith("/api/operator-enrollment-reviews/")
-    ) {
-      const { handleOperatorEnrollmentReviews } = await import("../operator-enrollment-routes.js");
-      const response = await handleOperatorEnrollmentReviews(request, env);
-      if (response) return response;
-    }
-    return null;
   },
   async integrationProviderResponse(context: RequestContext): Promise<Response | null> {
     const { request, env, url } = context;

@@ -4,6 +4,7 @@ import type {
   SharedComputerState,
 } from "@shiba/shared";
 import { useEffect, useRef, useState } from "react";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import {
   SharedComputerClient,
   SharedComputerRequestError,
@@ -113,7 +114,9 @@ function ComputerScope(scope: SharedComputerScope) {
     if (!mounted.current || refreshing.current) return;
     refreshing.current = true;
     try {
-      const next = await client.state(abort.current.signal);
+      const next = await client.state(
+        AbortSignal.any([abort.current.signal, AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)]),
+      );
       if (mounted.current) {
         adopt(next);
         setError("");
@@ -143,13 +146,17 @@ function ComputerScope(scope: SharedComputerScope) {
   useEffect(() => {
     if (!shouldPoll) return;
     // Metadata only: no automatic capture, allocation, renewal, input or retry.
-    const timer = setInterval(() => {
-      if (!operating.current) {
+    const poll = createCompletionDrivenPoll({
+      intervalMs: 5000,
+      waitFirst: true,
+      pause: documentVisibilityPause(),
+      load: () => {
+        if (operating.current) return;
         if (!live) effect.current.clearImage();
-        void effect.current.refresh();
-      }
-    }, 5000);
-    return () => clearInterval(timer);
+        return effect.current.refresh();
+      },
+    });
+    return () => poll.stop();
   }, [shouldPoll, live]);
   useEffect(() => {
     if (
