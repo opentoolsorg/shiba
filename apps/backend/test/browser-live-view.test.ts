@@ -1687,7 +1687,7 @@ describe("employee browser profile lifecycle", () => {
       cookies: [{ name: "session", value: "saved" }],
       capturedAt: Date.now(),
     };
-    expect(await saveBrowserProfileState(f.env, profile, cookieState)).toBe(true);
+    expect(await saveBrowserProfileState(f.env, profile, cookieState, Date.now())).toBe(true);
     const repeat = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
     expect(repeat.revision).toBe(2);
     expect((await loadBrowserProfileStates(f.env, profile, "https://one.example"))[0]?.cookies).toEqual(
@@ -1704,7 +1704,7 @@ describe("employee browser profile lifecycle", () => {
         origin: "https://one.example",
         cookies: [],
         capturedAt: Date.now(),
-      }),
+      }, Date.now() + 1),
     ).toBe(false);
     expect(await revokeBrowserProfileStates(f.env, profile)).toBe(1);
     expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
@@ -1731,6 +1731,113 @@ describe("browser snapshot safety contracts", () => {
         .success,
     ).toBe(false);
     expect(browserStepsSchema.safeParse([{ kind: "wait", ms: 100 }]).success).toBe(true);
+  });
+});
+
+describe("a revoke counts for the whole site", () => {
+  const profile = { orgId: "self-hosted", employeeId: "employee-revoke" };
+  const app = "https://app.example.test";
+  const start = 1_800_000_000_000;
+  const cookie = { name: "session", value: "signed-in", domain: ".example.test", path: "/", secure: true };
+  const open = (f: ReturnType<typeof fixture>, url: string) => f.command({ kind: "open", runId: owner, url, profile });
+  const click = (f: ReturnType<typeof fixture>) => f.command({ kind: "click", selector: "button" });
+  const saved = async (f: ReturnType<typeof fixture>) =>
+    (await listBrowserProfileStates(f.env, profile)).map((item) => item.origin).sort();
+  /** An employee signed in on the site, and its browser is still open. */
+  async function signedIn() {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    const f = fixture();
+    const live = rendering();
+    await open(f, site);
+    live.cookies.push(cookie);
+    await click(f);
+    expect(await saved(f)).toEqual([site]);
+    return { f, live, clock };
+  }
+
+  it.each([[undefined], [site], [app]])("an open browser cannot save the login again after a revoke of %s", async (origin) => {
+    const { f, live, clock } = await signedIn();
+    clock.mockReturnValue(start + 1000);
+    expect(await revokeBrowserProfileStates(f.env, profile, origin)).toBe(1);
+    clock.mockReturnValue(start + 2000);
+    for (const address of [app, site]) {
+      live.page.setUrl(address);
+      live.cookies.push({ ...cookie, name: `next-${address}` });
+      await click(f);
+    }
+    expect(await saved(f)).toEqual([]);
+    // Not even after a person allows the site again.
+    await bootstrapBrowserProfileState(f.env, profile, site);
+    live.cookies.push({ ...cookie, name: "late" });
+    await click(f);
+    const next = rendering();
+    await open(f, app);
+    expect(next.page.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("a revoke of everything also counts for a site that was not saved yet", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    const f = fixture();
+    const live = rendering();
+    await open(f, site);
+    clock.mockReturnValue(start + 1000);
+    await revokeBrowserProfileStates(f.env, profile);
+    live.cookies.push(cookie);
+    await click(f);
+    expect(await saved(f)).toEqual([]);
+    clock.mockReturnValue(start + 2000);
+    const next = rendering();
+    await open(f, site);
+    next.cookies.push(cookie);
+    await click(f);
+    expect(await saved(f)).toEqual([site]);
+  });
+
+  it("revokes each address of the site, and leaves other sites alone", async () => {
+    const { f, live, clock } = await signedIn();
+    live.page.setUrl(app);
+    await click(f);
+    live.cookies.push({ ...cookie, name: "second" });
+    await click(f);
+    expect(await saved(f)).toEqual([site, app].sort());
+    await bootstrapBrowserProfileState(f.env, profile, "https://other.test");
+    clock.mockReturnValue(start + 1000);
+    expect(await revokeBrowserProfileStates(f.env, profile, site)).toBe(2);
+    expect(await saved(f)).toEqual(["https://other.test"]);
+    clock.mockReturnValue(start + 2000);
+    const next = rendering();
+    await open(f, app);
+    expect(next.page.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("does not load an address that an older version left active next to a revoked one", async () => {
+    const { f, clock } = await signedIn();
+    f.db.prepare(
+      "INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, updated_at, revoked_at) VALUES (?, ?, ?, '', ?, ?)",
+    ).run(profile.orgId, profile.employeeId, app, start + 1000, start + 1000);
+    clock.mockReturnValue(start + 2000);
+    expect(await saved(f)).toEqual([]);
+    const next = rendering();
+    await open(f, site);
+    expect(next.page.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("lets a person allow the site again and sign in", async () => {
+    const { f, clock } = await signedIn();
+    clock.mockReturnValue(start + 1000);
+    await revokeBrowserProfileStates(f.env, profile, site);
+    await bootstrapBrowserProfileState(f.env, profile, site);
+    expect(await saved(f)).toEqual([site]);
+    clock.mockReturnValue(start + 2000);
+    const fresh = rendering(app);
+    await open(f, app);
+    expect(fresh.page.setCookie).not.toHaveBeenCalled();
+    fresh.cookies.push({ ...cookie, value: "new-login" });
+    await click(f);
+    expect(await saved(f)).toEqual([site, app].sort());
+    const next = rendering();
+    await open(f, site);
+    expect(next.page.setCookie).toHaveBeenCalledWith(expect.objectContaining({ value: "new-login" }));
   });
 });
 

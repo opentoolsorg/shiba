@@ -66,6 +66,8 @@ type RecordedStep = Record<string, unknown> & { kind: string; at: number };
 
 type Session = {
   remoteId: string;
+  /** When this browser opened. A sign-in that was revoked later must not be saved again from it. */
+  openedAt?: number;
   targetId?: string;
   expiresAt: number;
   controller?: string;
@@ -347,6 +349,7 @@ export class BrowserSession extends DurableObject<Env> {
         { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT },
         session.profile,
         state,
+        session.openedAt ?? 0,
       )
     ) {
       session.profileStateDigest = digest;
@@ -529,13 +532,15 @@ export class BrowserSession extends DurableObject<Env> {
     if (existing) await this.close(existing);
 
     const { default: puppeteer } = await import("@cloudflare/puppeteer");
-    const expiresAt = Date.now() + IDLE_MS;
+    const openedAt = Date.now();
+    const expiresAt = openedAt + IDLE_MS;
     const { sessionId: remoteId } = await puppeteer.acquire(this.env.BROWSER, {
       keep_alive: (command.profile ? PERSON_WAIT_MS : IDLE_MS) + 30_000,
       guardrails: browserGuardrails(target.hostname),
     });
     const session: Session = {
       remoteId,
+      openedAt,
       expiresAt,
       origin: target.origin,
       site: browserSite(target.hostname),
