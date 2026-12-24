@@ -1125,7 +1125,7 @@ describe("employee tool local workflow", () => {
       it("clicks a submit button once after its approval, and on Auto", async () => {
         const done = await approve("browser_click", submit);
         expect(done.body.result?.structuredContent).toMatchObject({ ok: true, clicked: true });
-        expect(commands).toEqual([{ kind: "click", ...submit, approved: true }]);
+        expect(commands).toEqual([{ kind: "click", ...submit, approved: true, owner: "direct-call" }]);
         // The approval is used, so the same call asks for no second click.
         expect((await invoke("browser_click", submit)).body.result?.structuredContent).toBeUndefined();
         expect(commands).toHaveLength(1);

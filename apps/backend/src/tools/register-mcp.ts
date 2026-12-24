@@ -28,6 +28,9 @@ function runIdFromArgs(args: Record<string, unknown>, ctxRunId?: string): string
   return ctxRunId?.trim() || "mcp-session";
 }
 
+/** Owns a browser that `/api/employee-tools/:id/call` opened, because that call has no conversation. */
+const DIRECT_CALL_OWNER = "direct-call";
+
 /** The browser of one call. An employee has one browser, and the conversation that opened it owns it. */
 function browserFor(ctx: ToolCallContext, args: Record<string, unknown>): { key: string; owner?: string; profile?: BrowserProfileRef; approved?: true } {
   const { principal, employeeContext } = ctx;
@@ -38,7 +41,7 @@ function browserFor(ctx: ToolCallContext, args: Record<string, unknown>): { key:
   const profile = { orgId, employeeId: employeeContext.employeeId };
   return {
     key: employeeBrowserKey(profile, principal.principal),
-    owner: employeeContext.conversationId,
+    owner: employeeContext.conversationId ?? DIRECT_CALL_OWNER,
     profile,
     ...(employeeContext.approved ? { approved: true } : {}),
   };

@@ -5,7 +5,7 @@ import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { BrowserSession } from "../src/tools/browser-session-do.js";
-import { registerAgentMediaMcpTools } from "../src/tools/register-mcp.js";
+import { registerAgentMediaMcpTools, registerEmployeeBrowserTools } from "../src/tools/register-mcp.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const { acquire, connect, who } = vi.hoisted(() => ({ acquire: vi.fn(), connect: vi.fn(), who: { user: "owner@example.test" as string | null } }));
@@ -80,7 +80,9 @@ const member = (db: DatabaseSync, orgId: string, employeeId: string, version = 1
 
 function tools(env: Env) {
   const handlers = new Map<string, (args: unknown, ctx: unknown) => Promise<{ structuredContent: { ok: boolean; message?: string } }>>();
-  registerAgentMediaMcpTools({ registerTool: (name: string, _scope: string, handler: never) => handlers.set(name, handler) } as never, env);
+  const registry = { registerTool: (name: string, _scope: string, handler: never) => handlers.set(name, handler) } as never;
+  registerAgentMediaMcpTools(registry, env);
+  registerEmployeeBrowserTools(registry, env);
   return handlers;
 }
 
@@ -137,6 +139,26 @@ describe("the browser of an employee", () => {
     expect(await use("browser_read", "chat-a")).toMatchObject({ ok: true });
     expect(await (await call(env, agent.id, { method: "POST", body: { action: "stop" } })).json()).toMatchObject({ state: "closed" });
     expect(await use("browser_open", "chat-b", { url: site })).toMatchObject({ ok: true });
+  });
+
+  it("lets only its owner close it, also when a direct call without a conversation opened it", async () => {
+    const { env, db } = setup();
+    const agent = await createCustomAgent(env, "self-hosted", "scout", { name: "Scout", instructions: "x" } as never);
+    member(db, "self-hosted", agent.id);
+    const use = async (tool: string, conversationId?: string, args: object = {}) => (await tools(env).get(tool)!(args, {
+      principal: { kind: "agent", principal: actorId, orgId: "self-hosted" }, employeeContext: { orgId: "self-hosted", employeeId: agent.id, ...(conversationId ? { conversationId } : {}) },
+    })).structuredContent;
+    const inUse = { ok: false, message: expect.stringContaining("in use by another conversation") };
+    expect(await use("browser_open", undefined, { url: site })).toMatchObject({ ok: true });
+    for (const tool of ["browser_close", "browser_snapshot", "browser_read"]) expect(await use(tool, "chat-a")).toMatchObject(inUse);
+    expect(await use("browser_snapshot")).toMatchObject({ ok: true, snapshot: { title: "Sign in" } });
+    expect(await use("browser_close")).toEqual({ ok: true, closed: true });
+    expect(await use("browser_open", "chat-a", { url: site })).toMatchObject({ ok: true });
+    expect(await use("browser_close")).toMatchObject(inUse);
+    await call(env, agent.id, { method: "POST", body: { action: "takeover" } });
+    expect(await use("browser_close", "chat-a")).toMatchObject({ ok: false, message: expect.stringContaining("person") });
+    await call(env, agent.id, { method: "POST", body: { action: "handback" } });
+    expect(await use("browser_close", "chat-a")).toEqual({ ok: true, closed: true });
   });
 
   it("in a team workspace only a person who manages the employee gets through", async () => {
