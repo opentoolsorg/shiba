@@ -11,7 +11,7 @@ import { readWorkspaceAiAhead } from "./components/WorkspaceAiPanel";
 
 /**
  * Reads what the pages in the menu show first, so the first visit opens at once
- * too. One read at a time, slowest page first, and it stops when `signal` ends.
+ * too. One read at a time, slowest page first, and it stops when `signal` ends or the tab is hidden.
  * A read that fails changes nothing: the page asks again and says what is wrong.
  */
 export async function readPagesAhead({ actorId, workspaceId, signal }: { actorId: string; workspaceId?: string; signal: AbortSignal }): Promise<void> {
@@ -29,7 +29,7 @@ export async function readPagesAhead({ actorId, workspaceId, signal }: { actorId
     preloadSettingsSections,
   ];
   for (const read of reads) {
-    if (signal.aborted) return;
+    if (signal.aborted || document.visibilityState === "hidden") return;
     await read().catch(() => undefined);
   }
 }

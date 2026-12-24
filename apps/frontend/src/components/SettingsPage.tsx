@@ -448,6 +448,8 @@ export function SettingsPage({
           </section>
         ) : SCOPED_PAGE_SECTIONS.includes(activeSection) ? (
           <ScopedSettingsPage
+            // Another workspace starts a new page. Its last answer can show at once, so a form must not keep the text of the first one.
+            key={workspaceId ?? "personal"}
             section={activeSection}
             workspaceId={workspaceId}
             actorId={actorId}

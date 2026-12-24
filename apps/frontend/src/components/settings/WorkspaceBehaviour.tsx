@@ -96,6 +96,11 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
   const ids = { instructions: useId(), style: useId(), font: useId(), voice: useId(), logo: useId() };
   const disabled = !canEdit || busy;
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFrom(settings));
+  // The form can open on the last answer. A newer one replaces it, but never over text that the person changed.
+  if (initial.version > settings.version && !dirty && !busy) {
+    setSettings(initial);
+    setDraft(draftFrom(initial));
+  }
 
   const apply = (next: BehaviourSettings, text: string) => {
     keepAnswer(memoryKeyOf(workspaceId), { settings: next, canEdit });
@@ -230,7 +235,7 @@ export function WorkspaceBehaviourSettings({ workspaceId }: { workspaceId?: stri
   const { state, reload } = useSettingsRead((signal) => readBehaviour(workspaceId, signal), `behaviour:${workspaceId ?? "personal"}`, memoryKeyOf(workspaceId));
   return (
     <ReadBoundary state={state} onRetry={reload} what="Workspace behaviour">
-      {(data) => <BehaviourForm key={`${workspaceId ?? "personal"}:${data.settings.version}`} workspaceId={workspaceId} initial={data.settings} canEdit={data.canEdit} />}
+      {(data) => <BehaviourForm key={workspaceId ?? "personal"} workspaceId={workspaceId} initial={data.settings} canEdit={data.canEdit} />}
     </ReadBoundary>
   );
 }

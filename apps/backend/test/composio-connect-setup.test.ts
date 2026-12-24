@@ -180,6 +180,11 @@ describe("Composio catalog speed", () => {
     expect(await page).toMatchObject({ items: [] });
   });
 
+  it("answers a search that finds nothing without waiting for the setup state", async () => {
+    const fake = fakeComposio({ toolkits: [], configPage: () => new Promise<Response>(() => {}) as unknown as Response });
+    expect(await fake.provider.listCatalog({ userId: "alice", limit: 50, query: "nothing" })).toMatchObject({ items: [], hasMore: false });
+  });
+
   it("reads the shared lists again only after their time, but the accounts every time", async () => {
     vi.useFakeTimers();
     const fake = fakeComposio({ toolkits: [oauthApp("app")] });

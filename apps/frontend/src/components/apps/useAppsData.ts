@@ -211,6 +211,8 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
     try {
       const page = await readCatalog(workspaceId, { query, category, cursor: current.nextCursor }, signal);
       if (signal.aborted) return;
+      // The first answer of this visit can still be on its way. From here it updates the rows and does not replace them.
+      fromLastVisit.current = false;
       setList((shown) => shown?.view === view ? {
         ...shown, items: byKey([...shown.items, ...page.items]), nextCursor: page.nextCursor ?? null,
         hasMore: Boolean(page.hasMore && page.nextCursor), total: page.total ?? shown.total,
