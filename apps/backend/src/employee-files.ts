@@ -108,44 +108,6 @@ export async function listEmployeeFiles(env: FilesEnv, ref: EmployeeFilesRef): P
   return { files: set?.files.map((file) => ({ path: file.path, bytes: byteLength(file) })) ?? [], updatedAt: set?.updatedAt ?? null };
 }
 
-const MAX_LISTED_EMPLOYEES = 20;
-const MAX_LISTED_BYTES = 32 * 1024 * 1024;
-
-export interface SavedFilesOverview {
-  employees: Array<{ employeeId: string } & EmployeeFileList>;
-  /** Some saved files are not in the list: a read failed, or a limit was reached. */
-  incomplete: boolean;
-}
-
-/**
- * What one person's employees keep, the newest first. The names are only inside the stored
- * object, so it reads one object at a time, for a limited number of employees and bytes.
- */
-export async function listSavedFiles(env: FilesEnv, orgId: string, ownerId: string): Promise<SavedFilesOverview> {
-  if (!env.AGENT_AUDIT || !env.ARTIFACTS) return { employees: [], incomplete: false };
-  let rows: Array<{ employee_id: string; bytes: number }>;
-  try {
-    ({ results: rows } = await env.AGENT_AUDIT.prepare(
-      `SELECT w.employee_id, w.bytes FROM employee_workspaces w JOIN org_custom_agents a ON a.org_id=w.org_id AND a.id=w.employee_id
-       WHERE w.org_id=? AND w.owner_id=? AND a.deleted_at IS NULL ORDER BY w.updated_at DESC LIMIT ?`,
-    ).bind(orgId, ownerId, MAX_LISTED_EMPLOYEES + 1).all<{ employee_id: string; bytes: number }>());
-  } catch (error) {
-    return { employees: [], incomplete: !MISSING_TABLE.test(String(error)) };
-  }
-  const overview: SavedFilesOverview = { employees: [], incomplete: rows.length > MAX_LISTED_EMPLOYEES };
-  let bytes = 0;
-  for (const row of rows.slice(0, MAX_LISTED_EMPLOYEES)) {
-    bytes += row.bytes;
-    if (bytes > MAX_LISTED_BYTES) return { ...overview, incomplete: true };
-    try {
-      overview.employees.push({ employeeId: row.employee_id, ...await listEmployeeFiles(env, { orgId, employeeId: row.employee_id, ownerId }) });
-    } catch {
-      overview.incomplete = true;
-    }
-  }
-  return overview;
-}
-
 /** A file and a folder cannot share a name, so the newer one wins. */
 function mergeChanges(current: readonly EmployeeFile[], changes: Pick<EmployeeFileChanges, "files" | "removed">): EmployeeFile[] {
   const merged = new Map(current.map((file) => [file.path, file]));
@@ -266,4 +228,42 @@ export async function placeEmployeeFiles(
     if (file.encoding === "utf8") await ops.writeFile(`${root}/${file.path}`, file.content);
     else await ops.writeFileStream(`${root}/${file.path}`, new Response(employeeFileBytes(file)).body!);
   }
+}
+
+const MAX_LISTED_EMPLOYEES = 20;
+const MAX_LISTED_BYTES = 32 * 1024 * 1024;
+
+export interface SavedFilesOverview {
+  employees: Array<{ employeeId: string } & EmployeeFileList>;
+  /** Some saved files are not in the list: a read failed, or a limit was reached. */
+  incomplete: boolean;
+}
+
+/**
+ * What one person's employees keep, the newest first. The names are only inside the stored
+ * object, so it reads one object at a time, for a limited number of employees and bytes.
+ */
+export async function listSavedFiles(env: FilesEnv, orgId: string, ownerId: string): Promise<SavedFilesOverview> {
+  if (!env.AGENT_AUDIT || !env.ARTIFACTS) return { employees: [], incomplete: false };
+  let rows: Array<{ employee_id: string; bytes: number }>;
+  try {
+    ({ results: rows } = await env.AGENT_AUDIT.prepare(
+      `SELECT w.employee_id, w.bytes FROM employee_workspaces w JOIN org_custom_agents a ON a.org_id=w.org_id AND a.id=w.employee_id
+       WHERE w.org_id=? AND w.owner_id=? AND a.deleted_at IS NULL ORDER BY w.updated_at DESC LIMIT ?`,
+    ).bind(orgId, ownerId, MAX_LISTED_EMPLOYEES + 1).all<{ employee_id: string; bytes: number }>());
+  } catch (error) {
+    return { employees: [], incomplete: !MISSING_TABLE.test(String(error)) };
+  }
+  const overview: SavedFilesOverview = { employees: [], incomplete: rows.length > MAX_LISTED_EMPLOYEES };
+  let bytes = 0;
+  for (const row of rows.slice(0, MAX_LISTED_EMPLOYEES)) {
+    bytes += row.bytes;
+    if (bytes > MAX_LISTED_BYTES) return { ...overview, incomplete: true };
+    try {
+      overview.employees.push({ employeeId: row.employee_id, ...await listEmployeeFiles(env, { orgId, employeeId: row.employee_id, ownerId }) });
+    } catch {
+      overview.incomplete = true;
+    }
+  }
+  return overview;
 }
