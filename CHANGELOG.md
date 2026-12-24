@@ -197,6 +197,7 @@ How to use this file:
 ### Changed
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
+- The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.
 - An invitation asks only for a name, an email address and a password. After sign-up, one screen says which inbox to check, and the email link opens a sign-in form with the address in it.
 - The first AI employee of a new team is the one that fits its type of business best, such as **Client Report Writer** for an agency. **Home** offers one thing at a time while the setup asks its questions. The jobs of a team use the full page.
 - **Skills** is one page: what a skill is, one switch (**For one task** or **For all work**), your saved skills, then the templates. **New skill** opens the form. The steps **Mark reviewed** and **Activate reviewed version** are the same as before.

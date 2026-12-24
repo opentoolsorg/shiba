@@ -11,6 +11,9 @@ import { employeeAccessDenial, resolveEmployeeAccess } from "./employee-access.j
 type Route = { path: RegExp; required: (method: string) => EmployeeAccessLevel; source: "path" | "body" | "handoff" | "turn" | "turn-body" | "session"; bodyKey?: "recipientActorId" | "metadata" | "customAgentId" };
 const settings = (method: string): EmployeeAccessLevel => ["GET", "HEAD"].includes(method) ? "view" : "manage";
 export const employeeRouteAuth: readonly Route[] = [
+  // Earlier versions can hold words that a manager took out, so only a manager reads them. This comes first,
+  // because the general rules below let a person who can see the employee read the rest.
+  { path: /^\/api\/(?:custom-agents|v1\/org-agents|v1\/employees)\/([^/]+)\/versions\/?$/, required: () => "manage", source: "path" },
   { path: /^\/api\/custom-agents\/([^/]+)\/runtime\/recover\/?$/, required: () => "manage", source: "path" },
   { path: /^\/api\/custom-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/undo|cancel|clear)\/?$/, required: (method) => method === "GET" ? "view" : "chat", source: "path" },
   { path: /^\/api\/v1\/employees\/([^/]+)\/runtime\/recover\/?$/, required: () => "manage", source: "path" },
@@ -18,8 +21,6 @@ export const employeeRouteAuth: readonly Route[] = [
   { path: /^\/api\/v1\/org-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/undo|cancel|clear)\/?$/, required: (method) => method === "GET" ? "view" : "chat", source: "path" },
   { path: /^\/api\/v1\/org-agents\/([^/]+)(?:\/.*)?$/, required: settings, source: "path" },
   { path: /^\/api\/v1\/employees\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/undo|cancel|clear)\/?$/, required: (method) => method === "GET" ? "view" : "chat", source: "path" },
-  // Earlier versions can hold words that a manager took out, so only a manager reads them.
-  { path: /^\/api\/custom-agents\/([^/]+)\/versions\/?$/, required: () => "manage", source: "path" },
   // "builder" is not an employee. Its handler checks the role, or the employee that the request names.
   { path: /^\/api\/custom-agents\/(?!builder(?:\/|$))([^/]+)(?:\/.*)?$/, required: settings, source: "path" },
   { path: /^\/api\/v1\/employees\/([^/]+)(?:\/.*)?$/, required: settings, source: "path" },

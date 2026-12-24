@@ -98,7 +98,7 @@ describe("shared theme preference", () => {
     expect(missingLightSystem.classes.has("dark")).toBe(true);
     expect(missingLightSystem.classes.has("light")).toBe(false);
     expect(missingLightSystem.document.documentElement.style.colorScheme).toBe("dark");
-    expect(missingLightSystem.themeMeta.content).toBe("#14100e");
+    expect(missingLightSystem.themeMeta.content).toBe("#101113");
 
     const savedLight = boot("", "light", true);
     expect(savedLight.classes.has("dark")).toBe(false);
