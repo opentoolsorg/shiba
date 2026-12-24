@@ -9,7 +9,6 @@
  *   codex-acp    → `codex-acp`             (@agentclientprotocol/codex-acp, Apache-2.0)
  *   gemini-acp   → `gemini --acp`          (@google/gemini-cli, Apache-2.0)
  *   opencode-acp → `opencode acp`          (installed opencode, MIT)
- *   devin-acp    → `devin acp`             (installed Devin CLI ≥3000.11.3)
  *
  * The credential invariant is unchanged: the container only ever sees the
  * dummy key (PROVIDER_KEY_ENV or the spec's keyEnv), and the Worker's egress
@@ -34,6 +33,7 @@ import {
   type HarnessEvent,
   PROVIDER_HOSTS,
   PROVIDER_KEY_ENV,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -46,7 +46,7 @@ export type AcpHarnessName = Extract<AgentHarnessName, `${string}-acp`>;
 export type NonAcpHarnessName = Exclude<AgentHarnessName, AcpHarnessName>;
 
 /**
- * One ACP lane, defined once (Y2). `spec` is everything an AcpHarness
+ * One ACP lane, defined once. `spec` is everything an AcpHarness
  * differs in minus the name — the ACP_LANES table key supplies it —
  * and `mirrorOf` is the non-ACP harness whose default model and
  * model-override env var the lane inherits: an ACP lane rides its
@@ -88,8 +88,7 @@ export interface AcpHarnessSpec {
    * Extra config files the agent's CLI needs (credentials.toml,
    * opencode.json). They are emitted before the driver file in the
    * configFile array so `env(configPath)` names the agent's own config,
-   * matching how OpenCodeHarness/DevinHarness wire OPENCODE_CONFIG and
-   * XDG_DATA_HOME.
+   * matching how OpenCodeHarness wires OPENCODE_CONFIG.
    */
   readonly extraConfig?: (input: CodingTaskInput, sandboxId: string) => HarnessConfigFile[];
   /**
@@ -237,12 +236,6 @@ export class AcpHarness implements AgentHarness {
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-}
-
-/** `provider/model` → bare model id; the ACP server takes its own id form. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 /**

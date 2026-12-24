@@ -139,14 +139,9 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
       const contentError = requireJsonContentType(request);
       if (contentError) return contentError;
       const body = await readBody(request);
-      const principalKind =
-        body.principalKind === "group" ||
-        body.principalKind === "guest" ||
-        body.principalKind === "user"
-          ? body.principalKind
-          : (() => {
-              throw new GovernanceError("principalKind required.");
-            })();
+      const { principalKind } = body;
+      if (principalKind !== "group" && principalKind !== "guest" && principalKind !== "user")
+        throw new GovernanceError("principalKind required.");
       return json(
         await upsertResourceGrant(env, workspaceId, user, {
           resourceKind: body.resourceKind,

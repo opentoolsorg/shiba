@@ -17,13 +17,11 @@ import { SANDBOX_RESOURCES } from "../../../sandbox-metering.js";
 import { assertCustomEndpointHostAllowed, type EgressOverride } from "../../../harness/types.js";
 import { boundTail, redactSecrets } from "../../../security.js";
 import {
-  defaultOutboundConfig,
   loadOutboundConfig,
   OUTBOUND_CONFIG_KEY,
   type NamedOutboundHandler,
   type OutboundConfig,
 } from "../../../sandbox/outbound-config.js";
-import { SandboxOutbound } from "../../../sandbox/outbound-entrypoint.js";
 import type { JournalExecutionInput, JournalPage, JournalState } from "@shiba/sandbox";
 import {
   assertJournalJobId, emptyJournalPage, executionInputDigest, EXECUTION_EPOCH_LABEL, EXECUTION_JOURNAL_SOURCE,
@@ -33,7 +31,6 @@ import {
   loadPortTokens,
   mintPreviewToken,
   PORT_TOKENS_KEY,
-  type PortTokenMap,
   type PreviewRoute,
   previewUrlFor,
 } from "../../../sandbox/preview-proxy.js";
@@ -234,7 +231,7 @@ export class Sandbox extends DurableObject<Env> {
     }
   }
 
-  // T69: a stream is an R2 body going straight into the container, no base64 round-trip.
+  // A stream is an R2 body going straight into the container, no base64 round-trip.
   async writeFile(path: string, content: string | ReadableStream<Uint8Array>): Promise<void> {
     await this.#ensureRunning();
     const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";

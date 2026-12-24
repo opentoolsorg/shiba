@@ -152,7 +152,7 @@ export function AgentsPanel({
     (row.agent ? employeeMatches(row.agent, query) : false);
   const matchingThreads = (row: AgentRow) =>
     query ? row.threads.filter((thread) => thread.name.toLowerCase().includes(query)) : row.threads;
-  const unknownEmployeeIds = new Set(orphanThreads.map(threadAgentId).filter((id) => id !== ""));
+  const unknownEmployeeIds = new Set(orphanThreads.map(threadAgentId));
   const unavailableRows: AgentRow[] = [...unknownEmployeeIds].map((id) => ({
     id: `unavailable:${id}`,
     name: "Unavailable agent",

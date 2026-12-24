@@ -6,7 +6,7 @@
  * answers only "which employee claim, if any, owns this recipient right now".
  */
 import type { Env } from "./env.js";
-import { InputError } from "./security.js";
+import { InputError, isRecord } from "./security.js";
 
 export const EMAIL_DIRECTORY_NAME = "__email_directory__";
 const ROUTE = "/internal/email-directory";
@@ -90,7 +90,7 @@ export class EmailDirectory {
   private entry(address: string): EmailDirectoryEntry | null {
     const rows = this.ctx.storage.sql.exec(
       `SELECT * FROM email_directory WHERE address = ?`, address,
-    ).toArray() as unknown as Record<string, unknown>[];
+    ).toArray();
     return rowToEntry(rows[0]);
   }
 
@@ -152,8 +152,4 @@ export class EmailDirectory {
       throw error;
     }
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

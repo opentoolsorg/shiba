@@ -320,8 +320,8 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
   if (pathname === "/api/memory/sessions") {
     return stub.fetch(`${MEMORY_DO_BASE}/sessions?${query.toString()}`);
   }
-  // ?q= switches the route from a plain fact listing to recall (T9 contract:
-  // hits ranked by score); the Memory DO mirrors mailbox's /emails/search.
+  // ?q= switches the route from a plain fact listing to recall (hits ranked
+  // by score); the Memory DO mirrors mailbox's /emails/search.
   const q = url.searchParams.get("q")?.trim() ?? "";
   const path = q === "" ? `${MEMORY_DO_BASE}/facts` : `${MEMORY_DO_BASE}/facts/search`;
   if (q !== "") {

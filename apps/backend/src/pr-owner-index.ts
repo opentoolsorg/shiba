@@ -1,4 +1,4 @@
-import { prOwnerStorageKey, type PrOwnerRecord } from "@shiba/shared";
+import type { PrOwnerRecord } from "@shiba/shared";
 import { automationsStub } from "./automations-stub.js";
 import type { Env } from "./env.js";
 
@@ -32,5 +32,3 @@ export async function readPrOwner(
   const body = (await response.json()) as { owner?: PrOwnerRecord };
   return body.owner ?? null;
 }
-
-export { prOwnerStorageKey };

@@ -330,6 +330,8 @@ export function AgentDetailsPanel({
           />
         ) : (
           <BotComputerTab
+            employee={agent ? { id: agent.id, name } : undefined}
+            workspaceId={workspaceId}
             runtime={runtime}
             configuredHarness={agent?.config.harness}
             configuredSandbox={agent?.config.sandboxProvider}

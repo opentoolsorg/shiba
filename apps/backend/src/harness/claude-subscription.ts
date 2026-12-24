@@ -5,7 +5,7 @@
  * sandbox) instead. This harness remains for operators who explicitly opt in
  * via SHIBA_CLAUDE_SUBSCRIPTION=1.
  *
- * T48 — `claude-subscription` harness (PLAN.md §18.10): Claude Code driven
+ * `claude-subscription` harness (docs/plans/plan.md §18.10): Claude Code driven
  * by the operator's own `claude setup-token` credential on a self-hosted,
  * single-tenant, opted-in deployment. A separate harness, not a mode flag
  * on `claude-code` — the credential path, egress hosts, and trust model
@@ -33,8 +33,8 @@
  *
  * Ports from t3code (`ClaudeHome.ts` / `ClaudeDriver.ts`): isolate via
  * `CLAUDE_CONFIG_DIR`, never `HOME` (overriding HOME would relocate the
- * keychain lookup — moot in the Linux sandbox but load-bearing for T51
- * local); continuation key `claude:home:<resolvedConfigDir>`; no
+ * keychain lookup — moot in the Linux sandbox but load-bearing for
+ * local runs); continuation key `claude:home:<resolvedConfigDir>`; no
  * `ANTHROPIC_API_KEY` at all — a cached API key conflicts with the
  * subscription credential, and a stored secret is not proof of access.
  */
@@ -46,6 +46,7 @@ import {
   type HarnessCapabilities,
   type HarnessConfigFile,
   type HarnessEvent,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -71,7 +72,7 @@ export function claudeSubscriptionAccount(input: CodingTaskInput): string {
   return input.authAccount ?? "default";
 }
 
-/** The T47 instanceId for an account — stable, never the credential. */
+/** The auth instanceId for an account — stable, never the credential. */
 export function claudeSubscriptionInstanceId(input: CodingTaskInput): string {
   return `claude-sub:${claudeSubscriptionAccount(input)}`;
 }
@@ -152,7 +153,7 @@ export class ClaudeSubscriptionHarness implements AgentHarness {
   readonly name = "claude-subscription" as const;
   readonly supportedProviders = CLAUDE_SUBSCRIPTION_PROVIDERS;
 
-  /** The run requires a succeeded T47 flow for this instance (§18.10). */
+  /** The run requires a succeeded auth flow for this instance (§18.10). */
   readonly auth = { instanceId: claudeSubscriptionInstanceId };
 
   egressHosts(model: string): string[] {
@@ -244,12 +245,6 @@ export class ClaudeSubscriptionHarness implements AgentHarness {
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-}
-
-/** The CLI takes a bare model id; the `provider/` prefix is ours. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 export const claudeSubscriptionHarness = new ClaudeSubscriptionHarness();

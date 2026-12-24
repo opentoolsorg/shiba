@@ -35,14 +35,24 @@ export function slackChannelPage(token: string, channel: string, cursor: string 
   return read(token, "conversations.history", { channel, limit: "100", ...(cursor ? { cursor } : {}) });
 }
 export const startsSlackThread = (message: SlackHistoryMessage) => Boolean(message.ts) && (message.reply_count ?? 0) > 0;
-export async function slackThreadReplies(token: string, channel: string, rootTs: string, read = readSlackMessages): Promise<SlackHistoryMessage[]> {
+/** One page of the replies in a thread. A thread that somebody deleted has no replies. */
+export async function slackRepliesPage(token: string, channel: string, rootTs: string, cursor: string | null, read = readSlackMessages): Promise<Pick<SlackHistoryPage, "messages" | "cursor">> {
+  try {
+    const page = await read(token, "conversations.replies", { channel, ts: rootTs, limit: "200", ...(cursor ? { cursor } : {}) });
+    return { messages: page.messages.filter((message) => message.ts !== rootTs), cursor: page.hasMore ? page.cursor : null };
+  } catch (error) {
+    if (error instanceof SlackReadError && error.code === "thread_not_found") return { messages: [], cursor: null };
+    throw error;
+  }
+}
+async function slackThreadReplies(token: string, channel: string, rootTs: string): Promise<SlackHistoryMessage[]> {
   const replies: SlackHistoryMessage[] = [];
   let cursor: string | null = null;
   for (let pageNumber = 0; pageNumber < 10; pageNumber++) {
-    const page: SlackHistoryPage = await read(token, "conversations.replies", { channel, ts: rootTs, limit: "200", ...(cursor ? { cursor } : {}) });
-    replies.push(...page.messages.filter((message) => message.ts !== rootTs));
+    const page = await slackRepliesPage(token, channel, rootTs, cursor);
+    replies.push(...page.messages);
     cursor = page.cursor;
-    if (!page.hasMore || !cursor) break;
+    if (!cursor) break;
   }
   return replies;
 }

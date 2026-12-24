@@ -1,16 +1,15 @@
 /**
- * M04 flag registry (docs/proposals/target-architecture-2026-11.md §18).
+ * Flag registry (docs/proposals/target-architecture-2026-11.md §18).
  *
  * Every SHIBA_* deployment flag the Worker reads is declared here exactly
  * once: name, source (`var` = plain Worker var/env var, `secret` = Worker
- * secret), documented default, and description. Call sites read flags through
- * {@link flag} — never `env.SHIBA_*` directly — so scripts/check-flags.mjs can
- * enforce the single registry and GET /api/admin/flags can enumerate the
+ * secret), documented default, and description. Read a flag through
+ * {@link flag}, not `env.SHIBA_*`, so GET /api/admin/flags can enumerate the
  * whole surface.
  *
- * INTERNAL_SIGNING_KEY is registered too (M06): it is not SHIBA_-prefixed so
- * the lint guard does not force its ~15 call-site reads through flag() yet,
- * but the admin surface lists it with the rest of the deployment config.
+ * INTERNAL_SIGNING_KEY is registered too: it is not SHIBA_-prefixed and its
+ * call sites read it directly, but the admin surface lists it with the rest
+ * of the deployment config.
  *
  * Non-SHIBA feature vars (REASON_NETWORK_ENABLED, AUTOMATIONS_ENABLED, …)
  * stay at their call sites; they are ordinary Env fields outside this

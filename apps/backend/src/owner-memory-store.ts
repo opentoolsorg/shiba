@@ -696,5 +696,3 @@ export class OwnerMemoryStore {
     return { project, sources };
   }
 }
-
-export const OWNER_MEMORY_RETENTION_DEFAULT_DAYS = DEFAULT_RETENTION_DAYS;

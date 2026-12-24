@@ -1,7 +1,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
 import type { TaskHistoryItem } from "../components/TaskHistory";
 import { fetchSharedGet } from "../live-status";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, readErrorText } from "../polling";
 import { reuseSame } from "../same-answer";
 import type { MainView } from "../view-url";
 
@@ -62,7 +62,7 @@ export function useTaskHistory({
         }
       } catch (error: unknown) {
         if (!cancelled)
-          setTaskHistoryError(error instanceof Error ? error.message : String(error));
+          setTaskHistoryError(readErrorText(error, "Task history did not load."));
       } finally {
         if (!cancelled) setTaskHistoryLoading(false);
       }

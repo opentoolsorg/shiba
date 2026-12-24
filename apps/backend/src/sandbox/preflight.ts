@@ -10,7 +10,6 @@ import { resolveSandboxProviderForId } from "./provider.js";
 import { resolveSandboxSelection, type SandboxSelectionContext } from "./selection.js";
 
 export const DEFAULT_CODING_RUN_FEATURES: SandboxRunFeature[] = ["exec", "files", "edgeEgress"];
-export const PREVIEW_RUN_FEATURES: SandboxRunFeature[] = ["exec", "files", "portsPreview"];
 export const OAUTH_SANDBOX_FEATURES: SandboxRunFeature[] = ["exec", "files"];
 
 export function assertSandboxCapabilities(

@@ -14,7 +14,7 @@
  * exact-payload approval.
  */
 import { CONNECT_LINK_FRAGMENT, CONNECT_LINK_TOKEN, connectAppLabel, parseChatThreadName, type ConnectLinkResumeState } from "@shiba/shared";
-import { dashboardOrigin } from "./channel-output-delivery.js";
+import { dashboardOrigin } from "./app-host-routing.js";
 import { postToChatThread } from "./chat-lane.js";
 import { flag } from "./config/flags.js";
 import type { Env } from "./env.js";

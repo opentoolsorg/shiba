@@ -18,6 +18,7 @@ import {
   type HostedPagePublishRequest,
   type HostedPageVersion,
 } from "@shiba/shared";
+import { changed } from "../d1-write-check.js";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
 
@@ -63,8 +64,6 @@ const PAGE_COLUMNS = `page_id AS pageId, workspace_id AS workspaceId, title, cre
 const REQUEST_COLUMNS = `request_id AS requestId, page_id AS pageId, version, manifest_sha256 AS manifestSha256,
   requested_by AS requestedBy, requested_at AS requestedAt, expires_at AS expiresAt, status,
   decided_by AS decidedBy, decided_at AS decidedAt`;
-
-const changed = (result: D1Result | undefined) => Number(result?.meta?.changes ?? 0) === 1;
 
 function db(env: StoreEnv): D1Database {
   if (!env.AGENT_AUDIT) throw new HostedPageError("Page storage is unavailable.", 503);

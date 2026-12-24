@@ -1,5 +1,3 @@
-import type { PersonalExecutionSnapshot } from "@shiba/shared";
-import { onboardingRunFields, type OnboardingRunFields } from "@shiba/shared";
 /**
  * Durable run registry helpers. The orchestrator keeps these records in
  * Durable Object state; the Worker gates drill-in routes on them.
@@ -9,38 +7,33 @@ import { onboardingRunFields, type OnboardingRunFields } from "@shiba/shared";
  * checkpoint is still `queued` or `dispatching` and no sandbox signal has
  * landed; later checkpoints become `unknown` instead of a second publish.
  *
- * T40: transition legality now lives in the pure decider
- * (`decideRunTransition` in @shiba/shared); these functions are the thin
- * wrappers that keep existing call sites stable. The decider refuses what
- * the old patch API silently allowed: no `running` without approval
- * evidence on the run, no `completed` from `pending`, no rewrites of a
- * terminal record.
+ * Transition legality lives in the pure decider (`decideRunTransition` in
+ * @shiba/shared); these functions are thin wrappers over it. The decider
+ * refuses `running` without approval evidence on the run, `completed` from
+ * `pending`, and any rewrite of a terminal record.
  */
 
 import type {
   ApprovalEvidence,
-  ApprovedRoute,
   DelegatedRun,
-  ForkLineage,
+  QueuedRunInput,
   Receipt,
   RunPatch,
   RunStatus,
-  SkillExecutionPin,
-  RuntimeSelection,
-  ExecutionTarget,
 } from "@shiba/shared";
 import {
   applyRunEvents,
   decideRunTransition,
   isActiveStatus,
   normalizeRun,
+  onboardingRunFields,
   RUN_DEADLINE_MS,
   type RunCommand,
   type RunDecision,
 } from "@shiba/shared";
 import { appendReceipt, makeReceipt } from "./receipts.js";
 
-export type { DelegatedRun, ForkLineage, RunPatch, RunStatus } from "@shiba/shared";
+export type { DelegatedRun, RunPatch, RunStatus } from "@shiba/shared";
 // Wire types and pure predicates live in @shiba/shared so the dashboard
 // consumes the same record shape; re-exported here for existing imports.
 export {
@@ -53,127 +46,23 @@ export {
   RUN_DEADLINE_MS,
 } from "@shiba/shared";
 
-export function createRun(args: OnboardingRunFields & {
-  routineRun?: { automationId: string; test: boolean; dryRun?: boolean };
-  outputArchive?: import("@shiba/shared").RunOutputArchivePolicy;
+export function createRun(args: QueuedRunInput & {
   runId: string;
-  sandboxId: string;
-  repoUrl: string;
-  executionTarget?: ExecutionTarget;
-  task: string;
-  baseBranch: string;
-  publishPullRequest: boolean;
-  reviewAfterPublish?: boolean;
-  reviewOf?: string;
-  reviewRoundId?: string;
-  queuedBy?: string;
-  orgId?: string;
-  sandboxProvider?: string;
-  customAgentId?: string;
-  collaborationHandoffId?: string;
-  customAgentVersion?: number;
-  employeeToolPolicyVersion?: number;
-  skillPins?: SkillExecutionPin[];
-  route?: ApprovedRoute;
-  /** T48: account-scoped continuation identity from the selected harness. */
-  continuationKey?: string;
-  /** T48: the continuation key a resumed conversation was started under. */
-  continuesKey?: string;
-  /** T48: subscription account selector — hashed into the approved input. */
-  authAccount?: string;
-  /** T51: the approved runtime — "local" dispatches to the operator daemon. */
-  runtime?: RuntimeSelection;
-  targetMachineId?: string;
-  personalExecution?: PersonalExecutionSnapshot;
-  testCommand?: string[];
-  /** Exact workspace outputs required by this approval. */
-  expectedDeliverables?: string[];
-  /** Server-resolved role-keyed deliverable verifier, frozen with the approved input. */
-  verifierKind?: import("@shiba/shared").VerifierKind;
-  /** Run-fork lineage — hashed into the approved input like every field. */
-  forkedFrom?: ForkLineage;
-  parentRunId?: string;
-  subagentPath?: string;
-  subagentSandbox?: import("@shiba/shared").SubagentSandboxMode;
-  denId?: string;
-  captainId?: string;
-  role?: import("@shiba/shared").AgentRole;
-  envNames?: string[];
-  envDigest?: string;
-  envSealed?: string;
-  runSetup?: boolean;
-  computer?: boolean;
-  computerDisplay?: import("@shiba/shared").ComputerDisplay;
-  attachments?: import("@shiba/shared").RunAttachment[];
-  subagentBudget?: number;
-  /** T40: approval evidence stamped at queue time (the resolve path). */
+  /** Approval evidence stamped at queue time (the resolve path). */
   approval?: ApprovalEvidence;
   now?: number;
-  /** P9: observes the decided command+events so the caller can log them. */
+  /** Observes the decided command+events so the caller can log them. */
   decisionTap?: DecisionTap;
 }): DelegatedRun {
-  const now = args.now ?? Date.now();
-  const command: RunCommand = {
-    type: "queue",
-    commandId: `queue:${args.runId}`,
-    runId: args.runId,
-    input: {
-      ...onboardingRunFields(args),
-      sandboxId: args.sandboxId,
-      repoUrl: args.repoUrl,
-      ...(args.executionTarget !== undefined ? { executionTarget: args.executionTarget } : {}),
-      ...(args.outputArchive !== undefined ? { outputArchive: { ...args.outputArchive } } : {}),
-      ...(args.routineRun ? { routineRun: { ...args.routineRun } } : {}),
-      task: args.task,
-      baseBranch: args.baseBranch,
-      publishPullRequest: args.publishPullRequest,
-      ...(args.reviewAfterPublish !== undefined ? { reviewAfterPublish: args.reviewAfterPublish } : {}),
-      ...(args.reviewOf !== undefined ? { reviewOf: args.reviewOf } : {}),
-      ...(args.reviewRoundId !== undefined ? { reviewRoundId: args.reviewRoundId } : {}),
-      ...(args.queuedBy !== undefined ? { queuedBy: args.queuedBy } : {}),
-      ...(args.orgId !== undefined ? { orgId: args.orgId } : {}),
-      ...(args.sandboxProvider !== undefined ? { sandboxProvider: args.sandboxProvider } : {}),
-      ...(args.customAgentId !== undefined ? { customAgentId: args.customAgentId } : {}),
-      ...(args.collaborationHandoffId !== undefined ? { collaborationHandoffId: args.collaborationHandoffId } : {}),
-      ...(args.customAgentVersion !== undefined ? { customAgentVersion: args.customAgentVersion } : {}),
-      ...(args.employeeToolPolicyVersion !== undefined ? { employeeToolPolicyVersion: args.employeeToolPolicyVersion } : {}),
-      ...(args.skillPins !== undefined ? { skillPins: args.skillPins.map((pin) => ({ ...pin })) } : {}),
-      ...(args.route !== undefined ? { route: args.route } : {}),
-      ...(args.continuationKey !== undefined ? { continuationKey: args.continuationKey } : {}),
-      ...(args.continuesKey !== undefined ? { continuesKey: args.continuesKey } : {}),
-      ...(args.authAccount !== undefined ? { authAccount: args.authAccount } : {}),
-      ...(args.runtime !== undefined ? { runtime: args.runtime } : {}),
-      ...(args.targetMachineId !== undefined ? { targetMachineId: args.targetMachineId } : {}),
-      ...(args.personalExecution !== undefined ? { personalExecution: structuredClone(args.personalExecution) } : {}),
-      ...(args.testCommand !== undefined ? { testCommand: args.testCommand } : {}),
-      ...(args.expectedDeliverables !== undefined ? { expectedDeliverables: [...args.expectedDeliverables] } : {}),
-      ...(args.verifierKind !== undefined ? { verifierKind: args.verifierKind } : {}),
-      ...(args.forkedFrom !== undefined ? { forkedFrom: args.forkedFrom } : {}),
-      ...(args.parentRunId !== undefined ? { parentRunId: args.parentRunId } : {}),
-      ...(args.subagentPath !== undefined ? { subagentPath: args.subagentPath } : {}),
-      ...(args.subagentSandbox !== undefined ? { subagentSandbox: args.subagentSandbox } : {}),
-      ...(args.subagentBudget !== undefined ? { subagentBudget: args.subagentBudget } : {}),
-      ...(args.denId !== undefined ? { denId: args.denId } : {}),
-      ...(args.captainId !== undefined ? { captainId: args.captainId } : {}),
-      ...(args.role !== undefined ? { role: args.role } : {}),
-      ...(args.envNames !== undefined ? { envNames: args.envNames } : {}),
-      ...(args.envDigest !== undefined ? { envDigest: args.envDigest } : {}),
-      ...(args.envSealed !== undefined ? { envSealed: args.envSealed } : {}),
-      ...(args.runSetup === true ? { runSetup: true } : {}),
-      ...(args.computer === true ? { computer: true } : {}),
-      ...(args.computerDisplay !== undefined ? { computerDisplay: args.computerDisplay } : {}),
-      ...(args.attachments?.length ? { attachments: args.attachments } : {}),
-    },
-    ...(args.approval !== undefined ? { approval: args.approval } : {}),
-    at: now,
-  };
+  const { runId, approval, now = Date.now(), decisionTap, ...input } = args;
+  const command: RunCommand = { type: "queue", commandId: `queue:${runId}`, runId, input, approval, at: now };
   const decision = decideRunTransition({ run: null }, command);
-  args.decisionTap?.(command, decision);
+  decisionTap?.(command, decision);
   // Queue on an empty machine can only fail on a mismatched evidence hash —
   // a wiring bug, so it throws rather than silently returning a half-record.
   if ("error" in decision) throw new Error(decision.error.message);
   const run = applyRunEvents(null, decision.events, makeReceipt);
-  if (run === null) throw new Error(`decider produced no record for ${args.runId}`);
+  if (run === null) throw new Error(`decider produced no record for ${runId}`);
   return run;
 }
 
@@ -252,7 +141,7 @@ function commandForStatus(
         runId: run.runId,
         // An unevidenced start is rejected inside the decider; stored
         // evidence on the run itself satisfies it when the caller has none.
-        ...(evidence !== undefined ? { approvalEvidence: evidence } : {}),
+        approvalEvidence: evidence,
         at,
       };
     case "completed":
@@ -262,7 +151,7 @@ function commandForStatus(
         type: "cancel",
         commandId,
         runId: run.runId,
-        ...(patch !== undefined ? { patch } : {}),
+        patch,
         at,
       };
     case "aborted":
@@ -271,7 +160,7 @@ function commandForStatus(
         commandId,
         runId: run.runId,
         reason: patch?.error ?? "aborted",
-        ...(patch !== undefined ? { patch } : {}),
+        patch,
         at,
       };
     case "unknown":
@@ -344,15 +233,15 @@ export function reclaimStaleRuns(
   return { runs: next, reclaimed };
 }
 
+/** Observes each decided command+events batch — the event log's intake. */
+export type DecisionTap = (command: RunCommand, decision: RunDecision) => void;
+
 /**
  * Owns the find/map/replace pattern against the retained run list so callers
  * (orchestrator transitions, the run-detail route) don't each re-derive it.
  * State storage itself stays injected — the store doesn't know it's a
  * Durable Object.
  */
-/** P9: observes each decided command+events batch — the event log's intake. */
-export type DecisionTap = (command: RunCommand, decision: RunDecision) => void;
-
 export class RunStore {
   constructor(
     private readonly read: () => DelegatedRun[],

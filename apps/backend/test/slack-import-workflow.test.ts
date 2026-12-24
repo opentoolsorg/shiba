@@ -3,13 +3,13 @@ import type { SlackSyncState } from "@shiba/shared";
 import { COLLAB_TENANT_ID, listCollaborationMessagePage } from "../src/collaboration-store.js";
 import { listRoomsByKind } from "../src/collaboration-v2-store.js";
 import type { Env } from "../src/env.js";
-import { copyChannelPage, runSlackImport } from "../src/slack-import/history.js";
-import { endSlackImport, getSlackImport, startSlackImport, type SlackImportKey } from "../src/slack-import/store.js";
+import { copyNext, runSlackImport } from "../src/slack-import/history.js";
+import { COPY_START, endSlackImport, getSlackImport, startSlackImport, type SlackImportParams } from "../src/slack-import/store.js";
 import { sealSlackSecret } from "../src/slack-installations-crypto.js";
 import { getSlackInstallation, installationPurpose, installationSnapshot, type SlackInstallationEnv } from "../src/slack-installations-store.js";
 import { handleSlackSync } from "../src/slack-sync-routes.js";
 import { insertHistoricalSlackMessage, type SlackHistoryMessage } from "../src/slack-sync-backfill.js";
-import { processSlackInboundEvent } from "../src/slack-sync.js";
+import { processSlackInboundEvent, processSlackOutbound } from "../src/slack-sync.js";
 import { connectWorkspaceSlackInstallation, createChannelLink, recordInboundEvent, unlinkChannel } from "../src/sync-store.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -50,9 +50,10 @@ class FakeSlack {
       this.rateLimits -= 1;
       return Response.json({ ok: false, error: "ratelimited" }, { status: 429, headers: { "retry-after": "7" } });
     }
-    if (method === "conversations.replies") return Response.json({ ok: true, messages: this.replies[params.get("ts")!] ?? [] });
-    const start = Number(params.get("cursor") ?? 0), more = start + 2 < this.messages.length;
-    return Response.json({ ok: true, messages: this.messages.slice(start, start + 2), has_more: more, ...(more ? { response_metadata: { next_cursor: String(start + 2) } } : {}) });
+    const found = method === "conversations.replies" ? this.replies[params.get("ts")!] : this.messages;
+    if (!found) return Response.json({ ok: false, error: "thread_not_found" });
+    const start = Number(params.get("cursor") ?? 0), more = start + 2 < found.length;
+    return Response.json({ ok: true, messages: found.slice(start, start + 2), has_more: more, ...(more ? { response_metadata: { next_cursor: String(start + 2) } } : {}) });
   };
 }
 
@@ -60,7 +61,7 @@ async function fixture() {
   const { database, sqlite } = customAgentD1();
   sqlite.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Owner',1,1)`).run(ACCOUNT, OWNER);
   sqlite.prepare("INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id) VALUES(?,?,'invited','fixture-invite','fixture-workspace')").run(ACCOUNT, OWNER);
-  const workflow = { create: vi.fn(async (_options: { id: string; params: SlackImportKey }) => ({})) };
+  const workflow = { create: vi.fn(async (_options: { id: string; params: SlackImportParams }) => ({})) };
   const env = {
     AGENT_AUDIT: database, SLACK_IMPORT_WORKFLOW: workflow,
     SLACK_INSTALLATIONS_ENABLED: "true", SLACK_OAUTH_APP_ID: "A123", SLACK_OAUTH_CLIENT_ID: "123.456", SLACK_OAUTH_REDIRECT_URI: "https://shiba.test/api/slack/installations/callback",
@@ -106,7 +107,7 @@ async function fixture() {
     }), env);
     return { status: response!.status, value: await response!.json() as SlackSyncState & { error?: string } };
   };
-  return { env, sqlite, workspaceId, workflow, link, start, room, summary, backfill, event, call };
+  return { env, sqlite, workspaceId, connectionId: connection.connectionId, workflow, link, start, room, summary, backfill, event, call };
 }
 
 const step = { do: async (_name: string, ...rest: unknown[]) => (rest.at(-1) as () => Promise<unknown>)() } as unknown as Parameters<typeof runSlackImport>[2];
@@ -157,7 +158,7 @@ describe("copying a Slack channel once", () => {
     const f = await fixture();
     const key = await f.start(), waits: number[] = [];
     slack.rateLimits = 2;
-    expect(await copyChannelPage(f.env, key, null, async (ms) => { waits.push(ms); })).toEqual({ threads: [], cursor: "2" });
+    expect(await copyNext(f.env, key, COPY_START, async (ms) => { waits.push(ms); })).toEqual({ threads: [], cursor: "2", repliesCursor: null });
     expect(waits).toEqual([7_000, 7_000]);
     expect(await f.room()).toHaveLength(2);
   });
@@ -192,9 +193,66 @@ describe("copying a Slack channel once", () => {
     const f = await fixture();
     const key = await f.start();
     slack.rateLimits = 1;
-    expect(await copyChannelPage(f.env, key, null, async () => { await endSlackImport(f.env, key, "cancelled"); })).toBeNull();
+    expect(await copyNext(f.env, key, COPY_START, async () => { await endSlackImport(f.env, key, "cancelled"); })).toBeNull();
     expect(await f.room()).toEqual([]);
     expect(await getSlackImport(f.env, key)).toMatchObject({ status: "cancelled", importedCount: 0 });
+  });
+
+  it("goes on in a new workflow instance, and copies a thread and a channel of any length", async () => {
+    const f = await fixture();
+    const second = (n: number) => String(1_700_000_000 + n);
+    slack.messages = Array.from({ length: 101 }, (_, n) => ({ ts: `${second(900 - n)}.000100`, user: "U1", text: `message ${n}`, ...(n === 0 ? { reply_count: 25 } : {}) }));
+    slack.replies = { [slack.messages[0]!.ts]: Array.from({ length: 25 }, (_, n) => ({ ts: `${second(901 + n)}.000100`, user: "U2", text: `reply ${n}`, thread_ts: slack.messages[0]!.ts })) };
+    const key = await f.start();
+    await runSlackImport(f.env, key, step);
+    expect(await getSlackImport(f.env, key)).toMatchObject({ status: "running" });
+    expect(f.workflow.create).toHaveBeenCalledTimes(2);
+    const next = f.workflow.create.mock.lastCall![0];
+    expect(next.id).toBe(`slack-import-${key.jobId}-2`);
+
+    // The step that starts the next instance can run two times.
+    f.workflow.create.mockRejectedValueOnce(new Error("(instance.already_exists) Provided id already exists"));
+    await runSlackImport(f.env, key, step);
+    expect(await getSlackImport(f.env, key)).toMatchObject({ status: "running" });
+
+    await runSlackImport(f.env, next.params, step);
+    expect(await getSlackImport(f.env, key)).toMatchObject({ status: "completed", importedCount: 126 });
+  });
+
+  it("copies the rest when somebody deletes a thread meanwhile", async () => {
+    const f = await fixture();
+    slack.replies = {};
+    const key = await f.start();
+    await runSlackImport(f.env, key, step);
+    expect(await getSlackImport(f.env, key)).toMatchObject({ status: "completed", importedCount: 4 });
+  });
+
+  it("keeps the order of messages that Slack got in the same millisecond", async () => {
+    const f = await fixture();
+    slack.messages = Array.from({ length: 8 }, (_, n) => ({ ts: `1700000001.00000${8 - n}`, user: "U1", text: String(8 - n) }));
+    await runSlackImport(f.env, await f.start(), step);
+    expect((await f.room()).map((message) => message.body).join("")).toBe("12345678");
+  });
+
+  it("does not show an old Slack message as the latest activity of the employee in the room", async () => {
+    const f = await fixture();
+    f.sqlite.prepare(`INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,created_at)
+      VALUES (?,?,'room1','agent:1','Fixer','agent:1','agent','agent','active','["room.read"]',?)`).run(COLLAB_TENANT_ID, f.workspaceId, NOW);
+    f.sqlite.prepare(`INSERT INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
+      VALUES (?,?,'room1','m1','agent:1','agent:1','agent','Your report is ready',?)`).run(COLLAB_TENANT_ID, f.workspaceId, NOW);
+    const activity = () => f.sqlite.prepare("SELECT last_message_id,preview,last_speaker_actor_id,last_at FROM bot_room_activity").all();
+    const before = activity();
+    await runSlackImport(f.env, await f.start(), step);
+    expect(before).toMatchObject([{ preview: "Your report is ready" }]);
+    expect(activity()).toEqual(before);
+  });
+
+  it("asks for a new connection when the person who installed the app left", async () => {
+    const f = await fixture();
+    const key = await f.start();
+    f.sqlite.prepare("UPDATE slack_installations SET state='revoked'").run();
+    await runSlackImport(f.env, key, step);
+    expect(await getSlackImport(f.env, key)).toMatchObject({ status: "failed", error: expect.stringContaining("Connect Slack again") });
   });
 
   it("does not add a message that channel sync already put in the room", async () => {
@@ -224,6 +282,31 @@ describe("copying a Slack channel once", () => {
     expect(messages.at(-1)!.deletedAt).toEqual(expect.any(Number));
   });
 
+  it("keeps a new reply in its thread after Slack deleted the copied first message", async () => {
+    const f = await fixture();
+    await runSlackImport(f.env, await f.start(), step);
+    await f.link();
+    const root = slack.messages[2]!.ts, question = (await f.room())[1]!.messageId;
+    await f.event("EvDeleted", { subtype: "message_deleted", deleted_ts: root });
+    await f.event("EvReply", { ts: "1700000009.000100", user: "U2", text: "late answer", thread_ts: root });
+    expect((await f.room()).at(-1)).toMatchObject({ body: "late answer", threadRootId: question });
+  });
+
+  it("sends a reply to the copied thread in Slack, also before the link has read the history", async () => {
+    const f = await fixture();
+    await runSlackImport(f.env, await f.start(), step);
+    const link = await f.link(), question = (await f.room())[1]!.messageId;
+    f.sqlite.prepare(`INSERT INTO sync_member_accounts (member_account_id,tenant_id,workspace_id,provider,connection_id,external_workspace_id,user_id,native_account_id,external_user_id,scopes_json,status,created_at,updated_at)
+      VALUES ('smem_1',?,?,'slack',?,'T123',?,?,'UOWNER','["chat:write"]','active',?,?)`).run(COLLAB_TENANT_ID, f.workspaceId, f.connectionId, OWNER, ACCOUNT, NOW, NOW);
+    const sealed = await sealSlackSecret(f.env as unknown as SlackInstallationEnv, { workspaceId: f.workspaceId, subject: "smem_1", purpose: `member:${f.connectionId}:UOWNER` }, JSON.stringify({ accessToken: "xoxp-fixture-only" }));
+    f.sqlite.prepare("UPDATE sync_member_accounts SET token_key_id=?, token_cipher=?").run(sealed.keyId, sealed.cipher);
+    f.sqlite.prepare(`INSERT INTO sync_outbound_messages (outbound_id,tenant_id,workspace_id,provider,connection_id,link_id,room_id,message_id,member_account_id,external_channel_id,thread_root_message_id,body,status,created_at,updated_at)
+      VALUES ('sout_1',?,?,'slack',?,?,'room1','m_reply','smem_1','C1',?,'from Shiba','pending',?,?)`).run(COLLAB_TENANT_ID, f.workspaceId, f.connectionId, link.linkId, question, NOW, NOW);
+    const post = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true, ts: "1700000010.000100", channel: "C1" }));
+    await processSlackOutbound(f.env, "sout_1", post);
+    expect(JSON.parse(String(post.mock.lastCall![1]!.body))).toMatchObject({ channel: "C1", text: "from Shiba", thread_ts: slack.messages[2]!.ts });
+  });
+
   it("ends when somebody links the channel to the room", async () => {
     const f = await fixture();
     const key = await f.start();
@@ -246,6 +329,18 @@ describe("Slack import routes", () => {
     expect((await f.call(`/imports/${job!.jobId}/cancel`, {})).status).toBe(200);
     expect((await f.call("")).value.imports![0]!.status).toBe("cancelled");
     expect(await f.call(`/imports/${job!.jobId}/cancel`, {})).toMatchObject({ status: 409, value: { error: "slack_import_not_running" } });
+  });
+
+  it("lists every running copy and the last five that ended, without the rows of the older version", async () => {
+    const f = await fixture();
+    const row = f.sqlite.prepare(`INSERT INTO slack_import_jobs (job_id,tenant_id,workspace_id,room_id,slack_team_id,slack_channel_id,requested_by_user_id,status,cursor_ts,created_at,updated_at)
+      VALUES (?,?,?,'room1','T123','C1',?,?,?,?,?)`);
+    const add = (id: string, status: string, at: number, cursor: string | null = null) => row.run(id, COLLAB_TENANT_ID, f.workspaceId, OWNER, status, cursor, at, at);
+    for (let n = 1; n <= 7; n += 1) { add(`ended${n}`, "completed", n); add(`running${n}`, "running", n); }
+    add("sample", "completed", 99, "1700000000.000200");
+    expect((await f.call("")).value.imports!.map((job) => job.jobId)).toEqual([
+      ...[7, 6, 5, 4, 3, 2, 1].map((n) => `running${n}`), ...[7, 6, 5, 4, 3].map((n) => `ended${n}`),
+    ]);
   });
 
   it("is only for owners and admins, for a channel and for a room that they are in", async () => {

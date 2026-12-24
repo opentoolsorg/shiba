@@ -50,7 +50,6 @@ function optimisticMoveRank(tasks: readonly TeamWorkItem[], id: string, patch: W
   const column = tasks
     .filter((task) => task.id !== id && task.status === targetStatus)
     .sort((a, b) => orderValue(a) - orderValue(b) || a.id.localeCompare(b.id));
-  if (!moveRequested) return (column.at(-1) ? orderValue(column.at(-1)!) : 0) + MOVE_RANK_STEP;
   const after = patch.afterId ? column.find((task) => task.id === patch.afterId) : undefined;
   const before = patch.beforeId ? column.find((task) => task.id === patch.beforeId) : undefined;
   if (!after && !before) return (column.at(-1) ? orderValue(column.at(-1)!) : 0) + MOVE_RANK_STEP;

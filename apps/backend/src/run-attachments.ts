@@ -1,4 +1,4 @@
-// T69: owner-scoped, approval-hashed uploads; sandbox copies are re-hashed before use.
+// Owner-scoped, approval-hashed uploads; sandbox copies are re-hashed before use.
 import { MAX_RUN_ATTACHMENT_BYTES, RUN_ATTACHMENT_NAME, type RunAttachment, type RunSignal } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { scopedExec } from "./exec-allowlist.js";

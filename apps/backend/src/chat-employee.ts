@@ -51,7 +51,7 @@ export async function chatEmployeeRosterText(
 ): Promise<string> {
   if (!env.AGENT_AUDIT) return "Employee storage is not configured.";
   const orgId = resolveChatEmployeeOrgId(env, workspaceId);
-  const agents = (await listCustomAgents(env as never, orgId)).slice(0, 20);
+  const agents = (await listCustomAgents(env, orgId)).slice(0, 20);
   if (!agents.length) return "No employees are configured for this workspace yet. Create one in the dashboard, then route with `employee:<slug>`.";
   const rows = agents.map((agent) => `- ${agent.config.name?.trim() || agent.slug} (\`employee:${agent.slug}\`)`);
   return `Workspace employees:\n${rows.join("\n")}\nRoute a task with \`employee:<slug> <task>\`. Nothing runs before approval.`;

@@ -1,4 +1,4 @@
-import { isActiveStatus, type DelegatedRun } from "@shiba/shared";
+import type { DelegatedRun } from "@shiba/shared";
 import type { V1Context } from "./context.js";
 
 /** Metadata only: never project durable artifact bodies or storage keys. */

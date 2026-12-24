@@ -5,7 +5,7 @@ import { isValidSandboxId } from "./sandbox-routes.js";
 import { screenshotKeyFor } from "./screenshot.js";
 
 /**
- * T33: stored PR preview screenshots, served from the ATTACHMENTS bucket
+ * Stored PR preview screenshots, served from the ATTACHMENTS bucket
  * under `screenshots/{sandboxId}.png`. Same gate as every other read API —
  * the link in a published PR body resolves only for authenticated viewers.
  */

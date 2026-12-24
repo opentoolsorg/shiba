@@ -1,5 +1,5 @@
 /**
- * T31 — mid-run steering with the approval gate and cancellation intact.
+ * Mid-run steering with the approval gate and cancellation intact.
  *
  * A steering message targets an active (non-terminal: pending or running) run.
  *
@@ -200,7 +200,7 @@ export async function handleSteeringRequest(
         body: { error: error instanceof Error ? error.message : "Unsupported model route." },
       };
     }
-  } else if (run.route !== undefined) {
+  } else {
     route = run.route;
   }
 
@@ -234,7 +234,7 @@ export async function handleSteeringRequest(
         baseBranch: plan.effective.baseBranch,
         publishPullRequest: plan.effective.publishPullRequest,
         ...(route !== undefined ? { route } : {}),
-        // T68: same orchestrator, so the sealed env still opens; the new card shows its names for re-approval.
+        // Same orchestrator, so the sealed env still opens; the new card shows its names for re-approval.
         ...(run.envDigest !== undefined
           ? { envNames: run.envNames ?? [], envDigest: run.envDigest, envSealed: run.envSealed }
           : {}),
@@ -259,7 +259,6 @@ export async function handleSteeringRequest(
     };
   }
 
-  // Record escalation on the cancelled run
   const noted = appendSteeringNote(cancelled, {
     at: now,
     message: input.message,

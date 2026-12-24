@@ -2,6 +2,7 @@
  * Per-user ChatGPT (Codex) subscription credentials — encrypted auth.json at
  * rest on AGENT_AUDIT D1. Nothing in this module returns secret fields over HTTP.
  */
+import { sha256Hex } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import { parseCodexAuthJson } from "@shiba/shared";
 import { encryptSecret, decryptSecret, type VaultKey } from "./vault.js";
@@ -73,11 +74,6 @@ function jwtExp(accessToken: string): number | undefined {
   }
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 async function emailHashFromAuthJson(raw: string): Promise<string | null> {
   try {
     const parsed = JSON.parse(raw) as { tokens?: { id_token?: unknown } };
@@ -136,27 +132,6 @@ export async function saveUserSubscriptionAuthJson(
   };
 }
 
-export async function readUserSubscriptionStatus(
-  env: Env,
-  userId: string,
-  workspaceId = DEFAULT_WORKSPACE_ID,
-): Promise<SubscriptionCredentialStatus> {
-  await ensureSubscriptionCredentialSchema(env);
-  const row = await env.AGENT_AUDIT.prepare(
-    `SELECT account_email_hash, expires_at, saved_at FROM user_subscription_credentials
-     WHERE workspace_id = ? AND user_id = ? AND kind = ?`,
-  )
-    .bind(workspaceId, userId, OPENAI_SUBSCRIPTION_KIND)
-    .first<{ account_email_hash: string | null; expires_at: number | null; saved_at: number }>();
-  if (!row) return { connected: false };
-  return {
-    connected: true,
-    ...(row.account_email_hash ? { accountEmailHash: row.account_email_hash } : {}),
-    ...(row.expires_at !== null ? { expiresAt: row.expires_at } : {}),
-    savedAt: row.saved_at,
-  };
-}
-
 export async function deleteUserSubscriptionCredential(
   env: Env,
   userId: string,
@@ -186,15 +161,6 @@ export async function loadUserSubscriptionAuthJson(
     .first<{ auth_cipher: string }>();
   if (!row) return null;
   return decryptAuthJson(row.auth_cipher, env, workspaceId, userId, OPENAI_SUBSCRIPTION_KIND);
-}
-
-export async function persistUserSubscriptionAuthJson(
-  env: Env,
-  userId: string,
-  authJson: string,
-  workspaceId = DEFAULT_WORKSPACE_ID,
-): Promise<void> {
-  await saveUserSubscriptionAuthJson(env, userId, authJson, workspaceId);
 }
 
 function accessTokenExpMs(authJson: string): number {

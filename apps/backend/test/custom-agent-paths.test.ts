@@ -34,6 +34,11 @@ vi.mock("../src/team-routines-store.js", async (original) => ({
   ...await original<typeof import("../src/team-routines-store.js")>(),
   deleteRoutinesOfEmployee: async () => undefined,
 }));
+// employee-files.test.ts deletes the saved files of an employee for real.
+vi.mock("../src/employee-files.js", async (original) => ({
+  ...await original<typeof import("../src/employee-files.js")>(),
+  deleteAllEmployeeFiles: async () => undefined,
+}));
 vi.mock("../src/tools/browser-profiles.js", () => ({
   bootstrapBrowserProfileState: mocks.bootstrapProfiles,
   listBrowserProfileStates: mocks.listProfiles,

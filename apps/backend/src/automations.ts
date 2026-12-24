@@ -1,5 +1,5 @@
 /**
- * Automation trigger engine (PLAN T18).
+ * Automation trigger engine.
  *
  * Trigger model: 1–20 triggers OR'd together, at most one run per event.
  * An automation holds `{id, prompt, triggers[], repoUrl, enabled, runAs,
@@ -11,7 +11,7 @@
  *   Missed occurrences coalesce into one run, never a backlog.
  * - github — matched against the existing `/api/github/webhook` event
  *   (PR opened/pushed/merged, comments, reviews, labels, check runs).
- * - slack — matched against the P3 events endpoint; reuses burst grouping
+ * - slack — matched against the Slack events endpoint; reuses burst grouping
  *   upstream, so this layer only applies channel/author/text conditions.
  * - webhook — `POST /api/automations/{id}/trigger` with a per-automation
  *   secret. The secret is returned once on create and never again.
@@ -20,7 +20,8 @@
  * Pure and dependency-free (WebCrypto + Date only) so it runs in the
  * Worker, in Vitest, and anywhere else without modification.
  */
-import { InputError, parseGitHubRepoUrl } from "./security.js";
+import { InputError, parseGitHubRepoUrl, timingSafeEqualString } from "./security.js";
+import { randomHex } from "./mailbox-store.js";
 import { parseRoutineWatch, type RoutineWatch, type RoutineWatchState } from "./routine-watch.js";
 import { executionTargetSchema, type DryRunBlockedAction, type ExecutionTarget, type RoutineDeliveryReceipt, type RoutineDeliveryTarget } from "@shiba/shared";
 import { postSystemOne, readNoulAnswer, type TypeSafeFetch } from "./typesafe.js";
@@ -32,7 +33,7 @@ export const SCHEDULE_FLOOR_MINUTES = 5;
 export const AUTOMATION_CRON_TICK = "*/5 * * * *";
 
 /**
- * T19: an optional plain-language condition checked by a cheap model before
+ * An optional plain-language condition checked by a cheap model before
  * the run starts. Exact filters cannot express "only when it's actually a bug
  * report"; this can.
  */
@@ -83,7 +84,7 @@ export interface WebhookTrigger extends TriggerBase {
    * The Automations DO flushes the batch on the next cron tick after the window.
    */
   batchWindowSeconds?: number;
-  /** When true, emit WS09 outbound `automation.finished` after a terminal run. */
+  /** When true, emit outbound `automation.finished` after a terminal run. */
   terminalWebhook?: boolean;
 }
 
@@ -129,12 +130,12 @@ export interface Automation {
   /** Legacy stored preference. Every execution still requires human approval. */
   unattended?: boolean;
   unattendedRepos?: string[];
-  /** T20 run budget. Defaults to {@link DEFAULT_DAILY_RUN_LIMIT}. */
+  /** Run budget. Defaults to {@link DEFAULT_DAILY_RUN_LIMIT}. */
   dailyRunLimit?: number;
   /** Runs charged against the current UTC day, with that day's start. */
   runsToday?: number;
   runDayStartedAt?: number;
-  /** T19: the most recent gate refusal, kept so a skip is never silent. */
+  /** The most recent gate refusal, kept so a skip is never silent. */
   lastSkip?: { at: number; reason: string };
   /**
    * Mission flag: a standing goal evaluated on a cadence rather than a
@@ -154,7 +155,7 @@ export interface Automation {
   testRunBlocked?: DryRunBlockedAction[];
   /** Per schedule-trigger watch state (`t{triggerIndex}`), including baselines and failures. */
   watchStates?: Record<string, RoutineWatchState>;
-  /** Emit outbound WS09 `automation.finished` when the run reaches a terminal state. */
+  /** Emit outbound `automation.finished` when the run reaches a terminal state. */
   terminalWebhook?: boolean;
   /**
    * Where a completed scheduled run's report is posted after its approved run.
@@ -211,7 +212,7 @@ export interface GitHubAutomationEvent {
   branch?: string;
   author?: string;
   labels?: string[];
-  /** `x-github-delivery` header value — the command-receipt key (T41). */
+  /** `x-github-delivery` header value — the command-receipt key. */
   deliveryId?: string;
   /** pull_request head SHA — the review lane pins the run to this commit. */
   headSha?: string;
@@ -225,7 +226,7 @@ export interface SlackAutomationEvent {
   channel?: string;
   author?: string;
   text?: string;
-  /** Slack envelope `event_id` — the command-receipt key (T41). */
+  /** Slack envelope `event_id` — the command-receipt key. */
   eventId?: string;
 }
 
@@ -250,10 +251,6 @@ export interface MatchedTrigger {
   /** Concrete UTC minute selected from the timezone-aware scheduler window. */
   scheduleOccurrenceMs?: number;
 }
-
-// ---------------------------------------------------------------------------
-// Cron
-// ---------------------------------------------------------------------------
 
 const CRON_RANGES = [
   { min: 0, max: 59 }, // minute
@@ -297,7 +294,7 @@ function parseCronValue(
     return null;
   }
   const value = Number(token);
-  if (!Number.isInteger(value) || value < min || value > max) {
+  if (value < min || value > max) {
     return null;
   }
   // Normalize Sunday 7 → 0 so sets compare cleanly.
@@ -315,11 +312,7 @@ function parseCronField(
   isDow: boolean,
 ): Set<number> | null {
   const values = new Set<number>();
-  const parts = field.split(",");
-  if (parts.length === 0) {
-    return null;
-  }
-  for (const rawPart of parts) {
+  for (const rawPart of field.split(",")) {
     const part = rawPart.trim();
     if (part === "") {
       return null;
@@ -336,7 +329,7 @@ function parseCronField(
         return null;
       }
       step = Number(stepText);
-      if (!Number.isInteger(step) || step < 1 || step > max) {
+      if (step < 1 || step > max) {
         return null;
       }
     }
@@ -440,15 +433,12 @@ function matchesCron(parsed: ParsedCron, date: Date): boolean {
   }
   // Standard cron day semantics: when both dom and dow are restricted,
   // either matching fires; when one is `*`, the other decides.
-  let dayOk: boolean;
   if (parsed.domStar && parsed.dowStar) {
-    dayOk = true;
-  } else {
-    const domOk = !parsed.domStar && parsed.dom.has(date.getUTCDate());
-    const dowOk = !parsed.dowStar && parsed.dow.has(date.getUTCDay());
-    dayOk = domOk || dowOk;
+    return true;
   }
-  return dayOk;
+  const domOk = !parsed.domStar && parsed.dom.has(date.getUTCDate());
+  const dowOk = !parsed.dowStar && parsed.dow.has(date.getUTCDay());
+  return domOk || dowOk;
 }
 
 const DOW_INTL: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
@@ -486,15 +476,10 @@ function matchesCronZoned(parsed: ParsedCron, nowMs: number, timeZone: string, f
   if (!parsed.minute.has(parts.minute)) return false;
   if (!parsed.hour.has(parts.hour)) return false;
   if (!parsed.month.has(parts.month)) return false;
-  let dayOk: boolean;
-  if (parsed.domStar && parsed.dowStar) {
-    dayOk = true;
-  } else {
-    const domOk = !parsed.domStar && parsed.dom.has(parts.dom);
-    const dowOk = !parsed.dowStar && parsed.dow.has(parts.dow);
-    dayOk = domOk || dowOk;
-  }
-  return dayOk;
+  if (parsed.domStar && parsed.dowStar) return true;
+  const domOk = !parsed.domStar && parsed.dom.has(parts.dom);
+  const dowOk = !parsed.dowStar && parsed.dow.has(parts.dow);
+  return domOk || dowOk;
 }
 
 /**
@@ -558,10 +543,6 @@ export function nextScheduleOccurrenceMs(cron: string, fromMs: number, timeZone 
   }
   return null;
 }
-
-// ---------------------------------------------------------------------------
-// Trigger matching
-// ---------------------------------------------------------------------------
 
 function matchesCondition(value: string | undefined, allowed: string[] | undefined): boolean {
   if (!allowed || allowed.length === 0) {
@@ -647,18 +628,6 @@ export function matchSlackTrigger(trigger: SlackTrigger, event: SlackAutomationE
   return true;
 }
 
-/** Constant-time secret comparison. Length mismatch returns false. */
-function timingSafeEqualString(actual: string, expected: string): boolean {
-  if (actual.length !== expected.length) {
-    return false;
-  }
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) {
-    diff |= expected.charCodeAt(i) ^ actual.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
 /** True only when the automation carries a webhook trigger holding this secret. */
 export function verifyWebhookSecret(automation: Pick<Automation, "webhookSecret">, provided: string): boolean {
   if (!automation.webhookSecret) {
@@ -666,17 +635,6 @@ export function verifyWebhookSecret(automation: Pick<Automation, "webhookSecret"
   }
   return timingSafeEqualString(provided, automation.webhookSecret);
 }
-
-function randomHex(bytes: number): string {
-  const raw = crypto.getRandomValues(new Uint8Array(bytes));
-  return Array.from(raw)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-// ---------------------------------------------------------------------------
-// Lifecycle
-// ---------------------------------------------------------------------------
 
 export interface CreateAutomationInput {
   id?: string;
@@ -912,10 +870,6 @@ export function recordSkip(automation: Automation, reason: string, nowMs: number
   return { ...automation, lastSkip: { at: nowMs, reason } };
 }
 
-// ---------------------------------------------------------------------------
-// T19 run_when gate · T20 safety
-// ---------------------------------------------------------------------------
-
 /** Runs per automation per UTC day before the budget refuses. */
 export const DEFAULT_DAILY_RUN_LIMIT = 20;
 
@@ -986,7 +940,7 @@ export async function evaluateRunWhenTypeSafe(
 }
 
 /**
- * T19. TypeSafe Noul when `typeSafeApiKey` is set; otherwise Workers AI YES/NO.
+ * TypeSafe Noul when `typeSafeApiKey` is set; otherwise Workers AI YES/NO.
  * Fails closed: error, empty answer, or anything not clearly yes means no run.
  */
 export async function evaluateRunWhen(
@@ -1047,7 +1001,7 @@ export interface AutomationAuthorization {
 }
 
 /**
- * T20. The three required controls plus the kill switches, in one gate so a
+ * The three required controls plus the kill switches, in one gate so a
  * caller cannot apply two of three. `globalEnabled` is the
  * `AUTOMATIONS_ENABLED` var.
  */
@@ -1097,10 +1051,6 @@ export function parseAutomationWebhookPath(pathname: string): string | null {
   const id = match?.[1];
   return id && id.length > 0 ? id : null;
 }
-
-// ---------------------------------------------------------------------------
-// Storage + scheduled() fan-out
-// ---------------------------------------------------------------------------
 
 /**
  * In-memory store used by the `Automations` Durable Object, which holds

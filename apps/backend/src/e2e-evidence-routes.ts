@@ -5,7 +5,7 @@ import { isValidSandboxId } from "./sandbox-routes.js";
 import { e2eManifestKey } from "./browser-e2e/evidence-urls.js";
 
 /**
- * Phase 3: serve browser E2E manifests and frame PNGs from ATTACHMENTS.
+ * Serve browser E2E manifests and frame PNGs from ATTACHMENTS.
  * Same auth gate as preview screenshots — PR links resolve for signed-in viewers.
  */
 export async function handleE2eEvidence(request: Request, env: Env): Promise<Response | null> {
@@ -53,7 +53,7 @@ export async function handleE2eEvidence(request: Request, env: Env): Promise<Res
   return new Response(object.body, {
     headers: {
       "Content-Type": contentType,
-      "Content-Disposition": artifact === "manifest.json" ? "inline" : "inline",
+      "Content-Disposition": "inline",
       "Content-Length": String(object.size),
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",

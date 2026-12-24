@@ -340,10 +340,7 @@ export function AppNavRail({
             type="button"
             className="shiba-shell-icon"
             aria-label="Help & shortcuts"
-            onClick={() => {
-              onOpenShortcuts();
-              if (sheet) onClose?.();
-            }}
+            onClick={() => leave(onOpenShortcuts)}
           >
             <HelpCircle className="size-4" />
           </button>

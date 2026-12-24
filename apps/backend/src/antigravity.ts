@@ -1,7 +1,6 @@
 /**
- * T50 — worker routes for the antigravity-subscription flow
- * (PLAN.md §18.12). A dedicated handler module — NOT index.ts growth —
- * because this is the one provider whose sign-in cannot complete inside
+ * Worker routes for the antigravity-subscription flow. A dedicated handler
+ * module because this is the one provider whose sign-in cannot complete inside
  * the deployment's trust boundary: Google redirects to a loopback
  * listener inside a container the operator's browser cannot reach.
  *
@@ -10,7 +9,7 @@
  *   POST /api/antigravity/callback                          → {account, url}
  *
  * The callback route accepts the operator's pasted `http://127.0.0.1/…`
- * URL and hands it to the T47 controller's `deliverCallback` — owner-
+ * URL and hands it to the auth controller's `deliverCallback` — owner-
  * scoped, `waiting`-phase only, single-use. Validation and delivery live
  * in the provider; this module only authenticates the caller and maps
  * errors. A delivered callback never sets `succeeded` — verify()'s probe
@@ -30,7 +29,7 @@ function authError(reason: unknown): Response {
   );
 }
 
-/** The T47 controller for the request's account (name sanitized by the helper). */
+/** The auth controller for the request's account (name sanitized by the helper). */
 function controllerFor(env: Env, account: string) {
   return antigravitySubscriptionAuth(env, antigravitySubscriptionInstanceId({ authAccount: account }));
 }
@@ -106,7 +105,7 @@ export async function handleAntigravityCallback(
   }
   try {
     const result = await controller.deliverCallback(ownerSessionId, body.url.trim());
-    return Response.json({ ok: true, ...(result.message !== undefined ? { message: result.message } : {}) });
+    return Response.json({ ok: true, message: result.message });
   } catch (error) {
     if (error instanceof AntigravityCallbackError || error instanceof AuthFlowError) {
       return authError(error);

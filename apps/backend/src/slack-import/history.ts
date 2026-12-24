@@ -3,18 +3,22 @@ import type { WorkflowStep } from "cloudflare:workers";
 import { createSlackAdapter } from "../channels/slack/index.js";
 import type { Env } from "../env.js";
 import { log } from "../obs/log.js";
+import { SlackInstallationError } from "../slack-installations-crypto.js";
 import { slackBotToken } from "../slack-installations-store.js";
 import { copiedSlackMessageId, ensureSlackAuthor, slackMessageBody, slackTsMillis } from "../slack-sync.js";
 import {
-  isSlackPersonMessage, readSlackMessages, slackChannelPage, SlackRateLimited, SlackReadError, slackThreadReplies,
+  isSlackPersonMessage, readSlackMessages, slackChannelPage, SlackRateLimited, SlackReadError, slackRepliesPage,
   startsSlackThread, type SlackHistoryMessage, type SlackPersonMessage,
 } from "../slack-sync-backfill.js";
 import { activeLinkForChannel, connectionForWorkspace, isShibaSlackUpload, syncIdentityMap, upsertSyncIdentity } from "../sync-store.js";
-import { addSlackImportCount, endSlackImport, getSlackImport, type SlackImport, type SlackImportKey } from "./store.js";
+import {
+  addSlackImportCount, continueSlackImport, COPY_START, endSlackImport, getSlackImport,
+  type CopyPlace, type SlackImport, type SlackImportKey, type SlackImportParams,
+} from "./store.js";
 
-/** The smallest Cloudflare plan stops a workflow after 1,024 steps. */
-const MAX_STEPS = 1_000;
-const THREADS_PER_STEP = 5;
+/** Cloudflare limits the calls of one workflow instance, so a long copy goes on in a new instance. */
+const STEPS_PER_INSTANCE = 50;
+const THREAD_READS_PER_STEP = 5;
 const MESSAGES_PER_BATCH = 50;
 const RATE_LIMIT_WAITS = 5;
 
@@ -24,7 +28,7 @@ const CONNECT_AGAIN = "Slack no longer accepts the connection. Connect Slack aga
 const REFUSALS: Record<string, string> = {
   channel_not_found: NOT_VISIBLE,
   not_in_channel: NOT_VISIBLE,
-  missing_scope: "The Shiba app has no permission to read the history of this channel. Install it in Slack again.",
+  missing_scope: "The Shiba app cannot read this channel. Install it again with the permission channels:history, or groups:history for a private channel.",
   invalid_auth: CONNECT_AGAIN,
   token_revoked: CONNECT_AGAIN,
   account_inactive: CONNECT_AGAIN,
@@ -69,39 +73,33 @@ async function openImport(env: Env, key: SlackImportKey): Promise<OpenImport | n
 async function withSlack<T>(env: Env, key: SlackImportKey, work: (job: OpenImport, token: string) => Promise<T | null>): Promise<T | null> {
   const job = await openImport(env, key);
   if (!job) return null;
-  const token = await slackBotToken(env, job.workspaceId, job.slackTeamId);
   try {
-    return await work(job, token);
+    return await work(job, await slackBotToken(env, job.workspaceId, job.slackTeamId));
   } catch (error) {
-    const refusal = error instanceof SlackReadError ? REFUSALS[error.code] : undefined;
+    const refusal = error instanceof SlackInstallationError ? CONNECT_AGAIN : error instanceof SlackReadError ? REFUSALS[error.code] : undefined;
     if (!refusal) throw error;
     await endSlackImport(env, job, "failed", refusal);
     return null;
   }
 }
 
-interface CopiedPage {
-  /** Slack times of the messages on this page that started a thread. */
-  threads: string[];
-  /** Slack's cursor for the next page, or null after the last page. */
-  cursor: string | null;
-}
-
-export function copyChannelPage(env: Env, key: SlackImportKey, cursor: string | null, wait = sleep): Promise<CopiedPage | null> {
+/** Reads the missing replies first, then the next channel page. Returns the new place, or null when the copy is over. */
+export function copyNext(env: Env, key: SlackImportKey, place: CopyPlace, wait = sleep): Promise<CopyPlace | null> {
   return withSlack(env, key, async (job, token) => {
-    const page = await slackChannelPage(token, job.slackChannelId, cursor, patientRead(wait));
-    if (!await saveMessages(env, job, token, page.messages)) return null;
-    return { threads: page.messages.filter(startsSlackThread).map((message) => message.ts), cursor: page.hasMore ? page.cursor : null };
-  });
-}
-
-function copyThreads(env: Env, key: SlackImportKey, threads: string[]): Promise<true | null> {
-  return withSlack(env, key, async (job, token) => {
-    for (const ts of threads) {
-      const replies = await slackThreadReplies(token, job.slackChannelId, ts, patientRead(sleep));
-      if (!await saveMessages(env, job, token, replies)) return null;
+    const read = patientRead(wait);
+    if (place.threads.length === 0) {
+      const page = await slackChannelPage(token, job.slackChannelId, place.cursor, read);
+      if (!await saveMessages(env, job, token, page.messages)) return null;
+      return { cursor: page.hasMore ? page.cursor : null, threads: page.messages.filter(startsSlackThread).map((message) => message.ts), repliesCursor: null };
     }
-    return true;
+    let { threads, repliesCursor } = place;
+    for (let reads = 0; reads < THREAD_READS_PER_STEP && threads[0]; reads += 1) {
+      const page = await slackRepliesPage(token, job.slackChannelId, threads[0], repliesCursor, read);
+      if (!await saveMessages(env, job, token, page.messages)) return null;
+      repliesCursor = page.cursor;
+      if (!repliesCursor) threads = threads.slice(1);
+    }
+    return { cursor: place.cursor, threads, repliesCursor };
   });
 }
 
@@ -128,7 +126,7 @@ async function saveMessages(env: Env, job: OpenImport, token: string, found: Sla
     const batch = messages.slice(start, start + MESSAGES_PER_BATCH);
     const inserts = await Promise.all(batch.map((message) => insertCopy(env, job, message, authors.get(message.user)!, slackMessageBody(message.text, message.files, identities))));
     const threads = await Promise.all(batch.filter(isReply).map((message) => putInThread(env, job, message)));
-    const results = await env.AGENT_AUDIT.batch([...inserts, ...threads]);
+    const results = await env.AGENT_AUDIT.batch([...inserts, ...threads, keepLatestActivity(env, job)]);
     await addSlackImportCount(env, job, results.slice(0, inserts.length).reduce((sum, result) => sum + result.results.length, 0));
   }
   return true;
@@ -183,25 +181,31 @@ async function putInThread(env: Env, job: SlackImport, reply: SlackReply) {
   );
 }
 
+/** A database trigger shows each new message as the latest activity of an employee. A copied message is often older than that. */
+function keepLatestActivity(env: Env, job: SlackImport) {
+  return env.AGENT_AUDIT.prepare(
+    `UPDATE bot_room_activity SET (last_message_id,preview,last_speaker_actor_id,last_at)=(
+       SELECT latest.message_id,substr(latest.body,1,140),latest.sender_actor_id,latest.created_at FROM collaboration_messages latest
+       WHERE latest.tenant_id=?1 AND latest.workspace_id=?2 AND latest.room_id=?3 AND latest.deleted_at IS NULL
+       ORDER BY latest.created_at DESC,latest.message_id DESC LIMIT 1)
+     WHERE tenant_id=?1 AND workspace_id=?2 AND room_id=?3 AND last_speaker_actor_id LIKE 'slack:copy:%'`,
+  ).bind(job.tenantId, job.workspaceId, job.roomId);
+}
+
 /** Workflow steps keep their results, so no step returns the Slack token or a message. */
-export async function runSlackImport(env: Env, key: SlackImportKey, step: Pick<WorkflowStep, "do">): Promise<void> {
+export async function runSlackImport(env: Env, { part = 1, place = COPY_START, ...key }: SlackImportParams, step: Pick<WorkflowStep, "do">): Promise<void> {
   try {
-    let cursor: string | null = null;
-    for (let steps = 0; steps < MAX_STEPS;) {
-      const from: string | null = cursor;
-      const page = await step.do(`read-${steps++}`, { timeout: "30 minutes" }, (): Promise<CopiedPage | null> => copyChannelPage(env, key, from));
-      if (!page) return;
-      for (let start = 0; start < page.threads.length; start += THREADS_PER_STEP) {
-        const threads = page.threads.slice(start, start + THREADS_PER_STEP);
-        if (!await step.do(`read-${steps++}`, { timeout: "30 minutes" }, () => copyThreads(env, key, threads))) return;
-      }
-      if (!page.cursor) {
+    for (let steps = 0; steps < STEPS_PER_INSTANCE; steps += 1) {
+      const from = place;
+      const next = await step.do(`copy-${steps}`, { timeout: "30 minutes" }, (): Promise<CopyPlace | null> => copyNext(env, key, from));
+      if (!next) return;
+      if (next.cursor === null && next.threads.length === 0) {
         await step.do("completed", () => endSlackImport(env, key, "completed"));
         return;
       }
-      cursor = page.cursor;
+      place = next;
     }
-    await step.do("too-long", () => endSlackImport(env, key, "failed", "This channel has more history than one copy can take. The room has the newest messages."));
+    await step.do("continue", () => continueSlackImport(env, { ...key, part: part + 1, place }));
   } catch (error) {
     log.error("slack import failed", { jobId: key.jobId, error: error instanceof Error ? error.message : String(error) });
     await step.do("failed", () => endSlackImport(env, key, "failed", "Slack did not answer. Copy the history again: messages that are already in the room stay as they are."));

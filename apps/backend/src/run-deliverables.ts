@@ -277,10 +277,9 @@ function validateMarketingClaimsClosure(artifacts: readonly { path: string; cont
 }
 
 /**
- * Role-keyed deliverable verifier registry (step 2a): the verifierKind declared
+ * Role-keyed deliverable verifier registry: the verifierKind declared
  * in role-journey-contracts.ts dispatches here instead of path literals deciding
- * alone. Research behavior is unchanged — the registry is a dispatch layer over
- * the exact same validators. Operations remains declared-but-unimplemented.
+ * alone. Operations is declared-but-unimplemented.
  */
 export interface DeliverableVerifier {
   validateFile?: (path: string, content: string) => void;

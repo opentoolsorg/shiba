@@ -2,6 +2,7 @@ import { CheckSquare, ChevronDown } from "lucide-react";
 import type { JSX, KeyboardEvent, PointerEvent } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { statusLabel } from "../ui-helpers";
+import { personInitials } from "./collab/PersonAvatar";
 import { viewButtonClass } from "./ui/ViewChrome";
 import { compareWorkOrder } from "./work-order";
 import {
@@ -221,11 +222,6 @@ function dependencyArrow(from: { x: number; y: number }, to: { x: number; y: num
   return { path: `M${from.x} ${from.y} H${out} V${lane} H${back} V${to.y} H${into}`, head };
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "")).toUpperCase();
-}
-
 function progressOf(task: WorkTimelineTask): number {
   const status = task.status.toLowerCase();
   if (status === "done" || status === "completed") return 1;
@@ -307,7 +303,7 @@ function RowLabel({
           title={item.assigneeName}
           className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-(--border-1) text-[10px] font-semibold text-(--fg)"
         >
-          {initials(item.assigneeName)}
+          {personInitials(item.assigneeName)}
         </span>
       ) : (
         <span role="img" aria-label="Unassigned" title="Unassigned" className="hidden size-5 shrink-0 rounded-full border border-dashed border-(--border-3) sm:block" />

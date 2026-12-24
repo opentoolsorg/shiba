@@ -7,12 +7,12 @@ import { executeMeetingSummaryWorkflow, type MeetingSummaryWorkflowInput } from 
 import { queueMeetingPublicationApproval } from "../meeting-publication.js";
 import { generateSlackMedia, postSlackMediaResult, type SlackMediaResult, type SlackMediaWorkflowInput } from "../slack-media-output.js";
 import { runSlackImport } from "../slack-import/history.js";
-import type { SlackImportKey } from "../slack-import/store.js";
+import type { SlackImportParams } from "../slack-import/store.js";
 
 export type AutomationRunInput = { automationId: string; runId: string; commandId?: string };
 
-export class SlackImportWorkflow extends WorkflowEntrypoint<Env, SlackImportKey> {
-  async run(event: WorkflowEvent<SlackImportKey>, step: WorkflowStep): Promise<void> {
+export class SlackImportWorkflow extends WorkflowEntrypoint<Env, SlackImportParams> {
+  async run(event: WorkflowEvent<SlackImportParams>, step: WorkflowStep): Promise<void> {
     await runSlackImport(this.env, event.payload, step);
   }
 }

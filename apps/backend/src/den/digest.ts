@@ -31,9 +31,6 @@ export function buildDenDigest(
   };
 }
 
-/** @deprecated Use {@link buildDenDigest}. */
-export const buildCaptainDigest = buildDenDigest;
-
 export function buildPackFromRuns(runs: DelegatedRun[]): DenPackEntry[] {
   return runs
     .filter((run) => run.subagentPath !== undefined || run.parentRunId === undefined)
@@ -48,6 +45,3 @@ export function buildPackFromRuns(runs: DelegatedRun[]): DenPackEntry[] {
     }))
     .sort((a, b) => a.updatedAt - b.updatedAt);
 }
-
-/** @deprecated Use {@link buildPackFromRuns}. */
-export const buildCrewFromRuns = buildPackFromRuns;

@@ -1,6 +1,6 @@
 /**
- * Agent token store (megaplan task 4): per-agent bearer tokens for the
- * `/mcp` gateway (T5), backed by the `AGENT_TOKENS` KV namespace.
+ * Agent token store: per-agent bearer tokens for the
+ * `/mcp` gateway, backed by the `AGENT_TOKENS` KV namespace.
  *
  * Storage: the raw token is hashed with SHA-256 and the record lives under
  * `tok_<sha256hex>` — the token itself is never stored, so a KV read (an
@@ -57,12 +57,12 @@ export class ScopeError extends Error {
   }
 }
 
+export type TokenKind = "agent" | "api_key";
+
 /**
  * What KV holds per token. The raw token is deliberately absent — only its
  * SHA-256 (in the key) is needed to find this record again.
  */
-export type TokenKind = "agent" | "api_key";
-
 export interface TokenRecord {
   principal: string;
   scopes: Scope[];

@@ -1,16 +1,13 @@
 /** PKCE helpers for provider OAuth (S256). */
-
-function base64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
+import { bytesToBase64Url } from "../agent-host-crypto.js";
 
 export function randomBase64Url(byteLength: number): string {
-  return base64url(crypto.getRandomValues(new Uint8Array(byteLength)));
+  return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(byteLength)));
 }
 
 export async function pkceChallengeS256(verifier: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return base64url(new Uint8Array(digest));
+  return bytesToBase64Url(new Uint8Array(digest));
 }
 
 export async function generatePkce(): Promise<{ verifier: string; challenge: string }> {

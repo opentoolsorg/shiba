@@ -106,8 +106,16 @@ describe("SlackSyncSection", () => {
     expect(await screen.findByText("Shiba is copying this channel into this room now.")).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("Slack channel ID").value).toBe(" C9 ");
 
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    expect(await screen.findByText("Stopped · 120 messages")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Slack channel ID"), { target: { value: "C8" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // The page also reads the list again after a refusal.
+    imports[0] = { ...imports[0]!, importedCount: 130 };
+    fireEvent.click(screen.getByRole("button", { name: "Copy history once" }));
+    expect(await screen.findByText("Copying · 130 messages")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop the copy of C9" }));
+    expect(await screen.findByText("Stopped · 130 messages")).toBeTruthy();
     expect(posts.at(-1)?.path).toBe("/api/slack/sync/imports/sij_1/cancel");
   });
 });

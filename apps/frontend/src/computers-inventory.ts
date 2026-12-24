@@ -63,7 +63,7 @@ function collect<T>(settled: PromiseSettledResult<T[]>[], signal: AbortSignal, n
   signal.throwIfAborted();
   const items = settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
   const skipped = settled.filter((result) => result.status === "rejected").length;
-  if (items.length === 0 && skipped > 0 && skipped === settled.length) {
+  if (skipped > 0 && skipped === settled.length) {
     throw new Error("None of the lookups succeeded.");
   }
   return sourceState("ready", { items, skipped, notice });

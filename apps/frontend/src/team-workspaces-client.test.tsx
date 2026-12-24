@@ -74,6 +74,20 @@ describe("team workspace client", () => {
     });
     expect(localStorage.length).toBe(0);
   });
+  it.each([
+    [200, { name: "TimeoutError" }],
+    [403, { status: 403 }],
+  ])("ends a %s answer whose body stops at the time limit", async (status, failure) => {
+    const limit = new AbortController();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({
+      start(stream) { limit.signal.addEventListener("abort", () => stream.error(limit.signal.reason)); },
+    }), { status })));
+    const request = teamWorkspaceRequest("/api/workspaces", { signal: limit.signal });
+    const ended = expect(request).rejects.toMatchObject(failure);
+    await new Promise((resolve) => setTimeout(resolve));
+    limit.abort(new DOMException("signal timed out", "TimeoutError"));
+    await ended;
+  });
   it("selects only server-listed memberships and restores selection for that actor", async () => {
     vi.stubGlobal(
       "fetch",

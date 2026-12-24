@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { PanelLeft, PanelRight, Users } from "lucide-react";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
-import { employeeRole, starterTasks, type EmployeeRole } from "../employee-roles";
+import { employeeRole, type EmployeeRole } from "../employee-roles";
 import { AgentAvatar as BaseAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
 import { QUIET_BUTTON } from "./ui/button-classes";
 import { ViewHeader, viewButtonClass } from "./ui/ViewChrome";
-import { teamWorkspaceHeaders } from "../team-workspaces-client";
 
 const quietButton = QUIET_BUTTON;
 

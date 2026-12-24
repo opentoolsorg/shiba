@@ -12,6 +12,23 @@ export interface SlackImportKey {
   jobId: string;
 }
 
+/** Where a copy goes on. Each workflow step returns it. */
+export interface CopyPlace {
+  /** Slack's cursor for the next channel page: empty for the first page, null after the last one. */
+  cursor: string | null;
+  /** Slack times of the messages whose replies are still missing. */
+  threads: string[];
+  /** Slack's cursor in the first of these threads. */
+  repliesCursor: string | null;
+}
+export const COPY_START: CopyPlace = { cursor: "", threads: [], repliesCursor: null };
+
+/** A long copy uses more than one workflow instance. The first one has only the key. */
+export interface SlackImportParams extends SlackImportKey {
+  part?: number;
+  place?: CopyPlace;
+}
+
 export interface SlackImport extends SlackImportKey, SlackImportJob {
   slackTeamId: string;
 }
@@ -39,10 +56,12 @@ export async function getSlackImport(env: Db, key: SlackImportKey): Promise<Slac
   return row && { ...importJob(row), tenantId: key.tenantId, workspaceId: key.workspaceId, slackTeamId: String(row.slack_team_id) };
 }
 
-/** Running copies first, so that each one can be stopped. A `pending` row is from an older version, and nothing runs it. */
+/** All running copies, so that each one can be stopped, and the last five that ended. Only the older version wrote `pending` or `cursor_ts`, and it copied nothing. */
 export async function listSlackImports(env: Db, tenantId: string, workspaceId: string): Promise<SlackImportJob[]> {
   const rows = await env.AGENT_AUDIT.prepare(
-    "SELECT * FROM slack_import_jobs WHERE tenant_id=? AND workspace_id=? AND status<>'pending' ORDER BY status='running' DESC, created_at DESC LIMIT 5",
+    `WITH jobs AS (SELECT * FROM slack_import_jobs WHERE tenant_id=? AND workspace_id=? AND status<>'pending' AND cursor_ts IS NULL)
+     SELECT * FROM jobs WHERE status='running' OR job_id IN (SELECT job_id FROM jobs WHERE status<>'running' ORDER BY created_at DESC LIMIT 5)
+     ORDER BY status='running' DESC, created_at DESC`,
   )
     .bind(tenantId, workspaceId)
     .all<Record<string, unknown>>();
@@ -68,6 +87,16 @@ export async function startSlackImport(
   } catch (error) {
     await endSlackImport(env, key, "failed", "The copy could not start. Try again.");
     throw error;
+  }
+}
+
+/** A step can run again after it started the instance, so an instance that is already there is fine. */
+export async function continueSlackImport(env: Pick<Env, "SLACK_IMPORT_WORKFLOW">, params: SlackImportParams & { part: number }): Promise<void> {
+  if (!env.SLACK_IMPORT_WORKFLOW) throw new SlackInstallationError("slack_import_unavailable", 503);
+  try {
+    await env.SLACK_IMPORT_WORKFLOW.create({ id: `slack-import-${params.jobId}-${params.part}`, params });
+  } catch (error) {
+    if (!String(error).includes("already_exists")) throw error;
   }
 }
 

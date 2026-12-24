@@ -85,7 +85,7 @@ export async function readSlackInstallationCredential(env: SlackInstallationEnv,
 /** The bot token of the Slack workspace that this Shiba workspace installed. */
 export async function slackBotToken(env: SlackInstallationEnv, workspaceId: string, teamId: string): Promise<string> {
   const installation = await activeSlackInstallationForTeam(env, slackOAuthConfiguration(env).appId, teamId);
-  if (installation?.workspaceId !== workspaceId) throw new Error("Slack installation is unavailable.");
+  if (installation?.workspaceId !== workspaceId) throw new SlackInstallationError("slack_installation_unavailable");
   return (await readSlackInstallationCredential(env, installation)).token;
 }
 export async function installationDigest(row: SlackInstallationRow): Promise<string> { return hashToolArgs({ ...installationSnapshot(row), activationExpiresAt: row.activation_expires_at }); }

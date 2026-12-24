@@ -3,7 +3,7 @@ import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-aut
 import { skillDraftGrant, skillManagerRequired, skillTeamGrant, withCurrentSkillAuthority } from "./team-skill-authority.js";
 import { resolveUserId } from "./request-auth.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
-import { methodNotAllowed } from "./route-utils.js";
+import { methodNotAllowed, parseJson } from "./route-utils.js";
 import {
   activateSkill,
   createSkill,
@@ -44,17 +44,6 @@ function pageNumber(value: string | null, fallback: number, max: number): number
   if (!/^\d+$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= max ? parsed : null;
-}
-
-async function parseJson(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const value: unknown = await request.json();
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 function parseSkillContent(body: Record<string, unknown>): { name: string; instructions: string; sourceUrl?: string } | null {

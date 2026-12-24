@@ -6,6 +6,7 @@ import type { Env } from "./env.js";
 import { resolveRequestIdentity } from "./request-auth.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-auth.js";
 import { orchestratorNames } from "./operational-inbox-routes.js";
+import { clip } from "./operational-inbox.js";
 import { listCustomAgents } from "./custom-agents-store.js";
 import { JobsStore } from "./jobs/jobs-store.js";
 import { listNotes } from "./notes/notes-store.js";
@@ -67,11 +68,6 @@ async function readRunStates(env: Env, names: string[], owner: string, sharedNam
     for (const run of state.runs) if (!run.archivedAt && !byId.get(run.runId)?.byteLinks) byId.set(run.runId, run);
   }
   return { runs: [...byId.values()], failed };
-}
-
-function clip(text: string | undefined, length = 140) {
-  const clean = (text ?? "").replace(/\s+/g, " ").trim();
-  return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
 }
 
 function runContext(run: LibraryRun, agents: Map<string, string>, automations: Map<string, string>) {

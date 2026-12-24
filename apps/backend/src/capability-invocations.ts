@@ -209,7 +209,7 @@ export async function claimEmployeeActionInvocation(
     ]);
     const existing = await getCapabilityInvocationByIdempotencyKey(env, {
       orgId: input.orgId, principal: input.principal, idempotencyKey: input.idempotencyKey,
-      ...(input.now !== undefined ? { now: input.now } : {}),
+      now: input.now,
     });
     if (existing) {
       if (existing.tool !== input.tool || existing.argsHash !== input.argsHash) return { kind: "payload_conflict" };
@@ -280,21 +280,6 @@ export async function finishCapabilityInvocationApproval(
     return typeof result.meta?.changes === "number" ? result.meta.changes : 0;
   } catch {
     return 0;
-  }
-}
-
-export async function resolveDispatchingAsUnknown(
-  env: CapabilityInvocationEnv,
-  invocationId: string,
-  now = Date.now(),
-): Promise<void> {
-  try {
-    await env.AGENT_AUDIT.prepare(
-      `UPDATE capability_invocations SET status = 'unknown_outcome', updated_at = ?
-       WHERE invocation_id = ? AND status = 'dispatching' AND updated_at <= ?`,
-    ).bind(now, invocationId, now - CAPABILITY_INVOCATION_UNKNOWN_AFTER_MS).run();
-  } catch {
-    // A persisted dispatching row remains visible and is projected as unknown_outcome after its lease.
   }
 }
 

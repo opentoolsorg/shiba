@@ -1,5 +1,5 @@
 /**
- * Slack context for T13: repo resolution, burst grouping, thread controls,
+ * Slack context: repo resolution, burst grouping, thread controls,
  * and bounded/redacted context gathering.
  *
  * Repo resolution never guesses: (1) a GitHub URL in the mention or thread,

@@ -14,6 +14,7 @@ import { isTeamWorkspaceId } from "@shiba/shared";
 import { z } from "zod";
 import type { Env } from "./env.js";
 import type { ToolRegistry } from "./mcp-gateway.js";
+import { errorResult, jsonResult } from "./mcp-tool-result.js";
 import { employeeDispatchRefusal } from "./mcp-notes-tools.js";
 import { normalizeTeamWorkspaceEmail, getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import {
@@ -72,14 +73,6 @@ export const TASK_TOOL_INPUTS = {
   [TASKS_UPDATE_TOOL]: tasksUpdateArgsSchema,
   [TASKS_COMMENT_TOOL]: tasksCommentArgsSchema,
 } as const;
-
-function textResult(payload: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
-}
-
-function errorResult(text: string): CallToolResult {
-  return { content: [{ type: "text", text }], isError: true };
-}
 
 function taskSummary(task: TeamWorkTask) {
   return {
@@ -156,7 +149,7 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
         ? (await listArchivedTeamWorkProposals(env, scope.workspaceId, scope.actorId)).map(taskSummary)
         : [];
       const limit = parsed.data.limit ?? 50;
-      return textResult({
+      return jsonResult({
         workspaceId: scope.workspaceId, tasks: tasks.slice(0, limit).map(taskSummary),
         returned: Math.min(tasks.length, limit), truncated: truncated || tasks.length > limit,
         dismissedProposals,
@@ -204,7 +197,7 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
         const task = Object.keys(followup).length
           ? await updateTeamWorkTask(env, scope.workspaceId, created.taskId, scope.actorId, followup, scope.authority)
           : created;
-        return textResult({ task: taskSummary(task) });
+        return jsonResult({ task: taskSummary(task) });
       } catch (error) {
         return storeFailure(error);
       }
@@ -229,7 +222,7 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
       try {
         if (!await humanAssigneesAreMembers(env, scope.workspaceId, parsed.data.patch)) return errorResult("Owner and reviewer must be workspace members.");
         const task = await updateTeamWorkTask(env, scope.workspaceId, parsed.data.taskId, scope.actorId, parsed.data.patch, scope.authority);
-        return textResult({ task: taskSummary(task) });
+        return jsonResult({ task: taskSummary(task) });
       } catch (error) {
         return storeFailure(error);
       }
@@ -253,7 +246,7 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
       if (!isAuthority(scope)) return scope;
       try {
         const task = await commentTeamWorkTask(env, scope.workspaceId, parsed.data.taskId, scope.actorId, parsed.data.text);
-        return textResult({ task: taskSummary(task) });
+        return jsonResult({ task: taskSummary(task) });
       } catch (error) {
         return storeFailure(error);
       }

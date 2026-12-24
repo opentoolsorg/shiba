@@ -68,7 +68,7 @@ export function installSkillBundle(
     method: "POST",
     workspaceId: options.workspaceId,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sha256, ...(options.bundle ? { bundle: options.bundle } : {}) }),
+    body: JSON.stringify({ sha256, bundle: options.bundle }),
   });
 }
 

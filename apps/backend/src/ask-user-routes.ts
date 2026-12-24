@@ -2,7 +2,7 @@ import { askUserAnswerSchema } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { answerAskUser, AskUserError, getPendingAskUser } from "./ask-user-store.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
-import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
+import { isAuthorizedRequest } from "./request-auth.js";
 import { resolveRunStoreTarget } from "./runs-routes.js";
 
 const json = (body: unknown, status = 200) =>

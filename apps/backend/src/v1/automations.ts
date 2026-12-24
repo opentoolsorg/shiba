@@ -1,6 +1,7 @@
 import type { Automation, AutomationTrigger, ScheduleTrigger } from "../automations.js";
 import { computeNextRunAt, normalizeScheduleTrigger, type StructuredSchedule } from "../automation-schedules.js";
 import { automationsStub } from "../automations-stub.js";
+import { isRecord } from "../security.js";
 import type { V1Context } from "./context.js";
 
 type PublicAutomation = Omit<Automation, "webhookSecret"> & { hasWebhookSecret: boolean };
@@ -24,8 +25,6 @@ const EVENT_KINDS: Record<string, AutomationTrigger> = {
 const UNSUPPORTED = ["modelId", "workflow", "conditions", "sentryBindingId", "sentryTriggerPolicy", "slack", "targetThreadId", "maxSpendPerThreadMicros"];
 const CREATE_KEYS = new Set([...UNSUPPORTED, "triggers", "eventKind", "isDraft", "name", "repoFullName", "enabled", "triggerKind", "schedule", "prompt", "clientOperationId"]);
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const iso = (ms: number | undefined) => ms === undefined ? null : new Date(ms).toISOString();
 
 // Project id = the GitHub repoUrl (as threads.ts reports it); `owner/repo` is accepted.
@@ -54,15 +53,13 @@ function toPublicAutomation(automation: PublicAutomation, projectId: string) {
       ? { mode: "cron", expression: trigger.cron, timezone: trigger.timezone ?? "UTC" }
       : null }));
   const first = triggers[0];
+  const schedule = automation.triggers.find((t): t is ScheduleTrigger => t.kind === "schedule");
   return { id: automation.id, projectId, repoFullName: automation.repoUrl.replace(/^https:\/\/github\.com\//, ""),
     name: automation.name ?? automation.prompt.split("\n")[0]!.trim().slice(0, 120), enabled: automation.enabled, prompt: automation.prompt,
     triggerKind: first?.triggerKind ?? "webhook", eventKind: first?.eventKind ?? null, schedule: first?.schedule ?? null, triggers,
     modelId: null, workflow: null, conditions: null, sentryBindingId: null, sentryTriggerPolicy: null, targetThreadId: null,
     isDraft: false, maxSpendPerThreadMicros: null, webhookTokenPrefix: null,
-    nextRunAt: (() => {
-      const schedule = automation.triggers.find((t): t is ScheduleTrigger => t.kind === "schedule");
-      return automation.enabled && schedule ? iso(computeNextRunAt(schedule) ?? undefined) : null;
-    })(),
+    nextRunAt: automation.enabled && schedule ? iso(computeNextRunAt(schedule) ?? undefined) : null,
     lastRunAt: iso(automation.lastTriggeredAt) };
 }
 
@@ -87,7 +84,7 @@ function toTrigger(raw: Record<string, unknown>): AutomationTrigger | Response {
   if (raw.triggerKind === "schedule") {
     const schedule = raw.schedule;
     if (raw.eventKind !== undefined && raw.eventKind !== null) return invalid();
-    if (!isObject(schedule)) return invalid("schedule triggers need a schedule.");
+    if (!isRecord(schedule)) return invalid("schedule triggers need a schedule.");
     if (schedule.mode === "interval") {
       return notImplemented("Interval schedules are not supported on the v1 automations API.");
     }
@@ -158,7 +155,7 @@ async function jsonBody(ctx: V1Context): Promise<Record<string, unknown> | null>
   try {
     const text = await ctx.request.text();
     const parsed: unknown = text ? JSON.parse(text) : {};
-    return isObject(parsed) ? parsed : null;
+    return isRecord(parsed) ? parsed : null;
   } catch { return null; }
 }
 
@@ -201,9 +198,10 @@ export async function handleAutomations(ctx: V1Context): Promise<Response | null
     }
     if (action === "status") {
       const statuses = (await list()).map((automation) => {
-        const latest = executions(automation, projectId)[0];
+        const recent = executions(automation, projectId);
+        const latest = recent[0];
         // runCount is lifetime, not 30-day, and run outcomes are not tracked back here.
-        return { automationId: automation.id, recentExecutions: executions(automation, projectId).map(({ id, status, createdAt }) => ({ id, status, runStatus: null, createdAt })),
+        return { automationId: automation.id, recentExecutions: recent.map(({ id, status, createdAt }) => ({ id, status, runStatus: null, createdAt })),
           lastStatus: latest?.status ?? null, lastRunStatus: null, lastError: latest?.error ?? null,
           lastExecutionAt: latest?.createdAt ?? null, runs30d: automation.runCount, succeeded30d: 0 };
       });
@@ -220,7 +218,7 @@ export async function handleAutomations(ctx: V1Context): Promise<Response | null
       if (body.isDraft === true) unsupported.push("isDraft");
       if (unsupported.length) return notImplemented(`Unsupported automation fields: ${unsupported.join(", ")}.`);
       const rawTriggers = body.triggers === undefined ? [body] : body.triggers;
-      if (!Array.isArray(rawTriggers) || rawTriggers.length === 0 || !rawTriggers.every(isObject)) return invalid();
+      if (!Array.isArray(rawTriggers) || rawTriggers.length === 0 || !rawTriggers.every(isRecord)) return invalid();
       const triggers: AutomationTrigger[] = [];
       for (const raw of rawTriggers) {
         const trigger = toTrigger(raw);

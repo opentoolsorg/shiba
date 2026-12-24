@@ -1,5 +1,4 @@
 import { verifySlackRequest, postSlackMessageWithReceipt, SlackPostRejectedError } from "./slack.js";
-import { activeSlackInstallationForTeam, readSlackInstallationCredential, slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { openSlackSecret } from "./slack-installations-crypto.js";
 import {
   activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, isShibaSlackUpload, mappedThreadRoot, markInboundEvent,
@@ -73,9 +72,17 @@ async function ensureSlackAgentAuthor(env: Db, scope: { tenantId: string; worksp
 export async function syncedSlackMessageId(tenantId: string, workspaceId: string, channelId: string, ts: string): Promise<string> {
   return `smsg_${await sha(`${tenantId}:${workspaceId}:slack:${channelId}:${ts}`)}`;
 }
-/** One message copied by a Slack import. The room is part of the id, so two rooms can each have a copy. */
+/**
+ * One message copied by a Slack import. The room is part of the id, so two rooms can each have a copy.
+ * The room sorts messages of the same millisecond by id, so the id starts with the exact Slack time.
+ */
 export async function copiedSlackMessageId(tenantId: string, workspaceId: string, roomId: string, channelId: string, ts: string): Promise<string> {
-  return `smsg_${await sha(`${tenantId}:${workspaceId}:slack-copy:${roomId}:${channelId}:${ts}`)}`;
+  return `smsg_${ts.replace(".", "-")}_${await sha(`${tenantId}:${workspaceId}:slack-copy:${roomId}:${channelId}:${ts}`)}`;
+}
+/** The Slack time of a message that an import copied from this channel, or undefined for any other message. */
+async function copiedSlackTs(tenantId: string, workspaceId: string, roomId: string, channelId: string, messageId: string): Promise<string | undefined> {
+  const ts = /^smsg_(\d+-\d+)_/.exec(messageId)?.[1]?.replace("-", ".");
+  return ts && messageId === await copiedSlackMessageId(tenantId, workspaceId, roomId, channelId, ts) ? ts : undefined;
 }
 export function slackMessageBody(text: string, files: unknown, identities: Parameters<typeof slackMrkdwnToCollaboration>[1]): string {
   return [slackMrkdwnToCollaboration(text, identities), slackFileNote(files)].filter(Boolean).join("\n");
@@ -292,9 +299,10 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     const deleteMessage = (messageId: string) => env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=?, deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
       .bind(now, now, tenantId, workspaceId, messageId).run();
     if (!mapped) {
-      await deleteMessage(await copiedSlackMessageId(tenantId, workspaceId, link.roomId, mapChannelId, deletedTs));
+      const copiedId = await copiedSlackMessageId(tenantId, workspaceId, link.roomId, mapChannelId, deletedTs);
+      const copied = (await deleteMessage(copiedId)).meta.changes > 0;
       await recordDeletedBeforeArrival(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: mapChannelId, externalTs: deletedTs, roomId: link.roomId,
-        messageId: await syncedSlackMessageId(tenantId, workspaceId, mapChannelId, deletedTs), now });
+        messageId: copied ? copiedId : await syncedSlackMessageId(tenantId, workspaceId, mapChannelId, deletedTs), now });
     } else if (String(mapped.room_id) === link.roomId) {
       await deleteMessage(String(mapped.message_id));
       await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, deletedTs, now);
@@ -420,7 +428,9 @@ export async function processSlackOutbound(env: Env, outboundId: string, fetchIm
     if (outbound.thread_root_message_id) {
       const root = await env.AGENT_AUDIT.prepare("SELECT external_message_id FROM sync_message_map WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?")
         .bind(outbound.tenant_id, outbound.workspace_id, outbound.room_id, outbound.thread_root_message_id).first<{ external_message_id: string }>();
-      threadTs = root?.external_message_id;
+      // A new link maps the copied messages page by page, and a reply can come before that.
+      threadTs = root?.external_message_id
+        ?? await copiedSlackTs(String(outbound.tenant_id), String(outbound.workspace_id), String(outbound.room_id), String(outbound.external_channel_id), String(outbound.thread_root_message_id));
     }
     const token = await memberToken(env, account);
     // The durable outbound id rides in Slack metadata/client_msg_id; the returned

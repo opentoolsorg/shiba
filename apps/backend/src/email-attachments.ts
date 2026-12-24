@@ -15,6 +15,7 @@
 import { flag } from "./config/flags.js";
 import type { Env } from "./env.js";
 import { InputError } from "./security.js";
+import { hex } from "./security/signing.js";
 
 /** Shiba's own caps, below the provider's message limit after base64 growth. */
 export const EMAIL_ATTACHMENT_MAX_FILES = 10;
@@ -145,10 +146,6 @@ export async function freezeEmailAttachments(
     throw new InputError(`Attachments exceed ${EMAIL_ATTACHMENT_MAX_BYTES / (1024 * 1024)} MB in total.`);
   }
   return list;
-}
-
-function hex(buffer: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**

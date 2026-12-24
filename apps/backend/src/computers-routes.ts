@@ -1,5 +1,5 @@
 /**
- * T52 `/api/computers` — the dashboard's view of the paired daemon fleet.
+ * `/api/computers` — the dashboard's view of the paired daemon fleet.
  * Dashboard-auth only (Access identity, same gate as /api/approvals); the
  * daemon bearer never reaches here and no chat surface routes to it.
  *   GET  /api/computers               → {computers: ConnectedComputer[]}

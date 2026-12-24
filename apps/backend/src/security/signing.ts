@@ -16,7 +16,7 @@ export function legacySigningFallback(env: SigningEnv): boolean {
   }
   return enabled;
 }
-function hex(bytes: ArrayBuffer): string {
+export function hex(bytes: ArrayBuffer): string {
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 async function derived(secret: string, purpose: string): Promise<CryptoKey> {

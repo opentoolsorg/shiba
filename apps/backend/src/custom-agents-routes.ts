@@ -39,6 +39,9 @@ import {
   listBrowserProfileStates,
   revokeBrowserProfileStates,
 } from "./tools/browser-profiles.js";
+import { handleEmployeeBrowser } from "./tools/browser-routes.js";
+import { deleteAllEmployeeFiles, EmployeeFilesError } from "./employee-files.js";
+import { handleEmployeeFiles } from "./employee-files-routes.js";
 import { assertPublicBrowserUrl } from "./tools/browser-url.js";
 import { handleSlackEmployeeRoute, SLACK_EMPLOYEE_ROUTE } from "./slack-employee-routes.js";
 import { revokeSlackConnectionsForEmployee } from "./slack-employee-store.js";
@@ -103,7 +106,7 @@ export async function handleCustomAgents(
   if (EMPLOYEE_BUILDER_ROUTE.test(url.pathname)) return handleEmployeeBuilder(request, env, auth);
 
   const browserProfilesRoute = url.pathname.match(
-    /^\/api\/custom-agents\/([^/]+)\/browser-profiles\/?$/,
+    /^\/api\/custom-agents\/([^/]+)\/(browser-profiles|browser|files)\/?$/,
   );
   if (browserProfilesRoute) {
     let profileAgentId: string;
@@ -118,6 +121,11 @@ export async function handleCustomAgents(
       includeArchived: true,
     });
     if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+    if (browserProfilesRoute[2] === "files") {
+      // Team tasks run in shared rooms, and those keep no private files.
+      if (auth.workspace) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+      return handleEmployeeFiles(request, env, { orgId: auth.orgId, employeeId: agent.id });
+    }
     if (auth.workspace) {
       const userId = auth.principal?.principal ?? auth.workspace.userId;
       if (
@@ -128,6 +136,8 @@ export async function handleCustomAgents(
       }
     }
     const profile = { orgId: auth.orgId, employeeId: agent.id };
+    if (browserProfilesRoute[2] === "browser")
+      return handleEmployeeBrowser(request, env, profile, agent.version);
     if (request.method === "GET") {
       return Response.json(
         { ok: true, profiles: await listBrowserProfileStates(env, profile) },
@@ -549,16 +559,20 @@ export async function handleCustomAgents(
       const agent = await getCustomAgentById(env, auth.orgId, agentId, { includeArchived: true });
       if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
       await retireDeletedEmployeeEmail(env, agent, async () => {
-        // First, because nobody can reach the routines of a deleted employee. When this fails, the person can delete again.
+        // First, because nobody can reach the routines and files of a deleted employee. When this fails, the person can delete again.
         await deleteRoutinesOfEmployee(env, auth.orgId, agentId);
+        await deleteAllEmployeeFiles(env, auth.orgId, agentId);
         await deleteCustomAgent(env, auth.orgId, agentId);
         await revokeBrowserProfileStates(env, { orgId: auth.orgId, employeeId: agentId }).catch(
           () => 0,
         );
         await revokeSlackConnectionsForEmployee(env, auth.orgId, agentId).catch(() => undefined);
+        // A task that was still running can have saved files after the first pass. From here on, no task can.
+        await deleteAllEmployeeFiles(env, auth.orgId, agentId).catch(() => undefined);
       });
       return Response.json({ ok: true });
-    } catch {
+    } catch (error) {
+      if (error instanceof EmployeeFilesError) return Response.json({ ok: false, error: error.message }, { status: 503 });
       return Response.json({ ok: false, error: "not_found" }, { status: 404 });
     }
   }

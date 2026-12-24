@@ -744,8 +744,9 @@ export async function listCollaborationMessagePage(
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
   const before = page.before;
+  // The "+" keeps EXISTS a plain check. Without it, SQLite reads and sorts the whole room for one page.
   const rows = await env.AGENT_AUDIT.prepare(
-    `SELECT collaboration_messages.*, ${MIRRORED_PROVIDER_SQL} AS mirrored_provider, ${AUTHOR_NAME_SQL} AS author_name FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=?${before ? " AND (created_at<? OR (created_at=? AND message_id<?))" : ""} AND EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY created_at DESC,message_id DESC LIMIT ?`,
+    `SELECT collaboration_messages.*, ${MIRRORED_PROVIDER_SQL} AS mirrored_provider, ${AUTHOR_NAME_SQL} AS author_name FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=?${before ? " AND (created_at<? OR (created_at=? AND message_id<?))" : ""} AND +EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY created_at DESC,message_id DESC LIMIT ?`,
   )
     .bind(
       scope.tenantId,

@@ -23,6 +23,8 @@ const ERROR_TEXT: Record<string, string> = {
   slack_import_running: "Shiba is copying this channel into this room now.",
   slack_import_not_running: "This copy already ended.",
   slack_import_unavailable: "This server cannot copy channels, because its import workflow is not set up.",
+  slack_sync_installation_required: "An owner must first install the Shiba app in Slack, on this page.",
+  slack_sync_unavailable: "Shiba could not do this now. Try again.",
   slack_sync_connection_disconnected: "Slack is no longer connected. Connect it again.",
   slack_sync_request_invalid: "Check the channel ID. It starts with C or G, such as C0123456789.",
   slack_sync_room_unavailable: "You are not in this room any more. Choose another room.",
@@ -64,7 +66,7 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
       if (!response.ok) throw new Error(ERROR_TEXT[payload.error ?? ""] ?? payload.error ?? `Request failed (${response.status}).`);
       if (payload.authorizationUrl) window.location.assign(payload.authorizationUrl); else await load();
       return true;
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); return false; } finally { setBusy(false); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); void load(); return false; } finally { setBusy(false); }
   };
   const clearChannel = () => { setChannelId(""); setChannelName(""); };
   const link = async (event: FormEvent) => { event.preventDefault(); if (await post("/api/slack/sync/links", { roomId, channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true })) clearChannel(); };
@@ -84,10 +86,10 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
         </div> : null}
       </div>
       {connection?.status === "connected" ? <>
-        {state?.canManage ? <form onSubmit={(event) => void link(event)} className="grid gap-2 rounded-lg border border-(--border-1) p-3 md:grid-cols-[1fr_1fr_1fr_auto_auto]">
+        {state?.canManage ? <form onSubmit={(event) => void link(event)} onChange={() => setError(null)} className="grid gap-2 rounded-lg border border-(--border-1) p-3 md:grid-cols-[1fr_1fr_1fr_auto_auto]">
           <select aria-label="Shiba room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)">{rooms.map((room) => <option key={room.roomId} value={room.roomId}>{room.title}</option>)}</select>
           <input aria-label="Slack channel ID" value={channelId} onChange={(event) => setChannelId(event.target.value)} placeholder="C0123456789" className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)" />
-          <input aria-label="Slack channel name" value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="#general (optional)" className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)" />
+          <input aria-label="Slack channel name" maxLength={160} value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="#general (optional)" className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)" />
           <button type="submit" disabled={busy || !roomId || !channelId.trim()} className="rounded-full bg-(--primary) px-3 py-2 text-xs font-medium text-(--primary-text) disabled:opacity-50">Link channel</button>
           <button type="button" disabled={busy || !roomId || !channelId.trim()} onClick={() => void copyOnce()} className="rounded-full border border-(--border-2) px-3 py-2 text-xs text-(--fg) disabled:opacity-50">Copy history once</button>
           <p className="text-[12px] text-(--muted-foreground-2) md:col-span-full"><strong>Link channel</strong> copies the history and then keeps both sides in sync. <strong>Copy history once</strong> copies the messages that are in Slack now, and nothing after that. Everyone in the room can read them.</p>
@@ -95,8 +97,8 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
         {imports.length > 0 ? <section className="space-y-2" aria-label="Copied Slack channels">
           <div className="text-xs font-medium text-(--fg)">Copied channels</div>
           {imports.map((item) => <div key={item.jobId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--border-1) px-3 py-2">
-            <div className="min-w-0"><div className="text-xs font-medium text-(--fg)">{item.slackChannelId} to {rooms.find((room) => room.roomId === item.roomId)?.title ?? "a room"}</div><div className="text-[12px] text-(--muted-foreground-2)">{IMPORT_STATUS[item.status]} · {item.importedCount} {item.importedCount === 1 ? "message" : "messages"}{item.error ? ` · ${item.error}` : ""}</div></div>
-            {item.status === "running" ? <button type="button" disabled={busy} onClick={() => void post(`/api/slack/sync/imports/${encodeURIComponent(item.jobId)}/cancel`)} className="rounded-full border border-(--border-2) px-2 py-1.5 text-[12px] text-(--fg)">Stop</button> : null}
+            <div className="min-w-0"><div className="text-xs font-medium text-(--fg)">{item.slackChannelId} to {rooms.find((room) => room.roomId === item.roomId)?.title ?? "a room"}</div><div role="status" className="text-[12px] text-(--muted-foreground-2)">{IMPORT_STATUS[item.status]} · {item.importedCount} {item.importedCount === 1 ? "message" : "messages"}{item.error ? ` · ${item.error}` : ""}</div></div>
+            {item.status === "running" ? <button type="button" aria-label={`Stop the copy of ${item.slackChannelId}`} disabled={busy} onClick={() => void post(`/api/slack/sync/imports/${encodeURIComponent(item.jobId)}/cancel`)} className="rounded-full border border-(--border-2) px-2 py-1.5 text-[12px] text-(--fg)">Stop</button> : null}
           </div>)}
         </section> : null}
         <div className="space-y-2">{(state?.links ?? []).map((item) => <div key={item.linkId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--border-1) px-3 py-2">

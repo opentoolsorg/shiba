@@ -1,5 +1,5 @@
 /**
- * PLAN-V2-NEXT P9 — the effect outbox.
+ * The effect outbox.
  *
  * Side effects (Slack posts, email sends, chat write-backs, webhook
  * emits) are *requested* as spine events first; the outbox rows the

@@ -124,8 +124,6 @@ export const TEAMS_ADVANCED_CAPABILITIES = {
   },
 } as const;
 
-type TeamsAdvancedCapabilityName = keyof typeof TEAMS_ADVANCED_CAPABILITIES;
-
 export class TeamsAdvancedError extends Error {
   constructor(
     readonly code: string,
@@ -613,10 +611,6 @@ export async function revokeTeamsDmConsent(env: Db, input: TeamsDmLifecycleInput
     ).bind("Teams DM consent revoked.", now, memberAccountId),
   ]);
   return true;
-}
-
-function consentWhereSql(alias: string): string {
-  return `${alias}.status='active' AND ${alias}.dm_opt_in=1 AND ${alias}.dm_consent_at IS NOT NULL AND ${alias}.dm_revoked_at IS NULL AND ${alias}.token_cipher IS NOT NULL AND ${alias}.token_key_id IS NOT NULL`;
 }
 
 export interface TeamsDmExternalMember {
@@ -1728,29 +1722,6 @@ async function pollLinkWithCredential(
     });
     return summary;
   }
-}
-
-/** Poll one existing DM link with a fresh delegated credential. */
-async function pollLinkUnavailable(env: Db, context: LinkContext, reason: string): Promise<TeamsDmLinkPollSummary> {
-  const now = Date.now();
-  const dmLinkId = String(context.link.dm_link_id);
-  await updateLinkAfterPoll(env, dmLinkId, { state: "error", lastPolledAt: now, lastError: reason });
-  return {
-    dmLinkId,
-    status: "blocked",
-    messagesCreated: 0,
-    messagesUpdated: 0,
-    messagesDeleted: 0,
-    duplicates: 0,
-    reactionsChanged: 0,
-    attachmentsMirrored: 0,
-    attachmentsSkipped: 0,
-    attachmentsFailed: 0,
-    historyComplete: boolValue(context.link.history_complete),
-    hasMoreLive: false,
-    hasMoreHistory: false,
-    error: reason,
-  };
 }
 
 export interface TeamsDmMemberPollSummary {

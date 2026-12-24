@@ -51,12 +51,11 @@ export async function verifyWebhookPayload(
 }
 
 export function buildDeliveryHeaders(signature: string, deliveryId: string, event: string): Headers {
-  const headers = new Headers({
+  return new Headers({
     "content-type": "application/json",
     "user-agent": "Shiba-Webhooks/1",
     "x-shiba-signature": signature,
     "x-shiba-delivery-id": deliveryId,
     "x-shiba-event": event,
   });
-  return headers;
 }

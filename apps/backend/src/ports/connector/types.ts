@@ -1,6 +1,5 @@
 import type {
   IntegrationProviderCatalogItem,
-  IntegrationProviderConnection,
   IntegrationProviderSetupState,
   IntegrationActionOperationType,
 } from "@shiba/shared";

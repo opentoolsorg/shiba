@@ -20,10 +20,7 @@ function viewerName(label: string | undefined, viewers: readonly ConversationRoo
   return shared ? label : short(label);
 }
 
-/**
- * ConversationRoomPresence — Live multiplayer presence indicator for conversation rooms.
- * Shows connected viewers count, active viewer labels, and typing indicators.
- */
+/** Who else has this conversation open, and who is typing. */
 export function ConversationRoomPresence({
   status,
   viewers,

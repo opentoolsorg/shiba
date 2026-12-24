@@ -21,11 +21,7 @@ export interface ThreadCardMessage {
   routerCandidates?: RouterCandidate[];
 }
 
-/**
- * Approval cards use ApprovalCard. Question cards use the same decision
- * surface once AskUserCard is exported beside it; until then the question
- * stays in the thread as a card the room can answer.
- */
+/** Approval cards use ApprovalCard. A question stays in the thread as a card the room can answer. */
 export function MessageCards({
   message,
   onDecideApproval,

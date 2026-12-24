@@ -1,7 +1,6 @@
 /**
- * Safe per-user web-session listing, creation, inspection, and resume API
- * (T30/T32). Strictly Access-authenticated; server-mints all session IDs.
- * Extracted from index.ts.
+ * Per-user web-session listing, creation, inspection, and resume API.
+ * Strictly Access-authenticated; server-mints all session IDs.
  */
 import { getAgentByName } from "agents/routing";
 import { getCustomAgentById } from "./custom-agents-store.js";
@@ -75,10 +74,6 @@ function scopedMetadata(raw: Record<string, unknown> | undefined, auth: Resolved
   return Object.keys(metadata).length ? sanitizeSessionMetadata(metadata) : undefined;
 }
 
-/**
- * Safe per-user web-session listing, creation, inspection, and resume API (T30/T32).
- * Strictly Access-authenticated; server-mints all session IDs.
- */
 export async function handleWebSessions(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const roomAlias = url.pathname.match(/^\/api\/rooms\/([^/]+)\/websocket$/);

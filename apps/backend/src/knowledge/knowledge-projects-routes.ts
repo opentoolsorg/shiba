@@ -79,9 +79,7 @@ export async function handleKnowledgeProjects(
 
   const match = /^\/api\/projects\/([^/]+)(\/membership)?$/.exec(url.pathname);
   if (!match) return json({ error: "Not found." }, 404);
-  const rawProjectId = match[1];
-  if (!rawProjectId) return json({ error: "Not found." }, 404);
-  const projectId = decodeURIComponent(rawProjectId);
+  const projectId = decodeURIComponent(match[1]!);
   const project = await getProject(env, workspaceId, projectId);
   if (!project) return json({ error: "Project not found." }, 404);
 

@@ -1,6 +1,5 @@
 import type { JSX } from "react";
 import { ChevronDown } from "lucide-react";
-import type { TeamWorkspaceSummary } from "@shiba/shared";
 import { useShellWorkspaceMenu } from "../layouts/AppShell";
 import { WorkspaceHeaderMenu } from "./rail-parts";
 

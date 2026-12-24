@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-// Off until the orchestrator answers {"type":"shiba:ping"} (plan B2); without
+// Off until the orchestrator answers {"type":"shiba:ping"}; without
 // a pong, every idle socket would be force-reconnected each 40 s.
 const SOCKET_PING_ENABLED = false;
 const PING_EVERY_MS = 15_000;

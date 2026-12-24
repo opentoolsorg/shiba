@@ -1,8 +1,9 @@
 /**
  * `/api/mailboxes|emails|threads|drafts` — the dashboard inbox. Read routes
- * proxy the Mailbox DO namespace; bare ids resolve by probing registered
- * mailboxes (the same strategy mcp-email-tools.ts uses). Extracted from
- * index.ts; the Access gate stays on this surface.
+ * proxy the Mailbox DO namespace: the `__directory__` stub lists registered
+ * mailboxes, each address stub serves JSON under `/internal/mailbox/*`. Bare
+ * ids resolve by probing registered mailboxes (the same strategy
+ * mcp-email-tools.ts uses). The Access gate stays on this surface.
  */
 import { emailApprovalBridgeReady, queueEmailApproval } from "./email-approvals.js";
 import type { Env } from "./env.js";
@@ -18,15 +19,6 @@ import { isAuthorizedRequest } from "./request-auth.js";
 import { clampedLimit, jsonObjectBody, methodNotAllowed } from "./route-utils.js";
 import { InputError, NotFoundError } from "./security.js";
 import { log } from "./obs/log.js";
-
-// ---------- Dashboard inbox + memory API (megaplan T11) ----------
-//
-// Read routes proxy the Mailbox DO namespace (T2 contract): the `__directory__`
-// stub lists registered mailboxes, each address stub serves JSON under
-// `/internal/mailbox/*`. Bare ids (email, thread, draft) resolve by probing
-// the registered mailboxes — the same strategy mcp-email-tools.ts uses.
-// Memory routes target the shared "global" Memory DO stub (T8 contract: a
-// JSON fetch API mirroring mailbox) and answer 503 until that binding ships.
 
 const MAILBOX_DO_BASE = "https://internal/internal/mailbox";
 const INBOX_LIST_LIMIT = 50;
@@ -233,16 +225,12 @@ async function updateInboxDraft(env: Env, request: Request, draftId: string): Pr
   if (Object.entries(body).some(([, value]) => typeof value !== "string")) {
     return Response.json({ error: "Draft fields must be strings." }, { status: 400 });
   }
-  const fields: Record<string, unknown> = {};
-  if (Object.hasOwn(body, "to_addr")) fields.to_addr = body.to_addr;
-  if (Object.hasOwn(body, "subject")) fields.subject = body.subject;
-  if (Object.hasOwn(body, "body_text")) fields.body_text = body.body_text;
-  if (Object.keys(fields).length === 0) return Response.json({ error: "Provide to_addr, subject, or body_text." }, { status: 400 });
+  if (Object.keys(body).length === 0) return Response.json({ error: "Provide to_addr, subject, or body_text." }, { status: 400 });
   try {
     const updated = await mailboxDoJson<{ draft: DraftRecord }>(
       mailboxStub(env, located.mailbox),
       `/drafts/${encodeURIComponent(draftId)}`,
-      { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) },
+      { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
     );
     return Response.json({ mailbox: located.mailbox, draft: updated.draft });
   } catch (error) {

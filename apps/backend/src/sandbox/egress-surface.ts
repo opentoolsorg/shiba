@@ -1,6 +1,6 @@
 /**
- * Static egress maps formerly on the 0.12 Sandbox class — kept for tests and
- * docs that reference the allowlist layout without loading a Durable Object.
+ * Static egress maps for tests and docs that reference the allowlist layout
+ * without loading a Durable Object. Runs use sandbox/outbound-config.ts.
  */
 import {
   denyUnscopedGitHub,

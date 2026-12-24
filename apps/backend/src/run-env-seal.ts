@@ -90,7 +90,7 @@ export function runEnvScrubber(values: Record<string, string>): (text: string) =
 }
 
 /** The name of the first approved value found in `text`, if any. */
-function runEnvLeakName(text: string, values: Record<string, string>): string | undefined {
+export function runEnvLeakName(text: string, values: Record<string, string>): string | undefined {
   return valueForms(values).find(([, form]) => text.includes(form))?.[0];
 }
 

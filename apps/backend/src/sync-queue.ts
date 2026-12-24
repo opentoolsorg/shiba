@@ -244,7 +244,7 @@ export async function enqueueSyncInboundEventDetailed(
   const configured = queueConfigured(env);
   if (configured) {
     try {
-      await enqueue("INGEST_QUEUE", ref as unknown as Record<string, unknown>, env);
+      await enqueue("INGEST_QUEUE", { ...ref }, env);
       return {
         delivery: "queued",
         queueConfigured: true,
@@ -520,7 +520,7 @@ export async function processSyncInboundEventRefs(
   };
 
   for (const input of inputs) {
-    let ref: SyncInboundEventRef | null = null;
+    let ref: SyncInboundEventRef;
     try {
       ref = syncInboundEventRef(input);
     } catch {

@@ -1,7 +1,6 @@
 /**
- * AuditPanel — "Audit log" section inside the Approvals tab (megaplan T13):
- * the newest MCP tool calls from the D1 audit store, newest first. Mono +
- * muted per the brief; non-ok outcomes keep a quiet status tint.
+ * AuditPanel — "Audit log" section inside the Approvals tab:
+ * the newest MCP tool calls from the D1 audit store, newest first.
  * `args_hash` is a SHA-256 fingerprint — never the args — so it can be
  * shown verbatim (truncated for width, full value in the tooltip).
  */

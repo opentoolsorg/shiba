@@ -258,7 +258,7 @@ class OtlpRunTracer implements RunTracer {
       ...started,
       endTime: options.endTime ?? Date.now(),
       ...(options.ok !== undefined ? { ok: options.ok } : {}),
-      attributes: { ...(started.attributes ?? {}), ...(options.attributes ?? {}) },
+      attributes: { ...started.attributes, ...options.attributes },
     });
   }
 
@@ -313,7 +313,7 @@ class OtlpRunTracer implements RunTracer {
           attributes: typedAttributes(traceAttributes(this.identity, {
             "shiba.span.kind": span.kind,
             "langfuse.observation.type": langfuseObservationType(span.kind),
-            ...(span.attributes ?? {}),
+            ...span.attributes,
           })),
           ...(span.ok !== undefined ? { status: { code: span.ok ? 1 : 2 } } : {}),
         }));
