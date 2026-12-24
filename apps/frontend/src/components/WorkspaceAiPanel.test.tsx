@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkspaceAiStatus } from "@shiba/shared";
 import { ConfirmHost } from "./ui/ConfirmDialog";
@@ -84,7 +84,8 @@ it("keeps the models closed after a save, and brings the result into view for ey
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   const result = await screen.findByText(`Saved. ${WORKS.message}`);
   expect(live).toContain(result);
-  expect(shown.at(-1)).toMatch(/^Save.*The key works\.Chat with an employee$/);
+  // The page scrolls in an effect, which can run after the text is there.
+  await waitFor(() => expect(shown.at(-1)).toMatch(/^Save.*The key works\.Chat with an employee$/));
   expect(models.open).toBe(false);
   fireEvent.change(field("AI provider"), { target: { value: "xai" } });
   expect(models.open).toBe(true);
