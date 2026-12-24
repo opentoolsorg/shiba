@@ -34,9 +34,12 @@ async function sha(value: string): Promise<string> {
 function decodeEntities(text: string): string {
   return text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
 }
-/** Translate Slack mrkdwn into the plain collaboration mention/link spelling. */
+/**
+ * Translate Slack mrkdwn into the plain collaboration mention/link spelling. Slack escapes each `<` that a person
+ * typed, so the text is decoded last. Before that, `<` always starts a link or mention from Slack.
+ */
 export function slackMrkdwnToCollaboration(text: string, identities: Map<string, { shibaUserId: string | null; displayName: string | null }>): string {
-  return decodeEntities(text).replace(/<([^<>\s|]+)(?:\|([^<>]+))?>/g, (_whole, target: string, label?: string) => {
+  return decodeEntities(text.replace(/<([^<>\s|]+)(?:\|([^<>]+))?>/g, (_whole, target: string, label?: string) => {
     if (target.startsWith("@U") || target.startsWith("@W")) {
       const id = target.slice(1), identity = identities.get(id);
       return identity?.shibaUserId ? `@user:${identity.shibaUserId}` : `@${identity?.displayName ?? `Slack user ${id}`}`;
@@ -46,7 +49,7 @@ export function slackMrkdwnToCollaboration(text: string, identities: Map<string,
     if (target === "!here") return "@here";
     if (/^https?:\/\//.test(target)) return label ? `${label} (${target})` : target;
     return label ?? target;
-  });
+  }));
 }
 /** `source` is the link that brings the messages, or `copy` for a Slack import. */
 export async function ensureSlackAuthor(env: Db, scope: { tenantId: string; workspaceId: string }, roomId: string, source: string, teamId: string, externalUser: string, displayName: string | null, now: number, status: "active" | "removed" = "active") {
