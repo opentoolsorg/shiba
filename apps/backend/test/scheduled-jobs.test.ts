@@ -209,18 +209,10 @@ describe("scheduled jobs", () => {
     expect(duplicate.retry).not.toHaveBeenCalled();
   });
 
-  it("keeps queue binding, DLQ and per-job consumer settings in both deploy paths", () => {
+  it("keeps queue binding, DLQ and per-job consumer settings in the deploy config", () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-    const wrangler = read("../wrangler.jsonc"), alchemy = read("../../../alchemy.run.ts");
+    const wrangler = read("../wrangler.jsonc");
     expect(wrangler).toContain('{ "binding": "JOBS_QUEUE", "queue": "shiba-jobs" }');
     expect(wrangler).toContain('{ "queue": "shiba-jobs", "dead_letter_queue": "shiba-jobs-dlq", "max_batch_size": 10, "max_retries": 3 }');
-    expect(alchemy).toContain('Cloudflare.Queues.Queue("JOBS_QUEUE", { name: `shiba-jobs${resSuffix}` })');
-    expect(alchemy).toContain('Cloudflare.Queues.Queue("JOBS_DLQ", { name: `shiba-jobs-dlq${resSuffix}` })');
-    expect(alchemy).toContain("JOBS_QUEUE: JobsQueue");
-    expect(alchemy).toContain('Cloudflare.Queues.Consumer("JobsConsumer", {');
-    expect(alchemy).toContain("queueId: jobs.queueId");
-    expect(alchemy).toContain("scriptName: worker.workerName");
-    expect(alchemy).toContain("deadLetterQueue: jobsDlq.queueName");
-    expect(alchemy).toContain("settings: { batchSize: 10, maxRetries: 3 }");
   });
 });

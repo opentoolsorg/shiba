@@ -18,12 +18,11 @@
   "preview_urls": false,
   "previews": {},
   // workers.dev subdomain stays disabled — app.tryshiba.dev is the only
-  // public host. (With `routes` present wrangler defaults this to false;
-  // stated explicitly so the alchemy workersDev parity is unmissable.)
+  // public host.
   "workers_dev": false,
   // Keep dashboard-set plain vars (e.g. GMAIL_CLIENT_ID, AUTOMATIONS_ENABLED)
   // across `wrangler deploy`. Vars declared below still win over the
-  // dashboard. alchemy has no equivalent: an alchemy deploy binds only its list.
+  // dashboard. Self-host and preview deploys turn this off (scripts/stage-config.ts).
   "keep_vars": true,
   // Single public host: app.tryshiba.dev serves the Worker (dashboard +
   // /api/* same-origin). Custom domain auto-manages DNS + edge TLS — the
@@ -215,7 +214,7 @@
     "binding": "AI",
   },
   // Optional sibling: deploy it first, then uncomment this service binding.
-  // Alchemy equivalent: OPEN_CONNECTOR_WORKER=shiba-openconnector.
+  // Self-host installs set OPEN_CONNECTOR_WORKER=shiba-openconnector instead.
   // Uncomment after the sibling Worker is deployed (never bind production secrets in git).
   // "services": [{ "binding": "OPEN_CONNECTOR", "service": "shiba-openconnector" }],
   // HTTP fallback: set OPEN_CONNECTOR_URL to the sibling HTTPS origin in vars.
@@ -325,7 +324,7 @@
       "name": "shiba-ai-coworker-sandbox-do",
       "scheduling_policy": "durable_object",
       // instance_type / max_instances: wrangler 4.140+ rejects these on DO-managed
-      // containers — size and caps live in vars.INSTANCE_TYPE + alchemy Container.
+      // containers — the size lives in vars.INSTANCE_TYPE.
       "images": {
         "sandbox": {
           "dockerfile": "./Dockerfile",
@@ -333,8 +332,7 @@
       },
     },
   ],
-  // The live Worker was last deployed through alchemy's declarative exports
-  // flow; Cloudflare refuses to revert it to legacy migrations (code 100403).
+  // The live Worker uses declarative exports; Cloudflare refuses to revert it to legacy migrations (code 100403).
   // Keep the CodingOrchestrator rename tombstone so its namespace and data carry over.
   "exports": {
     "Automations": { "type": "durable-object", "storage": "sqlite" },

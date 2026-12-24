@@ -31,7 +31,7 @@ Know these limits before you start:
 
 4. Follow [Verify sign-in](#verify-sign-in).
 
-**If you deploy with Alchemy:** `alchemy.run.ts` does not pass the `SHIBA_SSO_ENABLED` and `SSO_` settings to the Worker yet. Setting them in `.env` alone has no effect. Add the names to the lists in that file first.
+**If you deploy with bootstrap:** the deploy does not pass the `SHIBA_SSO_ENABLED` and `SSO_` settings to the Worker yet. Setting them in `.env` alone has no effect. Add the names to `OPERATOR_VARS` in `scripts/stage-config.ts` first, and the secret names to `apps/backend/worker-secrets.json`.
 
 ### Settings
 

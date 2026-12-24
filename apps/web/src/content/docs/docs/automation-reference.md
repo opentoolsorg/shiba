@@ -110,7 +110,7 @@ Create the automation through the API. The response shows both secrets, `hookSec
 
 Webhook automations need `MODEL_CREDENTIAL_KEY` on the deployment. Without it, Shiba refuses to create one.
 
-If you manage Cloudflare Access yourself, add both addresses to a **Bypass** policy. The Alchemy deployment adds them for you.
+If you manage Cloudflare Access yourself, add both addresses to a **Bypass** policy. The bootstrap deploy adds them for you.
 
 ### Signed inbound webhooks
 

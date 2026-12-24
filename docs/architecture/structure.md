@@ -149,12 +149,12 @@ supply a routing candidate.
 | **Artifacts and recall** | R2, KV, Vectorize, memory modules | Private object bytes, token lookup, embeddings/recall, governed memory. |
 | **Async control** | Queues and Workflows | Retryable jobs and long-running orchestration. They are infrastructure lanes, not places to hide authority decisions. |
 | **Integrations** | workspace integrations, OpenConnector boundary, external MCP | Connected apps and tools. Connections/grants are workspace authority; execution still requires task-level approval/policy. |
-| **Deployment** | `alchemy.run.ts`, `apps/backend/wrangler*.jsonc`, turbo, `apps/installer`, `packages/selfhost` | Infrastructure definitions, environment-specific deploys, preview/dev configuration, pinned source-release acquisition, bootstrap orchestration, and the bounded browser-driven installer experiment. |
+| **Deployment** | `scripts/deploy.ts`, `scripts/stage-config.ts`, `scripts/provision.ts`, `apps/backend/wrangler*.jsonc`, turbo, `apps/installer`, `packages/selfhost` | Infrastructure definitions, environment-specific deploys, preview/dev configuration, pinned source-release acquisition, bootstrap orchestration, and the bounded browser-driven installer experiment. |
 
 ## Keep this document current
 
 When adding a stateful service, update `apps/backend/wrangler.jsonc`,
-`alchemy.run.ts`, the state map in `docs/architecture/durable-objects.md`, and
+the state map in `docs/architecture/durable-objects.md`, and
 the owning layer row here. When adding an execution lane, document its approval
 input, evidence/result envelope, egress/credential model, cancellation behavior,
 and publication boundary before treating it as production-capable.

@@ -109,8 +109,8 @@ people and channels
 ## Cloudflare platform map
 
 Shiba is one Cloudflare Worker (`shiba-ai-coworker`) plus one container
-application. Every binding below is declared in `apps/backend/wrangler.jsonc`
-and mirrored in `alchemy.run.ts`; `pnpm check:deploy` fails when they drift.
+application. Every binding below is declared in `apps/backend/wrangler.jsonc`,
+the one source for every stage.
 
 ```text
                  app.tryshiba.dev  (Cloudflare Access on the dashboard;
@@ -194,10 +194,11 @@ creates one.
 
 ### Deploy path
 
-Alchemy (`alchemy.run.ts`, ADR 0015) deploys every stage: `live`, dogfood, and
-`pr-<n>` previews with suffixed resource names. Wrangler (`wrangler.jsonc`) is
-the binding source of truth and the prod rollback path. Durable Object migration
-tags are append-only. Read [docs/DEPLOY.md](docs/DEPLOY.md) before changing a
+`scripts/deploy.ts` deploys every stage with Wrangler (ADR 0018). Hosted `live`
+and dogfood use their committed configs. Self-host installs and `pr-<n>`
+previews use a config that `scripts/stage-config.ts` builds from
+`wrangler.jsonc`, after `scripts/provision.ts` creates the missing resources.
+Read [docs/DEPLOY.md](docs/DEPLOY.md) before changing a
 binding or a class name.
 
 ## Topic index

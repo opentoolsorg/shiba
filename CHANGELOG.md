@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- `pnpm run bootstrap` works on a Cloudflare account that has no Shiba yet. It creates the resources, applies the database migrations and deploys with Wrangler. You can deploy from any computer that has your `.env`.
 - Ready-made jobs offer an example. **Use an example** fills in a call, a brief or a meeting, and **Use an example file** adds a small CSV for **Ask a file** and **Ads**. So a new team can get a first result without its own data. A job page also says when the team has no AI key, and links to the setting.
 - **Settings → AI and spending** helps with the first AI key. It says what a key is and links to the page of the provider that makes one. **Save** tests a new key at once and says when the provider refuses it. A key that works leads back to the setup on **Home**.
 - AI employees answer in a team's group chats. Mention one, and it answers in the thread for everyone. A follow-up in that thread needs no mention. At most three employees answer one message. The company's AI key pays, and each answer counts toward the daily limit. In a group chat, an employee has no connected apps and no private notes. Coding work still needs **Request employee work** and an approval.
@@ -189,6 +190,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- Self-hosted installs deploy with Wrangler. The deploy command is now `pnpm deploy:worker`; `pnpm deploy:alchemy` is gone. Existing installs keep their data and run `pnpm run bootstrap` as before. If you use `ACCESS_EMAILS`, first add `CLOUDFLARE_API_TOKEN` to `.env`, with the deploy permissions and `Access: Apps and Policies Edit`. A deploy no longer removes Worker secrets that `.env` does not name. `SANDBOX_IMAGE` must now end with a digest. The sandbox has no container limit now. File processing, outgoing webhooks and email replies now work on these installs, so the first deploy also sends the messages that still wait in their queues.
 - An invitation asks only for a name, an email address and a password. After sign-up, one screen says which inbox to check, and the email link opens a sign-in form with the address in it.
 - The first AI employee of a new team is the one that fits its type of business best, such as **Client Report Writer** for an agency. **Home** offers one thing at a time while the setup asks its questions. The jobs of a team use the full page.
 - **Skills** is one page: what a skill is, one switch (**For one task** or **For all work**), your saved skills, then the templates. **New skill** opens the form. The steps **Mark reviewed** and **Activate reviewed version** are the same as before.
@@ -230,6 +232,7 @@ How to use this file:
   account-local migration helper rather than the checked-in upstream database id.
 
 ### Removed
+- `pnpm deploy:destroy` deletes only pull request previews. To remove a self-hosted install, delete its resources in the Cloudflare dashboard.
 - A team workspace has one setup list, on **Home**. The second checklist at the bottom of the menu is only in the personal workspace. The menu of a team no longer lists **Group chats** under **Chats**, because both open the same page.
 - **Settings** shows no second way back beside the menu, and **General** shows no settings version. A quiet AI employee has no dot on its picture, and an app card without a button is no longer half empty.
 - **New channel** is gone from search, and **Chats** shows the **Channels** tab only when a channel exists, because the dashboard cannot make one.

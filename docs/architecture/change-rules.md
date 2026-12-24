@@ -23,7 +23,7 @@ bring-your-own-agent differentiator, not the first adapter.
 
 The five-minute cron sends one message per queue-safe task to `shiba-jobs`; consumers run independently with five retries delayed by 60 seconds and a `shiba-jobs-dlq`. Batch size is one so jobs do not share an invocation's CPU budget. The registry is `apps/backend/src/scheduled-jobs.ts`; existing claims and occurrence keys prevent duplicate provider reads and Slack sends. `automations.tick` stays inline: its load/dispatch/merge sequence has no tick-wide claim, so stable command IDs alone do not prove concurrent budget accounting safe.
 
-For an existing Wrangler install, run `pnpm exec wrangler queues create shiba-jobs` and `pnpm exec wrangler queues create shiba-jobs-dlq` in the deployment account before deploying the updated config. Alchemy provisions both queues and the consumer, using the same stage suffix as other resources. No D1 migration is needed.
+The hosted installation needs `shiba-jobs` and `shiba-jobs-dlq` before the deploy that uses them. A self-host or preview deploy creates both queues. No D1 migration is needed.
 
 Queues are optional at runtime: deployments without `JOBS_QUEUE` run each task inline, catching failures independently. To keep that mode on a non-Queues host, omit the jobs producer and consumer entries from its deploy config. A failed queue send is surfaced, not replayed inline, because a partial send may already have accepted jobs.
 
@@ -130,12 +130,4 @@ decoded values: `apps/backend/src/custom-agents-schema.ts` and
 `local-fleet-schema.ts`. These two are deliberate (plan T52) — do not migrate
 them to zod.
 
-Never introduce valibot into source code. The pnpm override `valibot: ^1.4.2`
-is a security pin for a transitive `alchemy > @prisma/dev` dependency
-(GHSA-5qjj-4xww-7phc), not a source dependency; do not remove it.
-
-Alchemy is the deployment system (`alchemy.run.ts`, bootstrap/deploy scripts);
-schema cleanup does not replace it. valibot cannot be removed from the lockfile
-while alchemy pulls `@prisma/dev`: the pin fixes GHSA-5qjj-4xww-7phc. Alchemy
-2.0.0-beta.87 drops `@prisma/dev` and valibot, but also removes the
-`alchemy/Cloudflare` module and breaks typecheck — do not upgrade for this reason.
+Never introduce valibot into source code.

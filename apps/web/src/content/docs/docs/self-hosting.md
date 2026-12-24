@@ -7,8 +7,6 @@ This guide is for the person who runs Shiba for a team. Shiba runs in **your** C
 
 Run the commands on a computer where you can sign in to Cloudflare. To try Shiba on your computer first, see [Local development](/docs/local-development/).
 
-> **New account? Use [Path B: Wrangler](#path-b-wrangler).** Path A, the bootstrap script, stops on a first installation today. Path A works for an installation that Alchemy already manages.
-
 ## What runs where
 
 | Part | Where it runs | What it needs |
@@ -48,24 +46,20 @@ pnpm typecheck && pnpm test && pnpm build
 
 ## Choose one deploy path
 
-Use one deploy tool for each installation. The two tools store secrets in different places.
+Both paths use Wrangler, the command-line tool of Cloudflare. Use the bootstrap script unless you want to manage each resource yourself.
 
-| | Path A: Alchemy | Path B: Wrangler |
+| | Path A: Bootstrap | Path B: Manual |
 | --- | --- | --- |
 | Creates Cloudflare resources | Yes | No, you create them |
-| Creates Cloudflare Access | Yes, when you set `ACCESS_EMAILS` | No, you create it |
-| Runs database migrations | Yes, during bootstrap | You run one command |
-| Where secrets live | The root `.env` file | Cloudflare, with `wrangler secret put` |
-| First installation | Blocked now, see the note below | Use this path, with your own resource IDs |
-| Background queues | Only the jobs queue runs, see [What is not ready](#what-is-not-ready) | All four queues run |
+| Creates Cloudflare Access | Yes, when you set `ACCESS_EMAILS` and an API token | No, you create it |
+| Runs database migrations | Yes | You run one command |
+| Where settings and secrets live | The root `.env` file | `wrangler.jsonc`, and `wrangler secret put` |
 
-> **Mixing the tools can delete secrets.** Each Alchemy deploy **replaces** all Worker secrets with the values in `.env`. A secret that you set only with `wrangler secret put` is **removed**. Before you change tools, copy every secret value into `.env`. Cloudflare does not show a secret again after you save it.
+## Path A: Bootstrap
 
-## Path A: Alchemy
+The script asks for your settings, creates the resources and deploys. You can run it again at any time. It finds the existing resources by name.
 
-Use this path when Alchemy already deployed Shiba to your account. Deploy from the computer that holds the Alchemy state.
-
-> **Known problem with a first installation.** The deploy script stops when this computer has no Alchemy state for the live Worker. The message starts with `Refusing to deploy live: no Alchemy state here`. A new account has no state, so a first bootstrap stops there. Your answers stay in `.env`. Use [Path B](#path-b-wrangler) for a new account until this is fixed.
+Bootstrap can also take over an installation that you made with Path B, or one whose `.env` you lost. It keeps the signing keys and the KV namespace that the Worker uses now. Plain settings do not stay: each deploy replaces them with the values in `.env`. So copy your settings from `wrangler.jsonc` into `.env` first.
 
 Bootstrap changes your Cloudflare account and can cost money.
 
@@ -81,12 +75,12 @@ Bootstrap changes your Cloudflare account and can cost money.
    pnpm run bootstrap
    ```
 
-3. Approve the Cloudflare sign-in in your browser. You can also set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in `.env` first.
+3. Approve the Cloudflare sign-in in your browser. To use Cloudflare Access, set `CLOUDFLARE_API_TOKEN` in `.env` first. [Deployment](/docs/deployment/#connect-the-deploy-to-cloudflare) lists its permissions.
 4. Enter your account ID, your `workers.dev` subdomain and the public hostname.
-5. Enter the emails that can sign in (`ACCESS_EMAILS`). Each of these people becomes a deployment operator, so keep the list short.
+5. Enter the emails that can sign in with Cloudflare Access (`ACCESS_EMAILS`). Each of these people becomes a deployment operator, so keep the list short. Leave it empty to use the built-in sign-in. The first account then needs `BETTER_AUTH_BOOTSTRAP_TOKEN` from `.env`.
 6. Answer the questions about optional features. Enter `1` to turn a feature on or `0` to turn it off. An empty answer keeps the default. Automations, memory and ChatGPT plan sign-in are on by default.
 7. Enter an agent mailbox address on a domain that you own. The suggested address, `dev@tryshiba.dev`, belongs to the public Shiba installation.
-8. For a new public hostname, type the exact hostname when the script asks. This starts a locked deploy. Press Enter for a normal deploy.
+8. With Cloudflare Access on a new hostname, type the exact hostname when the script asks. This starts a locked deploy. Press Enter for a normal deploy.
 9. Open `https://<your-host>/app/` and sign in. Then do the [checks after deploy](#check-the-installation).
 
 The script never asks for a secret value. It creates the signing keys that Shiba needs and saves them in `.env`. To add a token, edit `.env` and run the script again. Keep a safe copy of `.env`, and never commit it.
@@ -97,14 +91,16 @@ To deploy again later:
 
 ```sh
 pnpm deploy:preview          # show the planned changes
-pnpm run deploy:alchemy      # deploy
+pnpm run deploy:worker       # deploy
 ```
 
 **To use your own domain**, enter it as `WORKER_HOSTNAME`. Its zone must be in the same Cloudflare account. The deploy attaches the domain and turns off the `workers.dev` address.
 
-Do not set `ACCESS_AUD` in `.env`. Alchemy creates that value and refuses your own. See [Deployment](/docs/deployment/) for the values that must agree.
+Do not set `ACCESS_AUD` in `.env`. The deploy creates that value and refuses your own. See [Deployment](/docs/deployment/) for the values that must agree.
 
-## Path B: Wrangler
+> **Did Alchemy deploy your installation?** Keep your `.env` and run `pnpm run bootstrap`. Your data and hostname stay the same. If you use `ACCESS_EMAILS`, add `CLOUDFLARE_API_TOKEN` to `.env` first. You can delete the `.alchemy/` folder after the deploy works.
+
+## Path B: Manual
 
 The file `apps/backend/wrangler.jsonc` describes the public Shiba installation. Replace its IDs and hostnames with yours before you deploy.
 
@@ -118,7 +114,7 @@ npx wrangler r2 bucket create shiba-artifacts
 npx wrangler r2 bucket create shiba-files
 npx wrangler r2 bucket lifecycle add shiba-artifacts expire-run-archives run-archives/ --expire-days 8
 
-npx wrangler kv namespace create AGENT_TOKENS
+npx wrangler kv namespace create shiba-agent-tokens
 npx wrangler d1 create shiba-audit
 
 npx wrangler vectorize create shiba-memory --dimensions=768 --metric=cosine
@@ -154,7 +150,7 @@ Do this before you deploy. Wrangler does not create Cloudflare Access for you.
 1. In Cloudflare One, open **Access** and then **Applications**.
 2. Add an application for your hostname. Allow only the emails of your team.
 3. Copy the application audience (AUD) value. You need it in the next step.
-4. Add bypass rules for the callbacks that sign their own requests. The list is `ACCESS_BYPASS_PATHS` in `alchemy.run.ts`. MCP clients that sign in with OAuth need [more paths](/docs/mcp/#if-you-use-cloudflare-access).
+4. Add bypass rules for the callbacks that sign their own requests. The list is `ACCESS_BYPASS_PATHS` in `scripts/stage-config.ts`. MCP clients that sign in with OAuth need [more paths](/docs/mcp/#if-you-use-cloudflare-access).
 
 ### 4. Add the secrets
 
@@ -185,13 +181,13 @@ The deploy computer does not need Docker when the sandbox image is already in yo
    npx wrangler containers build --push --tag shiba-sandbox:<tag> apps/backend
    ```
 
-2. The image address is `registry.cloudflare.com/<account-id>/shiba-sandbox:<tag>`. The registry must belong to the account that you deploy to.
+2. Copy the digest that the push prints. The image address is `registry.cloudflare.com/<account-id>/shiba-sandbox@sha256:<digest>`. An address with a tag does not work. The registry must belong to the account that you deploy to.
 3. Deploy with that image:
    - **Path A:** set `SANDBOX_IMAGE` in `.env` to the address, then deploy.
    - **Path B:** set `CLOUDFLARE_ACCOUNT_ID` in your shell, then run this command in place of `wrangler deploy`:
 
      ```sh
-     SANDBOX_IMAGE=<your-image-address> node scripts/deploy.ts --stage=prod --wrangler
+     SANDBOX_IMAGE=<your-image-address> node scripts/deploy.ts --stage=prod
      ```
 
 ## Connect a model
@@ -269,13 +265,6 @@ First, change the hostnames in `apps/web/public/_redirects`. The file sends `/ap
 ## What is not ready
 
 - **Browser installer.** `apps/installer` is an experiment. It cannot install the containers, static files, workflows, secrets and database migrations that Shiba needs.
-- **Background queues on Path A.** `alchemy.run.ts` connects a consumer to the jobs queue only. If only Alchemy deployed your installation, nothing reads the ingest, webhook and email queues. Then:
-  - Shiba does not send invitation, email confirmation and password reset messages. Copy the invitation link in the app and send it yourself. With the built-in sign-in, a new person cannot confirm their email address.
-  - New files and notes stay unprocessed, so search does not find them. The company brain gets no new facts.
-  - Test events for webhook addresses do not go out.
-  - Messages from synced Slack and Teams channels wait for a retry, which runs every five minutes.
-
-  The Wrangler configuration connects all four queues.
 
 ## Related
 

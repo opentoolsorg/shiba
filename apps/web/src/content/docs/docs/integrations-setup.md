@@ -25,7 +25,7 @@ Composio is the default for new installations. You need a Composio account and i
    npx wrangler secret put COMPOSIO_API_KEY --config apps/backend/wrangler.jsonc
    ```
 
-   If you deploy with Alchemy, set `COMPOSIO_API_KEY` in its environment source instead. See [Configuration](/docs/configuration/).
+   If you deploy with bootstrap, set `COMPOSIO_API_KEY` in the root `.env` file instead. See [Configuration](/docs/configuration/).
 
 2. In Shiba, open **Apps** and choose **Connect** on one app.
 3. Sign in. The app shows its own consent screen. For an app that uses an API key, type the key on Composio's page, never in Shiba.

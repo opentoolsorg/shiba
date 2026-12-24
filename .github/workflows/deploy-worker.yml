@@ -58,7 +58,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          ALCHEMY_STAGE: ${{ inputs.stage || 'live' }}
+          SHIBA_DEPLOY_STAGE: ${{ inputs.stage || 'live' }}
           SANDBOX_IMAGE: ${{ inputs.sandbox_image }}
           SLACK_CANVAS_OWNERS: ${{ vars.SLACK_CANVAS_OWNERS || '[]' }}
           DEPLOY_OPERATION: ${{ inputs.operation || 'deploy' }}
@@ -73,15 +73,15 @@ jobs:
         # sets the repository variable SHIBA_LIVE_D1_MIGRATIONS=1.
         run: |
           if [ "$DEPLOY_OPERATION" = "plan" ]; then
-            node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler --plan
-          elif [ "$ALCHEMY_STAGE" = "dogfood" ]; then
+            node scripts/deploy.ts --stage="$SHIBA_DEPLOY_STAGE" --plan
+          elif [ "$SHIBA_DEPLOY_STAGE" = "dogfood" ]; then
             node scripts/apply-remote-d1-migrations.ts --database=shiba-audit-dogfood --config=apps/backend/wrangler.dogfood.jsonc
-            node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler
+            node scripts/deploy.ts --stage="$SHIBA_DEPLOY_STAGE"
           else
             if [ "$LIVE_D1_MIGRATIONS" = "1" ]; then
               node scripts/apply-remote-d1-migrations.ts --database=shiba-audit --config=apps/backend/wrangler.jsonc
             else
               echo "::warning::Live D1 migrations skipped. Apply new migrations by hand, or backfill d1_migrations and set SHIBA_LIVE_D1_MIGRATIONS=1."
             fi
-            node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler
+            node scripts/deploy.ts --stage="$SHIBA_DEPLOY_STAGE"
           fi

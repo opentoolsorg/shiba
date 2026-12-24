@@ -13,6 +13,7 @@ release/
 .shiba/
 .wrangler/
 .wrangler-ephemeral-*.jsonc
+.wrangler-deploy-*.jsonc
 .dev.vars
 .env
 .env.*

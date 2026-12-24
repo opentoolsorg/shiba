@@ -16,7 +16,6 @@
       "!**/*.min.js",
       "!**/.wrangler",
       "!**/.astro",
-      "!**/.alchemy",
       "!**/routeTree.gen.ts",
       "!.opencode",
       "!.omc",

@@ -35,7 +35,7 @@ pnpm exec wrangler whoami
 Select Shiba's Cloudflare account with
 `CLOUDFLARE_ACCOUNT_ID` before running remote commands. Use a Node version allowed
 by the pinned upstream release (`^22.23.4 || ^24.22.1 || >=26.12.1`) and npm. Shiba
-uses its existing Alchemy deployment for the backend; this sibling uses upstream's
+uses its normal deploy for the backend; this sibling uses upstream's
 own Wrangler build/deploy script, without changes to upstream tracked files.
 
 ```sh
@@ -135,7 +135,7 @@ pnpm exec wrangler secret put OPEN_CONNECTOR_ADMIN_TOKEN --config apps/backend/w
 pnpm exec wrangler secret put OPEN_CONNECTOR_RUNTIME_TOKEN --config apps/backend/wrangler.jsonc
 ```
 
-Deploy the sibling first. For Alchemy, export the following before the normal
+Deploy the sibling first. For a self-host install, export the following before the normal
 Shiba deployment, with backend secrets also present in its deploy environment:
 
 ```sh
@@ -143,19 +143,19 @@ export OPEN_CONNECTOR_WORKER=shiba-openconnector
 export CONNECTOR_PROVIDER=openconnector
 # Optional public HTTPS origin for HTTP fallback (binding wins when present):
 # export OPEN_CONNECTOR_URL=https://connect.example.com
-pnpm deploy:alchemy
+pnpm deploy:worker
 ```
 
-Alchemy adds the service binding only when `OPEN_CONNECTOR_WORKER` is set. For the
-Wrangler rollback path, uncomment the `services` example in
+The deploy adds the service binding only when `OPEN_CONNECTOR_WORKER` is set. If you
+deploy your own Wrangler config, uncomment the `services` example in
 `apps/backend/wrangler.jsonc` and set its service name to the deployed sibling.
 Set `vars.CONNECTOR_PROVIDER` to `"openconnector"` for this legacy path. Add `OPEN_CONNECTOR_URL`
 to `vars` only when using HTTP fallback; then use the usual backend deploy.
 Without the binding, the adapter requires that URL. Setting an HTTP URL does not
 remove the need for administrator and runtime authentication.
 
-To opt out, set `CONNECTOR_PROVIDER=none` in the environment for a non-PR
-Alchemy deploy, or set `vars.CONNECTOR_PROVIDER` to `"none"` in the Wrangler
+To opt out, set `CONNECTOR_PROVIDER=none` in the environment for a self-host
+deploy, or set `vars.CONNECTOR_PROVIDER` to `"none"` in the Wrangler
 config you deploy with. The old `INTEGRATIONS_PROVIDER` and
 `OPEN_CONNECTOR_ENABLED` variables no longer select or enable the adapter.
 

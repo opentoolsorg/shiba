@@ -3,7 +3,7 @@ title: Deployment
 description: Check, deploy, test and update your own Shiba installation on Cloudflare, with the settings that must agree and the limits of a rollback.
 ---
 
-This page is for the person who runs a Shiba installation on Cloudflare. It explains what the Alchemy deploy needs, how to update it and what a rollback cannot undo.
+This page is for the person who runs a Shiba installation on Cloudflare. It explains what a deploy needs, how to update it and what a rollback cannot undo.
 
 For a new account, start with [Self-host Shiba](/docs/self-hosting/). It compares the two deploy paths and explains the bootstrap questions.
 
@@ -27,8 +27,8 @@ The last command builds the package but does not upload it. These checks prove t
 
 Your account needs the Workers Paid plan. Choose one sign-in method:
 
-- **Browser sign-in.** Bootstrap opens Cloudflare in your browser. This is the simpler choice, because it asks for the access that it needs.
-- **API token.** Set `CLOUDFLARE_API_TOKEN` in the root `.env` file. The token must be able to manage Workers scripts, containers, Durable Objects, KV, R2, D1, Vectorize, Queues, Workflows and Access applications. A token that covers only Workers gets `401` or `403` errors.
+- **Browser sign-in.** Bootstrap opens Cloudflare in your browser. This is the simpler choice. It cannot manage Cloudflare Access, so use it with the built-in sign-in.
+- **API token.** Set `CLOUDFLARE_API_TOKEN` in the root `.env` file. Give it **Edit** permission for Workers Scripts, Workers Containers, Workers KV Storage, Workers R2 Storage, D1, Vectorize, Queues and Workflows. For `ACCESS_EMAILS`, add **Access: Apps and Policies Edit**. For your own domain, add **Workers Routes Edit** on its zone. A token that covers less gets `401` or `403` errors.
 
 Never commit `.env` or paste a token into a source file.
 
@@ -39,10 +39,10 @@ Bootstrap asks for these values. If you edit `.env` yourself, check them, becaus
 | Setting | Value |
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | Your account ID, 32 lowercase hexadecimal characters. |
-| `SHIBA_SELF_HOST` | `1`. Without it, the deploy accepts only the hosted service's own hostname. |
+| `SHIBA_SELF_HOST` | `1`. Without it, the deploy is for the hosted service, and it stops until you name a stage. |
 | `WORKERS_SUBDOMAIN` | The name in `<name>.workers.dev`. |
 | `WORKER_HOSTNAME` | The public hostname. The default is `shiba-ai-coworker.<name>.workers.dev`. |
-| `ACCESS_EMAILS` | The addresses that may sign in, separated by commas. |
+| `ACCESS_EMAILS` | The addresses that may sign in, separated by commas. Needs `CLOUDFLARE_API_TOKEN`. |
 
 Do not set `ACCESS_AUD`, and do not set `REQUIRE_ACCESS` without `ACCESS_EMAILS`. The deploy creates both values from the Access application and refuses your own.
 
@@ -52,16 +52,14 @@ A live deploy needs a sign-in method. Set `ACCESS_EMAILS` for Cloudflare Access.
 
 ## Deploy
 
-> **Known problem with a first installation.** This deploy path stops on an account with no Shiba yet. The message starts with `Refusing to deploy live: no Alchemy state here`. For a new account, use the Wrangler path in [Self-hosting](/docs/self-hosting/#path-b-wrangler).
-
 To see the planned changes, then deploy them:
 
 ```sh
 pnpm deploy:preview
-pnpm deploy:alchemy
+pnpm deploy:worker
 ```
 
-`pnpm deploy:alchemy` builds Shiba first, so you do not need a separate build. It creates or updates the Worker, the sandbox container, Durable Objects, storage, queues, workflows and the Access applications. It also applies database migrations when `SHIBA_SELF_HOST` is `1`.
+`pnpm deploy:worker` builds Shiba first, so you do not need a separate build. It creates or updates the Worker, the sandbox container, Durable Objects, storage, queues, workflows and the Access applications. It also applies database migrations when `SHIBA_SELF_HOST` is `1`.
 
 After the deploy:
 
@@ -72,13 +70,12 @@ After the deploy:
 
 Do not share the address until step 2 passes.
 
-### Keep secrets and state safe
+### Know what a new deploy replaces
 
-> **Mixing tools can delete secrets.** Each Alchemy deploy replaces all Worker secrets with the values in `.env`. A secret that you set only with `wrangler secret put` is removed. Use one deploy tool for each installation.
+- **Settings.** Each deploy replaces all settings on the Worker with your `.env` values and the defaults. A setting that you changed only in the Cloudflare dashboard is lost.
+- **Secrets.** Each deploy uploads the secrets in `.env` and keeps the others. To remove a secret, delete it from `.env`, then run `npx wrangler secret delete <NAME> --name shiba-ai-coworker`.
 
-Alchemy also saves a record of what it deployed. By default, that record is in `.alchemy/` on the computer that ran the deploy. Deploy from the same computer each time, and back up that folder with `.env`. Without the record, the deploy stops instead of guessing.
-
-To keep the record in Cloudflare instead, read the comments at the top of `alchemy.run.ts`. Then set `ALCHEMY_STATE_BACKEND=cloudflare`.
+The deploy keeps no record on your computer. It finds each resource in your account by name, so you can deploy from another computer with the same `.env`. Keep a safe copy of that file.
 
 ## Give models access without exposing keys
 
@@ -86,20 +83,9 @@ Provider keys belong in your own AI Gateway, not in the repository or the contai
 
 ## Test on a separate copy
 
-A stage gives the Worker, the container and the storage their own names. So a test does not touch your live data. Use a separate checkout with its own `.env`, because a test stage uses every secret in that file.
+Use a second Cloudflare account for tests, because each account holds one Shiba installation. Use a separate checkout with its own `.env`, and run `pnpm run bootstrap` there.
 
-1. In the test `.env`, set `CLOUDFLARE_ACCOUNT_ID`, `WORKERS_SUBDOMAIN` and `ACCESS_EMAILS`. Set `SHIBA_SELF_HOST` to `1` so the deploy applies the database migrations.
-2. Leave `WORKER_HOSTNAME` empty. The hostname becomes `shiba-ai-coworker-<stage>.<name>.workers.dev`.
-3. Build, then deploy the stage:
-
-   ```sh
-   pnpm build
-   ALCHEMY_STAGE=test-preview npx alchemy deploy
-   ```
-
-Set the stage only with `ALCHEMY_STAGE`. A different `--stage` flag stops the deploy.
-
-> **Give the test stage a sign-in.** Without `ACCESS_EMAILS` or the built-in sign-in, anyone can load the empty app page of a test stage. Its API then refuses every request with `401`. Set a sign-in, and use only data that you can lose.
+> **Give the test copy its own secrets.** Do not copy `.env` from your live installation. A test copy with live tokens can post to your real apps.
 
 ## Update and roll back
 

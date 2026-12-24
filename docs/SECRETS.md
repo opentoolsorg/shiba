@@ -19,7 +19,7 @@ Lists binding **names** only; never store values in git.
 | `COMPOSIO_API_KEY` | optional | undocumented | Optional operator configuration |
 | `CURSOR_SUBSCRIPTION_TOKEN` | optional | Cursor Agent API key when SHIBA_CURSOR_SUBSCRIPTION=1 and no per-user OAuth. | Deployment-wide subscription harness lane |
 | `DASHBOARD_APPROVERS` | optional | Comma-separated dashboard sign-in emails allowed to resolve shared approvals (automations, PR review lane, Sentry, email); unset = nobody. Not a credential. | Shared dashboard approval resolution |
-| `DEVICE_TOKEN_SECRET` | optional | Optional dedicated device JWT signing secret; falls back to BETTER_AUTH_SECRET/INTERNAL_SIGNING_KEY. | Worker secrets (wrangler secret put / alchemy secrets(...)) |
+| `DEVICE_TOKEN_SECRET` | optional | Optional dedicated device JWT signing secret; falls back to BETTER_AUTH_SECRET/INTERNAL_SIGNING_KEY. | Worker secrets (uploaded from .env, or set with wrangler secret put) |
 | `DISCORD_BOT_TOKEN` | optional | Worker-only bot token for the Gateway and Discord REST. | Discord interactions lane |
 | `DISCORD_CLIENT_ID` | optional | Discord application ID for OAuth2 guild installation. | Discord interactions lane |
 | `DISCORD_CLIENT_SECRET` | optional | Worker-only Discord OAuth2 client secret. | Discord interactions lane |
@@ -37,7 +37,7 @@ Lists binding **names** only; never store values in git.
 | `GMAIL_CLIENT_SECRET` | optional | undocumented | Gmail read-only connection |
 | `GMAIL_TOKEN_KEY` | optional | 32 cryptographically random bytes as 64 hex chars. Keep stable: changing this key makes existing encrypted refresh tokens unreadable; disconnect/reconnect. | Gmail read-only connection |
 | `GOOGLE_ANTIGRAVITY_CLIENT_SECRET` | optional | — Google OAuth client secret for Antigravity / Cloud Code Assist PKCE. | Antigravity / Gemini Providers card |
-| `INTERNAL_SIGNING_KEY` | optional | Edge identity signing: HMAC key for Worker→DO vouched-header requests (X-Agent-Principal / X-Shiba-Intake) and the parent→child dispatch seal. Unset = header-trust fallback plus MODEL_CREDENTIAL_KEY dispatch signing, each with a once-per-isolate warning; set = dedicated key for both. Direct team goal execution requires this key so room/handoff ids cannot be precomputed from public metadata. | Signed intake headers, artifact downloads, and direct team goal execution |
+| `INTERNAL_SIGNING_KEY` | optional | Edge identity signing: HMAC key for Worker→DO vouched-header requests (X-Agent-Principal / X-Shiba-Intake) and the parent→child dispatch seal. Unset = header-trust fallback plus MODEL_CREDENTIAL_KEY dispatch signing, each with a once-per-isolate warning; set = dedicated key for both. | Signed intake headers and artifact downloads |
 | `LINEAR_API_KEY` | optional | undocumented | Linear agent sessions and webhooks |
 | `LINEAR_DEFAULT_REPO_URL` | optional | undocumented | Linear agent sessions and webhooks |
 | `LINEAR_OAUTH_ACCESS_TOKEN` | optional | Optional Linear OAuth access token. | Linear agent sessions and webhooks |
@@ -63,8 +63,11 @@ Lists binding **names** only; never store values in git.
 | `SLACK_CHANNEL_REPOS` | optional | Slack channel→repo routing map — not a credential. | Slack approvals, installs, and channel routing |
 | `SLACK_INSTALLATION_KEYRING` | optional | Worker-only encrypted bot credential keyring; never expose to a container. | Slack approvals, installs, and channel routing |
 | `SLACK_SIGNING_SECRET` | optional | Optional Slack wiring. Empty SLACK_APPROVERS means nobody can approve from Slack. | Slack approvals, installs, and channel routing |
-| `STRIPE_PORTAL_CONFIGURATION_ID` | optional | Optional Stripe Billing Portal configuration id (bpc_…). | Worker secrets (wrangler secret put / alchemy secrets(...)) |
-| `STRIPE_SECRET_KEY` | optional | Workspace prepaid credits (Stripe). Both unset = billing off; use sk_test_ keys to try it. | Worker secrets (wrangler secret put / alchemy secrets(...)) |
+| `STRIPE_PORTAL_CONFIGURATION_ID` | optional | Optional Stripe Billing Portal configuration id (bpc_…). | Worker secrets (uploaded from .env, or set with wrangler secret put) |
+| `STRIPE_PRICE_BUSINESS` | optional | undocumented | Optional operator configuration |
+| `STRIPE_PRICE_SCALE` | optional | undocumented | Optional operator configuration |
+| `STRIPE_PRICE_STARTER` | optional | Optional Stripe recurring price ids (price_…) for the Shiba Cloud plans. Unset = plan not for sale. | Worker secrets (uploaded from .env, or set with wrangler secret put) |
+| `STRIPE_SECRET_KEY` | optional | Workspace prepaid credits (Stripe). Both unset = billing off; use sk_test_ keys to try it. | Worker secrets (uploaded from .env, or set with wrangler secret put) |
 | `STRIPE_WEBHOOK_SECRET` | optional | undocumented | Optional operator configuration |
 | `TEAMS_APP_ID` | optional | Teams bot lane (POST /api/teams/messages): Entra app id + client secret. | Teams bot lane |
 | `TEAMS_APP_PASSWORD` | optional | undocumented | Optional operator configuration |
@@ -75,5 +78,5 @@ Lists binding **names** only; never store values in git.
 | `TYPESAFE_API_KEY` | optional | Optional TypeSafe System One key for automation run_when (else Workers AI). | TypeSafe automation run_when |
 | `VAULT_KEYRING` | optional | Optional JSON {"current":"k2","keys":{"k2":"<64 hex chars>"}}. Never remove keys still in use. | Feature flags and model picks (plain vars, never secrets) |
 | `WEBPUSH_VAPID_PRIVATE_KEY` | optional | undocumented | Optional operator configuration |
-| `WEBPUSH_VAPID_PUBLIC_KEY` | optional | Optional RFC 8292 VAPID keys for standards-shaped Web Push wake delivery. | Worker secrets (wrangler secret put / alchemy secrets(...)) |
+| `WEBPUSH_VAPID_PUBLIC_KEY` | optional | Optional RFC 8292 VAPID keys for standards-shaped Web Push wake delivery. | Worker secrets (uploaded from .env, or set with wrangler secret put) |
 | `WEB_SEARCH_API_KEY` | optional | Optional web search provider API key. | Configured web search provider calls |

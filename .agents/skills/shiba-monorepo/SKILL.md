@@ -3,7 +3,7 @@ name: shiba-monorepo
 description: |
   Repo-specific monorepo guidance for shiba. Covers the three-app
   workspace (backend Worker, frontend dashboard, web docs), the turbo task
-  graph, the dual deploy path (alchemy.run.ts primary, wrangler.jsonc rollback),
+  graph, the deploy path (scripts/deploy.ts, wrangler.jsonc),
   what may cross an app boundary, and where a new capability belongs.
 
   Use when user: adds or changes an app under apps/, touches turbo.json or
@@ -66,12 +66,11 @@ frontends only.
 cache. `test` keeps `cache: false` by decision: a stale green test result is
 worse than a slow one. `pnpm knip` reports dead files, deps, and exports.
 
-### 4. Two deploy files, one stack
+### 4. One deploy config
 
-**`apps/backend/wrangler.jsonc` is the binding source of truth**; `alchemy.run.ts`
-mirrors it for `pnpm deploy:alchemy` (rollback: wrangler deploy — see
-`docs/DEPLOY.md`). Secret names live in `apps/backend/worker-secrets.json`.
-After changing wrangler, align alchemy and run:
+**`apps/backend/wrangler.jsonc` is the binding source of truth.** Self-host and
+preview configs are generated from it (see `docs/DEPLOY.md`). Secret names live in `apps/backend/worker-secrets.json`.
+After changing wrangler, run:
 
 ```bash
 pnpm check:deploy
@@ -109,7 +108,7 @@ pnpm -C apps/backend test          # backend tests
 pnpm -C apps/backend dev           # wrangler dev, port 8788
 pnpm -C apps/frontend dev          # dashboard only
 pnpm docs:dev                      # docs only
-pnpm deploy:alchemy                # alchemy (primary)
+pnpm deploy:worker                 # deploy
 pnpm deploy:preview                # plan, do not apply
 npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc   # needs Docker
 ```
@@ -121,7 +120,7 @@ npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc   # needs Doc
 | A new way in (Teams, a webhook) | `apps/backend/src/` + a lane module | `env.ts`, both deploy files, `ARCHITECTURE.md` §2 |
 | A new agent CLI | `harness/` + `Dockerfile` + `harness/catalog.ts` | `HARNESS_DEFAULT_MODELS`, egress hosts, image build |
 | A new stateful thing | a new `*-do.ts` + a new migration tag | both deploy files, `ARCHITECTURE.md` §4 |
-| A new env var | `env.ts` + alchemy `configVars`/`secrets` | wrangler `vars`, `.env.example`, docs |
+| A new env var | `env.ts` + `OPERATOR_VARS` or `worker-secrets.json` | wrangler `vars`, `.env.example`, docs |
 | A new dashboard view | `apps/frontend/src/components/` | nav rail, `design.md` if it introduces a color |
 | A docs page | `apps/web/src/content/docs/` | — |
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Credential & binding hygiene check — the plain-wrangler stand-in for
- * Alchemy's type-checked bindings/IAM. Reports, never mutates, and never
+ * type-checked bindings. Reports, never mutates, and never
  * prints secret values (only binding and variable NAMES).
  *
  *  (a) every Durable Object class named in wrangler.jsonc (including
