@@ -31,6 +31,7 @@ function mockFetch(
     pageFails?: boolean;
     conflict?: boolean;
     due?: boolean;
+    handover?: boolean;
     auto?: boolean;
     empty?: boolean;
     settings?: { enabled: boolean; canEdit: boolean } | "missing";
@@ -72,6 +73,18 @@ function mockFetch(
             },
           ],
         });
+      if (url === "/api/brain/open-items" && options.handover) {
+        const owns = { ...claim, predicate: "owns", value: "Billing", status: "current" };
+        return Response.json({
+          handovers: [
+            {
+              objectName: "Billing",
+              older: { ...owns, id: "bclm_old", entityName: "Mei Chen" },
+              newer: { ...owns, id: "bclm_new", entityName: "Omar Haddad" },
+            },
+          ],
+        });
+      }
       if (url === "/api/brain/open-items")
         return Response.json(
           options.conflict
@@ -193,6 +206,20 @@ describe("BrainView", () => {
     );
   });
 
+  it.each([
+    ["No, only Omar Haddad", { action: "end_ownership", claimId: "bclm_old", newerClaimId: "bclm_new" }],
+    ["Yes, both own it", { action: "keep_ownership", claimId: "bclm_old", newerClaimId: "bclm_new" }],
+  ])("asks about an older owner and sends the answer %s", async (name, body) => {
+    const calls: Array<{ url: string; body?: unknown }> = [];
+    mockFetch(calls, { handover: true });
+    render(<BrainView />);
+    expect(await screen.findByText("Changed owner? (1)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.url === "/api/brain/corrections")?.body).toEqual(body),
+    );
+  });
+
   it("says which facts were accepted automatically and sends Undo for one", async () => {
     const calls: Array<{ url: string; body?: unknown }> = [];
     mockFetch(calls, { auto: true });
@@ -289,7 +316,7 @@ describe("BrainView", () => {
     expect(calls.find((call) => call.url === "/api/brain/settings" && call.body)?.body).toEqual({
       enabled: true,
     });
-    expect(screen.getByText(/Files and notes saved before Company brain was on/)).toBeTruthy();
+    expect(screen.getByText(/also reads the files and notes you already have, a few at a time/)).toBeTruthy();
     expect(screen.queryByText(/Needs your review/)).toBeNull();
     expect(screen.getByRole("form", { name: "Add a fact" })).toBeTruthy();
   });

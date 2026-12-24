@@ -7,6 +7,7 @@
  * - Two different values from different sources stated less than 24 hours apart become `conflict`
  *   and stay visible until a human picks one.
  * - Multi-value predicates (works_on, owns, customer_of, decision, contact, note) never invalidate.
+ *   Only a person's answer ends an `owns` fact (`brain-handover.ts`).
  */
 import {
   BRAIN_SINGLE_VALUE_PREDICATES,

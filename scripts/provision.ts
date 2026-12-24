@@ -95,6 +95,12 @@ async function ensureArchiveExpiry(api: CloudflareApi, account: string, bucket: 
   await api.request("PUT", path, { json: { rules: [...rules, ARCHIVE_RULE] } });
 }
 
+/** The metadata that a search filters on, by index. Vectorize ignores metadata without an index of its own. */
+const VECTOR_FILTERS = {
+  "shiba-memory": ["agent"],
+  "shiba-context": ["workspace", "kind"],
+};
+
 /** Creates what is missing and returns the ids that the Wrangler config needs. */
 export async function ensureStage(api: CloudflareApi, account: string, names: StageNames, found: StageInventory) {
   const kv = found.kv ?? String((await api.createKvNamespace(account, names.kv)).id);
@@ -105,11 +111,12 @@ export async function ensureStage(api: CloudflareApi, account: string, names: St
   assert.ok(artifacts, "The artifacts bucket is missing from the Wrangler config");
   await ensureArchiveExpiry(api, account, artifacts);
   for (const name of names.vectorize) {
+    const filters = Object.entries(VECTOR_FILTERS).find(([index]) => name.startsWith(index))?.[1];
+    assert.ok(filters, `VECTOR_FILTERS does not name the filters of ${name}`);
     if (!found.vectorize.has(name)) await api.createVectorizeIndex(account, name, 768, "cosine");
-    // Scoped memory recall filters on `agent`. Vectorize ignores metadata without an index.
     const indexes = await api.listVectorizeMetadataIndexes(account, name);
-    if (!indexes.some((index: Row) => index.propertyName === "agent")) {
-      await api.createVectorizeMetadataIndex(account, name, "agent", "string");
+    for (const filter of filters.filter((property) => !indexes.some((index: Row) => index.propertyName === property))) {
+      await api.createVectorizeMetadataIndex(account, name, filter, "string");
     }
   }
   return { kv, d1 };

@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { IngestQueueMessage } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { insertFileRecord } from "../src/files/files-store.js";
+import { fillContextVectors } from "../src/knowledge/context-vector-fill.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
 import { hybridKnowledgeSearch } from "../src/knowledge/knowledge-search.js";
 import { createNote, updateNoteMarkdown } from "../src/notes/notes-store.js";
@@ -14,10 +14,7 @@ const marker = "PARITYPROBE1794";
 type Vector = { id: string; metadata: Record<string, string | number> };
 
 async function fixture(kind: "note" | "file") {
-  const { database, sqlite } = customAgentD1({ bare: true });
-  for (const migration of ["0050_files_notes.sql", "0051_knowledge_indexes.sql", "0078_knowledge_fts_rowids.sql", "0079_knowledge_vector_cleanup.sql"])  {
-    sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
-  }
+  const { database, sqlite } = customAgentD1();
   const objects = new Map<string, Uint8Array>();
   // Keep deleted vectors queryable to model delayed Vectorize deletion.
   const vectors = new Map<string, Vector>();
@@ -26,7 +23,7 @@ async function fixture(kind: "note" | "file") {
     for (const item of items) vectors.set(item.id, item);
   });
   const query = vi.fn(async () => ({ matches: [...vectors.values()] }));
-  const ai = vi.fn(async (_model: string, input: { text: string[] }) => ({ data: input.text.map(() => [1, 2, 3]) }));
+  const ai = vi.fn(async (_model: string, input: { input: string[] }) => ({ data: input.input.map(() => ({ embedding: [1, 2, 3] })) }));
   const env = {
     AGENT_AUDIT: database,
     FILES: {
@@ -37,7 +34,7 @@ async function fixture(kind: "note" | "file") {
       },
     },
     AI: { run: ai },
-    MEMORY_VECTORS: { upsert, query, deleteByIds },
+    CONTEXT_VECTORS: { upsert, query, deleteByIds },
   } as unknown as Env;
   const text = `# qa note\n\n${marker}`;
   objects.set("file-v1", new TextEncoder().encode(text));
@@ -181,26 +178,75 @@ describe.each(["note", "file"] as const)("current %s knowledge", (kind) => {
     } finally { f.sqlite.close(); }
   });
 
-  it("ignores a message superseded while embeddings are running", async () => {
+  it("hides a version superseded while its embeddings are running, and cleans its vectors", async () => {
+    const f = await fixture(kind);
+    try {
+      let v2 = f.message;
+      f.ai.mockImplementationOnce(async () => {
+        v2 = await f.edit();
+        return { data: [{ embedding: [1, 2, 3] }] };
+      });
+      await f.ingest();
+      const old = (await f.chunks()).results.map((chunk) => chunk.id);
+      expect(old).toHaveLength(1);
+      expect(await f.search()).toEqual([]);
+      expect(await f.database.prepare(`SELECT ingestion_state FROM ${f.table} WHERE id=?`).bind(f.message.sourceId).first()).toMatchObject({ ingestion_state: "pending" });
+      await f.ingest(v2);
+      expect(f.deleteByIds).toHaveBeenCalledWith(old);
+      expect(await f.search()).toMatchObject([{ text: `qa note edited\n${marker}` }]);
+    } finally { f.sqlite.close(); }
+  });
+
+  it("deletes vectors that arrive after a newer version replaced their chunks", async () => {
     const f = await fixture(kind);
     try {
       f.ai.mockImplementationOnce(async () => {
-        await f.edit();
-        return { data: [[1, 2, 3]] };
+        await f.ingest(await f.edit());
+        return { data: [{ embedding: [1, 2, 3] }] };
       });
       await f.ingest();
-      expect((await f.chunks()).results).toEqual([]);
-      expect(f.upsert).not.toHaveBeenCalled();
-      expect(await f.database.prepare(`SELECT ingestion_state FROM ${f.table} WHERE id=?`).bind(f.message.sourceId).first()).toMatchObject({ ingestion_state: "pending" });
+      const late = f.upsert.mock.calls.at(-1)![0].map((vector) => vector.id);
+      expect(f.deleteByIds).toHaveBeenLastCalledWith(late);
+      expect(f.deleteByIds.mock.invocationCallOrder.at(-1)).toBeGreaterThan(f.upsert.mock.invocationCallOrder.at(-1)!);
+      expect((await f.chunks()).results.map((chunk) => chunk.version)).toEqual([2]);
+      expect(await f.search()).toMatchObject([{ text: `qa note edited\n${marker}` }]);
+    } finally { f.sqlite.close(); }
+  });
+
+  it.each(["embedding call", "vector write"])("finishes when the %s fails, and the vector job adds the vectors", async (failure) => {
+    const f = await fixture(kind);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      if (failure === "vector write") f.upsert.mockRejectedValueOnce(new Error("index down"));
+      else f.ai.mockRejectedValueOnce(new Error("model down")).mockRejectedValueOnce(new Error("model down"));
+      await f.ingest();
+      expect(await f.database.prepare(`SELECT ingestion_state FROM ${f.table} WHERE id=?`).bind(f.message.sourceId).first()).toMatchObject({ ingestion_state: "done" });
+      expect(f.vectors.size).toBe(0);
+      expect(await f.search()).toMatchObject([{ matchedBy: ["keyword"] }]);
+      expect(await fillContextVectors(f.env)).toEqual({ chunks: 1, facts: 0 });
+      expect(await f.search()).toMatchObject([{ matchedBy: ["vector", "keyword"] }]);
+    } finally { logged.mockRestore(); f.sqlite.close(); }
+  });
+
+  it("deletes the vector that a replaced version still has in the agent memory index", async () => {
+    const f = await fixture(kind);
+    try {
+      await f.ingest();
+      // As before the context index: the chunk's vector, with a part of its text, is in agent memory.
+      const memory = new Set((await f.chunks()).results.map((chunk) => chunk.id));
+      f.env.MEMORY_VECTORS = { deleteByIds: async (ids: string[]) => { for (const id of ids) memory.delete(id); } } as unknown as VectorizeIndex;
+      await f.ingest(await f.edit());
+      expect(memory.size).toBe(0);
     } finally { f.sqlite.close(); }
   });
 
   it("continues acknowledged indexing when a restore wins the archive checkpoint race", async () => {
     const f = await fixture(kind);
     try {
-      f.ai.mockImplementationOnce(async () => {
+      const read = f.env.FILES!.get.bind(f.env.FILES);
+      vi.spyOn(f.env.FILES!, "get").mockImplementationOnce(async (key: string) => {
         await f.database.prepare(`UPDATE ${f.table} SET archived_at=1 WHERE id=?`).bind(f.message.sourceId).run();
-        return { data: [[1, 2, 3]] };
+        return read(key);
       });
       const database = f.database as D1Database & { prepare: (sql: string) => D1PreparedStatement };
       const originalPrepare = database.prepare.bind(database);
@@ -285,7 +331,7 @@ it("deletes vectors in batches of at most 100 and permits an absent vector bindi
     await f.ingest();
     expect(f.deleteByIds.mock.calls.map(([ids]) => ids.length)).toEqual([100, 100, 5]);
     expect(new Set(f.deleteByIds.mock.calls.flatMap(([ids]) => ids)).size).toBe(205);
-    delete (f.env as Partial<Env>).MEMORY_VECTORS;
+    delete (f.env as Partial<Env>).CONTEXT_VECTORS;
     await f.ingest();
     expect((await f.chunks()).results).toHaveLength(1);
   } finally { f.sqlite.close(); }

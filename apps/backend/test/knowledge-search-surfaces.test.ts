@@ -31,8 +31,8 @@ async function fixture(options: { semantic?: boolean } = {}) {
   const env = {
     AGENT_AUDIT: database,
     FILES: { async get(key: string) { const bytes = objects.get(key); return bytes ? { arrayBuffer: async () => bytes.buffer } : null; } },
-    AI: { run: vi.fn(async (_model: string, input: { text: string[] }) => ({ data: input.text.map(() => [0.1, 0.2, 0.3]) })) },
-    MEMORY_VECTORS: {
+    AI: { run: vi.fn(async (_model: string, input: { input: string[] }) => ({ data: input.input.map(() => ({ embedding: [0.1, 0.2, 0.3] })) })) },
+    CONTEXT_VECTORS: {
       upsert: vi.fn(async (items: Array<{ id: string }>) => { for (const item of items) vectors.set(item.id, item); }),
       query: vi.fn(async () => ({
         matches: options.semantic ? [...vectors.values()].map((vector, index) => ({ id: vector.id, score: 0.84 - index * 0.01 })) : [],
@@ -69,7 +69,7 @@ describe("knowledge search hardening", () => {
     const hits = await hybridKnowledgeSearch(f.env, BEN, f.workspaceId, 'falcon "launch"?', 5);
     expect(hits).toMatchObject([{ sourceName: "launch-plan.md", scope: "workspace", rank: 1, matchedBy: ["keyword"] }]);
     expect(hits[0]?.vectorScore).toBeUndefined();
-    const keywordOnly = await hybridKnowledgeSearch({ ...f.env, AI: undefined, MEMORY_VECTORS: undefined } as unknown as Env, BEN, f.workspaceId, "falcon", 5);
+    const keywordOnly = await hybridKnowledgeSearch({ ...f.env, AI: undefined, CONTEXT_VECTORS: undefined } as unknown as Env, BEN, f.workspaceId, "falcon", 5);
     expect(keywordOnly).toHaveLength(1);
     expect(keywordOnly[0]).toMatchObject({ matchedBy: ["keyword"] });
   });
@@ -200,5 +200,15 @@ describe("palette knowledge deadline", () => {
     expect(response?.status).toBe(200);
     expect(Date.now() - started).toBeLessThan(KNOWLEDGE_DEADLINE_MS + 1500);
     expect((await response?.json() as { knowledge: unknown[] }).knowledge).toEqual([]);
+  });
+
+  it("keeps the keyword hits when only the embedding stalls", async () => {
+    const f = await fixture();
+    await f.add("launch-plan.md", "workspace", "The Falcon launch ships on 12 March.");
+    const stall = { ...f.env, AI: { run: () => new Promise(() => {}) } } as unknown as Env;
+    const response = await handleSearch(new Request("https://dashboard.test/api/search?q=falcon&types=knowledge", {
+      headers: { "X-Shiba-Workspace": f.workspaceId },
+    }), stall);
+    expect(await response?.json()).toMatchObject({ knowledge: [{ sourceName: "launch-plan.md" }] });
   });
 });
