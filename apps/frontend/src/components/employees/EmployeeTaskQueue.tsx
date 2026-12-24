@@ -55,7 +55,7 @@ export function EmployeeTaskQueue({ employee, tasks, loading = false, reassignTa
             {!targets.some((agent) => agent.id === employee.id) ? <option value="" disabled>Choose employee</option> : null}
             {targets.map((agent) => <option key={agent.id} value={agent.id}>{agent.config.name}</option>)}
           </select>
-          <button type="button" onClick={() => void onUpdate(task.id, { status: "cancelled" })} className="min-h-11 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[12px] text-(--destructive) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Cancel</button>
+          <button type="button" onClick={() => void onUpdate(task.id, { status: "cancelled" })} className="min-h-11 rounded-full border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[12px] text-(--destructive) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Cancel</button>
         </> : null}
         </div>
       </li>)}

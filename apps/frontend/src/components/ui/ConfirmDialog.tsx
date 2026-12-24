@@ -18,7 +18,7 @@ let announceHost: () => void;
 const hostMount = new Promise<void>((resolve) => { announceHost = resolve; });
 
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center rounded-button px-3.5 text-sm font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9";
+  "inline-flex min-h-11 items-center justify-center rounded-full px-3.5 text-sm font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9";
 
 /** The single alert dialog that renders every `confirmAction()` question. */
 export function ConfirmHost(): JSX.Element {

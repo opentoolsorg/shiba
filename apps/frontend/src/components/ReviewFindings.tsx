@@ -237,7 +237,7 @@ export function ReviewFindings({
             data-testid="review-retry"
             disabled={retryPending || Boolean(round.publicationOutcome)}
             onClick={retryReview}
-            className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) rounded-button px-3 py-1.5 self-start disabled:opacity-50"
+            className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) rounded-full px-3 py-1.5 self-start disabled:opacity-50"
           >
             {retryPending ? "Retrying…" : "Retry review"}
           </button>

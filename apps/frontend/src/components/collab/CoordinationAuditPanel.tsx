@@ -111,7 +111,7 @@ export function CoordinationAuditPanel({ roomId, workspaceId, members, onDeliver
       ) : (
         <ul className="flex flex-col gap-2">
           {deliveries.map((delivery) => (
-            <li key={delivery.deliveryId} data-testid="coordination-entry" className="min-w-0 border border-(--line) bg-(--card) p-2 text-[12px]">
+            <li key={delivery.deliveryId} data-testid="coordination-entry" className="min-w-0 rounded-lg border border-(--line) bg-(--card) p-2 text-[12px]">
               <div className="flex items-center justify-between gap-2">
                 <strong className="truncate">{memberName(members, delivery.requestingActorId)} → {memberName(members, delivery.targetActorId)}</strong>
                 <span className="shrink-0 text-(--ink-2)">{delivery.state === "delivered" ? "Delivered" : "Needs delivery"}</span>
@@ -128,7 +128,7 @@ export function CoordinationAuditPanel({ roomId, workspaceId, members, onDeliver
                   type="button"
                   disabled={busy === delivery.deliveryId}
                   onClick={() => void deliver(delivery.deliveryId)}
-                  className="mt-2 min-h-11 border border-(--line) px-2 disabled:opacity-50"
+                  className="mt-2 min-h-11 rounded-full border border-(--line) px-2 disabled:opacity-50"
                 >
                   {busy === delivery.deliveryId ? "Delivering…" : "Deliver to room"}
                 </button>

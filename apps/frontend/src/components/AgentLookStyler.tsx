@@ -75,14 +75,14 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <button
               type="button"
-              className={`min-h-11 rounded border px-2.5 text-xs ${custom ? "border-(--border-1) bg-(--panel)" : "border-(--accent-border) bg-(--secondary)"}`}
+              className={`min-h-11 rounded-full border px-2.5 text-xs ${custom ? "border-(--border-1) bg-(--panel)" : "border-(--accent-border) bg-(--secondary)"}`}
               onClick={onAutomatic}
             >
               Automatic
             </button>
             <button
               type="button"
-              className="inline-flex min-h-11 items-center gap-1 rounded border border-(--border-1) bg-(--panel) px-2.5 text-xs hover:border-(--border-2)"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-(--border-1) bg-(--panel) px-2.5 text-xs hover:border-(--border-2)"
               onClick={() => onCustomize(randomMascotLook())}
             >
               <Shuffle className="size-3.5 shrink-0 opacity-80" aria-hidden />

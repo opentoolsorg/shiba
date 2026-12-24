@@ -59,7 +59,7 @@ export function PhoneTopBar({
             type="button"
             onClick={onOpenCommandMenu}
             aria-label="Open command menu"
-            className="shiba-command-trigger min-h-11 sm:min-h-9 touch:min-h-11 justify-center rounded-(--radius-button) border border-(--border-1) bg-(--card) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) flex items-center gap-2 px-3 text-xs transition-colors"
+            className="shiba-command-trigger min-h-11 sm:min-h-9 touch:min-h-11 justify-center rounded-full border border-(--border-1) bg-(--card) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) flex items-center gap-2 px-3 text-xs transition-colors"
           >
             <svg
               aria-hidden="true"

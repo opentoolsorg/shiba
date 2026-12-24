@@ -17,8 +17,8 @@ import { INVITED_RUN_NOTICE } from "../run-access";
 import { confirmAction } from "./ui/ConfirmDialog";
 
 const MUTED = "text-(--muted-foreground-2)";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-full border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-full border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
 const INPUT = "min-h-11 w-full rounded-button border border-(--border-1) bg-(--bg) px-3 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const CARD = "rounded-lg border border-(--border-1) bg-(--card) p-3";
 

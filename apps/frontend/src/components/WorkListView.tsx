@@ -426,7 +426,7 @@ export function WorkListView({
                     <button
                       type="button"
                       onClick={() => setShown((current) => ({ ...current, [group.id]: limit + PAGE_SIZE }))}
-                      className="rounded-md px-2 py-1 text-xs text-(--muted-foreground-1) hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)"
+                      className="rounded-full px-2 py-1 text-xs text-(--muted-foreground-1) hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)"
                     >
                       Show {Math.min(PAGE_SIZE, rows.length - limit)} more
                     </button>

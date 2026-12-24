@@ -113,7 +113,7 @@ export function ActivityView({
             type="button"
             onClick={reload}
             aria-label="Refresh"
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
           >
             Refresh
           </button>

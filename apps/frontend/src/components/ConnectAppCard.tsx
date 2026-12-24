@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { integrationOAuthTarget, ownedAppConnections } from "../integration-oauth";
 import { employeeToolPolicyHref } from "../employee-tool-policy-link";
+import { viewButtonClass } from "./ui/button-classes";
 
-const buttonClass = "min-h-11 rounded border border-(--border-1) px-3 py-1 text-sm disabled:opacity-50";
+const buttonClass = viewButtonClass;
 
 type ResumeOutcome =
   | { status: "pending_connection"; resourceId?: string }

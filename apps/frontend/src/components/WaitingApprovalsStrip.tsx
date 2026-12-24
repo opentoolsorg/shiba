@@ -51,7 +51,7 @@ export function WaitingApprovalsStrip({
         <button
           type="button"
           onClick={onReview}
-          className="min-h-9 shrink-0 rounded-(--radius-button) px-3 text-xs font-medium text-(--warning-fg) transition-colors hover:bg-(--secondary) touch:min-h-11"
+          className="min-h-9 shrink-0 rounded-full px-3 text-xs font-medium text-(--warning-fg) transition-colors hover:bg-(--secondary) touch:min-h-11"
         >
           Review
         </button>

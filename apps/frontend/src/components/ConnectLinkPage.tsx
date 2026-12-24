@@ -6,8 +6,9 @@ import {
   type ConnectLinkResumeState,
 } from "@shiba/shared";
 import { integrationOAuthTarget, ownedAppConnections } from "../integration-oauth";
+import { viewButtonClass } from "./ui/button-classes";
 
-const buttonClass = "min-h-11 rounded border border-(--border-1) px-3 py-1 text-sm disabled:opacity-50";
+const buttonClass = viewButtonClass;
 
 type LinkState =
   | { status: "loading" }

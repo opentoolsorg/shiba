@@ -51,7 +51,7 @@ export function AskUserCard({ pending, busy, onSubmit }: AskUserCardProps): JSX.
   };
 
   return (
-    <form className="flex flex-col gap-3 border border-(--border-1) bg-(--card) p-4" onSubmit={submit}>
+    <form className="flex flex-col gap-3 rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4" onSubmit={submit}>
       <h3 className="text-sm font-medium text-(--fg)">The employee needs your input</h3>
       <p className="text-sm text-(--ink-2) whitespace-pre-wrap">{request.prompt}</p>
       {request.mode === "connect_app" ? (
@@ -96,14 +96,14 @@ export function AskUserCard({ pending, busy, onSubmit }: AskUserCardProps): JSX.
       </label>
       {request.mode === "free_text" || request.allowFreeText ? (
         <textarea
-          className="min-h-20 w-full border border-(--border-1) bg-(--panel) p-2 text-sm"
+          className="min-h-20 w-full rounded-(--radius-control) border border-(--border-1) bg-(--panel) p-2 text-sm"
           value={freeText}
           placeholder={request.mode === "free_text" ? request.placeholder ?? "Your answer" : request.freeTextLabel ?? "Add details (optional)"}
           aria-label={request.mode === "free_text" ? request.placeholder ?? "Your answer" : request.freeTextLabel ?? "Add details (optional)"}
           onChange={(event) => setFreeText(event.target.value)}
         />
       ) : null}
-      <button type="submit" disabled={busy} className="min-h-11 border border-(--border-1) px-3 text-sm font-medium disabled:opacity-50">
+      <button type="submit" disabled={busy} className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm font-medium disabled:opacity-50">
         Send answer
       </button>
     </form>

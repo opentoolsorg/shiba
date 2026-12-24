@@ -103,7 +103,7 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
             <button
               type="button"
               onClick={copyDiff}
-              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) bg-(--bg) hover:bg-(--secondary) text-(--fg) border border-(--border-1) transition-colors flex items-center gap-1.5"
+              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) bg-(--bg) hover:bg-(--secondary) text-(--fg) border border-(--border-1) transition-colors flex items-center gap-1.5"
             >
               {copied ? (
                 <>
@@ -123,7 +123,7 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
             <button
               type="button"
               onClick={downloadPatch}
-              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) bg-(--bg) hover:bg-(--secondary) text-(--muted-foreground-2) hover:text-(--fg) border border-(--border-1) transition-colors flex items-center gap-1"
+              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) bg-(--bg) hover:bg-(--secondary) text-(--muted-foreground-2) hover:text-(--fg) border border-(--border-1) transition-colors flex items-center gap-1"
             >
               <Download aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
               <span>.diff</span>
@@ -133,7 +133,7 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
       </div>
 
       {/* Matches the markers git (and the backend diff endpoints) emit for binary content. */}
-      {/^(Binary files .* differ|GIT binary patch)$/m.test(diff) ? <p role="status" className="border border-(--border-1) bg-(--secondary) px-3 py-2 text-xs text-(--muted-foreground-2)">Binary files differ; text preview is unavailable.</p> : null}
+      {/^(Binary files .* differ|GIT binary patch)$/m.test(diff) ? <p role="status" className="rounded-lg border border-(--border-1) bg-(--secondary) px-3 py-2 text-xs text-(--muted-foreground-2)">Binary files differ; text preview is unavailable.</p> : null}
       {/* Code Block */}
       <pre
         className="font-mono text-xs leading-[1.45] bg-(--bg) border border-t-0 border-(--border-1) rounded-button p-3.5 -mt-2 max-h-96 overflow-auto whitespace-pre block w-full"

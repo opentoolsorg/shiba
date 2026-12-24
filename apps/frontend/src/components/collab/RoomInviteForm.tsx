@@ -65,7 +65,7 @@ export function RoomInviteForm({ workspaceId, members, workspaceRoster, workspac
           !inviteUserId.trim() ||
           Boolean(workspaceId && !workspaceRoster)
         }
-        className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+        className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
       >
         Invite
       </button>

@@ -105,7 +105,7 @@ export function EnvVarsPopover({ envVars, editor, open, onClose, titleId, return
           <button
             type="button"
             onClick={handleAddEnvVar}
-            className="text-xs font-medium px-2.5 py-1.5 bg-(--primary) text-(--primary-text) rounded-button hover:opacity-90 transition-opacity cursor-pointer"
+            className="text-xs font-medium px-2.5 py-1.5 bg-(--primary) text-(--primary-text) rounded-full hover:opacity-90 transition-opacity cursor-pointer"
           >
             Add variable
           </button>

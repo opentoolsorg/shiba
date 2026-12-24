@@ -146,7 +146,7 @@ function ScopedBrowseCatalog({
             <DialogTitle>Browse catalog</DialogTitle>
             <DialogDescription>Search the configured provider. A listing is not an installed app or an employee permission.</DialogDescription>
           </div>
-          <DialogClose className="rounded-button border border-(--border-1) px-2 py-1 text-xs font-semibold hover:bg-(--card-hover)">
+          <DialogClose className="rounded-full border border-(--border-1) px-2 py-1 text-xs font-semibold hover:bg-(--card-hover)">
             Close
           </DialogClose>
         </DialogHeader>
@@ -166,7 +166,7 @@ function ScopedBrowseCatalog({
                 type="button"
                 aria-pressed={collection === id}
                 onClick={() => setCollection(id)}
-                className={`rounded-button border px-2 py-0.5 text-[12px] font-medium ${collection === id ? "border-(--accent-border) bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] text-(--text-link)" : "border-(--border-1) bg-(--card) text-(--muted-foreground-2) hover:bg-(--card-hover)"}`}
+                className={`rounded-full border px-2 py-0.5 text-[12px] font-medium ${collection === id ? "border-(--accent-border) bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] text-(--text-link)" : "border-(--border-1) bg-(--card) text-(--muted-foreground-2) hover:bg-(--card-hover)"}`}
               >
                 {title}
               </button>
@@ -184,7 +184,7 @@ function ScopedBrowseCatalog({
           {totals ? <p className="mt-2 text-[12px] text-(--muted-foreground-2)">{totals.total} provider services match · {totals.oauthCapable} declare OAuth sign-in. OAuth client readiness is checked per loaded page.</p> : null}
           {error ? <div className="mt-2">
             <p role="alert" className="text-xs text-(--warning-fg)">{error}</p>
-            <button type="button" disabled={loading} onClick={() => void loadPage({ reset: true, query: search, nextCursor: null })} className="mt-2 min-h-11 border border-(--border-1) px-3 text-xs disabled:opacity-50">Retry catalog</button>
+            <button type="button" disabled={loading} onClick={() => void loadPage({ reset: true, query: search, nextCursor: null })} className="mt-2 min-h-11 rounded-full border border-(--border-1) px-4 text-xs disabled:opacity-50">Retry catalog</button>
           </div> : null}
         </div>
         <DialogBody className="px-0 py-0">
@@ -213,7 +213,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={Boolean(connectingKey)}
                       onClick={() => onConnect(item)}
-                      className="self-start rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
+                      className="self-start rounded-full border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {connectingKey === item.providerKey ? "Connecting…" : "Connect"}
                     </button>
@@ -223,7 +223,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={linkingKey === item.providerKey}
                       onClick={() => onLinkExisting(item)}
-                      className="self-start rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
+                      className="self-start rounded-full border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {linkingKey === item.providerKey ? "Adding…" : linkActionLabel}
                     </button>
@@ -240,7 +240,7 @@ function ScopedBrowseCatalog({
               type="button"
               disabled={loading}
               onClick={() => void loadPage({ reset: false, query: search, nextCursor: cursor })}
-              className="rounded-button border border-(--border-1) px-3 py-1 text-xs font-semibold hover:bg-(--card-hover) disabled:opacity-50"
+              className="rounded-full border border-(--border-1) px-3 py-1 text-xs font-semibold hover:bg-(--card-hover) disabled:opacity-50"
             >
               Show more
             </button>

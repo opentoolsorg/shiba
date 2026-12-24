@@ -3,6 +3,7 @@ import { forwardRef, useState, type FormEvent, type JSX } from "react";
 import { Check, Copy, LockKeyhole } from "lucide-react";
 import type { MemorySource } from "./MemorySourcesView";
 import { RadioControl, RadioGroupRoot } from "./ui/Controls";
+import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 export const CONTEXT_IMPORT_PROMPT =
   "Help me prepare a context brief for a new work assistant. Summarize my role, current projects, goals, working preferences, and recurring tasks. Separate facts I told you from your inferences. Leave out passwords, keys, financial or health details, and private information about other people. Do not invent missing information.";
@@ -15,9 +16,8 @@ const ASSISTANTS = [
 ] as const;
 type AssistantId = (typeof ASSISTANTS)[number]["id"];
 
-const CONTROL =
-  "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs font-medium text-(--ink) hover:bg-(--card-hover) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy)";
-const STEP = "grid size-6 place-items-center border border-(--line) font-mono text-[12px] tabular-nums text-(--ink-2)";
+const CONTROL = viewButtonClass;
+const STEP = "grid size-6 place-items-center rounded-full border border-(--line) font-mono text-[12px] tabular-nums text-(--ink-2)";
 
 export const AssistantContextImport = forwardRef<HTMLFormElement, {
   onImported: (source: MemorySource, redacted: number) => void | Promise<void>;
@@ -64,14 +64,14 @@ export const AssistantContextImport = forwardRef<HTMLFormElement, {
 
   return (
     <form ref={ref} tabIndex={-1} aria-label="Import context from another assistant" onSubmit={(event) => void save(event)}
-      className="flex flex-col gap-3 border border-(--line) bg-(--card) p-4 text-(--ink)">
+      className="flex flex-col gap-3 rounded-(--radius-card) border border-(--line) bg-(--card) p-4 text-(--ink)">
       <div>
         <h3 className="text-base font-semibold">Bring context from another assistant</h3>
         <p className="mt-1 text-xs text-(--ink-2)">Ask the assistant you already use what it knows about your work, then paste its reply here.</p>
       </div>
       <RadioGroupRoot aria-label="Assistant you use" value={assistant} disabled={busy} onValueChange={(next) => { if (next) setAssistant(next as AssistantId); }}>
         {ASSISTANTS.map((item) => (
-          <RadioControl key={item.id} value={item.id} className={`${CONTROL} rounded-none data-checked:border-(--navy) data-checked:text-(--text-link)`}>
+          <RadioControl key={item.id} value={item.id} className={`${CONTROL} data-checked:border-(--navy) data-checked:text-(--text-link)`}>
             {item.label}
           </RadioControl>
         ))}
@@ -81,7 +81,7 @@ export const AssistantContextImport = forwardRef<HTMLFormElement, {
           <span aria-hidden className={STEP}>1</span>
           <div>
             <p className="text-sm">Ask {askName} this</p>
-            <p data-testid="context-import-prompt" className="mt-2 border border-(--line) bg-(--paper) px-3 py-2.5 text-xs leading-relaxed text-(--ink-2)">{CONTEXT_IMPORT_PROMPT}</p>
+            <p data-testid="context-import-prompt" className="mt-2 rounded-lg border border-(--line) bg-(--paper) px-3 py-2.5 text-xs leading-relaxed text-(--ink-2)">{CONTEXT_IMPORT_PROMPT}</p>
             <button type="button" onClick={copy} disabled={busy} className={`${CONTROL} mt-2 inline-flex items-center gap-1.5`}>
               {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
               {copied ? "Copied" : "Copy prompt"}
@@ -94,7 +94,7 @@ export const AssistantContextImport = forwardRef<HTMLFormElement, {
             Paste its reply
             <textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={20_000} rows={5} disabled={busy}
               placeholder="Review it before saving. You can remove anything."
-              className="w-full resize-y border border-(--line) bg-(--card) px-3 py-2 text-[13px] text-(--ink) placeholder:text-(--ink-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" />
+              className="w-full resize-y rounded-(--radius-control) border border-(--line) bg-(--card) px-3 py-2 text-[13px] text-(--ink) placeholder:text-(--ink-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" />
           </label>
         </li>
       </ol>
@@ -105,7 +105,7 @@ export const AssistantContextImport = forwardRef<HTMLFormElement, {
       {error ? <p role="alert" className="text-xs text-(--destructive)">{error}</p> : null}
       <div>
         <button type="submit" disabled={busy || !text.trim()}
-          className="min-h-11 border border-(--navy) bg-(--navy) px-3 py-2 text-xs font-medium text-(--paper) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy)">
+          className={primaryButtonClass}>
           {saving ? "Saving context…" : "Save context"}
         </button>
       </div>

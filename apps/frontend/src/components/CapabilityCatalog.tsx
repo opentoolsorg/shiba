@@ -89,7 +89,7 @@ function StatusLabel({ status }: { status: CapabilityStatus }): JSX.Element {
     planned: "border-[color-mix(in_oklch,var(--info)_30%,transparent)] bg-(--primary-soft) text-(--text-link)",
   };
   return (
-    <span className={`inline-flex items-center border px-2 py-0.5 text-[12px] font-mono ${style[status]}`}>
+    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-mono ${style[status]}`}>
       {STATUS_LABEL[status]}
     </span>
   );
@@ -160,12 +160,12 @@ export function CapabilityCatalog({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search capabilities"
-                className="min-h-10 w-full border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg) outline-hidden placeholder:text-(--muted-foreground-3) focus:border-(--accent-border) focus:ring-2 focus:ring-[color-mix(in_oklch,var(--primary)_25%,transparent)]"
+                className="min-h-10 w-full rounded-(--radius-control) border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg) outline-hidden placeholder:text-(--muted-foreground-3) focus:border-(--accent-border) focus:ring-2 focus:ring-[color-mix(in_oklch,var(--primary)_25%,transparent)]"
               />
             </label>
             <label className="text-[12px] font-mono text-(--muted-foreground-2)">
               <span className="sr-only">Filter by type</span>
-              <select aria-label="Filter by type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)} className="min-h-9 w-full border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg)">
+              <select aria-label="Filter by type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)} className="min-h-9 w-full rounded-(--radius-control) border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg)">
                 <option value="all">All types</option>
                 <option value="connector">Apps</option>
                 <option value="mcp">MCP servers</option>
@@ -174,7 +174,7 @@ export function CapabilityCatalog({
             </label>
             <label className="text-[12px] font-mono text-(--muted-foreground-2)">
               <span className="sr-only">Filter by status</span>
-              <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} className="min-h-9 w-full border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg)">
+              <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} className="min-h-9 w-full rounded-(--radius-control) border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg)">
                 <option value="all">All statuses</option>
                 <option value="available">Available</option>
                 <option value="partiallyConfigured">Partially configured</option>
@@ -232,23 +232,23 @@ export function CapabilityCatalog({
               <p className="py-4 text-sm leading-relaxed">{selectedItem.description ?? selectedItem.summary}</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <section>
-                  <h3 className="text-[12px] font-mono font-semibold text-(--muted-foreground-2)">Action capabilities</h3>
+                  <h3 className="text-[12px] font-semibold text-(--muted-foreground-2)">Action capabilities</h3>
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs">
                     {selectedItem.capabilities.map((capability) => <li key={capability}>{capability}</li>)}
                   </ul>
                 </section>
                 <section>
-                  <h3 className="text-[12px] font-mono font-semibold text-(--muted-foreground-2)">Requested scopes</h3>
+                  <h3 className="text-[12px] font-semibold text-(--muted-foreground-2)">Requested scopes</h3>
                   {selectedItem.requestedScopes?.length ? (
                     <ul className="mt-2 flex flex-wrap gap-1.5">
-                      {selectedItem.requestedScopes.map((scope) => <li key={scope} className="border border-(--border-1) bg-(--section) px-2 py-1 font-mono text-[12px]">{scope}</li>)}
+                      {selectedItem.requestedScopes.map((scope) => <li key={scope} className="rounded-lg border border-(--border-1) bg-(--section) px-2 py-1 font-mono text-[12px]">{scope}</li>)}
                     </ul>
                   ) : <p className="mt-2 text-xs text-(--muted-foreground-2)">No scopes listed.</p>}
                 </section>
               </div>
               {selectedItem.requiredScope || selectedItem.writeEffect || selectedItem.version ? (
                 <section className="mt-5 border-t border-(--border-1) pt-4" aria-label="Execution contract">
-                  <h3 className="text-[12px] font-mono font-semibold text-(--muted-foreground-2)">Execution contract</h3>
+                  <h3 className="text-[12px] font-semibold text-(--muted-foreground-2)">Execution contract</h3>
                   <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
                     {selectedItem.requiredScope ? <div><dt className="text-(--muted-foreground-2)">Required MCP scope</dt><dd className="font-mono">{selectedItem.requiredScope}</dd></div> : null}
                     {selectedItem.writeEffect ? <div><dt className="text-(--muted-foreground-2)">Effect classification</dt><dd>{selectedItem.writeEffect.replaceAll("_", " ")}</dd></div> : null}
@@ -257,7 +257,7 @@ export function CapabilityCatalog({
                     {selectedItem.version ? <div><dt className="text-(--muted-foreground-2)">Catalog version</dt><dd className="font-mono">{selectedItem.version}</dd></div> : null}
                     {selectedItem.schemaVersion ? <div><dt className="text-(--muted-foreground-2)">Input schema version</dt><dd className="font-mono">{selectedItem.schemaVersion}</dd></div> : null}
                   </dl>
-                  {selectedItem.inputSchema ? <details className="mt-3"><summary className="cursor-pointer text-xs">View bounded input schema</summary><pre className="mt-2 max-h-72 overflow-auto border border-(--border-1) bg-(--section) p-3 text-[12px]">{JSON.stringify(selectedItem.inputSchema, null, 2)}</pre></details> : null}
+                  {selectedItem.inputSchema ? <details className="mt-3"><summary className="cursor-pointer text-xs">View bounded input schema</summary><pre className="mt-2 max-h-72 overflow-auto rounded-lg border border-(--border-1) bg-(--section) p-3 text-[12px]">{JSON.stringify(selectedItem.inputSchema, null, 2)}</pre></details> : null}
                 </section>
               ) : null}
               {selectedItem.catalogOnly ? (
@@ -265,20 +265,20 @@ export function CapabilityCatalog({
                   <p>This is a catalog entry, not an assigned permission. MCP calls require an agent token with the listed scope. Catalog discovery did not verify a provider or execute a tool.</p>
                   <p className="mt-2">MCP endpoint: <code className="font-mono">/mcp</code>. Retries can send a stable <code className="font-mono">_meta[&quot;com.shiba/idempotencyKey&quot;]</code> value.</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {onConnectMcp ? <button type="button" onClick={onConnectMcp} className="min-h-9 border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Open Agents &amp; MCP</button> : null}
-                    {onViewToolHistory ? <button type="button" onClick={onViewToolHistory} className="min-h-9 border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Approvals &amp; call history</button> : null}
+                    {onConnectMcp ? <button type="button" onClick={onConnectMcp} className="min-h-9 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Open Agents &amp; MCP</button> : null}
+                    {onViewToolHistory ? <button type="button" onClick={onViewToolHistory} className="min-h-9 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Approvals &amp; call history</button> : null}
                   </div>
                 </div>
               ) : null}
               {selectedItem.catalogOnly ? (
                 <section className="mt-5 border-t border-(--border-1) pt-4" aria-label="Recent tool calls">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-[12px] font-mono font-semibold text-(--muted-foreground-2)">Recent tool calls</h3>
+                    <h3 className="text-[12px] font-semibold text-(--muted-foreground-2)">Recent tool calls</h3>
                     {onViewToolHistory ? <button type="button" onClick={onViewToolHistory} className="text-[12px] underline">Open full history</button> : null}
                   </div>
                   {invocationHistoryError ? <p className="mt-2 text-xs text-(--warning-fg)" role="status">{invocationHistoryError}</p> : null}
                   {invocations.filter((entry) => entry.tool === selectedItem.name).length ? (
-                    <ul className="mt-2 divide-y divide-(--border-1) border border-(--border-1)">
+                    <ul className="mt-2 divide-y divide-(--border-1) rounded-lg border border-(--border-1)">
                       {invocations.filter((entry) => entry.tool === selectedItem.name).slice(0, 5).map((entry) => (
                         <li key={entry.invocationId} className="grid gap-1 px-2.5 py-2 text-[12px] sm:grid-cols-[1fr_auto]">
                           <span className="font-mono">{entry.invocationId}</span>
@@ -297,9 +297,9 @@ export function CapabilityCatalog({
 
               <fieldset className="mt-6 flex flex-wrap gap-2 border-t border-(--border-1) pt-4">
                 <legend className="sr-only">Integration actions</legend>
-                {onConfigure && canConfigure ? <button type="button" onClick={() => onConfigure(selectedItem)} className="min-h-10 border border-(--accent-border) bg-(--primary) px-3 text-xs font-semibold text-(--primary-text)">Configure</button> : null}
-                {onReconnect && canReconnect ? <button type="button" onClick={() => onReconnect(selectedItem)} className="min-h-10 border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Reconnect</button> : null}
-                {onCheckHealth && canCheckHealth ? <button type="button" onClick={() => onCheckHealth(selectedItem)} className="min-h-10 border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Check health</button> : null}
+                {onConfigure && canConfigure ? <button type="button" onClick={() => onConfigure(selectedItem)} className="min-h-10 rounded-full border border-(--accent-border) bg-(--primary) px-3 text-xs font-semibold text-(--primary-text)">Configure</button> : null}
+                {onReconnect && canReconnect ? <button type="button" onClick={() => onReconnect(selectedItem)} className="min-h-10 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Reconnect</button> : null}
+                {onCheckHealth && canCheckHealth ? <button type="button" onClick={() => onCheckHealth(selectedItem)} className="min-h-10 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-semibold">Check health</button> : null}
                 {(!onConfigure || !canConfigure) && (!onReconnect || !canReconnect) && (!onCheckHealth || !canCheckHealth) ? <p className="text-xs text-(--muted-foreground-2)">Actions are not available for this capability.</p> : null}
               </fieldset>
             </div>

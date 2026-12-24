@@ -191,7 +191,7 @@ export function MemoryWikiView(): JSX.Element {
         <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="flex min-w-0 flex-col gap-4" aria-label="Memory wiki pages">
             <nav aria-label="Subject pages" className="rounded-xl border border-(--border-1) bg-(--card) p-2">
-              <h4 className="flex items-center gap-1.5 px-2 py-1 font-mono text-[12px] text-(--muted-foreground-2)"><BookOpen className="size-3.5" aria-hidden="true" />Subject pages</h4>
+              <h4 className="flex items-center gap-1.5 px-2 py-1 text-[12px] text-(--muted-foreground-2)"><BookOpen className="size-3.5" aria-hidden="true" />Subject pages</h4>
               <div className="mt-1 flex flex-col gap-0.5">
                 {index.subjects.map((item) => (
                   <button key={item.id} type="button" aria-pressed={selection?.kind === "subject" && selection.id === item.id} onClick={() => setSelection({ kind: "subject", id: item.id })} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${selection?.kind === "subject" && selection.id === item.id ? "bg-(--panel) font-medium text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--panel) hover:text-(--fg)"}`}>
@@ -202,7 +202,7 @@ export function MemoryWikiView(): JSX.Element {
               </div>
             </nav>
             <nav aria-label="Daily logs" className="rounded-xl border border-(--border-1) bg-(--card) p-2">
-              <h4 className="flex items-center gap-1.5 px-2 py-1 font-mono text-[12px] text-(--muted-foreground-2)"><CalendarDays className="size-3.5" aria-hidden="true" />Daily logs</h4>
+              <h4 className="flex items-center gap-1.5 px-2 py-1 text-[12px] text-(--muted-foreground-2)"><CalendarDays className="size-3.5" aria-hidden="true" />Daily logs</h4>
               <div className="mt-1 flex flex-col gap-0.5">
                 {index.days.map((item) => (
                   <button key={item.date} type="button" aria-pressed={selection?.kind === "day" && selection.id === item.date} onClick={() => setSelection({ kind: "day", id: item.date })} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${selection?.kind === "day" && selection.id === item.date ? "bg-(--panel) font-medium text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--panel) hover:text-(--fg)"}`}>

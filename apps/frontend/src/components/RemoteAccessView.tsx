@@ -81,7 +81,7 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
             type="button"
             onClick={copy}
             disabled={expired}
-            className="h-8 px-3 rounded-lg text-xs font-medium bg-(--fg) text-(--bg) hover:opacity-90 transition-colors disabled:opacity-40"
+            className="h-8 px-3 rounded-full text-xs font-medium bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) transition-colors disabled:opacity-40"
           >
             Copy command
           </button>
@@ -273,7 +273,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
               type="button"
               onClick={() => void connectThisComputer()}
               disabled={pairingBusy}
-              className="h-8 px-3 rounded-lg text-xs font-medium bg-(--fg) text-(--bg) hover:opacity-90 transition-colors disabled:opacity-40"
+              className="h-8 px-3 rounded-full text-xs font-medium bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) transition-colors disabled:opacity-40"
             >
               {pairingBusy ? "Connecting…" : "Connect this computer"}
             </button>
@@ -283,7 +283,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
               type="button"
               onClick={() => void addComputer()}
               disabled={fleet.kind !== "ready" || pairingBusy}
-              className="h-8 px-3 rounded-lg text-xs font-medium bg-(--fg) text-(--bg) hover:opacity-90 transition-colors disabled:opacity-40"
+              className="h-8 px-3 rounded-full text-xs font-medium bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover) transition-colors disabled:opacity-40"
             >
               {pairingBusy ? "Generating…" : "Add computer"}
             </button>
@@ -461,14 +461,14 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
                           <button
                             type="button"
                             onClick={() => setConfirmRevoke(null)}
-                            className="h-7 touch:min-h-11 px-2 rounded-md text-xs border border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--panel) transition-colors"
+                            className="h-7 touch:min-h-11 px-2 rounded-full text-xs border border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--panel) transition-colors"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => void revoke(c)}
-                            className="h-7 touch:min-h-11 px-2 rounded-md text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
+                            className="h-7 touch:min-h-11 px-2 rounded-full text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
                           >
                             Confirm revoke
                           </button>
@@ -477,7 +477,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
                         <button
                           type="button"
                           onClick={() => setConfirmRevoke(c.machineId)}
-                          className="h-7 touch:min-h-11 px-2 rounded-md text-xs text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:bg-red-100 transition-colors"
+                          className="h-7 touch:min-h-11 px-2 rounded-full text-xs text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:bg-red-100 transition-colors"
                         >
                           Revoke
                         </button>

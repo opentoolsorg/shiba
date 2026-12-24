@@ -31,7 +31,7 @@ const STATUS = {
   paused: { label: "Paused", tone: "pending" },
   closed: { label: "Closed", tone: "neutral" },
 } as const;
-const BUTTON = "inline-flex min-h-9 touch:min-h-11 items-center justify-center rounded-(--radius-control) border border-transparent bg-transparent px-2.5 text-[12px] font-medium text-(--muted-foreground-1) [@media(hover:hover)]:hover:bg-(--secondary) [@media(hover:hover)]:hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
+const BUTTON = "inline-flex min-h-9 touch:min-h-11 items-center justify-center rounded-full border border-transparent bg-transparent px-2.5 text-[12px] font-medium text-(--muted-foreground-1) [@media(hover:hover)]:hover:bg-(--secondary) [@media(hover:hover)]:hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
 const FIELD = "min-h-9 touch:min-h-11 min-w-0 rounded-(--radius-control) border border-(--input-border) bg-(--input) px-2 text-xs text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const KEYS = ["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"] as const;
 const POLL_MS = 1750;

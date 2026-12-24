@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import type { SetupStatus } from "../live-status";
 
-const CARD = "border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle) px-4 py-3 text-left text-xs text-(--fg)";
+const CARD = "rounded-lg border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle) px-4 py-3 text-left text-xs text-(--fg)";
 const LINK = "underline focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 export const MODEL_ROUTE_CARD_TITLE = "Connect ChatGPT or Claude to run tasks";
@@ -60,8 +60,8 @@ export function ToolSetupList({ tools }: { tools: SetupStatus["toolSetup"] }): J
           <li key={tool.id} className="flex flex-wrap items-center gap-2">
             <span>{tool.label}</span>
             {tool.ready
-              ? <span className="border border-(--border-1) px-1.5 py-0.5 font-mono text-[12px]">Ready</span>
-              : <span className="border border-(--warning-fg) bg-(--warning-subtle) px-1.5 py-0.5 font-mono text-[12px] text-(--warning-fg)">Needs setup</span>}
+              ? <span className="rounded-full border border-(--border-1) px-1.5 py-0.5 font-mono text-[12px]">Ready</span>
+              : <span className="rounded-full border border-(--warning-fg) bg-(--warning-subtle) px-1.5 py-0.5 font-mono text-[12px] text-(--warning-fg)">Needs setup</span>}
             {!tool.ready ? (
               <details className="w-full text-[12px] text-(--muted-foreground-2)">
                 <summary className="cursor-pointer font-medium text-(--text-link)">Technical details for operators</summary>

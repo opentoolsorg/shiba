@@ -43,7 +43,7 @@ export function RunThreadPanel(props: RunThreadPanelProps): JSX.Element {
       <Tabs value={tab} onValueChange={(next) => { if (next) onTabChange(next as RunThreadTab); }}>
         <TabsList aria-label="Run views" className="flex-wrap gap-1 pb-2">
           {TABS.map((item) => (
-            <TabsTab key={item.id} value={item.id} className="min-h-9 border border-transparent px-3 text-xs data-selected:border-(--accent-border) data-selected:text-(--text-link)">
+            <TabsTab key={item.id} value={item.id} className="min-h-9 rounded-full border border-transparent px-3 text-xs data-selected:border-(--accent-border) data-selected:text-(--text-link)">
               {item.label}
             </TabsTab>
           ))}
@@ -54,7 +54,7 @@ export function RunThreadPanel(props: RunThreadPanelProps): JSX.Element {
       {tab === "timeline" && props.thread?.length ? (
         <ol className="flex flex-col gap-2 text-sm">
           {props.thread.map((message) => (
-            <li key={message.id} className="border border-(--border-1) px-3 py-2">
+            <li key={message.id} className="rounded-lg border border-(--border-1) px-3 py-2">
               <span className="font-mono text-[12px] uppercase text-(--muted-foreground-2)">{message.kind}</span>
               <p className="mt-1 whitespace-pre-wrap">
                 {"text" in message ? message.text : message.kind === "question" ? message.prompt : message.kind === "approval" ? "Approval" : ""}
@@ -87,7 +87,7 @@ export function RunThreadPanel(props: RunThreadPanelProps): JSX.Element {
             <a className="underline" href={proof.previewUrl} target="_blank" rel="noopener noreferrer">Open preview</a>
           ) : null}
           {proof?.testOutputTail ? (
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap border border-(--border-1) p-2 text-xs">{proof.testOutputTail}</pre>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-(--border-1) p-2 text-xs">{proof.testOutputTail}</pre>
           ) : (
             <p className="text-(--muted-foreground-2)">Test output will appear when the harness captures it.</p>
           )}

@@ -96,7 +96,7 @@ function Footer({
         <button
           type="button"
           onClick={() => (last ? onFinish() : setStep(step + 1))}
-          className="rounded-button bg-(--primary) px-4 py-1.5 font-mono text-[12px] font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--primary) active:translate-y-px"
+          className="rounded-full bg-(--primary) px-4 py-1.5 font-mono text-[12px] font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--primary) active:translate-y-px"
         >
           {last ? "Close for now" : "Next"}
         </button>
@@ -247,7 +247,7 @@ export function FirstRunWizard({
                 ? "Model routing still could not be loaded."
                 : ""}
       </p>
-      <section aria-label="Activation status" className="mb-4 border border-(--border-1) bg-(--section) p-3 text-[12px]">
+      <section aria-label="Activation status" className="mb-4 rounded-lg border border-(--border-1) bg-(--section) p-3 text-[12px]">
         <p className="font-semibold text-(--text)">Activation is verified by Shiba</p>
         <p className="mt-1 text-(--muted-foreground-2)">
           This setup guide is not linked to a signed-in account. Its place lasts only while this page stays open; activation status is not saved.
@@ -273,7 +273,7 @@ export function FirstRunWizard({
       {step === 0 ? (
         <div>
           <p className="mb-2 text-[12px] text-(--muted-foreground-2)">Start with a role and one task. Channels and model routing can wait.</p>
-          <button type="button" onClick={() => setStep(3)} className="mb-3 rounded-button bg-(--primary) px-3 py-2 text-xs font-semibold text-(--primary-text)">Choose a role →</button>
+          <button type="button" onClick={() => setStep(3)} className="mb-3 rounded-full bg-(--primary) px-3 py-2 text-xs font-semibold text-(--primary-text)">Choose a role →</button>
           <ChannelRow
             name="GitHub"
             status={
@@ -476,7 +476,7 @@ export function FirstRunWizard({
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {EMPLOYEE_TEMPLATES.map((template) => (
-              <article key={template.id} className="border border-(--border-1) bg-(--bg) p-3">
+              <article key={template.id} className="rounded-lg border border-(--border-1) bg-(--bg) p-3">
                 <div className="flex items-center gap-2">
                   <AgentAvatar id={template.slug} name={template.label} role={template.id} size={24} decorative />
                   <h3 className="text-[13px] font-medium text-(--text)">{template.label}</h3>
@@ -493,7 +493,7 @@ export function FirstRunWizard({
                   type="button"
                   onClick={() => leave(() => onStartEmployeeSetup?.(template))}
                   disabled={!onStartEmployeeSetup}
-                  className="mt-3 border border-(--accent-border) px-2.5 py-1.5 font-mono text-[12px] font-semibold text-(--text-link) disabled:opacity-50"
+                  className="mt-3 rounded-full border border-(--accent-border) px-2.5 py-1.5 font-mono text-[12px] font-semibold text-(--text-link) disabled:opacity-50"
                 >
                   Set up {template.label.toLowerCase()} →
                 </button>

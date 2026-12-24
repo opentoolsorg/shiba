@@ -72,13 +72,13 @@ export function NoteChatPanel({ noteId, notes, scope, workspaceId, onAdd, getDra
       <form className="mt-4 space-y-2" onSubmit={(event) => { event.preventDefault(); if (!busy && message.trim()) void mutate("POST"); }}>
         <label className="block text-sm" htmlFor="note-chat-message">Type @ to include another note or file</label>
         <textarea id="note-chat-message" value={message} maxLength={4000} disabled={busy} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!busy && message.trim()) void mutate("POST"); } }} placeholder="Ask about this note" className="min-h-24 w-full rounded border border-(--border-1) bg-transparent p-2 text-sm" />
-        <div className="flex flex-wrap gap-1">{mentions.map((item) => <button key={`${item.kind}:${item.id}`} type="button" disabled={busy} aria-label={`Remove ${item.name}`} onClick={() => setMentions((current) => current.filter((picked) => picked !== item))} className="rounded border border-(--border-1) px-2 py-1 text-xs">{item.name} ×</button>)}</div>
+        <div className="flex flex-wrap gap-1">{mentions.map((item) => <button key={`${item.kind}:${item.id}`} type="button" disabled={busy} aria-label={`Remove ${item.name}`} onClick={() => setMentions((current) => current.filter((picked) => picked !== item))} className="rounded-full border border-(--border-1) px-2 py-1 text-xs">{item.name} ×</button>)}</div>
         {query && mentions.length < 8 ? <div role="group" aria-label="Include a note or file" className="max-h-48 overflow-y-auto rounded border border-(--border-1) p-1">
           {filesError ? <p className="text-xs">Files could not be loaded.</p> : null}
           {!candidates.length ? <p className="text-sm">No matching notes or files.</p> : null}
           {candidates.slice(0, 20).map((item) => <button type="button" key={`${item.kind}:${item.id}`} className="block w-full px-2 py-1 text-left text-sm" onClick={() => { setMentions((current) => [...current, item]); setMessage(message.slice(0, message.lastIndexOf("@"))); }}>{item.name} ({item.kind})</button>)}
         </div> : null}
-        <button type="submit" disabled={busy || !message.trim()} className="rounded border border-(--border-1) px-3 py-1 text-sm disabled:opacity-50">Send</button>
+        <button type="submit" disabled={busy || !message.trim()} className="rounded-full border border-(--border-1) px-3 py-1 text-sm disabled:opacity-50">Send</button>
       </form>
     </aside>
   );

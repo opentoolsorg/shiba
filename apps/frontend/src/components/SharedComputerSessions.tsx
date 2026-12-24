@@ -10,11 +10,10 @@ import {
   SharedComputerRequestError,
   type SharedComputerScope,
 } from "../shared-computer-client";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
-const BUTTON =
-  "min-h-11 border border-(--line) bg-(--card) px-3 text-xs text-(--ink) disabled:opacity-50";
-const FIELD =
-  "mt-1 min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) p-2 text-xs text-(--ink)";
+const BUTTON = viewButtonClass;
+const FIELD = `mt-1 ${fieldClass}`;
 type StopRef = Pick<SharedComputerSession, "id" | "roomId" | "version">;
 export function SharedComputerSessions(props: SharedComputerScope) {
   return <ComputerScope key={`${props.workspaceId}:${props.roomId}:${props.actorId}`} {...props} />;
@@ -344,7 +343,7 @@ function ComputerScope(scope: SharedComputerScope) {
   };
   return (
     <section
-      className="min-w-0 border border-(--line) bg-(--card) p-3 text-(--ink)"
+      className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card) p-3 text-(--ink)"
       aria-label="Offline shared computer"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -391,7 +390,7 @@ function ComputerScope(scope: SharedComputerScope) {
         </p>
       )}
       {state?.available && (
-        <details className="mt-3 min-w-0 border border-(--line) p-3">
+        <details className="mt-3 min-w-0 rounded-lg border border-(--line) p-3">
           <summary className="min-h-11 cursor-pointer text-sm">
             Prepare a separate offline desktop
           </summary>
@@ -426,7 +425,7 @@ function ComputerScope(scope: SharedComputerScope) {
               <option value="600000">10 minutes from preparation</option>
             </select>
           </label>
-          <fieldset className="mt-3 min-w-0 border border-(--line) p-2">
+          <fieldset className="mt-3 min-w-0 rounded-lg border border-(--line) p-2">
             <legend className="px-1 text-xs">
               Who can see the entire display? Select up to eight, including yourself.
             </legend>
@@ -448,7 +447,7 @@ function ComputerScope(scope: SharedComputerScope) {
               </label>
             ))}
           </fieldset>
-          <fieldset className="mt-3 min-w-0 border border-(--line) p-2">
+          <fieldset className="mt-3 min-w-0 rounded-lg border border-(--line) p-2">
             <legend className="px-1 text-xs">
               Named humans allowed to claim exclusive control
             </legend>
@@ -510,7 +509,7 @@ function ComputerScope(scope: SharedComputerScope) {
         </label>
       )}
       {session && (
-        <article className="mt-3 min-w-0 border border-(--line) p-3">
+        <article className="mt-3 min-w-0 rounded-lg border border-(--line) p-3">
           <h4 className="text-sm font-semibold">{session.state} · offline human desktop</h4>
           <dl className="mt-2 grid min-w-0 gap-2 text-xs">
             <div>
@@ -696,7 +695,7 @@ function ComputerScope(scope: SharedComputerScope) {
             <figure className="mt-3">
               <button
                 type="button"
-                className="block w-full border border-(--line)"
+                className="block w-full rounded-(--radius-control) border border-(--line)"
                 disabled={busy || !lease}
                 aria-label="Click shared desktop; keyboard activation clicks its center"
                 onClick={(event) => {
@@ -744,7 +743,7 @@ function ComputerScope(scope: SharedComputerScope) {
           )}
           {session.state === "running" && (
             <fieldset
-              className="mt-3 min-w-0 border border-(--line) p-3"
+              className="mt-3 min-w-0 rounded-lg border border-(--line) p-3"
               disabled={busy || !lease}
             >
               <legend className="px-1 text-xs">Human input for my current exclusive lease</legend>

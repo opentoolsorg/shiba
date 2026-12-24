@@ -72,7 +72,7 @@ function TrustedSources({ workspaceId }: { workspaceId?: string }): JSX.Element 
               <span>{KIND_LABELS[source.kind]}: {source.name ?? "A source you cannot open"}</span>
               {data.canEdit ? (
                 <button type="button" disabled={busy} onClick={() => void change(source.kind, source.id, false)}
-                  className="min-h-11 rounded-md border border-(--border-1) px-2 py-1 text-xs disabled:opacity-50 sm:min-h-0 touch:min-h-11">
+                  className="min-h-11 rounded-full border border-(--border-1) px-2 py-1 text-xs disabled:opacity-50 sm:min-h-0 touch:min-h-11">
                   Remove
                 </button>
               ) : null}
@@ -91,7 +91,7 @@ function TrustedSources({ workspaceId }: { workspaceId?: string }): JSX.Element 
             ))}
           </select>
           <button type="button" disabled={busy || !picked} onClick={() => picked && void change(picked.kind, picked.id, true)}
-            className="min-h-11 rounded-lg border border-(--border-1) px-3 text-xs font-medium text-(--fg) disabled:opacity-50 sm:min-h-9 touch:min-h-11">
+            className="min-h-11 rounded-full border border-(--border-1) px-3 text-xs font-medium text-(--fg) disabled:opacity-50 sm:min-h-9 touch:min-h-11">
             Trust
           </button>
         </div>

@@ -4,8 +4,8 @@ import { ArrowUpRight } from "lucide-react";
 import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/Dialog";
 
 const focusRing = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
-const primaryBtn = `inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-(--accent-border) bg-(--primary) px-3 text-xs font-semibold text-(--primary-text) disabled:opacity-50 ${focusRing}`;
-const secondaryBtn = `inline-flex min-h-11 items-center justify-center rounded-lg border border-(--border-1) px-3 text-xs font-medium hover:bg-(--card-hover) ${focusRing}`;
+const primaryBtn = `inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full border border-(--accent-border) bg-(--primary) px-3 text-xs font-semibold text-(--primary-text) disabled:opacity-50 ${focusRing}`;
+const secondaryBtn = `inline-flex min-h-11 items-center justify-center rounded-full border border-(--border-1) px-3 text-xs font-medium hover:bg-(--card-hover) ${focusRing}`;
 const heading = "mt-4 text-xs font-semibold";
 
 /** Read-only detail for one template. Hire and Copy pack are the catalog's own actions. */
