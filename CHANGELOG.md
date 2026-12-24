@@ -174,6 +174,7 @@ How to use this file:
   dist-tags, and this changelog. See `docs/RELEASES.md`.
 
 ### Security
+- Sign-in with Google, Slack or company SSO, and linking such an account, now works only through the page of the provider. Shiba refuses a request that brings its own ID token. The dashboard never sent one.
 - The access and refresh tokens from a Google, Slack or company (SSO) sign-in are now saved encrypted. A token that was saved before stays as it was until the provider sends a new one.
 - An employee now asks before it opens a web address, because an address can carry data out. A person can set the tool to Auto. Always approve now also works for a tool that never had a stored level. App results and all webhook payloads, batched ones too, are marked as untrusted outside text.
 - A revoked API key stays revoked. Before, a request that used the key during the revoke could turn it on again.
@@ -182,6 +183,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- Two API requests in the same second no longer get a false `429` answer. The limits for an API key and for `POST /api/trigger` stay at 120 and 10 requests a minute. Cloudflare counts them now, so they are approximate.
 - The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
 - In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
