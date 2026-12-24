@@ -5,7 +5,8 @@ import { type FormEvent, type JSX, useEffect, useRef, useState } from "react";
 const labelClass = "flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)";
 const inputClass = "w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)";
 
-export function AccessRequestForm(): JSX.Element {
+/** `email` and `name` are what the person typed in the form before this one. */
+export function AccessRequestForm({ email, name }: { email?: string; name?: string }): JSX.Element {
   const [pending, setPending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function AccessRequestForm(): JSX.Element {
     <form onSubmit={(event) => void submit(event)} className="mt-1 flex w-full flex-col gap-3 text-left">
       <label className={labelClass}>
         Work email
-        <input name="email" type="email" required autoComplete="email" maxLength={ACCESS_REQUEST_LIMITS.email} className={inputClass} />
+        <input name="email" type="email" required autoComplete="email" defaultValue={email} maxLength={ACCESS_REQUEST_LIMITS.email} className={inputClass} />
       </label>
       <label className={labelClass}>
         Company name
@@ -57,7 +58,7 @@ export function AccessRequestForm(): JSX.Element {
       </label>
       <label className={labelClass}>
         Your name (optional)
-        <input name="name" type="text" autoComplete="name" maxLength={ACCESS_REQUEST_LIMITS.name} className={inputClass} />
+        <input name="name" type="text" autoComplete="name" defaultValue={name} maxLength={ACCESS_REQUEST_LIMITS.name} className={inputClass} />
       </label>
       <label className={labelClass}>
         What should Shiba do for you? (optional)

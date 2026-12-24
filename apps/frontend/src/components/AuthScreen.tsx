@@ -7,7 +7,7 @@
  * share the form. Invited users must independently verify their email before
  * any dashboard identity resolves; their invitation is accepted separately.
  */
-import { useEffect, useState, type FormEvent, type JSX } from "react";
+import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { authClient } from "../auth-client";
 import { invitationFromHash, signInReturnPath } from "../auth-next";
 import { AUTH_CLIENT_TIMEOUT_MS, AuthTimeoutError, withAuthTimeout } from "../auth-timeout";
@@ -84,6 +84,8 @@ function newAccountEmail(change?: string | null): string {
   }
 }
 
+const wayOutClass = "min-h-11 rounded-full border border-(--border-1) px-4 text-sm text-(--text-link) transition-colors hover:bg-(--secondary) disabled:opacity-60";
+
 export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: { onSignedIn: () => void; invitationToken?: string }): JSX.Element {
   const initialInvitation = suppliedInvitation && /^[a-f0-9]{64}$/.test(suppliedInvitation) ? suppliedInvitation : invitationFromHash();
   const [mode, setMode] = useState<AuthMode>(() => initialAuthMode(suppliedInvitation));
@@ -98,14 +100,20 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   const [password, setPassword] = useState("");
   const [setupToken, setSetupToken] = useState("");
   const [policy, setPolicy] = useState<BootstrapPolicy | null>(null);
+  // The server refuses to confirm an address when its invitation is over. A new email link does not help then.
+  const [invitationEnded] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("error") === "INVITATION_ENDED");
   const [error, setError] = useState<string | null>(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("error") === "sso_domain_not_allowed"
       ? "Your email domain is not allowed to sign in with SSO."
+      : invitationEnded
+        ? "Your email address is not confirmed, because your invitation ended or a newer one replaced it. Open the newest invitation email, and make your account again."
       : typeof window !== "undefined" && new URLSearchParams(window.location.search).has("email_verified") && new URLSearchParams(window.location.search).has("error")
         ? "That email link did not work. It can be old or used already. Sign in to get a new one."
         : null,
   );
   const [pending, setPending] = useState(false);
+  /** What a person can do when an invitation or a confirmation does not work. */
+  const [wayOut, setWayOut] = useState<"request" | "signin" | null>(invitationEnded ? "request" : null);
   const [invitationToken, setInvitationToken] = useState(initialInvitation);
   // A link from the email holds the token. A person types it only without the link. The address loses it at once, so this is kept.
   const [asksToken] = useState(initialInvitation === "");
@@ -222,6 +230,22 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
     }
   }
 
+  // Another form took the place of this one, so the keyboard and the screen reader go on from its title.
+  const title = useRef<HTMLHeadingElement>(null), shownMode = useRef(mode);
+  useEffect(() => {
+    if (shownMode.current === mode) return;
+    shownMode.current = mode;
+    title.current?.focus();
+  }, [mode]);
+
+  function openMode(next: AuthMode): void {
+    setMode(next);
+    setError(null);
+    setWayOut(null);
+    setVerificationPending(false);
+    setVerificationResent(false);
+  }
+
   function clearSignInVerification(): void {
     if (mode !== "signin") return;
     if (verificationPending) setError(null);
@@ -234,6 +258,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   if (mode === "forgot") return submitForgot(event);
   if (mode === "reset") return submitReset(event);
     setError(null);
+    setWayOut(null);
     if (mode === "signin") setVerificationPending(false);
     setVerificationResent(false);
     setPending(true);
@@ -242,12 +267,14 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
       headers[BOOTSTRAP_HEADER] = setupToken.trim();
     }
     if (mode === "invite") {
-      if (!invitationPolicy?.enabled || !/^[a-f0-9]{64}$/.test(invitationToken.trim())) {
-        setError(invitationPolicy?.reason ?? "A valid invitation and configured email verification are required.");
+      // A person pastes the whole link. The token is its last part.
+      const token = /(?:^|invite=)([a-f0-9]{64})$/.exec(invitationToken.trim())?.[1];
+      if (!invitationPolicy?.enabled || !token) {
+        setError(invitationPolicy?.reason ?? "This is not a whole invitation link. Copy the full link from the email, and paste it here.");
         setPending(false);
         return;
       }
-      headers[INVITATION_HEADER] = invitationToken.trim();
+      headers[INVITATION_HEADER] = token;
     }
     try {
       const result = await withAuthTimeout(
@@ -271,6 +298,18 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
       );
       if (result.error) {
         if (mode === "signin" && result.error.code === "EMAIL_NOT_VERIFIED") setVerificationPending(true);
+        if (mode === "invite" && result.error.code === "INVITATION_UNAVAILABLE") {
+          setPassword("");
+          setWayOut("request");
+          setError("This link does not work with this email address. The link is too old, replaced or used, or it was sent to another address. Check the address first. If you have an account, sign in.");
+          return;
+        }
+        if (mode === "invite" && result.error.code === "USER_ALREADY_EXISTS") {
+          setPassword("");
+          setWayOut("signin");
+          setError("There is an account with this email address. Sign in to go on. If you do not know the password, choose “Forgot password?” there.");
+          return;
+        }
         setError(
           result.error.message ??
             (mode === "signup"
@@ -312,12 +351,14 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
 
   // The account is made, so the form gives way to the one thing that is left to do.
   const checkEmail = verificationPending && mode !== "signin";
+  // The server never says that a resend did nothing, so the person hears here what the reason can be.
+  const asksForLink = wayOut === "request" || (mode === "signin" && verificationPending && verificationResent);
 
   return (
     <div className="h-dvh overflow-y-auto bg-(--bg) text-(--fg) font-sans flex p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="m-auto flex w-full max-w-104 flex-col items-center gap-4 rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) p-7 text-center shadow-sheet sm:p-8">
         <ShibaFigure state={passwordUpdated ? "done" : "idle"} className="size-28" />
-        <h1 className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15]">
+        <h1 ref={title} tabIndex={-1} className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15] outline-hidden">
           {checkEmail ? "Check your email"
             : mode === "invite" ? "Join your team"
             : mode === "request" ? "Ask for access"
@@ -328,7 +369,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         </h1>
         <p className="text-sm text-(--muted-foreground-2) leading-relaxed">
           {checkEmail
-            ? <>We sent a link to <strong className="font-medium text-(--fg) wrap-anywhere">{email.trim()}</strong>. Open it, then sign in, and your workspace opens.</>
+            ? <>We sent a link to <strong className="font-medium text-(--fg) wrap-anywhere">{email.trim()}</strong>. Open it, then sign in, and your workspace opens. The link works for one hour.</>
             : mode === "invite"
             ? "Make your account with the email address that got the invitation."
             : mode === "request"
@@ -372,7 +413,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             </div>
           </>
         ) : null}
-        {mode === "request" ? <AccessRequestForm /> : <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
+        {mode === "request" ? <AccessRequestForm email={email.trim()} name={name.trim()} /> : <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
           {!checkEmail && mode !== "signin" && mode !== "forgot" && mode !== "reset" ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Name
@@ -407,8 +448,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           {mode === "invite" && !checkEmail ? (
             <>
               {asksToken ? <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
-                Invitation token
-                <input type="password" required autoComplete="off" value={invitationToken}
+                Invitation link (paste the whole link)
+                <input type="text" required autoComplete="off" spellCheck={false} value={invitationToken}
                   onChange={(event) => setInvitationToken(event.target.value)}
                   className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)" />
               </label> : null}
@@ -458,7 +499,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               ? "Check your email and open the verification link, then return here and sign in. Use the button below if no email arrived."
               : "No email after a few minutes? Look in your spam folder, or send it again."}
           </p> : null}
-          {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm text-(--text-link) transition-colors hover:bg-(--secondary) disabled:opacity-60"
+          {verificationPending ? <button type="button" disabled={pending} className={wayOutClass}
             onClick={() => {
               setPending(true); setError(null); setVerificationResent(false);
               void withAuthTimeout(fetch("/api/auth/send-verification-email", { method: "POST",
@@ -467,7 +508,15 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 .catch(() => setError("The verification service did not answer. Try again."))
                 .finally(() => setPending(false));
             }}>Resend verification email</button> : null}
-          {verificationPending && verificationResent ? <p role="status" className="text-sm text-(--muted-foreground-2)">If this address needs verification, an email is on its way.</p> : null}
+          {verificationPending && verificationResent ? <p role="status" className="text-sm text-(--muted-foreground-2)">
+            If this address needs verification, an email is on its way.
+            {asksForLink ? " No email after a few minutes? Then your invitation can be over. Open the newest invitation email, or ask for a new link." : null}
+          </p> : null}
+          {asksForLink ? <>
+            <button type="button" disabled={pending} className={wayOutClass} onClick={() => openMode("request")}>Ask for a new link</button>
+            <p className="text-xs leading-relaxed text-(--muted-foreground-2)">Did a colleague invite you? Ask them for the new link.</p>
+          </> : null}
+          {wayOut === "signin" ? <button type="button" disabled={pending} className={wayOutClass} onClick={() => openMode("signin")}>Sign in</button> : null}
           {checkEmail ? <button type="button" disabled={pending} className="min-h-11 text-xs text-(--text-link) hover:underline"
             onClick={() => { setVerificationPending(false); setVerificationResent(false); setError(null); }}>Use another email address</button> : <button
             type="submit"
@@ -498,12 +547,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         {mode !== "forgot" && mode !== "reset" ? (
           <button
             type="button"
-            onClick={() => {
-              // After the first account, only an invitation opens another one.
-              setMode(mode !== "signin" ? "signin" : policy?.ownerExists ? "request" : "signup");
-              setError(null);
-              setVerificationPending(false);
-            }}
+            // After the first account, only an invitation opens another one.
+            onClick={() => openMode(mode !== "signin" ? "signin" : policy?.ownerExists ? "request" : "signup")}
             className="min-h-11 text-xs text-(--ink-2) hover:underline"
           >
             {mode !== "signin"
@@ -514,7 +559,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           <a href="/app/" className="text-xs text-(--text-link) hover:underline">Back to sign in</a>
         )}
         {mode !== "invite" ? <button type="button" className="min-h-11 text-xs text-(--text-link) hover:underline"
-          onClick={() => { setMode("invite"); setError(null); setVerificationPending(false); }}>Have a team invitation?</button> : null}
+          onClick={() => openMode("invite")}>Have a team invitation?</button> : null}
       </div>
     </div>
   );

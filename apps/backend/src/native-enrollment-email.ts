@@ -1,5 +1,6 @@
 import type { Env } from "./env.js";
 import { enqueueTransactionalEmail } from "./email/outbox.js";
+import { validatePendingTeamInvitation } from "./team-workspaces-store.js";
 
 /** With a mail queue the row is still pending here. The queue owns the send and its retries. */
 async function requireAccepted(env: Env, outboxId: string | null): Promise<void> {
@@ -76,10 +77,11 @@ export async function sendWorkspaceInvitationEmail(
   // The team view shows the Join button, also to a person who is already signed in.
   const url = new URL("/app/?view=team&invite=1", config.origin);
   url.hash = `invite=${input.token}`;
+  const inviter = (await validatePendingTeamInvitation(env, input.token, input.email))?.issuerUserId;
   const outboxId = await enqueueTransactionalEmail(env, {
     kind: "workspace_invitation",
     to: input.email,
-    meta: { url: url.href, workspaceName: input.workspaceName },
+    meta: { url: url.href, workspaceName: input.workspaceName, ...(inviter ? { inviter } : {}) },
   });
   await requireAccepted(env, outboxId);
   return true;

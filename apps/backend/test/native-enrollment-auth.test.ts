@@ -38,12 +38,14 @@ function fixture(through = Infinity) {
   const bindValue = (value: unknown): never => (value instanceof Date ? value.getTime() : typeof value === "boolean" ? Number(value) : value ?? null) as never;
   const prepared = (sql: string, params: unknown[] = []) => ({
     bind: (...args: unknown[]) => prepared(sql, args),
-    async all() { const results = sqlite.prepare(sql).all(...params.map(bindValue)); return { results, meta: { changes: Number((sqlite.prepare("SELECT changes() AS c").get() as { c: number }).c) } }; },
-    async run() { return this.all(); },
+    now() { const results = sqlite.prepare(sql).all(...params.map(bindValue)); return { results, meta: { changes: Number((sqlite.prepare("SELECT changes() AS c").get() as { c: number }).c) } }; },
+    async all() { return this.now(); },
+    async run() { return this.now(); },
     async first() { return sqlite.prepare(sql).get(...params.map(bindValue)) ?? null; },
   });
   const database = { prepare: (sql: string) => prepared(sql), exec: (sql: string) => sqlite.exec(sql),
-    async batch(statements: ReturnType<typeof prepared>[]) { sqlite.exec("BEGIN IMMEDIATE"); try { const result = []; for (const statement of statements) result.push(await statement.all()); sqlite.exec("COMMIT"); return result; } catch (error) { sqlite.exec("ROLLBACK"); throw error; } } } as unknown as D1Database;
+    // No await inside: D1 runs a batch alone, also when two requests come at the same time.
+    async batch(statements: ReturnType<typeof prepared>[]) { sqlite.exec("BEGIN IMMEDIATE"); try { const result = statements.map((statement) => statement.now()); sqlite.exec("COMMIT"); return result; } catch (error) { sqlite.exec("ROLLBACK"); throw error; } } } as unknown as D1Database;
   const send = vi.fn(async (_mail: unknown) => {});
   const env = { AGENT_AUDIT: database, BETTER_AUTH_SECRET: "e".repeat(32), BETTER_AUTH_URL: BASE,
     BETTER_AUTH_BOOTSTRAP_TOKEN: "local-fixture-bootstrap", BETTER_AUTH_VERIFICATION_FROM: "auth@example.test",
@@ -121,9 +123,128 @@ describe("invitation-only verified native enrollment", () => {
     const f = fixture(), setup = await invited(f);
     expect(f.sqlite.prepare("SELECT COUNT(*) AS c FROM team_workspace_memberships WHERE user_id=?").get(member)?.c).toBe(0);
     await revokeTeamWorkspaceInvitation(f.env, setup.workspace.workspaceId, owner, setup.invitation.invitation.invitationId);
+    // The link was in an email, so the refusal opens the app and not a page of JSON.
     const response = (await native(new Request(setup.verificationUrl), f.env))!;
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`${BASE}/app/?email_verified=1&error=INVITATION_ENDED`);
+    const bare = new URL(setup.verificationUrl); bare.searchParams.delete("callbackURL");
+    expect((await native(new Request(bare), f.env))?.status).toBe(403);
     expect(f.sqlite.prepare(`SELECT emailVerified FROM "user" WHERE email=?`).get(member)?.emailVerified).toBe(0);
+  });
+
+  describe("a new invitation after an account that was never confirmed", () => {
+    const signUp = async (f: ReturnType<typeof fixture>, token: string, form: { email?: string; name?: string; password?: string } = {}) => {
+      const response = (await native(request("/api/auth/sign-up/email", "POST", { name: "New name", email: member, password: "new-password", callbackURL: "/app/?email_verified=1", ...form },
+        { "x-shiba-workspace-invitation": token }), f.env))!;
+      return { status: response.status, body: await response.json() as { code?: string } };
+    };
+    const signIn = async (f: ReturnType<typeof fixture>, password: string, email = member) =>
+      (await native(request("/api/auth/sign-in/email", "POST", { email, password }), f.env))!;
+    const invite = (f: ReturnType<typeof fixture>, workspaceId: string, email = member) =>
+      createTeamWorkspaceInvitation(f.env, workspaceId, owner, { email, role: "member" });
+    const lastLink = (f: ReturnType<typeof fixture>) => (f.send.mock.calls.at(-1)![0] as { text: string }).text.match(/https:\/\/\S+/)![0];
+    const endInvitations = (f: ReturnType<typeof fixture>) =>
+      f.sqlite.prepare("UPDATE team_workspace_invitations SET created_at=created_at-90000000, expires_at=expires_at-90000000").run();
+    /** All that an account is made of. */
+    const accounts = (f: ReturnType<typeof fixture>) => ["user", "account", "session", "shiba_auth_account_policy"].map((table) => f.sqlite.prepare(`SELECT * FROM "${table}" ORDER BY 1`).all());
+
+    it.each(["ended", "was replaced"])("lets the person in when the first invitation %s", async (how) => {
+      const f = fixture(), { workspace, invitation } = await invited(f);
+      if (how === "ended") endInvitations(f);
+      else await revokeTeamWorkspaceInvitation(f.env, workspace.workspaceId, owner, invitation.invitation.invitationId);
+      const second = await invite(f, workspace.workspaceId);
+      const mails = f.send.mock.calls.length;
+      expect((await signUp(f, second.token)).status).toBe(200);
+      expect(f.send).toHaveBeenCalledTimes(mails + 1);
+      // A new account, so the address must be confirmed again before anybody can use it.
+      expect((await signIn(f, "new-password")).status).toBe(403);
+      await native(request("/api/auth/send-verification-email", "POST", { email: member, callbackURL: "/app/?email_verified=1" }), f.env);
+      expect(f.send).toHaveBeenCalledTimes(mails + 2);
+      await verify(f, lastLink(f));
+      const signedIn = await signIn(f, "new-password");
+      expect(signedIn.status).toBe(200);
+      const joined = (await handleTeamWorkspaces(request("/api/workspaces/invitations/enrolled", "POST", {}, { cookie: cookies(signedIn) }), f.env))!;
+      expect(await joined.json()).toMatchObject({ workspace: { workspaceId: workspace.workspaceId, membership: { userId: member } } });
+    });
+
+    it("keeps nothing of the old account: not its password, session, confirmation link or reset link", async () => {
+      const f = fixture(), { workspace, verificationUrl } = await invited(f);
+      const old = f.sqlite.prepare(`SELECT id FROM "user" WHERE email=?`).get(member) as { id: string };
+      f.sqlite.prepare(`INSERT INTO "session"(id,expiresAt,token,createdAt,updatedAt,userId) VALUES('old',?,'old-token',1,1,?)`).run(Date.now() + 3600_000, old.id);
+      await native(request("/api/auth/request-password-reset", "POST", { email: member, redirectTo: "/auth/reset" }), f.env);
+      const resetToken = new URL(lastLink(f)).searchParams.get("token");
+      expect(resetToken).toBeTruthy();
+      endInvitations(f);
+      const second = await invite(f, workspace.workspaceId);
+      expect((await signUp(f, second.token)).status).toBe(200);
+      const newLink = lastLink(f);
+
+      expect(f.sqlite.prepare(`SELECT id FROM "session" WHERE id='old'`).get()).toBeUndefined();
+      const oldLink = (await native(new Request(verificationUrl), f.env))!;
+      expect(oldLink.headers.get("location")).toContain("error=INVALID_TOKEN");
+      expect(f.sqlite.prepare(`SELECT emailVerified FROM "user" WHERE email=?`).get(member)?.emailVerified).toBe(0);
+      expect((await native(request("/api/auth/reset-password", "POST", { newPassword: "password-456", token: resetToken }), f.env))?.ok).toBe(false);
+      await verify(f, newLink);
+      expect((await signIn(f, "password-456")).status).toBe(401);
+      expect((await signIn(f, "new-password")).status).toBe(200);
+      expect(f.sqlite.prepare(`SELECT u.name, p.invitation_id FROM "user" u JOIN shiba_auth_account_policy p ON p.account_id=u.id WHERE u.email=?`).all(member))
+        .toEqual([{ name: "New name", invitation_id: second.invitation.invitationId }]);
+      expect(f.sqlite.prepare("SELECT COUNT(*) AS c FROM shiba_auth_account_policy WHERE email=?").get(member)?.c).toBe(1);
+    });
+
+    it("never changes a confirmed account, the deployment owner or an account of unknown origin", async () => {
+      const f = fixture(), { workspace, verificationUrl } = await invited(f);
+      await verify(f, verificationUrl);
+      endInvitations(f);
+      // The deployment owner did not confirm an address either, but no invitation opened that account.
+      expect(f.sqlite.prepare(`SELECT emailVerified FROM "user" WHERE email=?`).get(owner)?.emailVerified).toBe(0);
+      f.sqlite.prepare(`INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES('unmarked','Unknown','unmarked@example.test',0,1,1)`).run();
+      const before = accounts(f);
+      for (const email of [member, owner, "unmarked@example.test"]) {
+        const { token } = await invite(f, workspace.workspaceId, email);
+        expect(await signUp(f, token, { email }), email).toMatchObject({ status: 422, body: { code: "USER_ALREADY_EXISTS" } });
+      }
+      expect(accounts(f)).toEqual(before);
+      expect((await signIn(f, "password-456")).status).toBe(200);
+    });
+
+    it("refuses an ended, revoked or used link and a link for another address, and says nothing about the account", async () => {
+      const f = fixture(), { workspace, invitation: ended } = await invited(f);
+      endInvitations(f);
+      const revoked = await invite(f, workspace.workspaceId), used = await invite(f, workspace.workspaceId);
+      await revokeTeamWorkspaceInvitation(f.env, workspace.workspaceId, owner, revoked.invitation.invitationId);
+      f.sqlite.prepare("UPDATE team_workspace_invitations SET status='accepted' WHERE invitation_id=?").run(used.invitation.invitationId);
+      const other = await invite(f, workspace.workspaceId, "other@example.test");
+      const before = accounts(f), mails = f.send.mock.calls.length;
+      const stranger = await signUp(f, "0".repeat(64), { email: "nobody@example.test" });
+      expect(stranger).toMatchObject({ status: 403, body: { code: "INVITATION_UNAVAILABLE" } });
+      for (const { token } of [ended, revoked, used, other, { token: "0".repeat(64) }, { token: "" }]) expect(await signUp(f, token)).toEqual(stranger);
+      expect(accounts(f)).toEqual(before);
+      expect(f.send).toHaveBeenCalledTimes(mails);
+    });
+
+    it("uses a link for one account only, and leaves an account alone while its own invitation is open", async () => {
+      const f = fixture(), { workspace } = await invited(f);
+      endInvitations(f);
+      const second = await invite(f, workspace.workspaceId);
+      expect((await signUp(f, second.token)).status).toBe(200);
+      const before = accounts(f), third = await invite(f, workspace.workspaceId);
+      for (const { token } of [second, third]) expect((await signUp(f, token, { password: "other-password" })).status).toBe(422);
+      expect(accounts(f)).toEqual(before);
+    });
+
+    it("makes one whole account from two sign-ups at the same time", async () => {
+      const f = fixture(), { workspace } = await invited(f);
+      endInvitations(f);
+      const forms = await Promise.all(["one", "two"].map(async (name) => ({ name, password: `password-${name}`, invitation: await invite(f, workspace.workspaceId) })));
+      await Promise.all(forms.map(({ name, password, invitation }) => signUp(f, invitation.token, { name, password })));
+      const rows = f.sqlite.prepare(`SELECT u.name, p.invitation_id FROM "user" u JOIN "account" a ON a.userId=u.id JOIN shiba_auth_account_policy p ON p.account_id=u.id WHERE u.email=?`).all(member);
+      expect(rows).toHaveLength(1);
+      const winner = forms.find((form) => form.name === rows[0]!.name)!;
+      expect(rows[0]!.invitation_id).toBe(winner.invitation.invitation.invitationId);
+      // 403 is the right password with an address that is not confirmed. 401 is a wrong password.
+      for (const form of forms) expect((await signIn(f, form.password)).status, form.name).toBe(form === winner ? 403 : 401);
+    });
   });
 
   it("fails closed without a configured sender or mounted team member policy, without sending", async () => {
