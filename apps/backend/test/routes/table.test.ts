@@ -1,3 +1,4 @@
+import { CANONICAL_DASHBOARD_VIEWS, KNOWLEDGE_BRAIN_PATH, KNOWLEDGE_WIKI_PATH, LEGACY_DASHBOARD_ROUTE_TARGETS } from "@shiba/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../../src/env.js";
 import { isPublicStaticPath } from "../../src/public-routes.js";
@@ -1143,6 +1144,25 @@ describe("reviewed route table", () => {
           ),
           `${method} ${path}`,
         ).toBe(isPublicStaticPath(path));
+      }
+    }
+  });
+
+  it("answers every dashboard address with the shell or its redirect, and no unknown address", async () => {
+    const env = { ASSETS: { fetch: async () => new Response("shell") } } as unknown as Env;
+    const answer = async (path: string, method: string) =>
+      (await dispatchRoutes("ingress", createRequestContext(request(path, method), env)))?.status;
+    const pages = [...CANONICAL_DASHBOARD_VIEWS.map((view) => `/${view}/`), KNOWLEDGE_BRAIN_PATH, KNOWLEDGE_WIKI_PATH];
+    const aliases = Object.keys(LEGACY_DASHBOARD_ROUTE_TARGETS).map((view) => `/${view}/`);
+    for (const method of ["GET", "HEAD"]) {
+      for (const [paths, status] of [[pages, 200], [aliases, 308]] as const) {
+        for (const path of paths) {
+          expect(await answer(path, method), `${method} ${path}`).toBe(status);
+          expect(await answer(path.slice(0, -1), method), `${method} ${path} without a slash`).toBe(status);
+        }
+      }
+      for (const path of ["/no-such-page/", "/knowledge/", "/knowledge/other/", "/library/other/"]) {
+        expect(await answer(path, method), `${method} ${path}`).toBeUndefined();
       }
     }
   });

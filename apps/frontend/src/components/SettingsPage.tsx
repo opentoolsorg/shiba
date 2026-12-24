@@ -468,6 +468,7 @@ export function SettingsPage({
             onInvitationAccepted={onInvitationAccepted}
             onSelectWorkspace={onSelectWorkspace}
             onChanged={onChanged}
+            nativeSession={nativeSession}
             membersOnly
           />
         ) : activeSection === "remote" ? (

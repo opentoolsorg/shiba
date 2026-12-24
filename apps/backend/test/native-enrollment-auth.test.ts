@@ -253,7 +253,7 @@ describe("invitation-only verified native enrollment", () => {
     expect(await disabled?.json()).toMatchObject({ enabled: false });
     const unavailableEnv = { ...f.env, SEND_EMAIL: undefined } as Env;
     const unavailable = await native(request("/api/auth/invitation-policy"), unavailableEnv);
-    expect(await unavailable?.json()).toMatchObject({ enabled: false, reason: "Invitation enrollment is currently unavailable. Contact your workspace owner." });
+    expect(await unavailable?.json()).toMatchObject({ enabled: false, reason: "You cannot create an account yet, because this Shiba cannot send the email that confirms your address. Ask the person who invited you to set up email. If you already have an account, sign in to join." });
     expect(f.send).not.toHaveBeenCalled();
     await expect(sendNativeEnrollmentVerification(f.env, { email: member, url: "https://evil.example/api/auth/verify-email?token=fixture", invitationId: null })).rejects.toThrow("destination");
     expect(f.send).not.toHaveBeenCalled();

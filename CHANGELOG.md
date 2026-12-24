@@ -197,6 +197,7 @@ How to use this file:
 - The browser of an AI employee asks for help only when a page needs you. **Stop** and **Hand back** stay when a page does not load. Employee browser tools never type into a password field, and a sign-in that you remove is removed for the whole site.
 - **Ask on the side** reads the employee chat that is on screen. Before, it could read only older threads.
 - **API keys** shows when a key was last used.
+- Links, search results and reloads open the right chat, task, file or page, and a task comment stays on the screen. **Members** says when a new person needs email to join.
 - The Slack import reads Slack. Before, it never did, and it added two sample messages to a room. In a team workspace, an owner or admin opens **Settings → Slack and Teams** and chooses **Copy history once**. Shiba copies what people wrote in the channel into a room, with their names, times and threads.
 - A message that came from Slack or Teams shows its author in a team room by name, or by Slack user ID when Shiba does not know the name. Before, it showed an internal ID.
 - A Slack message keeps text such as `Array<string>` or `<div>` in a team room. Before, the brackets were lost.

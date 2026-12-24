@@ -224,9 +224,11 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   authMode?: FilesAuthMode | null;
   onSignIn?: () => void;
 } = {}): JSX.Element {
-  const [scope, setScope] = useState<KnowledgeScope>("personal");
+  const [scope, setScope] = useState<KnowledgeScope>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("scope") === "workspace" ? "workspace" : "personal",
+  );
   const memoryKey = memoryKeyOf(workspaceId);
-  const [kept] = useState(() => recallAnswer<KeptFiles>(memoryKey));
+  const [kept] = useState(() => (scope === "personal" ? recallAnswer<KeptFiles>(memoryKey) : undefined));
   const [files, setFiles] = useState<KnowledgeFile[]>(kept?.files ?? []);
   const filesRef = useRef<KnowledgeFile[]>([]);
   const [filePage, setFilePage] = useState<FilePage>(kept?.filePage ?? { hasMore: false, nextCursor: null });
@@ -269,7 +271,10 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   // Drafts carry the file version they were authored against. Saving always
   // sends that base version, never the live list version, so a draft written
   // before a concurrent edit can never silently overwrite the newer content.
-  const [contentDrafts, setContentDrafts] = useState<Record<string, { text: string; baseVersion: number }>>({});
+  // A search result opens Files again, so text that is not saved yet must outlive this view.
+  const draftsKey = `${memoryKey}:drafts`;
+  const [contentDrafts, setContentDrafts] = useState(() => recallAnswer<Record<string, { text: string; baseVersion: number }>>(draftsKey) ?? {});
+  useEffect(() => { keepAnswer(draftsKey, contentDrafts); }, [draftsKey, contentDrafts]);
   const [contentSaving, setContentSaving] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
   const workspaceHeaders = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
@@ -302,6 +307,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     const url = new URL(window.location.href);
     if (fileId) url.searchParams.set("file", fileId);
     else url.searchParams.delete("file");
+    if (fileId && scope === "workspace") url.searchParams.set("scope", scope);
+    else url.searchParams.delete("scope");
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 

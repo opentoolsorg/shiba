@@ -748,11 +748,11 @@ describe("WorkView", () => {
     });
 
     it("posts the decision to the workspace route and shows the task as decided without a refetch", async () => {
-      const decided = { ...reviewed(), status: "in-progress", updatedAt: 200, version: 2, activity: [] };
+      const decided = { ...reviewed(), status: "in-progress", updatedAt: 200, version: 2, activity: [{ id: "act_1", at: 200, kind: "change", text: "Sent the task back: Add pricing" }] };
       const fetchMock = vi.fn(async () => Response.json({ task: decided }));
       vi.stubGlobal("fetch", fetchMock);
       try {
-        open([reviewed()]);
+        const view = open([reviewed()]);
         fireEvent.click(screen.getByRole("button", { name: "Send back" }));
         fireEvent.change(screen.getByLabelText("What needs to change?"), { target: { value: "Add pricing" } });
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send back" })); });
@@ -762,6 +762,10 @@ describe("WorkView", () => {
         expect(JSON.parse(String(init.body))).toEqual({ decision: "send-back", reason: "Add pricing", expectedVersion: 1 });
         expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
         expect(screen.getByRole("button", { name: "Needs you", hidden: true })).toBeTruthy();
+        // A later live event has the new board fields, but not the activity.
+        view.rerender(<WorkView workspaceId="workspace-1" currentActorId="human:me" sharedTasks={[reviewed({ title: "Pricing copy", status: "in-progress", updatedAt: 300 })]} />);
+        expect(screen.getAllByText("Pricing copy").length).toBeGreaterThan(0);
+        expect(screen.getByText(/Sent the task back: Add pricing/)).toBeTruthy();
       } finally {
         vi.unstubAllGlobals();
       }
