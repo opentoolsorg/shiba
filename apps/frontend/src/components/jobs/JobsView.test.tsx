@@ -2,6 +2,7 @@
 import type { AgentJob } from "@shiba/shared";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { queueLibraryTarget } from "../knowledge/library-open-intent";
 import { JobsView } from "./JobsView";
 
 afterEach(() => {
@@ -54,6 +55,48 @@ describe("JobsView", () => {
     expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Hi Lee,");
     const headers = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")![1]!.headers;
     expect(headers).toMatchObject({ "X-Shiba-Workspace": "ws_team" });
+  });
+
+  it("asks for the AI key before a person starts a job, and fills in an example", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/settings")
+      ? Response.json({ settings: { configured: false, provider: null, model: null, backgroundModel: null, dailyReplyLimit: 300, repliesToday: 0, keys: [] } })
+      : Response.json({ jobs: [] })));
+    const onOpenAiSettings = vi.fn();
+    render(<JobsView workspaceId="ws_team" onOpenAiSettings={onOpenAiSettings} />);
+    expect(await screen.findByText("Connect an AI key to start a job.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect an AI key" }));
+    expect(onOpenAiSettings).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Use an example" }));
+    expect((screen.getByLabelText("Call title") as HTMLInputElement).value).toContain("Example");
+    expect((screen.getByRole("button", { name: "Write the follow-up" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Use an example" })).toBeNull();
+  });
+
+  it("uploads an example file for a person who has none, and chooses it", async () => {
+    const file = { id: "file_x", name: "example-invoices.csv", mime: "text/csv", scope: "personal", updatedAt: Date.now() };
+    let saved = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/files/uploads")) {
+        if (url.includes("partNumber")) return Response.json({ part: { partNumber: 1, etag: "etag" } });
+        if (JSON.parse(String(init!.body)).action === "begin") return Response.json({ session: { sessionId: "up_1", partSize: 1_000_000 } });
+        saved = true;
+        return Response.json({ file });
+      }
+      if (url.startsWith("/api/files")) return Response.json({ files: saved && url.includes("personal") ? [file] : [] });
+      return Response.json({ jobs: [] });
+    }));
+    render(<JobsView workspaceId={null} initialKind="data_question" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Use an example file" }));
+    await waitFor(() => expect((screen.getByLabelText("File") as HTMLSelectElement).value).toBe("file_x"));
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe("Who is late, and how much do they owe?");
+    expect(screen.queryByRole("button", { name: "Use an example file" })).toBeNull();
+  });
+
+  it("opens the result that a person chose in the Library", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith(ready.id) ? { job: ready } : { jobs: [ready] })));
+    queueLibraryTarget({ view: "jobs", id: ready.id });
+    render(<JobsView workspaceId={null} />);
+    expect(await screen.findByRole("heading", { name: "Launch call" })).toBeTruthy();
   });
 
   it("keeps the pasted call and shows the reason when the job fails", async () => {

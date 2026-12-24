@@ -171,7 +171,9 @@ export async function saveWorkspaceBusiness(
   if (!update.success) throw new TeamWorkspaceError(update.error.issues[0]?.message ?? "Check the text about your company.");
 
   // Employees first: a retry adds only the missing ones, and the text is still the person's to change.
-  const created = await addStarterEmployees(env, orgId, userId, [...new Set(input.employees)].map(employeeFromTemplate));
+  // Lists show the newest first, and the first employee of a pack is the one to begin with. So it is made last.
+  const wanted = pack.employees.filter((id) => input.employees.includes(id)).reverse();
+  const created = await addStarterEmployees(env, orgId, userId, wanted.map(employeeFromTemplate));
   if (update.data.instructions !== current.instructions || update.data.brand.voice !== (brand.voice ?? ""))
     await saveWorkspaceBehaviour(env, orgId, update.data, userId, now);
   // Last, because this row says that the setup is done.

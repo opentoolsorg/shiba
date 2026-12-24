@@ -15,6 +15,9 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Library** is in the main menu, between **Work** and **Apps**. It shows files, media, notes, pages, finished jobs and the output of runs in one place, with search and a tab for each type. A note, a page or a job opens on its own page, and **Add files** opens the upload page. Private notes and job results show only to their owner. **Files**, **Notes**, **Pages** and **Projects** are now under **Library** in place of **More**.
+- Ready-made jobs offer an example. **Use an example** fills in a call, a brief or a meeting, and **Use an example file** adds a small CSV for **Ask a file** and **Ads**. So a new team can get a first result without its own data. A job page also says when the team has no AI key, and links to the setting.
+- **Settings → AI and spending** helps with the first AI key. It says what a key is and links to the page of the provider that makes one. **Save** tests a new key at once and says when the provider refuses it. A key that works leads back to the setup on **Home**.
 - AI employees answer in a team's group chats. Mention one, and it answers in the thread for everyone. A follow-up in that thread needs no mention. At most three employees answer one message. The company's AI key pays, and each answer counts toward the daily limit. In a group chat, an employee has no connected apps and no private notes. Coding work still needs **Request employee work** and an approval.
 - A link can name only a team workspace, such as `/home/?workspace=<id>`. It opens the page in its path in that workspace. A link that cannot open says why: the address is wrong, or you are not a member.
 - **Home** lists the AI employees and says where each one works in Slack. People who manage an employee also see a problem with its connection, and **Check Slack**. Employee cards have a Slack badge. **Employees → Slack** lists recent conversations in public channels and opens each one. Only people who manage the employee see them. Direct messages and private channels are never shown. Migration `0117_slack_employee_channels.sql`.
@@ -193,6 +196,9 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.
+- An invitation asks only for a name, an email address and a password. After sign-up, one screen says which inbox to check, and the email link opens a sign-in form with the address in it.
+- The first AI employee of a new team is the one that fits its type of business best, such as **Client Report Writer** for an agency. **Home** offers one thing at a time while the setup asks its questions. The jobs of a team use the full page.
 - **Skills** is one page: what a skill is, one switch (**For one task** or **For all work**), your saved skills, then the templates. **New skill** opens the form. The steps **Mark reviewed** and **Activate reviewed version** are the same as before.
 - The chat with an AI employee shows its status only while the employee works, and a counter only near a limit. The add button that never worked is gone.
 - **Chats** has one title and one **New chat** button. In a team it starts a chat with an AI employee, a direct message to a person, or a group chat.

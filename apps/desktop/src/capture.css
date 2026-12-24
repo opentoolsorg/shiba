@@ -31,14 +31,14 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   gap: 16px;
   max-width: calc(100% - 48px);
   padding: 10px 12px 10px 16px;
-  color: #f8eee4;
-  background: #1a1512;
-  border: 1px solid #362d28;
+  color: #f4f5f7;
+  background: #191b1f;
+  border: 1px solid #30343b;
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
 }
 
-#hint { margin: 0; font-size: 13px; line-height: 1.4; color: #f8eee4; }
+#hint { margin: 0; font-size: 13px; line-height: 1.4; color: #f4f5f7; }
 
 #requester { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; color: #9dbfff; flex: none; }
 
@@ -47,14 +47,14 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 button {
   min-height: 32px;
   padding: 0 12px;
-  color: #f8eee4;
-  background: #211b18;
-  border: 1px solid #82756c;
+  color: #f4f5f7;
+  background: #24272c;
+  border: 1px solid #7c838f;
   border-radius: 999px;
   font: 500 13px Geist, system-ui, sans-serif;
   cursor: pointer;
 }
-button:hover { background: #362d28; }
+button:hover { background: #30343b; }
 button:focus-visible { outline: 2px solid #9dbfff; outline-offset: 2px; }
 
 #windows {
@@ -66,8 +66,8 @@ button:focus-visible { outline: 2px solid #9dbfff; outline-offset: 2px; }
   max-height: calc(100% - 140px);
   overflow: auto;
   padding: 12px;
-  background: #1a1512;
-  border: 1px solid #362d28;
+  background: #191b1f;
+  border: 1px solid #30343b;
   border-radius: 8px;
 }
 
@@ -95,4 +95,4 @@ button:focus-visible { outline: 2px solid #9dbfff; outline-offset: 2px; }
 
 #window-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 
-#no-windows { margin: 0; font-size: 13px; color: #b9aca2; }
+#no-windows { margin: 0; font-size: 13px; color: #abb1bb; }

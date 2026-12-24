@@ -162,6 +162,7 @@ import {
 import { singleKeyShortcutsEnabled } from "./single-key-shortcuts";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusComposerDraft, focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { queueLibraryTarget } from "./components/knowledge/library-open-intent";
 import { readLastEmployee, rememberLastEmployee } from "./last-employee";
 import { leaveRuntimeDraft, queueRuntimeMessage } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
@@ -1905,8 +1906,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const employeeWorkspaceMembers = useTeamWorkspaceMembers(
     teamWorkspaceId,
     orchestratorName ?? null,
-    customAgentsEnabled && mainView === "custom-agents" &&
-      (employeeLinkTarget.kind === "found" || employeeLinkTarget.kind === "none"),
+    mainView === "jobs" || (customAgentsEnabled && mainView === "custom-agents" &&
+      (employeeLinkTarget.kind === "found" || employeeLinkTarget.kind === "none")),
   );
   // The seed may add a workspace and starter agents; reload both lists so they appear without a page refresh.
   const handledSeed = useRef<object | null>(null);
@@ -5328,11 +5329,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
-    // A team's page of all employees is a list itself, so the list beside it comes with one employee.
+    // A team's page of all employees is a list itself, so the list beside it comes with one employee. A team's jobs belong to no employee.
     // For a person, the list beside the page also holds the chats.
     (mainView === "custom-agents" && (linkedEmployeeId !== null || !teamWorkspaceId)) ||
     mainView === "employee-tools" ||
-    mainView === "jobs" ||
+    (mainView === "jobs" && !teamWorkspaceId) ||
     mainView === "swarm" ||
     mainView === "tasks" ||
     (mainView === "threads" && !teamWorkspaceId && privateData)
@@ -7235,6 +7236,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     customAgentRecords.find((profile) => profile.id === agentId),
                   );
                 }}
+                onAddFiles={() => openView("files")}
+                onOpen={(target) => {
+                  queueLibraryTarget(target);
+                  openView(target.view);
+                }}
               />
             ) : mainView === "files" ? (
               <FilesView
@@ -7673,7 +7679,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 onOpenEmployee={teamWorkspaceId ? undefined : openEmployeePage}
               />
             ) : mainView === "jobs" ? (
-              <JobsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} initialKind={startJobKind} />
+              <JobsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} initialKind={startJobKind} workspaceMembers={employeeWorkspaceMembers} onOpenAiSettings={openTeamAiSettings} />
             ) : mainView === "employee-tools" ? (
               <EmployeeToolPolicyView
                 initialEmployeeId={

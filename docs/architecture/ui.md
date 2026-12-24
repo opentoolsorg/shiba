@@ -112,7 +112,10 @@ Settings pages are addressable today as `/settings/?section=<id>`. A bare `/sett
 real state in the scope the app is in (`components/settings/`): `workspace`, `members`,
 `connections`, `billing`, `usage` and `integrations`. They hold no credential, grant or purchase
 control. In a team, `workspace` (General) can also rename the workspace. `ai` (AI and spending) puts the AI key or the personal
-providers, the credits and the usage breakdown on one page, from the existing cards. `workspace` and
+providers, the credits and the usage breakdown on one page, from the existing cards. A first key shows
+only the provider, the key and a link to the page where the provider makes one. **Models and daily limit**
+holds the rest. **Save** also tests a new key. A key that works offers the way back to the setup on Home,
+and a refused key stays saved with the reason. `workspace` and
 `members` read `GET /api/workspaces/:id`; a record or member that names another
 workspace is refused. `connections` reads `GET /api/workspace-integrations/connections`
 for a team and `GET /api/integrations/provider/connections` for a personal scope; it
@@ -127,8 +130,8 @@ renders "not available to you", a 501 or 503 renders unavailable, and anything e
 renders a retryable error.
 
 The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
-holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work and Apps;
-Employees with up to eight people, and a `+` to hire where the person may; More with Files, Skills, Memory and Automations; then Settings.
+holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work, Library and Apps;
+Employees with up to eight people, and a `+` to hire where the person may; More with Skills, Memory and Automations; then Settings.
 A heading opens the area's own page, and the current area unfolds its other pages under it. Employees
 opens one employee, so **All employees** is a page under it. A second
 address of the same page (`approvals`, or `collaboration` for a team's group chats) is in no menu. There is
@@ -141,7 +144,7 @@ count, Chats, Work and More. A person has no Home, so Chats is first. It is the 
 column, so it never covers content, and it keeps the safe area of the phone. A page that ends with a
 message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`. The bar goes away
 while the on-screen keyboard is open. It is not drawn at all beside the computer menu. More opens the
-same `AppNavRail` list as a drawer, with Files, Skills and the rest directly in it. On a person's Chats
+same `AppNavRail` list as a drawer, with Library, Skills and the rest directly in it. On a person's Chats
 page, the top bar opens the list of chats (`SessionsSidebar`).
 
 Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
@@ -157,10 +160,16 @@ Custom APIs or **Add it as a custom app**, also as a team owner: the server keep
 runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
 keep their own views and addresses, but only the Advanced list links to them.
 
+Library (`LibraryView`, `GET /api/library`) is the one place for what a person or a team saved: files, media,
+notes, pages, finished jobs and the output of runs. Each source keeps the rule of its own page, so a private
+note or a job shows only to its owner. A file downloads from there. A note, a page or a job has `open` in the
+response, and `library-open-intent.ts` carries it to its own page. Files (folders and uploads), Notes, Pages
+and Projects are under Library in the menu. A type tab shows only when it has something.
+
 One thing has one name on screen: Apps (not extensions, connectors or integrations), Needs you (not
 inbox or approvals), Work, Chats with **New chat** (not thread), and What it may do (not tool policy).
 Harness, sandbox and slug are words for Advanced only. An employee without a role or title is an "AI
-employee", never "Custom". An empty Chats, Files, Skills or Apps page says in one line what it is for
+employee", never "Custom". An empty Chats, Library, Files, Skills or Apps page says in one line what it is for
 and has one button. The Channels tab shows only when the workspace has a channel, because nothing in
 the dashboard can make one. A room task takes its name from the first line of its text.
 
@@ -194,9 +203,12 @@ not show:
    employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
    Without an AI key, or after 30 seconds, the text goes in the message box of the chat. A person's own
    workspace only opens the chat with the text in place, because the model and the computer are chosen there. It offers only employees that the person may chat with, and the browser remembers
-   the last one for each workspace. Without an employee, one line says how to hire or who to ask.
+   the last one for each workspace. Without an employee, one line says how to hire or who to ask. That line
+   hides while the setup asks its questions, because the answer adds the first employees.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
-   of its starter pack first. They hide while the setup asks for the first job.
+   of its starter pack first. They hide while the setup asks for the first job. Each job page says when the
+   team has no AI key (`team-ai-gate.ts`, shared with the chat). Every job but SEO can fill in an example
+   (`jobs/examples.ts`), so a person without a file or a call still gets a first result.
 5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A
    Slack problem replaces the work and puts the row first.
 
@@ -283,7 +295,7 @@ department without people does not show. The browser remembers which departments
 and a search (name, job, department) opens them. The menu opens the employee that the person
 used last (`last-employee.ts`), or the first one, in a team. Below `lg` there is no room for both, so it
 opens the page of all employees (`CustomAgentsView`). In a team that page is the same list in full, so
-it has no panel beside it. For a person the panel also holds the chats, so it stays, and the page hides
+it has no panel beside it. The Jobs page of a team has none either. For a person the panel also holds the chats, so it stays, and the page hides
 its own list while the panel is open. Archived employees are only in its
 Archived tab, and Templates and Import are there too.
 

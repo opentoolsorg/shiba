@@ -15,7 +15,7 @@ const TONE_CLASS: Record<BadgeTone, string> = {
 const frameClass = "relative overflow-hidden rounded-lg border bg-(--card)";
 const actionClass = "absolute inline-flex size-8 items-center justify-center rounded-lg text-(--muted-foreground-2) opacity-0 outline-hidden transition-opacity hover:text-(--fg) focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-(--ring) group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 touch:size-11";
 
-type TileProps = { item: LibraryItem; workspaceId?: string | null; view: LibraryView; selectMode: boolean; selected: boolean; onToggle: () => void };
+type TileProps = { item: LibraryItem; workspaceId?: string | null; view: LibraryView; selectMode: boolean; selected: boolean; onToggle: () => void; onOpen?: (item: LibraryItem) => void };
 
 function ItemAction({ item, workspaceId, position, onImage = false }: { item: LibraryItem; workspaceId?: string | null; position: string; onImage?: boolean }): JSX.Element | null {
   const [failed, setFailed] = useState(false);
@@ -40,9 +40,10 @@ function Picture({ item, src, workspaceId, className }: { item: LibraryItem; src
   return url ? <img src={url} alt={item.title} loading="lazy" className={className} /> : <div aria-hidden="true" className={className} />;
 }
 
-function Shell({ item, selectMode, selected, onToggle, className, children }: Pick<TileProps, "item" | "selectMode" | "selected" | "onToggle"> & { className: string; children: ReactNode }): JSX.Element {
+function Shell({ item, selectMode, selected, onToggle, onOpen, className, children }: Pick<TileProps, "item" | "selectMode" | "selected" | "onToggle" | "onOpen"> & { className: string; children: ReactNode }): JSX.Element {
   return <div data-selected={selected || undefined} className={`group relative ${className}`}>
     {children}
+    {!selectMode && item.open && onOpen ? <button type="button" aria-label={`Open ${item.title}`} onClick={() => onOpen(item)} className="absolute inset-0 z-10 rounded-lg outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)" /> : null}
     {selectMode ? <>
       <button type="button" aria-pressed={selected} aria-label={`Select ${item.title}`} onClick={onToggle} className="absolute inset-0 z-10 rounded-lg outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)" />
       <span aria-hidden="true" className={`pointer-events-none absolute right-2 top-2 z-20 inline-flex size-5 items-center justify-center rounded-full border ${selected ? "border-(--accent) bg-(--accent) text-(--accent-contrast)" : "border-(--border-3) bg-(--overlay-media)"}`}>{selected ? <Check size={12} /> : null}</span>
@@ -50,11 +51,11 @@ function Shell({ item, selectMode, selected, onToggle, className, children }: Pi
   </div>;
 }
 
-export function LibraryCard({ item, workspaceId, view, selectMode, selected, onToggle }: TileProps): JSX.Element {
+export function LibraryCard({ item, workspaceId, view, selectMode, selected, onToggle, onOpen }: TileProps): JSX.Element {
   const preview = imagePreview(item);
   const border = selected ? "border-(--accent) outline-solid outline-1 outline-(--accent)" : "border-(--border-1) hover:border-(--border-3)";
   const action = (position: string, onImage = false) => selectMode ? null : <ItemAction item={item} workspaceId={workspaceId} position={position} onImage={onImage} />;
-  const shell = { item, selectMode, selected, onToggle };
+  const shell = { item, selectMode, selected, onToggle, onOpen };
 
   if (view === "grid") {
     return <Shell {...shell} className="min-w-0">

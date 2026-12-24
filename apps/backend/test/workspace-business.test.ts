@@ -57,7 +57,8 @@ describe("saving the business", () => {
     const saved = await post(agency);
     expect(saved).toMatchObject({
       status: 200,
-      created: ["client-report-writer", "proposal-writer"],
+      // The first of the pack is made last, because lists show the newest first.
+      created: ["proposal-writer", "client-report-writer"],
       start: { business: { type: "agencies", website: "https://harbour.example/about", firstWork: "ad_report" }, hasEmployee: true, guidance: { instructions: true, voice: true } },
     });
     expect(await getWorkspaceBehaviour(env, orgId)).toMatchObject({
@@ -92,10 +93,10 @@ describe("saving the business", () => {
 
   it("lets a person correct the text after a failure, because the text is saved after the employees", async () => {
     const { env, orgId, sqlite, post } = await setup();
-    sqlite.exec("CREATE TRIGGER stop BEFORE INSERT ON org_custom_agents WHEN NEW.slug='proposal-writer' BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    sqlite.exec("CREATE TRIGGER stop BEFORE INSERT ON org_custom_agents WHEN NEW.slug='client-report-writer' BEGIN SELECT RAISE(ABORT, 'disk'); END");
     expect((await post(agency)).status).toBe(500);
     sqlite.exec("DROP TRIGGER stop");
-    expect(await post({ ...agency, about: "The company plans menus." })).toMatchObject({ status: 200, created: ["proposal-writer"] });
+    expect(await post({ ...agency, about: "The company plans menus." })).toMatchObject({ status: 200, created: ["client-report-writer"] });
     expect((await getWorkspaceBehaviour(env, orgId)).instructions).toBe("About the company:\nThe company plans menus.");
   });
 

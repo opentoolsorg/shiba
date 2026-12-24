@@ -74,7 +74,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): JSX.
     root.classList.toggle("light", resolvedTheme === "light");
     root.style.colorScheme = resolvedTheme;
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", resolvedTheme === "dark" ? "#14100e" : "#ffffff");
+      ?.setAttribute("content", resolvedTheme === "dark" ? "#101113" : "#ffffff");
   }, [resolvedTheme]);
 
   return (

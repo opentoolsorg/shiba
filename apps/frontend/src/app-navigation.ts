@@ -50,14 +50,12 @@ export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "custom-agents", label: "Employees", description: "AI employees, their tools, and chief of staff" },
   { id: "threads", label: "Chats", description: "Conversations, rooms, and live sessions" },
   { id: "work", label: "Work", description: "Tasks, board, timeline, and runs" },
-  { id: "files", label: "Files", description: "Files, notes, projects, and outputs" },
+  { id: "library", label: "Library", description: "Your files, media, notes, pages and finished work in one place" },
   { id: "integrations", label: "Apps", description: "Connected apps and apps to add" },
   { id: "automations", label: "Automations", description: "Automations & Triggers" },
   { id: "settings", label: "Settings", description: "Members, AI and spending, your account and more" },
 ];
 
-/** Canonical flat destinations: one per area. */
-export const APP_NAV_DESTINATIONS: AppNavItem[] = APP_NAV_ITEMS;
 
 /** Labels for canonical destinations plus the surfaces hosted beneath them. */
 export const APP_SURFACE_ITEMS: AppNavItem[] = [
@@ -80,7 +78,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "employee-tools", label: "What it may do", description: "The tools that each AI employee may use" },
   { id: "agents", label: "MCP", description: "Client configuration, gateway & agent tokens" },
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
-  { id: "library", label: "Library", description: "Files, attachments, deliverables and generated outputs" },
+  { id: "files", label: "Files", description: "Folders and uploads" },
   { id: "notes", label: "Notes", description: "Markdown notes with slash commands" },
   { id: "pages", label: "Pages", description: "Hosted pages, dashboards and reports" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
@@ -88,6 +86,9 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "marketplace", label: "Apps", description: "Old address of the Apps page" },
   { id: "remote", label: "Remote Access", description: "Paired Local Computers & Daemon Fleet" },
 ];
+
+/** The pages that Search opens: one per area, and Files, because people look for that word. */
+export const APP_NAV_DESTINATIONS: AppNavItem[] = [...APP_NAV_ITEMS, ...APP_SURFACE_ITEMS.filter((item) => item.id === "files")];
 
 const APP_NAV_TARGET_IDS = new Set<string>([
   ...APP_SURFACE_ITEMS.map((item) => item.id),
@@ -127,9 +128,9 @@ const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "needs-you", label: "Needs you", defaultView: "operations", views: ["operations", "approvals"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "tasks", "swarm", "diff"] },
+  { id: "files", label: "Library", defaultView: "library", views: ["library", "files", "notes", "pages", "projects", "outputs"] },
   { id: "extensions", label: "Apps", defaultView: "integrations", views: ["integrations", "marketplace", "agents", "spaces", "inbox"] },
   { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "jobs", "employee-tools", "chief-of-staff"] },
-  { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "pages", "projects", "outputs"] },
   { id: "skills", label: "Skills", defaultView: "skills", views: ["skills"] },
   { id: "memory", label: "Memory", defaultView: "memory", views: ["memory"] },
   { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
@@ -193,7 +194,7 @@ export function areaEntryView(
   return listed.includes(area.defaultView) ? area.defaultView : (listed[0] ?? area.defaultView);
 }
 /** Areas the desktop menu keeps behind More. */
-export const MORE_MENU_AREAS: readonly AppArea[] = ["files", "skills", "memory", "automations"];
+export const MORE_MENU_AREAS: readonly AppArea[] = ["skills", "memory", "automations"];
 
 /** Alt+1..7 jump targets. Explicit so the shortcut order never drifts with APP_AREAS. */
 export const AREA_SHORTCUT_ORDER: readonly AppArea[] = [

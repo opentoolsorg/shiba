@@ -21,9 +21,17 @@ const API = "/api/org/model-keys";
 const FIELD =
   "min-h-11 w-full min-w-0 rounded-lg border border-(--border-1) bg-(--card) px-3 text-[13px] text-(--fg) placeholder-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring) disabled:opacity-50";
 const LABEL = "flex min-w-0 flex-col gap-1.5 text-xs font-medium text-(--fg)";
+/** Where each provider makes a key. */
+const KEY_PAGES: Record<OrgModelProvider, string> = {
+  anthropic: "https://platform.claude.com/settings/keys",
+  openai: "https://platform.openai.com/api-keys",
+  google: "https://aistudio.google.com/apikey",
+  openrouter: "https://openrouter.ai/settings/keys",
+  xai: "https://console.x.ai",
+};
 const HINT = "text-[12px] text-(--muted-foreground-1)";
 
-interface ActionResult { ok: boolean; message: string; saved?: true }
+interface ActionResult { ok: boolean; message: string; saved?: true; /** A new key works, so the setup on Home can go on. */ connected?: true }
 
 interface Form {
   provider: OrgModelProvider;
@@ -44,13 +52,15 @@ function formFor(status: WorkspaceAiStatus, provider: OrgModelProvider): Form {
   };
 }
 
-export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithEmployee }: {
+export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithEmployee, onOpenHome }: {
   workspaceId: string;
   canManage: boolean;
   /** Owners and admins a member can ask. */
   managers: readonly string[];
   /** Opens a chat, offered after a save. Absent while the workspace has no employee. */
   onChatWithEmployee?: () => void;
+  /** Offered after a new key works, because the setup goes on there. */
+  onOpenHome?: () => void;
 }): JSX.Element {
   const titleId = useId();
   const limitHintId = useId();
@@ -119,24 +129,25 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
     const limit = Number(form.dailyReplyLimit);
     const limitValid = /^\d+$/.test(form.dailyReplyLimit) && limit <= WORKSPACE_AI_MAX_DAILY_REPLIES;
     const apiKey = form.apiKey.trim();
+    // The defaults are right for a first key. xAI has none, so its model needs an answer.
+    const openDetails = status.provider !== null || WORKSPACE_AI_DEFAULT_MODELS[form.provider] === null;
     const ready = (stored !== undefined || apiKey !== "") && form.model.trim() !== "";
     const set = (change: Partial<Form>) => {
       setResult(null);
       setForm({ ...form, ...change });
     };
 
-    const test = () =>
-      act("test", () =>
-        request<{ ok: boolean; message: string }>("/test", {
-          method: "POST",
-          body: JSON.stringify({
-            provider: form.provider,
-            ...(apiKey ? { apiKey } : {}),
-            model: form.model,
-            backgroundModel: form.backgroundModel,
-          }),
+    const check = () =>
+      request<{ ok: boolean; message: string }>("/test", {
+        method: "POST",
+        body: JSON.stringify({
+          provider: form.provider,
+          ...(apiKey ? { apiKey } : {}),
+          model: form.model,
+          backgroundModel: form.backgroundModel,
         }),
-      );
+      });
+    const test = () => act("test", check);
     const save = (event: FormEvent) => {
       event.preventDefault();
       void act("save", async () => {
@@ -162,7 +173,14 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
           }),
         });
         show(settings);
-        return { ok: true, message: "Saved.", saved: true };
+        if (!apiKey) return { ok: true, message: "Saved.", saved: true };
+        // A wrong key stops every reply, so a new one is checked at once. The provider can also be busy, so it stays saved.
+        const checked = await check().catch(() => null);
+        return checked
+          ? checked.ok
+            ? { ok: true, message: `Saved. ${checked.message}`, saved: true, connected: true }
+            : { ok: false, message: `Saved, but it does not work yet. ${checked.message}` }
+          : { ok: true, message: "Saved, but Shiba could not check the key now. Press Test in a minute.", saved: true };
       });
     };
     const remove = async () => {
@@ -212,6 +230,16 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
               onChange={(event) => set({ apiKey: event.target.value })}
             />
           </label>
+        </div>
+        {stored ? null : (
+          <p className={HINT}>
+            A key lets Shiba use your company's account at {label}. An admin of that account can make one.{" "}
+            <a href={KEY_PAGES[form.provider]} target="_blank" rel="noreferrer" className="font-medium text-(--text-link) hover:underline">Get a key from {label}<span className="sr-only"> (opens a new tab)</span></a>
+          </p>
+        )}
+        <details open={openDetails || undefined}>
+          <summary className="flex min-h-11 w-fit cursor-pointer items-center text-[13px] font-medium text-(--text-link) hover:underline">Models and daily limit</summary>
+          <div className="grid gap-4 pt-2 sm:grid-cols-2">
           <label className={LABEL}>
             Model for replies
             <input
@@ -253,7 +281,8 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
               ? `${status.repliesToday} used today. The count restarts at midnight UTC.`
               : `Use a whole number from 0 to ${WORKSPACE_AI_MAX_DAILY_REPLIES.toLocaleString("en-US")}.`}
           </p>
-        </div>
+          </div>
+        </details>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryButtonClass} disabled={busy !== null || !ready || !limitValid}>
             {busy === "save" ? "Saving…" : "Save"}
@@ -278,8 +307,11 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
             {result.message}
           </p>
         ) : null}
-        {result?.saved && status.provider && onChatWithEmployee ? (
-          <button type="button" className={`${viewButtonClass} justify-self-start`} onClick={onChatWithEmployee}>Chat with an employee</button>
+        {result?.saved && status.provider && (onChatWithEmployee || onOpenHome) ? (
+          <div className="flex flex-wrap gap-2">
+            {result.connected && onOpenHome ? <button type="button" className={primaryButtonClass} onClick={onOpenHome}>Go on at Home</button> : null}
+            {onChatWithEmployee ? <button type="button" className={viewButtonClass} onClick={onChatWithEmployee}>Chat with an employee</button> : null}
+          </div>
         ) : null}
       </form>
     );

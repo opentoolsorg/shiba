@@ -2538,7 +2538,8 @@ describe("app Work and Threads routing", () => {
     expect(drawer.queryByRole("button", { name: "Automations" })).toBeNull();
     fireEvent.click(drawer.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(await screen.findByText("Go to Files")).toBeTruthy();
+    expect(await screen.findByText("Go to Library")).toBeTruthy();
+    expect(screen.getByText("Go to Files")).toBeTruthy();
     expect(screen.queryByText("Go to Automations")).toBeNull();
   });
 
@@ -3413,9 +3414,10 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await screen.findByLabelText("Invitation token");
+    await screen.findByRole("heading", { name: "Join your team" });
     expect(window.location.hash).toBe("");
-    expect((screen.getByLabelText("Invitation token") as HTMLInputElement).value).toBe(token);
+    // The form asks for a token only when the link brought none.
+    expect(screen.queryByLabelText("Invitation token")).toBeNull();
     for (const [url, options] of vi.mocked(fetch).mock.calls) {
       expect(String(url)).not.toContain(token);
       expect(options?.method ?? "GET").toBe("GET");
@@ -3455,7 +3457,8 @@ describe("app Work and Threads routing", () => {
     render(<Suspense fallback={<p>Loading dashboard</p>}><App /></Suspense>);
     expect(window.location.hash).toContain(token);
     await act(async () => { mocks.suspension = null; resume(); });
-    expect((await screen.findByLabelText("Invitation token") as HTMLInputElement).value).toBe(token);
+    await screen.findByRole("heading", { name: "Join your team" });
+    expect(screen.queryByLabelText("Invitation token")).toBeNull();
     expect(window.location.hash).toBe("");
     expect(screen.getByText("Email transport is unavailable.")).toBeTruthy();
   });

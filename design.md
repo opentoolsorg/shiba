@@ -43,23 +43,23 @@ colors:
     scrim-strong: "rgba(0, 0, 0, 0.92)"
     scrim-foreground: "#ffffff"
   dark:
-    background: "#14100e"
-    canvas-deep: "#0f0b0a"
-    foreground: "#f8eee4"
-    muted: "#b9aca2"
-    muted-light: "#a99c92"
-    muted-faint: "#9c8f85"
-    border: "#362d28"
-    border-strong: "#4c413a"
-    surface-elevated: "#1a1512"
-    surface-muted: "#211b18"
-    surface-subtle: "#29221e"
-    sidebar-surface: "#211b18"
+    background: "#101113"
+    canvas-deep: "#0b0c0e"
+    foreground: "#f4f5f7"
+    muted: "#abb1bb"
+    muted-light: "#a0a7b2"
+    muted-faint: "#979eaa"
+    border: "#30343b"
+    border-strong: "#484d57"
+    surface-elevated: "#191b1f"
+    surface-muted: "#24272c"
+    surface-subtle: "#1f2226"
+    sidebar-surface: "#16181b"
     button-primary-bg: "#2f6fed"
-    button-primary-hover: "#2865df"
+    button-primary-hover: "#2560d3"
     button-primary-text: "#ffffff"
-    input-background: "#1a1512"
-    input-border: "#82756c"
+    input-background: "#191b1f"
+    input-border: "#7c838f"
     accent: "#78a6ff"
     accent-hover: "#97bbff"
     accent-contrast: "#0a1a3a"
@@ -71,12 +71,12 @@ colors:
     spot: "#f0127f"
     success: "#10b981"
     success-fg: "#6fdca8"
-    success-soft: "#123525"
+    success-soft: "#143528"
     warning: "#f59e0b"
-    warning-fg: "#ffc978"
-    warning-soft: "#3b2a0c"
+    warning-fg: "#ffcb7d"
+    warning-soft: "#352c18"
     danger: "#ef4444"
-    danger-fg: "#f87171"
+    danger-fg: "#ff8f85"
     provider-claude: "#d97757"
     scrim: "rgba(0, 0, 0, 0.48)"
     scrim-strong: "rgba(0, 0, 0, 0.92)"
@@ -210,9 +210,10 @@ The dashboard applies the saved theme with a blocking document-head script
 before first paint. The mounted theme provider handles changes without adding
 another script.
 
-- `background` is the page fill: white in light theme, warm near-black in dark
-  theme. Never use a blue-black. `canvas-deep` is the darkest recessed canvas
-  used inside product frames and high-depth marketing moments.
+- `background` is the page fill: white in light theme, neutral near-black in
+  dark theme. Never use a brown-black or a blue-black. `canvas-deep` is the
+  darkest recessed canvas used inside product frames and high-depth marketing
+  moments.
 - `surface-elevated` is the main card, dialog, popover, and composer fill.
 - `surface-muted` and `surface-subtle` separate nested regions without heavy
   borders.
@@ -251,7 +252,8 @@ another script.
 
 Do not reintroduce indigo, violet, navy, paper texture, hard offset shadows,
 pixelated chrome, or dot grids. The colors match the website: white pages, warm
-grey panels, and one sky blue.
+grey panels, and one sky blue. The dark theme is neutral grey, so the crew's
+coats and the blue stand out.
 
 ## Typography
 

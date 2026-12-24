@@ -9,6 +9,7 @@ import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { confirmAction } from "../ui/ConfirmDialog";
+import { takeLibraryTarget } from "./library-open-intent";
 
 const inputClass =
   "h-9 min-h-9 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--card) px-3 text-sm text-(--fg) outline-hidden transition-shadow focus-visible:border-(--border-3) focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)]";
@@ -83,7 +84,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
   const headers = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
   const jsonHeaders = useMemo(() => ({ ...headers, "Content-Type": "application/json" }), [headers]);
   const [list, setList] = useState<ListState>({ kind: "loading" });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => takeLibraryTarget("pages")?.id ?? null);
   const [detail, setDetail] = useState<HostedPageDetail | null>(null);
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<File[]>([]);

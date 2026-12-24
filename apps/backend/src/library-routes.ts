@@ -1,4 +1,4 @@
-/** Read-only library aggregation across knowledge files and retained run artifacts. */
+/** Read-only library: files, notes, pages, finished jobs and the output of runs, each under its own access rule. */
 import type { DelegatedRun, LibraryGroup, LibraryItem, LibraryResponse } from "@shiba/shared";
 import { libraryFileTypeFor } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
@@ -7,6 +7,10 @@ import { resolveRequestIdentity } from "./request-auth.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-auth.js";
 import { orchestratorNames } from "./operational-inbox-routes.js";
 import { listCustomAgents } from "./custom-agents-store.js";
+import { JobsStore } from "./jobs/jobs-store.js";
+import { listNotes } from "./notes/notes-store.js";
+import { hostedPagesEnabled } from "./pages/hosted-pages-access.js";
+import { listHostedPages } from "./pages/hosted-pages-store.js";
 import { runAttachmentObjectKey } from "./run-attachments.js";
 import { parseSessionAgentName, DEFAULT_SESSION_ID } from "./web-sessions.js";
 import { orchestratorNameFor } from "./platform/do-resolver.js";
@@ -166,6 +170,37 @@ function countGroups(items: LibraryItem[], key: "agentId" | "workflowId", known:
   return [...groups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** What a person wrote or got in the dashboard. Each store applies the same rule as its own page. */
+async function savedWork(env: Env, auth: { userId: string; org: ResolvedOrgAuth }, workspaceId: string, failed: (source: "notes" | "pages" | "results") => void): Promise<LibraryItem[]> {
+  const { userId, org } = auth;
+  const read = <T>(source: "notes" | "pages" | "results", rows: Promise<T[]>) => rows.catch((): T[] => {
+    failed(source);
+    return [];
+  });
+  // Pages and jobs belong to a signed-in person, so a scoped API key gets neither.
+  const person = !org.principal;
+  const [own, shared, pages, jobs] = await Promise.all([
+    read("notes", listNotes(env, workspaceId, "personal", userId)),
+    read("notes", listNotes(env, workspaceId, "workspace", userId)),
+    person && hostedPagesEnabled(env) ? read("pages", listHostedPages(env, workspaceId, org.workspace ? undefined : userId)) : [],
+    person ? read("results", new JobsStore(env.AGENT_AUDIT!, { orgId: org.orgId, userId: userId.trim().toLowerCase() }).list()) : [],
+  ]);
+  return [
+    ...[...own, ...shared].map((note): LibraryItem => ({
+      id: `note:${note.id}`, type: "notes", title: note.title || "Untitled", mime: "text/markdown", createdAt: note.createdAt, updatedAt: note.updatedAt,
+      description: note.scope === "workspace" ? "Shared note" : "Your note", source: { kind: "note", label: "Note" }, open: { view: "notes", id: note.id, scope: note.scope },
+    })),
+    ...pages.map((page): LibraryItem => ({
+      id: `page:${page.pageId}`, type: "pages", title: page.title, mime: "text/html", createdAt: page.createdAt, updatedAt: page.updatedAt,
+      description: page.publishedVersion === null ? "Page for this workspace" : "Page with a public link", source: { kind: "page", label: "Page" }, open: { view: "pages", id: page.pageId },
+    })),
+    ...jobs.filter((job) => job.status === "ready").map((job): LibraryItem => ({
+      id: `job:${job.id}`, type: "results", title: job.title, mime: "", createdAt: job.createdAt, updatedAt: job.updatedAt,
+      description: "Result of a job. Only you can see it.", source: { kind: "job", label: "Job result" }, open: { view: "jobs", id: job.id },
+    })),
+  ];
+}
+
 export async function handleLibrary(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/library")) return null;
@@ -202,7 +237,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   if (url.pathname !== "/api/library") return json({ error: "Not found." }, 404);
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
 
-  const incompleteSources = new Set<"files" | "runs" | "archives" | "agents">();
+  const incompleteSources = new Set<"files" | "runs" | "archives" | "agents" | "notes" | "pages" | "results">();
   const now = Date.now();
   const items: LibraryItem[] = [];
   const deletedItems: LibraryItem[] = [];
@@ -229,15 +264,17 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
         ...(row.archived_at ? { deletedAt: row.archived_at } : {}),
         folderId: row.folder_id,
         ...(row.folder_name ? { folderName: row.folder_name } : {}),
-        description: row.folder_name ? `Knowledge file in ${row.folder_name}` : "Knowledge file not in a folder",
+        description: row.folder_name ? `File in ${row.folder_name}` : "File",
         ...(row.archived_at ? {} : { downloadPath: `/api/files/${encodeURIComponent(row.id)}/download`, previewPath: `/api/files/${encodeURIComponent(row.id)}/download` }),
-        source: { kind: "knowledge-file", label: "Knowledge file" },
+        source: { kind: "knowledge-file", label: "File" },
       };
       (row.archived_at ? deletedItems : items).push(item);
     }
   } catch {
     incompleteSources.add("files");
   }
+
+  items.push(...await savedWork(env, auth, workspaceId, (source) => incompleteSources.add(source)));
 
   const agentRead = (options?: { archived?: boolean; deleted?: boolean }) => listCustomAgents(env, auth.org.orgId, options).catch(() => {
     incompleteSources.add("agents");
@@ -291,14 +328,14 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   const active = items.filter((item) => !item.deletedAt);
   const roster = active.filter((item) => !item.source.agentDeleted);
   const recentCutoff = now - 7 * 24 * 60 * 60 * 1000;
-  const typeCounts = { images: 0, documents: 0, code: 0, spreadsheets: 0, "audio-video": 0, other: 0 };
+  const typeCounts = { images: 0, documents: 0, code: 0, spreadsheets: 0, "audio-video": 0, notes: 0, pages: 0, results: 0, other: 0 };
   for (const item of active) typeCounts[item.type] += 1;
   const response: LibraryResponse = {
     generatedAt: now,
     counts: {
       all: active.length,
       recent: active.filter((item) => (item.updatedAt ?? item.createdAt) >= recentCutoff).length,
-      notInFolder: active.filter((item) => !item.folderId).length,
+      notInFolder: active.filter((item) => item.source.kind === "knowledge-file" && !item.folderId).length,
       deleted: deletedItems.length,
       deletedAgents: active.length - roster.length,
       types: typeCounts,
