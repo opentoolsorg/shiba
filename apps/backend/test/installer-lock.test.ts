@@ -103,7 +103,10 @@ it("re-exports the production Durable Object classes required by the locked uplo
 });
 
 it("keeps scheduled and email triggers inert while queue delivery is preserved during the short locked install window", async () => {
-  await expect(worker.queue()).rejects.toThrow(/preserved for retry/);
+  const retryAll = vi.fn();
+  await worker.queue({ queue: "shiba-ingest", messages: [], retryAll, ackAll: vi.fn() } as unknown as MessageBatch);
+  // A throw would use up the tries in seconds, and the job would go to the dead letter queue.
+  expect(retryAll).toHaveBeenCalledWith({ delaySeconds: 600 });
   await expect(worker.scheduled()).resolves.toBeUndefined();
   await expect(worker.email()).resolves.toBeUndefined();
 });

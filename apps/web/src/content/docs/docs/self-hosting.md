@@ -57,7 +57,6 @@ Use one deploy tool for each installation. The two tools store secrets in differ
 | Runs database migrations | Yes, during bootstrap | You run one command |
 | Where secrets live | The root `.env` file | Cloudflare, with `wrangler secret put` |
 | First installation | Blocked now, see the note below | Use this path, with your own resource IDs |
-| Background queues | Only the jobs queue runs, see [What is not ready](#what-is-not-ready) | All four queues run |
 
 > **Mixing the tools can delete secrets.** Each Alchemy deploy **replaces** all Worker secrets with the values in `.env`. A secret that you set only with `wrangler secret put` is **removed**. Before you change tools, copy every secret value into `.env`. Cloudflare does not show a secret again after you save it.
 
@@ -269,13 +268,6 @@ First, change the hostnames in `apps/web/public/_redirects`. The file sends `/ap
 ## What is not ready
 
 - **Browser installer.** `apps/installer` is an experiment. It cannot install the containers, static files, workflows, secrets and database migrations that Shiba needs.
-- **Background queues on Path A.** `alchemy.run.ts` connects a consumer to the jobs queue only. If only Alchemy deployed your installation, nothing reads the ingest, webhook and email queues. Then:
-  - Shiba does not send invitation, email confirmation and password reset messages. Copy the invitation link in the app and send it yourself. With the built-in sign-in, a new person cannot confirm their email address.
-  - New files and notes stay unprocessed, so search does not find them. The company brain gets no new facts.
-  - Test events for webhook addresses do not go out.
-  - Messages from synced Slack and Teams channels wait for a retry, which runs every five minutes.
-
-  The Wrangler configuration connects all four queues.
 
 ## Related
 

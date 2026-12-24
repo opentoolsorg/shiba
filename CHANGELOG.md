@@ -170,6 +170,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The company brain reads a long file or note in parts, up to about 230,000 characters. Before, it read only the first 24,000. When the model cuts its answer short, Shiba retries smaller parts or keeps complete claims; dense sources use bounded writer batches.
+- An installation made with Alchemy runs its file, webhook and email queues. Before, only the scheduled jobs queue had a consumer, so work in the other queues waited. Set `BETTER_AUTH_VERIFICATION_FROM` to a sender address of your own before you upgrade. Waiting emails go out after the upgrade, and an address that fails five times gets no more emails. PR previews run the queues too.
 - A chat that is in task mode opens with its task box at once. Before, it could first show the message box of a normal chat for a moment.
 - On a phone, the page stays when the menu does not load. The menu's place shows what happened and a **Reload** button. Before, an error page replaced the whole dashboard.
 - Small faults on the dashboard. **Ask** shows at once on a new task of an AI employee, and the Tasks tab of an employee shows the full task names. An old link to an employee opens in the team that is open and never changes the workspace. **Account** starts from your saved name, not your email. An employee has the same face on every page. **Create employee** says what is missing. **Files** lists **Pages** only when the deployment has them.

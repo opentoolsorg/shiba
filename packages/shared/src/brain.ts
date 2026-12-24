@@ -101,7 +101,8 @@ export function brainClaimDueForCheck(
 
 export const BRAIN_MAX_VALUE_CHARS = 400;
 export const BRAIN_MAX_NAME_CHARS = 120;
-export const BRAIN_MAX_CLAIMS_PER_SOURCE = 60;
+/** Claims read from one model answer. A long source is read in parts, one answer each. */
+export const BRAIN_MAX_CLAIMS_PER_ANSWER = 60;
 /** Facts due for a check that the review list shows at once. */
 export const BRAIN_DUE_LIST_LIMIT = 20;
 
