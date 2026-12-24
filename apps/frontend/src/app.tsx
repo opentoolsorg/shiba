@@ -988,9 +988,13 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const [conversationMode, setConversationModeState] = useState<ConversationMode>(() =>
     readConversationMode("default"),
   );
-  useEffect(() => {
+  // Restored during the render, not in an effect: an effect first shows the new thread
+  // with the composer of the thread before it.
+  const [modeSessionId, setModeSessionId] = useState(selectedSessionId);
+  if (modeSessionId !== selectedSessionId) {
+    setModeSessionId(selectedSessionId);
     setConversationModeState(readConversationMode(selectedSessionId));
-  }, [selectedSessionId]);
+  }
   const setConversationMode = useCallback(
     (mode: ConversationMode) => {
       setConversationModeState(mode);
