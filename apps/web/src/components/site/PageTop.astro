@@ -10,10 +10,12 @@ interface Props {
 	coat?: Coat;
 	state?: CrewState;
 	more?: { label: string; href: string };
-	/** Turn the early access button off where the page has its own action. */
+	/** The main button. Early access by default. */
+	action?: { label: string; href: string };
+	/** Turn the main button off where the page has its own action. */
 	cta?: boolean;
 }
-const { title, lead, coat = 'main', state = 'idle', more, cta = true } = Astro.props;
+const { title, lead, coat = 'main', state = 'idle', more, action = { label: 'Get early access', href: EARLY_ACCESS }, cta = true } = Astro.props;
 ---
 
 <section class="ptop">
@@ -21,6 +23,6 @@ const { title, lead, coat = 'main', state = 'idle', more, cta = true } = Astro.p
 		<div class="pcrew" data-walk-in set:html={crew({ coat, state })} />
 		<h1>{title}</h1>
 		<p class="lead">{lead}</p>
-		{(cta || more) && <div class="row">{cta && <a class="btn" href={EARLY_ACCESS}>Get early access</a>}{more && <a class="btn quiet" href={more.href}>{more.label}</a>}</div>}
+		{(cta || more) && <div class="row">{cta && <a class="btn" href={action.href}>{action.label}</a>}{more && <a class="btn quiet" href={more.href}>{more.label}</a>}</div>}
 	</div>
 </section>

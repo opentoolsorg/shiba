@@ -23,6 +23,7 @@ export async function GET() {
 		{ path: '/' },
 		{ path: '/how-it-works/' },
 		{ path: '/company-brain/' },
+		{ path: '/custom-agents/' },
 		{ path: '/connectors/' },
 		{ path: '/why-shiba/' },
 		{ path: '/licensing/' },

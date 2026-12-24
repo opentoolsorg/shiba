@@ -10,6 +10,7 @@
 .dtabs a:focus-visible{outline-offset:-4px;border-radius:12px}
 .dtabs [aria-current]{color:var(--ink);font-weight:560;border-bottom-color:var(--accent)}
 @media(hover:hover){.dtabs a:hover{color:var(--ink)}}
+.dtools{display:flex;flex:none;align-items:center;gap:.7rem}
 .dlist{display:none;flex:none;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--panel);color:var(--ink);cursor:pointer}
 
 /* Side columns stay below both bars and scroll on their own. */
@@ -19,6 +20,8 @@ main:focus{outline:none}
 /* The theme button sits in the site header, and in its menu on a phone. */
 .ends>[data-nb-theme-toggle]{color:var(--muted);cursor:pointer}
 
+/* The tabs sit in the middle, under the menu. */
+@media(min-width:981px){.dbar>.dwrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.dtabs{grid-column:2}.dtools{grid-column:3;justify-self:end}}
 @media(max-width:47.999rem){.dlist{display:grid}.dbar>.dwrap{gap:.7rem}}
 @media(max-width:640px){.dwrap{width:calc(100% - 28px)}}
 @media(max-height:480px){header.sitehead{position:relative}}

@@ -3,6 +3,7 @@ import '../../styles/crew.css';
 import '../../styles/site-shell.css';
 import { APP_URL, EARLY_ACCESS, SITE_MENU } from '../../data/site-navigation';
 import { crew } from '../../lib/crew';
+import { renderIconSvg } from '../../lib/icon-svg';
 import GitHubStars from '../GitHubStars.astro';
 
 /** The one header for every page. The docs put their own search and theme buttons in the `actions` slot. */
@@ -26,22 +27,33 @@ const isActive = (prefixes: string[]) => prefixes.some((p) => path.startsWith(p)
 				) : (
 					<li>
 						<button type="button" data-menu data-on={isActive(entry.active) ? '' : undefined} aria-current={isActive(entry.active) ? 'true' : undefined} aria-expanded="false" aria-controls={`pane-${entry.id}`}>{entry.label}</button>
-						<div class:list={['pane', entry.feature && 'wide']} id={`pane-${entry.id}`}>
-							<div class:list={['links', !entry.feature && 'three']}>
-								{entry.links.map((link) => (
-									<a href={link.href} aria-current={path === link.href ? 'page' : undefined}>
-										{link.coat && <span class="mi" style={`--tone:var(--tint-${link.coat})`} set:html={crew({ coat: link.coat, head: true })} />}
-										<b>{link.title}</b><small>{link.text}</small>
-									</a>
+						<div class="pane" id={`pane-${entry.id}`}>
+							<div class="groups">
+								{entry.groups.map((group, i) => (
+									<div class:list={['group', group.wide && 'broad']} style={`--tone:var(--tint-${group.coat})`} role="group" aria-labelledby={`${entry.id}-${i}`}>
+										<p id={`${entry.id}-${i}`}>{group.title}</p>
+										{group.links.map((link) => (
+											<a href={link.href} aria-current={path === link.href ? 'page' : undefined}>
+												{'icon' in link
+													? <span class="gi" set:html={renderIconSvg(link.icon)} />
+													: <span class="gi pal" style={`--tone:var(--tint-${link.coat})`} set:html={crew({ coat: link.coat, head: true })} />}
+												<b>{link.title}</b><small>{link.text}</small>
+											</a>
+										))}
+									</div>
 								))}
-								{entry.all && <a class="all" href={entry.all.href}>{entry.all.label}</a>}
 							</div>
-							{entry.feature && <a class="feature" href={entry.feature.href}><span set:html={crew({ coat: entry.feature.coat, state: 'asking' })} /><b>{entry.feature.title}</b><small>{entry.feature.text}</small></a>}
+							{(entry.feature || entry.all) && (
+								<div class="strip">
+									{entry.feature && <a class="ask" href={entry.feature.href}><span set:html={crew({ coat: entry.feature.coat, head: true })} /><b>{entry.feature.title}</b><small>{entry.feature.text}</small></a>}
+									{entry.all?.map((link) => <a class="every" href={link.href}>{link.label}</a>)}
+								</div>
+							)}
 						</div>
 					</li>
 				))}
 			</ul>
-			<div class="ends"><slot name="actions" /><GitHubStars /><a href={APP_URL}>Open app</a><a class="btn2" href={EARLY_ACCESS}>Get early access</a></div>
+			<div class="ends"><slot name="actions" /><GitHubStars /><a class="btn2 plain" href={APP_URL}>Open app</a><a class="btn2" href={EARLY_ACCESS}>Early access</a></div>
 		</nav>
 	</div>
 </header>

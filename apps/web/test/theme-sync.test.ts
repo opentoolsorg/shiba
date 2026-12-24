@@ -7,7 +7,7 @@ const layout = readFileSync(new URL('../src/layouts/MarketingPage.astro', import
 const script = layout.match(/<script is:inline>\s*([\s\S]*?)\s*<\/script>/)?.[1];
 assert.ok(script, 'MarketingPage has its pre-paint theme initializer');
 
-test('marketing theme sync follows shared preference, system mode, and external updates', () => {
+test('marketing theme sync changes between dark and light, and follows a choice made in the app', () => {
   const root = { dataset: {} as Record<string, string>, classList: { add() {} }, setAttribute(name: string, value: string) { this.dataset[name] = value; } };
   const handlers = new Map<string, (event?: unknown) => void>();
   const buttonHandlers = new Map<string, (event?: unknown) => void>();
@@ -32,12 +32,26 @@ test('marketing theme sync follows shared preference, system mode, and external 
   assert.equal(values.get('shiba-theme'), 'dark');
 
   handlers.get('DOMContentLoaded')?.();
+  assert.equal(button.attrs['aria-label'], 'Switch to light theme');
   buttonHandlers.get('click')?.();
-  assert.equal(cookie, 'shiba-theme=system', 'site switch can return to system preference');
+  assert.equal(cookie, 'shiba-theme=light', 'the first press goes from dark to light');
+  assert.equal(root.dataset.theme, 'light');
+  assert.equal(button.attrs['aria-label'], 'Switch to dark theme');
+  buttonHandlers.get('click')?.();
+  assert.equal(cookie, 'shiba-theme=dark', 'the next press goes back to dark, with no third choice');
+
+  cookie = 'shiba-theme=system';
+  handlers.get('focus')?.();
+  assert.equal(root.dataset.theme, 'light', 'a "system" choice from the app follows the device');
   systemDark = true;
   systemChange?.();
-  assert.equal(root.dataset.theme, 'dark', 'system preference follows OS mode');
+  assert.equal(root.dataset.theme, 'dark', 'and follows it when the device changes');
+  buttonHandlers.get('click')?.();
+  assert.equal(cookie, 'shiba-theme=light', 'a press on the site ends "system" with the other theme');
 
+  cookie = 'shiba-theme=dark';
+  handlers.get('focus')?.();
+  assert.equal(root.dataset.theme, 'dark');
   cookie = 'shiba-theme=light';
   handlers.get('focus')?.();
   assert.equal(root.dataset.theme, 'light', 'focus adopts a preference selected on another subdomain');

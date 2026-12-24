@@ -25,7 +25,13 @@ How to use this file:
 - `COMMERCIAL_LICENSE.md` describes a paid license as a second option beside AGPL-3.0-only. Shiba stays open source, and use under the AGPL stays free at any company size. `NOTICE.md` lists the notices for code from other projects, and `CONTRIBUTING.md` has new terms for contributions.
 - The website has a Connectors page at `/connectors/` with search, filters and a page for each app. Each app shows its real state: built in, short setup, or ask for it. A form opens an app request on GitHub.
 - The website has a page for each of 13 jobs at `/use-cases/`. Each page shows what you give, what you get, what Shiba asks before, and what it cannot do yet. All of them are early access.
-- The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, and lists what the feature cannot do yet. It is marked early access.
+- The website has a Custom agents page at `/custom-agents/`. It shows two ways to start: a small team takes a plan, and a big team works with a Shiba engineer. The home and Prices pages link to it.
+- The website header has five entries: Product, Employees, Use cases, Prices and Resources. Each menu has named groups with a picture for each part, and the header is centred. **Connectors** and **Custom agents** are in the Product menu.
+- The Prices page has more detail: a slider for your team size, what each plan includes, the three costs, a table of all parts, and what is not ready yet. The prices did not change.
+- The early access page asks what you want: try Shiba, a plan for your team, or help build it. It also shows three ways to start without the list.
+- The dark theme of the website and docs has new neutral colours, with a clear step between the page and its cards. The theme button changes between light and dark only.
+- The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, with example records and answers. It lists what the feature cannot do yet. It is marked early access.
+- The top of the home page shows Shiba at work in three places: a live Shiba room, Slack and Microsoft Teams. Each one is a short example with people, employees and an approval. It replaces the example task board.
 - The home page shows team rooms: two people and Shiba work on one job, on two screens.
 - The API reference has a summary, a description and examples for all 82 operations. The words live in `apps/backend/src/v1/openapi-words.json`, and `pnpm openapi:generate` adds them.
 - Docs have a home page at `/docs/`, with the first steps, guides, connections, self-hosting and API reference in one place.
