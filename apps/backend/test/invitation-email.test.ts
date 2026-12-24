@@ -2,6 +2,7 @@ import { applyAllMigrations } from "./fixtures/all-migrations.js";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderEmailTemplate, type EmailTemplateKind } from "../src/email/templates/index.js";
 import { sendWorkspaceInvitationEmail } from "../src/native-enrollment-email.js";
 import { createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 import type { Env } from "../src/env.js";
@@ -38,7 +39,7 @@ describe("workspace invitation email", () => {
     const mail = { email: invite.invitation.email, token: invite.token, workspaceName: workspace.name };
     expect(await sendWorkspaceInvitationEmail(f.env, mail)).toBe(true);
     expect(f.send).toHaveBeenCalledTimes(1);
-    expect(f.send.mock.calls[0]?.[0]).toMatchObject({ text: expect.stringContaining(`https://team.example.test/app/?view=team&invite=1#invite=${invite.token}`) });
+    expect(f.send.mock.calls[0]?.[0]).toMatchObject({ html: expect.stringContaining("owner@example.test invited you to join Core on Shiba."), text: expect.stringContaining(`https://team.example.test/app/?view=team&invite=1#invite=${invite.token}`) });
     const row = f.sqlite.prepare("SELECT template_kind, to_address FROM email_outbox LIMIT 1").get() as { template_kind: string; to_address: string };
     expect(row.template_kind).toBe("workspace_invitation");
     expect(row.to_address).toBe("member@example.test");
@@ -46,5 +47,24 @@ describe("workspace invitation email", () => {
     expect(await sendWorkspaceInvitationEmail({ ...f.env, SEND_EMAIL: undefined } as Env, mail)).toBe(false);
     f.send.mockRejectedValueOnce(new Error("sender refused"));
     await expect(sendWorkspaceInvitationEmail(f.env, mail)).rejects.toThrow("delivery failed");
+  });
+
+  it.each<[EmailTemplateKind, string[]]>([
+    ["workspace_invitation", ["ana@acme.test invited you to join Acme on Shiba.", "Shiba gives a company AI employees.", "confirm your email address", "The link works for 24 hours, and only for the email address that got this email."]],
+    ["verification", ["Then sign in, and your workspace opens.", "The link works for one hour."]],
+    ["password_reset", ["The link works for one hour.", "Your password stays the same."]],
+    ["bootstrap_verification", ["choose Confirm email", "The link works for one hour."]],
+  ])("says the same in both parts of the %s email", (kind, facts) => {
+    const url = "https://team.example.test/app/?view=team&invite=1#invite=abc";
+    const mail = renderEmailTemplate(kind, { url, workspaceName: "Acme", inviter: "ana@acme.test" });
+    for (const fact of facts) { expect(mail.text).toContain(fact); expect(mail.html).toContain(fact); }
+    expect(mail.text).toContain(url);
+    expect(mail.html).toContain(`href="${url.replace("&", "&amp;")}"`);
+  });
+
+  it("escapes what people typed", () => {
+    const { html } = renderEmailTemplate("workspace_invitation", { url: "https://team.example.test/", workspaceName: `<img src=x> & "Co"`, inviter: "<b>@acme.test" });
+    expect(html).toContain("&lt;b&gt;@acme.test invited you to join &lt;img src=x&gt; &amp; &quot;Co&quot; on Shiba.");
+    expect(html).not.toMatch(/<img|<b>/);
   });
 });
