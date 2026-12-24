@@ -67,7 +67,8 @@ To add credits or change a spending limit, see [Costs](/docs/costs/).
 | Page | What you can do |
 | --- | --- |
 | **Workspace facts** and **Admin** | For the person who runs Shiba. The owner of a workspace cannot open them with that role alone. |
-| **Groups**, **Sharing** and **Archived** | Not ready yet. You cannot use these pages in any workspace. |
+| **Archived** | In a team workspace, see the archived employees, skills and tasks that you have access to. If you manage an employee, you can restore it. An owner or admin can restore skills. You cannot restore a task. |
+| **Groups** and **Sharing** | Not ready yet. You cannot use these pages in any workspace. |
 
 ## Related
 

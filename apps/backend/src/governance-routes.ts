@@ -205,7 +205,7 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
       );
     }
     if (rest === "archived" && request.method === "GET") {
-      return json({ items: await listArchivedCenter(env, workspaceId, user) });
+      return json(await listArchivedCenter(env, workspaceId, user));
     }
     const auditExportDownload = /^audit-export\/([^/]+)\/download$/.exec(rest);
     if (auditExportDownload && request.method === "GET") {
