@@ -16,6 +16,8 @@ The following files describe the same Worker surface:
 
 **Dogfood deploys and any other production deploy require an owner's explicit action**, on a trusted Mac or through the manual `deploy-worker.yml` run button. The manual workflow can select `plan` to build the dashboard and run a Wrangler dry run, or accept a digest-pinned sandbox image from the same Cloudflare account. Without an override, production builds from its Dockerfile and dogfood uses its pinned image. Cloud agents must not invoke deploys, remote migrations, or secret writes without owner approval. The automated preview workflow below may mutate only its isolated PR stack. Alchemy replaces the Worker secret set, so never use production application secrets for previews.
 
+**A Wrangler deploy does not create Vectorize metadata indexes.** Search in files, notes and the company brain filters on `workspace` and `kind`. An owner creates both, on `shiba-memory` and on `shiba-memory-dogfood`, with the commands in `apps/backend/wrangler.jsonc`. Create them before content is added, because a vector that is older than an index is not in it.
+
 ---
 
 ## PR preview wiring

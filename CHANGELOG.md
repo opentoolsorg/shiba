@@ -164,11 +164,13 @@ How to use this file:
   dist-tags, and this changelog. See `docs/RELEASES.md`.
 
 ### Security
+- The access and refresh tokens from a Google, Slack or company (SSO) sign-in are now saved encrypted. A token that was saved before stays as it was until the provider sends a new one.
 - An employee now asks before it opens a web address, because an address can carry data out. A person can set the tool to Auto. Always approve now also works for a tool that never had a stored level. App results and all webhook payloads, batched ones too, are marked as untrusted outside text.
 - SDK error redaction now covers compact device access JWTs and `shdr_`
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- Search by meaning in files, notes and the company brain finds results after you create two more search indexes, `workspace` and `kind`. The self-hosting guide has the commands. Before, only the search by words worked. Files and notes that you added earlier stay out of this search until you edit them or add them again. Company brain facts that you added earlier stay out until their text changes.
 - On a phone, the page stays when the menu does not load. The menu's place shows what happened and a **Reload** button. Before, an error page replaced the whole dashboard.
 - Small faults on the dashboard. **Ask** shows at once on a new task of an AI employee, and the Tasks tab of an employee shows the full task names. An old link to an employee opens in the team that is open and never changes the workspace. **Account** starts from your saved name, not your email. An employee has the same face on every page. **Create employee** says what is missing. **Files** lists **Pages** only when the deployment has them.
 - A task that a person gets from **Assign a task** in a chat is a normal task in **Work**. Its owner can change its status, comment on it and finish it. A message in the chat names the task and opens it. Work that was handed over in a chat before, and work for an AI employee, opens read-only in Work with **Open chat**. A rejected request is no longer under Done. A direct message shows the other person's name.
@@ -202,6 +204,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The first request to a new copy of the server is faster, and the background tasks read far less from the database.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
 - The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.

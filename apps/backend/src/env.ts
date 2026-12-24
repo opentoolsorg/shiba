@@ -125,8 +125,8 @@ export interface Env {
    * fact, keyed by fact id (megaplan T8). Index name `shiba-memory`; the
    * index itself is provisioned outside code
    * (`wrangler vectorize create shiba-memory --dimensions=768 --metric=cosine`,
-   * then `wrangler vectorize create-metadata-index shiba-memory
-   * --property-name=agent --type=string` so `?agent=` recall filters work).
+   * then one metadata index for each filter field: `agent`, `workspace` and
+   * `kind`. The commands are in `wrangler.jsonc`).
    */
   MEMORY_VECTORS: VectorizeIndex;
   /**
