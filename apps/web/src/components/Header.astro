@@ -43,8 +43,10 @@ const links = [
         <a href={withBase(href, import.meta.env.BASE_URL)} aria-current={on ? "true" : undefined}>{label}</a>
       ))}
     </nav>
-    <slot name="actions" />
-    {config.search !== false && <SearchTrigger />}
+    <div class="dtools">
+      <slot name="actions" />
+      {config.search !== false && <SearchTrigger />}
+    </div>
   </div>
 </div>
 

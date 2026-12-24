@@ -1,0 +1,228 @@
+---
+import { WORKSPACE_PLANS } from '@shiba/shared';
+import Crew from '../components/crew/Crew.astro';
+import SalesPage from '../components/marketing/SalesPage.astro';
+import { SETUP_PRICE, TALK } from '../data/custom-agents';
+import { EARLY_ACCESS } from '../data/site-navigation';
+import { USE_CASES } from '../data/use-cases';
+
+const title = 'Custom AI agents, built with your team | Shiba';
+const description = `A Shiba engineer works with your team and sets up an AI agent for your job, with your apps and your limits. From ${SETUP_PRICE.from}. Small teams can take a plan.`;
+const { starter, scale } = WORKSPACE_PLANS;
+
+const duties = [
+	{ title: 'Learns the job', text: 'Sits with the people who do it today, and writes down each step.' },
+	{ title: 'Connects your systems', text: 'Uses the apps that Shiba has, or adds an API of your own.' },
+	{ title: 'Sets the limits with you', text: 'What it may open, what asks first, and what stays off.' },
+	{ title: 'Tests it on real cases', text: 'Runs old cases, and shows you each wrong answer.' },
+	{ title: 'Teaches your team', text: 'Your people learn to change the agent themselves.' },
+];
+const steps = [
+	{ title: 'First call', text: 'You bring one job. We tell you if a plan is enough.' },
+	{ title: 'Map', text: 'We write down the steps, the systems and the limits.' },
+	{ title: 'Build', text: 'The agent gets its instructions, skills and apps.' },
+	{ title: 'You say yes', text: 'You test it on real cases. It starts when you agree.', you: true },
+	{ title: 'Hand over', text: 'Your team runs it. We can look after it, if you want.' },
+];
+// Jobs with their own page, so a buyer can read the limits of each one.
+const JOBS = ['support', 'call-follow-up', 'crm', 'data', 'bills', 'content'];
+const jobs = JOBS.flatMap((slug) => USE_CASES.filter((job) => job.slug === slug));
+const facts = [
+	'Shiba is in early access. Read the product status before you plan a date.',
+	'AI models and hosting are separate costs. They are not in the setup price.',
+	'A run waits for a yes from a person. Sending and publishing wait too.',
+	'We do not promise a saving before we see the job.',
+];
+const questions = [
+	{ q: 'What is a custom agent?', a: 'It is an AI employee made for one job in your company. It has its own instructions, skills, app access and limits.' },
+	{ q: 'What is a forward deployed engineer?', a: 'It is an engineer who works inside your team, on your problem. They learn the job, set up the agent, and test it with your people.' },
+	{ q: 'What does it cost?', a: `Setup of one AI workflow starts at ${SETUP_PRICE.from}. Ongoing care is ${SETUP_PRICE.care} a month. AI models and hosting are separate.` },
+	{ q: 'Can a small team ask for this too?', a: 'Yes. But try a ready-made employee first. For many small jobs, that is enough.' },
+	{ q: 'Can it run in our own account?', a: 'Yes. Shiba is open source, and you can run it in your own Cloudflare account.' },
+	{ q: 'What do we need to start?', a: 'One job, a person who knows it well, and a person who can give access to your apps.' },
+];
+const schema = [
+	{ '@context': 'https://schema.org', '@type': 'Service', name: 'Custom AI agents by Shiba', serviceType: 'Custom AI agent setup', description, url: 'https://tryshiba.dev/custom-agents/', provider: { '@id': 'https://tryshiba.dev/#organization' } },
+	{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: questions.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+];
+---
+
+<SalesPage
+	title={title}
+	description={description}
+	path="/custom-agents/"
+	crumb="Custom agents"
+	heading="We build your agent with you."
+	lead="Bring one job. A Shiba engineer works with your team, and sets up an AI agent that does it your way."
+	coat="engineering"
+	state="asking"
+	action={TALK}
+	more={{ label: 'Compare the two ways', href: '#ways' }}
+	end={{ title: 'Bring one job.', lead: 'The one that takes your team the most time.' }}
+	schema={schema}
+>
+	<div class="wrap">
+		<div class="build">
+			<div class="talk">
+				<p class="who2">Your team and your engineer</p>
+				<p class="msg"><b>Mina, your team</b>We write each quote from an email and a price list.</p>
+				<p class="msg us"><b>Shiba engineer</b>Who must read a quote before it goes out?</p>
+				<p class="msg"><b>Mina, your team</b>Always one of us.</p>
+			</div>
+			<div class="agent">
+				<header><span><Crew coat="sales" head /></span><div><h2>Quote helper</h2><small>Made for this team</small></div></header>
+				<dl>
+					<div><dt>Job</dt><dd>Draft a quote for each request</dd></div>
+					<div><dt>Skill</dt><dd>Our price rules</dd></div>
+					<div><dt>Can open</dt><dd class="opens"><span><img src="/integration-logos/google-gmail.svg" alt="" width="18" height="18" />Gmail</span><span><img src="/integration-logos/google-drive.svg" alt="" width="18" height="18" />Google Drive</span></dd></div>
+					<div><dt>Asks first</dt><dd><span class="tag w">Before each email</span></dd></div>
+				</dl>
+			</div>
+			<div class="tests">
+				<p class="who2">Tested on old requests</p>
+				<ul>
+					<li><span class="tag g">Right</span>40 chairs, delivered</li>
+					<li><span class="tag g">Right</span>A second order, same price</li>
+					<li><span class="tag w">To a person</span>A discount that is not in the rules</li>
+				</ul>
+			</div>
+		</div>
+		<p class="fine filmnote">A made-up example. The screens are simplified.</p>
+	</div>
+
+	<section id="ways" aria-labelledby="ways-title">
+		<div class="wrap">
+			<div class="top"><h2 id="ways-title">Two ways to start.</h2><p class="lead">A small team can start alone. A big team can have an engineer.</p></div>
+			<div class="duo">
+				<article class="panel way">
+					<h3>Small team</h3>
+					<p>Take a plan, and set it up yourself.</p>
+					<p class="big">${starter.priceUsd}<small> a month, planned</small></p>
+					<ul class="plain">
+						<li>Plans for up to {scale.maxPeople} people</li>
+						<li>Start from a ready-made employee</li>
+						<li>Connect your own apps and AI key</li>
+						<li>One price for the company, not for each person</li>
+					</ul>
+					<div class="row"><a class="btn" href="/pricing/">See the plans</a><a class="btn quiet" href={EARLY_ACCESS}>Get early access</a></div>
+					<p class="fine">Plans are not on sale yet. Join the list, and we will tell you.</p>
+				</article>
+				<article class="panel way led">
+					<h3>Big team</h3>
+					<p>An engineer builds it with you.</p>
+					<p class="big"><small>From </small>{SETUP_PRICE.from}<small> for one workflow</small></p>
+					<ul class="plain">
+						<li>A forward deployed engineer in your team</li>
+						<li>An agent for your job, your systems and your limits</li>
+						<li>Tested on your real cases before it starts</li>
+						<li>Care after the start, for {SETUP_PRICE.care} a month</li>
+					</ul>
+					<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a></div>
+					<p class="fine">{TALK.isPublic ? 'GitHub is public. Do not write private details there.' : 'Bring one job to the call. You do not need to prepare more.'}</p>
+				</article>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="engineer-title">
+		<div class="wrap beside engineer">
+			<div class="portrait">
+				<Crew coat="engineering" state="idle" />
+				<p><b>Your forward deployed engineer</b>Works with your people, not from a ticket queue</p>
+			</div>
+			<div>
+				<h2 id="engineer-title">An engineer on your side.</h2>
+				<p class="lead">The job title is forward deployed engineer. It means an engineer who works inside your team, on your problem.</p>
+				<dl class="duties">{duties.map((duty) => <div><dt>{duty.title}</dt><dd>{duty.text}</dd></div>)}</dl>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="steps-title">
+		<div class="wrap">
+			<div class="top"><h2 id="steps-title">From one call to a working agent.</h2><p class="lead">We agree on the dates in the first call.</p></div>
+			<div class="stepsline">{steps.map((step) => <div class:list={[step.you && 'you']}><b>{step.title}</b><span>{step.text}</span></div>)}</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="jobs-title">
+		<div class="wrap">
+			<div class="top"><h2 id="jobs-title">Good first jobs.</h2><p class="lead">Each page shows the job, and what it cannot do yet. <a href="/use-cases/">See all use cases</a></p></div>
+			<div class="rows">{jobs.map((job) => <a href={`/use-cases/${job.slug}/`}><span><Crew coat={job.coat} head /></span><b>{job.name}</b><p>{job.card}</p><i aria-hidden="true">&rarr;</i></a>)}</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="facts-title">
+		<div class="wrap honest">
+			<div><h2 id="facts-title">Before you call.</h2><p class="lead">Four facts that change what we can do for you.</p><p class="after"><a href="/docs/product-status/">Read the product status</a></p></div>
+			<ul>{facts.map((fact) => <li>{fact}</li>)}</ul>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="faq-title">
+		<div class="wrap faq">
+			<h2 id="faq-title">Questions about custom agents</h2>
+			<div>{questions.map((item, i) => <details open={i === 0}><summary>{item.q}</summary><p>{item.a}</p></details>)}</div>
+		</div>
+	</section>
+</SalesPage>
+
+<style>
+	/* The build: what the team said, the agent, and the tests. */
+	.build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: center; padding: clamp(16px, 3.4vw, 46px); border-radius: 32px; background: var(--tint-engineering); }
+	.who2 { margin-bottom: .8rem; color: var(--tint-ink); font-weight: 560; }
+	.msg { width: fit-content; max-width: 94%; padding: .75rem 1rem; border-radius: 18px 18px 18px 5px; background: var(--card); line-height: 1.4; }
+	.msg + .msg { margin-top: 10px; }
+	.msg b { display: block; color: var(--muted); font-size: .86rem; font-weight: 400; }
+	.msg.us { margin-left: auto; border-radius: 18px 18px 5px 18px; background: var(--ink); color: var(--page); }
+	.msg.us b { color: inherit; opacity: .8; }
+	.agent { padding: clamp(18px, 2.2vw, 28px); border-radius: 24px; background: var(--card); }
+	.agent header { display: flex; align-items: center; gap: .9rem; }
+	.agent header span { flex: none; width: 64px; border-radius: 18px; background: var(--tint-sales); }
+	.agent h2 { font-size: 1.5rem; letter-spacing: -.035em; line-height: 1.15; }
+	.agent small { color: var(--muted); }
+	.agent dl { margin: 1.1rem 0 0; }
+	.agent dl div { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: .8rem; align-items: center; min-height: 52px; padding: .6rem 0; border-top: 1px solid var(--line); line-height: 1.35; }
+	.agent dt { color: var(--muted); }
+	.agent dd { margin: 0; }
+	.opens { display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+	.opens span { display: inline-flex; align-items: center; gap: .4rem; }
+	.tests ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+	.tests li { display: grid; justify-items: start; gap: .35rem; padding: .8rem 1rem; border-radius: 16px; background: var(--card); line-height: 1.35; }
+
+	#ways { scroll-margin-top: 60px; }
+	.way { display: flex; flex-direction: column; }
+	.way h3 { font-size: clamp(1.8rem, 3vw, 2.4rem); letter-spacing: -.042em; line-height: 1.1; }
+	.way h3 + p { margin-top: .4rem; color: var(--muted); }
+	.way .big { margin-top: 1.8rem; font-size: clamp(2.6rem, 4.8vw, 4rem); font-weight: 550; letter-spacing: -.06em; line-height: 1.05; }
+	.way .big small { color: var(--muted); font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+	.way .plain { flex: 1; margin-top: 1.6rem; }
+	.way .row { margin-top: 1.2rem; }
+	.way .btn.quiet { background: var(--card); }
+	@media (hover: hover) { .way .btn.quiet:hover { background: var(--line); } }
+	.way .fine { margin-top: .9rem; }
+	.led { background: var(--soft); }
+	.led :is(h3 + p, .fine, .big small) { color: var(--tint-ink); }
+	.led .plain li { border-color: color-mix(in srgb, var(--ink) 14%, transparent); }
+
+	.engineer { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+	.portrait { display: grid; justify-items: center; align-self: stretch; align-content: end; gap: 1.2rem; padding: clamp(18px, 2.4vw, 30px); border-radius: 32px; background: var(--tint-engineering); }
+	.portrait > :global(svg) { width: min(78%, 340px); }
+	.portrait p { width: 100%; padding: .9rem 1.1rem; border-radius: 18px; background: var(--card); color: var(--muted); }
+	.portrait b { display: block; color: var(--ink); font-weight: 560; }
+	.duties { margin: 1.8rem 0 0; }
+	.duties div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .2rem 1.6rem; padding: .95rem 0; border-top: 1px solid var(--line); }
+	.duties div:last-child { border-bottom: 1px solid var(--line); }
+	.duties dt { font-weight: 560; }
+	.duties dd { margin: 0; color: var(--muted); }
+
+	@media (max-width: 980px) {
+		.build, .engineer { grid-template-columns: minmax(0, 1fr); }
+		.build { gap: 1.6rem; }
+	}
+	@media (max-width: 640px) {
+		.build { padding: 16px; border-radius: 24px; }
+		.duties div { grid-template-columns: minmax(0, 1fr); }
+		.way .btn { flex: 1 1 auto; }
+	}
+</style>

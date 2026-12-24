@@ -1,0 +1,36 @@
+---
+import { SETUP_PRICE, TALK } from '../../data/custom-agents';
+import Crew from '../crew/Crew.astro';
+
+/** The offer of a custom agent, for pages that sell something else first. */
+---
+
+<section class="tight" aria-labelledby="engineer-title">
+	<div class="wrap">
+		<div class="offer">
+			<div>
+				<h2 id="engineer-title">Want us to build it with you?</h2>
+				<p class="lead">A Shiba engineer works with your team, and sets up an agent for your job. From {SETUP_PRICE.from}.</p>
+				<div class="row"><a class="btn" href="/custom-agents/">See how it works</a><a class="btn quiet" href={TALK.href}>{TALK.label}</a></div>
+			</div>
+			<div class="pair"><Crew coat="engineering" state="asking" /><Crew coat="support" /></div>
+		</div>
+	</div>
+</section>
+
+<style>
+	.offer { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1rem 3rem; align-items: end; border-radius: 32px; background: var(--tint-engineering); overflow: hidden; }
+	.offer > div:first-child { padding: clamp(24px, 4vw, 56px); }
+	.offer .lead { color: var(--tint-ink); }
+	.row { margin-top: 1.6rem; }
+	.offer .btn.quiet { background: var(--card); }
+	@media (hover: hover) { .offer .btn.quiet:hover { background: var(--line); } }
+	.pair { display: flex; align-items: flex-end; margin-bottom: -6px; padding-right: 6%; }
+	.pair > :global(*) { flex: 1 1 0; margin-inline: -3%; }
+	.pair > :global(:first-child) { flex-grow: 1.35; z-index: 1; }
+	@media (max-width: 760px) {
+		.offer { grid-template-columns: minmax(0, 1fr); border-radius: 28px; }
+		.offer > div:first-child { padding-bottom: 0; }
+		.pair { width: min(280px, 80%); margin-inline: auto; padding: 0; }
+	}
+</style>

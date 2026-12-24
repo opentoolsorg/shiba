@@ -1,65 +1,12 @@
 // Short films of made-up product screens. One clock decides every frame, so a film can be
 // paused, jumped or shown as a still, and always looks the same at the same second.
 // `renderFilm` writes the markup on the server. `startFilms` runs the clock in the browser.
-import { crew, type Coat, type CrewState } from "./crew.ts";
+import { crew, type CrewState } from "./crew.ts";
+import { bar, cursor, INOUT, lift, press, row, seg, type Film, type FilmKind, type FilmSpec, type Kind, type Parts, type Step } from "./film-kit.ts";
 
-export type FilmKind = "job" | "web" | "chat" | "link" | "room" | "data" | "brain";
-export interface FilmSpec {
-	kind: FilmKind;
-	coat?: Coat;
-	name?: string;
-	ask?: string;
-	title?: string;
-	plan?: string[];
-	file?: string;
-	head?: string;
-	flag?: string;
-	why?: string;
-}
-type Ease = (p: number) => number;
-type Beat = readonly [label: string, from: number, still: number];
-type Step = readonly [time: number, part: string | null, x: number, y: number];
-interface Parts {
-	(selector: string): HTMLElement;
-	all(selector: string): HTMLElement[];
-}
-interface Film {
-	root: HTMLElement;
-	stage: HTMLElement;
-	spec: FilmSpec;
-	t: number;
-	seen: boolean;
-	slim: boolean;
-	size: readonly [number, number];
-	/** How far the feed has scrolled, so the pointer lands on what people see. */
-	scroll: number;
-	gap(a: string, b: string): number;
-	mood(state: CrewState): void;
-	camera(el: HTMLElement, p: number, zoom: number): void;
-	move(el: HTMLElement, t: number, path: Step[]): void;
-	draw(): void;
-	run(dt: number): void;
-}
-interface Kind {
-	wide: readonly [number, number];
-	slim: readonly [number, number];
-	length: number;
-	poster: number;
-	beats: Beat[];
-	html(s: FilmSpec): string;
-	draw(t: number, q: Parts, f: Film): void;
-}
+export type { FilmKind, FilmSpec } from "./film-kit.ts";
 
-const INOUT: Ease = (p) => (p < .5 ? 8 * p ** 4 : 1 - (-2 * p + 2) ** 4 / 2);
-const OUT: Ease = (p) => 1 - (1 - p) ** 4;
-// How far t is between two moments, from 0 to 1.
-const seg = (t: number, from: number, to: number, ease: Ease = OUT): number => ease(Math.min(1, Math.max(0, (t - from) / (to - from))));
-const bar = (w: number, tone = ""): string => `<i class="ln ${tone}" style="width:${w}%"></i>`;
-const ARROW = '<path d="M4 2l15 11-7 1.200L8.500 21z"/>';
-const cursor = (cls = "", name = ""): string => `<div class="cur ${cls}"><svg viewBox="0 0 24 24" aria-hidden="true">${ARROW}</svg>${name && `<b>${name}</b>`}</div>`;
-const row = (text: string, i: number): string => `<li class="st" data-i="${i}"><i class="tick"><svg viewBox="0 0 16 16"><path d="M3.500 8.500l3 3 6-7"/></svg></i><span>${text}</span></li>`;
-
-const KINDS: Record<FilmKind, Kind> = {
+const KINDS: Partial<Record<FilmKind, Kind>> = {
   // One job from start to end, in the Shiba workspace.
   job: {
     wide: [1040, 600], slim: [390, 620], length: 15, poster: 11.4,
@@ -317,19 +264,17 @@ const KINDS: Record<FilmKind, Kind> = {
   },
 };
 
-const lift = (el: HTMLElement, p: number, far: number) => { el.style.opacity = Math.max(0, p).toFixed(3); el.style.transform = `translateY(${((1 - p) * far).toFixed(1)}px)`; };
-const press = (el: HTMLElement, t: number, at: number, keep = false) => {
-  const p = seg(t, at - .1, at, (x) => x) - seg(t, at + .04, at + .2, (x) => x);
-  if (!keep || p) el.style.transform = `scale(${(1 - p * .07).toFixed(3)})`;
-};
-
-
 // These films leave room for a crew member beside the window.
 const HOSTED: FilmKind[] = ["job", "link", "room", "data", "brain"];
 
+/** Adds films that only one page needs, so the other pages do not load them. */
+export const addFilms = (films: Partial<Record<FilmKind, Kind>>): void => { Object.assign(KINDS, films); };
+
 /** The whole film as markup. The clock then moves the same parts. */
 export function renderFilm(spec: FilmSpec): string {
-	const kind = KINDS[spec.kind], label = kind.beats.map((b) => b[0]).join(", ");
+	const kind = KINDS[spec.kind];
+	if (!kind) throw new Error(`film ${spec.kind} is missing`);
+	const label = kind.beats.map((b) => b[0]).join(", ");
 	return `<div class="plate" role="img" aria-label="Example film, in ${kind.beats.length} steps: ${label}."><div class="fstage" aria-hidden="true"><div class="cam">${kind.html(spec)}</div></div>${HOSTED.includes(spec.kind) ? `<div class="host" aria-hidden="true">${crew({ coat: spec.coat ?? "main" })}</div>` : ""}</div><div class="beats" role="group" aria-label="Steps of the film">${kind.beats.map((b) => `<button type="button"><i></i>${b[0]}</button>`).join("")}</div>`;
 }
 
@@ -392,7 +337,12 @@ function startFilm(root: HTMLElement): void {
 				(b.firstElementChild as HTMLElement).style.setProperty("--p", Math.min(1, Math.max(0, (f.t - from) / (to - from))).toFixed(3));
 			});
 		},
-		run: (dt) => { f.t = (f.t + dt) % kind.length; f.draw(); },
+		run: (dt) => {
+			const next = f.t + dt;
+			f.t = next % kind.length;
+			f.draw();
+			if (next >= kind.length) root.dispatchEvent(new Event("film:end"));
+		},
 	};
 	const fit = () => {
 		const w = plate.clientWidth;
@@ -405,6 +355,8 @@ function startFilm(root: HTMLElement): void {
 		f.draw();
 	};
 	buttons.forEach((b, i) => { b.onclick = () => { f.t = kind.beats[i][calm() ? 2 : 1]; f.draw(); }; });
+	// A page can start a film again.
+	root.addEventListener("film:start", () => { if (!calm()) { f.t = .8; f.draw(); } });
 	// The first message is on the screen before the film rolls.
 	f.t = calm() ? kind.poster : .8;
 	fit();
