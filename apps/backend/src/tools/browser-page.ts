@@ -209,6 +209,9 @@ export function browserPageMetadataInPage(
     title: document.title,
     text: clean(root?.textContent ?? "").slice(0, 12000),
     elements: interactive,
+    asksForUsername: Array.from(
+      document.querySelectorAll('input[autocomplete~="username" i]'),
+    ).some(visible),
   };
 }
 
@@ -411,6 +414,8 @@ export async function captureBrowserRefs(
 ): Promise<{
   refs: BrowserRefMap;
   exactLabels: Record<string, string>;
+  /** The first page of a sign-in can ask for the username alone. A newsletter form does not use this field type. */
+  asksForUsername: boolean;
   snapshot: Omit<
     BrowserSnapshot,
     "url" | "revision" | "settled" | "cookieBannerRejected" | "botCheck"
@@ -420,6 +425,7 @@ export async function captureBrowserRefs(
     title: string;
     text: string;
     elements: RawSnapshotElement[];
+    asksForUsername?: boolean;
   };
   const targets: Record<string, BrowserRefTarget> = {};
   const exactLabels: Record<string, string> = {};
@@ -447,6 +453,7 @@ export async function captureBrowserRefs(
   return {
     refs: { revision, targets },
     exactLabels,
+    asksForUsername: Boolean(raw.asksForUsername),
     snapshot: { title: redact(raw.title), text: redact(raw.text), elements },
   };
 }

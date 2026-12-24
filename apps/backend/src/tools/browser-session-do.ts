@@ -301,10 +301,12 @@ export class BrowserSession extends DurableObject<Env> {
       botCheck: classifyBotCheck(captured.snapshot.title, captured.snapshot.text, url),
       elements: captured.snapshot.elements,
     };
-    const secretField = Object.values(captured.refs.targets).some(
-      (target) => target.tag === "input" && target.sensitive,
-    );
-    if (session.profile && (snapshot.botCheck.takeoverRecommended || secretField)) {
+    const signIn =
+      captured.asksForUsername ||
+      Object.values(captured.refs.targets).some(
+        (target) => target.tag === "input" && target.sensitive,
+      );
+    if (session.profile && (snapshot.botCheck.takeoverRecommended || signIn)) {
       snapshot.needsPerson = snapshot.botCheck.takeoverRecommended ? "human check" : "sign-in";
       session.expiresAt = Date.now() + PERSON_WAIT_MS;
     }

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import puppeteer, { type Browser } from "@cloudflare/puppeteer";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { normalizeBrowserProfileState } from "../src/tools/browser-profiles.js";
+import { captureBrowserRefs } from "../src/tools/browser-page.js";
 import { submitBrowserLogin } from "../src/tools/browser-sign-in.js";
 import { browserGuardrails, browserSite } from "../src/tools/browser-url.js";
 
@@ -106,6 +107,16 @@ chromiumTest("reports a rejected code as not signed in, and sends it once", asyn
 });
 chromiumTest("without a saved code it stops on the code page", async () => {
   expect(await signIn("/email", null)).toEqual({ ok: true, url: "/code" });
+});
+chromiumTest("knows a sign-in page that asks only for the username, but not a newsletter form", async () => {
+  const page = await browser!.newPage();
+  const asks = async (path: string) => {
+    await page.goto(at("login") + path);
+    return (await captureBrowserRefs(page, 1)).asksForUsername;
+  };
+  expect(await asks("/email-auto")).toBe(true);
+  expect(await asks("/newsletter")).toBe(false);
+  await page.close();
 });
 chromiumTest("still signs in on a page with both fields", async () => {
   expect(await signIn("/one-page", null)).toEqual({ ok: true, url: "/home" });

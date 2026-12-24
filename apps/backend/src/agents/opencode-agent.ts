@@ -81,7 +81,7 @@ import { isQuietRoutine } from "../routine-outcome.js";
 import { recordBlockedWrite } from "../dry-run.js";
 import { DASHBOARD_ORG_ID } from "../org-request-auth.js";
 import { saveRunComputerRecording, saveRunComputerScreenshot } from "../run-computer-output.js";
-import { type EmployeeFileChanges, EmployeeFilesError, type EmployeeFilesRef, loadEmployeeFiles, saveEmployeeFiles } from "../employee-files.js";
+import { type EmployeeFileChanges, employeeFileBytes, EmployeeFilesError, type EmployeeFilesRef, loadEmployeeFiles, saveEmployeeFiles } from "../employee-files.js";
 import { log } from "../obs/log.js";
 
 export async function pinSandboxEgress(
@@ -542,7 +542,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
                 onEmployeeFiles: (changes: EmployeeFileChanges) => {
                   employeeFileChanges = changes;
                   employeeFilesLeak = runEnv !== undefined && changes.files.some((file) =>
-                    runEnvLeakName(file.encoding === "base64" ? atob(file.content) : file.content, runEnv) !== undefined);
+                    runEnvLeakName(new TextDecoder().decode(employeeFileBytes(file)), runEnv) !== undefined);
                 },
               } : {}),
               // T44: an oversize diff lands in R2 instead of being truncated
