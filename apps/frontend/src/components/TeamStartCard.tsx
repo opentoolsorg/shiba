@@ -13,7 +13,9 @@ import { BusinessSetup } from "./BusinessSetup";
 import { FIRST_WORK, fitsBusiness } from "./first-work";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
-interface Saved { first?: FirstWorkId; hidden?: true; later?: true; business?: BusinessType }
+/** The steps that do not fit every business. */
+const OPTIONAL_STEPS = ["app", "invite"];
+interface Saved { first?: FirstWorkId; hidden?: true; later?: true; business?: BusinessType; skipped?: string[] }
 function readSaved(key: string): Saved {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}") as Saved | null;
@@ -22,13 +24,14 @@ function readSaved(key: string): Saved {
       ...(value?.hidden === true ? { hidden: true } : {}),
       ...(value?.later === true ? { later: true } : {}),
       ...(value?.business && Object.hasOwn(STARTER_PACKS, value.business) ? { business: value.business } : {}),
+      ...(Array.isArray(value?.skipped) ? { skipped: OPTIONAL_STEPS.filter((id) => value.skipped?.includes(id)) } : {}),
     };
   } catch {
     return {};
   }
 }
 
-interface Step { id: string; title: string; detail: string; done: boolean; action?: { label: string; run: () => void } }
+interface Step { id: string; title: string; detail: string; done: boolean; skipped?: boolean; action?: { label: string; run: () => void } }
 
 /** What the card shows now. Home has one main button and never offers the same jobs twice. */
 export interface TeamStartShown {
@@ -122,6 +125,8 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
       />;
 }
 
+const quietClass = "min-h-11 rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring)";
+
 function StartFrame({ title, detail, onHide, headingRef, children }: { title: string; detail: string; onHide: () => void; headingRef?: RefObject<HTMLHeadingElement | null>; children: JSX.Element }): JSX.Element {
   const titleId = useId();
   return (
@@ -132,7 +137,7 @@ function StartFrame({ title, detail, onHide, headingRef, children }: { title: st
           <p className="mt-1 text-[13px] text-(--muted-foreground-1)">{detail}</p>
         </div>
         <button type="button" onClick={onHide}
-          className="min-h-11 shrink-0 rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring)">
+          className={`${quietClass} shrink-0`}>
           Hide
         </button>
       </header>
@@ -181,7 +186,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   // Without a choice there is nothing to start yet, and without a key every start would be refused.
   const result = !first || !status.aiReady ? undefined
     : first === "chat" ? employee : { label: "Start the job", run: () => props.onOpenJob(first) };
-  const steps: Step[] = [
+  const all: Step[] = [
     ...(business === undefined ? [] : [{ id: "business", title: "Tell Shiba about your business", detail: "Get AI employees and rules for your type of business.", done: business !== null,
       action: { label: "Start", run: () => showSetup(true) } }]),
     { id: "ai", title: "Connect your company's AI key", detail: "The key lets AI employees answer. It comes from your company's account at Anthropic, OpenAI or another AI provider.", done: status.aiReady,
@@ -196,12 +201,22 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
     { id: "invite", title: "Invite your team", detail: "Each person gets their own private chat with every employee.", done: status.invited,
       action: { label: "Invite people", run: props.onOpenInvitations } },
   ];
+  // A record on the server wins over "Not for me".
+  const steps = all.map((step) => ({ ...step, skipped: !step.done && Boolean(saved.skipped?.includes(step.id)) }));
   const done = steps.filter((step) => step.done).length;
+  const skipped = steps.filter((step) => step.skipped).length;
   // The question about the business does not bring the card back to a workspace that finished the rest.
-  const finished = steps.every((step) => step.done || step.id === "business");
+  const finished = steps.every((step) => step.done || step.skipped || step.id === "business");
   // One step is open: the one that a person pressed, or the next one. A person who said "Not now" goes on with the rest.
   const waiting = steps.filter((step) => !step.done);
-  const open = waiting.find((step) => step.id === picked) ?? waiting.find((step) => step.id !== "business" || !saved.later);
+  const open = waiting.find((step) => step.id === picked) ?? waiting.find((step) => !step.skipped && (step.id !== "business" || !saved.later));
+  const skip = (id: string) => {
+    // The last open step takes the card away with it.
+    const last = waiting.every((step) => step.id === id || step.skipped || step.id === "business");
+    (last ? document.getElementById("dashboard-title") : heading.current)?.focus();
+    setPicked(undefined);
+    onSave({ skipped: [...new Set([...(saved.skipped ?? []), id])] });
+  };
   const asksJob = open?.id === "result" && !first;
   const main = asking || (!finished && Boolean(open?.action));
   const jobs = !asking && !finished && asksJob;
@@ -235,7 +250,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const kinds = Object.keys(FIRST_WORK) as FirstWorkId[];
   const choices = pack ? [...pack.jobs, ...kinds.filter((id) => !pack.jobs.some((job) => job === id) && fitsBusiness(id, business?.type))] : kinds;
   return (
-    <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done`} onHide={onHide} headingRef={heading}>
+    <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done${skipped ? `, ${skipped} skipped` : ""}`} onHide={onHide} headingRef={heading}>
       <>
         <ol id={listId} className="border-t border-(--border-1) py-1">
           {steps.map((step, index) => {
@@ -256,7 +271,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
                 <li key={step.id}>
                   <button type="button" onClick={() => { heading.current?.focus(); setPicked(step.id); setListed(false); }}
                     className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-[13px] text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) sm:px-5">
-                    {mark}{step.title}
+                    {mark}{step.title}{step.skipped ? <span className="ml-auto">Skipped</span> : null}
                   </button>
                 </li>
               );
@@ -272,6 +287,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
                   <span className="flex flex-wrap gap-2 max-sm:ml-9">
                     <button type="button" className={mainClass} onClick={step.action.run}>{step.action.label}</button>
                     {step.id === "ai" ? <button type="button" aria-expanded={example} className={viewButtonClass} onClick={() => setExample(!example)}>{example ? "Close the example" : "See an example first"}</button> : null}
+                    {OPTIONAL_STEPS.includes(step.id) ? <button type="button" className={quietClass} onClick={() => skip(step.id)}>Not for me</button> : null}
                   </span>
                 ) : null}
                 {step.id === "ai" && example ? <ExampleResult type={business?.type ?? "other"} /> : null}

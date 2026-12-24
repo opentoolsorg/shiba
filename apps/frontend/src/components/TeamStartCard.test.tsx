@@ -86,6 +86,36 @@ describe("the first steps of a workspace", () => {
     await screen.findByText(/^First job: Write posts and newsletters/);
   });
 
+  it("lets a person skip the app and the team, and shows a skipped step as skipped", async () => {
+    const start = { ...DONE, appConnected: false, firstResult: false, employeeAnswered: false, invited: false };
+    const actions = open(start);
+    await screen.findByText("1 of 5 steps done");
+    openStep("Connect one app");
+    press("Not for me");
+    screen.getByText("1 of 5 steps done, 1 skipped");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Set up Acme" }));
+    // The next step is open, and no other step can be skipped.
+    screen.getByText("What should Shiba do first?");
+    expect(screen.queryByRole("button", { name: "Not for me" })).toBeNull();
+    // A person can still open the step again.
+    openStep("Connect one app Skipped");
+    press("Open apps");
+    expect(actions.onOpenApps).toHaveBeenCalledOnce();
+    cleanup();
+
+    // The next visit remembers it, and the card goes away with the last open step.
+    open({ ...start, firstResult: true, employeeAnswered: true });
+    await screen.findByText("3 of 5 steps done, 1 skipped");
+    screen.getByRole("button", { name: "Invite people" });
+    press("Not for me");
+    expect(screen.queryByRole("heading")).toBeNull();
+    cleanup();
+
+    // A connected app is done, whatever a person pressed before.
+    open({ ...start, appConnected: true });
+    await screen.findByText("2 of 5 steps done, 1 skipped");
+  });
+
   it("offers a new employee when the workspace has none", async () => {
     const actions = open({ ...EMPTY, aiReady: true }, { onChatWithEmployee: undefined });
     await screen.findByText("1 of 5 steps done");
