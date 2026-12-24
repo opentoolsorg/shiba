@@ -122,7 +122,7 @@ For the two model cards, open **Settings → Providers**. Sign in with ChatGPT o
 | Web search | `WEB_SEARCH_API_KEY`. Set `WEB_SEARCH_PROVIDER` to `tavily`, `exa` or `brave`. The default is `tavily`. |
 | Image generation | The `AI` binding, and the `FILES` or `ARTIFACTS` storage binding |
 | Browser | The `BROWSER` binding |
-| Knowledge search | The `AGENT_AUDIT` database. Without the `AI` and `MEMORY_VECTORS` bindings, it searches by keyword only. |
+| Knowledge search | The `AGENT_AUDIT` database. Without the `AI` and `CONTEXT_VECTORS` bindings, it searches by keyword only. |
 
 **Ready** means that the value or binding exists. It does not mean that a test passed. An employee also needs [permission to use the tool](/docs/permissions/).
 

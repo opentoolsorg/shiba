@@ -103,10 +103,15 @@ export const BRAIN_MAX_VALUE_CHARS = 400;
 export const BRAIN_MAX_NAME_CHARS = 120;
 /** Claims read from one model answer. A long source is read in parts, one answer each. */
 export const BRAIN_MAX_CLAIMS_PER_ANSWER = 60;
+/** Questions about a changed owner that the review list shows at once. */
+export const BRAIN_HANDOVER_LIST_LIMIT = 20;
 /** Facts due for a check that the review list shows at once. */
 export const BRAIN_DUE_LIST_LIMIT = 20;
 
-/** One claim as the extraction model must return it. Anything else is dropped. */
+/**
+ * One claim as the extraction model must return it. Anything else is dropped. A date or an alias
+ * list in a wrong form is left out, and the fact stays.
+ */
 export const brainExtractedClaimSchema = z.object({
   subject: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
   subjectKind: brainEntityKindSchema,
@@ -118,15 +123,12 @@ export const brainExtractedClaimSchema = z.object({
   statedOn: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+    .optional()
+    .catch(undefined),
   /** Emails or handles the source shows for the subject. */
-  aliases: z.array(z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS)).max(5).optional(),
+  aliases: z.array(z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS)).max(5).optional().catch(undefined),
 });
 export type BrainExtractedClaim = z.infer<typeof brainExtractedClaimSchema>;
-
-export const brainExtractionSchema = z.object({
-  claims: z.array(z.unknown()).max(200),
-});
 
 /** Payload bound as `INGEST_QUEUE` for brain extraction. `type` separates it from knowledge ingestion messages. */
 export const brainExtractMessageSchema = z
@@ -206,6 +208,17 @@ export const brainOpenItemsSchema = z.object({
   conflicts: z.array(brainClaimSchema.extend({ entityName: z.string() })),
   /** Current facts due for a check, oldest check first, capped at BRAIN_DUE_LIST_LIMIT. */
   dueForCheck: z.array(brainClaimSchema.extend({ entityName: z.string() })),
+  /**
+   * One thing with an older owner and a newer one. Two people can own one thing, so the newer
+   * fact never ends the older one by itself: a person says if the older owner still owns it.
+   */
+  handovers: z.array(
+    z.object({
+      objectName: z.string(),
+      older: brainClaimSchema.extend({ entityName: z.string() }),
+      newer: brainClaimSchema.extend({ entityName: z.string() }),
+    }),
+  ),
 });
 export type BrainOpenItems = z.infer<typeof brainOpenItemsSchema>;
 
@@ -259,6 +272,14 @@ export const brainCorrectionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("state_fact"), fact: brainStatedFactSchema }).strict(),
   /** A person confirms a current fact is still true. Its value and status do not change. */
   z.object({ action: z.literal("verify_claim"), claimId: z.string().min(1) }).strict(),
+  /** The older owner no longer owns the thing: the fact ends on the date of the newer one. */
+  z
+    .object({
+      action: z.enum(["end_ownership", "keep_ownership"]),
+      claimId: z.string().min(1),
+      newerClaimId: z.string().min(1),
+    })
+    .strict(),
   /** A fact accepted automatically from a trusted source goes back to review. */
   z.object({ action: z.literal("undo_auto_accept"), claimId: z.string().min(1) }).strict(),
 ]);

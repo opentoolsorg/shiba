@@ -36,6 +36,7 @@ import {
   stateBrainFact,
   undoAutoAcceptedBrainClaim,
 } from "./brain-confirm.js";
+import { canEndOwnership, openHandovers, ownershipPairKey } from "./brain-handover.js";
 import {
   companyBrainEnabled,
   companyBrainOnFor,
@@ -43,6 +44,7 @@ import {
   setCompanyBrainEnabled,
 } from "./brain-ingest.js";
 import { BrainReader } from "./brain-read.js";
+import type { BrainClaimRow } from "./brain-store.js";
 import { brainAliasOf } from "./brain-text.js";
 import { canEditBrainSettings, handleBrainTrustedSources } from "./brain-trusted.js";
 import { runBrainWrite } from "./brain-writer.js";
@@ -194,6 +196,30 @@ export async function applyCorrection(
         if (claim.status !== "current" || !(await store.verifyClaim(workspaceId, claim.id)))
           return json({ error: "This fact changed. Reload and try again." }, 409);
         break;
+      }
+      case "keep_ownership":
+      case "end_ownership": {
+        const [older, newer] = await Promise.all([
+          visibleClaim(correction.claimId),
+          visibleClaim(correction.newerClaimId),
+        ]);
+        if (!older || !newer) return json({ error: "Fact not found." }, 404);
+        if (!canEndOwnership({ older, newer }) || !older.object_entity_id)
+          return json({ error: "The newer fact cannot end this one. Reload and try again." }, 409);
+        const evidence = await reader.access.filter(await store.ownershipsOf(workspaceId, older.object_entity_id));
+        // Another owner may have been accepted since the person opened the page. The second look
+        // leaves out the "Still true" checks, so a person can still change that answer.
+        const pairKey = ownershipPairKey({ older, newer });
+        const asks = (rows: BrainClaimRow[]) =>
+          openHandovers(rows).some((pair) => ownershipPairKey(pair) === pairKey);
+        if (!asks(evidence) && !asks(evidence.map((row) => ({ ...row, verified_at: row.confirmed_at }))))
+          return json({ error: "The ownership evidence changed. Reload and try again." }, 409);
+        const olderIds = evidence.filter((row) =>
+          row.entity_id === older.entity_id && canEndOwnership({ older: row, newer }),
+        ).map((row) => row.id);
+        if (!(await store.answerOwnership(workspaceId, actor, older, newer, correction, olderIds, pairKey)))
+          return json({ error: "The ownership evidence changed. Reload and try again." }, 409);
+        return json({ ok: true });
       }
       case "undo_auto_accept": {
         if (!(await visibleClaim(correction.claimId)))

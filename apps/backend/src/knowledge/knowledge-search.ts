@@ -1,9 +1,9 @@
 import type { KnowledgeSearchHit } from "@shiba/shared";
 import type { Env } from "../env.js";
+import { searchContextVectors } from "../platform/context-vectors.js";
 import type { KnowledgeResourceAccess } from "./knowledge-access.js";
 import { canAccessKnowledgeResource } from "./knowledge-access.js";
 
-const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 const VECTOR_TOP_K = 30;
 const FTS_TOP_K = 30;
 const RRF_K = 60;
@@ -21,20 +21,19 @@ export interface RankedChunk {
   vectorScore?: number;
 }
 
-async function embedQuery(env: Env, query: string): Promise<number[]> {
-  const result = await env.AI.run(EMBEDDING_MODEL, { text: [query] }) as { data?: number[][] };
-  const vector = result.data?.[0];
-  if (!vector?.length) throw new Error("Embedding unavailable.");
-  return vector;
-}
-
-async function vectorCandidates(env: Env, workspaceId: string, vector: number[]): Promise<RankedChunk[]> {
-  const matches = await env.MEMORY_VECTORS.query(vector, {
-    topK: VECTOR_TOP_K,
-    returnMetadata: true,
-    filter: { workspace: workspaceId, kind: "knowledge" },
-  });
-  const vectorMatches = matches.matches ?? [];
+/** Semantic ranking is optional: without Workers AI or Vectorize, search degrades to keyword-only. */
+async function semanticCandidates(
+  env: Env,
+  workspaceId: string,
+  query: string,
+  withinMs?: number,
+): Promise<RankedChunk[]> {
+  const vectorMatches = await searchContextVectors(
+    env,
+    query,
+    { workspace: workspaceId, kind: "knowledge" },
+    { topK: VECTOR_TOP_K, withinMs },
+  );
   const ids = vectorMatches.map((match) => match.id);
   if (!ids.length) return [];
   const scoreById = new Map(vectorMatches.flatMap((match) => (
@@ -60,16 +59,6 @@ export function ftsMatchExpression(query: string): string | null {
 async function ftsCandidates(env: Env, workspaceId: string, query: string): Promise<RankedChunk[]> {
   const match = ftsMatchExpression(query);
   return match ? currentChunks(env, workspaceId, "knowledge_fts MATCH ?", [match], true) : [];
-}
-
-/** Semantic ranking is optional: without Workers AI or Vectorize, search degrades to keyword-only. */
-async function semanticCandidates(env: Env, workspaceId: string, query: string): Promise<RankedChunk[]> {
-  if (!env.AI || !env.MEMORY_VECTORS) return [];
-  try {
-    return await vectorCandidates(env, workspaceId, await embedQuery(env, query));
-  } catch {
-    return [];
-  }
 }
 
 async function currentChunks(
@@ -128,11 +117,12 @@ export async function hybridKnowledgeSearch(
   workspaceId: string,
   query: string,
   limit: number,
+  options: { semanticWithinMs?: number } = {},
 ): Promise<KnowledgeSearchHit[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
   const [vectorList, ftsList] = await Promise.all([
-    semanticCandidates(env, workspaceId, trimmed),
+    semanticCandidates(env, workspaceId, trimmed, options.semanticWithinMs),
     ftsCandidates(env, workspaceId, trimmed),
   ]);
   const fused = reciprocalRankFusion([vectorList, ftsList]);

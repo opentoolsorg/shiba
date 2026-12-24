@@ -114,51 +114,61 @@ export async function runBrainExtractionWrite(
 ): Promise<BrainExtractionResult> {
   const { BRAIN_MAX_CLAIMS_PER_WRITE, extractedClaimFingerprint, readBrainSource } = await import("./brain-ingest.js");
   const read = await readBrainSource(env, message);
-  // Inline calls all share one invocation's D1 budget. Reject oversized reads before retiring
-  // any earlier claims rather than writing a partial result and acknowledging the job.
-  if (!env.BRAIN_WRITER && (read?.claims.length ?? 0) > BRAIN_MAX_CLAIMS_PER_WRITE)
-    throw new Error("A long brain extraction needs the BRAIN_WRITER binding.");
+  if (read?.alreadyRead) return { pending: 0, unresolved: 0, known: 0, skipped: "already_read" };
+  try {
+    // Inline calls all share one invocation's D1 budget. Reject oversized reads before retiring
+    // any earlier claims rather than writing a partial result and acknowledging the job.
+    if (!env.BRAIN_WRITER && (read?.claims.length ?? 0) > BRAIN_MAX_CLAIMS_PER_WRITE)
+      throw new Error("A long brain extraction needs the BRAIN_WRITER binding.");
 
-  const result: BrainExtractionResult = { pending: 0, unresolved: 0, known: 0 };
-  // Recursive extraction can return many times the per-answer claim limit. Each batch is a
-  // separate writer invocation, and every batch rechecks the original source hash. Existing
-  // facts stay in place until all batches succeed. Durable claim rows are the checkpoint:
-  // retries replay the source, and known fingerprints avoid recreating finished batches.
-  const count = read?.claims.length ?? 0;
-  const multiple = count > BRAIN_MAX_CLAIMS_PER_WRITE;
-  for (let offset = 0; offset < Math.max(1, count); offset += BRAIN_MAX_CLAIMS_PER_WRITE) {
-    const response = await runBrainWrite(env, message.workspaceId, {
-      kind: "extraction",
-      message,
-      read: read ? {
-        textHash: read.textHash,
-        claims: read.claims.slice(offset, offset + BRAIN_MAX_CLAIMS_PER_WRITE),
-        ...(multiple ? { deferRetire: true as const } : {}),
-      } : null,
-    });
-    // A failed write must fail the job, so the queue retries it instead of dropping it.
-    if (!response.ok) throw new Error(`Brain extraction write failed (${response.status}).`);
-    const batch = await response.json<BrainExtractionResult>();
-    if (batch.skipped) return batch;
-    result.pending += batch.pending;
-    result.unresolved += batch.unresolved;
-    result.known += batch.known;
-    if (batch.autoAccepted) result.autoAccepted = (result.autoAccepted ?? 0) + batch.autoAccepted;
+    const result: BrainExtractionResult = { pending: 0, unresolved: 0, known: 0 };
+    // Recursive extraction can return many times the per-answer claim limit. Each batch is a
+    // separate writer invocation, and every batch rechecks the original source hash. Existing
+    // facts stay in place until all batches succeed. Durable claim rows are the checkpoint:
+    // retries replay the source, and known fingerprints avoid recreating finished batches.
+    const count = read?.claims.length ?? 0;
+    const multiple = count > BRAIN_MAX_CLAIMS_PER_WRITE;
+    for (let offset = 0; offset < Math.max(1, count); offset += BRAIN_MAX_CLAIMS_PER_WRITE) {
+      const response = await runBrainWrite(env, message.workspaceId, {
+        kind: "extraction",
+        message,
+        read: read ? {
+          textHash: read.textHash,
+          readToken: read.readToken,
+          previousClaims: read.previousClaims,
+          claims: read.claims.slice(offset, offset + BRAIN_MAX_CLAIMS_PER_WRITE),
+          ...(multiple ? { deferRetire: true as const } : {}),
+        } : null,
+      });
+      // A failed write must fail the job, so the queue retries it instead of dropping it.
+      if (!response.ok) throw new Error(`Brain extraction write failed (${response.status}).`);
+      const batch = await response.json<BrainExtractionResult>();
+      if (batch.skipped) return batch;
+      result.pending += batch.pending;
+      result.unresolved += batch.unresolved;
+      result.known += batch.known;
+      if (batch.autoAccepted) result.autoAccepted = (result.autoAccepted ?? 0) + batch.autoAccepted;
+    }
+    if (multiple && read) {
+      const fingerprints = [...new Set(await Promise.all(
+        read.claims.map((claim) => extractedClaimFingerprint(message.workspaceId, claim)),
+      ))];
+      const response = await runBrainWrite(env, message.workspaceId, {
+        kind: "extraction",
+        message,
+        read: { textHash: read.textHash, readToken: read.readToken, claims: [], finalizeFingerprints: fingerprints },
+      });
+      if (!response.ok) throw new Error(`Brain extraction finalization failed (${response.status}).`);
+      const final = await response.json<BrainExtractionResult>();
+      if (final.skipped) return final;
+    }
+    return result;
+  } finally {
+    if (message.sourceKind !== "room" && read?.readToken) {
+      const { BrainSourceReads } = await import("./brain-source-reads.js");
+      await new BrainSourceReads(env.AGENT_AUDIT).releaseSourceRead(message.workspaceId, message.sourceKind, message.sourceId, message.version, read.readToken);
+    }
   }
-  if (multiple && read && message.sourceKind !== "room") {
-    const fingerprints = [...new Set(await Promise.all(
-      read.claims.map((claim) => extractedClaimFingerprint(message.workspaceId, claim)),
-    ))];
-    const response = await runBrainWrite(env, message.workspaceId, {
-      kind: "extraction",
-      message,
-      read: { textHash: read.textHash, claims: [], finalizeFingerprints: fingerprints },
-    });
-    if (!response.ok) throw new Error(`Brain extraction finalization failed (${response.status}).`);
-    const final = await response.json<BrainExtractionResult>();
-    if (final.skipped) return final;
-  }
-  return result;
 }
 
 /** How long one write may hold the workspace's queue before the next one starts. */

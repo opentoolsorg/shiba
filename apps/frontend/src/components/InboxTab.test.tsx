@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { InboxTab } from "./InboxTab";
 import type { InboxDraft, InboxEmail } from "../types";
 
@@ -230,5 +230,49 @@ describe("InboxTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mailbox settings" }));
     const setup = await screen.findByRole("region", { name: "Agent Mailbox Configuration" });
     expect(setup.textContent).toContain("send a test message from another address");
+  });
+
+  describe("when an answer comes late", () => {
+    const second = { ...mockEmails[0]!, id: "em_9", mailbox: "hr@shiba.local", subject: "Interview on Monday" };
+
+    it("shows the mail of the chosen mailbox only", async () => {
+      let answerFirst = (_response: Response) => {};
+      vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.startsWith("/api/emails?mailbox=ops")) return new Promise<Response>((resolve) => { answerFirst = resolve; });
+        return Promise.resolve(json({ mailboxes: [], drafts: [], emails: [second] }));
+      }));
+      const onCountsChange = vi.fn();
+      const view = (mailbox: string) => <InboxTab activeFolder="inbox" mailboxFilter={mailbox} onSelectMailbox={() => {}} onCountsChange={onCountsChange} />;
+      const { rerender } = render(view("ops@shiba.local"));
+      rerender(view("hr@shiba.local"));
+      expect(await screen.findByText("Interview on Monday")).toBeTruthy();
+      await act(async () => answerFirst(json({ emails: mockEmails })));
+      expect(screen.getByText("Interview on Monday")).toBeTruthy();
+      expect(screen.queryByText("Urgent deployment query")).toBeNull();
+      expect(onCountsChange).toHaveBeenCalledOnce();
+    });
+
+    it("keeps a reply that the person types while another reply saves", async () => {
+      let saved = (_response: Response) => {};
+      vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (init?.method === "POST" && path === "/api/drafts") return new Promise<Response>((resolve) => { saved = resolve; });
+        const email = [mockEmails[0]!, second].find((item) => path === `/api/emails/${item.id}`);
+        if (email) return Promise.resolve(json({ mailbox: email.mailbox, email, attachments: [] }));
+        return Promise.resolve(json({ mailboxes: [], drafts: [], emails: [mockEmails[0], second] }));
+      }));
+      render(<InboxTab activeFolder="inbox" />);
+      const reply = async (subject: string, text: string) => {
+        fireEvent.click(await screen.findByText(subject));
+        fireEvent.click(await screen.findByRole("button", { name: "Draft reply" }));
+        fireEvent.change(screen.getByLabelText("Reply message body"), { target: { value: text } });
+      };
+      await reply("Urgent deployment query", "It lands today.");
+      fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+      await reply("Interview on Monday", "Monday works.");
+      await act(async () => saved(json({ draft: mockDrafts[0] })));
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Reply message body").value).toBe("Monday works.");
+    });
   });
 });

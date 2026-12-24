@@ -61,6 +61,12 @@ const jobRunners = {
     if (env.AGENT_AUDIT)
       await (await import("./brain/brain-rooms.js")).tickBrainRooms(env, scheduledAt);
   },
+  "brain.backfill": async (env: Env) => {
+    await (await import("./brain/brain-backfill.js")).tickBrainBackfill(env);
+  },
+  "context.vectors": async (env: Env) => {
+    await (await import("./knowledge/context-vector-fill.js")).fillContextVectors(env);
+  },
   "slack.sync-retry": async (env: Env) => {
     if (env.AGENT_AUDIT) await (await import("./slack-sync.js")).retrySlackSyncWork(env);
   },

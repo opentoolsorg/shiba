@@ -1,11 +1,13 @@
 /**
- * The only writer of the company brain tables (migration 0107_company_brain.sql).
+ * The only writer of the company brain tables (migration 0107_company_brain.sql), except
+ * `brain_vectors` (`brain-vectors.ts`) and the read ledger (`brain-source-reads.ts`).
  * Reads here are unfiltered by viewer: callers must pass rows through `brain-access.ts`
  * before anything leaves the Worker.
  */
 import {
   BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
   type BrainClaimStatus,
+  type BrainCorrection,
   type BrainEntityKind,
   type BrainPredicate,
   type BrainSourceKind,
@@ -14,6 +16,7 @@ import {
 } from "@shiba/shared";
 import type { MatchEntity } from "./brain-match.js";
 import { type BrainAliasKind, brainId, brainNameKey } from "./brain-text.js";
+import { brainAudience } from "./brain-freshness.js";
 
 /**
  * Rows per page for reads that must see every row before access is checked. A reader pages on
@@ -143,6 +146,18 @@ export function claimFingerprint(
 /** True when the fact was accepted automatically and no person has edited it since. */
 export function isAutoAcceptedClaim(claim: Pick<BrainClaimRow, "confirmed_by">): boolean {
   return Boolean(claim.confirmed_by?.startsWith(BRAIN_AUTO_ACCEPT_ACTOR_PREFIX));
+}
+
+/** Who can read this claim's source, for the audience rules in `brain-freshness.ts`. */
+export function claimAudience(
+  row: Pick<BrainClaimRow, "source_kind" | "source_id" | "source_scope" | "source_created_by">,
+): string {
+  return brainAudience({
+    sourceKind: row.source_kind,
+    sourceId: row.source_id,
+    sourceScope: row.source_scope,
+    sourceCreatedBy: row.source_created_by,
+  });
 }
 
 export function claimTextHash(text: string): Promise<string> {
@@ -432,6 +447,17 @@ export class BrainStore {
       .bind(workspaceId, entityId, predicate)
       .all<BrainClaimRow>();
     return rows.results;
+  }
+
+  /** Does any claim come from this version of a file or note, in any status? */
+  async hasSourceClaims(kind: BrainSourceKind, sourceId: string, version: number): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        "SELECT 1 AS hit FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? LIMIT 1",
+      )
+      .bind(kind, sourceId, version)
+      .first<{ hit: number }>();
+    return Boolean(row);
   }
 
   /**
@@ -773,59 +799,6 @@ export class BrainStore {
     return "applied";
   }
 
-  async hasVector(workspaceId: string, textHash: string): Promise<boolean> {
-    return Boolean(
-      await this.db
-        .prepare("SELECT 1 AS hit FROM brain_vectors WHERE workspace_id=? AND text_hash=?")
-        .bind(workspaceId, textHash)
-        .first<{ hit: number }>(),
-    );
-  }
-
-  async addVector(workspaceId: string, textHash: string): Promise<void> {
-    await this.db
-      .prepare(
-        "INSERT OR IGNORE INTO brain_vectors (workspace_id,text_hash,created_at) VALUES (?,?,?)",
-      )
-      .bind(workspaceId, textHash, this.now())
-      .run();
-  }
-
-  /** Vectors no live claim uses any more. */
-  async orphanVectors(limit = 100): Promise<Array<{ workspace_id: string; text_hash: string }>> {
-    const rows = await this.db
-      .prepare(
-        `SELECT v.workspace_id, v.text_hash FROM brain_vectors v
-       WHERE NOT EXISTS (SELECT 1 FROM brain_claims c WHERE c.workspace_id=v.workspace_id AND c.text_hash=v.text_hash AND c.status IN ('current','conflict'))
-       LIMIT ?`,
-      )
-      .bind(limit)
-      .all<{ workspace_id: string; text_hash: string }>();
-    return rows.results;
-  }
-
-  /** Remove the marker only while no live claim uses the text. Returns true when it was removed. */
-  async removeOrphanVector(workspaceId: string, textHash: string): Promise<boolean> {
-    const result = await this.db
-      .prepare(
-        `DELETE FROM brain_vectors WHERE workspace_id=? AND text_hash=?
-         AND NOT EXISTS (SELECT 1 FROM brain_claims c WHERE c.workspace_id=? AND c.text_hash=? AND c.status IN ('current','conflict'))`,
-      )
-      .bind(workspaceId, textHash, workspaceId, textHash)
-      .run();
-    return (result.meta?.changes ?? 0) > 0;
-  }
-
-  /** A live claim with this text, if any (used to rebuild a vector that cleanup removed). */
-  async liveClaimByTextHash(workspaceId: string, textHash: string): Promise<BrainClaimRow | null> {
-    return this.db
-      .prepare(
-        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND text_hash=? AND status IN ('current','conflict') LIMIT 1`,
-      )
-      .bind(workspaceId, textHash)
-      .first<BrainClaimRow>();
-  }
-
   /** Live claims whose text matches one of these vectors. */
   async claimsByTextHashes(workspaceId: string, hashes: string[]): Promise<BrainClaimRow[]> {
     if (!hashes.length) return [];
@@ -946,7 +919,12 @@ export class BrainStore {
     return rows.results;
   }
 
-  async searchClaims(workspaceId: string, match: string, limit: number): Promise<BrainClaimRow[]> {
+  async searchClaims(
+    workspaceId: string,
+    match: string,
+    limit: number,
+    offset = 0,
+  ): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
         `SELECT ${CLAIM_COLUMNS.split(",")
@@ -954,9 +932,9 @@ export class BrainStore {
           .join(",")}
        FROM brain_claims_fts f JOIN brain_claims c ON c.id = f.claim_id
        WHERE brain_claims_fts MATCH ? AND f.workspace_id = ? AND c.workspace_id = ? AND c.status IN ('current','conflict')
-       ORDER BY bm25(brain_claims_fts) LIMIT ?`,
+       ORDER BY bm25(brain_claims_fts), c.id LIMIT ? OFFSET ?`,
       )
-      .bind(match, workspaceId, workspaceId, limit)
+      .bind(match, workspaceId, workspaceId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }
@@ -993,6 +971,85 @@ export class BrainStore {
       .bind(JSON.stringify(cutoffs), workspaceId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
+  }
+
+  /**
+   * Current `owns` facts about things with more than one owner. The thing with the newest fact
+   * comes first. Its facts stay together, newest first, so an older owner never comes before a
+   * newer one. The caller must check access: these are facts of every reader.
+   */
+  async sharedOwnerships(workspaceId: string, page: BrainPage): Promise<BrainClaimRow[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT ${CLAIM_COLUMNS.split(",")
+          .map((column) => `c.${column}`)
+          .join(",")}
+       FROM (SELECT object_entity_id, MAX(stated_at) AS newest FROM brain_claims
+             WHERE workspace_id=? AND status='current' AND predicate='owns' AND object_entity_id IS NOT NULL
+             GROUP BY object_entity_id HAVING COUNT(DISTINCT entity_id)>1) t
+       JOIN brain_claims c ON c.workspace_id=? AND c.object_entity_id=t.object_entity_id
+         AND c.status='current' AND c.predicate='owns'
+       ORDER BY t.newest DESC, t.object_entity_id, c.stated_at DESC, c.id DESC LIMIT ? OFFSET ?`,
+      )
+      .bind(workspaceId, workspaceId, page.limit, page.offset)
+      .all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /** Current ownership evidence for one object; callers must filter source access. */
+  async ownershipsOf(workspaceId: string, objectId: string): Promise<BrainClaimRow[]> {
+    const rows = await this.db.prepare(
+      `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND object_entity_id=? AND predicate='owns' AND status='current'`,
+    ).bind(workspaceId, objectId).all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /** Keep decisions are specific to the two claim versions the person saw. */
+  async keptOwnershipPairs(workspaceId: string, ids: string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await this.db.prepare(
+      `SELECT json_extract(payload_json, '$.pairKey') AS pair_key FROM brain_corrections
+       WHERE workspace_id=? AND action='keep_ownership' AND json_extract(payload_json, '$.claimId') IN (SELECT value FROM json_each(?))`,
+    ).bind(workspaceId, JSON.stringify(ids)).all<{ pair_key: string | null }>();
+    return new Set(rows.results.flatMap(({ pair_key }) => pair_key ? [pair_key] : []));
+  }
+
+  /**
+   * Record the answer and (for an end) change every applicable older evidence row atomically.
+   * A missing migration makes the audit insert fail before any ownership can change.
+   */
+  async answerOwnership(
+    workspaceId: string,
+    actor: string,
+    older: BrainClaimRow,
+    newer: BrainClaimRow,
+    correction: Extract<BrainCorrection, { action: "end_ownership" | "keep_ownership" }>,
+    olderIds: string[],
+    pairKey: string,
+  ): Promise<boolean> {
+    const answerId = brainId("bcor");
+    const payload = { ...correction, pairKey };
+    const statements = [
+      this.db.prepare(
+        `INSERT INTO brain_corrections (id,workspace_id,actor_user_id,action,payload_json,created_at)
+         SELECT ?,?,?,?,?,?
+         WHERE EXISTS (SELECT 1 FROM brain_claims o JOIN brain_claims n
+           ON o.workspace_id=n.workspace_id AND o.object_entity_id=n.object_entity_id AND o.entity_id<>n.entity_id
+           WHERE o.workspace_id=? AND o.id=? AND n.id=? AND o.predicate='owns' AND n.predicate='owns'
+             AND o.status='current' AND n.status='current' AND o.stated_at<n.stated_at
+             AND o.confirmed_at IS ? AND n.confirmed_at IS ?)`,
+      ).bind(answerId, workspaceId, actor, correction.action, JSON.stringify(payload), this.now(),
+        workspaceId, older.id, newer.id, older.confirmed_at, newer.confirmed_at),
+    ];
+    if (correction.action === "end_ownership") statements.push(this.db.prepare(
+      `UPDATE brain_claims SET status='history', invalid_at=?
+       WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?)) AND status='current'
+         AND predicate='owns' AND entity_id=? AND object_entity_id=? AND stated_at<?
+         AND EXISTS (SELECT 1 FROM brain_corrections WHERE id=?)`,
+    ).bind(newer.stated_at, workspaceId, JSON.stringify(olderIds), older.entity_id, older.object_entity_id,
+      newer.stated_at, answerId));
+    const result = await this.db.batch(statements);
+    return (result[0]?.meta?.changes ?? 0) > 0;
   }
 
   /**
@@ -1195,7 +1252,7 @@ export class BrainStore {
   async recordCorrection(
     workspaceId: string,
     actorUserId: string,
-    action: string,
+    action: BrainCorrection["action"],
     payload: unknown,
   ): Promise<void> {
     await this.db
@@ -1264,50 +1321,5 @@ export class BrainStore {
       )
       .bind(entityId, workspaceId, claimId)
       .run();
-  }
-
-  async roomCursor(workspaceId: string, roomId: string): Promise<number> {
-    const row = await this.db
-      .prepare(
-        "SELECT last_message_at FROM brain_source_cursors WHERE workspace_id=? AND room_id=?",
-      )
-      .bind(workspaceId, roomId)
-      .first<{ last_message_at: number }>();
-    return row?.last_message_at ?? 0;
-  }
-
-  /**
-   * Note a room visit. With messages, record their ids as read and move the cursor to the
-   * newest message time; ids older than the look-back go, since no window reads that far back.
-   */
-  async markRoomRead(
-    workspaceId: string,
-    roomId: string,
-    messages: Array<{ message_id: string; created_at: number }>,
-    lookBackMs: number,
-  ): Promise<void> {
-    const now = this.now();
-    const newest = messages.reduce((top, row) => Math.max(top, row.created_at), 0);
-    await this.db.batch([
-      ...messages.map((row) =>
-        this.db
-          .prepare(
-            "INSERT OR IGNORE INTO brain_room_reads (workspace_id,room_id,message_id,created_at) VALUES (?,?,?,?)",
-          )
-          .bind(workspaceId, roomId, row.message_id, row.created_at),
-      ),
-      this.db
-        .prepare(
-          `INSERT INTO brain_source_cursors (workspace_id,room_id,last_message_at,updated_at) VALUES (?,?,?,?)
-         ON CONFLICT(workspace_id,room_id) DO UPDATE SET last_message_at=MAX(last_message_at, excluded.last_message_at), updated_at=excluded.updated_at`,
-        )
-        .bind(workspaceId, roomId, newest, now),
-      this.db
-        .prepare(
-          `DELETE FROM brain_room_reads WHERE workspace_id=? AND room_id=? AND created_at <
-           (SELECT last_message_at FROM brain_source_cursors WHERE workspace_id=? AND room_id=?) - ?`,
-        )
-        .bind(workspaceId, roomId, workspaceId, roomId, lookBackMs),
-    ]);
   }
 }

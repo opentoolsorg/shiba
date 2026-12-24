@@ -96,7 +96,7 @@ describe("readToolSetup", () => {
   it("offers knowledge search on the database alone and says when ranking is keyword-only", () => {
     expect(readToolSetup(makeEnv({ AGENT_AUDIT: {} })).find((row) => row.id === "knowledge_search"))
       .toMatchObject({ ready: true, label: "Knowledge search (keyword only)" });
-    expect(readToolSetup(makeEnv({ AGENT_AUDIT: {}, AI: {}, MEMORY_VECTORS: {} })).find((row) => row.id === "knowledge_search"))
+    expect(readToolSetup(makeEnv({ AGENT_AUDIT: {}, AI: {}, CONTEXT_VECTORS: {} })).find((row) => row.id === "knowledge_search"))
       .toMatchObject({ ready: true, label: "Knowledge search" });
   });
 
@@ -108,7 +108,7 @@ describe("readToolSetup", () => {
       ["browser", false, "BROWSER"],
       ["knowledge_search", false, "AGENT_AUDIT"],
     ]);
-    const ready = readToolSetup(makeEnv({ WEB_SEARCH_API_KEY: "k", AI: {}, ARTIFACTS: {}, BROWSER: {}, AGENT_AUDIT: {}, MEMORY_VECTORS: {} }));
+    const ready = readToolSetup(makeEnv({ WEB_SEARCH_API_KEY: "k", AI: {}, ARTIFACTS: {}, BROWSER: {}, AGENT_AUDIT: {}, CONTEXT_VECTORS: {} }));
     expect(ready.every((row) => row.ready)).toBe(true);
     expect(JSON.stringify(ready)).not.toContain('"k"');
   });
