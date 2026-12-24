@@ -48,6 +48,8 @@ export interface ChatAgentToolsContext {
   canUseBrowserLogins?: () => Promise<boolean>;
   /** Server-derived direct-human Chat provenance; never read from message metadata. */
   canUseChromeBrowser?: () => Promise<boolean>;
+  /** Adds a line to the chat after a stopped turn. A stop closes the stream, so a tool result no longer reaches the person. */
+  noticeAfterStop?: (id: string, text: string) => void;
 }
 
 /** AI SDK tools for chat-mode orchestrator turns (media + browser). */
@@ -188,8 +190,9 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
         description: "Generate a paid short MP4 from text or your image artifact. Requires human confirmation before spending.",
         inputSchema: videoInputSchema,
         needsApproval: true,
-        execute: async (input, { abortSignal }) => generateVideo(
-          env, input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }, { signal: abortSignal },
+        execute: async (input, { abortSignal, toolCallId }) => generateVideo(
+          env, input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") },
+          { signal: abortSignal, onStopped: (warning) => ctx.noticeAfterStop?.(`video-stopped:${toolCallId}`, warning) },
         ),
       }),
     } : {}),

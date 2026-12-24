@@ -2427,6 +2427,12 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
           brainOrgId: () => this.sessionWorkspaceOrgId(),
           budgetKey: this.chatBudgetKey(),
           userId: initiatorUserIdFromOrchestratorName(this.name),
+          noticeAfterStop: (id, text) =>
+            this.holdOpen(
+              this.noticeAfterStop(id, text).catch((error) =>
+                console.error("Stop notice was not saved", redactSecrets(String(error))),
+              ),
+            ),
           ...(isDashboardAgentName(this.name)
             ? {
                 canUseBrowserLogins: () => this.canUseBrowserLogins(),
@@ -2624,6 +2630,14 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
     );
     this.postToThread(text, { causationId: messageId });
     return Response.json({ status: "delivered" });
+  }
+
+  /** Think closes the stream on a stop, so a tool that still has something to say writes it to the conversation. */
+  private async noticeAfterStop(id: string, text: string): Promise<void> {
+    if (this.sessionDeleted) return;
+    await this.addMessages([{ id, role: "assistant", parts: [{ type: "text", text }] }], {
+      mode: "upsert",
+    });
   }
 
   private askUiTools() {
