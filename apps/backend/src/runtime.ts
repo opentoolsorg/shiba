@@ -682,7 +682,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       throwIfAborted(opts?.signal);
       // T44: settle checkpoint — captures the harness's mutations (incl.
       // untracked files) so the turn diff is baseline→settle commit-diff.
-      settledCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 1, opts?.signal);
+      settledCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 1, opts?.signal, input.employeeFiles ? baselineCommit : undefined);
       if (!isGitObjectId(settledCommit)) {
         throw new Error("Settled workspace checkpoint has no immutable commit identity.");
       }

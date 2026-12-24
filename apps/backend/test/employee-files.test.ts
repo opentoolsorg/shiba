@@ -90,11 +90,30 @@ describe("saved files of an employee", () => {
     expect(objects.size).toBe(1);
   });
 
-  it("does not save for a deleted employee", async () => {
+  it.each([["no files yet", 0], ["saved files", 1]])("does not save for a deleted employee with %s", async (_name, sets) => {
     const { db, env, ref, objects } = await setup();
+    if (sets) await saveEmployeeFiles(env, ref, { files: [text("a.md", "old")], removed: [] }, "run-1");
     db.prepare("UPDATE org_custom_agents SET deleted_at = 1 WHERE id = ?").run(ref.employeeId);
-    await expect(saveEmployeeFiles(env, ref, { files: [text("a.md", "a")], removed: [] }, "run-1")).rejects.toThrow("deleted");
-    expect(objects.size).toBe(0);
+    await expect(saveEmployeeFiles(env, ref, { files: [text("a.md", "new")], removed: [] }, "run-2")).rejects.toThrow("deleted");
+    expect(objects.size).toBe(sets);
+  });
+
+  it.each([["the row can be read again", true], ["the row cannot be read either", false]])("keeps the files when the reply to a save is lost and %s", async (_name, readable) => {
+    const { env, ref, objects } = await setup();
+    await saveEmployeeFiles(env, ref, { files: [text("a.md", "old")], removed: [] }, "run-1");
+    const db = env.AGENT_AUDIT;
+    let lost = false;
+    const flaky = { prepare: (sql: string) => {
+      const statement = db.prepare(sql);
+      if (lost && !readable) throw new Error("D1 is down");
+      return sql.startsWith("UPDATE") ? { bind: (...values: unknown[]) => ({ run: async () => { await statement.bind(...values).run(); lost = true; throw new Error("reply lost"); } }) } : statement;
+    } };
+    const save = saveEmployeeFiles({ ...env, AGENT_AUDIT: flaky } as unknown as Env, ref, { files: [text("a.md", "new")], removed: [] }, "run-2");
+    if (readable) await save;
+    else await expect(save).rejects.toThrow("reply lost");
+    expect(await loadEmployeeFiles(env, ref)).toEqual([text("a.md", "new")]);
+    // Without a clear answer, both objects stay.
+    expect(objects.size).toBe(readable ? 1 : 2);
   });
 
   it("works without the database step, but says that it cannot save", async () => {
@@ -203,6 +222,22 @@ describe("saved files in a task", () => {
     expect(changes?.files.map((file) => file.path)).toEqual(["large.txt"]);
   }, 60_000);
 
+  it("does not report a saved file as removed when the task hides it from Git", async () => {
+    const { changes } = await runTask({
+      kept: [text("notes.csv", "old"), text("gone.csv", "bye"), text("data/sales.csv", "1")],
+      work: (folder) => {
+        writeFileSync(join(folder, ".gitignore"), "*.csv\n");
+        writeFileSync(join(folder, "notes.csv"), "new");
+        rmSync(join(folder, "gone.csv"));
+        const git = (...argv: string[]) => execFileSync("git", ["-C", join(folder, "data"), "-c", "user.name=t", "-c", "user.email=t@t.test", ...argv]);
+        git("init", "-q");
+        git("add", "-f", ".");
+        git("commit", "-qm", "nested");
+      },
+    });
+    expect(changes).toEqual({ files: [text("notes.csv", "new")], removed: ["gone.csv"], skipped: [".gitignore"] });
+  }, 60_000);
+
   it("names a file that it cannot keep, and still finishes", async () => {
     const { result, changes } = await runTask({
       work: (folder) => {
@@ -273,14 +308,19 @@ describe("saved files routes", () => {
     expect((await call(env, "cag-unknown")).status).toBe(404);
   });
 
-  it("removes every person's files with the employee", async () => {
-    const { env, ref, objects } = await setup();
+  it("removes every person's files with the employee, and can try again after a failure", async () => {
+    const { env, ref, objects, bucket } = await setup();
     await saveEmployeeFiles(env, ref, { files: [text("a.md", "a")], removed: [] }, "run-1");
     await saveEmployeeFiles(env, { ...ref, ownerId: "ben@example.test" }, { files: [text("b.md", "b")], removed: [] }, "run-2");
-    const response = await handleCustomAgents(new Request(`https://x/api/custom-agents/${ref.employeeId}`, {
+    const remove = () => handleCustomAgents(new Request(`https://x/api/custom-agents/${ref.employeeId}`, {
       method: "DELETE", headers: { origin: "https://x", "sec-fetch-site": "same-origin" },
     }), env);
-    expect(response?.status).toBe(200);
+    const working = bucket.delete;
+    bucket.delete = async () => { throw new Error("R2 is down"); };
+    expect((await remove())?.status).toBe(503);
+    expect(await loadEmployeeFiles(env, ref)).toEqual([text("a.md", "a")]);
+    bucket.delete = working;
+    expect((await remove())?.status).toBe(200);
     expect(objects.size).toBe(0);
   });
 });

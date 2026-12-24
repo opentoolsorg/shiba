@@ -11,7 +11,8 @@ it sends named commands; the DO is the only owner of the `Page`.
   promise chain (`this.pending`), and enforces two deadlines: sessions idle
   out after 3 minutes (`IDLE_MS`), a human sign-in approval after 2
   (`APPROVAL_MS`). An employee's browser waits 15 minutes (`PERSON_WAIT_MS`)
-  when its page needs a person. Viewport is fixed at 1000×700.
+  when its page needs a person or a person takes over. `deadline()` owns this
+  rule, and a command never makes the wait shorter. Viewport is fixed at 1000×700.
 - `src/tools/browser.ts`, `browser-sessions.ts` — the tool surface: command
   schemas (`BrowserCommand`) and the registry from name → DO stub.
 - `src/tools/browser-page.ts` — server-owned page extraction and the bounded
@@ -26,7 +27,8 @@ it sends named commands; the DO is the only owner of the `Page`.
 - `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations,
   saved-login management, and sealed masked-secret submission/cancellation.
   `handleEmployeeBrowser` serves `/api/custom-agents/:id/browser`: the Computer
-  tab of an employee watches and controls the browser that the employee opened.
+  tab and the Browser row in Setup watch and control the browser that the
+  employee opened.
   `custom-agents-routes.ts` checks the access first.
 - `src/tools/browser-url.ts` — `assertPublicBrowserUrl`, the SSRF guard: only
   public http(s) origins; private/link-local IPs are refused before any
@@ -51,8 +53,14 @@ including screenshots, so the model cannot see what the human types.
 Hand-back clears the controller and the agent resumes. There is no merging
 of control: one driver at a time.
 
-An employee gets `needsPerson` with a dashboard link when its page shows a human
-check or a secret field. It sends the link to the person and stops. Hand-back
+An employee has one browser for each person that it acts for, so the dashboard
+can find it. The conversation that opened the browser owns it (`Session.owner`).
+Another conversation gets an "in use" error until the browser closes. The owner
+comes from the trusted dispatch context. It is the conversation and not the run,
+because an EmployeeRuntime turn has a new run id each time.
+
+An employee gets `needsPerson` with a dashboard link (`section=browser`) when its
+page shows a human check or a secret field. It sends the link to the person and stops. Hand-back
 saves the cookies again, because a site often answers a sign-in after the last
 input. Only cookies of the opened site are saved, so a person's Google or
 Microsoft session never becomes the employee's sign-in.
@@ -101,9 +109,12 @@ waits. It is not JavaScript evaluation, cannot read cookies or storage, and is
 disabled after saved sign-in. Employee browser invocations made through the
 employee action dispatcher carry server-vouched employee identity outside tool
 arguments. Those sessions use the `browser_profile_states` table: same-origin
-cookies are captured after state-changing actions, encrypted at rest, restored
-before navigation for exactly the same organization/employee/origin, and are
-not shared with other employees or unprofiled browser sessions. Operator
+cookies are captured after state-changing actions, encrypted at rest and stored
+for one exact organization/employee/origin. Before navigation,
+`loadBrowserProfileStates` restores every stored origin of the opened site,
+because a sign-in can end on another address than the one that was opened. Each
+cookie keeps its own address, and a revoked origin restores nothing when it is
+opened. They are not shared with other employees or unprofiled browser sessions. Operator
 bootstrap is idempotent and additive: the first use creates an exact-origin
 binding with empty encrypted state, while repeat bootstrap preserves cookies
 already captured for that origin. Profiles are HTTPS-only: plain HTTP cookies

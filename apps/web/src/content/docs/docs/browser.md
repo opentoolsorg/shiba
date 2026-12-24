@@ -24,7 +24,7 @@ Only the signed-in owner of the thread can see or control this browser. The audi
 
 - It closes when the Chat reply ends, unless an approval is still waiting.
 - It closes after three minutes with no action from you or Shiba. Watching does not reset the timer.
-- The browser of an AI employee waits 15 minutes when a page needs a person.
+- The browser of an AI employee waits 15 minutes when a page needs a person, or when a person takes over.
 
 ### Limits
 
@@ -36,7 +36,7 @@ Only the signed-in owner of the thread can see or control this browser. The audi
 
 An AI employee has its own browser. When a page asks for a sign-in or a human check, the employee sends you a link and stops.
 
-1. Open the link, or open the employee and select **Computer**.
+1. Open the link. You can also open the employee and select **Setup**, then **Browser**.
 2. Select **Take over** and do the step on the page yourself. Never type the password in the chat.
 3. Select **Hand back**. Shiba saves the cookies of that site, encrypted, for this employee.
 4. Tell the employee to continue. The next time, it opens the site with the saved sign-in.
@@ -46,6 +46,8 @@ You have 15 minutes. After that, ask the employee to open the page again.
 When you sign in through Google or Microsoft, Shiba saves only the sign-in of the site itself. It does not keep your Google or Microsoft session.
 
 In a team workspace, only people who manage the employee can see or control its browser.
+
+An employee has one browser. While one conversation uses it, another conversation gets a message that the browser is in use. It is free after three minutes with no action, or when you select **Stop**.
 
 ## Use a saved login
 

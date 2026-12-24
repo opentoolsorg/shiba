@@ -45,6 +45,9 @@ export function EmployeeFiles({ employeeId, name }: { employeeId: string; name: 
     }
   };
 
+  // A set that cannot be read stops each new task, so a person can remove it without a list.
+  const canRemoveAll = list ? list.files.length > 0 : error !== null;
+
   return (
     <section aria-labelledby="bot-computer-files" className="flex flex-col gap-2">
       <h3 id="bot-computer-files" className="text-xs font-medium text-(--muted-foreground-2)">Saved files</h3>
@@ -54,35 +57,35 @@ export function EmployeeFiles({ employeeId, name }: { employeeId: string; name: 
       </p>
       {error ? <p role="alert" className="text-[12px] text-(--destructive)">{error}</p> : null}
       {list && list.files.length > 0 ? (
-        <>
-          <ul aria-label="Saved files" className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card) px-3">
-            {list.files.map((file) => (
-              <li key={file.path} className="flex items-center gap-3 py-2 text-[12px]">
-                <a href={`${url}?path=${encodeURIComponent(file.path)}`} download className="min-w-0 flex-1 break-all text-(--text-link) underline">
-                  {file.path}
-                </a>
-                <span className="shrink-0 text-(--muted-foreground-2)">{size(file.bytes)}</span>
-                <button type="button" disabled={busy} aria-label={`Remove ${file.path}`} onClick={() => void remove(file.path)} className="shrink-0 text-(--text-link) underline disabled:opacity-50">
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-center gap-3 text-[12px]">
-            {confirmAll ? (
-              <>
-                <span>Remove all {list.files.length} files? You cannot undo this.</span>
-                <button type="button" disabled={busy} onClick={() => void remove()} className="text-(--destructive) underline disabled:opacity-50">Remove all files</button>
-                <button type="button" disabled={busy} onClick={() => setConfirmAll(false)} className="text-(--text-link) underline">Keep them</button>
-              </>
-            ) : (
-              <button type="button" disabled={busy} onClick={() => setConfirmAll(true)} className="text-(--text-link) underline disabled:opacity-50">Remove all…</button>
-            )}
-          </div>
-        </>
+        <ul aria-label="Saved files" className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card) px-3">
+          {list.files.map((file) => (
+            <li key={file.path} className="flex items-center gap-3 py-2 text-[12px]">
+              <a href={`${url}?path=${encodeURIComponent(file.path)}`} download className="min-w-0 flex-1 break-all text-(--text-link) underline">
+                {file.path}
+              </a>
+              <span className="shrink-0 text-(--muted-foreground-2)">{size(file.bytes)}</span>
+              <button type="button" disabled={busy} aria-label={`Remove ${file.path}`} onClick={() => void remove(file.path)} className="shrink-0 text-(--text-link) underline disabled:opacity-50">
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : error ? null : (
         <BotSectionState>{list ? `No saved files yet. ${name} can save files here during a task.` : "Loading saved files…"}</BotSectionState>
       )}
+      {canRemoveAll ? (
+        <div className="flex flex-wrap items-center gap-3 text-[12px]">
+          {confirmAll ? (
+            <>
+              <span>Remove all {list ? `${list.files.length} ` : "saved "}files? You cannot undo this.</span>
+              <button type="button" disabled={busy} onClick={() => void remove()} className="text-(--destructive) underline disabled:opacity-50">Remove all files</button>
+              <button type="button" disabled={busy} onClick={() => setConfirmAll(false)} className="text-(--text-link) underline">Keep them</button>
+            </>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => setConfirmAll(true)} className="text-(--text-link) underline disabled:opacity-50">Remove all…</button>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

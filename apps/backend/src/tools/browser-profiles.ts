@@ -1,6 +1,7 @@
 import type { CookieParam } from "@cloudflare/puppeteer";
 import type { Env } from "../env.js";
 import { decryptSecret, encryptSecret, type VaultEnv } from "../vault.js";
+import { browserSite } from "./browser-url.js";
 
 export interface BrowserProfileRef {
   orgId: string;
@@ -49,18 +50,27 @@ export function normalizeBrowserProfileState(origin: string, cookies: CookiePara
   return state;
 }
 
-export async function loadBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileState | null> {
-  if (!env.AGENT_AUDIT) return null;
-  const row = await env.AGENT_AUDIT.prepare(
-    `SELECT state_ciphertext FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
-  ).bind(profile.orgId, profile.employeeId, origin).first<{ state_ciphertext: string }>();
-  if (!row) return null;
-  try {
-    const parsed = JSON.parse(await decryptSecret(row.state_ciphertext, env, purpose, aad(profile, origin))) as BrowserProfileState;
-    return parsed.version === 1 && parsed.origin === origin && Array.isArray(parsed.cookies) ? parsed : null;
-  } catch {
-    return null;
-  }
+/**
+ * The saved sign-ins for the site of `origin`, oldest first, so that the newest
+ * cookie wins. Each cookie keeps its own address. A revoked `origin` gets nothing.
+ */
+export async function loadBrowserProfileStates(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileState[]> {
+  if (!env.AGENT_AUDIT) return [];
+  const { results } = await env.AGENT_AUDIT.prepare(
+    `SELECT origin, state_ciphertext, revoked_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? ORDER BY updated_at, origin`,
+  ).bind(profile.orgId, profile.employeeId).all<{ origin: string; state_ciphertext: string; revoked_at: number | null }>();
+  if (results.some((row) => row.origin === origin && row.revoked_at !== null)) return [];
+  const site = browserSite(new URL(origin).hostname);
+  const rows = results.filter((row) => row.revoked_at === null && row.origin.startsWith("https:") && browserSite(new URL(row.origin).hostname) === site);
+  const states = await Promise.all(rows.map(async (row) => {
+    try {
+      const parsed = JSON.parse(await decryptSecret(row.state_ciphertext, env, purpose, aad(profile, row.origin))) as BrowserProfileState;
+      return parsed.version === 1 && parsed.origin === row.origin && Array.isArray(parsed.cookies) ? [parsed] : [];
+    } catch {
+      return [];
+    }
+  }));
+  return states.flat();
 }
 
 export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, state: BrowserProfileState): Promise<boolean> {

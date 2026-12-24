@@ -109,11 +109,12 @@ describe("employee tool policy and dispatch", () => {
       connection: grant(),
       connectionPolicy: policy(capabilityId("gmail_search"), "gmail_search", "read"),
       now: 1_000,
+      conversationId: "chat-1",
     });
     expect(result.allowed).toBe(true);
     expect(invoke).toHaveBeenCalledOnce();
     expect(invoke).toHaveBeenCalledWith("gmail_search", args, principal, {
-      employeeContext: { orgId: "workspace-1", employeeId: "employee-1" },
+      employeeContext: { orgId: "workspace-1", employeeId: "employee-1", conversationId: "chat-1" },
     });
   });
 

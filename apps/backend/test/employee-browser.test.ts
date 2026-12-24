@@ -121,6 +121,24 @@ describe("the browser of an employee", () => {
     expect(db.prepare("SELECT tool, detail FROM audit_log WHERE tool LIKE 'browser_%'").all()).toHaveLength(2);
   });
 
+  it("belongs to the conversation that opened it, until it closes", async () => {
+    const { env, db, page } = setup();
+    const agent = await createCustomAgent(env, "self-hosted", "scout", { name: "Scout", instructions: "x" } as never);
+    member(db, "self-hosted", agent.id);
+    const use = async (tool: string, conversationId: string, args: object = {}) => (await tools(env).get(tool)!(args, {
+      principal: { kind: "agent", principal: actorId, orgId: "self-hosted" }, employeeContext: { orgId: "self-hosted", employeeId: agent.id, conversationId },
+    })).structuredContent;
+    expect(await use("browser_open", "chat-a", { url: site })).toMatchObject({ ok: true });
+    // The model cannot claim the browser with an argument.
+    for (const [tool, args] of [["browser_open", { url: site, runId: "chat-a" }], ["browser_read", {}], ["browser_click", { selector: "a" }]] as const) {
+      expect(await use(tool, "chat-b", args)).toMatchObject({ ok: false, message: expect.stringContaining("in use by another conversation") });
+    }
+    expect(page.goto).toHaveBeenCalledTimes(1);
+    expect(await use("browser_read", "chat-a")).toMatchObject({ ok: true });
+    expect(await (await call(env, agent.id, { method: "POST", body: { action: "stop" } })).json()).toMatchObject({ state: "closed" });
+    expect(await use("browser_open", "chat-b", { url: site })).toMatchObject({ ok: true });
+  });
+
   it("in a team workspace only a person who manages the employee gets through", async () => {
     const { env, db } = setup();
     const { workspaceId } = await createTeamWorkspace(env as never, "owner@example.test", { name: "Team" });
@@ -156,11 +174,8 @@ describe("the browser of an employee", () => {
       ? { title: "Check", text: "Complete the CAPTCHA", elements: [] } as never : before(fn, ...args));
     const asked = await open(employee);
     expect(asked.ok).toBe(true);
-    expect(asked.needsPerson?.link).toBe(base && `${base}/custom-agents/${agent.id}`);
-    if (base) {
-      expect(asked.needsPerson?.reason).toBe("human check");
-      expect(new URL(asked.needsPerson!.link).pathname).toMatch(/^\/custom-agents\/(cag-[a-f0-9]{24})\/?$/);
-    }
+    expect(asked.needsPerson?.link).toBe(base && `${base}/custom-agents/?employee=${agent.id}&section=browser`);
+    if (base) expect(asked.needsPerson?.reason).toBe("human check");
     expect((await open({ principal })).needsPerson).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ import { pathForView, readNavigationView } from "./app-navigation";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 
 /** `chat` is the middle of the page. `result` is the Result tab, `work` and `goals` are in Tasks, and the others are the rows of Setup. */
-export const EMPLOYEE_SECTIONS = ["profile", "chat", "result", "work", "goals", "tools", "slack", "access"] as const;
+export const EMPLOYEE_SECTIONS = ["profile", "chat", "result", "work", "goals", "tools", "browser", "slack", "access"] as const;
 export type EmployeeSection = (typeof EMPLOYEE_SECTIONS)[number];
 export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
   EMPLOYEE_SECTIONS.some((section) => section === value);

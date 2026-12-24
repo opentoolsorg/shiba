@@ -93,7 +93,10 @@ files for one person's next task, in the folder `employee-files/`.
   because they do not belong to one person.
 - `runtime.ts` writes the files before the baseline checkpoint. After the run it
   compares the baseline and settled Git trees, so only real changes are saved.
-  The folder is not part of the run result, its diff or its archive.
+  The folder is not part of the run result, its diff or its archive. The settled
+  checkpoint starts from the baseline, so a saved file that a new `.gitignore`
+  or a nested repository hides is still saved and never counts as removed. A new
+  file that a `.gitignore` hides is not saved.
 - `opencode-agent.ts` saves last, after the archive and the deliverables. A run
   that fails or is cancelled changes nothing. A failed save does not fail the
   run: the summary says it.
@@ -104,6 +107,10 @@ files for one person's next task, in the folder `employee-files/`.
 
 - Each save writes a new R2 key and swaps the row only when it still has the old
   key. Keep this order: it is what protects two runs that end together.
+- When the row write throws, its result is not known. Do not delete an object
+  then, unless the row says that it is not in use.
+- When an employee is deleted, its files go first. A failure stops the delete, so
+  the person can try again.
 - `EMPLOYEE_FILES_NOTE` must stay the same for every run. Recovery hashes the
   prompt, so do not put file names or counts in it.
 - A missing table turns the feature off and tasks still run. A failed load stops

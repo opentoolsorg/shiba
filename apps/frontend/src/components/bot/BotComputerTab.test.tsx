@@ -10,7 +10,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("Computer tab", () => {
   const agent = { id: "cag-1", slug: "scout", version: 1, config: { name: "Scout", instructions: "x" } } as never;
-  const open = async (level: string | null) => {
+  const open = async (level: string | null, unreadable = false) => {
     vi.stubGlobal("EventSource", undefined);
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     let files = [{ path: "reports/march.csv", bytes: 2_048 }, { path: "notes.md", bytes: 12 }];
@@ -19,7 +19,8 @@ describe("Computer tab", () => {
       if (url.includes("/governance/")) return Response.json({ level, grants: [] });
       if (url.includes("/files")) {
         const path = new URL(url, "https://shiba.test").searchParams.get("path");
-        if (init?.method === "DELETE") files = path ? files.filter((file) => file.path !== path) : [];
+        if (init?.method === "DELETE") { files = path ? files.filter((file) => file.path !== path) : []; unreadable = false; }
+        if (unreadable) return Response.json({ error: "The saved files of this employee are damaged." }, { status: 409 });
         return Response.json({ files, updatedAt: 1 });
       }
       if (url.endsWith("/browser")) return Response.json(init?.method === "POST" ? { state: "paused", controlling: true } : { state: "live", url: "https://a.example/", image: "iVBORw0KGgo=", width: 1000, height: 700 });
@@ -62,6 +63,14 @@ describe("Computer tab", () => {
     expect(removed()).toEqual(["/api/custom-agents/cag-1/files?path=notes.md"]);
     fireEvent.click(screen.getByRole("button", { name: "Remove all files" })); await tick(0);
     expect(removed()).toHaveLength(2);
+    expect(screen.getByText(/No saved files yet/)).toBeTruthy();
+  });
+  it("can remove all files when the set cannot be read", async () => {
+    await open(null, true);
+    expect(screen.getByRole("alert").textContent).toContain("damaged");
+    fireEvent.click(screen.getByRole("button", { name: "Remove all…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove all files" })); await tick(0);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/No saved files yet/)).toBeTruthy();
   });
   it("shows no saved files in a team, because team tasks run in shared rooms", async () => {

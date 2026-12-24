@@ -590,6 +590,8 @@ export async function dispatchEmployeeToolForPrincipal(
   signal?: AbortSignal,
   readRequestId?: string,
   constraint?: EmployeeToolDispatchConstraint,
+  /** In dashboard Chat the execution context is the conversation. An EmployeeRuntime turn has its own run id, so it passes this. */
+  conversationId = executionContextId,
 ): Promise<Response> {
   signal?.throwIfAborted();
   if (principal.kind !== "agent" || principal.revoked || !principal.orgId || !principal.principal) {
@@ -878,6 +880,7 @@ export async function dispatchEmployeeToolForPrincipal(
     registry: dispatchRegistry, authority, selection, toolName, args, connection,
     connectionPolicy: policy, ...(approval ? { approval } : {}),
     ...(executionContextId ? { executionContextId } : {}),
+    ...(conversationId ? { conversationId } : {}),
     ...(approval ? { idempotencyKey: `${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${approval.approvalId}` } : {}),
   });
   if (!result.allowed) return jsonError(result.reason, result.reason === "approval_required" ? 202 : 403);

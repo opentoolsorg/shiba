@@ -30,7 +30,7 @@ import {
 } from "./browser-page.js";
 import {
   type BrowserProfileRef,
-  loadBrowserProfileState,
+  loadBrowserProfileStates,
   normalizeBrowserProfileState,
   saveBrowserProfileState,
 } from "./browser-profiles.js";
@@ -51,6 +51,8 @@ const APPROVAL_MS = 2 * 60_000;
 const SECRET_REQUEST_MS = 2 * 60_000;
 const SECRET_PURPOSE = "browser-secret";
 const PAUSED = "Browser paused: a person is controlling the browser.";
+const IN_USE =
+  "This employee's browser is in use by another conversation. Try again in a few minutes. Do not repeat the call now.";
 
 type SignInApproval = {
   toolCallId: string;
@@ -71,6 +73,8 @@ type Session = {
   signedIn?: SignInApproval & { usedAt: number };
   secretFills?: SecretFillRef[];
   profile?: BrowserProfileRef;
+  /** The conversation that opened an employee's browser. No other one may use it. */
+  owner?: string;
   profileStateDigest?: string;
   refs?: BrowserRefMap;
   snapshotRevision?: number;
@@ -180,7 +184,8 @@ export class BrowserSession extends DurableObject<Env> {
       if (request.method !== "POST" || new URL(request.url).pathname !== "/command")
         return json({ error: "Not found." }, 404);
       try {
-        return await this.execute(await request.json<BrowserCommand>());
+        const { owner, ...command } = await request.json<BrowserCommand & { owner?: string }>();
+        return await this.execute(command as BrowserCommand, owner);
       } catch (error) {
         return json(
           {
@@ -210,6 +215,12 @@ export class BrowserSession extends DurableObject<Env> {
     if (!this.env.BROWSER) throw new BrowserCommandError("Browser Rendering is not configured.");
     const { default: puppeteer } = await import("@cloudflare/puppeteer");
     return puppeteer.connect(this.env.BROWSER, remoteId);
+  }
+
+  /** A person who controls an employee's browser gets the long wait. Use never makes a wait shorter. */
+  private deadline(session: Session): number {
+    const wait = session.profile && session.controller ? PERSON_WAIT_MS : IDLE_MS;
+    return Math.max(session.expiresAt, Date.now() + wait);
   }
 
   private async save(session: Session, expiresAt = session.expiresAt) {
@@ -344,14 +355,17 @@ export class BrowserSession extends DurableObject<Env> {
 
   private async restoreProfileState(session: Session, page: Page, origin: string) {
     if (!session.profile || !this.env.AGENT_AUDIT || !origin.startsWith("https:")) return;
-    const state = await loadBrowserProfileState(
+    // A sign-in can end on another address of the site, and its cookies are saved under that one.
+    const states = await loadBrowserProfileStates(
       { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT },
       session.profile,
       origin,
     );
-    if (!state?.cookies.length || typeof page.setCookie !== "function") return;
-    await page.setCookie(...state.cookies);
-    session.profileStateDigest = await cookieStateDigest(state.cookies);
+    const cookies = states.flatMap((state) => state.cookies);
+    if (!cookies.length || typeof page.setCookie !== "function") return;
+    await page.setCookie(...cookies);
+    const opened = states.find((state) => state.origin === origin);
+    if (opened) session.profileStateDigest = await cookieStateDigest(opened.cookies);
   }
 
   private resolveRef(
@@ -500,7 +514,11 @@ export class BrowserSession extends DurableObject<Env> {
     return { recording: false, steps: recording.steps.length, skillId, instructions };
   }
 
-  private async open(command: Extract<BrowserCommand, { kind: "open" }>, existing?: Session) {
+  private async open(
+    command: Extract<BrowserCommand, { kind: "open" }>,
+    owner: string | undefined,
+    existing?: Session,
+  ) {
     if (!this.env.BROWSER) throw new BrowserCommandError("Browser Rendering is not configured.");
     let target: URL;
     try {
@@ -521,7 +539,7 @@ export class BrowserSession extends DurableObject<Env> {
       expiresAt,
       origin: target.origin,
       site: browserSite(target.hostname),
-      ...(command.profile ? { profile: command.profile } : {}),
+      ...(command.profile ? { profile: command.profile, ...(owner ? { owner } : {}) } : {}),
     };
     let browser: Browser | undefined;
     try {
@@ -1228,7 +1246,7 @@ export class BrowserSession extends DurableObject<Env> {
     return [credentials.password, credentials.totpSecret, code];
   }
 
-  private async execute(command: BrowserCommand): Promise<Response> {
+  private async execute(command: BrowserCommand, owner?: string): Promise<Response> {
     if (command.kind.startsWith("secret-"))
       return this.executeSecret(command as Extract<BrowserCommand, { kind: `secret-${string}` }>);
     if (command.kind.startsWith("chrome-"))
@@ -1241,7 +1259,8 @@ export class BrowserSession extends DurableObject<Env> {
     const human = command.kind === "control" || command.kind === "frame";
     if (session?.controller && !human && command.kind !== "end")
       throw new BrowserCommandError(PAUSED);
-    if (command.kind === "open") return this.open(command, session);
+    if (session?.owner && session.owner !== owner && !human) throw new BrowserCommandError(IN_USE);
+    if (command.kind === "open") return this.open(command, owner, session);
     if (!session) {
       if (command.kind === "frame")
         return json({ state: (await this.ctx.storage.get("closed")) ? "closed" : "none" });
@@ -1265,7 +1284,9 @@ export class BrowserSession extends DurableObject<Env> {
         const controller = command.control.action === "takeover" ? command.actor : undefined;
         if (controller !== session.controller) {
           session = { ...session, controller, approval: undefined };
-          await this.save(session, Date.now() + IDLE_MS);
+          const expiresAt = this.deadline(session);
+          await this.save(session, expiresAt);
+          session = { ...session, expiresAt };
           await this.receipt(
             command.actor,
             command.runId,
@@ -1306,7 +1327,7 @@ export class BrowserSession extends DurableObject<Env> {
         throw new BrowserCommandError("Take over the browser before sending input.");
     }
     if (command.kind !== "frame") {
-      const expiresAt = Math.max(session.expiresAt, Date.now() + IDLE_MS);
+      const expiresAt = this.deadline(session);
       await this.save(session, expiresAt);
       session = { ...session, expiresAt };
     }
