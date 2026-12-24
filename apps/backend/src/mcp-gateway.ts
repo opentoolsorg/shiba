@@ -87,6 +87,8 @@ export interface ToolEmployeeContext {
   orgId: string;
   employeeId: string;
   conversationId?: string;
+  /** The employee policy allowed this exact call: a person approved it, or the tool is on Auto. */
+  approved?: true;
 }
 
 /** Per-call context a tool handler receives alongside its args. */

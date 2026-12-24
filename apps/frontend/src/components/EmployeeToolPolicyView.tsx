@@ -5,13 +5,13 @@ import { ToolSetupList } from "./SetupCards";
 import { PageHeader, SkeletonLines, StatusNotice } from "./surface";
 import type { AgentPrincipal } from "../types";
 import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
-import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection } from "@shiba/shared";
+import { EMPLOYEE_TOOL_NAMES, integrationProviderConnectionsResponseSchema, type EmployeeToolName, type IntegrationProviderConnection } from "@shiba/shared";
 import { RadioControl, RadioGroupRoot } from "./ui/Controls";
 import { useRouter } from "@tanstack/react-router";
 import { readEmployeeToolPolicyRequest, withToolPolicyEmployee, type EmployeeToolPolicyRequest } from "../employee-tool-policy-link";
 import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
-type Capability = "browser_open" | "browser_read" | "browser_snapshot" | "browser_click" | "browser_type" | "browser_run_steps" | "browser_close" | "gmail_read" | "run_status" | "queue_run" | "send_email" | "knowledge_search" | "knowledge_read" | "notes_list" | "notes_read" | "notes_write" | "tasks_list" | "tasks_create" | "tasks_update" | "tasks_comment" | "publish_page" | "integrations.search_actions" | "integrations.execute";
+type Capability = EmployeeToolName;
 type Role = "owner" | "admin" | "operator" | "member" | "viewer";
 interface Employee { id: string; slug: string; version: number; config: { name: string } }
 interface Grant { subjectType: string; subjectId: string; capabilityId: string; resourceId: string; lifecycle: string }
@@ -49,10 +49,11 @@ const CAPABILITIES: CapabilityEntry[] = [
   { id: "browser_open", group: "execute", label: "Open employee browser profile", scope: "api:read", description: "Open pages using this employee's encrypted exact-origin browser profile. The grant resource is the employee ID.", resource: "Employee ID" },
   { id: "browser_read", group: "execute", label: "Read employee browser pages", scope: "api:read", description: "Read redacted page text from the employee browser profile.", resource: "Employee ID" },
   { id: "browser_snapshot", group: "execute", label: "Snapshot employee browser pages", scope: "api:read", description: "Refresh redacted semantic element references for the employee browser profile.", resource: "Employee ID" },
-  { id: "browser_click", group: "execute", label: "Click employee browser pages", scope: "sandbox:exec", description: "Click fresh approved browser snapshot references or selectors.", resource: "Employee ID" },
+  { id: "browser_screenshot", group: "execute", label: "Save employee browser pictures", scope: "api:read", description: "Save a picture of the open page to Outputs. Disabled after a saved sign-in.", resource: "Employee ID" },
+  { id: "browser_click", group: "execute", label: "Click employee browser pages", scope: "sandbox:exec", description: "Click one element on the open page. An approval covers that exact element, also a submit button.", resource: "Employee ID" },
   { id: "browser_type", group: "execute", label: "Type in employee browser pages", scope: "sandbox:exec", description: "Type into approved non-credential browser fields. Credential use stays in saved sign-in or human takeover.", resource: "Employee ID" },
   { id: "browser_run_steps", group: "execute", label: "Run employee browser steps", scope: "sandbox:exec", description: "Run a bounded approved batch of declarative browser actions. Disabled after saved sign-in.", resource: "Employee ID" },
-  { id: "browser_close", group: "execute", label: "Close employee browser", scope: "api:write", description: "Close the active employee browser session while retaining its encrypted profile state.", resource: "Employee ID" },
+  { id: "browser_close", group: "execute", label: "Close employee browser", scope: "api:write", description: "Close the employee's browser so that another conversation can use it. Saved sign-ins stay.", resource: "Employee ID" },
   { id: "gmail_read", group: "discover", label: "Read selected Gmail messages", scope: "gmail:read", description: "Read only message IDs selected here from your connected Gmail account. This does not grant mailbox search to the employee.", resource: "Selected Gmail message" },
   { id: "run_status", group: "discover", label: "Read run status", scope: "runs:read", description: "Read status for an explicitly granted run ID.", resource: "Run ID" },
   { id: "knowledge_search", group: "discover", workspaceScoped: true, label: "Search workspace knowledge", scope: "knowledge:read", description: "Search uploaded files and notes visible to the selected actor. Personal sources remain owner-only; the exact grant resource is workspace.", resource: "Knowledge scope" },
@@ -87,7 +88,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
   const [role, setRole] = useState<Role>("member");
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [selected, setSelected] = useState<Capability[]>([]);
-  const [resources, setResources] = useState<Record<Capability, string>>({ browser_open: "", browser_read: "", browser_snapshot: "", browser_click: "", browser_type: "", browser_run_steps: "", browser_close: "", gmail_read: "", run_status: "", queue_run: "", send_email: "", knowledge_search: "", knowledge_read: "", notes_list: "", notes_read: "", notes_write: "", tasks_list: "", tasks_create: "", tasks_update: "", tasks_comment: "", publish_page: "", "integrations.search_actions": "", "integrations.execute": "" });
+  const [resources, setResources] = useState(() => Object.fromEntries(EMPLOYEE_TOOL_NAMES.map((name) => [name, ""])) as Record<Capability, string>);
   const [appConnections, setAppConnections] = useState<IntegrationProviderConnection[]>([]);
   const [appConnectionsError, setAppConnectionsError] = useState<string | null>(null);
   const [appConnectionsLoading, setAppConnectionsLoading] = useState(true);
