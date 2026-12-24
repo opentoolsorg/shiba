@@ -31,7 +31,7 @@ export function IntegrationsSetupCard({ workspaceId }: { workspaceId?: string })
   if (!catalog) return null;
   return (
     <div className="space-y-4 border-b border-(--border-1) px-4 py-4 lg:px-8">
-      <section aria-labelledby="integrations-setup-title" className="border border-(--border-1) bg-(--card) p-4">
+      <section aria-labelledby="integrations-setup-title" className="rounded-(--radius-card) border border-(--border-1) bg-(--card) p-4">
         <h3 id="integrations-setup-title" className="text-sm font-semibold">{catalog.setup.title}</h3>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-(--muted-foreground-2)">
           {catalog.setup.steps.map((step) => <li key={step}>{step}</li>)}
@@ -40,12 +40,12 @@ export function IntegrationsSetupCard({ workspaceId }: { workspaceId?: string })
       </section>
       <ul aria-label="Featured apps" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {catalog.items.map((item) => (
-          <li key={item.id} data-testid={`featured-app-${item.id}`} className="flex items-start gap-3 border border-(--border-1) bg-(--card) p-3">
+          <li key={item.id} data-testid={`featured-app-${item.id}`} className="flex items-start gap-3 rounded-lg border border-(--border-1) bg-(--card) p-3">
             <Logo item={item} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{item.name}</span>
-                <span className="border border-(--border-1) px-1.5 text-[12px] text-(--muted-foreground-2)">Needs setup</span>
+                <span className="rounded-full border border-(--border-1) px-1.5 text-[12px] text-(--muted-foreground-2)">Needs setup</span>
               </div>
               <p className="mt-0.5 text-xs text-(--muted-foreground-2)">{item.description}</p>
             </div>

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { BootstrapVerificationError, confirmBootstrapVerification, getBootstrapVerificationStatus, requestBootstrapVerification, type BootstrapVerificationStatus } from "../bootstrap-verification-client";
+import { viewButtonClass } from "./ui/button-classes";
 
-const button = "min-h-11 rounded-button border border-(--border-1) px-3 text-sm disabled:opacity-50 aria-disabled:opacity-50";
+const button = "min-h-11 rounded-full border border-(--border-1) px-3 text-sm disabled:opacity-50 aria-disabled:opacity-50";
 const safeError = (error: unknown) => error instanceof BootstrapVerificationError ? error.message : "Verification could not be reached. Try again after checking your account.";
 
 interface VerificationPanelProps {

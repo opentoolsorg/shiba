@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { OperationalInboxItem, OperationalInboxResponse } from "@shiba/shared";
 import { isViewListedForScope, navigationLabel } from "../app-navigation";
 import type { RuntimeApproval } from "../components/bot/RuntimeApprovals";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { teamWorkNeedsYouReason, type TeamWorkItem, type TeamWorkNeedsReason } from "../team-work-items";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import type { StoredApproval } from "../types";
@@ -89,7 +89,8 @@ export function useNeedsYouSources(enabled: boolean, workspaceId: string, actorI
     const controller = new AbortController();
     const load = async () => {
       const sources: Source[] = ownsRuns ? ["requests", "questions", "problems"] : ["requests", "problems"];
-      const results = await Promise.allSettled(sources.map((source) => readSource(source, workspaceId, controller.signal)));
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)]);
+      const results = await Promise.allSettled(sources.map((source) => readSource(source, workspaceId, signal)));
       if (controller.signal.aborted) return;
       loadedScope.current = scope;
       setState((previous) => ({

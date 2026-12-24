@@ -100,7 +100,7 @@ export function MarkdownPreview({ source, allowMailto = true, words = (text) => 
       for (index += 2; TABLE_ROW.test(lines[index] ?? ""); index += 1) rows.push(cellsOf(lines[index] ?? ""));
       // The loop adds one again, and the line after the table still has to be read.
       index -= 1;
-      const cell = "border border-(--border-1) px-2 py-1 text-left align-top";
+      const cell = "rounded-lg border border-(--border-1) px-2 py-1 text-left align-top";
       blocks.push(
         <div key={`t${blocks.length}`} className="max-w-full overflow-x-auto">
           <table className="border-collapse text-[0.95em]">
@@ -147,7 +147,7 @@ export function MarkdownPreview({ source, allowMailto = true, words = (text) => 
 
 const LABEL = "text-[12px] font-semibold text-(--muted-foreground-1)";
 const ADD_BUTTON =
-  "inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 rounded-md px-2 text-sm text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) transition-colors motion-reduce:transition-none";
+  "inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 rounded-full px-2 text-sm text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) transition-colors motion-reduce:transition-none";
 const ICON_BUTTON =
   "inline-flex items-center justify-center shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-md text-(--muted-foreground-3) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)";
 const INPUT =

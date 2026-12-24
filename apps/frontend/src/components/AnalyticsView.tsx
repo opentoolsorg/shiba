@@ -235,7 +235,7 @@ export function AnalyticsView({
               type="button"
               onClick={() => onNavigate("tasks")}
               aria-label="New task"
-              className="flex h-8 items-center gap-1.5 rounded-lg bg-(--border-1) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--border-3) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
+              className="flex h-8 items-center gap-1.5 rounded-full bg-(--border-1) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--border-3) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
             >
               <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
               <span>New task</span>

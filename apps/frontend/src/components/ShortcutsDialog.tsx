@@ -116,7 +116,7 @@ export function ShortcutsDialog({
         </DialogBody>
 
         <DialogFooter className="border-(--border-1) bg-(--panel) px-5 py-3">
-          <DialogClose className="min-h-11 rounded-lg bg-(--fg) px-3.5 text-xs font-medium text-(--bg) transition-colors hover:opacity-90">
+          <DialogClose className="min-h-11 rounded-full bg-(--primary) px-3.5 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) transition-colors">
             Done
           </DialogClose>
         </DialogFooter>

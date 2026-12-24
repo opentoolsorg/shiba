@@ -154,7 +154,7 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
       />;
 }
 
-const quietClass = "min-h-11 rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring)";
+const quietClass = "min-h-11 rounded-full px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 function StartFrame({ title, detail, onHide, headingRef, children }: { title: string; detail: string; onHide: () => void; headingRef?: RefObject<HTMLHeadingElement | null>; children: JSX.Element }): JSX.Element {
   const titleId = useId();

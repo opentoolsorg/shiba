@@ -72,8 +72,8 @@ export function EmployeeImportDialog({ open, onOpenChange, workspaceId, onImport
         <details className="mt-4 border-t border-(--border-1) pt-3">
           <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">Paste import</summary>
           <p className="my-2 text-xs text-(--muted-foreground-2)">Paste a Shiba template pack or complete employee bundle. Complete bundles require an instruction and skill review before creating an archived employee. Legacy packs create employee configuration only; their skill and plugin names are recommendations.</p>
-          <textarea aria-label="Template pack JSON" value={importText} onChange={(event) => setImportText(event.target.value)} rows={5} className="w-full border border-(--border-1) bg-(--bg) p-2 font-mono text-xs" placeholder="Paste template pack or employee bundle JSON" />
-          <button type="button" disabled={busy || !importText.trim()} onClick={() => void importPack()} className="mt-2 min-h-11 border border-(--accent-border) px-3 py-1.5 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">{busy ? "Importing…" : "Create employee from pack"}</button>
+          <textarea aria-label="Template pack JSON" value={importText} onChange={(event) => setImportText(event.target.value)} rows={5} className="w-full rounded-(--radius-control) border border-(--border-1) bg-(--bg) p-2 font-mono text-xs" placeholder="Paste template pack or employee bundle JSON" />
+          <button type="button" disabled={busy || !importText.trim()} onClick={() => void importPack()} className="mt-2 min-h-11 rounded-full border border-(--accent-border) px-4 py-1.5 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">{busy ? "Importing…" : "Create employee from pack"}</button>
         </details>
       </DialogBody>
     </DialogContent>

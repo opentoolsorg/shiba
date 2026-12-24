@@ -28,7 +28,7 @@ export function RunFailureDetails({
         Show technical details
       </summary>
       <section aria-label="Technical failure details">
-        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-2 font-mono text-[12px] text-(--muted-foreground-1)">
+        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-(--border-1) p-2 font-mono text-[12px] text-(--muted-foreground-1)">
           {text}
         </pre>
       </section>

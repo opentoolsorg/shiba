@@ -85,7 +85,7 @@ function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex h-8 items-center gap-0.5 rounded-lg bg-(--panel) p-0.5"
+      className="flex h-8 items-center gap-0.5 rounded-full bg-(--panel) p-0.5"
     >
       {options.map((option) => (
         <button
@@ -94,7 +94,7 @@ function SegmentedControl<T extends string>({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={
-            "flex h-7 items-center justify-center rounded px-2.5 text-[12px] font-medium transition " +
+            "flex h-7 items-center justify-center rounded-full px-2.5 text-[12px] font-medium transition " +
             (value === option.value
               ? "bg-(--card) text-(--fg) shadow-card"
               : "text-(--muted-foreground-1) hover:text-(--fg)")
@@ -462,7 +462,7 @@ export function ActivityReportView({
             type="button"
             onClick={reload}
             aria-label="Refresh report"
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
           >
             Refresh
           </button>

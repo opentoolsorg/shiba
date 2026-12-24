@@ -193,11 +193,11 @@ const READINESS_TABS: ReadonlyArray<readonly [ReadinessFilter, string]> = [
 const VISIBLE_DOMAIN_CHIPS = 4;
 const HOME_CATEGORY_PREVIEW = 3;
 const ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--text-link) transition-colors hover:bg-(--card-hover) disabled:opacity-50";
+  "inline-flex min-h-11 shrink-0 items-center rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--text-link) transition-colors hover:bg-(--card-hover) disabled:opacity-50";
 const PRIMARY_ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-button bg-(--fg) px-3 text-xs font-medium text-(--bg) transition-opacity hover:opacity-90 disabled:opacity-50";
+  "inline-flex min-h-11 shrink-0 items-center rounded-full bg-(--primary) px-3 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) transition-opacity disabled:opacity-50";
 const TOOLBAR_BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) disabled:opacity-50";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) disabled:opacity-50";
 
 function rowDomain(row: DisplayRow): IntegrationDomain | undefined {
   return row.providerItem?.domain ?? row.entry?.domain;
@@ -739,7 +739,7 @@ function ScopedIntegrationCatalogDirectory({
                 <RoleCapabilityFilter value={role} onChange={setRole} />
                 <label className="flex min-w-0 flex-col gap-1 text-xs text-(--muted-foreground-2)">
                   Sort by
-                  <select aria-label="Sort by" value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className="min-h-11 border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg)">
+                  <select aria-label="Sort by" value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className="min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg)">
                     <option value="recommended">Recommended</option>
                     <option value="name">Name (A–Z)</option>
                     <option value="status">Setup status</option>

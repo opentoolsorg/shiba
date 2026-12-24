@@ -30,7 +30,7 @@ export interface EmployeeBoardProps {
 }
 
 const SHOWN = 8;
-const QUIET = "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const QUIET = "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const problemOf = (surface: EmployeeSurfaceSummary | undefined) => surface?.places.find((place) => place.problem)?.problem ?? null;
 
 /** False only when the server says that this person may look at the employee and not write to it. */

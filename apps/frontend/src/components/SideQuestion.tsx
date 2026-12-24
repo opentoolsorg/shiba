@@ -12,7 +12,7 @@ export function SideQuestion({ employeeId, threadId }: { employeeId: string; thr
     return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
   }, [open]);
   return <div className="xl:relative" ref={root}>
-    <button type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)} className="min-h-11 rounded-lg px-2 text-sm text-(--muted-foreground-1) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 touch:min-h-11">Ask on the side</button>
+    <button type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)} className="min-h-11 rounded-full px-2 text-sm text-(--muted-foreground-1) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 touch:min-h-11">Ask on the side</button>
     {open ? <SideQuestionDialog key={`${employeeId}:${threadId}`} employeeId={employeeId} threadId={threadId} onClose={() => setOpen(false)} /> : null}
   </div>;
 }
@@ -47,7 +47,7 @@ function SideQuestionDialog({ employeeId, threadId, onClose }: { employeeId: str
     {error ? <p role="alert" className="mb-2 text-(--destructive)">{error}</p> : null}
     <form onSubmit={(event) => { event.preventDefault(); void ask(); }} className="flex gap-2">
       <input ref={input} aria-label="Side question" maxLength={4000} value={question} onChange={(event) => setQuestion(event.target.value)} disabled={busy} className="min-w-0 flex-1 rounded-lg border border-(--border-1) bg-(--bg) px-2 py-2" />
-      <button type="submit" disabled={busy || !question.trim()} className="rounded-lg px-2 py-2 hover:bg-(--secondary) disabled:opacity-50">{busy ? "Asking…" : "Ask"}</button>
+      <button type="submit" disabled={busy || !question.trim()} className="rounded-full px-2 py-2 hover:bg-(--secondary) disabled:opacity-50">{busy ? "Asking…" : "Ask"}</button>
     </form>
   </section>;
 }

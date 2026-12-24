@@ -60,7 +60,7 @@ describe("approvals single owner", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { result } = renderHook(() => useApprovalsState(1, true, true));
     await waitFor(() => expect(result.current.approvals.length).toBe(1));
-    expect(fetchMock).toHaveBeenCalledWith("/api/approvals", { credentials: "same-origin", cache: "no-store", headers: {} });
+    expect(fetchMock).toHaveBeenCalledWith("/api/approvals", { credentials: "same-origin", cache: "no-store", headers: {}, signal: expect.any(AbortSignal) });
     vi.unstubAllGlobals();
   });
 
@@ -199,7 +199,7 @@ describe("approvals single owner", () => {
     const fetchMock = stubApprovalsFetch();
     const { result } = renderHook(() => useApprovalsState(1, true, false, { scope: PERSONAL_APPROVAL_SCOPE }));
     await waitFor(() => expect(result.current.approvals.length).toBe(1));
-    expect(fetchMock).toHaveBeenCalledWith("/api/approvals", { credentials: "same-origin", cache: "no-store", headers: {} });
+    expect(fetchMock).toHaveBeenCalledWith("/api/approvals", { credentials: "same-origin", cache: "no-store", headers: {}, signal: expect.any(AbortSignal) });
     await act(async () => {
       await result.current.decisions.decide(pending, true);
     });

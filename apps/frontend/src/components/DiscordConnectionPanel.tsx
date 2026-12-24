@@ -12,7 +12,7 @@ import { ToneChip, type ChipTone } from "./ToneChip";
 
 const GUILD_PARAM = "discordGuild";
 const BUTTON_BASE =
-  "inline-flex min-h-11 items-center justify-center rounded-button border px-3 text-[12px] font-mono font-medium transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8";
+  "inline-flex min-h-11 items-center justify-center rounded-full border px-3 text-[12px] font-mono font-medium transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8";
 const SECONDARY_BUTTON = `${BUTTON_BASE} border-(--border-1) bg-(--card) text-(--fg) hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)]`;
 const PRIMARY_BUTTON = `${BUTTON_BASE} border-(--accent-border) bg-(--primary) text-(--primary-text) shadow-card hover:opacity-90`;
 const DANGER_BUTTON = `${BUTTON_BASE} border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-(--destructive-soft) text-(--destructive)`;
@@ -257,7 +257,7 @@ function ServerRow({
   const showReconnect = canAuthorize && (row.state !== "active" || !row.commandsRegistered);
   const chip = STATE_CHIP[row.state];
   return (
-    <li className="space-y-1.5 border border-(--border-1) bg-(--card) px-3 py-2.5" data-testid={`discord-guild-${row.guildId}`}>
+    <li className="space-y-1.5 rounded-lg border border-(--border-1) bg-(--card) px-3 py-2.5" data-testid={`discord-guild-${row.guildId}`}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -331,7 +331,7 @@ export function DiscordConnectionPanel({ connection }: { connection: DiscordConn
     <div className="space-y-3" data-testid="discord-connection-panel">
       <p>Run commands and progress posts in Discord.</p>
       {notice ? (
-        <div role="status" className={`flex flex-wrap items-center justify-between gap-2 border px-3 py-2 text-(--fg) ${NOTICE[notice.result].tone}`}>
+        <div role="status" className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-(--fg) ${NOTICE[notice.result].tone}`}>
           <span>{NOTICE[notice.result].text(noticeGuild)}</span>
           <button type="button" className={SECONDARY_BUTTON} onClick={connection.dismissNotice}>
             Dismiss
@@ -349,7 +349,7 @@ export function DiscordConnectionPanel({ connection }: { connection: DiscordConn
       ) : null}
       {status && missing.length > 0 ? (
         <div
-          className="space-y-2 border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-3 py-2.5 text-(--fg)"
+          className="space-y-2 rounded-lg border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-3 py-2.5 text-(--fg)"
           data-testid="discord-setup-required"
         >
           <p className="font-semibold">Missing deployment settings</p>
@@ -362,7 +362,7 @@ export function DiscordConnectionPanel({ connection }: { connection: DiscordConn
             ))}
           </ul>
           <p>Set these as Worker secrets, then paste this Interactions Endpoint URL into the Discord developer portal:</p>
-          <code className="block select-all break-all border border-(--border-1) bg-(--card) px-2 py-1 font-mono text-[12px]">
+          <code className="block select-all break-all rounded-md border border-(--border-1) bg-(--card) px-2 py-1 font-mono text-[12px]">
             {status.interactionsUrl}
           </code>
         </div>

@@ -1,9 +1,10 @@
 import { useEffect, useState, type JSX } from "react";
 import type { EmployeeAccessGrant, EmployeeAccessLevel, EmployeeAccessSettings as Settings } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
+import { fieldClass } from "./ui/button-classes";
 
 const levels: EmployeeAccessLevel[] = ["none", "view", "chat", "manage"];
-const field = "min-h-11 border border-(--line) bg-(--card) px-3 text-xs";
+const field = `${fieldClass} sm:w-auto`;
 
 async function read<T>(response: Response): Promise<T> {
   const body = await response.json() as T & { error?: string };

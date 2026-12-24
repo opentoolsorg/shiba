@@ -43,12 +43,12 @@ export function AgentChatHeader({
   const count = participants.length;
 
   return (
-    <header className="relative flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-(--border-1) bg-(--chrome) px-4 py-1 sm:flex-nowrap">
+    <header className="@container relative flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-(--border-1) bg-(--chrome) px-4 py-1 sm:flex-nowrap">
       <div className={`flex min-w-0 items-center gap-2.5 ${thread ? "max-sm:w-full" : "flex-1"}`}>
       <nav aria-label="Breadcrumb" className="min-w-0">
         <ol className="flex min-w-0 items-center gap-1.5 text-sm text-(--muted-foreground-2)">
-          <li className="hidden shrink-0 sm:block">{workspaceLabel}</li>
-          <li aria-hidden="true" className="hidden sm:block"><ChevronRight className="size-3.5" /></li>
+          <li className="hidden shrink-0 @5xl:block">{workspaceLabel}</li>
+          <li aria-hidden="true" className="hidden @5xl:block"><ChevronRight className="size-3.5" /></li>
           <li className="shrink-0">
             {onOpenAgents ? (
               <button type="button" onClick={onOpenAgents} className="rounded hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Agents</button>
@@ -59,7 +59,7 @@ export function AgentChatHeader({
             <li className="shrink-0">
               <span className="flex items-center gap-2" title={agent.name}>
                 <AgentAvatar id={agent.id} name={agent.name} mascotPreset={agent.mascotPreset} look={agent.look} avatar={agent.avatar} role={agent.role} size={20} decorative />
-                <span className="max-w-24 truncate sm:max-w-40">{agent.name}</span>
+                <span className="max-w-24 truncate @2xl:sr-only @5xl:not-sr-only @5xl:max-w-40 @5xl:truncate">{agent.name}</span>
               </span>
             </li>
           ) : null}

@@ -1,6 +1,7 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { externalMcpErrorMessage } from "../external-mcp-errors";
 import type { AgentPrincipal } from "../types";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
 interface ExternalTool {
   id: string;
@@ -47,10 +48,8 @@ interface ExternalApproval {
   status: string;
 }
 const base = "/api/v1/mcp/servers";
-const inputClass =
-  "w-full border border-(--border-1) bg-(--panel) px-3 py-2 text-xs text-(--fg) focus:border-(--accent-border) focus:outline-none";
-const buttonClass =
-  "border border-(--border-1) bg-(--panel) px-3 py-2 text-[12px] font-mono text-(--fg) hover:border-(--accent-border) disabled:cursor-not-allowed disabled:opacity-50";
+const inputClass = fieldClass;
+const buttonClass = viewButtonClass;
 
 async function request<T>(url: string, init?: RequestInit, workspaceId?: string): Promise<T> {
   const headers = new Headers(init?.headers);
@@ -304,7 +303,7 @@ export function ExternalMcpManagement({ workspaceId }: { workspaceId?: string } 
       {error ? (
         <p
           role="alert"
-          className="border border-(--destructive) p-2 text-xs text-(--destructive)"
+          className="rounded-lg border border-(--destructive) p-2 text-xs text-(--destructive)"
         >
           {error}
         </p>
@@ -312,7 +311,7 @@ export function ExternalMcpManagement({ workspaceId }: { workspaceId?: string } 
       {notice ? (
         <p
           role="status"
-          className="border border-(--success) p-2 text-xs text-(--success-fg)"
+          className="rounded-lg border border-(--success) p-2 text-xs text-(--success-fg)"
         >
           {notice}
         </p>
@@ -366,12 +365,12 @@ export function ExternalMcpManagement({ workspaceId }: { workspaceId?: string } 
       </form>
 
       {!servers.length ? (
-        <div className="border border-dashed border-(--border-1) p-4 text-center text-xs text-(--muted-foreground-2)">
+        <div className="rounded-lg border border-dashed border-(--border-1) p-4 text-center text-xs text-(--muted-foreground-2)">
           No external MCP servers registered. The built-in Shiba gateway is separate.
         </div>
       ) : null}
       {servers.map((server) => (
-        <article key={server.id} className="space-y-3 border border-(--border-1) p-4">
+        <article key={server.id} className="space-y-3 rounded-(--radius-card) border border-(--border-1) p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-xs font-semibold text-(--fg)">{server.name}</h3>

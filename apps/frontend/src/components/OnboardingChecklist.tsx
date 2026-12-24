@@ -56,7 +56,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
     <li key={id}>
       <button type="button" onClick={() => { setOpen(false); openItem(); }}
         className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-(--fg) hover:bg-(--secondary)">
-        <span aria-hidden className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${checked ? "border-transparent bg-(--fg) text-(--bg)" : "border-(--border-1)"}`}>
+        <span aria-hidden className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${checked ? "border-transparent bg-(--primary) text-(--primary-text) hover:bg-(--button-primary-hover)" : "border-(--border-1)"}`}>
           {checked ? <Check className="size-2.5" strokeWidth={3} /> : null}
         </span>
         <span className={checked ? "text-(--muted-foreground-2) line-through" : ""}>{title}</span>
@@ -103,7 +103,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
         <div role="status" className="pointer-events-none absolute bottom-0 left-(--shiba-menu-w) z-50 w-60 rounded-(--radius-panel) border border-(--border-1) bg-(--card) p-3 text-xs shadow-lg">
           <p className="text-[13px] font-medium text-(--fg)">Your setup checklist lives here</p>
           <p className="mt-1 text-(--muted-foreground-2)">Finish the remaining setup steps whenever you are ready.</p>
-          <button type="button" className="pointer-events-auto mt-2 rounded-md border border-(--border-1) px-2 py-1 text-(--fg)"
+          <button type="button" className="pointer-events-auto mt-2 rounded-full border border-(--border-1) px-2 py-1 text-(--fg)"
             onClick={() => update((current) => ({ ...current, tooltipSeen: true }))}>Got it</button>
         </div>
       ) : null}

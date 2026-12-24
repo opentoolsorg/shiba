@@ -49,7 +49,7 @@ function Preview({ src, name, mime, downloadHref }: { src: string; name: string;
   if (kind === "image") {
     return (
       <figure className="flex flex-col gap-1">
-        <img src={src} alt={name} loading="lazy" className="max-h-56 w-full border border-(--border-1) bg-(--panel-2) object-contain" />
+        <img src={src} alt={name} loading="lazy" className="max-h-56 w-full rounded-lg border border-(--border-1) bg-(--panel-2) object-contain" />
         {downloadHref ? <a href={downloadHref} download={name} className="w-fit text-[12px] text-(--text-link) underline">Download {name}</a> : null}
       </figure>
     );
@@ -238,7 +238,7 @@ export function BotLibraryTab({
               type="button"
               disabled={busy || atCap}
               onClick={() => setPickerOpen(true)}
-              className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-3 text-[12px] text-(--fg) disabled:opacity-50"
+              className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-3 text-[12px] text-(--fg) disabled:opacity-50"
             >
               <Paperclip aria-hidden="true" className="size-3.5" />Attach a file
             </button>
@@ -270,7 +270,7 @@ export function BotLibraryTab({
                 <li key={runId} className="rounded-md border border-(--border-1) bg-(--card) px-3 py-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-(--fg)">{runId.slice(0, 12)}</p>
-                    <span className="shrink-0 border border-(--border-1) px-1.5 py-0.5 font-mono text-[12px] text-(--muted-foreground-2)">{first?.runStatus}</span>
+                    <span className="shrink-0 rounded-full border border-(--border-1) px-1.5 py-0.5 font-mono text-[12px] text-(--muted-foreground-2)">{first?.runStatus}</span>
                   </div>
                   <ul className="mt-1 flex flex-col gap-1">
                     {outputs.map((output) => {
@@ -396,7 +396,7 @@ function BotDeliverablesSection({ canEdit, deliverables, onSave, onLibraryNotice
             placeholder="report.md"
             className={`${FIELD_CLASS} flex-1 font-mono`}
           />
-          <button type="button" disabled={busy || !draft.trim()} onClick={add} className="min-h-9 rounded-md border border-(--border-1) bg-(--card) px-3 text-[12px] disabled:opacity-50">
+          <button type="button" disabled={busy || !draft.trim()} onClick={add} className="min-h-9 rounded-full border border-(--border-1) bg-(--card) px-3 text-[12px] disabled:opacity-50">
             Add
           </button>
         </div>

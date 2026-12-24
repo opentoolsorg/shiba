@@ -3,12 +3,13 @@ import { Copy, KeyRound, Plus } from "lucide-react";
 import { type FormEvent, type JSX, useEffect, useId, useRef, useState } from "react";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { ToneChip } from "./ToneChip";
+import { dangerButtonClass, fieldClass, primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 type SavedLogin = { id: string; origin: string; label: string; username: string };
 type LoginFields = Partial<Omit<SavedLogin, "id"> & { password: string; totpSecret: string | null }>;
 
-const BUTTON = "inline-flex min-h-11 items-center gap-1.5 border border-(--line) bg-(--card) px-3 py-2 text-xs font-medium text-(--ink) [@media(hover:hover)]:hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
-const FIELD = "min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) px-3 text-sm text-(--ink) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const BUTTON = viewButtonClass;
+const FIELD = fieldClass;
 
 function loginOrigin(value: string): string | null {
   if (!/^https:\/\/[^/?#]+\/?$/i.test(value)) return null;
@@ -189,7 +190,7 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
   };
 
   return (
-    <section aria-labelledby={titleId} className="min-w-0 border border-(--line) bg-(--card)">
+    <section aria-labelledby={titleId} className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card)">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-(--line) px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -201,7 +202,7 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
           <p className="mt-1.5 text-sm text-(--ink-2)">Save sign-in details for one HTTPS site. Passwords and TOTP keys aren’t shown after saving.</p>
         </div>
         {canManage && !loadError ? (
-          <button type="button" className={`${BUTTON} border-(--accent-border) bg-(--primary) text-(--primary-text) [@media(hover:hover)]:hover:bg-(--primary) [@media(hover:hover)]:hover:opacity-90`}
+          <button type="button" className={primaryButtonClass}
             disabled={busy || loading || form === "new"} onClick={() => openForm("new")}>
             <Plus className="size-4" aria-hidden="true" /> Add login
           </button>
@@ -247,7 +248,7 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
                 </label> : null}
                 {edit ? <p className="text-xs text-(--ink-2) sm:col-span-2">Changing the site requires a new password and replacing or clearing the TOTP key.</p> : null}
                 <div className="flex flex-wrap gap-2 sm:col-span-2">
-                  <button type="submit" className={BUTTON}>{busy ? "Saving…" : "Save login"}</button>
+                  <button type="submit" className={primaryButtonClass}>{busy ? "Saving…" : "Save login"}</button>
                   <button type="button" className={BUTTON} onClick={() => openForm(null)}>Cancel</button>
                 </div>
               </fieldset>
@@ -265,7 +266,7 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
                 {confirmRemoveId === login.id ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-(--ink-2)">Remove this saved login?</span>
-                    <button type="button" className={`${BUTTON} text-(--destructive-fg)`} disabled={busy} onClick={() => { void mutate("DELETE", login.id); }}>Confirm remove</button>
+                    <button type="button" className={dangerButtonClass} disabled={busy} onClick={() => { void mutate("DELETE", login.id); }}>Confirm remove</button>
                     <button type="button" className={BUTTON} disabled={busy} onClick={() => setConfirmRemoveId(null)}>Cancel</button>
                   </div>
                 ) : <div className="flex flex-wrap gap-2">

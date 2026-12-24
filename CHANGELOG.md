@@ -176,6 +176,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
+- In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain finds many more facts. Before, it lost most facts about who owns what, who works on what and who reports to whom. In the last test with the real AI model, it found 185 of 192 facts in 54 texts.
@@ -234,6 +236,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
 - Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
 - Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.
 - Self-hosted installs deploy with Wrangler. The deploy command is now `pnpm deploy:worker`; `pnpm deploy:alchemy` is gone. Existing installs keep their data and run `pnpm run bootstrap` as before. If you use `ACCESS_EMAILS`, first add `CLOUDFLARE_API_TOKEN` to `.env`, with the deploy permissions and `Access: Apps and Policies Edit`. A deploy no longer removes Worker secrets that `.env` does not name. `SANDBOX_IMAGE` must now end with a digest. The sandbox has no container limit now. File processing, outgoing webhooks and email replies now work on these installs, so the first deploy also sends the messages that still wait in their queues.

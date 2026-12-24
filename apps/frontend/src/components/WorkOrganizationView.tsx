@@ -196,7 +196,7 @@ export function WorkOrganizationView({
             >
               Workspace employees{employees.length > 0 ? ` (${employees.length})` : ""}
             </h4>
-            {onHireEmployee && employees.length > 0 ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-(--radius-control) border border-(--border-2) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Hire employee</button> : null}
+            {onHireEmployee && employees.length > 0 ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-full border border-(--border-2) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Hire employee</button> : null}
           </div>
           {employees.length === 0 ? (
             <div
@@ -208,7 +208,7 @@ export function WorkOrganizationView({
               <p className={`max-w-xs text-xs leading-relaxed ${MUTED}`}>
                 AI employees you add to this workspace are listed here.
               </p>
-              {onHireEmployee ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-(--radius-control) border border-(--border-2) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Hire employee</button> : null}
+              {onHireEmployee ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-full border border-(--border-2) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Hire employee</button> : null}
             </div>
           ) : (
             <ul
