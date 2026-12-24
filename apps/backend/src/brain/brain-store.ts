@@ -989,7 +989,7 @@ export class BrainStore {
              GROUP BY object_entity_id HAVING COUNT(DISTINCT entity_id)>1) t
        JOIN brain_claims c ON c.workspace_id=? AND c.object_entity_id=t.object_entity_id
          AND c.status='current' AND c.predicate='owns'
-       ORDER BY t.newest DESC, t.object_entity_id, c.stated_at DESC, c.id LIMIT ? OFFSET ?`,
+       ORDER BY t.newest DESC, t.object_entity_id, c.stated_at DESC, c.id DESC LIMIT ? OFFSET ?`,
       )
       .bind(workspaceId, workspaceId, page.limit, page.offset)
       .all<BrainClaimRow>();
