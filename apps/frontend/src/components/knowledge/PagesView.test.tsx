@@ -107,23 +107,38 @@ describe("PagesView", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve public link" }).disabled).toBe(true);
   });
 
-  it("opens a page from the Library that the last list does not have yet", async () => {
+  describe("when the Library opens a page that the last list does not have yet", () => {
     const added = { ...detail, pageId: "page_added", title: "Hiring", pendingRequest: null, requests: [] };
-    const lists = [Promise.resolve(Response.json({ pages: [page], canApprove: true, publicLinksAllowed: true }))];
-    vi.stubGlobal("fetch", vi.fn((url: string) => url === "/api/pages"
-      ? lists.shift()
-      : Promise.resolve(Response.json({ page: url.endsWith("/page_added") ? added : detail }))));
-    const { unmount } = render(<PagesView />);
-    await screen.findByRole("heading", { level: 2, name: "Revenue" });
-    unmount();
+    const listOf = (...pages: unknown[]) => Response.json({ pages, canApprove: true, publicLinksAllowed: true });
 
-    let answerList = (_response: Response) => {};
-    lists.push(new Promise((resolve) => { answerList = resolve; }));
-    queueLibraryTarget({ view: "pages", id: "page_added" });
-    render(<PagesView />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Hiring" })).toBeTruthy();
-    await act(async () => answerList(Response.json({ pages: [page, added], canApprove: true, publicLinksAllowed: true })));
-    expect((await screen.findByRole("button", { name: /^Hiring/ })).getAttribute("aria-current")).toBe("page");
+    /** Shows Pages once with the old list. The next visit opens the added page and reads `nextList`. */
+    async function openAdded(nextList: () => Promise<Response>) {
+      let readList = async () => listOf(page);
+      vi.stubGlobal("fetch", vi.fn((url: string) => url === "/api/pages"
+        ? readList()
+        : Promise.resolve(Response.json({ page: url.endsWith("/page_added") ? added : detail }))));
+      const { unmount } = render(<PagesView />);
+      await screen.findByRole("heading", { level: 2, name: "Revenue" });
+      unmount();
+      readList = nextList;
+      queueLibraryTarget({ view: "pages", id: "page_added" });
+      render(<PagesView />);
+      expect(await screen.findByRole("heading", { level: 2, name: "Hiring" })).toBeTruthy();
+    }
+
+    it("keeps it while the new list loads", async () => {
+      let answerList = (_response: Response) => {};
+      await openAdded(() => new Promise((resolve) => { answerList = resolve; }));
+      await act(async () => answerList(listOf(page, added)));
+      expect((await screen.findByRole("button", { name: /^Hiring/ })).getAttribute("aria-current")).toBe("page");
+    });
+
+    it("keeps it when the new list cannot be read", async () => {
+      await openAdded(async () => Response.json({ error: "Try again soon." }, { status: 503 }));
+      // The client reads one more time after a second.
+      expect(await screen.findByText("Try again soon.", {}, { timeout: 4000 })).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Hiring");
+    });
   });
 
   it("shows the new version from the answer when the next read fails, and empties the file field", async () => {

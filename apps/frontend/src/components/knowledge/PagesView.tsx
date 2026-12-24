@@ -123,10 +123,10 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
     const { pages } = list.data;
     setSelectedId((current) => {
       // The last list can miss a page that the Library opens. Only a new list can say that it is gone.
-      if (current && (list.isFetching || pages.some((page) => page.pageId === current))) return current;
+      if (current && (list.isFetching || list.isError || pages.some((page) => page.pageId === current))) return current;
       return pages[0]?.pageId ?? null;
     });
-  }, [list.data, list.isFetching]);
+  }, [list.data, list.isFetching, list.isError]);
 
   const selectPage = (pageId: string) => {
     setSelectedId(pageId);
