@@ -130,6 +130,7 @@ import {
   OnboardingProgressClient,
 } from "./onboarding-progress-client";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
+import { reuseSame } from "./same-answer";
 import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
 import { useHostedPagesAvailable } from "./hosted-pages-menu";
@@ -980,6 +981,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const [taskHistoryItems, setTaskHistoryItems] = useState<TaskHistoryItem[]>([]);
   const [taskHistoryError, setTaskHistoryError] = useState<string | null>(null);
   const [taskHistoryLoading, setTaskHistoryLoading] = useState(false);
+  const [taskHistoryOpen, setTaskHistoryOpen] = useState(false);
   const [conversationMode, setConversationModeState] = useState<ConversationMode>(() =>
     readConversationMode("default"),
   );
@@ -2788,7 +2790,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         if (!response.ok)
           throw new Error(body.error ?? `Task history request failed: ${response.status}`);
         if (!cancelled) {
-          setTaskHistoryItems(Array.isArray(body.tasks) ? body.tasks : []);
+          const tasks = Array.isArray(body.tasks) ? body.tasks : [];
+          setTaskHistoryItems((current) => reuseSame(current, tasks));
           setTaskHistoryError(null);
         }
       } catch (error: unknown) {
@@ -6662,19 +6665,23 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
 
                       <details
                         className={`${runtimeMainEmployee || (taskHistoryItems.length === 0 && !taskHistoryLoading && !taskHistoryError) ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
+                        onToggle={(event) => setTaskHistoryOpen(event.currentTarget.open)}
                       >
                         <summary className="cursor-pointer select-none text-[12px] font-medium text-(--muted-foreground-2) transition-colors hover:text-(--fg)">
                           Task history · {taskHistoryItems.length}
                         </summary>
                         <div className="mt-3 max-h-[35vh] overflow-y-auto">
-                          <TaskHistory
-                            tasks={taskHistoryItems}
-                            loading={taskHistoryLoading}
-                            error={taskHistoryError}
-                            onRetry={retryTaskHistory}
-                            onCancel={cancelTaskHistory}
-                            onSelectRun={openRunInAnalytics}
-                          />
+                          {/* A closed list draws no rows: it can hold hundreds. */}
+                          {taskHistoryOpen ? (
+                            <TaskHistory
+                              tasks={taskHistoryItems}
+                              loading={taskHistoryLoading}
+                              error={taskHistoryError}
+                              onRetry={retryTaskHistory}
+                              onCancel={cancelTaskHistory}
+                              onSelectRun={openRunInAnalytics}
+                            />
+                          ) : null}
                         </div>
                       </details>
 
@@ -6730,7 +6737,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                             shown={threadHasWork && !runtimeMainEmployee}
                           />
                         ) : null}
-                        {chat.messages.length > 0 ? (
+                        {chat.messages.length > 0 && !runtimeMainEmployee ? (
                           <StepTimeline
                             messages={chat.messages}
                             isStreaming={chatStreaming}

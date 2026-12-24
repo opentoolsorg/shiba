@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { avatarLook, normalizeAgentAvatar, type AgentAvatarChoice, type AgentMascotLook, type CustomAgentMascotPreset } from "@shiba/shared";
 import { mascotExpression, resolveAgentLook, type AgentAvatarStatus } from "../agent-mascots";
 import { employeeRole, type EmployeeRole } from "../employee-roles";
@@ -22,7 +22,8 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "")).toUpperCase();
 }
 
-export function AgentAvatar({ id: actorId, name, size = 40, status, role, mascotPreset, look, avatar, live = true, imageSrc, decorative = false, className = "" }: {
+/** Memoized: the menu, the lists and the chats show the same few faces many times. */
+export const AgentAvatar = memo(function AgentAvatar({ id: actorId, name, size = 40, status, role, mascotPreset, look, avatar, live = true, imageSrc, decorative = false, className = "" }: {
   id: string;
   name: string;
   size?: number;
@@ -67,4 +68,4 @@ export function AgentAvatar({ id: actorId, name, size = 40, status, role, mascot
       {status && statusColor[status] ? <span role="img" aria-label={status} className={`absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${statusColor[status]} ${status === "working" ? "motion-safe:animate-pulse" : ""}`} /> : null}
     </span>
   );
-}
+});

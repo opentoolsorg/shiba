@@ -92,7 +92,7 @@ export function ExtensionSkillsView({
     setLoadError(null);
     try {
       const rows = await fetchExtensionSkills(view, { workspaceId, signal: controller.current.signal });
-      if (generation === loadGeneration.current) { keepAnswer(memoryKey, rows); setSkills(rows); }
+      if (generation === loadGeneration.current) setSkills(keepAnswer(memoryKey, rows));
     } catch (cause) {
       if (generation === loadGeneration.current) {
         forgetAnswers(memoryKey);

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
 import { useLiveRead, useWorkspaceEvents } from "../state/workspace-events";
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
+import { reuseSame } from "../same-answer";
 import { roomLinkUrl } from "../room-links";
 import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
@@ -1013,6 +1014,8 @@ function ScopedCollaborationView({
     for (const [messageId, { at }] of [...patches]) if (at <= startedAt) patches.delete(messageId);
     return { ...loaded, messages: addRoomMessages(loaded.messages, [...patches.values()].map(({ message }) => message)) };
   }, []);
+  /** Messages that did not change keep their object, so only new ones are drawn. */
+  const showRoomDetail = useCallback((next: RoomDetail) => setDetail((current) => reuseSame(current, next)), []);
   const [presence, setPresence] = useState<Array<{ actorId: string; label: string; state: PresenceState }>>([]);
   const [roomOwner, setRoomOwner] = useState("");
   const [openThreadId, setOpenThreadId] = useState("");
@@ -1234,7 +1237,7 @@ function ScopedCollaborationView({
       void api<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`)
         .then((loaded) => {
           if (!isCurrentRoomRead(epoch, roomId)) return;
-          setDetail(mergeRoomDetail(loaded, startedAt));
+          showRoomDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
         })
         .catch((cause) => {
@@ -1302,7 +1305,7 @@ function ScopedCollaborationView({
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         if (roomListTab === "room") keepAnswer(listKeyOf(memoryKey), availableRooms);
-        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
+        setRooms((current) => reuseSame(current, mergeRoomList(availableRooms, current, startedAt)));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
@@ -1322,7 +1325,7 @@ function ScopedCollaborationView({
           `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
         );
         if (!isCurrentRoomRead(epoch, selected)) return;
-        setDetail(mergeRoomDetail(loaded, startedAt));
+        showRoomDetail(mergeRoomDetail(loaded, startedAt));
         setDetailFailureRoomId(null);
         setError("");
         setRetryableError(false);
@@ -1336,7 +1339,7 @@ function ScopedCollaborationView({
         }
       }
     },
-    [api, isCurrentRoomRead, loseRoomAccess, roomListTab, mergeRoomList, mergeRoomDetail, memoryKey, keptRoom],
+    [api, isCurrentRoomRead, loseRoomAccess, roomListTab, mergeRoomList, mergeRoomDetail, showRoomDetail, memoryKey, keptRoom],
   );
 
   const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
@@ -1459,7 +1462,7 @@ function ScopedCollaborationView({
         const early = selected && (shown?.room.roomId !== selected || shown.fromLastVisit) ? { roomId: selected, read: readRoom(selected) } : null;
         early?.read.then((loaded) => {
           if (cancelled || !isCurrentRoomRead(epoch, early.roomId)) return;
-          setDetail(mergeRoomDetail(loaded, startedAt));
+          showRoomDetail(mergeRoomDetail(loaded, startedAt));
         }, (cause) => {
           if (!cancelled && isCurrentRoomRead(epoch, early.roomId) && isMembershipLost(cause)) loseRoomAccess(early.roomId);
         }).catch(() => {});
@@ -1468,7 +1471,7 @@ function ScopedCollaborationView({
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         if (roomListTab === "room") keepAnswer(listKeyOf(memoryKey), availableRooms);
-        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
+        setRooms((current) => reuseSame(current, mergeRoomList(availableRooms, current, startedAt)));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
@@ -1482,7 +1485,7 @@ function ScopedCollaborationView({
             setDetailFailureRoomId(null);
           const loaded = await (early?.roomId === selected ? early.read : readRoom(selected));
           if (cancelled || !isCurrentRoomRead(epoch, selected)) return;
-          setDetail(mergeRoomDetail(loaded, startedAt));
+          showRoomDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
           setError("");
           setRetryableError(false);
@@ -1513,7 +1516,7 @@ function ScopedCollaborationView({
       roomReadEpoch.current++;
       if (timer !== undefined) window.clearInterval(timer);
     };
-  }, [activeRoomId, api, isCurrentRoomRead, loseRoomAccess, roomListTab, workspaceId, workspaceLive, mergeRoomList, mergeRoomDetail, memoryKey]);
+  }, [activeRoomId, api, isCurrentRoomRead, loseRoomAccess, roomListTab, workspaceId, workspaceLive, mergeRoomList, mergeRoomDetail, showRoomDetail, memoryKey]);
 
   useEffect(() => {
     if (!activeRoomId) return;

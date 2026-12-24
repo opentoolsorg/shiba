@@ -4,6 +4,8 @@ import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type 
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
+import { useRowLimit } from "../../row-limit";
+import { reuseSame } from "../../same-answer";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
@@ -13,7 +15,7 @@ import { queueNewNoteIntent } from "./new-note-intent";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTitle } from "@ui-sdk/react/popover";
 import { confirmAction } from "../ui/ConfirmDialog";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger, RowMenu } from "../ui/Menu";
 import { viewButtonClass } from "../ui/button-classes";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
@@ -292,6 +294,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   const nameNeedle = searchOpen ? query.trim().toLowerCase() : "";
   const shownFolders = nameNeedle ? childFolders.filter((folder) => folder.name.toLowerCase().includes(nameNeedle)) : childFolders;
   const shownFiles = nameNeedle ? files.filter((file) => file.name.toLowerCase().includes(nameNeedle)) : files;
+  const rowLimit = useRowLimit(shownFiles.length);
 
   function updateFileQuery(fileId: string | null) {
     if (typeof window === "undefined") return;
@@ -384,8 +387,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       nextCursor = page.nextCursor ?? null;
     }
     if (request === fileRequest.current) {
-      setFiles(filesAcrossLoadedPages);
-      setFilePage({ hasMore, nextCursor });
+      setFiles((current) => reuseSame(current, filesAcrossLoadedPages));
+      setFilePage((current) => reuseSame(current, { hasMore, nextCursor }));
       setFilesLoadError(null);
       setLoadedListKey(listKey);
     }
@@ -425,7 +428,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     const body = await response.json().catch(() => ({})) as { folders?: FolderRow[]; error?: string };
     if (request !== folderRequest.current) return;
     if (!response.ok || !Array.isArray(body.folders)) throw new FilesLoadError(body.error ?? "Folders unavailable.", response.status);
-    setFolders(body.folders);
+    const loaded = body.folders;
+    setFolders((current) => reuseSame(current, loaded));
     setFoldersRead(true);
     setFoldersLoadError(null);
   }, [scope, workspaceHeaders]);
@@ -817,26 +821,32 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   }
 
   function moveControls(file: KnowledgeFile) {
-    return <Menu>
-      <MenuTrigger aria-label={`Move ${file.name}`} title="Move file" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
-        <FolderInput size={13} />
-      </MenuTrigger>
-      <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Move ${file.name} to folder`} className="w-44 text-xs">
-        <MenuItem value="all-files" onSelect={() => void mutateFile(file, "PATCH", { folderId: null })}>All files</MenuItem>
-        {folders.map((folder) => <MenuItem key={folder.id} value={folder.id} onSelect={() => void mutateFile(file, "PATCH", { folderId: folder.id })}><span className="truncate">{folderPathLabel(folder, folders)}</span></MenuItem>)}
-      </MenuContent>
-    </Menu>;
+    return <RowMenu trigger={{
+      "aria-label": `Move ${file.name}`, title: "Move file", disabled: busy, onClick: (event) => event.stopPropagation(),
+      className: "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50",
+      children: <FolderInput size={13} />,
+    }}>
+      {() => (
+        <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Move ${file.name} to folder`} className="w-44 text-xs">
+          <MenuItem value="all-files" onSelect={() => void mutateFile(file, "PATCH", { folderId: null })}>All files</MenuItem>
+          {folders.map((folder) => <MenuItem key={folder.id} value={folder.id} onSelect={() => void mutateFile(file, "PATCH", { folderId: folder.id })}><span className="truncate">{folderPathLabel(folder, folders)}</span></MenuItem>)}
+        </MenuContent>
+      )}
+    </RowMenu>;
   }
 
   function moreControls(file: KnowledgeFile) {
-    return <Menu>
-      <MenuTrigger aria-label={`More actions for ${file.name}`} title="More actions" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
-        <MoreHorizontal size={13} />
-      </MenuTrigger>
-      <MenuContent align="end" aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
-        <MenuItem value="copy-to-workspace" onSelect={() => void copyFileToWorkspace(file)}>Copy to workspace</MenuItem>
-      </MenuContent>
-    </Menu>;
+    return <RowMenu trigger={{
+      "aria-label": `More actions for ${file.name}`, title: "More actions", disabled: busy, onClick: (event) => event.stopPropagation(),
+      className: "inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50",
+      children: <MoreHorizontal size={13} />,
+    }}>
+      {() => (
+        <MenuContent align="end" aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
+          <MenuItem value="copy-to-workspace" onSelect={() => void copyFileToWorkspace(file)}>Copy to workspace</MenuItem>
+        </MenuContent>
+      )}
+    </RowMenu>;
   }
 
   function deleteControl(file: KnowledgeFile) {
@@ -1300,7 +1310,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                   </button>
                   <span className="shrink-0 text-xs text-(--muted-light)">Folder</span>
                 </li>)}
-                {shownFiles.map((file) => {
+                {shownFiles.slice(0, rowLimit).map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
@@ -1334,7 +1344,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                     </span>
                   </button>
                 </li>)}
-                {shownFiles.map((file) => {
+                {shownFiles.slice(0, rowLimit).map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&

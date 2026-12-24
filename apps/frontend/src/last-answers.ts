@@ -1,3 +1,5 @@
+import { reuseSame } from "./same-answer";
+
 /**
  * What each page last showed, so coming back to a page shows it at once while
  * the page asks the server again. It lives in this tab's memory only, and the
@@ -13,10 +15,13 @@ export function recallAnswer<T>(key: string): T | undefined {
   return answers.get(key) as T | undefined;
 }
 
-export function keepAnswer(key: string, answer: unknown): void {
+/** Returns the answer to show. What did not change is the last answer's own object, so the page does not draw it again. */
+export function keepAnswer<T>(key: string, answer: T): T {
+  const kept = reuseSame(answers.get(key), answer);
   answers.delete(key);
-  answers.set(key, answer);
+  answers.set(key, kept);
   if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
+  return kept;
 }
 
 /** Asks for a page's first answer before a person opens it. An answer that the page kept itself is newer, so it stays. */

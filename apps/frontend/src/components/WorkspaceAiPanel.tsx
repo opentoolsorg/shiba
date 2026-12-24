@@ -89,9 +89,8 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
     [workspaceId],
   );
   const show = useCallback((next: WorkspaceAiStatus) => {
-    keepAnswer(memoryKeyOf(workspaceId), next);
     typed.current = false;
-    setStatus(next);
+    setStatus(keepAnswer(memoryKeyOf(workspaceId), next));
     setForm(formFor(next, next.provider ?? ORG_MODEL_PROVIDERS[0]));
     setLoadError(null);
   }, [workspaceId]);
@@ -102,8 +101,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
         const settings = await readStatus(workspaceId, signal);
         if (signal?.aborted || started !== changes.current) return;
         if (typed.current) {
-          keepAnswer(memoryKeyOf(workspaceId), settings);
-          setStatus(settings);
+          setStatus(keepAnswer(memoryKeyOf(workspaceId), settings));
           setLoadError(null);
         } else show(settings);
       } catch (cause) {

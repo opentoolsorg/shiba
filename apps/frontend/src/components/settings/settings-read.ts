@@ -49,8 +49,8 @@ export function useSettingsRead<T>(load: (signal: AbortSignal) => Promise<T>, sc
     loadRef.current(controller.signal).then(
       (data) => {
         if (controller.signal.aborted) return;
-        if (memoryKey !== undefined) keepAnswer(memoryKey, data);
-        setState({ kind: "data", data });
+        const shown = memoryKey === undefined ? data : keepAnswer(memoryKey, data);
+        setState((current) => current.kind === "data" && current.data === shown ? current : { kind: "data", data: shown });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;

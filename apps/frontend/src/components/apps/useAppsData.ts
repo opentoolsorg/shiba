@@ -3,6 +3,7 @@ import { integrationProviderCatalogItemSchema, integrationsProviderIdSchema, typ
 import { z } from "zod";
 import { ownedAppConnections } from "../../integration-oauth";
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
+import { reuseSame } from "../../same-answer";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { workspaceAccessChanged, workspaceAppConnections, WorkspaceIntegrationRequestError, workspaceIntegrationFailure } from "../../workspace-integrations-client";
 import { connectionStatusLabel, type MarketplaceConnectedApp } from "./app-state";
@@ -185,11 +186,11 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
         fromLastVisit.current = false;
         setList((shown) => !replace && shown?.view === view && shown.configured === configured ? {
           ...shown, items: shown.items.map((item) => fresh.get(item.providerKey) ?? item),
-        } : firstPage(view, page));
+        } : reuseSame(shown, firstPage(view, page)));
         remember(page.items);
         setCategories((current) => mergeCategories(current, page.items));
       }
-      setConnections(apps);
+      setConnections((current) => reuseSame(current, apps));
     })();
     return () => abort.abort();
   }, [actorId, workspaceId, query, category, view, remember, revision, attempt]);

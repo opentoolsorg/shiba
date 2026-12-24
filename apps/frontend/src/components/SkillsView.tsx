@@ -1,6 +1,7 @@
 /** Authenticated, versioned skill library. Source URLs are provenance only. */
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
+import { reuseSame } from "../same-answer";
 import { teamWorkspaceHeaders, teamWorkspaceRequest, TeamWorkspaceRequestError } from "../team-workspaces-client";
 import type { LibrarySkillCard, SavedSkill } from "../saved";
 import { SkillLibraryCards } from "./SkillLibraryCards";
@@ -146,7 +147,7 @@ function TeamSkillReview({ page, workspaceId, actorId, isCurrent, canManage }: {
       const body = await request<{ skills: SavedSkill[]; nextCursor?: string }>(`/api/skills?limit=${PAGE_SIZE}${nextCursor ? `&cursor=${encodeURIComponent(nextCursor)}` : ""}`);
       if (!active() || epoch !== requestEpoch.current) return;
       if (!Array.isArray(body.skills)) throw new Error("Invalid skill response.");
-      setSkills((previous) => nextCursor ? [...new Map([...previous, ...body.skills].map((skill) => [skill.id, skill])).values()] : body.skills);
+      setSkills((previous) => nextCursor ? [...new Map([...previous, ...body.skills].map((skill) => [skill.id, skill])).values()] : reuseSame(previous, body.skills));
       setCursor(typeof body.nextCursor === "string" ? body.nextCursor : null); setError(null);
     } catch (cause) {
       if (active() && epoch === requestEpoch.current) { setSkills([]); setCursor(null); setHistory(null); setError(cause instanceof Error ? cause.message : "Skills unavailable."); }

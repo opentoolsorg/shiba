@@ -199,8 +199,7 @@ function TeamWorkspaceSurface({
       body.workspace.membership.role === "member"
         ? { ...body.workspace, invitations: undefined }
         : body.workspace;
-    keepAnswer(memoryKey, next);
-    setWorkspace(next);
+    setWorkspace(keepAnswer(memoryKey, next));
     if (next.membership.role !== "owner") setInviteRole("member");
     if (!nameDirty.current) setName(next.name);
     setCreatedLink((previous) =>
