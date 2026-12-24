@@ -29,9 +29,6 @@
   ],
   "references": [
     {
-      "path": "../../packages/openconnector-read-gateway"
-    },
-    {
       "path": "../../packages/shared"
     },
     {

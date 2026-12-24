@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { boundedBody } from "@shiba/openconnector-read-gateway";
+import { boundedBody } from "../../bounded-body.js";
 import { deadlinePassed, nativeSessionProof, resolveNativeSession } from "../native-session.js";
 import { resolveOrgForApiRequest } from "../../org-request-auth.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "../../workspace-native-authority.js";

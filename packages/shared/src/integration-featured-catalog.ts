@@ -9,7 +9,7 @@ type FeaturedSeed = {
   category: string;
   description: string;
   authKind: FeaturedIntegrationAuthKind;
-  /** Legacy OpenConnector service id used only for migration matching. */
+  /** Exact app id. The name is from OpenConnector, but Composio uses it too when `composioProviderId` is not set. */
   openConnectorProviderId: string;
   composioProviderId?: string;
   scopesSummary: string;
@@ -48,17 +48,11 @@ export function integrationSetupGuide(provider: IntegrationsProviderId = "compos
           "Open Apps and connect an account. Shiba creates the Composio setup for most apps on the first connect.",
           "Reload this page.",
         ]
-      : provider === "none"
-        ? [
-            "Connector integrations are disabled on this deployment.",
-            "Ask the operator to enable Composio or the explicit legacy OpenConnector adapter.",
-            "Reload this page after the deployment is updated.",
-          ]
-        : [
-            "Deploy the legacy OpenConnector worker explicitly, or set OPEN_CONNECTOR_URL to an existing one.",
-            "Add its admin and runtime tokens as secrets (OPEN_CONNECTOR_ADMIN_TOKEN, OPEN_CONNECTOR_RUNTIME_TOKEN).",
-            "Reload this page.",
-          ],
+      : [
+          "Connector integrations are disabled on this deployment.",
+          "Ask the operator to enable Composio.",
+          "Reload this page after the deployment is updated.",
+        ],
     docsUrl: "/docs/integrations-setup/",
   } as const;
 }

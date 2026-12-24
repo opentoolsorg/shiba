@@ -1,7 +1,7 @@
 # Workspace-shared app accounts
 
 Workspace app sharing uses a separate namespace and explicit consent. It does
-not copy, relabel or transfer a personal OpenConnector connection. A workspace
+not copy, relabel or transfer a personal app connection. A workspace
 manager chooses to share an upstream account with that workspace, then grants
 an exact employee version and verified member access. This establishes Shiba's
 sharing scope, not proof of legal company ownership at the vendor.
@@ -13,8 +13,8 @@ for this scope. Existing personal account paths retain their prior behavior.
 
 ## Setup and consent
 
-1. Configure the separate authorized OpenConnector sibling and its provider
-   OAuth application using [the existing operator guide](OPENCONNECTOR.md).
+1. Add `COMPOSIO_API_KEY` to the Worker. See
+   [the setup guide](../apps/web/src/content/docs/docs/integrations-setup.md).
    A catalog entry or configured OAuth client does not prove a working account.
 2. Select the workspace and open Apps. A current native owner or admin starts
    consent with the explicit `workspace-members` audience. The server derives a
@@ -96,7 +96,7 @@ connection id, account label, fingerprint, provider connection id or credential.
 
 The backend owns policy, provider calls and the `0010_workspace_integrations.sql`
 migration. D1 stores workspace connection receipts, explicit grant tuples and
-one-shot action approvals. OAuth credentials remain with the sibling. The shared
+one-shot action approvals. OAuth credentials remain with Composio. The shared
 package contains browser-safe response contracts only. No credential, provider
 client or Worker binding is imported into those shared contracts.
 
@@ -165,8 +165,13 @@ when its catalog key, any known alias of that key (`meta` and `metaads`), its id
 its consent fingerprint matches. A row made in another connector service answers
 409 `workspace_disconnect_requires_inspection` in every state, because the current
 service cannot see that account. A row that never became active does not record
-its service, so this check cannot cover it. OpenConnector lists no account until
-sign-in ends, so its pending row is cleared only after the sign-in link expires.
+its service, so this check cannot cover it.
+
+Shiba no longer supports OpenConnector, so no service can check its old rows
+(`ocg_` ids). An owner or admin can still disconnect such a row. It becomes
+`revoked` in one call, without a call to a connector service, and the app can then
+be shared again through Composio. This does not end the access that OpenConnector
+had at the vendor. A person must remove that access in the app itself.
 
 ## Evidence and remaining verification
 
@@ -175,11 +180,11 @@ registry, approval and provider adapter code with real SQLite and fixture HTTP.
 It covers private alias isolation, two workspaces, unrelated users, explicit
 consent, duplicate receipts, separate human approval, native account replacement,
 concurrent requests, one-shot execution, revocation during awaited preflight,
-cancel/expiry and unknown effects. Native session resolution and sibling HTTP
+cancel/expiry and unknown effects. Native session resolution and Composio HTTP
 are fixtures; no installed OAuth account or vendor action is contacted.
 
 Live acceptance still requires the deployed exact revision, an authorized native
-workspace with two test users, the configured sibling and OAuth clients, and an
+workspace with two test users, the configured Composio key and OAuth clients, and an
 explicitly approved harmless provider action. Verify consent, scoped grants,
 approval, completion and revocation in that environment before claiming live
 operation. Workspace Worker-model billing, unattended shared-account execution,

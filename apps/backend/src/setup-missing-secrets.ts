@@ -5,7 +5,6 @@ import type { Env } from "./env.js";
 import { flag } from "./config/flags.js";
 import { isBetterAuthConfigured } from "./better-auth.js";
 import { agentCliCatalog } from "./harness/catalog.js";
-import { getIntegrationProvider } from "./ports/connector/registry.js";
 
 export type SetupSecretRow = {
   id: string;
@@ -100,21 +99,6 @@ export function listMissingSetupSecrets(env: Env): SetupSecretRow[] {
         "optional",
       ),
     );
-  }
-
-  const openConnectorBound = Boolean(env.OPEN_CONNECTOR) || Boolean(env.OPEN_CONNECTOR_URL?.trim());
-  if (openConnectorBound && getIntegrationProvider(env).adapterId === "openconnector") {
-    for (const name of ["OPEN_CONNECTOR_ADMIN_TOKEN", "OPEN_CONNECTOR_RUNTIME_TOKEN"] as const) {
-      rows.push(
-        row(
-          `secret.${name.toLowerCase()}`,
-          Boolean(env[name]?.trim()),
-          name,
-          "Worker secrets after deploying the OpenConnector sibling (`docs/OPENCONNECTOR.md`).",
-          `${name} is required when OPEN_CONNECTOR is bound.`,
-        ),
-      );
-    }
   }
 
   if (isBetterAuthConfigured(env)) {

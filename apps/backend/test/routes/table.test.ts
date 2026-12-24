@@ -33,7 +33,6 @@ const PUBLIC_ROUTES: Record<string, string> = {
 // Every grouped matcher has a representative path. Include adjacent-prefix and
 // nested cases because legacy handlers sometimes deliberately use raw prefixes.
 const PATHS = [
-  "/internal/founder-automatic-read/permit",
   "/internal/mailbox/list",
   "/api/artifacts/download",
   "/api/auth/sign-in/email",
@@ -128,7 +127,6 @@ const PATHS = [
   "/api/spaces",
   "/api/founder-skills/skill/connector-job",
   "/api/founder-skills/skill/reports/report/slack",
-  "/api/founder-skills/skill/automatic-reads",
   "/api/founder-stripe-reads",
   "/api/founder-meta-reads",
   "/api/founder-hubspot-reads",
@@ -136,7 +134,6 @@ const PATHS = [
   "/api/founder-reconciliation-schedules",
   "/api/founder-reconciliation-slack",
   "/api/founder-stripe-slack",
-  "/api/founder-skills/skill/automatic-slack",
   "/api/founder-skills/skill/reports",
   "/api/founder-skills",
   "/api/org/sandbox",
@@ -209,7 +206,6 @@ const PATHS = [
   "/api/github/webhook",
   "/api/linear/webhook",
   "/api/integrations/github/status",
-  "/api/operator-enrollment-reviews",
   "/api/integrations/provider/callback",
   "/api/integrations/provider/status",
   "/api/sentry/webhook",
@@ -485,11 +481,6 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
-      "enrollment",
-      "agentResponse apiMiss assets",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
-    ],
-    [
       "filesResponse",
       "agentResponse apiMiss assets",
       "Earlier adapter retains precedence and may fall through to later handlers.",
@@ -503,16 +494,6 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "fileAppPreviewResponse",
       "agentResponse apiMiss assets filesResponse sandboxResponse",
       "Exact Access-only preview ends before the generic file, session, model and asset fallbacks.",
-    ],
-    [
-      "founderAutomaticResponse",
-      "agentResponse apiMiss assets founderSkillsResponse sandboxResponse",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
-    ],
-    [
-      "founderAutomaticSlackResponse",
-      "agentResponse apiMiss assets founderSkillsResponse sandboxResponse",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
       "founderConnectorResponse",
@@ -700,11 +681,6 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
-      "permit",
-      "agentResponse assets internal sandboxResponse",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
-    ],
-    [
       "personalExecutionResponse",
       "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
@@ -766,7 +742,7 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "sandboxResponse",
-      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse enrollment filesResponse hostedPagesResponse inboxResponse integrationsResponse jobsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
+      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse filesResponse hostedPagesResponse inboxResponse integrationsResponse jobsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
       "SDK sandbox proxy can decline before normal routing.",
     ],
     [

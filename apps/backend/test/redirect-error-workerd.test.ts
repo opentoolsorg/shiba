@@ -171,7 +171,7 @@ describe("Slack callbacks that post to a response_url", () => {
 describe("Worker source", () => {
   it("never asks fetch for redirect mode error, which workerd rejects before sending", async () => {
     const { readdir, readFile } = await import("node:fs/promises");
-    const roots = ["src", "../../packages/auth/src", "../../packages/sandbox/src", "../../packages/shared/src", "../../packages/openconnector-read-gateway/src"];
+    const roots = ["src", "../../packages/auth/src", "../../packages/sandbox/src", "../../packages/shared/src"];
     const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
     const offenders: string[] = [];
     for (const relative of roots) {

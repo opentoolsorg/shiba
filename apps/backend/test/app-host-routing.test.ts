@@ -100,12 +100,11 @@ describe("app host routing", () => {
     expect(await response.text()).not.toBe("/app/");
   });
 
-  it("rejects guessed internal headers without touching storage", async () => {
+  it("does not serve internal paths for guessed headers, and does not touch storage", async () => {
     const bindings = { ...env, INTERNAL_SIGNING_KEY: "a".repeat(32) } as Env;
     Object.defineProperty(bindings, "AGENT_AUDIT", { get: () => { throw new Error("unauthorized storage access"); } });
-    const response = await worker.fetch(new Request("https://app.tryshiba.dev/internal/founder-automatic-read/permit", { method: "POST", headers: { "content-type": "application/json", "x-internal-secret": "guessed", authorization: "Bearer guessed" }, body: JSON.stringify({ stage: "dispatch", capability: "forged.signature", requestDigest: "a".repeat(64) }) }), bindings);
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: "Forbidden." });
+    const response = await worker.fetch(new Request("https://app.tryshiba.dev/internal/tick", { method: "POST", headers: { "content-type": "application/json", "x-internal-secret": "guessed", authorization: "Bearer guessed" }, body: "{}" }), bindings);
+    expect(response.status).toBe(401);
   });
 
   it.each([

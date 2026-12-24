@@ -8,28 +8,26 @@ calls. Each self-hosted deployment must configure and verify its own services.
 
 | Inventory | Count | Meaning |
 | --- | ---: | --- |
-| Static integration-directory rows | 40 | Named entries, including grouped products and generic channels. |
-| Rows labelled `live` | 9 | A Shiba product path exists; account setup and runtime acceptance remain separate. |
-| Rows labelled `catalog_only` | 31 | Discovery metadata; the label does not establish a working connection. |
-| Rows with OpenConnector mappings | 28 | Map to 37 distinct pinned upstream service IDs; these overlap the 40 rows. |
+| Static integration-directory rows | 55 | Named entries, including grouped products and generic channels. |
+| Rows labelled `live` | 10 | A Shiba product path exists; account setup and runtime acceptance remain separate. |
+| Rows labelled `catalog_only` | 45 | Discovery metadata; the label does not establish a working connection. |
+| Rows with app mappings | 43 | Map to 50 distinct app ids; these overlap the 55 rows. |
 | Curated remote MCP presets | 8 | Stripe, Notion, Sentry, PostHog, Figma, Atlassian, GitHub (read-only) and Linear (read-only); these overlap the directory. |
 | General managed-skill templates | 17 | Install as drafts, then review and activate. |
 | Founder skill packs | 6 | Draft instructions and setup recipes; scheduled deployment remains blocked. |
 
-The nine `live` labels are Gmail/Calendar, Slack, Telegram, Discord, Shiba Mailbox,
+The ten `live` labels are Gmail/Calendar, Slack, Microsoft Teams, Telegram, Discord, Shiba Mailbox,
 Generic Webhook, External MCP, GitHub and Linear. A label can represent more than
 one product, and some entries represent infrastructure rather than app actions.
-Do not add these overlapping counts or present them as 40 connected apps.
+Do not add these overlapping counts or present them as 55 connected apps.
 
-The dynamic OpenConnector catalog is fetched from the configured sibling Worker,
-not limited to the 40 static directory rows. The pinned v1.9.4 source contains
-1,714 provider directories; the actual deployed `/api/providers` response is the
-source of truth for a deployment and can differ by release/build. Shiba pages that
-full response with search and readiness filters. OAuth-capable rows are connectable
-only when the sibling's per-provider setup metadata says `ready`; non-OAuth rows
-are `unsupported`, and failed metadata checks are `unverified`. These are setup
-states, not connected/live claims. No vendor action or live account has been
-verified by the fixture acceptance.
+The app catalog comes from Composio and is not limited to the 55 static directory
+rows. Shiba pages it with search and readiness filters. A person can connect
+a row with the setup state `ready`. A person can also try an `unverified` row that
+declares OAuth or an API key, and connecting checks its setup again. A row with
+`needs_configuration` or `unsupported` cannot connect. These are setup states, not connected or live
+claims. No vendor action or live account has been verified by the fixture
+acceptance.
 
 Inventory sources: [integration directory](../packages/shared/src/integration-catalog.ts),
 [MCP presets](../packages/shared/src/curated-mcp-vendors.ts),
@@ -53,20 +51,21 @@ An employee's job title is a recommendation, not an owner/admin policy role.
 Workspace visibility does not grant credentials, private context or tool access.
 Removing a grant or changing a reviewed schema must affect later invocations.
 
-## OpenConnector apps
+## Connected apps
 
-Shiba uses a separate, unmodified OpenConnector sibling Worker. Follow
-[its deployment and verification guide](OPENCONNECTOR.md) for the pinned release,
-service binding or HTTPS fallback, storage migrations, operator-managed OAuth
-clients and separate admin/runtime secrets. Secrets stay in Workers; provider
-credentials do not enter the model context or coding container.
+Shiba uses Composio for app sign-ins and app actions. The operator adds
+`COMPOSIO_API_KEY` as a Worker secret. See
+[the setup guide](../apps/web/src/content/docs/docs/integrations-setup.md) and
+[the connector port](PORTS.md#connector-port). The key stays in the Worker;
+provider credentials do not enter the model context or coding container.
 
 Connect through **Integrations → Connectors** as the authenticated user, complete
 vendor consent, then refresh the connection list. Account names are derived by
 the Worker from the authenticated owner, rather than supplied by the browser.
 An upstream service declaration does not prove its OAuth client is configured.
-The catalog enables connection only when provider setup metadata is `ready`;
-`needs_configuration`, `unsupported` and `unverified` remain unavailable.
+The catalog enables connection when provider setup metadata is `ready`, and for an
+`unverified` row that declares OAuth or an API key. `needs_configuration` and
+`unsupported` remain unavailable.
 Reconnect states require attention before use. The provider health probe tests
 service and metadata authentication, rather than live vendor actions.
 
@@ -76,7 +75,7 @@ For employee actions, select the connected service and exact resources in
 Both use the current employee policy; execution requires human approval of the
 exact action arguments. Connecting an account or adding an occupational template
 does not install grants. A runtime credential or service health response alone
-does not prove that the upstream runtime token permits an action.
+does not prove that the account permits an action.
 Direct `POST /api/integrations/provider/execute` returns 403 and cannot substitute
 for the registered employee approval path.
 
@@ -90,7 +89,7 @@ employee access. See [workspace app account design and authority](workspace-inte
 This safely supports shared service accounts under explicit owner/admin authority;
 legal ownership at the vendor is not inferred.
 
-Sources: [adapter](../apps/backend/src/integrations/openconnector-provider.ts),
+Sources: [adapter](../apps/backend/src/adapters/connector/composio/provider.ts),
 [employee policy](../apps/backend/src/employee-tool-policy.ts) and
 [runtime tools](../apps/backend/src/mcp-integration-tools.ts).
 
@@ -164,15 +163,11 @@ Sources: [draft installation](../apps/backend/src/skill-library/install.ts),
 
 Local tests can establish setup, isolation, revocation and approval behavior with
 fixtures. Real acceptance additionally needs a deployed matching revision,
-authenticated users, configured sibling/vendor clients and authorized accounts.
+authenticated users, configured vendor clients and authorized accounts.
 Record the account, exact action, success/error, cleanup and cross-user denial
 without recording credential values. This document does not claim those live
 vendor checks have passed.
 
-The [November 6 OpenConnector catalog fixture journey](verification/openconnector-catalog-fixture-20261106/README.md)
-covers catalog search/readiness, connect/reconnect/disconnect and responsive
-layout against intercepted synthetic OpenConnector responses. All evidence is
-explicitly fixture-only; no sibling Worker, vendor, account or credential was used.
 The [November 4 browser acceptance](verification/integrations-local-browser-20261104.md)
 records the prior local Worker/dashboard journeys and separate responsive component
 checks. Remote MCP success and vendor actions were not exercised. Reports retain expected HTTP failures and SDK navigation warnings.
@@ -182,9 +177,9 @@ changes; the branch's static-only authentication protection is not deployed ther
 
 ## Consent and dispatch limits
 
-OpenConnector OAuth accounts use an opaque Shiba connection identifier derived from the owned record and completed OAuth authorization provenance. A fresh consent changes that identifier; old grants and approvals fail current-connection checks. Token refresh within the same consent retains it. Configured legacy/API-key records without that provenance remain visible for recovery but are unavailable for employee execution. A connection is not executable merely because it is stored.
+An app account has an opaque Shiba connection identifier. It is derived from the owner, the app, the Composio account and its auth config. A new sign-in changes that identifier; old grants and approvals fail current-connection checks. A connection is not executable merely because it is stored.
 
-The adapter verifies the approved generation immediately before dispatch and supplies the server-derived raw connection pin to the upstream action request. Pinned upstream OpenConnector has no atomic expected-consent condition on action execution. A simultaneous out-of-band operator mutation of credentials in the same row is therefore outside this verified guarantee; this implementation does not claim atomic vendor-account substitution protection.
+The adapter reads the owned accounts again immediately before dispatch and names the exact account in the action request. A credential change in Composio at the same moment is outside this guarantee; this implementation does not claim atomic vendor-account substitution protection.
 
 ## Workflow template expansion (November 7)
 
@@ -203,22 +198,14 @@ granted sources, not new roles, automatic skill installation or external actions
 The general library now contains seventeen templates; MCP presets total eight.
 See the [role-draft verification](verification/skill-role-drafts-20261107.md).
 
-API-key execution remains disabled. The parent source-mutation and regrant
-hardening is an isolated authority primitive; production writers, authenticated
-metadata ingestion and service-binding activation are not wired. Enrollment
-review acceptance does not grant execution consent. See the
-[remaining mutation migration gates](verification/operator-legacy-mutation-fences-20261107.md).
-
 ## Named integration coverage
 
-All eleven apps from that product README have exact OpenConnector mappings:
+All eleven apps from that product README have exact app mappings:
 Gmail, Google Calendar, Google Sheets, Google Drive, Notion, Asana, Slack,
 GitHub, LinkedIn, X/Twitter and Outlook. Outlook Calendar, Instagram and YouTube
-are mapped too. Service IDs were checked against provider definitions at pinned
-revision `d89dc9f24f5a057bb500272d7dbf333837c77c68`.
+are mapped too. An app keeps a separate Composio id where the two ids differ.
 
 These are directory mappings into the existing dynamic provider flow, not new
-adapters or successful live calls. The directory now has 42 reference rows,
-30 mapped rows and 37 distinct service IDs. Native Gmail, Slack and GitHub
+adapters or successful live calls. Native Gmail, Slack and GitHub
 bindings remain intact. Provider setup, consent and employee resource grants are
 still required; this does not establish parity with every Composio integration.

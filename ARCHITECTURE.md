@@ -208,7 +208,7 @@ Open the row that matches the task. Do not preload the full set.
 | Task or branch | Open | What it owns |
 | --- | --- | --- |
 | Repository layout, package boundaries, or domain ownership | [Repository structure](docs/architecture/structure.md) | One-paragraph system map, domain model, and layer breakdown |
-| Deployment shape, integration sibling, bounded reads, or isolated computers | [Topology](docs/architecture/topology.md) | Employee platform topology and deployment boundaries |
+| Deployment shape, app connections, bounded reads, or isolated computers | [Topology](docs/architecture/topology.md) | Employee platform topology and deployment boundaries |
 | Durable Object state, SQLite ownership, or coordination state | [State ownership](docs/architecture/durable-objects.md) | Which object owns shared, coordination, and runtime state |
 | Credentials, approval authority, scoped tokens, sync secrets, or auth boundaries | [Security and authority model](docs/architecture/security-model.md) | Credential lanes, approval boundaries, external-channel secret handling |
 | Slack/Discord/Teams/Telegram lane invariants or channel synchronization acceptance | [Channel acceptance matrix](docs/architecture/channel-acceptance.md) | Cross-channel security invariants and sync-vs-execution separation |

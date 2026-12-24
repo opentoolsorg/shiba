@@ -56,12 +56,11 @@ test('employee goal guide states approval, team room, retry, and non-goal bounda
   assert.match(overview, /\/docs\/employee-goals\//);
 });
 
-test('connections explain availability without enabling disabled operator execution', async () => {
+test('connections explain which service holds the app accounts', async () => {
   const connections = await readDoc('connections.md');
-  assert.match(connections, /OpenConnector/);
+  assert.match(connections, /uses Composio for app sign-ins/);
+  assert.doesNotMatch(connections, /OpenConnector/);
   assert.match(connections, /\*\*What it may do\*\*/);
-  assert.match(connections, /API-key\/custom-account execution/i);
-  assert.match(connections, /review-only enrollment/i);
   assert.match(connections, /starting configuration/i);
 });
 

@@ -112,7 +112,6 @@
         "apps/**/*.tsx",
         "packages/**/*.ts",
         "packages/**/*.tsx",
-        "infra/**/*.ts",
         "scripts/**/*.ts"
       ],
       "linter": {

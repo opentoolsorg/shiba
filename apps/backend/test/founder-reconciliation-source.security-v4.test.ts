@@ -4,7 +4,6 @@ import { seedFounderRead } from "./fixtures/founder-read.js";
 import { loadReconciliationSources } from "../src/founder-reconciliation-sources.js";
 const source=vi.hoisted(()=>({authority:null as unknown,expiresAt:Date.now()+86400000}));
 import { createFounderReconciliation,composeFounderReconciliation,readFounderReconciliation } from "../src/founder-reconciliation-store.js";
-vi.mock("../src/founder-auto-read-store.js",async original=>({...await original<typeof import("../src/founder-auto-read-store.js")>(),automaticAvailability:()=>null}));
 import { handleFounderReconciliations } from "../src/founder-reconciliation-routes.js";
 vi.mock("../src/request-auth.js",async original=>({...await original<typeof import("../src/request-auth.js")>(),isAuthorizedRequest:async()=>true,resolveUserId:async()=>"fixture@example.test"}));
 vi.mock("@shiba/auth/better-auth",async original=>({...await original<typeof import("@shiba/auth/better-auth")>(),resolveBetterAuthSessionAccount:async()=>({policy:{accountId:"native-fixture",email:"fixture@example.test",kind:"invited"},emailVerified:true,sessionId:"fixture-session",sessionExpiresAt:source.expiresAt})}));

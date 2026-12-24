@@ -10,7 +10,7 @@ These licenses give no right to the Shiba name, logo or characters as a brand. Y
 
 ## Code from other projects
 
-Packages, fonts, images and tools from other projects keep their own copyright and license. The Shiba license does not change those rights. Notices also stand next to the material, for example in `apps/backend/computer/NOTICE` and `packages/openconnector-read-gateway/NOTICE`.
+Packages, fonts, images and tools from other projects keep their own copyright and license. The Shiba license does not change those rights. Notices also stand next to the material, for example in `apps/backend/computer/NOTICE`.
 
 Some files contain code that was ported from these MIT projects:
 

@@ -15,8 +15,8 @@ vi.mock("../src/observability.js", () => ({ reportError: vi.fn().mockResolvedVal
 vi.mock("../src/platform/queues.js", () => ({ dispatchQueueBatch: vi.fn().mockResolvedValue(undefined) }));
 
 const names = [
-  "learning.sweep", "founder.stripe", "founder.meta", "founder.hubspot", "founder.reconcile", "founder.reads",
-  "founder.slack", "founder.stripe-slack", "founder.reconcile-slack", "slack.private-status",
+  "learning.sweep", "founder.stripe", "founder.meta", "founder.hubspot", "founder.reconcile",
+  "founder.stripe-slack", "founder.reconcile-slack", "slack.private-status",
   "founder.reviews", "founder.connectors", "automations.tick", "drafts.sweep", "discord.gateway",
   "usage.alerts", "checkins.tick", "notifications.fanout", "brain.rooms", "slack.sync-retry", "teams.sync-retry", "slack.dm-poll", "teams.dm-poll", "sync.operations", "audit.prune", "access-requests.prune",
 ] as const;

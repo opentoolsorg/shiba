@@ -21,7 +21,7 @@ const selfHost = (change: Partial<StageConfigInput> = {}) => stageConfig(base, {
 const check = (config: WranglerConfig) => assertPreviewIsolated(config, { stage, account, head, forbiddenIds });
 
 test("a preview built from the committed config passes its guard", () => {
-  const config = preview({ env: { SLACK_BOT_TOKEN: "live", SLACK_CANVAS_OWNERS: "[1]", OPEN_CONNECTOR_WORKER: "sibling" } });
+  const config = preview({ env: { SLACK_BOT_TOKEN: "live", SLACK_CANVAS_OWNERS: "[1]" } });
   check(config);
   assert.equal(config.vars.SLACK_CANVAS_OWNERS, base.vars.SLACK_CANVAS_OWNERS);
   assert.doesNotMatch(JSON.stringify(config), /app\.tryshiba\.dev"|sibling|SLACK_BOT_TOKEN/);
@@ -97,12 +97,11 @@ test("a second KV namespace or database stops the deploy, because both would get
   assert.throws(() => stageNames({ ...base, kv_namespaces: [...base.kv_namespaces, { binding: "SECOND", id: "x" }] }, "live"), /exactly one KV/);
 });
 
-test("operator settings and sibling Workers come from the environment", () => {
-  const config = selfHost({ env: { AUTOMATIONS_ENABLED: "1", SHIBA_CODEX_SUBSCRIPTION: "0", WORKER_HOSTNAME: "evil.example.com", OPEN_CONNECTOR_WORKER: "shiba-openconnector" } });
+test("operator settings come from the environment", () => {
+  const config = selfHost({ env: { AUTOMATIONS_ENABLED: "1", SHIBA_CODEX_SUBSCRIPTION: "0", WORKER_HOSTNAME: "evil.example.com" } });
   assert.equal(config.vars.AUTOMATIONS_ENABLED, "1");
   assert.equal(config.vars.SHIBA_CODEX_SUBSCRIPTION, "0");
   assert.equal(config.vars.WORKER_HOSTNAME, "shiba.example.com");
-  assert.deepEqual(config.services, [{ binding: "OPEN_CONNECTOR", service: "shiba-openconnector" }]);
 });
 
 test("Access is required only together with the audience of the managed application", () => {

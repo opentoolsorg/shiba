@@ -50,10 +50,6 @@ Lists binding **names** only; never store values in git.
 | `MCP_OAUTH_CLIENT_SENTRY` | optional | Optional sentry MCP OAuth client configuration. | Vendor MCP OAuth client registration |
 | `MCP_OAUTH_CLIENT_STRIPE` | optional | Optional vendor-registered MCP OAuth client IDs (identifiers, not credentials). | Vendor MCP OAuth client registration |
 | `MODEL_CREDENTIAL_KEY` | optional | 64 hex chars — encrypts per-user OAuth and setup-token material (D1). | Dashboard Providers per-user OAuth storage |
-| `OPEN_CONNECTOR_ADMIN_TOKEN` | optional | undocumented | OpenConnector integrations and read gateway |
-| `OPEN_CONNECTOR_READ_RUNTIME_TOKEN` | optional | Separate scoped read-lane key; never replace the existing manual integration key. | OpenConnector integrations and read gateway |
-| `OPEN_CONNECTOR_RUNTIME_TOKEN` | optional | undocumented | OpenConnector integrations and read gateway |
-| `OPEN_CONNECTOR_SCOPED_READ_RUNTIME_TOKENS` | optional | Exact workspace/connection/operation runtime keys; JSON array, Worker-only. | OpenConnector integrations and read gateway |
 | `OTEL_EXPORTER_OTLP_HEADERS` | optional | Optional comma-separated URL-encoded key=value header pairs. | Optional outbound observability (all disabled by default) |
 | `PAIRING_SECRET` | optional | undocumented | Shiba Desktop local runtime and pairing |
 | `POSTHOG_API_KEY` | optional | undocumented | Optional operator configuration |

@@ -190,6 +190,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
+- Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.
 - Self-hosted installs deploy with Wrangler. The deploy command is now `pnpm deploy:worker`; `pnpm deploy:alchemy` is gone. Existing installs keep their data and run `pnpm run bootstrap` as before. If you use `ACCESS_EMAILS`, first add `CLOUDFLARE_API_TOKEN` to `.env`, with the deploy permissions and `Access: Apps and Policies Edit`. A deploy no longer removes Worker secrets that `.env` does not name. `SANDBOX_IMAGE` must now end with a digest. The sandbox has no container limit now. File processing, outgoing webhooks and email replies now work on these installs, so the first deploy also sends the messages that still wait in their queues.
 - An invitation asks only for a name, an email address and a password. After sign-up, one screen says which inbox to check, and the email link opens a sign-in form with the address in it.
 - The first AI employee of a new team is the one that fits its type of business best, such as **Client Report Writer** for an agency. **Home** offers one thing at a time while the setup asks its questions. The jobs of a team use the full page.
@@ -232,6 +234,8 @@ How to use this file:
   account-local migration helper rather than the checked-in upstream database id.
 
 ### Removed
+- OpenConnector support is gone. Composio is the only service for app sign-ins and app actions. An installation that still uses OpenConnector must set `COMPOSIO_API_KEY`, an owner or admin must disconnect the old shared accounts, and each person must connect their apps again. `CONNECTOR_PROVIDER=openconnector` now turns app integrations off, and the `OPEN_CONNECTOR_*` settings do nothing. The operator review of API-key accounts is gone too. No database table is dropped.
+- Automatic founder reads through OpenConnector, and their Slack posts, are gone. The Stripe, Meta and HubSpot reads stay, and so do the Stripe and reconciliation Slack reports. `FOUNDER_AUTOMATIC_READS_ENABLED` does nothing.
 - `pnpm deploy:destroy` deletes only pull request previews. To remove a self-hosted install, delete its resources in the Cloudflare dashboard.
 - A team workspace has one setup list, on **Home**. The second checklist at the bottom of the menu is only in the personal workspace. The menu of a team no longer lists **Group chats** under **Chats**, because both open the same page.
 - **Settings** shows no second way back beside the menu, and **General** shows no settings version. A quiet AI employee has no dot on its picture, and an app card without a button is no longer half empty.

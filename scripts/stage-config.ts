@@ -110,11 +110,10 @@ export const OPERATOR_VARS = Object.freeze([
   "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS", "SHIBA_SHARED_COMPUTER", "SHIBA_COMPANY_BRAIN",
   "SHIBA_SHARED_COMPUTER_IMAGE", "SHIBA_ROUTINE_DELIVERY", "SHIBA_CONVERSATION_REMINDERS",
   "SHIBA_HOSTED_PAGES", "PAGES_HOST",
-  "FOUNDER_AUTOMATIC_READS_ENABLED", "FOUNDER_STRIPE_READS_ENABLED", "FOUNDER_META_READS_ENABLED",
+  "FOUNDER_STRIPE_READS_ENABLED", "FOUNDER_META_READS_ENABLED",
   "FOUNDER_HUBSPOT_READS_ENABLED", "FOUNDER_RECONCILIATION_SCHEDULES_ENABLED",
   "FOUNDER_RECONCILIATION_SLACK_ENABLED",
-  "OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED", "OPEN_CONNECTOR_READ_VERSION_ID",
-  "OPEN_CONNECTOR_READ_MANIFEST_SHA256", "SLACK_INSTALLATIONS_ENABLED",
+  "SLACK_INSTALLATIONS_ENABLED",
   "SHIBA_CHANNEL_OUTPUT_DELIVERY", "SHIBA_TELEGRAM_FREE_TEXT", "SHIBA_TEAMS_FILE_UPLOAD",
   "SHIBA_TEAMS_GRAPH_HISTORY", "SHIBA_EMAIL_ATTACHMENTS", "SLACK_COWORKER_PRIVATE_STATUS_ENABLED",
   "SLACK_OAUTH_APP_ID", "SLACK_OAUTH_CLIENT_ID", "SLACK_OAUTH_REDIRECT_URI", "SLACK_OAUTH_PKCE_ENABLED",
@@ -131,7 +130,7 @@ export const OPERATOR_VARS = Object.freeze([
   "TEAMS_AGENT_HARNESS", "TEAMS_GRAPH_OAUTH_REDIRECT_URI", "TEAMS_GRAPH_ENCRYPTION_CERTIFICATE",
   "TEAMS_GRAPH_ENCRYPTION_CERTIFICATE_ID",
   "GMAIL_CLIENT_ID", "GMAIL_REDIRECT_URI", "BETTER_AUTH_VERIFICATION_FROM",
-  "CONNECTOR_PROVIDER", "TTS_PROVIDER", "COMPOSIO_API_BASE_URL", "OPEN_CONNECTOR_URL",
+  "CONNECTOR_PROVIDER", "TTS_PROVIDER", "COMPOSIO_API_BASE_URL",
 ]);
 
 type Env = Record<string, string | undefined>;
@@ -199,10 +198,6 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
   const { $schema: _schema, previews: _previews, routes: _routes, send_email, ...shared } = base;
   const [container] = base.containers;
   const containerName = input.containerName ?? names.container;
-  const services = preview ? [] : [
-    { binding: "OPEN_CONNECTOR", service: env.OPEN_CONNECTOR_WORKER },
-    { binding: "OPEN_CONNECTOR_READ_GATEWAY", service: env.OPEN_CONNECTOR_READ_WORKER },
-  ].flatMap(({ binding, service }) => (service ? [{ binding, service }] : []));
   // A tombstone moves the data of an old class. It means nothing to a Worker that never had the class.
   const exports = Object.fromEntries(Object.entries(base.exports)
     .filter(([name, value]) => value.state !== "renamed" || input.existingClasses?.has(name))
@@ -222,7 +217,6 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     ...(deployment.usesWorkersDev ? {} : { routes: [{ pattern: deployment.workerHost, custom_domain: true }] }),
     ...(preview ? { triggers: { crons: [] } } : {}),
     ...(preview ? {} : { send_email }),
-    ...(services.length ? { services } : {}),
     vars: {
       ...base.vars,
       ...(preview ? { SHIBA_PREVIEW_COMMIT: input.previewCommit ?? "" } : present(env, OPERATOR_VARS)),

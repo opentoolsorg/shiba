@@ -65,7 +65,7 @@ export function resetConnectionTestCooldownForTests(): void {
 }
 
 function connectorLabel(provider: ConnectorProvider): string {
-  return provider.adapterId === "composio" ? "Composio" : "OpenConnector";
+  return provider.adapterId === "composio" ? "Composio" : "The connector service";
 }
 
 function stateResult(provider: ConnectorProvider, connection: IntegrationProviderConnection, checkedAt: number): ConnectionTestResult {

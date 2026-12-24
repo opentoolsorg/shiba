@@ -16,7 +16,6 @@ import { listMissingSetupSecrets, type SetupSecretRow } from "./setup-missing-se
 import { isTeamWorkspaceId, LOCAL_RUNTIME_FLAG, type ChannelSetupStatuses } from "@shiba/shared";
 import { readModelRoute, readToolSetup, type ModelRouteStatus, type ToolSetupRow } from "./model-route-status.js";
 import { cacheHealthyProbe } from "./probe-cache.js";
-import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { mailboxDirectoryStub } from "./mailbox-do.js";
 import { EMAIL_ADDRESS_RE } from "./email-task-validation.js";
 import { parseChannelRepoMap } from "./slack-context.js";
@@ -55,10 +54,6 @@ export interface SetupStatus {
   /** Feature flags the dashboard can use without probing dark routes. */
   deployment: {
     localRuntime: boolean;
-    /** A service binding or URL is present, even if the adapter is disabled. */
-    openConnectorBound: boolean;
-    openConnectorEnabled: boolean;
-    operatorReviewEnabled: boolean;
     workspaceEvents: boolean;
   };
   missingSecrets: SetupSecretRow[];
@@ -266,15 +261,11 @@ export async function readSetupStatus(env: Env, probe = true, initiatorUserId?: 
     },
   };
   const missingSecrets = listMissingSetupSecrets(env);
-  const openConnectorBound = Boolean(env.OPEN_CONNECTOR) || Boolean(env.OPEN_CONNECTOR_URL?.trim());
   return {
     ...base,
     channels,
     deployment: {
       localRuntime: env[LOCAL_RUNTIME_FLAG] === "1" && env.LocalDispatch !== undefined,
-      openConnectorBound,
-      openConnectorEnabled: getIntegrationProvider(env).capabilities.configured,
-      operatorReviewEnabled: env.OPEN_CONNECTOR_OPERATOR_REVIEW_ENABLED === "true",
       workspaceEvents: env.WorkspaceEvents !== undefined,
     },
     missingSecrets,

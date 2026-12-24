@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import type { Env } from "../src/env.js";
 import { handleWorkspaceIntegrations } from "../src/workspace-integrations-routes.js";
 import { handleIntegrationProviderRoutes } from "../src/integrations-provider-routes.js";
-import { getIntegrationProvider } from "../src/integrations/runtime.js";
+import { getIntegrationProvider, resetIntegrationProviderCacheForTests } from "../src/integrations/runtime.js";
 import { ConnectorProviderError } from "../src/ports/connector/errors.js";
 import { createTeamWorkspace, createTeamWorkspaceInvitation, acceptTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
-import { openConnectorConnectionName, openConnectorWorkspaceConnectionName } from "../src/integrations/openconnector-provider.js";
+import { COMPOSIO_FIXTURE_ENV, composioFixture, composioFixtureAccount, composioFixtureUser } from "./fixtures/composio.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { CREDENTIAL_INPUT_UNAVAILABLE } from "../src/integrations/action-input-policy.js";
 import { resetConnectionTestCooldownForTests } from "../src/connection-test.js";
@@ -28,8 +28,7 @@ vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeo
 vi.mock("../src/gmail-routes.js", async (original) => ({ ...await original<typeof import("../src/gmail-routes.js")>(), gmailOwner: async () => actor.email }));
 const OWNER = "owner@example.test", MEMBER = "member@example.test", ADMIN = "admin@example.test";
 beforeEach(() => { actor.email = OWNER; actor.native = true; actor.accounts = {}; actor.nativeReads = 0; actor.afterNativeRead = undefined; });
-afterEach(() => { vi.restoreAllMocks(); });
-type Account = { id: string; service: string; connectionName: string; configured: boolean; virtual: boolean; oauthAuthorizationId: string; profile: { displayName: string } };
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 async function fixture(service = "github", inputSchema: Record<string, unknown> = { type: "object", properties: { title: { type: "string" } } }) {
   const db = customAgentD1();
   for (const email of [OWNER, MEMBER, ADMIN, "other-owner@example.test"]) {
@@ -37,49 +36,11 @@ async function fixture(service = "github", inputSchema: Record<string, unknown> 
     db.sqlite.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Fixture',1,1)`).run(accountId, email);
     db.sqlite.prepare("INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id) VALUES(?,?,'invited','fixture-invite','fixture-workspace')").run(accountId, email);
   }
-  const accounts: Account[] = [{ id: "private-owned-row", service: "github", connectionName: await openConnectorConnectionName(OWNER), configured: true, virtual: false,
-    oauthAuthorizationId: "private-consent", profile: { displayName: "Private account must stay private" } }];
-  let pending: { state: string; service: string; connectionName: string } | undefined;
-  let afterAccountRead: (() => void) | undefined;
-  let rejectAction = false;
-  let holdAction: ((response: Response) => void) | undefined;
-  let pendingAction: Promise<Response> | undefined;
-  let actionArrived: (() => void) | undefined;
-  const effects: unknown[] = [];
-  /** Fixture sibling HTTP only. No OAuth server, vendor account or action is contacted. */
-  const transport = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(String(input));
-    if (url.pathname === "/api/connections" && init?.method !== "DELETE") {
-      const snapshot = structuredClone(accounts); afterAccountRead?.(); afterAccountRead = undefined;
-      return Response.json(snapshot);
-    }
-    if (url.pathname === `/v1/providers/${service}/setup`) return Response.json({ success: true, data: { service, oauthClient: { configured: true, missingFields: [] } } });
-    if (url.pathname === "/api/providers") return Response.json([{ service, displayName: "Fixture app", authTypes: ["oauth2"] }]);
-    if (url.pathname === "/api/oauth/authorizations") {
-      const body = JSON.parse(String(init?.body)) as { service: string; connectionName: string };
-      pending = { ...body, state: crypto.randomUUID() };
-      expect(body.connectionName.startsWith("w_")).toBe(true);
-      return Response.json({ state: pending.state, authorizationUrl: `https://oauth.vendor.example/authorize?state=${pending.state}` });
-    }
-    if (url.pathname === `/api/connections/${service}` && init?.method === "DELETE") {
-      const body = JSON.parse(String(init.body)) as { connectionName: string };
-      for (let index = accounts.length - 1; index >= 0; index -= 1) if (accounts[index]?.connectionName === body.connectionName) accounts.splice(index, 1);
-      return Response.json({ ok: true });
-    }
-    const action = { id: `${service}.create_issue`, service, name: "Create issue", description: "Fixture write", inputSchema };
-    if (url.pathname === "/v1/actions/search") return Response.json({ success: true, data: [action] });
-    if (url.pathname === `/v1/actions/${action.id}`) {
-      if (init?.method !== "POST") return Response.json({ success: true, data: action });
-      expect(new Headers(init.headers).get("x-oo-connector-alias")).toMatch(/^w_/);
-      effects.push(JSON.parse(String(init.body)));
-      actionArrived?.();
-      if (rejectAction) throw new Error("Unknown action transport fixture");
-      if (pendingAction) return pendingAction;
-      return Response.json({ success: true, data: { id: "shared-result", title: "Created with exact consent" } });
-    }
-    throw new Error(`Unexpected fixture URL ${url.pathname}`);
-  });
-  const env = { AGENT_AUDIT: db.database, OPEN_CONNECTOR: { fetch: transport }, OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime" } as unknown as Env;
+  const composio = composioFixture(service, inputSchema), { accounts, effects, transport } = composio;
+  accounts.push(composioFixtureAccount(composioFixtureUser("user", OWNER), service, "private-owned-row", "Private account must stay private"));
+  let releaseAction: ((response: Response) => void) | undefined;
+  vi.stubGlobal("fetch", transport);
+  const env = { AGENT_AUDIT: db.database, ...COMPOSIO_FIXTURE_ENV } as unknown as Env;
   const workspace = await createTeamWorkspace(env, OWNER, { name: "Workspace A" });
   const other = await createTeamWorkspace(env, "other-owner@example.test", { name: "Workspace B" });
   for (const [email, role] of [[MEMBER, "member"], [ADMIN, "admin"]] as const) {
@@ -99,8 +60,7 @@ async function fixture(service = "github", inputSchema: Record<string, unknown> 
     const created = await call("/connect", "POST", { providerKey: service, audienceConsent: "workspace-members" });
     expect(created.response.status, JSON.stringify(created.body)).toBe(201);
     const connection = created.body.connection as { id: string; version: number };
-    const consent = pending!;
-    accounts.push({ id: "workspace-upstream-row", service: consent.service, connectionName: consent.connectionName, configured: true, virtual: false, oauthAuthorizationId: consent.state, profile: { displayName: "Explicit workspace-shared account" } });
+    composio.signIn();
     const input = { expectedVersion: connection.version, pendingId: created.body.pendingId, authorizationFingerprint: created.body.authorizationFingerprint };
     const linked = await call(`/connections/${connection.id}/reconcile`, "POST", input);
     expect(linked.response.status, JSON.stringify(linked.body)).toBe(200);
@@ -119,12 +79,13 @@ async function fixture(service = "github", inputSchema: Record<string, unknown> 
       actionId: `${service}.create_issue`, arguments: args, requestId: crypto.randomUUID() });
   };
   return { ...db, env, workspace, other, employee, request, call, connect, grant, actionRequest, effects, transport, accounts,
-    afterAccountRead(fn: () => void) { afterAccountRead = fn; }, unknownAction() { rejectAction = true; },
-    answerAction(status: number) { pendingAction = Promise.resolve(new Response(null, { status })); },
-    holdAction() { pendingAction = new Promise<Response>((resolve) => { holdAction = resolve; }); return new Promise<void>((resolve) => { actionArrived = resolve; }); },
-    releaseAction() { holdAction!(Response.json({ success: true, data: { id: "held-result" } })); } };
+    sharedAccount: () => accounts.find((account) => account.user_id === composioFixtureUser("workspace", workspace.workspaceId)),
+    afterAccountRead(fn: () => void) { composio.hooks.afterAccountRead = fn; }, unknownAction() { composio.hooks.action = () => { throw new Error("Unknown action transport fixture"); }; },
+    answerAction(status: number) { composio.hooks.action = () => new Response(null, { status }); },
+    holdAction() { return new Promise<void>((arrived) => { composio.hooks.action = () => new Promise<Response>((resolve) => { releaseAction = resolve; arrived(); }); }); },
+    releaseAction() { releaseAction!(Response.json({ successful: true, data: { id: "held-result" }, error: null })); } };
 }
-describe("workspace-shared connections with real route/SQLite and fixture sibling HTTP", { timeout: 20_000 }, () => {
+describe("workspace-shared connections with real route/SQLite and fixture Composio HTTP", { timeout: 20_000 }, () => {
   it.each(["required credential", "supplied credential", "safe schema"])("blocks Google Ads credential inputs before shared approval storage: %s", async (scenario) => {
     const f = await fixture("googleads", scenario === "required credential" ? { type: "object", properties: { developerToken: { type: "string" } }, required: ["developerToken"] } : { type: "object", properties: { customerId: { type: "string" } } });
     const { connection } = await f.connect(); await f.grant(connection);
@@ -160,7 +121,7 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     const unclear = async (deleted: boolean) => {
       const f = await fixture(), { connection } = await f.connect();
       const spy = vi.spyOn(getIntegrationProvider(f.env), "disconnect").mockImplementation(async () => {
-        if (deleted) f.accounts.splice(f.accounts.findIndex((account) => account.id === "workspace-upstream-row"), 1);
+        if (deleted) f.accounts.splice(f.accounts.indexOf(f.sharedAccount()!), 1);
         throw pendingRevocation();
       });
       const first = await disconnect(f, connection.id);
@@ -198,23 +159,33 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     it("sees an account listed under another key for the same app", async () => {
       const { f, id, spy } = await unclear(true);
       f.sqlite.prepare("UPDATE workspace_app_connections SET provider_key='meta' WHERE id=?").run(id);
-      vi.spyOn(getIntegrationProvider(f.env), "listConnections").mockResolvedValue([{ id: "ocg_other", providerKey: "metaads", provider: "openconnector", connectionState: "unavailable" }]);
+      vi.spyOn(getIntegrationProvider(f.env), "listConnections").mockResolvedValue([{ id: "cmp_other", providerKey: "metaads", provider: "composio", connectionState: "unavailable" }]);
       expect((await disconnect(f, id)).response.status).toBe(503);
       expect(spy).toHaveBeenCalledOnce();
       expect(row(f, id).state).toBe("unknown");
     });
     it("counts an account that matches only by consent", async () => {
       const { f, id } = await unclear(true), { fingerprint } = f.sqlite.prepare("SELECT fingerprint FROM workspace_app_connections WHERE id=?").get(id) as { fingerprint: string };
-      vi.spyOn(getIntegrationProvider(f.env), "listConnections").mockResolvedValue([{ id: "ocg_other", providerKey: "renamed", provider: "openconnector", authorizationFingerprint: fingerprint }]);
+      vi.spyOn(getIntegrationProvider(f.env), "listConnections").mockResolvedValue([{ id: "cmp_other", providerKey: "renamed", provider: "composio", authorizationFingerprint: fingerprint }]);
       expect((await disconnect(f, id)).response.status).toBe(503);
       expect(row(f, id).state).toBe("unknown");
     });
     it.each(["active", "unknown"])("refuses an %s account made in another connector service", async (state) => {
       const { f, id } = await unclear(true);
       f.sqlite.prepare("UPDATE workspace_app_connections SET state=? WHERE id=?").run(state, id);
-      f.sqlite.prepare("UPDATE workspace_app_connections SET provider_connection_id='cmp_fixture' WHERE id=?").run(id);
+      f.env.CONNECTOR_PROVIDER = "none";
+      resetIntegrationProviderCacheForTests();
       const refused = await disconnect(f, id);
       expect([refused.response.status, refused.body.error, row(f, id).state]).toEqual([409, "workspace_disconnect_requires_inspection", state]);
+    });
+    it.each(["active", "unknown"])("removes an %s OpenConnector account without a service call, so the app can be shared again", async (state) => {
+      const { f, id } = await unclear(true);
+      f.sqlite.prepare("UPDATE workspace_app_connections SET state=?,provider_connection_id='ocg_fixture' WHERE id=?").run(state, id);
+      f.transport.mockClear();
+      const removed = await disconnect(f, id);
+      expect([removed.response.status, row(f, id).state]).toEqual([200, "revoked"]);
+      expect(f.transport).not.toHaveBeenCalled();
+      expect((await f.connect()).connection.id).not.toBe(id);
     });
     it("clears a revoking row only after two minutes", async () => {
       const { f, id } = await unclear(true);
@@ -231,7 +202,7 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     });
     it("clears a first connect that failed", async () => {
       const f = await fixture();
-      vi.spyOn(getIntegrationProvider(f.env), "beginConnect").mockResolvedValueOnce({ ok: false, provider: "openconnector" });
+      vi.spyOn(getIntegrationProvider(f.env), "beginConnect").mockResolvedValueOnce({ ok: false, provider: "composio" });
       expect((await f.call("/connect", "POST", { providerKey: "github", audienceConsent: "workspace-members" })).response.status).toBe(503);
       const { id } = f.sqlite.prepare("SELECT id FROM workspace_app_connections WHERE state='unknown'").get() as { id: string };
       expect((await disconnect(f, id)).body.connection).toMatchObject({ state: "revoked" });
@@ -242,23 +213,11 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
       const created = await f.call("/connect", "POST", { providerKey: "github", audienceConsent: "workspace-members" });
       const { id } = created.body.connection as { id: string }, provider = getIntegrationProvider(f.env);
       vi.spyOn(provider, "disconnect").mockRejectedValue(pendingRevocation());
-      vi.spyOn(provider, "listConnections").mockResolvedValue(gone ? [] : [{ id: "ocg_left", providerKey: "github", provider: "openconnector" }]);
+      vi.spyOn(provider, "listConnections").mockResolvedValue(gone ? [] : [{ id: "cmp_left", providerKey: "github", provider: "composio" }]);
       f.sqlite.prepare("UPDATE workspace_app_connections SET pending_expires_at=1 WHERE id=?").run(id);
       expect((await disconnect(f, id)).response.status).toBe(status);
       expect(row(f, id).state).toBe(state);
     });
-  });
-
-  it("keeps an open OpenConnector sign-in unclear until its link expires", async () => {
-    const f = await fixture(), created = await f.call("/connect", "POST", { providerKey: "github", audienceConsent: "workspace-members" });
-    const { id, version } = created.body.connection as { id: string; version: number };
-    vi.spyOn(getIntegrationProvider(f.env), "disconnect").mockRejectedValue(new ConnectorProviderError("Not found."));
-    const first = await f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: version });
-    expect(first.body.connection).toMatchObject({ state: "unknown" });
-    const again = await f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: version + 2 });
-    expect([again.response.status, again.body.error]).toEqual([503, "workspace_disconnect_check_failed"]);
-    f.sqlite.prepare("UPDATE workspace_app_connections SET pending_expires_at=1 WHERE id=?").run(id);
-    expect((await f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: version + 2 })).body.connection).toMatchObject({ state: "revoked" });
   });
 
   it("tells a member that an app is connected only when the shared account is active", async () => {
@@ -272,7 +231,9 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     const f = await fixture();
     f.sqlite.exec(readFileSync(new URL("../migrations/0010_workspace_integrations.sql", import.meta.url), "utf8"));
     const first = await f.connect(); await f.grant(first.connection); actor.email = OWNER;
-    const disconnected = await f.call(`/connections/${first.connection.id}/disconnect`, "POST", { expectedVersion: first.connection.version });
+    const pending = await f.call(`/connections/${first.connection.id}/disconnect`, "POST", { expectedVersion: first.connection.version });
+    expect([pending.response.status, pending.body.error]).toEqual([503, "workspace_disconnect_revocation_pending"]);
+    const disconnected = await f.call(`/connections/${first.connection.id}/disconnect`, "POST", { expectedVersion: first.connection.version + 2 });
     expect(disconnected.response.status).toBe(200);
     expect(disconnected.body.connection).toMatchObject({ state: "revoked", upstreamReady: false });
     expect((await f.call(`/connections/${first.connection.id}/reconcile`, "POST", first.input)).response.status).toBe(409);
@@ -297,9 +258,8 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     expect((await f.call(`/connections?workspaceId=${f.other.workspaceId}`)).response.status).toBe(400);
     expect(f.transport).not.toHaveBeenCalled();
   });
-  it("uses a disjoint workspace alias and never discovers personal accounts", async () => {
+  it("never discovers personal accounts", async () => {
     const f = await fixture();
-    expect(await openConnectorWorkspaceConnectionName(f.workspace.workspaceId)).not.toBe(await openConnectorConnectionName(OWNER));
     const list = await f.call("/connections");
     expect(list.body.connections).toEqual([]);
     expect(JSON.stringify(list.body)).not.toContain("Private account");
@@ -309,7 +269,10 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     const f = await fixture(), linked = await f.connect();
     const repeat = await f.call(`/connections/${linked.connection.id}/reconcile`, "POST", linked.input);
     expect(repeat.response.status).toBe(200);
-    expect(f.transport.mock.calls.filter(([url]) => String(url).endsWith("/api/oauth/authorizations"))).toHaveLength(1);
+    const links = f.transport.mock.calls.filter(([url]) => String(url).endsWith("/connected_accounts/link"));
+    expect(links).toHaveLength(1);
+    // The account belongs to the workspace, not to the person who signed in.
+    expect(JSON.parse(String(links[0]![1]!.body))).toMatchObject({ user_id: composioFixtureUser("workspace", f.workspace.workspaceId) });
     actor.email = MEMBER;
     expect((await f.call("/connections")).body.connections).toEqual([]);
     await f.grant(linked.connection);
@@ -327,7 +290,7 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     actor.email = MEMBER;
     expect((await f.call(`/approvals/${approvalId}/execute`, "POST", {})).response.status).toBe(200);
     expect((await f.call(`/approvals/${approvalId}/execute`, "POST", {})).response.status).toBe(200);
-    expect(f.effects).toEqual([{ input: { title: "Exact human approved title" } }]);
+    expect(f.effects).toEqual([{ title: "Exact human approved title" }]);
   });
   it("rejects cross-workspace and third-user account/grant discovery", async () => {
     const f = await fixture(), { connection } = await f.connect();
@@ -552,9 +515,9 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     expect(JSON.stringify(history.body)).not.toContain("Exact human approved title");
   });
 
-  it("degrades to a configured:false setup card when OpenConnector is unbound", async () => {
+  it("degrades to a configured:false setup card when Composio has no key", async () => {
     const f = await fixture();
-    const unbound = { ...f.env, OPEN_CONNECTOR: undefined } as unknown as Env;
+    const unbound = { ...f.env, COMPOSIO_API_KEY: undefined } as unknown as Env;
     const ask = async (path: string, method = "GET", body?: unknown) => {
       const response = await handleWorkspaceIntegrations(f.request(path, method, body), unbound);
       return { status: response!.status, body: await response!.json() as Record<string, unknown> };
@@ -592,7 +555,7 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
       return [items[0]!, featured.find((item) => item.id === "github")!];
     };
     for (const item of await read(MEMBER)) { expect(item.isConnected).toBe(true); expect(item).not.toHaveProperty("connectionId"); }
-    for (const item of await read(ADMIN)) expect(item.connectionId).toMatch(/^ocg_/);
+    for (const item of await read(ADMIN)) expect(item.connectionId).toMatch(/^cmp_/);
   });
 
   it("passes a valid category to the provider and rejects others", async () => {
@@ -687,7 +650,7 @@ describe("grants listed by employee for the viewing actor", { timeout: 20_000 },
   it("reports an archived connector as unavailable, as the runtime does", async () => {
     const f = await fixture(), { connection } = await f.connect();
     await grantFor(f, connection, MEMBER);
-    f.sqlite.prepare("INSERT INTO workspace_connectors (id, workspace_id, user_id, provider, provider_key, connected_account_id, scope, archived_at, workspace_app_connection_id, created_at, updated_at) VALUES ('wc_1', ?, ?, 'openconnector', 'github', 'acct', 'workspace', 1, ?, 1, 1)")
+    f.sqlite.prepare("INSERT INTO workspace_connectors (id, workspace_id, user_id, provider, provider_key, connected_account_id, scope, archived_at, workspace_app_connection_id, created_at, updated_at) VALUES ('wc_1', ?, ?, 'composio', 'github', 'acct', 'workspace', 1, ?, 1, 1)")
       .run(f.workspace.workspaceId, OWNER, connection.id);
     expect((((await listFor(f, MEMBER)).body as unknown as Listed).grants[0])?.status).toBe("connection_unavailable");
   });
@@ -827,7 +790,7 @@ describe("live check of a workspace-shared account", { timeout: 20_000 }, () => 
   const health = (f: Awaited<ReturnType<typeof fixture>>, id: string) =>
     f.sqlite.prepare("SELECT * FROM workspace_app_connection_checks WHERE connection_id=?").get(id);
   const nonReadCalls = (f: Awaited<ReturnType<typeof fixture>>) => f.transport.mock.calls.filter(([input, init]) =>
-    !(new URL(String(input)).pathname === "/api/connections" && (init?.method ?? "GET") === "GET"));
+    !(new URL(String(input)).pathname === "/connected_accounts" && (init?.method ?? "GET") === "GET"));
 
   it("lets an owner confirm the account works with a time and reason, using only a read", async () => {
     const f = await fixture(), { connection } = await f.connect();
@@ -886,8 +849,7 @@ describe("live check of a workspace-shared account", { timeout: 20_000 }, () => 
 
   it("reports a replaced upstream account as not found instead of passing", async () => {
     const f = await fixture(), { connection } = await f.connect();
-    const upstream = f.accounts.find((account) => account.id === "workspace-upstream-row")!;
-    upstream.oauthAuthorizationId = "replaced-consent";
+    f.sharedAccount()!.id = "ca_replaced";
     actor.email = OWNER;
     const tested = await f.call(`/connections/${connection.id}/test`, "POST", {});
     expect(tested.body).toMatchObject({ ok: false, code: "not_connected", connection: { health: "error" } });
@@ -915,7 +877,7 @@ describe("live check of a workspace-shared account", { timeout: 20_000 }, () => 
     const f = await fixture(), { connection } = await f.connect();
     actor.email = OWNER;
     expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).body).toMatchObject({ connection: { health: "healthy" } });
-    f.accounts.find((account) => account.id === "workspace-upstream-row")!.configured = false;
+    f.sharedAccount()!.is_disabled = true;
     const listed = (await f.call("/connections")).body.connections as Array<{ id: string; health: string; healthDetail: string; upstreamReady: boolean }>;
     expect(listed.find((item) => item.id === connection.id)).toMatchObject({ health: "error", upstreamReady: false, healthDetail: expect.stringContaining("no longer holds") });
   });
@@ -924,7 +886,8 @@ describe("live check of a workspace-shared account", { timeout: 20_000 }, () => 
     const f = await fixture(), { connection } = await f.connect();
     actor.email = OWNER;
     expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).body).toMatchObject({ connection: { health: "healthy" } });
-    const disconnected = await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version });
+    await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version });
+    const disconnected = await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version + 2 });
     expect(disconnected.body.connection).toMatchObject({ health: "unknown", healthCheckedAt: null });
   });
 });

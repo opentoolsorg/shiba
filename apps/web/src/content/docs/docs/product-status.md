@@ -53,7 +53,7 @@ A team asks for files or code from a [room](/docs/collaboration/#ask-an-employee
 - A role template or a skill does not give permission to use a tool.
 - A "ready" label means that the setup is there. It does not prove that an action works with your account.
 
-The OpenConnector path for general API-key and custom accounts is still turned off. You can review an enrollment there, but it cannot run. To use an API with a key, add it as a [custom API](/docs/custom-apis/).
+To use an API that is not in the app catalog, add it as a [custom API](/docs/custom-apis/).
 
 ## What employees can do together
 
