@@ -77,7 +77,8 @@ export const CustomAgentConfigSchema = Schema.Struct({
   sandboxProvider: Schema.optional(Schema.Literals(CUSTOM_AGENT_SANDBOX_PROVIDERS)),
   defaultRepoUrl: Schema.optional(Bounded(500)),
   approvalPolicy: Schema.optional(Schema.Literals(CUSTOM_AGENT_APPROVAL_POLICIES)),
-  toolScopes: Schema.optional(Schema.Array(Bounded(64)).check(Schema.isMaxLength(32))),
+  // The tool policy route saves up to 50 tools, and an edit sends them back.
+  toolScopes: Schema.optional(Schema.Array(Bounded(64)).check(Schema.isMaxLength(50))),
 });
 
 export const CreateCustomAgentSchema = Schema.Struct({

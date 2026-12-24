@@ -195,7 +195,7 @@ export type paths = {
         head?: never;
         /**
          * Update an organization agent
-         * @description Replaces the whole configuration of an active agent and adds one to its version. Fields you leave out are removed, so send the full configuration. You need write access, and manage access to the agent in a team workspace. Every successful call makes a new version, even when nothing changed.
+         * @description Replaces the whole configuration of an active agent and adds one to its version. Fields you leave out are removed, so send the full configuration. Only `toolScopes` stays when you leave it out. You need write access, and manage access to the agent in a team workspace. Every successful call makes a new version, even when nothing changed.
          */
         patch: operations["orgAgents.update"];
         trace?: never;
@@ -1637,7 +1637,7 @@ export type components = {
              * @enum {string}
              */
             approvalPolicy?: "standard" | "auto_approve";
-            /** @description Legacy values are readable; create/update reject nonempty scopes until execution enforces them. */
+            /** @description The tools that the tool policy gave. Create refuses a value that is not empty, and update refuses a changed one. */
             toolScopes?: string[];
         };
         CustomAgent: {
@@ -3092,7 +3092,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description `config` is the complete new configuration, not a list of changes. Send `expectedVersion` with the version you read, to protect the changes of other people. The slug cannot change here. Email routing cannot change here either, so send back the stored value. */
+        /** @description `config` is the complete new configuration, not a list of changes. Send `expectedVersion` with the version you read, to protect the changes of other people. The slug cannot change here. Email routing cannot change here either, so send back the stored value. A changed `toolScopes` gives 400, and an empty list takes all tools away. */
         requestBody: {
             content: {
                 /**
