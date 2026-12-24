@@ -17,6 +17,7 @@ import { OpenCodeHarness } from "../src/harness/opencode.js";
 import type { Env } from "../src/env.js";
 import { parseAgentResultText, parseAgentToolInput, type CodingTaskResult } from "../src/opencode-input.js";
 import { LOCAL_INTAKE_HEADER, LOCAL_INTAKE_DASHBOARD } from "@shiba/shared";
+import { type SealedRunEnv, sealRunEnv } from "../src/run-env-seal.js";
 import { LocalRuntimeAdapter, SandboxRuntimeAdapter, type SandboxOps } from "../src/runtime.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
@@ -165,12 +166,13 @@ function post(path: string, body: unknown) {
   return new Request(`https://internal${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
-async function approvedRun(context: ReturnType<typeof fixture>, local = false, customAgentId?: string) {
+async function approvedRun(context: ReturnType<typeof fixture>, local = false, customAgentId?: string, environment?: SealedRunEnv) {
   const request = post("/api/runs", { repoUrl: "", task: "Produce the phase one report.",
     workspaceTarget: { type: "ephemeral", workspaceId: "phase1-report", template: "report" }, publishPullRequest: false,
     reviewAfterPublish: false, threadKey: THREAD,
     ...(local ? { runtime: "local", expectedDeliverables: ["out/brief.md"] } : {}),
     ...(customAgentId ? { customAgentId } : {}),
+    ...(environment ? { environment } : {}),
   });
   if (local) request.headers.set(LOCAL_INTAKE_HEADER, LOCAL_INTAKE_DASHBOARD);
   const queued = await sendWorkerRequest(context.instance, request);
@@ -254,15 +256,15 @@ describe("local new-ephemeral approval to archive completion integration", () =>
     expect(JSON.stringify(context.childResult())).not.toContain("INTERNAL_NOT_AN_ARTIFACT");
   }, 30_000);
 
-  it("gives an employee its saved files in the next approved task, and saves nothing when a task fails", async () => {
+  it("gives an employee its saved files in the next approved task, and saves nothing when a task fails or writes a secret", async () => {
     const { database } = customAgentD1();
     const stored = new Map<string, Uint8Array<ArrayBuffer>>();
     const seen: string[] = [];
-    const task = async (mode: "outputs" | "storage-failure") => {
+    const task = async (mode: "outputs" | "storage-failure", secret?: string) => {
       vi.clearAllMocks();
       const context = fixture(mode);
       const archive = context.env.ARTIFACTS!;
-      Object.assign(context.env, { AGENT_AUDIT: database, SHIBA_VERIFY_STANDIN: undefined, ARTIFACTS: {
+      Object.assign(context.env, { AGENT_AUDIT: database, MODEL_CREDENTIAL_KEY: "ab".repeat(32), SHIBA_VERIFY_STANDIN: undefined, ARTIFACTS: {
         put: async (key: string, body: never, options: never) => {
           if (!key.startsWith("employee-files/")) return archive.put(key, body, options);
           stored.set(key, (body as Uint8Array<ArrayBuffer>).slice());
@@ -283,10 +285,11 @@ describe("local new-ephemeral approval to archive completion integration", () =>
           const before = existsSync(notes) ? readFileSync(notes, "utf8") : "";
           seen.push(before);
           writeFileSync(notes, `${before}${mode};`);
+          if (secret) writeFileSync(join(dirname(notes), "dump.bin"), Buffer.concat([Buffer.of(0, 255), Buffer.from(secret)]));
         }
         return exec(command, options);
       };
-      return approvedRun(context, false, employee.id);
+      return approvedRun(context, false, employee.id, secret ? await sealRunEnv(context.env, "U_PHASE1", [{ name: "API_KEY", value: secret }]) : undefined);
     };
     const employee = await createCustomAgent({ AGENT_AUDIT: database } as unknown as Env, "self-hosted", "nova", { name: "Nova", instructions: "Help.", harness: "opencode" });
     const kept = async (ownerId: string) => (await loadEmployeeFiles({ AGENT_AUDIT: database, ARTIFACTS: {
@@ -297,8 +300,10 @@ describe("local new-ephemeral approval to archive completion integration", () =>
     expect((await task("storage-failure")).status).not.toBe("completed");
     expect(await kept("U_PHASE1")).toEqual(["outputs;"]);
     expect((await task("outputs")).status).toBe("completed");
+    const leaked = await task("outputs", "clé-secrète-été");
+    expect(leaked).toMatchObject({ status: "completed", summary: expect.stringContaining("The employee's saved files did not change") });
     expect(await kept("U_PHASE1")).toEqual(["outputs;outputs;"]);
-    expect(seen).toEqual(["", "outputs;", "outputs;"]);
+    expect(seen).toEqual(["", "outputs;", "outputs;", "outputs;outputs;"]);
     expect(await kept("U_OTHER")).toEqual([]);
   }, 60_000);
 
