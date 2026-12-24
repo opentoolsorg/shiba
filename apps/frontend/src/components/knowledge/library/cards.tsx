@@ -1,8 +1,8 @@
-import { useState, type JSX, type ReactNode } from "react";
+import { useCallback, useState, type JSX, type ReactNode, type RefCallback } from "react";
 import { Check, Download, ExternalLink } from "lucide-react";
 import type { LibraryItem } from "@shiba/shared";
 import { saveResource, useResourceUrl } from "../library-resource";
-import { badgeLabel, badgeTone, imagePreview, type BadgeTone, type LibraryView } from "./model";
+import { badgeLabel, badgeTone, imagePreview, madeBy, videoPreview, type BadgeTone, type LibraryView } from "./model";
 
 const TONE_CLASS: Record<BadgeTone, string> = {
   accent: "bg-(--accent-soft) text-(--text-link)",
@@ -35,9 +35,40 @@ function Chip({ item, size }: { item: LibraryItem; size: string }): JSX.Element 
   return <span aria-hidden="true" data-badge-tone={badgeTone(item)} className={`inline-flex shrink-0 items-center justify-center rounded-lg font-mono font-semibold ${size} ${TONE_CLASS[badgeTone(item)]}`}>{badgeLabel(item)}</span>;
 }
 
-function Picture({ item, src, workspaceId, className }: { item: LibraryItem; src: string; workspaceId?: string | null; className: string }): JSX.Element {
-  const url = useResourceUrl(src, workspaceId);
-  return url ? <img src={url} alt={item.title} loading="lazy" className={className} /> : <div aria-hidden="true" className={className} />;
+/** True after the element was on the screen once. */
+function useSeen(): [RefCallback<Element>, boolean] {
+  const [seen, setSeen] = useState(false);
+  const ref = useCallback((node: Element | null) => {
+    if (!node) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      setSeen(true);
+      observer.disconnect();
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, seen];
+}
+
+function Preview({ item, workspaceId, className, controls = true }: { item: LibraryItem; workspaceId?: string | null; className: string; controls?: boolean }): JSX.Element {
+  const [ref, seen] = useSeen();
+  const image = imagePreview(item);
+  // The browser itself waits with a plain image. It does not wait with a video, or with a file that a team must fetch.
+  const url = useResourceUrl(seen || (image && !workspaceId) ? image ?? videoPreview(item) : null, workspaceId);
+  if (!url) return <div ref={ref} aria-hidden="true" className={className} />;
+  const label = item.prompt ?? item.title;
+  if (image) return <img src={url} alt={label} loading="lazy" className={`${className} ${item.mime === "image/svg+xml" ? "bg-white object-contain" : "object-cover"}`} />;
+  // The first frame is often black, so the still picture is a later one.
+  // biome-ignore lint/a11y/useMediaCaption: No source of these videos has a caption track.
+  return <video src={`${url}#t=0.1`} aria-label={label} controls={controls} playsInline preload="metadata" className={`${className} bg-black object-contain`} />;
+}
+
+function About({ item, text: plain = item.description, className = "truncate" }: { item: LibraryItem; text?: string; className?: string }): JSX.Element | null {
+  const parts = [madeBy(item), item.prompt ?? plain].filter(Boolean);
+  if (!parts.length) return null;
+  const text = parts.join(" · ");
+  return <p className={`text-xs text-(--muted-foreground-1) ${className}`} title={text}>{text}</p>;
 }
 
 function Shell({ item, selectMode, selected, onToggle, onOpen, className, children }: Pick<TileProps, "item" | "selectMode" | "selected" | "onToggle" | "onOpen"> & { className: string; children: ReactNode }): JSX.Element {
@@ -52,7 +83,8 @@ function Shell({ item, selectMode, selected, onToggle, onOpen, className, childr
 }
 
 export function LibraryCard({ item, workspaceId, view, selectMode, selected, onToggle, onOpen }: TileProps): JSX.Element {
-  const preview = imagePreview(item);
+  const preview = Boolean(imagePreview(item) ?? videoPreview(item));
+  const made = madeBy(item);
   const border = selected ? "border-(--accent) outline-solid outline-1 outline-(--accent)" : "border-(--border-1) hover:border-(--border-3)";
   const action = (position: string, onImage = false) => selectMode ? null : <ItemAction item={item} workspaceId={workspaceId} position={position} onImage={onImage} />;
   const shell = { item, selectMode, selected, onToggle, onOpen };
@@ -60,26 +92,30 @@ export function LibraryCard({ item, workspaceId, view, selectMode, selected, onT
   if (view === "grid") {
     return <Shell {...shell} className="min-w-0">
       <div className={`${frameClass} flex aspect-square items-center justify-center ${border}`}>
-        {preview ? <Picture item={item} src={preview} workspaceId={workspaceId} className="size-full object-cover" /> : <Chip item={item} size="size-12 text-xs" />}
-        {action("right-2 top-2", Boolean(preview))}
+        {preview ? <Preview item={item} workspaceId={workspaceId} className="size-full" /> : <Chip item={item} size="size-12 text-xs" />}
+        {action("right-2 top-2", preview)}
       </div>
       <p className="mt-2 truncate text-[13px] font-medium text-(--fg)" title={item.title}>{item.title}</p>
-      {item.description ? <p className="truncate text-xs text-(--muted-foreground-1)" title={item.description}>{item.description}</p> : null}
+      <About item={item} />
     </Shell>;
   }
 
   if (view === "list") {
     return <Shell {...shell} className={`${frameClass} flex min-h-12 items-center gap-3 px-3 py-1.5 ${border}`}>
-      {preview ? <Picture item={item} src={preview} workspaceId={workspaceId} className="size-9 shrink-0 rounded-lg object-cover" /> : <Chip item={item} size="size-9 text-xs" />}
-      <p className="min-w-0 flex-1 truncate pr-10 text-[13px] font-medium text-(--fg)" title={item.title}>{item.title}</p>
-      {item.description ? <p className="hidden min-w-0 flex-1 truncate pr-10 text-xs text-(--muted-foreground-1) md:block" title={item.description}>{item.description}</p> : null}
+      {preview ? <Preview item={item} workspaceId={workspaceId} controls={false} className="size-9 shrink-0 rounded-lg" /> : <Chip item={item} size="size-9 text-xs" />}
+      <div className="min-w-0 flex-1 pr-10">
+        <p className="truncate text-[13px] font-medium text-(--fg)" title={item.title}>{item.title}</p>
+        {made ? <p className="truncate text-xs text-(--muted-foreground-1) md:hidden">{made}</p> : null}
+      </div>
+      <About item={item} className="hidden min-w-0 flex-1 truncate pr-10 md:block" />
       {action("right-2 top-1/2 -translate-y-1/2")}
     </Shell>;
   }
 
   if (preview) {
     return <Shell {...shell} className={`${frameClass} ${border}`}>
-      <Picture item={item} src={preview} workspaceId={workspaceId} className="block aspect-square w-full object-cover" />
+      <Preview item={item} workspaceId={workspaceId} className={`block w-full ${imagePreview(item) ? "aspect-square" : "aspect-video"}`} />
+      {made ? <About item={item} text={item.title} className="m-2 line-clamp-2" /> : null}
       {action("right-2 top-2", true)}
     </Shell>;
   }
@@ -88,7 +124,7 @@ export function LibraryCard({ item, workspaceId, view, selectMode, selected, onT
       <Chip item={item} size="size-9 text-xs" />
       <p className="min-w-0 flex-1 truncate pr-10 text-[13px] font-medium text-(--fg)" title={item.title}>{item.title}</p>
     </div>
-    {item.description ? <p className="truncate text-xs text-(--muted-foreground-1)" title={item.description}>{item.description}</p> : null}
+    <About item={item} />
     {action("right-2 top-2")}
   </Shell>;
 }
