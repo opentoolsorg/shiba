@@ -1462,7 +1462,7 @@ function ScopedCollaborationView({
           setDetail(mergeRoomDetail(loaded, startedAt));
         }, (cause) => {
           if (!cancelled && isCurrentRoomRead(epoch, early.roomId) && isMembershipLost(cause)) loseRoomAccess(early.roomId);
-        });
+        }).catch(() => {});
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
         if (cancelled || roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
