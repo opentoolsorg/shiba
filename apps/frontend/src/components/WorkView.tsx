@@ -94,6 +94,7 @@ export interface WorkViewProps {
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
   sharedTasksError?: string;
+  sharedTasksStale?: boolean;
   sharedTaskMutationError?: string;
   onDismissTaskMutationError?: () => void;
   workspaceHumanReviewers?: readonly TeamWorkReviewerCandidate[];
@@ -760,6 +761,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     sharedTasks = [],
     sharedTasksLoading = false,
     sharedTasksError,
+    sharedTasksStale = false,
     sharedTaskMutationError,
     onDismissTaskMutationError,
     workspaceHumanReviewers = [],
@@ -933,6 +935,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
       {/* The list view renders its own loading and error states. */}
       {selected ? null : mutationNotice}
       {sharedTasksError && view !== "list" ? <p role="alert" className="px-4 pt-3 text-sm text-(--destructive-fg)">{sharedTasksError}</p> : null}
+      {sharedTasksStale ? <p role="status" className="px-4 pt-3 text-sm text-(--muted-foreground-2)">Shiba could not refresh the tasks. It tries again.</p> : null}
       {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-(--muted-foreground-2)">Loading work…</p> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!sharedTasksLoading && !sharedTasksError && view !== "organization" && tasks.length === 0 ? (

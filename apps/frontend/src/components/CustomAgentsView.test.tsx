@@ -713,6 +713,21 @@ describe("account-scoped employee directory", () => {
     expect(hook.result.current.loading).toBe(false);
   });
 
+  it("keeps the employees when one refresh fails in the network or on the server", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ agents: [scopedAgent("Team employee")] }))
+      .mockResolvedValueOnce(Response.json({}, { status: 500 }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetcher);
+    const hook = renderHook(() => useCustomAgentOptions(true, scopeWorkspace, "a@example.test"));
+    await waitFor(() => expect(hook.result.current.agents).toHaveLength(1));
+    for (let failed = 0; failed < 2; failed++) {
+      act(() => hook.result.current.refresh());
+      await waitFor(() => expect(hook.result.current.error).toBe("unavailable"));
+      expect(hook.result.current.agents[0]?.config.name).toBe("Team employee");
+    }
+  });
+
   it("removes cached profiles when a current refresh loses authorization", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(Response.json({ agents: [scopedAgent("Team employee")] }))

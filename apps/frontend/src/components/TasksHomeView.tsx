@@ -476,7 +476,7 @@ export function TasksHomeView({
   };
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto bg-(--paper)">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-(--paper)">
       {/* Top Header Bar for the tasks page */}
       <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center justify-between border-b border-(--border-1) bg-(--bg) px-4 sm:px-6">
         <div className="flex items-center gap-2.5">
@@ -621,6 +621,6 @@ export function TasksHomeView({
           <TaskQueue title="Recently answered" items={buckets.recentlyAnswered} emptyText="No completed runs yet." onOpenRun={onOpenRun} onOpenApproval={onOpenApproval} />
         </div>
       </div>
-    </main>
+    </div>
   );
 }

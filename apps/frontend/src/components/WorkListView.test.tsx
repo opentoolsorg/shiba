@@ -6,6 +6,7 @@ import { WorkListView, workListGroup } from "./WorkListView";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 function task(
@@ -118,6 +119,8 @@ describe("WorkListView", () => {
   });
 
   it("shows review, room, and due-date metadata in compact rows", () => {
+    // The label adds the year when it is not the current one.
+    vi.setSystemTime(new Date(2026, 10, 1));
     renderList({
       tasks: [
         task("meta", "Launch plan", "needs-approval", {
@@ -128,11 +131,7 @@ describe("WorkListView", () => {
     });
     expect(screen.getByText("Ready for review")).toBeTruthy();
     expect(screen.getByText("Runtime migration")).toBeTruthy();
-    expect(
-      screen.getByText(
-        new Date("2026-11-29T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Nov 29")).toBeTruthy();
   });
 
   it("uses the assigned teammate's saved Shiba preset", () => {

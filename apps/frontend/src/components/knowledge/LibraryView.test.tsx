@@ -235,7 +235,7 @@ describe("Library view", () => {
     api();
     const { container, unmount } = render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
-    const list = () => container.querySelector("main ul")!;
+    const list = () => container.querySelector("section[aria-label='Library items'] ul")!;
     expect(screen.getByRole("button", { name: "Masonry view" }).getAttribute("aria-pressed")).toBe("true");
     expect(list().className).toContain("columns-");
     fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
@@ -246,7 +246,7 @@ describe("Library view", () => {
     await screen.findByText("release-notes-v4.md");
     expect(screen.getByRole("button", { name: "Grid view" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "List view" }));
-    expect(second.container.querySelector("main ul")!.className).toContain("flex-col");
+    expect(second.container.querySelector("section[aria-label='Library items'] ul")!.className).toContain("flex-col");
     expect(localStorage.getItem("shiba.library.view")).toBe("list");
   });
 

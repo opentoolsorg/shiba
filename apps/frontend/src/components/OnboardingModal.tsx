@@ -363,30 +363,32 @@ export function OnboardingModal({
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="text-[12px] font-semibold text-(--fg) block mb-1">
-                              Bearer Token:
-                            </label>
-                            {connections.sandboxConfigured && !connections.runnerToken ? (
+                          {connections.sandboxConfigured && !connections.runnerToken ? (
+                            <div>
+                              <span className="text-[12px] font-semibold text-(--fg) block mb-1">Bearer Token:</span>
                               <div className="text-[12px] font-mono p-1.5 rounded-button border border-(--border-1) bg-(--bg) text-(--text-link)">
                                 Configured (ends with …{connections.sandboxLast4 ?? "••••"})
                               </div>
-                            ) : (
+                            </div>
+                          ) : (
+                            <div>
+                              <label htmlFor="onboarding-runner-token" className="text-[12px] font-semibold text-(--fg) block mb-1">Bearer Token:</label>
                               <input
+                                id="onboarding-runner-token"
                                 type="password"
                                 value={connections.runnerToken}
-                                aria-label="Bearer token"
                                 onChange={(e) => connections.setRunnerToken(e.target.value)}
                                 placeholder="Bearer token"
                                 className="w-full text-xs font-mono p-1.5 rounded-button border border-(--border-1) bg-(--bg) text-(--fg)"
                               />
-                            )}
-                          </div>
+                            </div>
+                          )}
                           <div>
-                            <label className="text-[12px] font-semibold text-(--fg) block mb-1">
+                            <label htmlFor="onboarding-runner-backend" className="text-[12px] font-semibold text-(--fg) block mb-1">
                               Backend:
                             </label>
                             <select
+                              id="onboarding-runner-backend"
                               value={connections.runnerBackend}
                               onChange={(e) => connections.setRunnerBackend(e.target.value as any)}
                               className="w-full text-xs font-mono p-1.5 rounded-button border border-(--border-1) bg-(--bg) text-(--fg)"
@@ -441,10 +443,11 @@ export function OnboardingModal({
                       <div className="space-y-2.5 p-3 rounded-button bg-(--card) border border-(--border-1)">
                         <div className="grid grid-cols-3 gap-2">
                           <div>
-                            <label className="text-[12px] font-semibold text-(--fg) block mb-1">
+                            <label htmlFor="onboarding-model-provider" className="text-[12px] font-semibold text-(--fg) block mb-1">
                               Provider:
                             </label>
                             <select
+                              id="onboarding-model-provider"
                               value={connections.modelProvider}
                               onChange={(e) => connections.setModelProvider(e.target.value as any)}
                               className="w-full text-xs font-mono p-1.5 rounded-button border border-(--border-1) bg-(--bg) text-(--fg)"
@@ -455,16 +458,18 @@ export function OnboardingModal({
                               <option value="xai">xAI</option>
                             </select>
                           </div>
-                          <div className="col-span-2">
-                            <label className="text-[12px] font-semibold text-(--fg) block mb-1">
-                              API Key:
-                            </label>
-                            {connections.modelConfigured && !connections.modelApiKey ? (
+                          {connections.modelConfigured && !connections.modelApiKey ? (
+                            <div className="col-span-2">
+                              <span className="text-[12px] font-semibold text-(--fg) block mb-1">API Key:</span>
                               <div className="text-[12px] font-mono p-1.5 rounded-button border border-(--border-1) bg-(--bg) text-(--text-link)">
                                 Configured (ends with …{connections.modelLast4 ?? "••••"})
                               </div>
-                            ) : (
+                            </div>
+                          ) : (
+                            <div className="col-span-2">
+                              <label htmlFor="onboarding-model-api-key" className="text-[12px] font-semibold text-(--fg) block mb-1">API Key:</label>
                               <input
+                                id="onboarding-model-api-key"
                                 type="password"
                                 value={connections.modelApiKey}
                                 aria-label="Model API key"
@@ -472,8 +477,8 @@ export function OnboardingModal({
                                 placeholder="sk-..."
                                 className="w-full text-xs font-mono p-1.5 rounded-button border border-(--border-1) bg-(--bg) text-(--fg)"
                               />
-                            )}
-                          </div>
+                            </div>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 pt-1 flex-wrap">
                           <button

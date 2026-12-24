@@ -183,13 +183,51 @@ describe("Home", () => {
 
   it("has one main button: the open setup step, or the message box once it has text", async () => {
     show({ workspaceId: WORKSPACE, teamStart: setupSteps });
-    expect(isMain(send())).toBe(true);
     const step = await screen.findByRole("button", { name: "Connect a key" });
     expect([isMain(step), isMain(send())]).toEqual([true, false]);
     fireEvent.change(box(), { target: { value: "Hello" } });
     expect([isMain(step), isMain(send())]).toEqual([false, true]);
     fireEvent.change(box(), { target: { value: "" } });
     expect([isMain(step), isMain(send())]).toEqual([true, false]);
+  });
+
+  describe("while the setup card has no answer yet", () => {
+    let answer!: (response: Response) => void;
+    beforeEach(() => vi.stubGlobal("fetch", vi.fn((path: string) => path.endsWith("/start")
+      ? new Promise<Response>((resolve) => { answer = resolve; })
+      : Promise.resolve(Response.json(overview)))));
+    const openTeamHome = () => show({ workspaceId: WORKSPACE, teamStart: setupSteps });
+
+    it("keeps the message box back, so the card does not push it down", async () => {
+      openTeamHome();
+      expect(screen.getByRole("status", { name: "Loading Home" })).toBeTruthy();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      answer(Response.json({ start: START }));
+      await screen.findByRole("heading", { name: "Set up Acme" });
+      expect(box()).toBeTruthy();
+      expect(screen.queryByRole("status", { name: "Loading Home" })).toBeNull();
+    });
+
+    it("shows the message box when the answer fails or takes too long", async () => {
+      vi.useFakeTimers();
+      openTeamHome();
+      await act(async () => { answer(new Response(null, { status: 500 })); await vi.advanceTimersByTimeAsync(0); });
+      expect(box()).toBeTruthy();
+      cleanup();
+      openTeamHome();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      act(() => { vi.advanceTimersByTime(2_000); });
+      expect(box()).toBeTruthy();
+    });
+
+    it("does not wait in a workspace that finished its setup", async () => {
+      openTeamHome();
+      answer(Response.json({ start: { ...START, aiReady: true, firstResult: true, appConnected: true, employeeAnswered: true, invited: true } }));
+      await screen.findByRole("textbox");
+      cleanup();
+      openTeamHome();
+      expect(box()).toBeTruthy();
+    });
   });
 
   it("hides the starters while the setup asks for the first job", async () => {

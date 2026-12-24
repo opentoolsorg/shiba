@@ -36,6 +36,21 @@ describe("CheckinsSection", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ enabled: true, times: ["09:00", "15:00"], weekdays: [1, 2, 3, 4], weeklyDigest: false });
   });
 
+  it("keeps the unsaved changes of one form when the person saves the other one", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(settings())));
+    render(<CheckinsSection workspaceId="ws_team" />);
+    const friday = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Friday" });
+    const minutes = screen.getByLabelText<HTMLInputElement>("Minutes saved per completed run");
+    fireEvent.click(friday);
+    fireEvent.click(screen.getByRole("button", { name: "Save estimate" }));
+    expect(await screen.findByText("Estimate saved.")).toBeTruthy();
+    expect(friday.checked).toBe(false);
+    fireEvent.change(minutes, { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save check-ins" }));
+    expect(await screen.findByText("Check-in settings saved.")).toBeTruthy();
+    expect(minutes.value).toBe("20");
+  });
+
   it("hides the weekly digest and the estimate from plain members", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(settings({ canReceiveWeeklyDigest: false, canEditWorkspace: false, available: false }))));
     render(<CheckinsSection />);

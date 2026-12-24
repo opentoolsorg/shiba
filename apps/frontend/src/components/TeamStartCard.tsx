@@ -11,7 +11,16 @@ import { BusinessSetup } from "./BusinessSetup";
 import { FIRST_WORK } from "./first-work";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
-interface Saved { first?: FirstWorkId; hidden?: true; later?: true; business?: BusinessType }
+interface Saved {
+  first?: FirstWorkId;
+  hidden?: true;
+  later?: true;
+  business?: BusinessType;
+  /** The last answer had nothing left to show, so Home does not wait for the next one. */
+  done?: true;
+}
+/** A slow answer does not hold Home longer than this. */
+const MAX_WAIT_MS = 2_000;
 const storageKey = (workspaceId: string, actorId: string) => `shiba:team-start:${workspaceId}:${encodeURIComponent(actorId)}`;
 function readSaved(key: string): Saved {
   try {
@@ -20,6 +29,7 @@ function readSaved(key: string): Saved {
       ...(value?.first && Object.hasOwn(FIRST_WORK, value.first) ? { first: value.first } : {}),
       ...(value?.hidden === true ? { hidden: true } : {}),
       ...(value?.later === true ? { later: true } : {}),
+      ...(value?.done === true ? { done: true } : {}),
       ...(value?.business && Object.hasOwn(STARTER_PACKS, value.business) ? { business: value.business } : {}),
     };
   } catch {
@@ -57,14 +67,17 @@ export interface TeamStartCardProps {
   /** Another button on Home is the main one now, so the card keeps its own quiet. */
   quiet?: boolean;
   onShown?: (shown: TeamStartShown) => void;
+  /** The card has its place, or has nothing to show. Before that, it would push down what is below it. */
+  onReady?: (ready: boolean) => void;
   onBusiness?: (type: BusinessType | undefined) => void;
 }
 
 export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
-  const { workspaceId, actorId, onBusiness } = props;
+  const { workspaceId, actorId, onReady, onBusiness } = props;
   const key = storageKey(workspaceId, actorId);
   const [saved, setSaved] = useState(() => readSaved(key));
   const [status, setStatus] = useState<TeamStartStatus | null>(null);
+  const [gaveUp, setGaveUp] = useState(false);
   const { hidden } = saved;
   useEffect(() => {
     if (hidden) return;
@@ -77,16 +90,22 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
         if (!abort.signal.aborted) setStatus(start);
       }).catch(() => {
         // Home works without this card, so a failed read shows nothing.
+        if (!abort.signal.aborted) setGaveUp(true);
       });
     };
     read();
+    const timer = window.setTimeout(() => setGaveUp(true), MAX_WAIT_MS);
     // A key or an app is often connected in another tab.
     window.addEventListener("focus", read);
     return () => {
       abort.abort();
+      window.clearTimeout(timer);
       window.removeEventListener("focus", read);
     };
   }, [workspaceId, hidden]);
+  const ready = Boolean(hidden || saved.done || status || gaveUp);
+  // Before the paint, so the card and the rest of Home show together.
+  useLayoutEffect(() => onReady?.(ready), [onReady, ready]);
   // A hidden card reads nothing, so it remembers the type of business.
   const business = status ? status.business?.type : saved.business;
   useLayoutEffect(() => onBusiness?.(business), [onBusiness, business]);
@@ -199,6 +218,10 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
     onShown?.({ main, jobs, hires: asking });
     return () => onShown?.(NOTHING_SHOWN);
   }, [onShown, main, jobs, asking]);
+  const nothingLeft = finished && !asking;
+  useEffect(() => {
+    if (nothingLeft !== Boolean(saved.done)) onSave({ done: nothingLeft || undefined });
+  }, [nothingLeft, saved.done, onSave]);
   const mainClass = quiet ? viewButtonClass : primaryButtonClass;
   if (asking)
     return (

@@ -74,9 +74,9 @@ export function WorkspaceFactsSettings(): JSX.Element {
       {[...groups.entries()].map(([key, rows]) => (
         <section key={key} aria-label={`Slack workspace ${rows[0]!.team_id}, connection ${rows[0]!.connection_id}`}>
           <Card>
-            <h4 className="border-b border-(--border-1) px-4 py-3 text-xs font-mono break-all">
+            <h2 className="border-b border-(--border-1) px-4 py-3 text-xs font-medium font-mono break-all">
               Slack workspace {rows[0]!.team_id} · Connection {rows[0]!.connection_id}
-            </h4>
+            </h2>
             <ul className="divide-y divide-(--border-1)">
               {rows.map((fact) => (
                 <li key={fact.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">

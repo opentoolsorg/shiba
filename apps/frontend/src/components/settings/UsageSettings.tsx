@@ -86,12 +86,14 @@ export function UsageSettings({ workspaceId }: { workspaceId?: string }): JSX.El
     <SettingsPageFrame title="Usage" description="Runs, tokens and model cost the deployment recorded.">
       {workspaceId ? (
         <>
+          <h2 className="sr-only">Credit spend</h2>
           <UsageBreakdownCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} />
           <SettingsNote>Daily token counts are kept per person, so a team workspace shows its credit spend here and its balance on the Billing page.</SettingsNote>
         </>
       ) : (
         <>
           <PersonalUsage />
+          <h2 className="sr-only">Credit spend</h2>
           <UsageBreakdownCard sessionId="" sessionApiAvailable={false} />
         </>
       )}

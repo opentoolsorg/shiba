@@ -5,6 +5,7 @@ import { ownedAppConnections } from "../../integration-oauth";
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
 import { reuseSame } from "../../same-answer";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
+import { NATIVE_SESSION_REQUIRED } from "../../workspace-integration-error";
 import { workspaceAccessChanged, workspaceAppConnections, WorkspaceIntegrationRequestError, workspaceIntegrationFailure } from "../../workspace-integrations-client";
 import { connectionStatusLabel, type MarketplaceConnectedApp } from "./app-state";
 
@@ -22,7 +23,6 @@ export interface AppCategory { id: string; name: string }
 const MAX_CATEGORIES = 10;
 /** Apps looked up one by one because an account or a request names them but no loaded page holds them. */
 const MAX_LOOKUPS = 12;
-const NATIVE_SESSION_REQUIRED = "workspace_native_session_required";
 const ACCESS_CHANGED = "Your access to this workspace changed. Refresh the page.";
 
 async function readCatalog(workspaceId: string | undefined, params: Record<string, string | null | undefined>, signal: AbortSignal): Promise<CatalogPage> {
@@ -62,6 +62,11 @@ async function readConnections(workspaceId: string | undefined, signal: AbortSig
     };
   });
 }
+
+/** Why there are no apps to show. `email` is about the person, so it holds for each view. `failed` is about one view. */
+type AppsProblem = { kind: "email" } | { kind: "failed"; view: string; message: string };
+
+const needsVerifiedEmail = (read: PromiseSettledResult<unknown>) => read.status === "rejected" && read.reason instanceof WorkspaceIntegrationRequestError && read.reason.code === NATIVE_SESSION_REQUIRED;
 
 const byKey = (items: readonly IntegrationProviderCatalogItem[]) => [...new Map(items.map((item) => [item.providerKey, item])).values()];
 
@@ -137,7 +142,7 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
   const fromLastVisit = useRef(kept !== undefined);
   const [list, setList] = useState<LoadedList | null>(kept?.list ?? null);
   const [connections, setConnections] = useState<MarketplaceConnectedApp[]>(kept?.connections ?? []);
-  const [error, setError] = useState<{ view: string; message: string } | null>(null);
+  const [problem, setProblem] = useState<AppsProblem | null>(null);
   const [known, setKnown] = useState<ReadonlyMap<string, IntegrationProviderCatalogItem>>(kept?.known ?? new Map());
   const [categories, setCategories] = useState<readonly AppCategory[]>(kept?.categories ?? []);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -157,7 +162,8 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
     controller.current = abort;
     // A second read of the same view only updates it: loaded pages and the place in the list stay.
     const refreshing = loaded.current?.view === view;
-    setError(null);
+    // A new read keeps the email check on screen, or it mounts again and its `onVerified` starts a loop.
+    setProblem((shown) => shown?.kind === "email" ? shown : null);
     setMoreError(null);
     setLoadingMore(false);
     void (async () => {
@@ -170,14 +176,14 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
       if ((catalog.status === "rejected" && !refreshing) || (accounts.status === "rejected" && !unconfigured)) {
         const message = catalog.status === "rejected"
           ? catalog.reason instanceof TypeError || !(catalog.reason instanceof Error) ? "Apps are not available right now. Try again in a moment." : catalog.reason.message
-          : accounts.status === "rejected" && accounts.reason instanceof WorkspaceIntegrationRequestError && accounts.reason.code === NATIVE_SESSION_REQUIRED ? accounts.reason.message
           : accounts.status === "rejected" && workspaceAccessChanged(accounts.reason) ? ACCESS_CHANGED : "We could not check your connected apps. Try again.";
         forgetAnswers(memoryKey);
         setList(null);
         setConnections([]);
-        setError({ view, message });
+        setProblem(needsVerifiedEmail(catalog) || needsVerifiedEmail(accounts) ? { kind: "email" } : { kind: "failed", view, message });
         return;
       }
+      setProblem(null);
       const apps = accounts.status === "fulfilled" ? accounts.value : [];
       if (catalog.status === "fulfilled") {
         const page = catalog.value, configured = page.configured !== false;
@@ -229,7 +235,7 @@ export function useAppsData({ actorId, workspaceId, query, category, revision }:
 
   return {
     list: current, configured: list?.configured ?? null, connections, known, remember, categories, loadMore, loadingMore, moreError,
-    error: error?.view === view ? error.message : null,
+    problem: problem?.kind === "failed" && problem.view !== view ? null : problem,
     retry: () => setAttempt((value) => value + 1),
   };
 }

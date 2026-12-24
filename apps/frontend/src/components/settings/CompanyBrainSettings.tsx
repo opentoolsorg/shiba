@@ -72,7 +72,7 @@ function TrustedSources({ workspaceId }: { workspaceId?: string }): JSX.Element 
               <span>{KIND_LABELS[source.kind]}: {source.name ?? "A source you cannot open"}</span>
               {data.canEdit ? (
                 <button type="button" disabled={busy} onClick={() => void change(source.kind, source.id, false)}
-                  className="rounded-md border border-(--border-1) px-2 py-1 text-xs disabled:opacity-50">
+                  className="min-h-11 rounded-md border border-(--border-1) px-2 py-1 text-xs disabled:opacity-50 sm:min-h-0 touch:min-h-11">
                   Remove
                 </button>
               ) : null}
@@ -84,14 +84,14 @@ function TrustedSources({ workspaceId }: { workspaceId?: string }): JSX.Element 
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Source to trust" value={choice} disabled={busy || !data.candidates.length}
             onChange={(event) => setChoice(event.target.value)}
-            className="min-h-9 rounded-lg border border-(--border-1) bg-(--card) px-2 text-sm text-(--fg)">
+            className="min-h-11 rounded-lg border border-(--border-1) bg-(--card) px-2 text-sm text-(--fg) sm:min-h-9 touch:min-h-11">
             <option value="">{data.candidates.length ? "Pick a shared chat, file or note" : "No sources to add"}</option>
             {data.candidates.map((item) => (
               <option key={sourceKey(item)} value={sourceKey(item)}>{`${KIND_LABELS[item.kind]}: ${item.name}`}</option>
             ))}
           </select>
           <button type="button" disabled={busy || !picked} onClick={() => picked && void change(picked.kind, picked.id, true)}
-            className="min-h-9 rounded-lg border border-(--border-1) px-3 text-xs font-medium text-(--fg) disabled:opacity-50">
+            className="min-h-11 rounded-lg border border-(--border-1) px-3 text-xs font-medium text-(--fg) disabled:opacity-50 sm:min-h-9 touch:min-h-11">
             Trust
           </button>
         </div>

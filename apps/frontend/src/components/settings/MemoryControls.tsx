@@ -48,7 +48,7 @@ export function MemoryControls(): JSX.Element {
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <input id={inputId} value={phrase} disabled={busy} autoComplete="off" spellCheck={false} onChange={(event) => setPhrase(event.target.value)}
-              className="min-w-56 rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-sm text-(--fg)" />
+              className="min-h-11 min-w-56 rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-sm text-(--fg) sm:min-h-0 touch:min-h-11" />
             <button type="button" disabled={!confirmed || busy} onClick={() => void wipe()}
               className={`${settingsActionClass} text-(--destructive) disabled:opacity-50`}>{busy ? "Wiping…" : "Wipe memory"}</button>
           </div>

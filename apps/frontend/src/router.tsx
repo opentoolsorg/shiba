@@ -9,6 +9,8 @@ export function getRouter() {
     routeTree,
     // The shell SSRs only the root, so every path must first paint this exact markup or React logs #418.
     defaultPendingComponent: SessionPending,
+    // The page behind it opens with the same screen, so the default 500 ms minimum would only add a wait.
+    defaultPendingMinMs: 0,
     trailingSlash: "always",
   });
 }

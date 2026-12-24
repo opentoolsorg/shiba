@@ -6,11 +6,14 @@ unavailable until the user completes this verification. No account is created,
 no permissions change, and verification never signs a user in automatically.
 Invited-account enrollment and its existing Better Auth links are unchanged.
 
-The signed-in bootstrap owner opens **Check my account verification** in the
-team Work view, reads the exact account email, and chooses **Send verification
-email**. Opening this panel, signing up, signing in, or refreshing status does not
-send bootstrap email. The sender must be configured with `SEND_EMAIL`, a verified
-`BETTER_AUTH_VERIFICATION_FROM`, and a canonical root HTTPS `BETTER_AUTH_URL`.
+The signed-in bootstrap owner finds the check in two places. **Apps** in a team
+workspace shows it when the server refuses the list of apps with
+`workspace_native_session_required`. A team room has it in the **Work** tab, under
+**Check my account verification**. The owner reads the exact account email, and
+chooses **Send verification email**. Opening this panel, signing up, signing in,
+or refreshing status does not send bootstrap email. The sender must be
+configured with `SEND_EMAIL`, a verified `BETTER_AUTH_VERIFICATION_FROM`, and a
+canonical root HTTPS `BETTER_AUTH_URL`.
 Bootstrap delivery does not require invitation enrollment to be enabled.
 
 Once invitation enrollment is enabled, Better Auth requires a verified email for
@@ -36,7 +39,12 @@ or an API response. The callback captures the fragment in memory and immediately
 removes it with `history.replaceState`. It sends nothing until the user chooses
 **Confirm email**, then POSTs the proof in a JSON body. This works in a new browser
 without a dashboard session and does not create a session. After confirmation,
-the user returns to the dashboard and refreshes the account status.
+the user returns to the dashboard and refreshes the account status. The **Apps**
+page then loads the apps by itself.
+
+The check is only for the first account. For another sign-in, the status answers
+401. A deployment without Shiba accounts answers 404. **Apps** then shows who can
+help in place of the check (`otherSignIn` in `BootstrapVerificationPanel.tsx`).
 
 The proof is a real Better Auth 1.7.7 token, generated and verified with its public
 `createEmailVerificationToken` and `verifyJWT` exports. Its signed purpose,

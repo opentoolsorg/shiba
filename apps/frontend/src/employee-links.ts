@@ -99,9 +99,9 @@ export function resolveEmployeeLink(link: EmployeeLinkIntent, context: EmployeeL
   if (directory.selectedWorkspaceId !== target) return directory.error ? { kind: "unavailable" } : { kind: "loading" };
   if (!agents.enabled) return directory.error ? { kind: "unavailable" } : { kind: "loading" };
   if (agents.loading) return { kind: "loading" };
-  if (agents.error) return { kind: "failed" };
   const employee = agents.records.find((record) => record.id === link.employeeId);
-  return employee ? { kind: "found", employee } : { kind: "unavailable" };
+  if (employee) return { kind: "found", employee };
+  return { kind: agents.error ? "failed" : "unavailable" };
 }
 
 const linkKey = (link: EmployeeLink) => `${link.employeeId}|${link.workspaceId ?? ""}`;
