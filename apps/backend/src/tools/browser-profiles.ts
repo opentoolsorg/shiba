@@ -50,21 +50,50 @@ export function normalizeBrowserProfileState(origin: string, cookies: CookiePara
   return state;
 }
 
+/** The row that marks a revoke of everything. It also counts for a site that has no row yet. */
+const ALL_SITES = "*";
+
+interface ProfileRow {
+  origin: string;
+  revision: number;
+  updated_at: number;
+  revoked_at: number | null;
+  state_ciphertext?: string;
+}
+
+async function readRows(db: D1Database, profile: BrowserProfileRef, extra = ""): Promise<ProfileRow[]> {
+  const { results } = await db.prepare(
+    `SELECT origin, revision, updated_at, revoked_at${extra} FROM browser_profile_states WHERE org_id = ? AND employee_id = ? ORDER BY updated_at, origin`,
+  ).bind(profile.orgId, profile.employeeId).all<ProfileRow>();
+  return results;
+}
+
+/**
+ * The addresses of a site share cookies, so a revoke of one counts for all of them.
+ * `revoked_at` stays when a person allows the site again. A row is live only when
+ * it is newer than the last revoke of its site.
+ */
+function siteState(rows: ProfileRow[], origin: string) {
+  const site = browserSite(new URL(origin).hostname);
+  const own = rows.filter((row) => row.origin !== ALL_SITES && browserSite(new URL(row.origin).hostname) === site);
+  const revokedAt = Math.max(0, ...own.map((row) => row.revoked_at ?? 0));
+  return { own, revokedAt, live: own.filter((row) => row.updated_at > revokedAt) };
+}
+
+function liveRows(rows: ProfileRow[]): ProfileRow[] {
+  return rows.filter((row) => row.origin !== ALL_SITES && siteState(rows, row.origin).live.includes(row));
+}
+
 /**
  * The saved sign-ins for the site of `origin`, oldest first, so that the newest
- * cookie wins. Each cookie keeps its own address. A revoked `origin` gets nothing.
+ * cookie wins. Each cookie keeps its own address. A revoked site gets nothing.
  */
 export async function loadBrowserProfileStates(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileState[]> {
   if (!env.AGENT_AUDIT) return [];
-  const { results } = await env.AGENT_AUDIT.prepare(
-    `SELECT origin, state_ciphertext, revoked_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? ORDER BY updated_at, origin`,
-  ).bind(profile.orgId, profile.employeeId).all<{ origin: string; state_ciphertext: string; revoked_at: number | null }>();
-  if (results.some((row) => row.origin === origin && row.revoked_at !== null)) return [];
-  const site = browserSite(new URL(origin).hostname);
-  const rows = results.filter((row) => row.revoked_at === null && row.origin.startsWith("https:") && browserSite(new URL(row.origin).hostname) === site);
-  const states = await Promise.all(rows.map(async (row) => {
+  const { live } = siteState(await readRows(env.AGENT_AUDIT, profile, ", state_ciphertext"), origin);
+  const states = await Promise.all(live.filter((row) => row.origin.startsWith("https:")).map(async (row) => {
     try {
-      const parsed = JSON.parse(await decryptSecret(row.state_ciphertext, env, purpose, aad(profile, row.origin))) as BrowserProfileState;
+      const parsed = JSON.parse(await decryptSecret(row.state_ciphertext!, env, purpose, aad(profile, row.origin))) as BrowserProfileState;
       return parsed.version === 1 && parsed.origin === row.origin && Array.isArray(parsed.cookies) ? [parsed] : [];
     } catch {
       return [];
@@ -73,23 +102,28 @@ export async function loadBrowserProfileStates(env: ProfileEnv, profile: Browser
   return states.flat();
 }
 
-export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, state: BrowserProfileState): Promise<boolean> {
+/** `openedAt` is when the browser opened. One that opened before a revoke can still hold the revoked cookies, so it saves nothing. */
+export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, state: BrowserProfileState, openedAt: number): Promise<boolean> {
   if (!env.AGENT_AUDIT) return false;
-  const existing = await env.AGENT_AUDIT.prepare(
-    `SELECT revoked_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
-  ).bind(profile.orgId, profile.employeeId, state.origin).first<{ revoked_at: number | null }>();
-  if (existing?.revoked_at) return false;
+  const rows = await readRows(env.AGENT_AUDIT, profile);
+  const { revokedAt, live } = siteState(rows, state.origin);
+  const allRevokedAt = rows.find((row) => row.origin === ALL_SITES)?.revoked_at ?? 0;
+  if (openedAt <= Math.max(revokedAt, allRevokedAt)) return false;
+  if (revokedAt && !live.length) return false;
   const ciphertext = await encryptSecret(JSON.stringify(state), env, purpose, aad(profile, state.origin));
-  const now = Date.now();
-  const result = existing
-    ? await env.AGENT_AUDIT.prepare(
-      `UPDATE browser_profile_states SET state_ciphertext = ?, revision = revision + 1, updated_at = ?
-       WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
-    ).bind(ciphertext, now, profile.orgId, profile.employeeId, state.origin).run()
-    : await env.AGENT_AUDIT.prepare(
-      `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
-       VALUES (?, ?, ?, ?, 1, ?)`,
-    ).bind(profile.orgId, profile.employeeId, state.origin, ciphertext, now).run();
+  // A revoke that arrives after the read above must win, so the write looks for a newer one.
+  const result = await env.AGENT_AUDIT.prepare(
+    `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
+     SELECT ?, ?, ?, ?, 1, ?
+     WHERE NOT EXISTS (SELECT 1 FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND revoked_at > ?)
+     ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
+       state_ciphertext = excluded.state_ciphertext,
+       revision = browser_profile_states.revision + 1,
+       updated_at = excluded.updated_at`,
+  ).bind(
+    profile.orgId, profile.employeeId, state.origin, ciphertext, Math.max(Date.now(), revokedAt + 1),
+    profile.orgId, profile.employeeId, Math.max(0, ...rows.map((row) => row.revoked_at ?? 0)),
+  ).run();
   return Boolean(result.meta.changes);
 }
 
@@ -101,56 +135,53 @@ export interface BrowserProfileMetadata {
 
 export async function listBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, profile: BrowserProfileRef): Promise<BrowserProfileMetadata[]> {
   if (!env.AGENT_AUDIT) return [];
-  const { results } = await env.AGENT_AUDIT.prepare(
-    `SELECT origin, revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND revoked_at IS NULL ORDER BY updated_at DESC, origin`,
-  ).bind(profile.orgId, profile.employeeId).all<{ origin: string; revision: number; updated_at: number }>();
-  return results.map((row) => ({ origin: row.origin, revision: row.revision, updatedAt: row.updated_at }));
+  return liveRows(await readRows(env.AGENT_AUDIT, profile))
+    .map((row) => ({ origin: row.origin, revision: row.revision, updatedAt: row.updated_at }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** Binds an address with no cookies. After a revoke, this is how a person allows the whole site again. */
 export async function bootstrapBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileMetadata> {
-  const existing = await env.AGENT_AUDIT!.prepare(`SELECT revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`).bind(profile.orgId, profile.employeeId, origin).first<{ revision: number; updated_at: number }>();
+  const db = env.AGENT_AUDIT!;
+  const { revokedAt, live } = siteState(await readRows(db, profile), origin);
+  const existing = live.find((row) => row.origin === origin);
   if (existing) return { origin, revision: existing.revision, updatedAt: existing.updated_at };
   const state = normalizeBrowserProfileState(origin, []);
   if (!state) throw new Error("Invalid browser profile origin.");
   const ciphertext = await encryptSecret(JSON.stringify(state), env, purpose, aad(profile, origin));
-  const now = Date.now();
-  await env.AGENT_AUDIT!.prepare(
+  await db.prepare(
     `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
      VALUES (?, ?, ?, ?, 1, ?)
      ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
        state_ciphertext = excluded.state_ciphertext,
        revision = browser_profile_states.revision + 1,
-       updated_at = excluded.updated_at,
-       revoked_at = NULL
-     WHERE browser_profile_states.revoked_at IS NOT NULL`,
-  ).bind(profile.orgId, profile.employeeId, origin, ciphertext, now).run();
-  const row = await env.AGENT_AUDIT!.prepare(
+       updated_at = excluded.updated_at
+     WHERE browser_profile_states.updated_at <= ?`,
+  ).bind(profile.orgId, profile.employeeId, origin, ciphertext, Math.max(Date.now(), revokedAt + 1), revokedAt).run();
+  const row = await db.prepare(
     `SELECT revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
   ).bind(profile.orgId, profile.employeeId, origin).first<{ revision: number; updated_at: number }>();
   return { origin, revision: row?.revision ?? 1, updatedAt: row?.updated_at ?? state.capturedAt };
 }
 
+/** Revokes the site of `origin`, or every site. Returns how many saved sign-ins it ended. */
 export async function revokeBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, profile: BrowserProfileRef, origin?: string): Promise<number> {
-  if (!env.AGENT_AUDIT) return 0;
+  const db = env.AGENT_AUDIT;
+  if (!db) return 0;
+  const rows = await readRows(db, profile);
   const now = Date.now();
-  if (origin) {
-    const existing = await env.AGENT_AUDIT.prepare(
-      `SELECT 1 AS present FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
-    ).bind(profile.orgId, profile.employeeId, origin).first<{ present: number }>();
-    const result = existing
-      ? await env.AGENT_AUDIT.prepare(
-        `UPDATE browser_profile_states SET state_ciphertext = '', revoked_at = ?, updated_at = ?
-         WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
-      ).bind(now, now, profile.orgId, profile.employeeId, origin).run()
-      : await env.AGENT_AUDIT.prepare(
-        `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
-         VALUES (?, ?, ?, '', 1, ?, ?)`,
-      ).bind(profile.orgId, profile.employeeId, origin, now, now).run();
-    return Number(result.meta.changes ?? 0);
-  }
-  const result = await env.AGENT_AUDIT.prepare(
-    `UPDATE browser_profile_states SET state_ciphertext = '', revoked_at = ?, updated_at = ?
-     WHERE org_id = ? AND employee_id = ? AND revoked_at IS NULL`,
-  ).bind(now, now, profile.orgId, profile.employeeId).run();
-  return Number(result.meta.changes ?? 0);
+  const own = origin ? siteState(rows, origin).own : rows;
+  const origins = origin ? new Set([origin, ...own.map((row) => row.origin)]) : [ALL_SITES];
+  await db.batch([
+    ...[...origins].map((address) => db.prepare(
+      `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
+       VALUES (?, ?, ?, '', 1, ?, ?)
+       ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
+         state_ciphertext = '', updated_at = excluded.updated_at, revoked_at = excluded.revoked_at`,
+    ).bind(profile.orgId, profile.employeeId, address, now, now)),
+    ...(origin ? [] : [db.prepare(
+      `UPDATE browser_profile_states SET state_ciphertext = '', updated_at = ?, revoked_at = ? WHERE org_id = ? AND employee_id = ?`,
+    ).bind(now, now, profile.orgId, profile.employeeId)]),
+  ]);
+  return liveRows(rows).filter((row) => own.includes(row)).length;
 }

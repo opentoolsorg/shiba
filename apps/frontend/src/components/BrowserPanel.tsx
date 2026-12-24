@@ -96,7 +96,10 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
   const [expanded, setExpanded] = useState(true);
   const lifecycle = useRef<AbortController | null>(null);
   const poll = useRef<AbortController | null>(null);
-  const pending = useRef(false);
+  const pending = useRef<AbortController | null>(null);
+  /** Take over or Hand back, whichever shows. One replaces the other, so the focus must follow. */
+  const controlButton = useRef<HTMLButtonElement>(null);
+  const followControl = useRef(false);
   const viewport = useRef<HTMLImageElement>(null);
   const active = frame?.state === "live" || frame?.state === "paused";
   const idleAndQuiet = useRef(false);
@@ -120,7 +123,8 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
         }
       } catch {
         if (!request.signal.aborted && !current.signal.aborted) {
-          setFrame(null);
+          // The browser can still be open, so the person keeps Stop and Hand back.
+          setFrame((previous) => previous?.state === "live" || previous?.state === "paused" ? previous : null);
           setOffline(true);
         }
       } finally {
@@ -152,14 +156,18 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
 
   const send = useCallback(async (action: BrowserAction) => {
     const current = lifecycle.current;
-    if (!current || current.signal.aborted || pending.current) return;
-    pending.current = true;
+    // A page can hold an action, so Stop does not wait for it.
+    if (!current || current.signal.aborted || (pending.current && action.action !== "stop")) return;
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
+    followControl.current = action.action === "takeover" || action.action === "handback";
     poll.current?.abort();
     setBusy(true);
     setActionError(false);
     try {
-      const next = await requestFrame(endpoint, workspaceId, current.signal, action);
-      if (!current.signal.aborted) {
+      const next = await requestFrame(endpoint, workspaceId, AbortSignal.any([current.signal, request.signal]), action);
+      if (!current.signal.aborted && !request.signal.aborted) {
         if (action.action === "takeover") setExpanded(true);
         setFrame((previous) => previous && (next.state === "live" || next.state === "paused") &&
           (!next.url || next.url === previous.url)
@@ -167,12 +175,20 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
           : next);
       }
     } catch {
-      if (!current.signal.aborted) setActionError(true);
+      if (!current.signal.aborted && !request.signal.aborted) setActionError(true);
     } finally {
-      pending.current = false;
-      if (!current.signal.aborted) setBusy(false);
+      if (pending.current === request) {
+        pending.current = null;
+        if (!current.signal.aborted) setBusy(false);
+      }
     }
   }, [endpoint, workspaceId]);
+
+  useEffect(() => {
+    if (busy || !followControl.current) return;
+    followControl.current = false;
+    if (!document.activeElement || document.activeElement === document.body) controlButton.current?.focus();
+  }, [busy]);
 
   const controlling = frame?.state === "paused" && frame.controlling === true;
   const hasImage = Boolean(frame?.image && frame.width && frame.height);
@@ -212,9 +228,10 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
     />
   ) : null;
 
-  // An idle browser (closed, none, still checking) has nothing to show; it
-  // takes space only while a session is live or something needs attention.
-  const idle = !active && !offline && !actionError;
+  // In a chat, an idle browser takes no space. On an employee's page a person can come from
+  // a help link after the browser closed, so there the panel always says what it shows.
+  const idle = inChat && !active && !offline && !actionError;
+  const note = active ? "text-xs text-(--muted-foreground-1)" : inChat ? "min-w-0 flex-1 truncate text-[12px] text-(--muted-foreground-3)" : "min-w-0 basis-full text-[12px] text-(--muted-foreground-1)";
 
   return (
     <section aria-labelledby={titleId} hidden={idle} data-browser-expanded={active && expanded ? "" : undefined}
@@ -224,7 +241,7 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
       <div className={active
         ? "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-(--card) px-3 py-2"
         : "flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 py-1"}>
-        <div className={active ? "flex min-w-min flex-1 flex-wrap items-center gap-x-3 gap-y-1" : "flex min-w-0 flex-1 items-center gap-x-2 gap-y-1"}>
+        <div className={active ? "flex min-w-min flex-1 flex-wrap items-center gap-x-3 gap-y-1" : "flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1"}>
           <h2 id={titleId} className={active
             ? "inline-flex items-center gap-1.5 text-xs font-medium text-(--fg)"
             : "inline-flex items-center gap-1.5 text-[12px] font-medium text-(--muted-foreground-1)"}>
@@ -240,13 +257,13 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
               </>
             )}
           </div>
-          {frame?.state === "none" ? <p className={active ? "text-xs text-(--muted-foreground-1)" : "min-w-0 flex-1 truncate text-[12px] text-(--muted-foreground-3)"}>Turn on Browser in Chat and ask {name} to open a site.</p> : null}
-          {frame?.state === "closed" ? <p className={active ? "text-xs text-(--muted-foreground-1)" : "min-w-0 flex-1 truncate text-[12px] text-(--muted-foreground-3)"}>Ask {name} to open a site to start a new session.</p> : null}
+          {frame?.state === "none" ? <p className={note}>{inChat ? "Turn on Browser in Chat and ask" : "Ask"} {name} to open a site.</p> : null}
+          {frame?.state === "closed" ? <p className={note}>Ask {name} to open a site to start a new session.</p> : null}
         </div>
         {active ? <div className="flex flex-wrap gap-1">
           {controlling ? (
             <>
-              <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "handback" }); }}>Hand back</button>
+              <button ref={controlButton} type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "handback" }); }}>Hand back</button>
               {frame.recording ? (
                 <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "record-stop" }); }}>Finish demo</button>
               ) : inChat ? (
@@ -254,9 +271,9 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
               ) : null}
             </>
           ) : frame.state === "live" ? (
-            <button type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "takeover" }); }}>Take over</button>
+            <button ref={controlButton} type="button" className={BUTTON} disabled={busy} onClick={() => { void send({ action: "takeover" }); }}>Take over</button>
           ) : null}
-          <button type="button" className={`${BUTTON} inline-flex items-center gap-1.5`} aria-label="Stop browser" disabled={busy} onClick={() => { void send({ action: "stop" }); }}>
+          <button type="button" className={`${BUTTON} inline-flex items-center gap-1.5`} aria-label="Stop browser" onClick={() => { void send({ action: "stop" }); }}>
             <Square className="size-3" aria-hidden="true" /> Stop
           </button>
           <button type="button" className={`${BUTTON} grid min-w-11 place-items-center p-0`} aria-label={expanded ? "Hide browser preview" : "Show browser preview"}
@@ -270,7 +287,7 @@ function LiveBrowserPanel({ endpoint, workspaceId, name, inChat = false, quiet }
       {active ? (
         <div>
           <div className="flex min-w-0 flex-wrap justify-between gap-2 border-t border-(--border-1) px-3 py-2 text-[12px]">
-            <div className="min-w-0 break-all text-(--muted-foreground-1)"><span className="sr-only">Current URL: </span>{frame.url ?? "Waiting for browser address…"}</div>
+            <div className="min-w-0 break-all text-(--muted-foreground-1)"><span className="sr-only">Current URL: </span>{frame.url || (frame.url === "" ? "This page did not load, or it has no public address." : "Waiting for browser address…")}</div>
             {frame.state === "paused" ? <p className="text-(--fg)">{controlling ? frame.recording ? "You’re recording a demonstration. Secrets you type are masked." : `You’re in control. ${name} is paused.` : `${name} is paused while a person controls the browser.`}</p> : null}
             {frame.skillId ? <p className="text-(--fg)">Demo drafted as a disabled skill ({frame.steps ?? 0} steps). Review it in Skills before enabling.</p> : null}
           </div>

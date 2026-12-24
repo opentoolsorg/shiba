@@ -194,6 +194,7 @@ How to use this file:
 - A browser click that you approve now runs, and an AI employee can go on in its browser after you help. Its page also keeps the text that you typed while it refreshes.
 - The company brain reads a long file or note in parts, up to about 240,000 characters. Before, it read only the first 24,000. A source with many facts no longer stops at 60 facts; dense sources use bounded writer batches.
 - **Ask on the side** in an employee thread, **Workspace facts** in **Settings** and a change of the **Spending limits** in **Analytics** work. Before, the server did not know their addresses and answered "Not found".
+- The browser of an AI employee asks for help only when a page needs you. **Stop** and **Hand back** stay when a page does not load. Employee browser tools never type into a password field, and a sign-in that you remove is removed for the whole site.
 - **Ask on the side** reads the employee chat that is on screen. Before, it could read only older threads.
 - **API keys** shows when a key was last used.
 - The Slack import reads Slack. Before, it never did, and it added two sample messages to a room. In a team workspace, an owner or admin opens **Settings → Slack and Teams** and chooses **Copy history once**. Shiba copies what people wrote in the channel into a room, with their names, times and threads.

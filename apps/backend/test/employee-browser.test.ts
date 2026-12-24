@@ -49,12 +49,12 @@ function setup() {
     },
   } as unknown as Env;
   const page = {
-    url: () => `${site}/`, title: () => "Sign in", viewport: () => ({ width: 1000, height: 700 }),
+    url: () => `${site}/`, title: () => "Sign in", frames: () => [], mainFrame: () => null, viewport: () => ({ width: 1000, height: 700 }),
     target: () => ({ createCDPSession: async () => ({ send: async () => ({ targetInfo: { targetId: "t1" } }), detach: async () => {} }) }),
     goto: vi.fn(async () => {}), setViewport: vi.fn(async () => {}),
     evaluate: vi.fn(async (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => {
       const source = fn.toString();
-      if (source.includes("browserPageMetadataInPage") && (args[0] as { mode?: string } | undefined)?.mode === "snapshot") return { title: "Sign in", text: "Sign in", elements: [] };
+      if (source.includes("browserPageMetadataInPage") && (args[0] as { mode?: string } | undefined)?.mode === "snapshot") return { title: "Sign in", text: "Sign in", elements: [], person: { title: "Sign in", text: "Sign in", challenge: false, signIn: false } };
       if (source.includes("reject all") || source.includes("elementFromPoint")) return source.includes("reject all") ? false : null;
       return source.includes("getClientRects") ? true : "";
     }),
@@ -124,7 +124,7 @@ describe("the browser of an employee", () => {
   });
 
   it("belongs to the conversation that opened it, until it closes", async () => {
-    const { env, db, page } = setup();
+    const { env, db, objects, page } = setup();
     const agent = await createCustomAgent(env, "self-hosted", "scout", { name: "Scout", instructions: "x" } as never);
     member(db, "self-hosted", agent.id);
     const use = async (tool: string, conversationId: string, args: object = {}) => (await tools(env).get(tool)!(args, {
@@ -132,6 +132,8 @@ describe("the browser of an employee", () => {
     })).structuredContent;
     expect(await use("browser_open", "chat-a", { url: site })).toMatchObject({ ok: true });
     // The model cannot claim the browser with an argument.
+    const other = env.BrowserSession!.get([...objects.keys()][0] as never).fetch("https://browser-session.internal/command", { method: "POST", body: JSON.stringify({ kind: "close", owner: "chat-b" }) });
+    expect(await (await other).json()).toMatchObject({ error: expect.stringContaining("in use by another conversation") });
     for (const [tool, args] of [["browser_open", { url: site, runId: "chat-a" }], ["browser_read", {}], ["browser_click", { selector: "a" }]] as const) {
       expect(await use(tool, "chat-b", args)).toMatchObject({ ok: false, message: expect.stringContaining("in use by another conversation") });
     }
@@ -193,7 +195,7 @@ describe("the browser of an employee", () => {
     expect((await open(employee)).needsPerson).toBeUndefined();
     const before = page.evaluate.getMockImplementation()!;
     page.evaluate.mockImplementation(async (fn, ...args) => (args[0] as { mode?: string } | undefined)?.mode === "snapshot"
-      ? { title: "Check", text: "Complete the CAPTCHA", elements: [] } as never : before(fn, ...args));
+      ? { title: "Check", text: "Complete the CAPTCHA", elements: [], person: { title: "Check", text: "Complete the CAPTCHA", challenge: false, signIn: false } } as never : before(fn, ...args));
     const asked = await open(employee);
     expect(asked.ok).toBe(true);
     expect(asked.needsPerson?.link).toBe(base && `${base}/custom-agents/?employee=${agent.id}&workspace=personal&section=browser`);
