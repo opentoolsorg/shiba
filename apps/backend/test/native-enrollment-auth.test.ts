@@ -255,7 +255,7 @@ describe("invitation-only verified native enrollment", () => {
     const unavailable = await native(request("/api/auth/invitation-policy"), unavailableEnv);
     expect(await unavailable?.json()).toMatchObject({ enabled: false, reason: "Invitation enrollment is currently unavailable. Contact your workspace owner." });
     expect(f.send).not.toHaveBeenCalled();
-    await expect(sendNativeEnrollmentVerification(f.env, { email: member, url: "https://evil.example/api/auth/verify-email?token=fixture" })).rejects.toThrow("destination");
+    await expect(sendNativeEnrollmentVerification(f.env, { email: member, url: "https://evil.example/api/auth/verify-email?token=fixture", invitationId: null })).rejects.toThrow("destination");
     expect(f.send).not.toHaveBeenCalled();
   });
 
