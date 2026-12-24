@@ -1,5 +1,5 @@
 /**
- * Audit writer (megaplan task 4): one `audit_log` row per MCP tool call, in
+ * Audit writer: one `audit_log` row per MCP tool call, in
  * the `AGENT_AUDIT` D1 database.
  *
  * `args_hash` holds a SHA-256 of the canonical JSON args — never the args
@@ -63,10 +63,6 @@ export async function audit(env: AuditEnv, entry: AuditEntry): Promise<void> {
     );
   }
 }
-
-/** Row shape the dashboard's `GET /api/audit` returns — one per MCP call. */
-// Wire row shape lives in @shiba/shared — re-exported for existing imports.
-export type { AuditRow } from "@shiba/shared";
 
 /**
  * Read audit rows newest-first for `GET /api/audit`. `principal` narrows to

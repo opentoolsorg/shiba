@@ -79,11 +79,10 @@ export function chatApprovalText(input: {
 }
 
 /**
- * Task text split to fit a platform message cap, or [] when it fits in one.
- * Lanes post these as follow-ups next to the card so an approver can always
- * read the entire task before pressing Approve.
+ * Task text split to fit a platform message cap, or [] when the card shows
+ * all of it. Lanes post these as follow-ups next to the card so an approver
+ * can always read the entire task before pressing Approve.
  */
-/** Follow-ups when the card truncates at {@link CARD_TASK_LIMIT}; optional platform message cap. */
 export function chatTaskChunks(
   task: string,
   cardLimit: number,
@@ -119,7 +118,7 @@ export type ResolveOrchestrator = (threadKey: string) => Promise<OrchestratorStu
 
 /** The conversation orchestrator named by a chat thread key. */
 export function chatOrchestratorResolver(env: Env): ResolveOrchestrator {
-  return async (threadKey) => (await getAgentByName(env.WorkOrchestrator, threadKey)) as unknown as OrchestratorStub;
+  return async (threadKey) => getAgentByName(env.WorkOrchestrator, threadKey);
 }
 
 /** Queue a pending approval on the conversation's orchestrator. Never throws. */
@@ -169,10 +168,8 @@ export async function queueChatRun(
           ...(input.userId ? { user_id: input.userId } : {}),
           ...(input.orgId ? { orgId: input.orgId } : {}),
           ...(input.customAgentId ? { customAgentId: input.customAgentId } : {}),
-          ...(input.customAgentVersion !== undefined ? { customAgentVersion: input.customAgentVersion } : {}),
-          ...(input.employeeToolPolicyVersion !== undefined
-            ? { employeeToolPolicyVersion: input.employeeToolPolicyVersion }
-            : {}),
+          customAgentVersion: input.customAgentVersion,
+          employeeToolPolicyVersion: input.employeeToolPolicyVersion,
           ...(input.executionTarget ? { executionTarget: input.executionTarget } : {}),
           ...(tier ? { reasoningEffort: tier.effort } : {}),
         }),

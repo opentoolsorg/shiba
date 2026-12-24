@@ -1,5 +1,5 @@
 /**
- * Agent harness seam (PLAN.md T21/T22/T23).
+ * Agent harness seam.
  *
  * RuntimeAdapter (src/runtime.ts) abstracts *where* work runs — sandbox vs
  * computer. This interface abstracts *what agent* runs inside it: config,
@@ -16,7 +16,7 @@ import type { CodingTaskInput, CodingTaskResult } from "../opencode-input.js";
 import { shellJoin } from "../security.js";
 import type { HarnessTextSanitizer } from "./event-sanitizer.js";
 
-/** Implemented harnesses. Aider was in the original sketch but has no adapter — add it here with one, not before. */
+/** Implemented harnesses. Add a name here only together with its adapter. */
 export type AgentHarnessName =
   | "opencode"
   | "claude-code"
@@ -38,20 +38,20 @@ export type AgentHarnessName =
   | "codex-acp"
   | "gemini-acp"
   | "opencode-acp"
-  // The generic registry lane (PLAN-V2-NEXT): `acp/<agent-id>` as the
+  // The generic registry lane: `acp/<agent-id>` as the
   // coding model resolves any allowlisted ACP registry agent through
   // acp-registry.ts. Env-bound at resolveHarness time.
   | "acp";
 
 /**
- * T43 runtimes a harness can execute under. "sandbox" and the refused
- * "computer" preview exist today; T51 adds "local". A remote executor
- * (cursor) and a not-yet-runnable harness (antigravity) declare `[]` —
- * the runnability gate reads this list, never a parallel name list.
+ * Runtimes a harness can execute under. "computer" is a preview that is
+ * refused today. A remote executor (cursor) and a not-yet-runnable harness
+ * (antigravity) declare `[]` — the runnability gate reads this list, never
+ * a parallel name list.
  */
 export type RuntimeName = "sandbox" | "computer" | "local";
 
-/** Provider id → the single host its API lives on. Feeds allowedHosts (T5). */
+/** Provider id → the single host its API lives on. Feeds allowedHosts. */
 export const PROVIDER_HOSTS: Record<string, string> = {
   google: "generativelanguage.googleapis.com",
   anthropic: "api.anthropic.com",
@@ -73,22 +73,22 @@ export const PROVIDER_HOSTS: Record<string, string> = {
   // container still only ever sees the dummy key.
   "opencode-go": "opencode.ai",
   cursor: "api2.cursor.sh",
-  // T48: the subscription path's API host is the same anthropic origin the
+  // The subscription path's API host is the same anthropic origin the
   // gateway path uses — routing differs at the per-run OUTBOUND HANDLER,
   // not the host. Listed so assertSupportedModel accepts the provider id;
   // the harness's egressOverrides swap the handler to the token branch.
   "anthropic-subscription": "api.anthropic.com",
-  // T49: the codex subscription path talks to ChatGPT's backend, not the
+  // The codex subscription path talks to ChatGPT's backend, not the
   // OpenAI platform API — a different host entirely, so the gateway's
   // api.openai.com BYOK route is never in play and no override needs it.
   "openai-subscription": "chatgpt.com",
-  // T50: Antigravity's in-container ACP process authenticates with OAuth
+  // Antigravity's in-container ACP process authenticates with OAuth
   // tokens stored in the profile — no Worker-side credential exists, so
   // the provider id maps to the same Google host only for model-name
   // validation; egressHosts returns the full observed Google set.
   "google-subscription": "generativelanguage.googleapis.com",
-  // Cursor/Devin subscriptions authenticate through the same hosts their
-  // BYOK namespaces use — routing differs at the per-run egress handler,
+  // Cursor subscriptions authenticate through the same host their BYOK
+  // namespace uses — routing differs at the per-run egress handler,
   // which the harness's egressOverrides swaps to the subscription branch.
   "cursor-subscription": "api2.cursor.sh",
   // The `acp` provider namespace has no single API host — a registry
@@ -101,13 +101,13 @@ export const PROVIDER_HOSTS: Record<string, string> = {
 };
 
 /**
- * T48/§18.10: a harness that authenticates against an operator-owned
+ * A harness that authenticates against an operator-owned
  * subscription declares `auth` — the admission gate refuses a run whose
- * T47 auth flow for this instance is not `succeeded`, and sign-out makes
+ * auth flow for this instance is not `succeeded`, and sign-out makes
  * the harness unselectable without touching selection code.
  */
 export interface HarnessAuthRequirement {
-  /** The T47 instanceId this run's account resolves to (e.g. "claude-sub:default"). */
+  /** The auth instanceId this run's account resolves to (e.g. "claude-sub:default"). */
   instanceId(input: CodingTaskInput): string;
 }
 
@@ -207,10 +207,15 @@ export function providerOf(model: string): string | null {
   return model.slice(0, slash);
 }
 
+/** `provider/model` → the bare id the agent CLI or provider API accepts. */
+export function stripProvider(model: string): string {
+  const slash = model.indexOf("/");
+  return slash > 0 ? model.slice(slash + 1) : model;
+}
+
 /**
- * T23. Validates a model against the harness that will run it, replacing the
- * old hard-coded `google/*` rejection (B11). Users may point at any provider
- * their harness and their gateway both understand.
+ * Validates a model against the harness that will run it. Users may point at
+ * any provider their harness and their gateway both understand.
  */
 export function assertSupportedModel(
   harnessName: AgentHarnessName,
@@ -254,8 +259,7 @@ export interface HarnessConfigFile {
  * One parsed line of a harness's stdout stream — typed enough for the
  * dashboard to render a step timeline (assistant text vs tool calls vs the
  * terminal result) instead of one channel. `text` is always the
- * human-readable line the progress feed shows — identical to what the old
- * string return produced.
+ * human-readable line the progress feed shows.
  */
 export type HarnessEvent =
   | { readonly kind: "text"; readonly text: string }
@@ -286,25 +290,23 @@ export function describeUsage(usage: RunUsage): string {
 }
 
 /**
- * T43 declared capabilities — the interface is the seam: a new harness
- * declares what it can do and the UI/gates read the declaration instead
- * of name-checking. `capabilities` replaces the hardcoded name lists;
- * `supportedRuntimes` is the runnability gate.
+ * What a harness can do. The UI and the gates read this declaration instead
+ * of name-checking; `supportedRuntimes` is the runnability gate.
  */
 export interface HarnessCapabilities {
   streamsText: boolean;
   emitsToolCalls: boolean;
   /** Conversation-resume support in the baked CLI (e.g. claude --resume). */
   supportsResume: boolean;
-  /** Mid-run message intake — one-shot CLIs declare false (T31 steers by cancel+re-approval). */
+  /** Mid-run message intake — one-shot CLIs declare false (steering is cancel + re-approval). */
   supportsSteering: boolean;
   supportsFileAttachments: boolean;
-  /** The harness can drive a project test command — pairs with T45's executor. */
+  /** The harness can drive a project test command through scopedExec (exec-allowlist.ts). */
   canRunTests: boolean;
-  /** antigravity's documented trap: no conversation rollback — T44's revert refuses first. */
+  /** antigravity's documented trap: no conversation rollback — the revert refuses first. */
   supportsConversationRollback: boolean;
   /**
-   * T45: argv-prefix allowlist entries for scoped commands the harness may
+   * Argv-prefix allowlist entries for scoped commands the harness may
    * request (e.g. `["pnpm","test"]` when canRunTests). Never a bare
    * interpreter ("bash", "sh", "node", "python") — that is a blanket grant
    * wearing a harness's clothes.
@@ -337,8 +339,8 @@ function parseExecSettledReceipt(
 /**
  * The shared deterministic verify every sandbox harness runs: a completed
  * run must have produced evidence — a non-empty diff or captured files,
- * and a declared `testCommand` must have a `exec.settled` exit-0 receipt
- * (T45). Exit 0 with an empty tree is NOT completed; this feeds T46's gate.
+ * and a declared `testCommand` must have a `exec.settled` exit-0 receipt.
+ * Exit 0 with an empty tree is NOT completed.
  * Non-completed results pass — verify only gates the success claim.
  */
 export function verifyRunOutcome(
@@ -418,26 +420,26 @@ export interface AgentHarness {
    */
   parseEvent(line: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null;
   /**
-   * T48: subscription-authed harnesses declare the auth instance this run
+   * Subscription-authed harnesses declare the auth instance this run
    * uses; undefined for API-key harnesses. The admission gate checks the
    * flow phase before a container starts.
    */
   readonly auth?: HarnessAuthRequirement;
   /**
-   * T48: per-run outbound-handler overrides (subscription providers route
+   * Per-run outbound-handler overrides (subscription providers route
    * their hosts through the token branch, not the gateway). Applied inside
    * the egress pin alongside approveHarnessEgress.
    */
   egressOverrides?(input: CodingTaskInput): EgressOverride[];
   /**
-   * T48: the account-scoped continuation identity for this run's home
+   * The account-scoped continuation identity for this run's home
    * (e.g. `claude:home:<resolvedConfigDir>`). Computable at mint time from
    * the account selector alone; persisted on the run record, and the
    * decider refuses a resume whose key differs.
    */
   continuationKey?(input: { authAccount?: string }): string;
   /**
-   * T49: argv sequences the adapter executes through scoped exec during the
+   * Argv sequences the adapter executes through scoped exec during the
    * configure phase, before config files land — used by directory-shaped
    * harnesses to materialize a home layout (mkdir/ln only; these are
    * harness-declared, never model-controlled, and ride their own allowlist).

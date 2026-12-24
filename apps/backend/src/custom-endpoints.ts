@@ -47,10 +47,6 @@ function metadataPrefix(userId: string): string {
   return `${METADATA_PREFIX}${encodeURIComponent(userId)}:`;
 }
 
-// ---------------------------------------------------------------------------
-// baseURL validation — the connect-time SSRF guard
-// ---------------------------------------------------------------------------
-
 function parseIPv4(host: string): number[] | null {
   const parts = host.split(".");
   if (parts.length !== 4) return null;
@@ -121,22 +117,18 @@ function isPrivateIPv6(pieces: number[]): boolean {
     number,
     number,
   ];
-  // ::1 loopback and :: unspecified
-  if (pieces.every((p) => p === 0)) return true;
-  if (p0 === 0 && p1 === 0 && p2 === 0 && p3 === 0 && p4 === 0 && p5 === 0 && p6 === 0 && p7 === 1)
-    return true;
   // fc00::/7 unique-local
   if ((p0 & 0xfe00) === 0xfc00) return true;
-  // fe80::/10 link-local
-  if ((p0 & 0xffc0) === 0xfe80) return true;
+  // fe80::/10 link-local, and fec0::/10, the old site-local range
+  if ((p0 & 0xff80) === 0xfe80) return true;
   // ff00::/8 multicast
   if ((p0 & 0xff00) === 0xff00) return true;
-  // IPv4-mapped ::ffff:a.b.c.d — the embedded v4 decides.
-  if (p0 === 0 && p1 === 0 && p2 === 0 && p3 === 0 && p4 === 0 && p5 === 0xffff) {
-    return isPrivateIPv4([(p6 >> 8) & 0xff, p6 & 0xff, (p7 >> 8) & 0xff, p7 & 0xff]);
-  }
-  // NAT64 64:ff9b::/96 embeds a v4 address in the last hextets.
-  if (p0 === 0x64 && p1 === 0xff9b && p2 === 0 && p3 === 0 && p4 === 0 && p5 === 0) {
+  // Tunnels and local NAT64 (2002::/16, 2001::/32, 64:ff9b:1::/48) can lead to any IPv4 address.
+  if (p0 === 0x2002 || (p0 === 0x2001 && p1 === 0) || (p0 === 0x64 && p1 === 0xff9b && p2 === 1)) return true;
+  // These forms hold an IPv4 address in the last two parts, and it decides:
+  // ::a.b.c.d (also :: and ::1), ::ffff:a.b.c.d, ::ffff:0:a.b.c.d and NAT64 64:ff9b::a.b.c.d.
+  const prefix = [p0, p1, p2, p3, p4, p5].map((part) => part.toString(16)).join(":");
+  if (["0:0:0:0:0:0", "0:0:0:0:0:ffff", "0:0:0:0:ffff:0", "64:ff9b:0:0:0:0"].includes(prefix)) {
     return isPrivateIPv4([(p6 >> 8) & 0xff, p6 & 0xff, (p7 >> 8) & 0xff, p7 & 0xff]);
   }
   return false;
@@ -259,10 +251,6 @@ export function validateCustomEndpointBaseURL(raw: string): ValidatedEndpointBas
   const baseURL = `https://${hostPart}${portPart}${path}`;
   return { baseURL, host: url.hostname.toLowerCase(), port: url.port, pathPrefix: path };
 }
-
-// ---------------------------------------------------------------------------
-// Connection CRUD — metadata in KV, key in the encrypted vault lane
-// ---------------------------------------------------------------------------
 
 function mintConnectionId(): string {
   const bytes = new Uint8Array(8);

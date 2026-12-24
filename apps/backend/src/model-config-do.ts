@@ -2,7 +2,7 @@
  * ModelConfig Durable Object — the deployment's connection catalog and
  * purpose policy store (spec/MODEL-CONNECTIONS-ARCHITECTURE.md §5.2).
  *
- * One instance ("default") holds every record. Phase 1 persists metadata
+ * One instance ("default") holds every record. It persists metadata
  * only: no secret values ever enter this store — a connection's
  * `credentialRef` names a pre-provisioned AI Gateway BYOK alias or Worker
  * secret, and registration rejects anything that looks like pasted key

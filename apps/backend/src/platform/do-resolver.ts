@@ -65,10 +65,6 @@ export function orchestratorStub(
   };
 }
 
-export function automationsFor(env: Env, scope: DoScope) {
-  return env.Automations.get(env.Automations.idFromName(automationsNameFor(env, scope)));
-}
-
 export function localDispatchFor(env: Pick<Env, "LocalDispatch" | "SHIBA_SCOPED_DO">, scope: DoScope) {
   if (!env.LocalDispatch) throw new Error("LocalDispatch binding is not configured.");
   return env.LocalDispatch.get(env.LocalDispatch.idFromName(localDispatchNameFor(env, scope)));

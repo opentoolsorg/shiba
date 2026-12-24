@@ -94,6 +94,5 @@ export async function warmRunCodeTool(
   memoryPrincipal: string | null | undefined,
 ): Promise<Tool | null> {
   if (!env.LOADER) return null;
-  const real = await realToolPromise(env, ownerMemoryId, principal, memoryPrincipal);
-  return real;
+  return realToolPromise(env, ownerMemoryId, principal, memoryPrincipal);
 }

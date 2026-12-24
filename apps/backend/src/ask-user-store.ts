@@ -7,7 +7,6 @@ import {
 } from "@shiba/shared";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
 import type { Env } from "./env.js";
-import { randomHex } from "./mailbox-store.js";
 
 type StoreEnv = Pick<Env, "AGENT_AUDIT">;
 
@@ -131,12 +130,4 @@ export async function answerAskUser(
     pending: { ownerId, runId, askId, request, status: "answered", createdAt: row.created_at, answer: parsedAnswer, answeredAt: now },
     receipt,
   };
-}
-
-export function pauseCommandId(runId: string, askId: string): string {
-  return `ask_user:pause:${runId}:${askId}`;
-}
-
-export function resumeToken(runId: string, askId: string): string {
-  return `ask_resume_${randomHex(8)}_${runId}_${askId}`;
 }

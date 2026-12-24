@@ -20,6 +20,7 @@ import {
 } from "./collaboration-store.js";
 import {
   buildOperationalInbox,
+  type InboxApprovalRecord,
   type InboxAutomationRecord,
   type InboxDelegationRecord,
   type InboxProcessRecord,
@@ -249,7 +250,7 @@ export async function handleOperationalInbox(request: Request, env: Env): Promis
   );
   const built = buildOperationalInbox({
     now: Date.now(),
-    approvals: (approvalsSource.body.approvals as never[] | undefined) ?? [],
+    approvals: (approvalsSource.body.approvals as InboxApprovalRecord[] | undefined) ?? [],
     automations: (automationsSource.body.automations as InboxAutomationRecord[] | undefined) ?? [],
     delegations: delegationState.delegations,
     runs: state.runs,

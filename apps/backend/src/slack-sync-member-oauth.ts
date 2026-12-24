@@ -1,4 +1,5 @@
 import type { SlackSyncMemberBegin } from "@shiba/shared";
+import { bytesToBase64Url } from "./agent-host-crypto.js";
 import { hashToolArgs } from "./mcp-gateway.js";
 import { openSlackSecret, sealSlackSecret, SlackInstallationError } from "./slack-installations-crypto.js";
 import { slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
@@ -13,7 +14,6 @@ export interface SlackMemberOAuthRow {
   id: string; state_hash: string; tenant_id: string; workspace_id: string; user_id: string; native_account_id: string; connection_id: string;
   request_id: string; input_hash: string; scopes_json: string; verifier_key_id: string; verifier_cipher: string; state: string; created_at: number; expires_at: number;
 }
-const encode = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 const BASE_SCOPES = ["chat:write"] as const;
 const DM_SCOPES = SLACK_DM_SYNC_SCOPES;
 export function slackMemberScopesFor(input: Pick<SlackSyncMemberBegin, "dmConsent">): string[] {
@@ -35,10 +35,10 @@ async function oauthAccess(body: URLSearchParams, deps: SlackSyncMemberOAuthDeps
 export async function startSlackSyncMemberOAuth(env: SlackInstallationEnv, member: WorkspaceNativeMember, tenantId: string, connectionId: string, input: SlackSyncMemberBegin) {
   const config = slackOAuthConfiguration(env);
   const scopes = slackMemberScopesFor(input);
-  const inputHash = await hashToolArgs(input), state = encode(crypto.getRandomValues(new Uint8Array(32))), verifier = encode(crypto.getRandomValues(new Uint8Array(64)));
+  const inputHash = await hashToolArgs(input), state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32))), verifier = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(64)));
   const id = `smo_${randomHex(12)}`, scope = { workspaceId: member.workspaceId, subject: id, purpose: `sync-member-pkce:${member.accountId}` };
   const sealed = await sealSlackSecret(env, scope, verifier), now = Date.now();
-  const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  const challenge = bytesToBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   const native = membershipSql(member, false);
   const inserted = await env.AGENT_AUDIT.prepare(
     `INSERT INTO sync_member_oauth (id,state_hash,tenant_id,workspace_id,user_id,native_account_id,connection_id,request_id,input_hash,scopes_json,verifier_key_id,verifier_cipher,state,created_at,expires_at)

@@ -12,6 +12,7 @@
  */
 import { isPaidWorkspacePlanId, isTeamWorkspaceId, type PaidWorkspacePlanId, isValidWorkspaceTopUpUsd, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD } from "@shiba/shared";
 import type { Env } from "./env.js";
+import { sha256Hex } from "./agent-tokens.js";
 import { audit } from "./audit.js";
 import { isAuthorizedRequest } from "./request-auth.js";
 import { resolveRunStoreTarget } from "./runs-routes.js";
@@ -93,7 +94,7 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
   if (route === "trial") {
     try {
       const plan = await startWorkspaceTrial(env.AGENT_AUDIT, subject.key);
-      await audit(env, { principal: resolved.userId, tool: "billing.plan.trial", argsHash: await hashOf(subject.key), outcome: "ok" }).catch(() => undefined);
+      await audit(env, { principal: resolved.userId, tool: "billing.plan.trial", argsHash: await sha256Hex(subject.key), outcome: "ok" }).catch(() => undefined);
       return Response.json({ plan });
     } catch (error) {
       if (error instanceof WorkspacePlanError) return Response.json({ error: error.message }, { status: error.status });
@@ -289,13 +290,8 @@ async function reconcilePaidSession(env: Env, session: CheckoutSessionObject, se
   await recordPendingTopUp(env.AGENT_AUDIT, { publicId, sessionId, subject: subject.slice(0, 256), amountMicroUsd });
   const settled = await settleTopUp(env.AGENT_AUDIT, { sessionId, subject, amountMicroUsd, paymentIntentId });
   logStructured("warn", { event: "billing.reconciled_paid_session", detail: `session=${sessionId} settled=${String(settled)}` });
-  await audit(env, { principal: "stripe", tool: "billing.topup.reconciled", argsHash: await hashOf(sessionId), outcome: settled ? "ok" : "skipped" }).catch(() => undefined);
+  await audit(env, { principal: "stripe", tool: "billing.topup.reconciled", argsHash: await sha256Hex(sessionId), outcome: settled ? "ok" : "skipped" }).catch(() => undefined);
   return settled;
-}
-
-async function hashOf(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 async function handleStripeWebhook(request: Request, env: Env): Promise<Response> {

@@ -65,7 +65,7 @@ export async function readBotLibraryLink(fileId: string, signal?: AbortSignal): 
     response = await fetch(`/api/files/${encodeURIComponent(fileId)}`, {
       credentials: "same-origin",
       cache: "no-store",
-      ...(signal ? { signal } : {}),
+      signal,
     });
   } catch (error) {
     if (signal?.aborted) return { fileId, status: "loading" };

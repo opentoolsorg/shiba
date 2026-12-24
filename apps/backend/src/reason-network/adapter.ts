@@ -2,7 +2,6 @@ import { type ReasonOperation, type ReasonNetworkOperationStore, type ReasonOper
 import { REASON_NETWORK_RECOVERY_WINDOW_MS } from "./operation-store.js";
 
 export const REASON_NETWORK_PIN = "0.12.17" as const;
-export const REASON_NETWORK_MCP_COMMAND = "reason-network mcp" as const;
 export const REASON_NETWORK_TOOLS = ["list_team", "send_message", "message_status"] as const;
 export type ReasonNetworkTool = (typeof REASON_NETWORK_TOOLS)[number];
 

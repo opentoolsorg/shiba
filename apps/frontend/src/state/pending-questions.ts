@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 
 /** A question an employee asked on one of the viewer's runs, still waiting for an answer. */
 export interface PendingQuestion {
@@ -25,7 +25,7 @@ export function usePendingQuestions(enabled: boolean, intervalMs = 15_000): Pend
     const controller = new AbortController();
     const load = async () => {
       try {
-        const response = await fetch("/api/needs-you", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/needs-you", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)]) });
         if (!response.ok) return;
         const body = await response.json() as { questions?: unknown[] };
         if (!controller.signal.aborted) setQuestions((body.questions ?? []).filter(isPendingQuestion));

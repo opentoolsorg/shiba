@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { Env } from "../env.js";
 import type { ToolCallContext, ToolRegistry } from "../mcp-gateway.js";
 import { employeeDispatchRefusal, workspaceIdForOrg } from "../mcp-notes-tools.js";
+import { errorResult } from "../mcp-tool-result.js";
 import { hostedPageAccess, hostedPagesEnabled, workspacePageRole } from "./hosted-pages-access.js";
 import { HostedPageError, addHostedPageVersion, createHostedPage, getHostedPage } from "./hosted-pages-store.js";
 
@@ -38,10 +39,6 @@ export const publishPageArgsSchema = z.strictObject({
 );
 
 export const PUBLISH_PAGE_TOOL_INPUTS = { [PUBLISH_PAGE_TOOL]: publishPageArgsSchema } as const;
-
-function errorResult(text: string): CallToolResult {
-  return { content: [{ type: "text", text }], isError: true };
-}
 
 async function publishPage(env: Env, args: Record<string, unknown>, ctx: ToolCallContext): Promise<CallToolResult> {
   if (!hostedPagesEnabled(env)) return errorResult("Hosted pages are not enabled on this deployment.");

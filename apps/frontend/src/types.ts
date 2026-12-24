@@ -47,7 +47,7 @@ export interface ToolRunRecord {
   [key: string]: unknown;
 }
 
-// ---- Inbox + Memory DTOs (megaplan T11) ----
+// Inbox + Memory DTOs.
 // Wire shapes of /api/mailboxes, /api/emails*, /api/threads/:id, /api/drafts*,
 // and /api/memory/* — they mirror the Mailbox/Memory DO records; timestamps
 // are epoch milliseconds.
@@ -146,7 +146,7 @@ export interface MemoryFact {
 export type MemorySession = SessionRecord;
 
 /**
- * Audit-log row from `GET /api/audit` (megaplan T13) — AuditRow verbatim:
+ * Audit-log row from `GET /api/audit` — AuditRow verbatim:
  * one row per MCP tool call, `args_hash` is a SHA-256 fingerprint never
  * the args, `ts` is epoch ms.
  */

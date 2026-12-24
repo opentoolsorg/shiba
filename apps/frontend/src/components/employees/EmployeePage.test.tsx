@@ -59,7 +59,7 @@ describe("EmployeePage", () => {
     expect(onSelectSection).not.toHaveBeenCalled();
   });
 
-  it.each([["profile", "Setup", "Instructions"], ["tools", "Setup", "Apps"], ["slack", "Setup", "Slack"], ["access", "Setup", "Who can use it"], ["goals", "Tasks", "Goals"]] as const)(
+  it.each([["profile", "Setup", "Instructions"], ["tools", "Setup", "Apps"], ["browser", "Setup", "Browser"], ["slack", "Setup", "Slack"], ["access", "Setup", "Who can use it"], ["goals", "Tasks", "Goals"]] as const)(
     "opens the right place for an address with section=%s",
     async (section, tab, row) => {
       vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Unavailable" }, { status: 503 })));

@@ -2,7 +2,7 @@ import { getAgentByName } from "agents/routing";
 import { APPROVAL_TTL_MS } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { getUserId, isAccessConfigured, isAuthorizedRequest } from "./request-auth.js";
-import { redactSecrets } from "./security.js";
+import { isRecord, redactSecrets } from "./security.js";
 import { authenticatedRoomViewerId, runRoomName } from "./run-room-events.js";
 import { parseSlackCanvasOrigin, resolveSlackCanvasBinding, signSlackCanvasRequest, slackCanvasOwner, type SlackCanvasBinding } from "./slack-canvas.js";
 
@@ -14,21 +14,17 @@ interface SlackCanvasDeps {
   orchestrator?: (name: string) => Promise<CanvasOrchestratorStub>;
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
 function sameRoom(value: unknown, binding: SlackCanvasBinding): boolean {
-  return record(value) && value.ownerId === binding.ownerId && value.sessionId === binding.sessionId && value.runId === binding.runId;
+  return isRecord(value) && value.ownerId === binding.ownerId && value.sessionId === binding.sessionId && value.runId === binding.runId;
 }
 
 function workspaceLabel(value: Record<string, unknown>): string {
   const target = value.executionTarget;
-  if (record(target) && target.kind === "artifact-workspace") {
+  if (isRecord(target) && target.kind === "artifact-workspace") {
     return typeof target.workspaceId === "string" ? `Workspace ${redactSecrets(target.workspaceId).slice(0, 128)}` : "Ephemeral workspace";
   }
   return typeof value.repoUrl === "string" && value.repoUrl ? redactSecrets(value.repoUrl).slice(0, 512) : "Ephemeral workspace";
@@ -78,7 +74,7 @@ export async function handleSlackCanvas(request: Request, env: Env, deps: SlackC
   } catch {
     return json({ error: "Slack canvas is unavailable." }, 503);
   }
-  if (!record(snapshot) || snapshot.source !== "slack" || snapshot.origin !== origin || !record(snapshot.approval)) {
+  if (!isRecord(snapshot) || snapshot.source !== "slack" || snapshot.origin !== origin || !isRecord(snapshot.approval)) {
     return json({ error: "Slack canvas not found." }, 404);
   }
   const approval = snapshot.approval;
@@ -96,7 +92,7 @@ export async function handleSlackCanvas(request: Request, env: Env, deps: SlackC
     });
   }
   const run = snapshot.run;
-  if (!record(run) || approval.status !== "approved" || run.runId !== binding.runId || !record(run.approval) ||
+  if (!isRecord(run) || approval.status !== "approved" || run.runId !== binding.runId || !isRecord(run.approval) ||
     run.approval.approvalId !== approvalId || !sameRoom(snapshot.runRoom, binding) ||
     !["pending", "running", "completed", "error", "aborted", "cancelled", "unknown"].includes(String(run.status))) {
     return json({ error: "Slack canvas not found." }, 404);

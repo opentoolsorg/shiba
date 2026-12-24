@@ -5,6 +5,7 @@
  * belong to; nothing is inferred, forwarded, or sent outside Shiba.
  */
 import { z } from "zod";
+import { sha256Hex } from "./agent-tokens.js";
 import type { CoordinationReceipt } from "./employee-coordination.js";
 import { CollaborationStoreError, teamMemberSql, type CollaborationScope } from "./collaboration-store.js";
 import type { Env } from "./env.js";
@@ -79,10 +80,6 @@ function deliveryBody(delivery: Pick<CoordinationDeliveryRecord, "request" | "re
   ].join("\n").slice(0, BODY_LIMIT);
 }
 
-async function sha256(value: string): Promise<string> {
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 /**
  * Trusted integration seam, never an HTTP handler. The receipt must be an
  * approved review-only decision and its original human is the only reader who
@@ -99,7 +96,7 @@ export async function enqueueCoordinationResult(
     throw new Error("employee_coordination_delivery_review");
   }
   const proposal = receipt.proposal;
-  const digest = await sha256(result.result);
+  const digest = await sha256Hex(result.result);
   const record = {
     deliveryId: result.deliveryId,
     tenantId: proposal.scope.tenantId,

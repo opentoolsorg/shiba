@@ -3,7 +3,6 @@ import {
   queueRunInputSchema,
   runStatusInputSchema,
   type PendingApproval,
-  type RunCommand,
   MAX_PENDING_APPROVALS,
 } from "@shiba/shared";
 import { MAX_APPROVED_TASK_CHARS } from "../task-limits.js";

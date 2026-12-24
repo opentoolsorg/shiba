@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Env } from "../env.js";
 import { insertFileRecord } from "../files/files-store.js";
 import { chartSvg, pageChartSchema } from "./office-chart.js";
+import { oneLine } from "./office-xml.js";
 import { getBrandKit, type ResolvedBrandKit } from "../workspace-behaviour-store.js";
 
 /** Storage prefix that marks a file as a Chat-generated report or page; Outputs and the preview route rely on it. */
@@ -13,7 +14,6 @@ export type GeneratedDocumentResult =
   | { ok: true; kind: DocumentKind; title: string; artifactId: string; mime: string; bytes: number; downloadPath: string; previewPath?: string; sourceCount?: number }
   | { ok: false; error: string };
 
-const oneLine = (value: string) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 const titleSchema = z.string().trim().min(1, "Give it a one-line title.").max(160, "Keep the title under 160 characters.").refine(oneLine, "Use a one-line title.");
 const sourceSchema = z.object({
   title: z.string().trim().min(1).max(200).refine(oneLine, "Use a one-line source title."),

@@ -3,6 +3,7 @@ import type { Env } from "../env.js";
 import { isTeamWorkspaceId } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-mutation.js";
+import { resolveCurrentEmployeeToolMembership } from "../employee-tool-store.js";
 import { resolveRequestIdentity } from "../request-auth.js";
 import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
 import { isRestrictedTeamMember } from "../team-member-auth.js";
@@ -11,7 +12,8 @@ import {
   browserLoginCreateSchema, browserLoginUpdateSchema, BrowserLoginUpdateError, createBrowserLogin, deleteBrowserLogin,
   getBrowserLogin, listBrowserLogins, loginIdSchema, updateBrowserLogin, type BrowserLoginScope,
 } from "./browser-logins.js";
-import { browserCommand, browserControlSchema, BrowserSessionError, chatBrowserKey, secretRequestKey } from "./browser-sessions.js";
+import type { BrowserProfileRef } from "./browser-profiles.js";
+import { browserCommand, browserControlSchema, BrowserSessionError, chatBrowserKey, employeeBrowserKey, secretRequestKey } from "./browser-sessions.js";
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -150,6 +152,32 @@ export async function handleBrowserSession(request: Request, env: Env) {
     const parsed = browserControlSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return json({ error: "Invalid browser control." }, 400);
     return json(await browserCommand(env, key, { kind: "control", actor, runId: name, control: parsed.data }));
+  } catch (error) {
+    return json({ error: error instanceof BrowserSessionError ? error.message : "Browser session is unavailable." }, 409);
+  }
+}
+
+/**
+ * Watch and control an employee's own browser. The caller must already have checked
+ * that this person manages the employee, and that a mutation is same-origin JSON.
+ */
+export async function handleEmployeeBrowser(request: Request, env: Env, profile: BrowserProfileRef, employeeVersion: number) {
+  const actor = await actorFor(request, env);
+  if (!actor) return json({ error: "A signed-in human is required." }, 401);
+  if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const member = env.AGENT_AUDIT && env.BrowserSession && env.BROWSER
+    ? await resolveCurrentEmployeeToolMembership({ AGENT_AUDIT: env.AGENT_AUDIT }, { ...profile, employeeVersion })
+    : null;
+  if (!member) return request.method === "GET" ? json({ state: "none" }) : json({ error: "This employee has no browser." }, 409);
+  const key = employeeBrowserKey(profile, member.actorId);
+  try {
+    if (request.method === "GET") return json(await browserCommand(env, key, { kind: "frame", actor }));
+    const parsed = browserControlSchema.safeParse(await request.json().catch(() => null));
+    // A recorded demo is saved as a skill of the installation, so a team workspace must not reach it.
+    if (!parsed.success || parsed.data.action === "record-start" || parsed.data.action === "record-stop") {
+      return json({ error: "Invalid browser control." }, 400);
+    }
+    return json(await browserCommand(env, key, { kind: "control", actor, runId: `employee:${profile.employeeId}`, control: parsed.data }));
   } catch (error) {
     return json({ error: error instanceof BrowserSessionError ? error.message : "Browser session is unavailable." }, 409);
   }

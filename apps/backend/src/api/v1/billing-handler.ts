@@ -78,10 +78,9 @@ export const BillingGroupLive = HttpApiBuilder.group(ShibaApiV1, "billing", (han
         const state = evaluateUsageBudget(policy, runs, now, meter);
         const budget = policy.dailyLimitUsd;
         const usedUsd = state.today.totalUsd;
-        const todayUsd = state.today.totalUsd;
         const heldUsd = runs.filter((run) => isActiveStatus(run.status)).reduce((sum, run) => sum + (run.usage?.costUsd ?? 0) + meter(run).costUsd, 0);
         const todayStart = now - (now % DAY_MS);
-        const remainingToday = budget === null ? null : Math.max(0, budget - todayUsd);
+        const remainingToday = budget === null ? null : Math.max(0, budget - usedUsd);
         return { ok: true as const, billing: { customerId: "self-hosted", featureId: "self-hosted",
           grantedCredits: budget ?? 0, remainingCredits: remainingToday ?? 0, usedCredits: usedUsd, heldCredits: heldUsd,
           available: !state.blocked,

@@ -39,6 +39,7 @@
     "parse5": "8.1.1",
     "postal-mime": "4.2.1",
     "smol-toml": "1.9.1",
+    "tldts": "7.6.10",
     "workers-ai-provider": "4.0.1",
     "yaml": "catalog:",
     "zod": "catalog:"

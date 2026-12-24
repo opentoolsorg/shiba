@@ -27,16 +27,14 @@ function attachmentDisposition(name: string): string {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 }
 
-function workspaceFromRequest(request: Request, env: Env): Promise<{ workspaceId: string; userId: string } | Response> {
-  return (async () => {
-    const { userId, authorized } = await resolveRequestIdentity(request, env);
-    if (!authorized) return json({ error: "Authentication required." }, 401);
-    if (!userId) return json({ error: "Authentication required." }, 401);
-    const org = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
-    if (org instanceof Response) return org;
-    const workspaceId = org.workspace?.workspaceId ?? org.orgId.replace(/^team:/, "");
-    return { workspaceId, userId };
-  })();
+async function workspaceFromRequest(request: Request, env: Env): Promise<{ workspaceId: string; userId: string } | Response> {
+  const { userId, authorized } = await resolveRequestIdentity(request, env);
+  if (!authorized) return json({ error: "Authentication required." }, 401);
+  if (!userId) return json({ error: "Authentication required." }, 401);
+  const org = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
+  if (org instanceof Response) return org;
+  const workspaceId = org.workspace?.workspaceId ?? org.orgId.replace(/^team:/, "");
+  return { workspaceId, userId };
 }
 
 function readScope(url: URL): KnowledgeScope {
@@ -85,7 +83,7 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
       const folderId = url.searchParams.get("folderId");
       const cursor = url.searchParams.get("cursor");
       try {
-        const options = { folderId, cursor, ...(limit === undefined ? {} : { limit }) };
+        const options = { folderId, cursor, limit };
         const page = url.searchParams.get("archived") === "1"
           ? await listArchivedFilesPage(env, workspaceId, scope, userId, options)
           : await listFilesPage(env, workspaceId, scope, userId, options);

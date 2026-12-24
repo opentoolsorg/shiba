@@ -1,5 +1,5 @@
 import { getAgentByName } from "agents/routing";
-import { buildDenAgentName, parseDenAgentName, sanitizeDenSlug } from "@shiba/shared";
+import { buildDenAgentName, sanitizeDenSlug } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { signInternalRequest } from "./edge-identity.js";
@@ -95,13 +95,3 @@ export async function handleDenRoutes(request: Request, env: Env): Promise<Respo
 
   return Response.json({ error: "Not found." }, { status: 404 });
 }
-
-/** @deprecated Use {@link handleDenRoutes}. */
-export const handleCaptainRoutes = handleDenRoutes;
-
-export function isDenAgentName(agentName: string): boolean {
-  return parseDenAgentName(agentName) !== null;
-}
-
-/** @deprecated Use {@link isDenAgentName}. */
-export const isCaptainAgentName = isDenAgentName;

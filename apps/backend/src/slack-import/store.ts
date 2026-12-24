@@ -161,23 +161,19 @@ export interface SlackPageMessage {
   userId: string;
 }
 
-/** Testable paging seam — production workflow calls Slack APIs; fixtures inject pages. */
+/** Reads one page of a Slack channel's history. */
 export type SlackHistoryPager = (input: {
   teamId: string;
   channelId: string;
   cursorTs?: string | null;
 }) => Promise<{ messages: SlackPageMessage[]; nextCursorTs: string | null }>;
 
-export const mockSlackHistoryPager: SlackHistoryPager = async ({ cursorTs }) => {
-  if (cursorTs) return { messages: [], nextCursorTs: null };
-  return {
-    messages: [
-      { ts: "1710000001.000100", text: "Imported hello", userId: "U_IMPORT" },
-      { ts: "1710000002.000200", threadTs: "1710000001.000100", text: "Imported reply", userId: "U_IMPORT" },
-    ],
-    nextCursorTs: "1710000002.000200",
-  };
-};
+/**
+ * No import can start while this is null. Channel sync already reads real Slack history with
+ * `slackHistoryPage` in `slack-sync-backfill.ts`, with the author of each message, Slack's rate limits
+ * and an owner or admin check.
+ */
+export const slackHistoryPager: SlackHistoryPager | null = null;
 
 export async function recordSlackImportedMessage(
   env: Pick<Env, "AGENT_AUDIT">,
@@ -249,7 +245,7 @@ async function mirrorSlackMessageIntoRoom(
   await finalizeMessageV2(env, scope, messageId, {
     roomId: job.roomId,
     threadRootMessageId: threadRoot,
-    messageKind: threadRoot ? "text" : "text",
+    messageKind: "text",
   });
 }
 

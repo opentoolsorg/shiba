@@ -5,8 +5,6 @@
 import { resolveSandboxDurableObjectId } from "@shiba/shared";
 import type { Sandbox } from "./durable-object.js";
 
-export type SandboxHandle = ReturnType<typeof getSandbox>;
-
 export function getSandbox(
   namespace: DurableObjectNamespace<Sandbox>,
   sandboxId: string,

@@ -15,6 +15,10 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
+- **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.
+- When a page needs a sign-in or a human check, an AI employee sends you a link and waits 15 minutes. After you hand back, it keeps the sign-in of that site for its next task.
+- **Employees → Setup → Browser** shows the browser of an AI employee, also for a team. One conversation uses it at a time, and another one gets a message that it is in use.
 - `pnpm run bootstrap` works on a Cloudflare account that has no Shiba yet. It creates the resources, applies the database migrations and deploys with Wrangler. You can deploy from any computer that has your `.env`.
 - **Home** shows an example before the AI key is connected. **See an example first** opens a message and a finished answer for your type of business. The label says that it was written in advance.
 - **Settings → AI and spending** shows three steps to get an AI key from each provider, with links. **Copy a message for that person** gives the same steps to somebody else who manages the AI account. The message has no key in it.
@@ -172,14 +176,22 @@ How to use this file:
 ### Security
 - The access and refresh tokens from a Google, Slack or company (SSO) sign-in are now saved encrypted. A token that was saved before stays as it was until the provider sends a new one.
 - An employee now asks before it opens a web address, because an address can carry data out. A person can set the tool to Auto. Always approve now also works for a tool that never had a stored level. App results and all webhook payloads, batched ones too, are marked as untrusted outside text.
+- A revoked API key stays revoked. Before, a request that used the key during the revoke could turn it on again.
+- An outbound webhook cannot point to a private IPv6 address, such as `https://[::1]/`, or to a private IPv4 address inside an IPv6 one. Shiba checks the address again before each delivery, so an old webhook with such an address no longer sends.
 - SDK error redaction now covers compact device access JWTs and `shdr_`
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
+- In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain finds many more facts. Before, it lost most facts about who owns what, who works on what and who reports to whom. In the last test with the real AI model, it found 185 of 192 facts in 54 texts.
 - The company brain reads a long file or note in parts, up to about 240,000 characters. Before, it read only the first 24,000. A source with many facts no longer stops at 60 facts; dense sources use bounded writer batches.
+- **Ask on the side** in an employee thread, **Workspace facts** in **Settings** and a change of the **Spending limits** in **Analytics** work. Before, the server did not know their addresses and answered "Not found".
+- **Ask on the side** reads the employee chat that is on screen. Before, it could read only older threads.
+- **API keys** shows when a key was last used.
+- **Settings** no longer offers a Slack import. It never read Slack, and it added two sample messages to a room. In a team workspace, an owner or admin can use **Slack channel sync**, which copies the history of a channel.
 - **Projects** and **Pages** show only the item that you chose, also on a slow network. Before, a late answer could put another item on screen, and **Rename**, **Delete** or an approval then changed that one. After you delete a page, the next one opens.
 - **Mailbox** shows only the mail of the mailbox that you chose. A reply that you type stays when the reply before it saves.
 - After you change the workspace, the Slack, Teams, import and check-in cards in **Settings** and the employees in the search start again. Before, they could show data of the last workspace.
@@ -234,6 +246,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.
 - All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
 - Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
 - Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.

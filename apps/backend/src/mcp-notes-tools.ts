@@ -16,6 +16,7 @@ import type { Env } from "./env.js";
 import { canAccessKnowledgeResource, canWriteKnowledgeResource } from "./knowledge/knowledge-access.js";
 import { filesBucket } from "./knowledge/knowledge-ingestion.js";
 import type { ToolCallContext, ToolRegistry } from "./mcp-gateway.js";
+import { errorResult, jsonResult } from "./mcp-tool-result.js";
 import { getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import { isTeamWorkspaceId, type KnowledgeNote } from "@shiba/shared";
 import { getNote, listArchivedNotes, listNotes, listProjectNotes, NotesConflictError, NotesStoreError, updateNoteMarkdown } from "./notes/notes-store.js";
@@ -58,14 +59,6 @@ export const NOTES_TOOL_INPUTS = {
   [NOTES_READ_TOOL]: notesReadArgsSchema,
   [NOTES_WRITE_TOOL]: notesWriteArgsSchema,
 } as const;
-
-function textResult(payload: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
-}
-
-function errorResult(text: string): CallToolResult {
-  return { content: [{ type: "text", text }], isError: true };
-}
 
 /**
  * A write is only reachable through employee tool dispatch, which is where the
@@ -124,7 +117,7 @@ export function registerNotesTools(registry: ToolRegistry, env: Env): void {
         notes = await listNotes(env, workspaceId, scope, viewer);
       }
       const limit = parsed.data.limit ?? 20;
-      return textResult({
+      return jsonResult({
         workspaceId, scope, archived: parsed.data.archived === true,
         notes: notes.slice(0, limit).map(noteSummary),
         returned: Math.min(notes.length, limit), total: notes.length, truncated: notes.length > limit,
@@ -160,7 +153,7 @@ export function registerNotesTools(registry: ToolRegistry, env: Env): void {
       const markdown = new TextDecoder("utf-8", { fatal: false }).decode(await object.arrayBuffer());
       const maxChars = parsed.data.maxChars ?? 20_000;
       const truncated = markdown.length > maxChars;
-      return textResult({
+      return jsonResult({
         note: { ...noteSummary(note), markdown: markdown.slice(0, maxChars), truncated },
       });
     },
@@ -196,7 +189,7 @@ export function registerNotesTools(registry: ToolRegistry, env: Env): void {
           expectedVersion: parsed.data.expectedVersion,
           ...(parsed.data.title ? { title: parsed.data.title } : {}),
         });
-        return textResult({ note: noteSummary(updated), previousVersion: parsed.data.expectedVersion });
+        return jsonResult({ note: noteSummary(updated), previousVersion: parsed.data.expectedVersion });
       } catch (error) {
         // The store's own 409 is the contract: nothing was written, so the caller
         // re-reads and retries with the current version instead of guessing.

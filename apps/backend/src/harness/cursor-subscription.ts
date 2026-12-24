@@ -10,7 +10,7 @@
  * (api2.cursor.sh control plane, repo2.cursor.sh repo backend) — the
  * dedicated branch, never the gateway path.
  *
- * The run requires a succeeded T47 auth flow (see auth/instanceId): the
+ * The run requires a succeeded auth flow (see auth/instanceId): the
  * admission gate refuses a run whose account never began, whose probe
  * failed, or which was cleared — sign-out makes the harness unselectable
  * without touching selection code.
@@ -24,6 +24,7 @@ import {
   type HarnessConfigFile,
   type HarnessCapabilities,
   type HarnessEvent,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -42,7 +43,7 @@ export function cursorSubscriptionAccount(input: CodingTaskInput): string {
   return input.authAccount ?? "default";
 }
 
-/** The T47 instanceId for an account — stable, never the credential. */
+/** The auth instanceId for an account — stable, never the credential. */
 export function cursorSubscriptionInstanceId(input: CodingTaskInput): string {
   return `cursor-sub:${cursorSubscriptionAccount(input)}`;
 }
@@ -51,7 +52,7 @@ export class CursorSubscriptionHarness implements AgentHarness {
   readonly name = "cursor-subscription" as const;
   readonly supportedProviders = CURSOR_SUBSCRIPTION_PROVIDERS;
 
-  /** The run requires a succeeded T47 flow for this instance. */
+  /** The run requires a succeeded auth flow for this instance. */
   readonly auth = { instanceId: cursorSubscriptionInstanceId };
 
   egressHosts(model: string): string[] {
@@ -127,16 +128,9 @@ export class CursorSubscriptionHarness implements AgentHarness {
     };
   }
 
-  /** Deterministic outcome check — gates the completed claim. */
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-}
-
-/** The CLI takes a bare model id; the `provider/` prefix is ours. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 export const cursorSubscriptionHarness = new CursorSubscriptionHarness();

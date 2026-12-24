@@ -28,7 +28,7 @@ export const EMPLOYEE_ROLES: readonly EmployeeRoleInfo[] = [
   { id: "finance", label: "Finance", description: "Prepare reproducible financial drafts with assumptions and checks.", slug: "finance-bot" },
 ];
 
-export function employeeRole(slug?: string, roleTemplateId?: CustomAgentRoleTemplateId): EmployeeRole {
+export function employeeRole(slug?: string, roleTemplateId?: EmployeeRole): EmployeeRole {
   if (roleTemplateId && EMPLOYEE_ROLES.some((item) => item.id === roleTemplateId)) return roleTemplateId;
   if (slug === "employee-qa") return "qa";
   return EMPLOYEE_ROLES.find((item) => item.slug === slug)?.id ?? "custom";

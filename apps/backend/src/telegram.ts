@@ -45,7 +45,6 @@ import type { Env } from "./env.js";
 import { tryAnswerUiBlockFallback } from "./ui-block-fallback.js";
 import { redactSecrets } from "./security.js";
 import { isApprover, parseApproverAllowlist, type ExecutionContextLike } from "./slack-approval.js";
-import { timingSafeEqual } from "./slack.js";
 import { log } from "./obs/log.js";
 
 export const TELEGRAM_WEBHOOK_PATH = "/api/telegram/webhook";

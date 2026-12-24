@@ -944,7 +944,7 @@ ${input.prompt}`, mode: "chat" };
           ...(body.surfaceNote === undefined ? [] : PRIVATE_KNOWLEDGE_TOOLS),
         ].map(capabilityId));
         const allowed = context.allowed.filter((id) => !withheld.has(id));
-        return clampEmployeeRunToolContext({ ...context, allowed }, body.delegation);
+        return clampEmployeeRunToolContext({ ...context, allowed, conversationId: body.conversationId }, body.delegation);
       },
     );
     return { ...appTools, ...delegationTools };

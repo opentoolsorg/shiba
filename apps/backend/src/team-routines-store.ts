@@ -229,7 +229,7 @@ export async function dueRoutines(env: AuditEnv, now: number): Promise<TeamRouti
  * waits for its turn starts long before the limit.
  */
 export async function settleOpenRuns(env: AuditEnv, now: number, resendAfterMs: number): Promise<RunToStart[]> {
-  const [, , waiting] = await env.AGENT_AUDIT.batch([
+  const [, , waiting] = await env.AGENT_AUDIT.batch<RunToStart>([
     env.AGENT_AUDIT.prepare(
       "UPDATE team_routine_runs SET status='failed',error=CASE status WHEN 'queued' THEN ? ELSE ? END,updated_at=? WHERE (status='queued' AND updated_at<?) OR (status='running' AND updated_at<?)",
     ).bind(NOT_STARTED, STOPPED, now, now - QUEUED_LIMIT_MS, now - RUNNING_LIMIT_MS),
@@ -238,7 +238,7 @@ export async function settleOpenRuns(env: AuditEnv, now: number, resendAfterMs: 
       "SELECT id,routine_id AS routineId,org_id AS orgId,employee_id AS employeeId FROM team_routine_runs WHERE status='queued' AND updated_at<=? ORDER BY updated_at LIMIT 100",
     ).bind(now - resendAfterMs),
   ]);
-  return (waiting?.results ?? []) as unknown as RunToStart[];
+  return waiting?.results ?? [];
 }
 
 /** The run and its routine, while the run still waits to start. */

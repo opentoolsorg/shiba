@@ -1,5 +1,5 @@
 /**
- * Memory store (megaplan task 8): pure SQL layer behind `MemoryDO`.
+ * Memory store: pure SQL layer behind `MemoryDO`.
  *
  * Same contract as {@link MailboxStore} — constructed over an injected
  * {@link SqlExec} so the code runs on `ctx.storage.sql` inside the Durable
@@ -15,11 +15,8 @@
  * `GET /sessions` (optionally `?agent=`) with a single local query.
  */
 import type { FactRecord, FactRegistryEntry, SessionRecord } from "@shiba/shared";
+import { randomHex } from "./mailbox-store.js";
 import { InputError } from "./security.js";
-
-// ---------------------------------------------------------------------------
-// SQL surface
-// ---------------------------------------------------------------------------
 
 export type SqlScalar = string | number | null;
 export type SqlRow = Record<string, SqlScalar>;
@@ -80,16 +77,8 @@ export const MEMORY_SCHEMA = {
   ddl: `${MEMORY_STATEMENTS.join(";\n\n")};\n`,
 } as const;
 
-// ---------------------------------------------------------------------------
-// Records
-// ---------------------------------------------------------------------------
-
 // Wire records live in @shiba/shared — re-exported for existing imports.
 export type { FactRecord, FactRegistryEntry, SessionRecord } from "@shiba/shared";
-
-// ---------------------------------------------------------------------------
-// Input shapes
-// ---------------------------------------------------------------------------
 
 export interface BankFactInput {
   id?: string;
@@ -110,21 +99,10 @@ export interface AddSessionInput {
   summary: string;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const DEFAULT_LIST_LIMIT = 50;
 export const MAX_LIST_LIMIT = 500;
 /** One batched vector delete + at most this many registry drops per read. */
 const MAX_PURGE_BACKLOG = 50;
-
-export function randomHex(bytes: number): string {
-  const raw = crypto.getRandomValues(new Uint8Array(bytes));
-  return Array.from(raw)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 function newId(prefix: string): string {
   return `${prefix}_${randomHex(12)}`;
@@ -176,10 +154,6 @@ function rowToRegistryEntry(row: SqlRow): FactRegistryEntry {
   };
 }
 
-// ---------------------------------------------------------------------------
-// MemoryStore
-// ---------------------------------------------------------------------------
-
 export class MemoryStore {
   constructor(private readonly exec: SqlExec) {}
 
@@ -203,8 +177,6 @@ export class MemoryStore {
   clearIndexRepair(id: string): void {
     this.exec(`DELETE FROM index_repair_pending WHERE fact_id = ?`, id);
   }
-
-  // -- facts (per-agent stub) ------------------------------------------------
 
   /**
    * Insert a fact row. `ttl` is the epoch-milliseconds expiry deadline —
@@ -244,7 +216,7 @@ export class MemoryStore {
 
   /**
    * Delete fact rows whose `ttl` deadline has passed. Runs lazily inside
-   * every read — there is no sweeper, so "purge on read" is the only GC.
+   * every read and in the Durable Object's daily alarm sweep.
    * Expired ids are enqueued into `purge_pending` BEFORE their rows delete,
    * and this returns a bounded slice of that backlog (oldest first): the
    * vector/registry cleanup runs against the returned ids and each one is
@@ -410,8 +382,6 @@ export class MemoryStore {
     return rows.length > 0;
   }
 
-  // -- sessions (global stub) ------------------------------------------------
-
   addSession(input: AddSessionInput): SessionRecord {
     const agent = requireNonEmpty(input.agent, "agent");
     const summary = requireNonEmpty(input.summary, "summary");
@@ -461,8 +431,6 @@ export class MemoryStore {
     this.exec(`DELETE FROM sessions WHERE agent = ?`, owner);
     return count;
   }
-
-  // -- fact registry (global stub) -------------------------------------------
 
   /**
    * Index one fact id → owning agent. Upserting is deliberate: a replayed

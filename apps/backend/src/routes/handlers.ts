@@ -318,6 +318,10 @@ export const handlers = {
     const { request, env } = context;
     return handleGovernance(request, env);
   },
+  async workspaceFactsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../workspace-facts-routes.js")).handleWorkspaceFacts(request, env);
+  },
   async shareResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     const shareResponse = await handleShare(request, env);
@@ -621,6 +625,10 @@ export const handlers = {
   async webSessionsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleWebSessions(request, env);
+  },
+  async sideQuestionResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../side-question-routes.js")).handleSideQuestion(request, env);
   },
   async inboxResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

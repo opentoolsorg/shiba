@@ -8,6 +8,7 @@ import type { Env } from "./env.js";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { employeeAccessDenial, resolveEmployeeAccess } from "./governance/employee-access.js";
 import { resolveUserId } from "./request-auth.js";
+import { parseJson } from "./route-utils.js";
 import { gmailOwner } from "./gmail-routes.js";
 import { resolveEmployeeRuntimeExecutionContext, resolveOwnedAppSession } from "./employee-app-session.js";
 import { parseSessionAgentName } from "./web-sessions.js";
@@ -32,7 +33,6 @@ import { EMPLOYEE_TOOL_CONFLICT_META, NOTES_TOOL_INPUTS, workspaceIdForOrg } fro
 import { TASK_TOOL_INPUTS } from "./mcp-task-tools.js";
 import { PUBLISH_PAGE_TOOL_INPUTS } from "./pages/publish-page-tool.js";
 import {
-  EMPLOYEE_TOOL_POLICY_VERSION,
   capabilityId,
   dispatchEmployeeTool,
   selectEmployeeCapabilities,
@@ -45,6 +45,7 @@ import {
   decideEmployeeActionApproval,
   findEmployeeActionApproval,
   getEmployeeActionApproval,
+  hasControlCharacters,
   listEmployeeActionApprovals,
   listEmployeeToolGrantRecords,
   replaceEmployeeToolGrants,
@@ -185,13 +186,6 @@ function jsonError(error: string, status: number): Response {
   return Response.json({ ok: false, error }, { status, headers: { "cache-control": "no-store" } });
 }
 
-async function parseObject(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const body: unknown = await request.json();
-    return typeof body === "object" && body !== null && !Array.isArray(body) ? body as Record<string, unknown> : null;
-  } catch { return null; }
-}
-
 function bearer(request: Request): string | null {
   const value = request.headers.get("authorization");
   if (!value) return null;
@@ -202,14 +196,6 @@ function bearer(request: Request): string | null {
 function supportedToolId(value: unknown): value is string {
   return typeof value === "string" && (isEmployeeExternalMcpScope(value) ||
     Object.hasOwn(EMPLOYEE_TOOL_ACTIONS, value.slice("mcp:shiba:".length)) && value.startsWith("mcp:shiba:"));
-}
-
-function hasControlCharacters(value: string): boolean {
-  for (const character of value) {
-    const code = character.codePointAt(0);
-    if (code !== undefined && (code <= 0x1f || code === 0x7f)) return true;
-  }
-  return false;
 }
 
 function connectionPolicy(toolName: keyof typeof EMPLOYEE_TOOL_ACTIONS, requiresApproval: boolean) {
@@ -288,7 +274,7 @@ async function configureLevel(request: Request, env: Env, employeeId: string): P
     const denied = employeeAccessDenial(await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, userId), "manage");
     if (denied) return denied;
   }
-  const body = await parseObject(request);
+  const body = await parseJson(request);
   const toolName = body && typeof body.capabilityId === "string" ? levelSubject(body.capabilityId) : null;
   if (!body || !toolName || !isEmployeeToolLevel(body.level)) return jsonError("invalid_employee_tool_level", 400);
   if (!allowedEmployeeToolLevels(toolName).includes(body.level)) return jsonError("employee_tool_level_not_allowed", 400);
@@ -317,7 +303,7 @@ async function undoLevel(request: Request, env: Env, employeeId: string): Promis
     const denied = employeeAccessDenial(await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, userId), "manage");
     if (denied) return denied;
   }
-  const body = await parseObject(request);
+  const body = await parseJson(request);
   const toolName = body && typeof body.capabilityId === "string" ? levelSubject(body.capabilityId) : null;
   if (!body || !toolName || typeof body.undoToken !== "string" || body.undoToken.length < 16 || body.undoToken.length > 128) {
     return jsonError("invalid_employee_tool_level_undo", 400);
@@ -358,7 +344,7 @@ async function configurePolicy(request: Request, env: Env, employeeId: string): 
   if (auth.principal && !requireV1Write(auth.principal)) return v1Forbidden();
   const configurer = auth.principal?.principal ?? await resolveUserId(request, env);
   if (!configurer) return jsonError("authentication_required", 401);
-  const body = await parseObject(request);
+  const body = await parseJson(request);
   if (!body || !Number.isSafeInteger(body.expectedVersion) || Number(body.expectedVersion) < 1 ||
       typeof body.actorId !== "string" || !body.actorId.trim() || body.actorId.length > 128 ||
       typeof body.role !== "string" || !ROLES.includes(body.role as EmployeeRole) ||
@@ -570,7 +556,7 @@ async function callEmployeeTool(request: Request, env: Env, employeeId: string):
   if (!rawToken) return jsonError("mcp_agent_token_required", 401);
   const principal = await verifyToken(env, rawToken);
   if (!principal || principal.kind !== "agent" || principal.revoked || !principal.orgId) return jsonError("active_mcp_agent_required", 401);
-  const body = await parseObject(request);
+  const body = await parseJson(request);
   if (!body || typeof body.tool !== "string" || typeof body.args !== "object" || body.args === null || Array.isArray(body.args)) {
     return jsonError("invalid_employee_tool_call", 400);
   }
@@ -590,6 +576,8 @@ export async function dispatchEmployeeToolForPrincipal(
   signal?: AbortSignal,
   readRequestId?: string,
   constraint?: EmployeeToolDispatchConstraint,
+  /** In dashboard Chat the execution context is the conversation. An EmployeeRuntime turn has its own run id, so it passes this. */
+  conversationId = executionContextId,
 ): Promise<Response> {
   signal?.throwIfAborted();
   if (principal.kind !== "agent" || principal.revoked || !principal.orgId || !principal.principal) {
@@ -878,6 +866,7 @@ export async function dispatchEmployeeToolForPrincipal(
     registry: dispatchRegistry, authority, selection, toolName, args, connection,
     connectionPolicy: policy, ...(approval ? { approval } : {}),
     ...(executionContextId ? { executionContextId } : {}),
+    ...(conversationId ? { conversationId } : {}),
     ...(approval ? { idempotencyKey: `${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${approval.approvalId}` } : {}),
   });
   if (!result.allowed) return jsonError(result.reason, result.reason === "approval_required" ? 202 : 403);
@@ -941,7 +930,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
     return Response.json({ ok: true, approvals: visible.filter((row) => row !== null) }, { headers: { "cache-control": "no-store" } });
   }
   if (request.method === "POST" && approvalId) {
-    const body = await parseObject(request);
+    const body = await parseJson(request);
     if (!body || typeof body.approved !== "boolean" || (body.alwaysApprove !== undefined && typeof body.alwaysApprove !== "boolean")) return jsonError("invalid_approval_decision", 400);
     const record = await getEmployeeActionApproval(env, {
       orgId: auth.orgId, employeeId: typeof body.employeeId === "string" ? body.employeeId : "", approvalId,

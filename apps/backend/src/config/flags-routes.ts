@@ -1,5 +1,5 @@
 /**
- * GET /api/admin/flags — M04 flag registry surface.
+ * GET /api/admin/flags — flag registry surface.
  *
  * Admin-only: mirrors the governance admin console gate
  * (governance/admin-console.ts assertAdminOperator → isTeamDeploymentOperator):

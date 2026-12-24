@@ -29,6 +29,8 @@ import {
   mergeRunUsage,
   RUN_SIGNAL_KINDS,
   isEphemeralWorkspace,
+  EMPLOYEE_FILES_DIR,
+  WORKSPACE_OUTPUT_PREFIX,
   personalExecutionClaimSchema,
 } from "@shiba/shared";
 import {
@@ -63,10 +65,11 @@ import {
 } from "./harness/opencode.js";
 import { PiErrorEvent, PiEventError } from "./harness/pi.js";
 import { HARNESS_RETRY, withRetry } from "./harness/retry.js";
-import { type AgentHarness, harnessWorkdir } from "./harness/types.js";
+import { type AgentHarness, harnessWorkdir, stripProvider } from "./harness/types.js";
 import type { CodingTaskInput, CodingTaskResult } from "./opencode-input.js";
 import type { RunTracer } from "./observability.js";
 import { runTraceSpanId } from "./run-trace.js";
+import { EMPLOYEE_FILES_NOTE, type EmployeeFile, type EmployeeFileChanges, placeEmployeeFiles } from "./employee-files.js";
 import { placeRunAttachments, withAttachmentNote } from "./run-attachments.js";
 import { DUMMY_PROVIDER_KEY } from "./provider-gateway.js";
 import { runRepoSetup, setupOverlap } from "./repo-setup.js";
@@ -79,12 +82,6 @@ function sessionProvider(name: string): "codex" | "claude" | null {
   return null;
 }
 
-/** `provider/model` → the bare id the CLI accepts. */
-function bareModelId(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
-}
-
 export const MAX_DIFF_CHARS = 120_000;
 export const MAX_STDERR_TAIL_CHARS = 8_000;
 export const MAX_STDOUT_TAIL_CHARS = 30_000;
@@ -94,7 +91,7 @@ export const MAX_TOTAL_FILE_CHARS = 500_000;
 export const OPENCODE_TIMEOUT_MS = 15 * 60 * 1000;
 export const GIT_TIMEOUT_MS = 5 * 60 * 1000;
 export const TEST_COMMAND_TIMEOUT_MS = 5 * 60 * 1000;
-// T46: the test tail quoted into the PR body is bounded — enough for a
+// The test tail quoted into the PR body is bounded — enough for a
 // reviewer to see the verdict lines, never a whole log.
 export const TEST_EVIDENCE_TAIL_CHARS = 4000;
 export const MAX_PROGRESS_EVENTS = 256;
@@ -137,7 +134,7 @@ export interface SandboxOps {
   pinEgress?(): Promise<void>;
   gitCheckout(repoUrl: string, opts: { branch: string; targetDir: string }): Promise<void>;
   writeFile(path: string, content: string): Promise<void>;
-  /** T69: only providers that can stream bytes in take attachments. */
+  /** Only providers that can stream bytes in take attachments. */
   writeFileStream?(path: string, body: ReadableStream<Uint8Array>): Promise<void>;
   exec(
     command: string,
@@ -148,7 +145,7 @@ export interface SandboxOps {
       signal?: AbortSignal;
       onOutput?: (stream: "stdout" | "stderr", data: string) => void;
       /**
-       * Per-stream output cap override — T45 enforced either way; raise it
+       * Per-stream output cap override. A cap applies either way; raise it
        * for commands whose full output is the payload (e.g. diff export).
        */
       maxOutputChars?: number;
@@ -180,27 +177,30 @@ export interface RuntimeAdapter {
     emit: ProgressEmitter,
     opts?: {
       signal?: AbortSignal;
-      /** T68: approved per-run env, already opened. Harness env wins on any shared key. */
+      /** Approved per-run env, already opened. Harness env wins on any shared key. */
       env?: Record<string, string>;
-      /** T68: applied to sandbox output before truncation, so a cut can't leave part of a value behind. */
+      /** Applied to sandbox output before truncation, so a cut can't leave part of a value behind. */
       scrub?: (text: string) => string;
-      /** T69: opens one approved attachment's stored bytes. */
+      /** Opens one approved attachment's stored bytes. */
       openAttachment?: (attachment: RunAttachment) => Promise<ReadableStream<Uint8Array>>;
       /**
-       * T42 run-signal collector: the adapter appends each milestone it
+       * Run-signal collector: the adapter appends each milestone it
        * crosses, in order, and the result envelope carries the same list
        * back to the orchestrator. Callers that pass no collector still get
        * `result.signals`.
        */
       signals?: RunSignal[];
       /**
-       * T44: durable export for an oversize diff (Worker-side R2 hook).
+       * Durable export for an oversize diff (Worker-side R2 hook).
        * Called with the full diff before boundTail caps it; the returned
        * storage key is receipted as `diff.exported`.
        */
       exportDiff?: (diff: string) => Promise<string>;
       exportComputerScreenshot?: (screenshotBase64: string) => Promise<void>;
       exportComputerRecording?: (recordingBase64: string) => Promise<void>;
+      /** The files this employee kept, or `undefined` when nothing can be kept. */
+      loadEmployeeFiles?: () => Promise<EmployeeFile[] | undefined>;
+      onEmployeeFiles?: (changes: EmployeeFileChanges) => void;
       onTerminal?: (stream: "stdout" | "stderr", data: string) => void;
       onDiff?: (diff: string) => void;
       onDiffPreviewStatus?: (status: "limited" | "unavailable", reason?: string) => void;
@@ -217,12 +217,11 @@ export interface RuntimeAdapter {
 }
 
 /**
- * T49: setupCommands run through their own argv-prefix allowlist — home
- * layout materialization needs mkdir/symlink and nothing else. Disjoint
- * from the harness/test-command allowlist on purpose.
+ * setupCommands run through their own argv-prefix allowlist, disjoint from
+ * the harness/test-command allowlist on purpose. They are harness-declared,
+ * never model-controlled: mkdir/symlink for the home layout, and `chmod`
+ * because credential profile dirs must be 0700.
  */
-// Harness-declared setup ops only — never model-controlled. `chmod` is
-// for credential-dir modes (T50 profile dirs must be 0700).
 const SETUP_COMMAND_ALLOWLIST: readonly (readonly string[])[] = [["mkdir"], ["ln"], ["chmod"]];
 
 /**
@@ -253,6 +252,7 @@ export const DELIVERABLE_BLOB_CHUNK_BYTES = 196_608;
 export const DELIVERABLE_BLOB_READER = `const {spawn}=require("node:child_process");const id=process.argv[1],offset=Number(process.argv[2]);if(!/^[a-f0-9]{40,64}$/.test(id||"")||!Number.isSafeInteger(offset)||offset<0||offset>${MAX_BINARY_DELIVERABLE_BYTES})process.exit(2);const child=spawn("git",["--no-replace-objects","cat-file","blob",id],{stdio:["ignore","pipe","ignore"]});const chunks=[];let size=0;child.stdout.on("data",chunk=>{const start=Math.max(0,offset-size),end=Math.min(chunk.length,offset+${DELIVERABLE_BLOB_CHUNK_BYTES}-size);if(start<end)chunks.push(chunk.subarray(start,end));size+=chunk.length;if(size>${MAX_BINARY_DELIVERABLE_BYTES})child.kill()});child.on("error",()=>process.exitCode=1);child.on("close",code=>{if(code!==0)process.exitCode=1;else process.stdout.write(Buffer.concat(chunks).toString("base64"))});`;
 
 export const WORKSPACE_MANIFEST_READER = `const {spawnSync}=require("node:child_process");const ref=process.argv[1];if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64}|refs\\/shiba\\/checkpoints\\/[A-Za-z0-9_-]+\\/[0-9]+)$/.test(ref||""))process.exit(2);const out=spawnSync("git",["--no-replace-objects","ls-tree","-r","-z",ref,"--","out"],{maxBuffer:65537,timeout:60000});if(out.error||out.status!==0||out.stdout.length>65536)process.exit(1);process.stdout.write(JSON.stringify({tree:out.stdout.toString("base64")}));`;
+export const EMPLOYEE_FILES_MANIFEST_READER = WORKSPACE_MANIFEST_READER.replace('"--","out"', `"--","${EMPLOYEE_FILES_DIR}"`);
 const WORKSPACE_BLOB_CHUNK_BYTES = 196_608;
 export const WORKSPACE_BLOB_READER = `const {spawnSync}=require("node:child_process");const id=process.argv[1],offset=Number(process.argv[2]);if(!/^[a-f0-9]{40,64}$/.test(id||"")||!Number.isSafeInteger(offset)||offset<0||offset>1048576)process.exit(2);const out=spawnSync("git",["--no-replace-objects","cat-file","blob",id],{maxBuffer:1048577,timeout:60000});if(out.error||out.status!==0||out.stdout.length>1048576)process.exit(1);process.stdout.write(out.stdout.subarray(offset,offset+196608).toString("base64"));`;
 
@@ -296,6 +296,9 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       exportDiff?: (diff: string) => Promise<string>;
       exportComputerScreenshot?: (screenshotBase64: string) => Promise<void>;
       exportComputerRecording?: (recordingBase64: string) => Promise<void>;
+      /** The files this employee kept, or `undefined` when nothing can be kept. */
+      loadEmployeeFiles?: () => Promise<EmployeeFile[] | undefined>;
+      onEmployeeFiles?: (changes: EmployeeFileChanges) => void;
       openAttachment?: (attachment: RunAttachment) => Promise<ReadableStream<Uint8Array>>;
       onTerminal?: (stream: "stdout" | "stderr", data: string) => void;
       onDiff?: (diff: string) => void;
@@ -325,6 +328,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     }
     input = routineTask(withDeliverableInstructions(input));
     if (computer) input = { ...input, task: `${input.task}\n\n${runComputerInstructions(input.computerDisplay)}` };
+    if (input.employeeFiles) input = { ...input, task: `${input.task}\n\n${EMPLOYEE_FILES_NOTE}` };
     const routineCommands = routineCommandFiles(input);
     const ephemeral = isEphemeralWorkspace(input.executionTarget);
     const workdir = harnessWorkdir(input, input.sandboxId);
@@ -341,7 +345,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     };
     const scrub = opts?.scrub ?? ((text: string) => text);
 
-    // T45: every exec this run sends to the sandbox goes through the scoped
+    // Every exec this run sends to the sandbox goes through the scoped
     // executor — argv-prefix allowlist (adapter-internal git + the harness's
     // own argv prefix + its declared execAllowlist), timeout, output cap, receipts.
     const capabilities = this.harness.capabilities(input.codingModel);
@@ -364,6 +368,10 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       ...(input.expectedDeliverables?.length ? [["node", "-e", DELIVERABLE_BLOB_READER] as const] : []),
       ...(ephemeral ? [
         ["node", "-e", WORKSPACE_MANIFEST_READER] as const,
+        ["node", "-e", WORKSPACE_BLOB_READER] as const,
+      ] : []),
+      ...(input.employeeFiles ? [
+        ["node", "-e", EMPLOYEE_FILES_MANIFEST_READER] as const,
         ["node", "-e", WORKSPACE_BLOB_READER] as const,
       ] : []),
       harnessExecPrefix,
@@ -398,7 +406,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       const job = {
         provider: sessionKind,
         cwd: workdir,
-        model: bareModelId(input.codingModel),
+        model: stripProvider(input.codingModel),
         ...(input.route?.reasoningEffort ? { reasoningEffort: input.route.reasoningEffort } : {}),
         prompt: harnessInput.task,
         permissionMode: "accept-edits",
@@ -464,8 +472,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
             });
             if (directories.exitCode !== 0) throw new Error("Could not initialize workspace directories.");
             await ops.writeFile(`${workdir}/.shiba/context.json`, `${JSON.stringify({
-              workspaceId: input.executionTarget.kind === "artifact-workspace" ? input.executionTarget.workspaceId : undefined,
-              template: input.executionTarget.kind === "artifact-workspace" ? input.executionTarget.template : undefined,
+              workspaceId: input.executionTarget.workspaceId,
+              template: input.executionTarget.template,
               outputDirectory: "/workspace/out",
             })}\n`);
           }
@@ -474,6 +482,16 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           milestone("clone.complete", "artifact-workspace");
         } catch (error) {
           return failureResult(`Artifact workspace initialization failed: ${shortError(error, scrub)}`, 0, "", signals);
+        }
+        if (input.employeeFiles) {
+          try {
+            // Only the Cloudflare sandbox can take binary files. Elsewhere the task runs without the folder.
+            const kept = canTakeFiles(ops) ? await opts?.loadEmployeeFiles?.() : undefined;
+            if (kept && canTakeFiles(ops)) await placeEmployeeFiles(ops, workdir, kept, { signals, signal: opts?.signal });
+          } catch (error) {
+            // Without its files the employee would do the task wrong, and nothing has run yet.
+            return failureResult(`The employee's saved files could not be loaded. Start the task again. ${shortError(error, scrub)}`, 0, "", signals);
+          }
         }
       } else {
         await emit({
@@ -520,7 +538,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         }
       }
 
-      // T72: only when the human opted in; before the baseline so installs and generated files aren't part of the change.
+      // Only when the human opted in; before the baseline so installs and generated files aren't part of the change.
       if (input.runSetup === true) {
         const setup = await runRepoSetup(ops, workdir, {
           ...(opts?.env !== undefined ? { env: opts.env } : {}),
@@ -533,7 +551,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         setupCommit = setup.commit;
       }
 
-      // T44: baseline checkpoint — the whole worktree at post-clone, before
+      // Baseline checkpoint — the whole worktree at post-clone, before
       // any harness mutation, under a hidden ref that dies with the sandbox.
       try {
         baselineCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 0, opts?.signal);
@@ -550,10 +568,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       });
       throwIfAborted(opts?.signal);
       try {
-        // T49: directory-shaped harnesses materialize their home layout first
-        // (mkdir/symlink ops only — a dedicated allowlist disjoint from the
-        // harness's test-command one; these commands are harness-declared,
-        // never model-controlled).
+        // Directory-shaped harnesses materialize their home layout first.
         for (const argv of setupCommands) {
           const result = await scopedExec(ops, shellJoin(argv), {
             allowlist: SETUP_COMMAND_ALLOWLIST,
@@ -655,9 +670,9 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       // Persist this fence before any checkpoint, collection or test mutation.
       await opts?.onSettlementStarted?.();
       throwIfAborted(opts?.signal);
-      // T44: settle checkpoint — captures the harness's mutations (incl.
+      // Settle checkpoint — captures the harness's mutations (incl.
       // untracked files) so the turn diff is baseline→settle commit-diff.
-      settledCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 1, opts?.signal);
+      settledCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 1, opts?.signal, input.employeeFiles ? baselineCommit : undefined);
       if (!isGitObjectId(settledCommit)) {
         throw new Error("Settled workspace checkpoint has no immutable commit identity.");
       }
@@ -724,6 +739,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           : collectRepositoryChanges(scoped, workdir, baselineCommit, settledCommit, {
             signal: opts?.signal,
             expectedDeliverables: input.expectedDeliverables,
+            ...(input.employeeFiles ? { ignoreDirectory: EMPLOYEE_FILES_DIR } : {}),
             exportDiff: opts?.exportDiff,
             onDiffExported: (key) => milestone("diff.exported", key),
           }),
@@ -786,8 +802,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         // Only what the harness stream actually reported — never estimated.
         ...(output.usage !== undefined ? { usage: output.usage } : {}),
       };
-      // T45: a declared test command runs scoped after collection — the
-      // exec.settled receipt is what T43's verify reads. A refusal is caught
+      // A declared test command runs scoped after collection — the
+      // exec.settled receipt is what verify() reads. A refusal is caught
       // here and left for verify to reject; a thrown container error is real.
       if (input.testCommand !== undefined && input.testCommand.length > 0) {
         try {
@@ -803,7 +819,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
             timeoutMs: TEST_COMMAND_TIMEOUT_MS,
             signal: opts?.signal,
           });
-          // T46: the PR body quotes this tail — the reviewer sees the real
+          // The PR body quotes this tail — the reviewer sees the real
           // test output, not the model's claim about it.
           completed.testEvidence = {
             command: shellJoin(input.testCommand),
@@ -839,9 +855,9 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           });
         }
       }
-      // T43 verify gate — load-bearing: an exit-0 run with an empty diff is NOT
+      // Verify gate — load-bearing: an exit-0 run with an empty diff is NOT
       // completed, and a declared test command needs a clean exec.settled
-      // receipt. Deterministic evidence only; this feeds T46's proof gate.
+      // receipt. Deterministic evidence only; this feeds the proof gate.
       await verifyExpectedDeliverables(input.expectedDeliverables, completed.files, { verifierKind: input.verifierKind });
       const verification = await this.harness.verify(input, completed);
       if (!verification.ok) {
@@ -852,6 +868,14 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           signals,
           output.usage,
         );
+      }
+      if (input.employeeFiles && opts?.onEmployeeFiles) {
+        try {
+          opts.onEmployeeFiles(await collectEmployeeFileChanges(scoped, workdir, baselineCommit, settledCommit, opts.signal));
+        } catch {
+          // The caller sees that no files arrived and says so. The finished task stays finished.
+          throwIfAborted(opts.signal);
+        }
       }
       if (computer && (opts?.exportComputerScreenshot || opts?.exportComputerRecording)) {
         if (opts?.exportComputerRecording) {
@@ -955,7 +979,7 @@ export class ComputerPreviewAdapter implements RuntimeAdapter {
 }
 
 /**
- * T51: the LocalDispatch mailbox as the adapter sees it. The production
+ * The LocalDispatch mailbox as the adapter sees it. The production
  * client wraps the DO stub; tests inject an in-memory one.
  */
 export interface LocalDispatchClient {
@@ -984,11 +1008,11 @@ export const LOCAL_POLL_INTERVAL_MS = 2_500;
 export const LOCAL_MAILBOX_TIMEOUT_MS = OPENCODE_TIMEOUT_MS + 2 * GIT_TIMEOUT_MS;
 
 /**
- * T51 local runtime: the Worker never touches the operator's machine — it
+ * Local runtime: the Worker never touches the operator's machine — it
  * publishes a fully-computed run envelope (argv, config files, env minus
  * dummy keys) to LocalDispatch and waits. The operator's daemon executes
  * it and posts back the same result shape a sandbox run produces, which
- * then passes the same T43 verify gate before it can claim completed.
+ * then passes the same verify gate before it can claim completed.
  */
 export class LocalRuntimeAdapter implements RuntimeAdapter {
   readonly name = "local" as const;
@@ -1108,7 +1132,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
         ? {
             session: {
               provider: sessionKindLocal,
-              model: bareModelId(input.codingModel),
+              model: stripProvider(input.codingModel),
               ...(input.route?.reasoningEffort ? { reasoningEffort: input.route.reasoningEffort } : {}),
               permissionMode: "approval-required" as const,
             },
@@ -1229,7 +1253,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
           message: `Done: ${result.changedFiles.length} changed files.`,
           fraction: 1,
         });
-        // T43 verify gate — identical to the sandbox path: the daemon's
+        // Verify gate — identical to the sandbox path: the daemon's
         // report is evidence, not truth.
         const verification = await this.harness.verify(input, completed);
         if (!verification.ok) {
@@ -1311,7 +1335,6 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
   }
 }
 
-/** Thrown when a streamed OpenCode event line is malformed. */
 export { buildOpencodeArgv, buildOpencodeConfig } from "./harness/opencode.js";
 
 interface OutputStream {
@@ -1550,14 +1573,17 @@ export async function collectExpectedSandboxDeliverables(
   return files;
 }
 
-/** Capture only regular output blobs from the immutable settled snapshot. */
-export async function collectWorkspaceChanges(
-  ops: SandboxOps,
-  workdir: string,
-  checkpoint: string,
-  signal?: AbortSignal,
-): Promise<CollectedChanges> {
-  const manifest = await ops.exec(shellJoin(["node", "-e", WORKSPACE_MANIFEST_READER, checkpoint]), {
+function canTakeFiles(ops: SandboxOps): ops is SandboxOps & Required<Pick<SandboxOps, "writeFileStream">> {
+  return ops.writeFileStream !== undefined;
+}
+
+const REGULAR_FILE_RECORD = /^(?:100644|100755) blob ([a-f0-9]{40,64})\t(.+)$/;
+
+/** The raw Git tree records of one folder in an immutable snapshot. */
+async function readWorkspaceTree(
+  ops: SandboxOps, workdir: string, reader: string, checkpoint: string, signal?: AbortSignal,
+): Promise<string[]> {
+  const manifest = await ops.exec(shellJoin(["node", "-e", reader, checkpoint]), {
     cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 90_000,
   });
   let tree: string;
@@ -1571,62 +1597,119 @@ export async function collectWorkspaceChanges(
   } catch {
     throw new Error("Workspace output manifest is malformed, truncated, or exceeds its limit.");
   }
-  const entries = tree === "" ? [] : tree.slice(0, -1).split("\0");
+  return tree === "" ? [] : tree.slice(0, -1).split("\0");
+}
+
+async function workspaceBlobSize(ops: SandboxOps, workdir: string, path: string, objectId: string, signal?: AbortSignal): Promise<number> {
+  const size = await ops.exec(shellJoin(["git", "--no-replace-objects", "cat-file", "-s", objectId]), { cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal });
+  const bytes = Number(size.stdout.trim());
+  if (size.exitCode !== 0 || !/^\d+\s*$/.test(size.stdout) || !Number.isSafeInteger(bytes)) throw new Error(`Workspace output ${path} exceeds its file size limit or could not be read.`);
+  return bytes;
+}
+
+async function readWorkspaceBlob(
+  ops: SandboxOps, workdir: string, path: string, objectId: string, bytes: number, signal?: AbortSignal,
+): Promise<{ path: string; content: string; encoding: "utf8" | "base64" }> {
+  let encoded = "";
+  for (let offset = 0; offset < bytes; offset += WORKSPACE_BLOB_CHUNK_BYTES) {
+    const blob = await ops.exec(shellJoin(["node", "-e", WORKSPACE_BLOB_READER, objectId, String(offset)]), {
+      cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: Math.ceil(WORKSPACE_BLOB_CHUNK_BYTES / 3) * 4 + 1,
+    });
+    const chunkLength = Math.min(WORKSPACE_BLOB_CHUNK_BYTES, bytes - offset);
+    if (blob.exitCode !== 0 || blob.stdout.length !== Math.ceil(chunkLength / 3) * 4) {
+      throw new Error(`Workspace output ${path} has truncated byte transport.`);
+    }
+    encoded += blob.stdout;
+  }
+  let data: Uint8Array;
+  try {
+    if (encoded.length !== Math.ceil(bytes / 3) * 4) throw new Error("Truncated blob");
+    const raw = atob(encoded);
+    if (btoa(raw) !== encoded || raw.length !== bytes) throw new Error("Noncanonical blob");
+    data = Uint8Array.from(raw, (character) => character.charCodeAt(0));
+    const header = new TextEncoder().encode(`blob ${bytes}\0`);
+    const objectBytes = new Uint8Array(header.byteLength + bytes);
+    objectBytes.set(header); objectBytes.set(data, header.byteLength);
+    const digest = new Uint8Array(await crypto.subtle.digest(objectId.length === 40 ? "SHA-1" : "SHA-256", objectBytes));
+    const actualId = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (actualId !== objectId) throw new Error("Integrity mismatch");
+  } catch {
+    throw new Error(`Workspace output ${path} has invalid, truncated, or corrupt byte transport.`);
+  }
+  try {
+    const content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
+    if (data.some((byte) => (byte < 32 && byte !== 9 && byte !== 10 && byte !== 13) || byte === 127)) throw new Error("Binary data");
+    return { path, content, encoding: "utf8" };
+  } catch {
+    return { path, content: encoded, encoding: "base64" };
+  }
+}
+
+/** Capture only regular output blobs from the immutable settled snapshot. */
+export async function collectWorkspaceChanges(
+  ops: SandboxOps,
+  workdir: string,
+  checkpoint: string,
+  signal?: AbortSignal,
+): Promise<CollectedChanges> {
+  const entries = await readWorkspaceTree(ops, workdir, WORKSPACE_MANIFEST_READER, checkpoint, signal);
   if (entries.length > MAX_WORKSPACE_ARTIFACT_FILES) throw new Error("Workspace output exceeds the file count limit.");
   const files: CollectedChanges["files"] = [];
   const seen = new Set<string>();
   let total = 0;
   for (const entry of entries) {
     signal?.throwIfAborted();
-    const match = /^(100644|100755) blob ([a-f0-9]{40,64})\t(.+)$/.exec(entry);
-    const path = match?.[3];
-    const objectId = match?.[2];
+    const match = REGULAR_FILE_RECORD.exec(entry);
+    const path = match?.[2];
+    const objectId = match?.[1];
     if (!path || !objectId || !isWorkspaceArtifactPath(path) || seen.has(path.toLowerCase())) {
       throw new Error("Workspace output contains a symlink, unsupported path, or duplicate filename.");
     }
     seen.add(path.toLowerCase());
-    const size = await ops.exec(shellJoin(["git", "--no-replace-objects", "cat-file", "-s", objectId]), { cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal });
-    const bytes = Number(size.stdout.trim());
-    if (size.exitCode !== 0 || !/^\d+\s*$/.test(size.stdout) || !Number.isSafeInteger(bytes) || bytes > MAX_WORKSPACE_ARTIFACT_BYTES) {
-      throw new Error(`Workspace output ${path} exceeds its file size limit or could not be read.`);
-    }
+    const bytes = await workspaceBlobSize(ops, workdir, path, objectId, signal);
+    if (bytes > MAX_WORKSPACE_ARTIFACT_BYTES) throw new Error(`Workspace output ${path} exceeds its file size limit or could not be read.`);
     total += bytes;
     if (total > MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES) throw new Error("Workspace output exceeds the total byte limit.");
-    let encoded = "";
-    for (let offset = 0; offset < bytes; offset += WORKSPACE_BLOB_CHUNK_BYTES) {
-      const blob = await ops.exec(shellJoin(["node", "-e", WORKSPACE_BLOB_READER, objectId, String(offset)]), {
-        cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: Math.ceil(WORKSPACE_BLOB_CHUNK_BYTES / 3) * 4 + 1,
-      });
-      const chunkLength = Math.min(WORKSPACE_BLOB_CHUNK_BYTES, bytes - offset);
-      if (blob.exitCode !== 0 || blob.stdout.length !== Math.ceil(chunkLength / 3) * 4) {
-        throw new Error(`Workspace output ${path} has truncated byte transport.`);
-      }
-      encoded += blob.stdout;
-    }
-    let data: Uint8Array;
-    try {
-      if (encoded.length !== Math.ceil(bytes / 3) * 4) throw new Error("Truncated blob");
-      const raw = atob(encoded);
-      if (btoa(raw) !== encoded || raw.length !== bytes) throw new Error("Noncanonical blob");
-      data = Uint8Array.from(raw, (character) => character.charCodeAt(0));
-      const header = new TextEncoder().encode(`blob ${bytes}\0`);
-      const objectBytes = new Uint8Array(header.byteLength + bytes);
-      objectBytes.set(header); objectBytes.set(data, header.byteLength);
-      const digest = new Uint8Array(await crypto.subtle.digest(objectId.length === 40 ? "SHA-1" : "SHA-256", objectBytes));
-      const actualId = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-      if (actualId !== objectId) throw new Error("Integrity mismatch");
-    } catch {
-      throw new Error(`Workspace output ${path} has invalid, truncated, or corrupt byte transport.`);
-    }
-    try {
-      const content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
-      if (data.some((byte) => (byte < 32 && byte !== 9 && byte !== 10 && byte !== 13) || byte === 127)) throw new Error("Binary data");
-      files.push({ path, content, encoding: "utf8" });
-    } catch {
-      files.push({ path, content: encoded, encoding: "base64" });
-    }
+    files.push(await readWorkspaceBlob(ops, workdir, path, objectId, bytes, signal));
   }
   return { files, changedFiles: files.map((file) => file.path), diff: "" };
+}
+
+/**
+ * What a task changed in its employee's lasting files. A file that cannot be kept
+ * is named, not thrown: it must not cost the person a finished task.
+ */
+export async function collectEmployeeFileChanges(
+  ops: SandboxOps, workdir: string, baseline: string, settled: string, signal?: AbortSignal,
+): Promise<EmployeeFileChanges> {
+  const name = (entry: string) => entry.slice(entry.indexOf("\t") + EMPLOYEE_FILES_DIR.length + 2);
+  const before = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, baseline, signal);
+  const after = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, settled, signal);
+  if (after.some((entry) => name(entry) === "")) throw new Error("The folder was replaced by a file or a link.");
+  const present = new Set(after.map(name));
+  const changes: EmployeeFileChanges = { files: [], removed: [], skipped: [] };
+  const notKept = new Set<string | undefined>();
+  const unchanged = new Set(before);
+  let total = 0;
+  for (const entry of after) {
+    if (unchanged.has(entry)) continue;
+    signal?.throwIfAborted();
+    const path = name(entry);
+    const objectId = REGULAR_FILE_RECORD.exec(entry)?.[1];
+    const bytes = objectId && isWorkspaceArtifactPath(`${WORKSPACE_OUTPUT_PREFIX}${path}`)
+      ? await workspaceBlobSize(ops, workdir, path, objectId, signal) : Number.POSITIVE_INFINITY;
+    if (!objectId || bytes > MAX_WORKSPACE_ARTIFACT_BYTES) {
+      changes.skipped.push(path);
+      if (objectId) notKept.add(objectId);
+      continue;
+    }
+    total += bytes;
+    if (changes.files.length >= MAX_WORKSPACE_ARTIFACT_FILES || total > MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES) throw new Error("The employee's files are over the limit.");
+    changes.files.push(await readWorkspaceBlob(ops, workdir, path, objectId, bytes, signal));
+  }
+  // After a rename to a name that cannot be kept, the saved copy is the only one left.
+  changes.removed = before.filter((entry) => !present.has(name(entry)) && !notKept.has(REGULAR_FILE_RECORD.exec(entry)?.[1])).map(name);
+  return changes;
 }
 
 function summarizeRun(
@@ -1747,6 +1830,8 @@ export async function collectRepositoryChanges(
     expectedDeliverables?: string[];
     exportDiff?: (diff: string) => Promise<string>;
     onDiffExported?: (key: string) => void;
+    /** A folder that is not part of the result. */
+    ignoreDirectory?: string;
   } = {},
 ): Promise<CollectedChanges> {
   if (!isGitObjectId(baseline) || !isGitObjectId(settled)) {
@@ -1769,6 +1854,8 @@ export async function collectRepositoryChanges(
   } catch {
     throw new Error("Repository change manifest is malformed, truncated, or exceeds its limit.");
   }
+  const ignored = opts.ignoreDirectory;
+  if (ignored !== undefined) records = records.filter((_, index) => !`${records[index - (index % 2) + 1]}/`.startsWith(`${ignored}/`));
   if (records.length / 2 > MAX_CAPTURED_FILES) {
     throw new Error(`Run changed ${records.length / 2} files; capture limit is ${MAX_CAPTURED_FILES}. Narrow the task or raise MAX_CAPTURED_FILES.`);
   }
@@ -1787,7 +1874,8 @@ export async function collectRepositoryChanges(
     seen.add(path);
     changes.push({ path, objectId: deleted ? null : match[4]! });
   }
-  const diffResult = await ops.exec(shellJoin(["git", "--no-replace-objects", "diff", "--no-ext-diff", "--no-textconv", "--no-color", baseline, settled, "--"]), {
+  const diffResult = await ops.exec(shellJoin(["git", "--no-replace-objects", "diff", "--no-ext-diff", "--no-textconv", "--no-color", baseline, settled, "--",
+    ...(ignored !== undefined ? [".", `:(exclude)${ignored}`] : [])]), {
     cwd: workdir, timeoutMs: GIT_TIMEOUT_MS, signal, maxOutputChars: 20_000_000,
   });
   if (diffResult.exitCode !== 0) throw new Error(`git diff failed with exit code ${diffResult.exitCode}.`);

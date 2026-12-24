@@ -19,6 +19,5 @@ export function isOAuthBotChallengeResponse(response: Response, body?: string): 
   if (response.status !== 403 && response.status !== 503) return false;
   const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
   if (contentType.includes("text/html")) return true;
-  if (body !== undefined && looksLikeBotChallengeBody(body)) return true;
-  return false;
+  return body !== undefined && looksLikeBotChallengeBody(body);
 }

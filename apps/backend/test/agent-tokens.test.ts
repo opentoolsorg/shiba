@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  createApiKey,
   createToken,
   hashToken,
   hasScope,
+  listApiKeys,
   listTokens,
   requireScope,
+  revokeApiKeyById,
   ScopeError,
   SCOPES,
   TOKEN_PREFIX,
@@ -168,6 +171,33 @@ describe("verifyToken", () => {
     expect(await verifyToken(env, token)).not.toBeNull();
     await revokeToken(env, token);
     expect(await verifyToken(env, token)).toBeNull();
+  });
+
+  it("keeps an API key revoked when a request that started before the revoke ends after it", async () => {
+    const env = makeEnv();
+    const { token, keyId } = await createApiKey(env, { label: "CI", principal: "ci", scopes: ["api:read"] });
+    const read = env.kv.get.bind(env.kv);
+    env.kv.get = async (key, opts) => {
+      const value = await read(key, opts);
+      env.kv.get = read;
+      expect(await revokeApiKeyById(env, "self-hosted", keyId)).toBe(true);
+      return value;
+    };
+    expect(await verifyToken(env, token)).not.toBeNull();
+    expect(await verifyToken(env, token)).toBeNull();
+  });
+});
+
+describe("listApiKeys", () => {
+  it("shows when a key was last used, and nothing for a key that was never used", async () => {
+    const env = makeEnv();
+    const used = await createApiKey(env, { label: "Used", principal: "ci", scopes: ["api:read"], nowMs: 1 });
+    await createApiKey(env, { label: "New", principal: "ci", scopes: ["api:read"], nowMs: 2 });
+    const before = Date.now();
+    await verifyToken(env, used.token);
+    const [first, second] = await listApiKeys(env);
+    expect(first?.lastUsedAt).toBeGreaterThanOrEqual(before);
+    expect(second?.lastUsedAt).toBeUndefined();
   });
 });
 

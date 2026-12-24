@@ -1,6 +1,5 @@
 import { COLLABORATION_CAPABILITIES, isTeamWorkspaceId } from "@shiba/shared";
 import {
-  COLLAB_TENANT_ID,
   CollaborationStoreError,
   ensureCollaborationSchema,
   ensureCollaborationScopeSchema,
@@ -525,5 +524,3 @@ export async function latestCollaborationMessageSeq(env: Pick<Env, "AGENT_AUDIT"
     .first<{ seq: number }>();
   return Number(row?.seq ?? 0);
 }
-
-export { COLLAB_TENANT_ID };

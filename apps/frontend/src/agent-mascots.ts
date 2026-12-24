@@ -34,13 +34,7 @@ export function resolveAgentLook(input: {
   preset?: CustomAgentMascotPreset;
   look?: unknown;
 }): AgentMascotLook {
-  return resolveAgentMascotLook({
-    id: input.id,
-    role: input.role,
-    fallbackId: input.fallbackId,
-    preset: input.preset,
-    look: input.look,
-  });
+  return resolveAgentMascotLook(input);
 }
 
 /** Live face for the run state. Idle keeps the chosen eyes. */

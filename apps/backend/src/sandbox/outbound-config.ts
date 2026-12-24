@@ -1,7 +1,6 @@
 /**
- * Persisted outbound rules for Sandbox SDK 1.0 — mirrors the 0.12 class
- * properties on apps/backend/src/sandbox.ts (allowedHosts, outboundByHost,
- * outboundHandlers) plus per-run overrides from approveRepoScope /
+ * Persisted outbound rules for Sandbox SDK 1.0: the allowed hosts and host
+ * handlers, plus per-run overrides from approveRepoScope /
  * approveEgressOverrides.
  */
 export type NamedOutboundHandler =
@@ -72,26 +71,23 @@ export function defaultOutboundConfig(): OutboundConfig {
 
 export function loadOutboundConfig(raw: unknown): OutboundConfig {
   if (typeof raw !== "object" || raw === null) return defaultOutboundConfig();
-  const allowedHosts = Array.isArray((raw as OutboundConfig).allowedHosts)
-    ? (raw as OutboundConfig).allowedHosts.filter((h): h is string => typeof h === "string")
+  const stored = raw as OutboundConfig;
+  const allowedHosts = Array.isArray(stored.allowedHosts)
+    ? stored.allowedHosts.filter((h): h is string => typeof h === "string")
     : defaultOutboundConfig().allowedHosts;
   const outboundByHost =
-    typeof (raw as OutboundConfig).outboundByHost === "object" &&
-    (raw as OutboundConfig).outboundByHost !== null
-      ? { ...(raw as OutboundConfig).outboundByHost }
+    typeof stored.outboundByHost === "object" && stored.outboundByHost !== null
+      ? { ...stored.outboundByHost }
       : defaultOutboundConfig().outboundByHost;
-  const orgId =
-    typeof (raw as OutboundConfig).orgId === "string" ? (raw as OutboundConfig).orgId : undefined;
+  const orgId = typeof stored.orgId === "string" ? stored.orgId : undefined;
   const gatewayByokAlias =
-    typeof (raw as OutboundConfig).gatewayByokAlias === "string"
-      ? (raw as OutboundConfig).gatewayByokAlias
-      : undefined;
+    typeof stored.gatewayByokAlias === "string" ? stored.gatewayByokAlias : undefined;
   return {
     allowedHosts,
     outboundByHost,
     ...(orgId ? { orgId } : {}),
-    ...(typeof (raw as OutboundConfig).initiatorUserId === "string"
-      ? { initiatorUserId: (raw as OutboundConfig).initiatorUserId }
+    ...(typeof stored.initiatorUserId === "string"
+      ? { initiatorUserId: stored.initiatorUserId }
       : {}),
     ...(gatewayByokAlias ? { gatewayByokAlias } : {}),
   };

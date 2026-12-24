@@ -1,6 +1,5 @@
 /**
  * `/api/automations` + automation webhook paths → the Automations DO.
- * Extracted from index.ts.
  */
 import { getAgentByName } from "agents/routing";
 import { conversationReminderInputSchema, routineDeliveryInputSchema } from "@shiba/shared";

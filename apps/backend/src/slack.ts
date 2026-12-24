@@ -1,4 +1,5 @@
 import { slackAgentPersona, slackProgressBlocks, SlackProgressReporter, type SlackIdentity, type SlackPersonaRole } from "./slack-persona.js";
+import { timingSafeEqualString } from "./security.js";
 
 /**
  * Slack request verification. HMAC-SHA256 over `v0:{timestamp}:{body}`
@@ -28,16 +29,7 @@ function readHeader(headers: SlackHeaders, name: string): string | null {
 }
 
 /** Constant-time string comparison. Length mismatch returns false. */
-export function timingSafeEqual(actual: string, expected: string): boolean {
-  if (actual.length !== expected.length) {
-    return false;
-  }
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) {
-    diff |= expected.charCodeAt(i) ^ actual.charCodeAt(i);
-  }
-  return diff === 0;
-}
+export const timingSafeEqual = timingSafeEqualString;
 
 async function hmacHex(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey(

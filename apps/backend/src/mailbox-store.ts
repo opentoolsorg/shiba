@@ -1,5 +1,5 @@
 /**
- * Mailbox store (megaplan task 1): pure SQL layer behind `MailboxDO`.
+ * Mailbox store: pure SQL layer behind `MailboxDO`.
  *
  * The store never touches DO APIs directly — it is constructed over an
  * injected {@link SqlExec} so the same code runs on `ctx.storage.sql` inside
@@ -14,10 +14,6 @@
  * *normalized* subject so lookups are deterministic.
  */
 import { InputError } from "./security.js";
-
-// ---------------------------------------------------------------------------
-// SQL surface
-// ---------------------------------------------------------------------------
 
 export type SqlScalar = string | number | null;
 export type SqlRow = Record<string, SqlScalar>;
@@ -80,9 +76,9 @@ export const MAILBOX_STATEMENTS: readonly string[] = [
    )`,
   `CREATE INDEX IF NOT EXISTS email_ids_email ON email_ids(email_id)`,
   // Attachment manifest: bodies never live in this database — each row maps a
-  // MIME part to its `emailId/partId` object key in the ATTACHMENTS bucket (the
-  // megaplan's R2 layout) plus the filename/mime/size a consumer would
-  // otherwise have to list the bucket and HEAD objects to learn.
+  // MIME part to its `emailId/partId` object key in the ATTACHMENTS bucket
+  // plus the filename/mime/size a consumer would otherwise have to list the
+  // bucket and HEAD objects to learn.
   `CREATE TABLE IF NOT EXISTS email_attachments (
      email_id TEXT NOT NULL REFERENCES emails(id),
      part_id TEXT NOT NULL,
@@ -126,15 +122,11 @@ export const MAILBOX_SCHEMA = {
   ddl: `${MAILBOX_STATEMENTS.join(";\n\n")};\n`,
 } as const;
 
-// ---------------------------------------------------------------------------
-// Records
-// ---------------------------------------------------------------------------
-
 /**
  * `"deleted"` is a soft trash state: the row is kept (and stays searchable via
  * the FTS UPDATE trigger) and `moveStatus` can restore it. Permanent removal
  * is {@link MailboxStore.deleteEmail}. Callers exposing delete — the
- * approval-gated `delete_email` tool (T6) and the inbox UI (T11) — must pick
+ * approval-gated `delete_email` tool and the inbox UI — must pick
  * deliberately between the two.
  */
 // Wire DTOs live in @shiba/shared — re-exported for existing imports.
@@ -167,10 +159,6 @@ import type {
   StoredThread,
   ThreadView,
 } from "@shiba/shared";
-
-// ---------------------------------------------------------------------------
-// Input shapes
-// ---------------------------------------------------------------------------
 
 export interface ThreadInput {
   subject: string;
@@ -249,10 +237,6 @@ export interface UpdateDraftInput {
   nowMs?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const DEFAULT_LIST_LIMIT = 50;
 const MAX_LIST_LIMIT = 500;
 
@@ -299,15 +283,15 @@ const REPLY_PREFIX_RE =
  */
 export const EMPTY_SUBJECT = "(no subject)";
 
+/** Inbound subjects above this are truncated before prefix stripping (ReDoS guard). */
+export const MAX_SUBJECT_NORMALIZE_LEN = 8192;
+
 /**
  * Reply threading normalization: drops leading reply/forward prefixes (any
  * mix, any case — see {@link REPLY_PREFIX_RE}), mailing-list `[tag]` blocks,
  * then collapses whitespace and lowercases. Two messages normalize equal iff
  * a human mail client would fold them into one conversation.
  */
-/** Inbound subjects above this are truncated before prefix stripping (ReDoS guard). */
-export const MAX_SUBJECT_NORMALIZE_LEN = 8192;
-
 export function normalizeSubject(subject: string): string {
   let out = subject.length > MAX_SUBJECT_NORMALIZE_LEN
     ? subject.slice(0, MAX_SUBJECT_NORMALIZE_LEN)
@@ -411,10 +395,6 @@ function rowToAttachment(row: SqlRow): StoredAttachment {
   };
 }
 
-// ---------------------------------------------------------------------------
-// MailboxStore
-// ---------------------------------------------------------------------------
-
 export type SqlTransaction = <T>(fn: () => T) => T;
 
 // DO storage rejects BEGIN/COMMIT through sql.exec; the DO injects transactionSync.
@@ -459,8 +439,6 @@ export class MailboxStore {
       this.exec(`ALTER TABLE mailboxes ADD COLUMN source TEXT`);
     }
   }
-
-  // -- mailboxes -----------------------------------------------------------
 
   registerMailbox(input: {
     address: string;
@@ -536,8 +514,6 @@ export class MailboxStore {
       drafts: count(`SELECT COUNT(*) AS n FROM drafts WHERE status = 'draft'`),
     };
   }
-
-  // -- threading -----------------------------------------------------------
 
   /** Existing thread id for an incoming message, or null when none matches. */
   private findThreadId(input: ThreadInput): string | null {
@@ -623,8 +599,6 @@ export class MailboxStore {
       throw new InputError("thread_id does not reference an existing thread.");
     }
   }
-
-  // -- emails ----------------------------------------------------------------
 
   addEmail(input: AddEmailInput): StoredEmail {
     const from = requireAddress(input.from_addr, "from_addr");
@@ -884,8 +858,6 @@ export class MailboxStore {
     return true;
   }
 
-  // -- drafts ----------------------------------------------------------------
-
   createDraft(input: CreateDraftInput): DraftRecord {
     const to = requireAddress(input.to_addr, "to_addr");
     if (input.thread_id !== undefined) {
@@ -925,7 +897,7 @@ export class MailboxStore {
    * a queued draft would desync it from the payload the user approved).
    * `queued`/`sent` are reserved for the approval-gated send path, which
    * transitions them through its own seam — `drafts.status` alone is never
-   * evidence that a send happened. T7 contract: the send path MUST execute
+   * evidence that a send happened. The send path MUST execute
    * the frozen approval payload; it never re-reads the draft row at send
    * time, since the row is frozen the moment it is queued.
    */
@@ -1160,10 +1132,6 @@ export class MailboxStore {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Prompt-injection defense helpers
-// ---------------------------------------------------------------------------
-
 export type LinkFlag = "private_ip" | "non_https" | "sender_mismatch";
 
 export interface FlaggedLink {
@@ -1260,7 +1228,7 @@ const V4_EMBED_PREFIXES: readonly (readonly number[])[] = [
  * public name that *resolves* to a private address
  * (`169.254.169.254.nip.io`-style indirection, DNS rebinding) passes
  * unflagged. `private_ip` is therefore a heuristic signal for the agent,
- * not an authoritative egress control: T6+ must not treat an unflagged
+ * not an authoritative egress control: callers must not treat an unflagged
  * link as safe to fetch.
  */
 function isPrivateHost(hostname: string): boolean {
@@ -1415,7 +1383,7 @@ export function extractLinks(content: string): ExtractedLink[] {
     lastIndex = index + match[0].length;
   }
   stripped.push(content.slice(lastIndex));
-  let text = stripped.join("").replace(TAG_RE, " ");
+  const text = stripped.join("").replace(TAG_RE, " ");
   for (const match of text.matchAll(BARE_URL_RE)) {
     const raw = match[0].replace(/[.,;:!?]+$/, "");
     links.push({ url: raw, anchor_text: null, flags: flagsForUrl(raw) });
@@ -1434,11 +1402,6 @@ export function flagLinks(content: string): FlaggedLink[] {
 }
 
 /**
- * Wrap an email body for an agent-facing tool response. The body is passed
- * through verbatim under `untrusted`; `link_flags` carries the per-link
- * classification from {@link flagLinks}.
- */
-/**
  * `from_addr`/`subject` come from the same untrusted email — collapse
  * whitespace and drop control/format chars so a crafted subject cannot
  * inject newlines or phrasing into the notice itself, and cap the length.
@@ -1448,6 +1411,11 @@ function sanitizeNoticeMeta(value: string): string {
   return cleaned.length > 200 ? `${cleaned.slice(0, 200)}…` : cleaned;
 }
 
+/**
+ * Wrap an email body for an agent-facing tool response. The body is passed
+ * through verbatim under `untrusted`; `link_flags` carries the per-link
+ * classification from {@link flagLinks}.
+ */
 export function wrapUntrusted(
   body: string,
   meta: { from_addr?: string; subject?: string } = {},

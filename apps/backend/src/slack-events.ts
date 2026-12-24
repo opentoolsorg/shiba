@@ -1,5 +1,5 @@
 /**
- * Slack Events API endpoint (PLAN T12).
+ * Slack Events API endpoint.
  *
  * Slack requires every event delivery to be acked within 3 seconds or it
  * retries — including after a *late* 200, so one mention would otherwise
@@ -8,12 +8,12 @@
  * 1. Verifies the v0 HMAC signature (`src/slack.ts`) before doing anything.
  * 2. Answers `url_verification` handshakes synchronously with the challenge.
  * 3. Acks `event_callback` deliveries with an immediate 200 and defers all
- *    real work (repo resolution, bursts, orchestrator dispatch — T13/T14)
+ *    real work (repo resolution, bursts, orchestrator dispatch)
  *    to `ctx.waitUntil`, keeping the ack well under Slack's 3s budget.
  * 4. Dedupes on `event_id`: Slack stops after ~3 attempts over ~30 min, so
  *    a bounded in-memory ring of seen ids makes retries a no-op.
  *
- * NOTE (T12a): Slack's servers cannot complete a Cloudflare Access login,
+ * NOTE: Slack's servers cannot complete a Cloudflare Access login,
  * so the Access application needs a Bypass policy for `/api/slack/*`
  * (and `/api/github/webhook`). Signature verification below is the code
  * half; the bypass policy is the other half — both or it silently fails.
@@ -21,7 +21,6 @@
 
 import type { Env } from "./env.js";
 import { slackTransport } from "./channels/slack/index.js";
-import { log } from "./obs/log.js";
 
 export const SLACK_EVENTS_PATH = "/api/slack/events";
 
@@ -63,9 +62,8 @@ export function clearSeenSlackEvents(): void {
 
 export interface SlackEventsDeps {
   /**
-   * Background work for one acked event (T13/T14 fill this in: burst
-   * grouping, repo resolution, orchestrator dispatch). Defaults to a
-   * no-op so T12 ships the ack + dedupe contract on its own.
+   * Background work for one acked event: burst grouping, repo resolution,
+   * orchestrator dispatch. Defaults to a no-op.
    */
   onEvent?: (body: SlackEventCallbackBody, env: Env) => Promise<void>;
   /**

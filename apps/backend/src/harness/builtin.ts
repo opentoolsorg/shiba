@@ -32,6 +32,7 @@ import {
   harnessWorkdir,
   PROVIDER_HOSTS,
   PROVIDER_KEY_ENV,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -100,12 +101,6 @@ export class BuiltinErrorEvent extends Error {
     this.name = "BuiltinErrorEvent";
     this.detail = detail;
   }
-}
-
-/** `provider/model` → bare model id as the provider's API expects it. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 function stringField(record: Record<string, unknown>, key: string): string {

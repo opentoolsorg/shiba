@@ -1,5 +1,4 @@
 import { verifySlackRequest, postSlackMessageWithReceipt, SlackPostRejectedError } from "./slack.js";
-import { activeSlackInstallationForTeam, readSlackInstallationCredential, slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { openSlackSecret } from "./slack-installations-crypto.js";
 import {
   activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, isShibaSlackUpload, mappedThreadRoot, markInboundEvent,
