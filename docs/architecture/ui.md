@@ -446,6 +446,9 @@ These rules hold for every read and change:
   to keep, so it shows the error.
 - **A late answer.** An answer belongs to the workspace that its request started in. Check that before you
   store it (`put` in `work-mutations.ts`).
+  The same holds for the open item: `ProjectsView`, `PagesView` and `InboxTab` drop an answer for an item that is
+  no longer open, and the page shows only the selected one. A settings card gets a `key` with the workspace. Two
+  cards beside each other need different keys.
 - **Unsaved text.** A page that saves after a pause also saves when it closes (`saveOnLeave` in
   `NotesEditor.tsx`). A card with two forms updates only the form that the person saved.
 

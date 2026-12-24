@@ -173,6 +173,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- **Projects** and **Pages** show only the item that you chose, also on a slow network. Before, a late answer could put another item on screen, and **Rename**, **Delete** or an approval then changed that one. After you delete a page, the next one opens.
+- **Mailbox** shows only the mail of the mailbox that you chose. A reply that you type stays when the reply before it saves.
+- After you change the workspace, the Slack, Teams, import and check-in cards in **Settings** and the employees in the search start again. Before, they could show data of the last workspace.
 - A person whose first invitation ended before they confirmed their email can sign up with a new invitation. The old account, its password and its sessions are removed.
 - An invitation or confirmation link that does not work says why in the app, and offers **Ask for a new link**.
 - After a refused AI key or an account without credit, the message goes back into the box, and an owner or admin gets **Open AI settings**. A failed message no longer counts as the first result.
