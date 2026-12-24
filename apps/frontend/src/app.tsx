@@ -935,6 +935,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const employeesLandingRef = useRef<() => void>(() => {});
   const employeesLandingPending = useRef<boolean | null>(null);
   if (employeesLandingPending.current === null) employeesLandingPending.current = landing === "conversation";
+  /** A sign-in at the bare address shows the roster until the workspace is known. A team then starts on Home. */
+  const signInLandingPending = useRef(landing === "roster");
   // The newest thread is only adopted if the thread list arrives within this window; after it the
   // empty conversation stays, so the page never jumps late.
   const [employeesLandingWaitOver, setEmployeesLandingWaitOver] = useState(false);
@@ -4659,6 +4661,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     if (openedEmployee && orchestratorName && teamWorkspaceId) rememberLastEmployee(orchestratorName, teamWorkspaceId, openedEmployee);
   }, [openedEmployee, orchestratorName, teamWorkspaceId]);
   useEffect(() => {
+    if (!signInLandingPending.current || !accessVerified) return;
+    signInLandingPending.current = false;
+    if (teamWorkspaceId && mainView === "custom-agents") openView("home");
+  }, [accessVerified, mainView, openView, teamWorkspaceId]);
+  useEffect(() => {
     if (!employeesLandingPending.current) return;
     if (mainView !== "threads" || botPage === "chat") {
       employeesLandingPending.current = false;
@@ -4666,6 +4673,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     }
     if (teamWorkspaceId || identityIssue !== null) {
       employeesLandingPending.current = false;
+      signInLandingPending.current = !teamWorkspaceId;
       openView(teamWorkspaceId ? "home" : "custom-agents");
       return;
     }

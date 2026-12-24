@@ -2126,10 +2126,10 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("heading", { name: "Create a team workspace" })).toBeNull();
   });
 
-  describe("the setup of a team", () => {
+  describe("the way into a team", () => {
     const id = `ws_${"a".repeat(24)}`;
     const start = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: ["owner@example.com"], guidance: { instructions: false, voice: false }, starterEmployees: {} };
-    function openTeam(role: "owner" | "member", path: string, props?: ComponentProps<typeof App>) {
+    function openTeam(role: "owner" | "member", path: string, { noAnswer = false, ...props }: ComponentProps<typeof App> & { noAnswer?: boolean } = {}) {
       const actor = `${role}@example.com`;
       localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
       localStorage.setItem(teamStartKey(id, actor), JSON.stringify({ hidden: true }));
@@ -2137,6 +2137,7 @@ describe("app Work and Threads routing", () => {
       const originalFetch = fetch;
       vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
         const address = String(url);
+        if (address === "/api/whoami" && noAnswer) { noAnswer = false; return Response.json({ error: "Down" }, { status: 500 }); }
         if (address === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: role === "member" });
         if (address === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role, version: 1, joinedAt: 1 } }] });
         if (address === `/api/workspaces/${id}/start`) return Response.json({ start });
@@ -2159,6 +2160,19 @@ describe("app Work and Threads routing", () => {
         fireEvent.click(await screen.findByRole("option", { name: entry }));
       }
       await screen.findByRole("region", { name: role === "owner" ? "Set up Design team" : "Welcome to Design team" });
+      expect(window.location.pathname).toBe("/home/");
+    });
+
+    it.each([["an owner", "owner"], ["a member", "member"]] as const)("starts %s on Home after a sign-in at the bare address", async (_name, role) => {
+      openTeam(role, "/app/", { signedInHere: true });
+      expect(await screen.findByRole("heading", { level: 1, name: /^Good / })).toBeTruthy();
+      expect(window.location.pathname).toBe("/home/");
+    });
+
+    it("starts on Home at the bare address when the first session check fails", async () => {
+      openTeam("owner", "/app/", { noAnswer: true });
+      fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+      expect(await screen.findByRole("heading", { level: 1, name: /^Good / })).toBeTruthy();
       expect(window.location.pathname).toBe("/home/");
     });
   });
