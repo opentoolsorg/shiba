@@ -22,7 +22,7 @@ export class TeamWorkspaceRequestError extends Error {
  * shows can stay. A refusal is not temporary, and neither is an answer of an unknown form.
  */
 export function isTemporaryFailure(cause: unknown): boolean {
-  return cause instanceof TypeError || (cause instanceof TeamWorkspaceRequestError && ![401, 403, 404].includes(cause.status));
+  return cause instanceof TypeError || (cause instanceof Error && cause.name === "TimeoutError") || (cause instanceof TeamWorkspaceRequestError && ![401, 403, 404].includes(cause.status));
 }
 
 export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = {}): Promise<T> {

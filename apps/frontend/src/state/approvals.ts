@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { storedApprovalInputHash } from "@shiba/shared";
 import type { StoredApproval } from "../types";
 import { fetchSharedGet } from "../live-status";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, readErrorText } from "../polling";
 
 /**
  * Which approval inbox a caller reads and decides in. The backend authorizes
@@ -129,7 +129,7 @@ export function useApprovalsState(
         })
         .catch((fetchError: unknown) => {
           if (!cancelled && seq > applied) {
-            setError(fetchError instanceof Error ? fetchError.message : String(fetchError));
+            setError(readErrorText(fetchError, "Approvals did not load."));
             setSettled(true);
           }
         });

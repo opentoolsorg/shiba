@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSharedGet, sharedGetGeneration } from "../live-status";
+import { readErrorText } from "../polling";
 import { DEFAULT_THREAD_ID } from "../thread-links";
 import type { RetainedRun } from "../types";
 import { runsListUrl } from "../ui-helpers";
@@ -83,7 +84,7 @@ export function useRetainedRuns(
         }
       } catch (fetchError: unknown) {
         if (!cancelled) {
-          setError(fetchError instanceof Error ? fetchError.message : String(fetchError));
+          setError(readErrorText(fetchError, "Runs did not load."));
           setListSettled(true);
         }
       }

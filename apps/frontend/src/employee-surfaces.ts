@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { EmployeeSurfaceConversations, EmployeeSurfacePlace, EmployeeSurfacesOverview, EmployeeSurfaceTranscript } from "@shiba/shared";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "./polling";
 import { TeamWorkspaceRequestError, teamWorkspaceHeaders, teamWorkspaceRequest } from "./team-workspaces-client";
 
 export interface PolledRead<T> {
@@ -30,7 +30,8 @@ export function usePolledRead<T>(path: string | null, workspaceId: string | unde
       pause: documentVisibilityPause(),
       load: async () => {
         try {
-          const data = await teamWorkspaceRequest<T>(path, { headers: teamWorkspaceHeaders(workspaceId), signal: abort.signal });
+          const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)]);
+          const data = await teamWorkspaceRequest<T>(path, { headers: teamWorkspaceHeaders(workspaceId), signal });
           if (!Array.isArray(data[list])) throw new Error("The answer has an unknown form.");
           if (!abort.signal.aborted) setState({ key, data, failed: false, gone: false });
         } catch (error) {

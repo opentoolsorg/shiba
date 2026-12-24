@@ -174,6 +174,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
+- In **Apps**, the Marketing filter shows Meta Ads.
 - A self-hosted installation no longer sends invitation, email check and password emails with Shiba's own address, which Cloudflare refuses there. Set `BETTER_AUTH_VERIFICATION_FROM` in `.env`; setup now asks for it. While it is empty, these emails stay off and no address is blocked.
 - A person whose first invitation ended before they confirmed their email can sign up with a new invitation. The old account, its password and its sessions are removed.
 - An invitation or confirmation link that does not work says why in the app, and offers **Ask for a new link**.
