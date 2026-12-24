@@ -36,12 +36,12 @@ export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = 
   return body;
 }
 
-/** Tokens stay in the fragment so neither the request URL nor its referrer contains them. */
 /** The state of the setup of a workspace. Every member may read it. */
 export async function readTeamStart(workspaceId: string, signal: AbortSignal): Promise<TeamStartStatus> {
   return (await teamWorkspaceRequest<{ start: TeamStartStatus }>(`/api/workspaces/${workspaceId}/start`, { signal, headers: teamWorkspaceHeaders(workspaceId) })).start;
 }
 
+/** Tokens stay in the fragment so neither the request URL nor its referrer contains them. */
 export function teamWorkspaceInvitationUrl(token: string, origin: string): string {
   const url = new URL("/app/?view=team&invite=1", origin);
   url.hash = `invite=${encodeURIComponent(token)}`;

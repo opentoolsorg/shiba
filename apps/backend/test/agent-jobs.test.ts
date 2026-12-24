@@ -164,6 +164,8 @@ describe("call follow-up job", () => {
     const missing = await start(env);
     expect(missing.status).toBe(409);
     expect(missing.error).toContain("no AI key yet");
+    // The page leads an owner or admin to the AI settings with this code.
+    expect(missing.code).toBe("no_key");
     expect(fetchMock).not.toHaveBeenCalled();
 
     await setOrgModelKey(env, state.orgId, "anthropic", "sk-ant-team-key");

@@ -189,7 +189,7 @@ describe("the draft from a website", () => {
   it("uses the page's own words when there is no AI key or no readable answer", async () => {
     const own = "Harbour Studio. Campaigns for cafes in Leeds.";
     // An owner reads this in the setup, so it does not say to ask an owner.
-    const noKey = async () => { throw new JobError("This workspace has no AI key yet. Ask an owner or admin to add one in Settings.", 409); };
+    const noKey = async () => { throw new JobError("This workspace has no AI key yet. Ask an owner or admin to add one in Settings.", 409, "no_key"); };
     expect(await draftBusiness(page, noKey)).toEqual({ about: own, voice: "", note: "This is the page's own title and description. You connect your company's AI key in the next step." });
     // Each other reason stays.
     const paused = async () => { throw new JobError("AI access is paused on this deployment.", 503); };

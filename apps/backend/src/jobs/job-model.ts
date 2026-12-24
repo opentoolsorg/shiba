@@ -113,7 +113,7 @@ export async function resolveJobModel(env: Env, orgId: string, employeeModel?: s
     try {
       return companyKeyModel(await resolveCompanyChatModel(env, orgId, "reply", employeeModel));
     } catch (error) {
-      if (error instanceof CompanyChatModelError) throw new JobError(NO_KEY, 409);
+      if (error instanceof CompanyChatModelError) throw new JobError(NO_KEY, 409, "no_key");
       throw error;
     }
   }

@@ -76,6 +76,9 @@ async function readableFile(env: Env, orgId: string, userId: string, fileId: str
   return { file, r2Key: row.r2_key };
 }
 
+/** A job that cannot start. The code leads an owner or admin to the AI settings. */
+const refusal = ({ message, code, status }: JobError): Response => json({ error: message, ...(code ? { code } : {}) }, status);
+
 /** Runs one job from start to end. A failed job keeps its row, with plain words on why. */
 async function runJob(
   store: JobsStore,
@@ -133,7 +136,7 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
         runCallFollowup(input.data, model, guidance),
       );
     } catch (error) {
-      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      if (error instanceof JobError) return refusal(error);
       throw error;
     }
   }
@@ -152,7 +155,7 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
       const title = data.brief.replace(/\s+/g, " ").slice(0, 80);
       return await runJob(store, "content_draft", title, () => runContentDraft(data, model, guidance));
     } catch (error) {
-      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      if (error instanceof JobError) return refusal(error);
       throw error;
     }
   }
@@ -173,7 +176,7 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
         runAdReport({ env, file, r2Key, days, model, workspaceGuidance }),
       );
     } catch (error) {
-      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      if (error instanceof JobError) return refusal(error);
       throw error;
     }
   }
@@ -191,7 +194,7 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
         runSeoRefresh({ env, file, r2Key }),
       );
     } catch (error) {
-      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      if (error instanceof JobError) return refusal(error);
       throw error;
     }
   }
@@ -215,7 +218,7 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
         runSeoBrief(input.data, { page: address ? await readPage(address) : null, search, model, workspaceGuidance }),
       );
     } catch (error) {
-      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      if (error instanceof JobError) return refusal(error);
       throw error;
     }
   }
@@ -247,7 +250,7 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
         }),
       );
     } catch (error) {
-      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      if (error instanceof JobError) return refusal(error);
       throw error;
     }
   }
@@ -268,7 +271,7 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
         runDataQuestion({ env, file, r2Key, question, model, workspaceGuidance }),
       );
     } catch (error) {
-      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      if (error instanceof JobError) return refusal(error);
       throw error;
     }
   }

@@ -110,7 +110,7 @@ export async function draftBusiness(
   try {
     const model = await getModel().catch((error: unknown) => {
       // Only an owner or admin gets a draft, and the key is the next step of their setup. A refused key fails later, with its own reason.
-      if (error instanceof JobError && error.status === 409) throw new JobError("You connect your company's AI key in the next step.", 409);
+      if (error instanceof JobError && error.code === "no_key") throw new JobError("You connect your company's AI key in the next step.", 409);
       throw error;
     });
     const text = [page.title, page.description, page.text.slice(0, MAX_PAGE_CHARS)].filter(Boolean).join("\n");
