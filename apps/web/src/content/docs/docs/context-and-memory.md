@@ -110,6 +110,7 @@ To see the files, open the employee and select **Computer**. Under **Saved files
 - When a task fails or you cancel it, the files stay as they were.
 - When two tasks end at the same time, Shiba keeps the changes of both. If both changed the same file, the last one stays.
 - When you delete the employee, Shiba deletes its files.
+- A new file that a `.gitignore` in the task hides is not kept. A file that Shiba saved before stays.
 
 If you host Shiba, this needs the database step `0124_employee_workspaces.sql` and the Cloudflare sandbox.
 

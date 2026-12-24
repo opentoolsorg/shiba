@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentDetailsPanel } from "../AgentDetailsPanel";
+import { ConfirmHost } from "../ui/ConfirmDialog";
 
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -27,12 +28,13 @@ describe("Computer tab", () => {
       if (url.includes("/screen")) return Response.json({ ok: true, control: "agent", screenshotBase64: "iVBORw0KGgo=" });
       return Response.json({ files: [], tools: [], grants: [] });
     }));
-    render(<AgentDetailsPanel agent={agent} workspaceId={level ? "ws_0123456789abcdef01234567" : undefined} onClose={vi.fn()} onEdit={vi.fn()}
-      runs={[{ runId: "run_1", status: "running", task: "t", createdAt: 1, updatedAt: 2, computer: true, sessionId: "s1" }]} />);
+    render(<><ConfirmHost /><AgentDetailsPanel agent={agent} workspaceId={level ? "ws_0123456789abcdef01234567" : undefined} onClose={vi.fn()} onEdit={vi.fn()}
+      runs={[{ runId: "run_1", status: "running", task: "t", createdAt: 1, updatedAt: 2, computer: true, sessionId: "s1" }]} /></>);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
     await act(async () => { await vi.dynamicImportSettled(); }); await tick(50); await tick(50);
     return calls;
   };
+  const answer = async (name: "Remove" | "Keep") => { await tick(50); fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name })); await tick(500); };
   it("shows browser and desktop together, and takes control as the employee's helper", async () => {
     const calls = await open(null);
     expect(screen.getByRole("img", { name: "Browser viewport" })).toBeTruthy();
@@ -52,24 +54,24 @@ describe("Computer tab", () => {
     expect(calls.some((c) => c.url.endsWith("/browser"))).toBe(false);
     expect(screen.getByText(/Only people who manage this employee/)).toBeTruthy();
   });
-  it("lists the saved files, and asks before it removes all of them", async () => {
+  it("lists the saved files, and asks before it removes one or all of them", async () => {
     const calls = await open(null);
     const removed = () => calls.filter((call) => call.init?.method === "DELETE").map((call) => call.url);
     expect(screen.getByRole("link", { name: "reports/march.csv" }).getAttribute("href")).toBe("/api/custom-agents/cag-1/files?path=reports%2Fmarch.csv");
     expect(screen.getByText("2 KB")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove notes.md" })); await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: "Remove notes.md" })); await answer("Keep");
+    expect(removed()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove notes.md" })); await answer("Remove");
     expect(screen.queryByText("notes.md")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Remove all…" }));
     expect(removed()).toEqual(["/api/custom-agents/cag-1/files?path=notes.md"]);
-    fireEvent.click(screen.getByRole("button", { name: "Remove all files" })); await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: "Remove all…" })); await answer("Remove");
     expect(removed()).toHaveLength(2);
     expect(screen.getByText(/No saved files yet/)).toBeTruthy();
   });
   it("can remove all files when the set cannot be read", async () => {
     await open(null, true);
     expect(screen.getByRole("alert").textContent).toContain("damaged");
-    fireEvent.click(screen.getByRole("button", { name: "Remove all…" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove all files" })); await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: "Remove all…" })); await answer("Remove");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/No saved files yet/)).toBeTruthy();
   });

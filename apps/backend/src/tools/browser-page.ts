@@ -205,13 +205,21 @@ export function browserPageMetadataInPage(
       };
     });
   const root = document.querySelector("article") ?? document.querySelector("main") ?? document.body;
+  const signInPage = /(^|[^a-z])(log|sign)[\s_-]?(in|on)([^a-z]|$)/i.test(
+    `${document.title} ${location.pathname}`,
+  );
   return {
     title: document.title,
     text: clean(root?.textContent ?? "").slice(0, 12000),
     elements: interactive,
-    asksForUsername: Array.from(
-      document.querySelectorAll('input[autocomplete~="username" i]'),
-    ).some(visible),
+    asksForUsername: Array.from(document.querySelectorAll("input")).some(
+      (field) =>
+        visible(field) &&
+        (/(^|\s)username(\s|$)/i.test(field.autocomplete) ||
+          (signInPage &&
+            (field.type === "email" ||
+              (field.type === "text" && /user|email|login|account|identifier/i.test(field.name))))),
+    ),
   };
 }
 
@@ -414,7 +422,7 @@ export async function captureBrowserRefs(
 ): Promise<{
   refs: BrowserRefMap;
   exactLabels: Record<string, string>;
-  /** The first page of a sign-in can ask for the username alone. A newsletter form does not use this field type. */
+  /** The first page of a sign-in can ask for the username alone. A newsletter form must not count as one. */
   asksForUsername: boolean;
   snapshot: Omit<
     BrowserSnapshot,

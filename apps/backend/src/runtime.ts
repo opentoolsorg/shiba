@@ -1698,7 +1698,8 @@ export async function collectEmployeeFileChanges(
   const after = await readWorkspaceTree(ops, workdir, EMPLOYEE_FILES_MANIFEST_READER, settled, signal);
   if (after.some((entry) => name(entry) === "")) throw new Error("The folder was replaced by a file or a link.");
   const present = new Set(after.map(name));
-  const changes: EmployeeFileChanges = { files: [], removed: before.map(name).filter((path) => !present.has(path)), skipped: [] };
+  const changes: EmployeeFileChanges = { files: [], removed: [], skipped: [] };
+  const notKept = new Set<string | undefined>();
   const unchanged = new Set(before);
   let total = 0;
   for (const entry of after) {
@@ -1710,12 +1711,15 @@ export async function collectEmployeeFileChanges(
       ? await workspaceBlobSize(ops, workdir, path, objectId, signal) : Number.POSITIVE_INFINITY;
     if (!objectId || bytes > MAX_WORKSPACE_ARTIFACT_BYTES) {
       changes.skipped.push(path);
+      if (objectId) notKept.add(objectId);
       continue;
     }
     total += bytes;
     if (changes.files.length >= MAX_WORKSPACE_ARTIFACT_FILES || total > MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES) throw new Error("The employee's files are over the limit.");
     changes.files.push(await readWorkspaceBlob(ops, workdir, path, objectId, bytes, signal));
   }
+  // After a rename to a name that cannot be kept, the saved copy is the only one left.
+  changes.removed = before.filter((entry) => !present.has(name(entry)) && !notKept.has(REGULAR_FILE_RECORD.exec(entry)?.[1])).map(name);
   return changes;
 }
 

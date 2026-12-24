@@ -126,6 +126,7 @@ export async function saveEmployeeFiles(
   ref: EmployeeFilesRef,
   changes: Pick<EmployeeFileChanges, "files" | "removed">,
   runId: string,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (changes.files.length === 0 && changes.removed.length === 0) return;
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
@@ -140,6 +141,11 @@ export async function saveEmployeeFiles(
     const sha256 = await sha256Hex(bytes);
     const key = `employee-files/${crypto.randomUUID()}.json`;
     await env.ARTIFACTS.put(key, bytes, { sha256, httpMetadata: { contentType: "application/json" } });
+    // The last moment at which a cancelled task can still leave the saved files as they were.
+    if (signal?.aborted) {
+      await deleteObjects(env, key);
+      signal.throwIfAborted();
+    }
     const values = [key, sha256, bytes.byteLength, runId, Date.now()];
     // A deleted employee must not get files again from a task that was still running.
     const write = current.key === null
@@ -180,29 +186,29 @@ async function deleteObjects(env: FilesEnv, keys: string | string[] | null): Pro
 /** Removes one file, or every file when `path` is absent. */
 export async function deleteEmployeeFiles(env: FilesEnv, ref: EmployeeFilesRef, path?: string): Promise<void> {
   if (path !== undefined) return saveEmployeeFiles(env, ref, { files: [], removed: [path] }, "person");
-  const { results } = await env.AGENT_AUDIT.prepare("DELETE FROM employee_workspaces WHERE org_id=? AND employee_id=? AND owner_id=? RETURNING r2_key")
-    .bind(ref.orgId, ref.employeeId, ref.ownerId).all<{ r2_key: string }>();
-  await deleteObjects(env, results.map((row) => row.r2_key));
+  await deleteAllEmployeeFiles(env, ref.orgId, ref.employeeId, ref.ownerId);
 }
 
 /**
- * For an employee that is being deleted: the files of every person. The objects go
- * first, because after a failure only the rows can still say where they are.
+ * Every file of one person, or of every person when the employee is being deleted. The
+ * objects go first, because after a failure only the rows can still say where they are.
  */
-export async function deleteAllEmployeeFiles(env: FilesEnv, orgId: string, employeeId: string): Promise<void> {
+export async function deleteAllEmployeeFiles(env: FilesEnv, orgId: string, employeeId: string, ownerId?: string): Promise<void> {
+  const where = `org_id=? AND employee_id=?${ownerId === undefined ? "" : " AND owner_id=?"}`;
+  const values = ownerId === undefined ? [orgId, employeeId] : [orgId, employeeId, ownerId];
   try {
-    const { results } = await env.AGENT_AUDIT.prepare("SELECT r2_key FROM employee_workspaces WHERE org_id=? AND employee_id=?")
-      .bind(orgId, employeeId).all<{ r2_key: string }>();
+    const { results } = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM employee_workspaces WHERE ${where}`)
+      .bind(...values).all<{ r2_key: string }>();
     if (results.length === 0) return;
     await env.ARTIFACTS?.delete(results.map((row) => row.r2_key));
-    const removed = await env.AGENT_AUDIT.prepare("DELETE FROM employee_workspaces WHERE org_id=? AND employee_id=? RETURNING r2_key")
-      .bind(orgId, employeeId).all<{ r2_key: string }>();
+    const removed = await env.AGENT_AUDIT.prepare(`DELETE FROM employee_workspaces WHERE ${where} RETURNING r2_key`)
+      .bind(...values).all<{ r2_key: string }>();
     // A task that was still running can have replaced a set in between.
     await deleteObjects(env, removed.results.map((row) => row.r2_key));
   } catch (error) {
     if (MISSING_TABLE.test(String(error))) return;
     log.warn("employee_files_not_deleted", { employeeId, error: error instanceof Error ? error.message : String(error) });
-    throw new EmployeeFilesError("The saved files of this employee could not be deleted. Delete the employee again.");
+    throw new EmployeeFilesError("The saved files of this employee could not be deleted. Try again.");
   }
 }
 

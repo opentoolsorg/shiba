@@ -1,5 +1,6 @@
 import { EMPLOYEE_FILES_DIR, type EmployeeFileList } from "@shiba/shared";
 import { useCallback, useEffect, useState, type JSX } from "react";
+import { confirmAction } from "../ui/ConfirmDialog";
 import { BotSectionState } from "./BotPanel";
 
 const size = (bytes: number): string =>
@@ -11,7 +12,6 @@ export function EmployeeFiles({ employeeId, name }: { employeeId: string; name: 
   const [list, setList] = useState<EmployeeFileList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmAll, setConfirmAll] = useState(false);
 
   const request = useCallback(async (target: string, init?: RequestInit) => {
     const response = await fetch(target, { credentials: "same-origin", cache: "no-store", ...init });
@@ -24,7 +24,6 @@ export function EmployeeFiles({ employeeId, name }: { employeeId: string; name: 
     const controller = new AbortController();
     setList(null);
     setError(null);
-    setConfirmAll(false);
     request(url, { signal: controller.signal }).then(setList, (cause: unknown) => {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
     });
@@ -32,11 +31,17 @@ export function EmployeeFiles({ employeeId, name }: { employeeId: string; name: 
   }, [request, url]);
 
   const remove = async (path?: string) => {
+    const confirmed = await confirmAction({
+      title: path === undefined ? "Remove all saved files?" : `Remove ${path}?`,
+      description: `${name} cannot use ${path === undefined ? "these files" : "this file"} in its next task. You cannot undo this.`,
+      confirmLabel: "Remove",
+      cancelLabel: "Keep",
+    });
+    if (!confirmed) return;
     setBusy(true);
     setError(null);
     try {
       await request(path === undefined ? url : `${url}?path=${encodeURIComponent(path)}`, { method: "DELETE" });
-      setConfirmAll(false);
       setList(await request(url));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -74,17 +79,7 @@ export function EmployeeFiles({ employeeId, name }: { employeeId: string; name: 
         <BotSectionState>{list ? `No saved files yet. ${name} can save files here during a task.` : "Loading saved files…"}</BotSectionState>
       )}
       {canRemoveAll ? (
-        <div className="flex flex-wrap items-center gap-3 text-[12px]">
-          {confirmAll ? (
-            <>
-              <span>Remove all {list ? `${list.files.length} ` : "saved "}files? You cannot undo this.</span>
-              <button type="button" disabled={busy} onClick={() => void remove()} className="text-(--destructive) underline disabled:opacity-50">Remove all files</button>
-              <button type="button" disabled={busy} onClick={() => setConfirmAll(false)} className="text-(--text-link) underline">Keep them</button>
-            </>
-          ) : (
-            <button type="button" disabled={busy} onClick={() => setConfirmAll(true)} className="text-(--text-link) underline disabled:opacity-50">Remove all…</button>
-          )}
-        </div>
+        <button type="button" disabled={busy} onClick={() => void remove()} className="self-start text-[12px] text-(--text-link) underline disabled:opacity-50">Remove all…</button>
       ) : null}
     </section>
   );

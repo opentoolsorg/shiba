@@ -667,7 +667,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           if (employeeFilesRef && result.status === "completed" && !verifyStandinEnabled(this.env)) {
             const note = employeeFilesLeak
               ? "The employee's saved files did not change: one contains the value of an approved environment variable."
-              : await this.keepEmployeeFiles(employeeFilesRef, employeeFileChanges, input.runId ?? input.sandboxId);
+              : await this.keepEmployeeFiles(employeeFilesRef, employeeFileChanges, input.runId ?? input.sandboxId, signal);
             if (note) result = { ...result, summary: `${result.summary}\n\n${note}` };
           }
           const safeResult = this.uiResult(result);
@@ -774,12 +774,12 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
 
   /** Saves what the task changed. Returns what the person must know: a finished task stays finished when this fails. */
   private async keepEmployeeFiles(
-    ref: EmployeeFilesRef, changes: EmployeeFileChanges | undefined, runId: string,
+    ref: EmployeeFilesRef, changes: EmployeeFileChanges | undefined, runId: string, signal: AbortSignal | undefined,
   ): Promise<string | undefined> {
     const lost = "The employee's saved files did not change:";
     if (!changes) return `${lost} the changes of this task could not be read.`;
     try {
-      await saveEmployeeFiles(this.env, ref, changes, runId);
+      await saveEmployeeFiles(this.env, ref, changes, runId, signal);
     } catch (error) {
       log.warn("employee_files_not_saved", { runId, error: error instanceof Error ? error.message : String(error) });
       return `${lost} ${error instanceof EmployeeFilesError ? error.message : "the save failed."}`;

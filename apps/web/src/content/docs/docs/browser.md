@@ -43,6 +43,8 @@ An AI employee has its own browser. When a page asks for a sign-in or a human ch
 
 You have 15 minutes. After that, ask the employee to open the page again.
 
+Some sites ask only for the username first. Shiba knows such a page when the site marks the field as a username, or when the title or address says "sign in" or "log in". If you get no link, open the employee's browser yourself and select **Take over**.
+
 When you sign in through Google or Microsoft, Shiba saves only the sign-in of the site itself. It does not keep your Google or Microsoft session.
 
 In a team workspace, only people who manage the employee can see or control its browser.

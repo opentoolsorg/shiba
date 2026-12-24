@@ -33,6 +33,7 @@ const pages: Record<string, string> = {
   "/code": form("/code", `<input name="otp" autocomplete="one-time-code">`),
   "/one-page": form("/one-page", `<input name="email" type="email"><input name="password" type="password">`),
   "/newsletter": form("/subscribe", `<input name="email" type="email">`),
+  "/sign-in": form("/sign-in", `<input name="email" type="email">`),
   "/evil-step": form("/evil-step", `<input name="username">`),
   "/evil-password": form("http://evil.example.org/steal", `<input name="password" type="password">`),
   "/home": "<html><body>Welcome</body></html>",
@@ -115,6 +116,7 @@ chromiumTest("knows a sign-in page that asks only for the username, but not a ne
     return (await captureBrowserRefs(page, 1)).asksForUsername;
   };
   expect(await asks("/email-auto")).toBe(true);
+  expect(await asks("/sign-in")).toBe(true);
   expect(await asks("/newsletter")).toBe(false);
   await page.close();
 });

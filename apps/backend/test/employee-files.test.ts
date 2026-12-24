@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { workspaceTargetToExecutionTarget } from "@shiba/shared";
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import {
-  type EmployeeFile, type EmployeeFileChanges, type EmployeeFilesRef, keepsEmployeeFiles, listEmployeeFiles, loadEmployeeFiles, saveEmployeeFiles,
+  deleteEmployeeFiles, type EmployeeFile, type EmployeeFileChanges, type EmployeeFilesRef, keepsEmployeeFiles, listEmployeeFiles, loadEmployeeFiles, saveEmployeeFiles,
 } from "../src/employee-files.js";
 import type { Env } from "../src/env.js";
 import { tokenizeCommand } from "../src/exec-allowlist.js";
@@ -96,6 +96,31 @@ describe("saved files of an employee", () => {
     db.prepare("UPDATE org_custom_agents SET deleted_at = 1 WHERE id = ?").run(ref.employeeId);
     await expect(saveEmployeeFiles(env, ref, { files: [text("a.md", "new")], removed: [] }, "run-2")).rejects.toThrow("deleted");
     expect(objects.size).toBe(sets);
+  });
+
+  it("changes nothing when the task is cancelled during the save", async () => {
+    const { env, ref, objects, bucket } = await setup();
+    await saveEmployeeFiles(env, ref, { files: [text("a.md", "old")], removed: [] }, "run-1");
+    const cancel = new AbortController();
+    const { put } = bucket;
+    bucket.put = async (key, bytes) => { const stored = await put(key, bytes); cancel.abort(); return stored; };
+    await expect(saveEmployeeFiles(env, ref, { files: [text("a.md", "new")], removed: [] }, "run-2", cancel.signal)).rejects.toThrow();
+    expect(await loadEmployeeFiles(env, ref)).toEqual([text("a.md", "old")]);
+    expect(objects.size).toBe(1);
+  });
+
+  it("still lists the files when a person removes all of them and the storage fails", async () => {
+    const { env, ref, objects, bucket } = await setup();
+    await saveEmployeeFiles(env, ref, { files: [text("a.md", "a")], removed: [] }, "run-1");
+    await saveEmployeeFiles(env, { ...ref, ownerId: "ben@example.test" }, { files: [text("b.md", "b")], removed: [] }, "run-2");
+    const working = bucket.delete;
+    bucket.delete = async () => { throw new Error("R2 is down"); };
+    await expect(deleteEmployeeFiles(env, ref)).rejects.toThrow("could not be deleted");
+    expect(await loadEmployeeFiles(env, ref)).toEqual([text("a.md", "a")]);
+    bucket.delete = working;
+    await deleteEmployeeFiles(env, ref);
+    expect(await loadEmployeeFiles(env, ref)).toEqual([]);
+    expect(objects.size).toBe(1);
   });
 
   it.each([["the row can be read again", true], ["the row cannot be read either", false]])("keeps the files when the reply to a save is lost and %s", async (_name, readable) => {
@@ -236,6 +261,19 @@ describe("saved files in a task", () => {
       },
     });
     expect(changes).toEqual({ files: [text("notes.csv", "new")], removed: ["gone.csv"], skipped: [".gitignore"] });
+  }, 60_000);
+
+  it.each(["*.csv\n", "employee-files/\n"])("keeps unchanged files when the workspace ignores %j", async (ignore) => {
+    const { changes } = await runTask({ kept: [text("notes.csv", "old"), text("data/sales.csv", "1")], work: (_folder, root) => writeFileSync(join(root, ".gitignore"), ignore) });
+    expect(changes).toEqual({ files: [], removed: [], skipped: [] });
+  }, 60_000);
+
+  it("keeps the saved copy when a task gives the file a name that cannot be kept", async () => {
+    const { changes } = await runTask({ kept: [text("notes.md", "n"), text("gone.md", "bye")], work: (folder) => {
+      renameSync(join(folder, "notes.md"), join(folder, "Preis (März).md"));
+      rmSync(join(folder, "gone.md"));
+    } });
+    expect(changes).toEqual({ files: [], removed: ["gone.md"], skipped: ["Preis (März).md"] });
   }, 60_000);
 
   it("names a file that it cannot keep, and still finishes", async () => {

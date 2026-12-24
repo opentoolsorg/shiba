@@ -60,7 +60,8 @@ comes from the trusted dispatch context. It is the conversation and not the run,
 because an EmployeeRuntime turn has a new run id each time.
 
 An employee gets `needsPerson` with a dashboard link (`section=browser`) when its
-page shows a human check or a secret field. It sends the link to the person and stops. Hand-back
+page shows a human check, a secret field, or only the username of a sign-in
+(`asksForUsername`). It sends the link to the person and stops. Hand-back
 saves the cookies again, because a site often answers a sign-in after the last
 input. Only cookies of the opened site are saved, so a person's Google or
 Microsoft session never becomes the employee's sign-in.
