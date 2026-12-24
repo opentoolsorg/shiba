@@ -343,6 +343,8 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
     basePath: BETTER_AUTH_BASE_PATH,
     socialProviders: socialProviders(env),
     account: {
+      // A token that was saved before this stays plain until the provider sends a new one.
+      encryptOAuthTokens: true,
       accountLinking: {
         enabled: true,
         requireLocalEmailVerified: true,
@@ -433,8 +435,9 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
       // signed cookie cache keeps routine reads off D1.
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
-    // Read a session and its user in one D1 call, not two.
-    advanced: { database: { joins: true } },
+    // Read a session and its user in one D1 call, not two. The migrations own the tables, so a new
+    // isolate does not read the structure of every table first.
+    advanced: { database: { joins: true, validateSchema: false } },
     trustedOrigins: (request?: Request) => {
       const origins = new Set(DEV_ORIGINS);
       if (request) origins.add(new URL(request.url).origin);

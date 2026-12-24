@@ -191,6 +191,15 @@ describe("OIDC discovery and code exchange", () => {
     expect(f.sqlite.prepare('SELECT providerId FROM "account"').get()?.providerId).toBe("sso");
     f.sqlite.close();
   });
+  it("saves the provider token encrypted and can still read it", async () => {
+    const { f } = await roundTrip();
+    const account = f.sqlite.prepare('SELECT id,userId,accessToken FROM "account"').get() as { id: string; userId: string; accessToken: string };
+    expect(account.accessToken).toBeTruthy();
+    expect(account.accessToken).not.toContain("fixture-access");
+    const read = await f.auth.api.getAccessToken({ body: { accountId: account.id, userId: account.userId } });
+    expect(read.accessToken).toBe("fixture-access");
+    f.sqlite.close();
+  });
   it("signs in through the Google Workspace preset on the same callback", async () => {
     const { f, callback } = await roundTrip({ preset: true });
     expect(callback.headers.get("location")).toBe(`${BASE}/app/`);
