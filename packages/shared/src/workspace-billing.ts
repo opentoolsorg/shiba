@@ -46,9 +46,9 @@ export const WORKSPACE_TRIAL_DAYS = 14;
 
 export const WORKSPACE_PLANS: Record<WorkspacePlanId, WorkspacePlanDefinition> = {
   trial: { id: "trial", name: "Trial", priceUsd: 0, creditUsd: 5, maxPeople: 3 },
-  starter: { id: "starter", name: "Starter", priceUsd: 39, creditUsd: 10, maxPeople: 3 },
-  business: { id: "business", name: "Business", priceUsd: 119, creditUsd: 40, maxPeople: 15 },
-  scale: { id: "scale", name: "Scale", priceUsd: 299, creditUsd: 120, maxPeople: 40 },
+  starter: { id: "starter", name: "Starter", priceUsd: 49, creditUsd: 15, maxPeople: 10 },
+  business: { id: "business", name: "Business", priceUsd: 99, creditUsd: 40, maxPeople: 25 },
+  scale: { id: "scale", name: "Scale", priceUsd: 299, creditUsd: 120, maxPeople: 60 },
 };
 
 export function isPaidWorkspacePlanId(value: unknown): value is PaidWorkspacePlanId {

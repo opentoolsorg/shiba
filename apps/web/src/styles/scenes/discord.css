@@ -1,0 +1,63 @@
+/* Discord: one request, one approval, one result. Every rule starts with .film-discord. */
+.film-discord .dc-win{--d0:#1e1f22;--d1:#2b2d31;--d2:#313338;--d3:#404249;--t1:#f2f3f5;--t2:#dbdee1;--t3:#a5a9b1;--blue:#5865f2;position:absolute;inset:0;display:grid;grid-template-columns:72px 224px 1fr 196px;overflow:hidden;border-radius:14px;background:var(--d2);color:var(--t2);font:400 15px/21px "gg sans","Noto Sans",system-ui,-apple-system,sans-serif;letter-spacing:0;box-shadow:0 0 0 1px #1d15131f,0 24px 60px -30px #1d151359}
+.film-discord .dc-win b{font-weight:600}.film-discord .dc-win i{font-style:normal}
+.film-discord .dc-win .ln{height:8px;border-radius:4px;background:#4a4d55}
+.film-discord .dc-ic{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Servers */
+.film-discord .dc-rail{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:12px;background:var(--d0)}
+.film-discord .dc-rail i{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--d2);color:var(--t2);font-size:17px;font-weight:500}
+.film-discord .dc-rail u{width:30px;height:2px;border-radius:2px;background:var(--d3)}
+.film-discord .dc-rail .dc-here{border-radius:15px;background:var(--blue);color:#fff}.film-discord .dc-rail .dc-here::before{content:"";position:absolute;left:-13px;top:4px;bottom:4px;width:4px;border-radius:0 4px 4px 0;background:var(--t1)}
+.film-discord .dc-rail .dc-add{color:#4fbf7b;font-size:24px;font-weight:300}
+
+/* Channels */
+.film-discord .dc-list{position:relative;background:var(--d1)}
+.film-discord .dc-head{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px;box-shadow:0 1px 0 #0003,0 1px 2px #0002;color:var(--t3)}.film-discord .dc-head b{color:var(--t1);font-size:16px}
+.film-discord .dc-list .dc-head{justify-content:space-between}.film-discord .dc-list .dc-head .dc-ic{width:16px;color:var(--t2)}
+.film-discord .dc-sec{display:flex;align-items:center;gap:4px;padding:18px 10px 6px;color:var(--t3);font-size:12px;font-weight:600;line-height:16px}.film-discord .dc-sec .dc-ic{width:11px;height:11px}
+.film-discord .dc-ch{display:flex;align-items:center;gap:7px;height:32px;margin:1px 8px;padding:0 8px;border-radius:5px;color:var(--t3);font-weight:500}
+.film-discord .dc-ch.dc-on{background:var(--d3);color:var(--t1)}.film-discord .dc-ch.dc-new{color:var(--t1)}
+.film-discord .dc-me{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:9px;height:54px;padding:0 12px 0 10px;background:#232428}.film-discord .dc-me div{flex:1;line-height:16px}.film-discord .dc-me b{display:block;color:var(--t1);font-size:14px}.film-discord .dc-me small{font-size:12px;color:var(--t3)}.film-discord .dc-me .dc-ic{width:18px}
+
+/* People */
+.film-discord .dc-av{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;color:#fff;font-size:16px;font-weight:600;line-height:1}
+.film-discord .dc-asha{background:#b8336a}.film-discord .dc-ben{background:#1f7a6d}.film-discord .dc-mina{background:#a8500c}.film-discord .dc-shiba{overflow:hidden;background:#ffe2d1}.film-discord .dc-shiba svg{width:38px}
+.film-discord .dc-n-asha{color:#f2a3c2}.film-discord .dc-n-ben{color:#7fd6c8}.film-discord .dc-n-mina{color:#f4b98a}.film-discord .dc-n-shiba{color:var(--t1)}
+.film-discord .dc-app{padding:0 5px;border-radius:4px;background:var(--blue);color:#fff;font-style:normal;font-size:10px;font-weight:600;line-height:15px}
+.film-discord .dc-members{background:var(--d1);padding:0 8px}
+.film-discord .dc-mem{display:flex;align-items:center;gap:11px;height:42px;padding:0 8px}.film-discord .dc-mem b{font-weight:500}.film-discord :is(.dc-mem,.dc-me) .dc-av{width:32px;height:32px;font-size:13px}.film-discord .dc-mem .dc-shiba svg{width:30px}
+
+/* The channel */
+.film-discord .dc-main{position:relative;display:flex;flex-direction:column;min-width:0;height:640px}
+.film-discord .dc-main .dc-head{position:relative;z-index:2;flex:none;background:var(--d2)}.film-discord .dc-back{display:none}
+.film-discord .dc-topic{margin-left:4px;padding-left:12px;border-left:1px solid var(--d3);font-size:13px}
+.film-discord .dc-tools{display:flex;gap:14px;margin-left:auto}
+.film-discord .dc-find{display:flex;align-items:center;justify-content:space-between;width:138px;height:26px;margin-left:8px;padding:0 7px;border-radius:5px;background:var(--d0);font-size:13px}.film-discord .dc-find .dc-ic{width:14px}
+.film.film-discord .feed{position:relative;flex:1;display:block;min-height:0;overflow:hidden}
+.film-discord .dc-flow{position:relative;will-change:transform}
+.film-discord .dc-msg{display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 15px;padding:14px 20px 2px 16px}
+.film-discord .dc-by{display:flex;align-items:center;gap:7px}.film-discord .dc-by time{color:var(--t3);font-size:12px}
+.film-discord .dc-text{overflow-wrap:anywhere}.film-discord .dc-text small{font-size:11px;color:var(--t3)}
+.film-discord .dc-bars{display:grid;gap:9px;padding:8px 0 5px}
+.film-discord .dc-at{padding:0 3px;border-radius:4px;background:#5865f24d;color:#d3d8fd;font-weight:500}.film-discord .dc-link{color:#4cb0f7}
+.film-discord .dc-reply{grid-column:1/-1;display:flex;align-items:center;gap:5px;min-width:0;margin-bottom:4px;padding-left:55px;color:var(--t3);font-size:13px;line-height:17px;white-space:nowrap;position:relative}.film-discord .dc-reply::before{content:"";position:absolute;left:19px;top:8px;width:30px;height:11px;border:solid var(--d3);border-width:2px 0 0 2px;border-top-left-radius:6px}
+.film-discord .dc-reply .dc-av{width:16px;height:16px;font-size:9px}.film-discord .dc-reply>span{overflow:hidden;text-overflow:ellipsis}.film-discord .dc-reply b{flex:none;color:#f2a3c2;font-weight:500}
+.film-discord .dc-end{display:grid;align-items:center;margin-top:8px}.film-discord .dc-end>*{grid-area:1/1}
+.film-discord .dc-btns{display:flex;gap:8px}.film-discord .dc-btns span{padding:0 16px;border-radius:8px;background:#da373c;color:#fff;font-size:14px;font-weight:500;line-height:32px}.film-discord .dc-btns span:first-child{background:#248046}
+.film-discord .dc-foot{position:relative;z-index:2;flex:none;padding:0 16px 20px;background:var(--d2)}
+.film-discord .dc-box{display:flex;align-items:flex-start;gap:14px;padding:12px 14px;border-radius:9px;background:#383a40;color:var(--t3)}
+.film-discord .dc-line{flex:1;display:grid;min-width:0;color:var(--t2)}.film-discord .dc-line>*{grid-area:1/1;overflow-wrap:anywhere}.film-discord .dc-hint{color:#9a9ea7}.film-discord .dc-pick{font-weight:400!important}
+.film-discord .dc-caret{display:inline-block;width:1px;height:17px;margin:0 0 -3px 1px;background:var(--t1);opacity:0}
+
+/* The phone */
+.slim.film-discord .dc-win{display:block}
+.slim.film-discord :is(.dc-rail,.dc-list,.dc-members,.dc-topic,.dc-find,.dc-tools>:not(:last-child)){display:none}
+.slim.film-discord .dc-main{height:660px}.slim.film-discord .dc-back{display:block}.slim.film-discord .dc-head{height:52px;padding:0 14px 0 10px}
+.slim.film-discord .dc-msg{padding:12px 12px 2px;gap:0 11px}.slim.film-discord .dc-reply{padding-left:51px}
+.slim.film-discord .dc-foot{padding:0 10px 12px}.slim.film-discord .dc-box{border-radius:22px}
+.slim.film-discord .you svg{display:none}.slim.film-discord .you::before{content:"";position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;background:#ffffff33;box-shadow:inset 0 0 0 1.500px #ffffff66}
+
+/* Before the clock starts, and with scripts off, the film is one finished still. */
+.film-discord:not(.live) .dc-flow{position:absolute;inset:auto 0 0;padding-bottom:16px}
+.film-discord:not(.live) :is(.dc-btns,.you){opacity:0}

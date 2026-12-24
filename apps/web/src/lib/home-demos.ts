@@ -75,14 +75,15 @@ function initNight(root: ParentNode): void {
 	const light = night?.querySelector<HTMLButtonElement>('[data-light]'), text = night?.querySelector<HTMLElement>('[data-night-text]');
 	if (!night || !light || !text) return;
 	light.addEventListener('click', () => {
-		const on = night.classList.toggle('lit');
-		if (on) burst(light);
-		light.textContent = on ? 'Turn them off' : 'Approve';
-		text.textContent = (on ? text.dataset.lit : text.dataset.wait) ?? '';
+		if (night.classList.contains('lit')) return;
+		night.classList.add('lit');
+		burst(light);
+		// It stays a button, so the keyboard focus does not get lost.
+		light.textContent = 'Approved';
+		light.setAttribute('aria-disabled', 'true');
+		text.textContent = text.dataset.lit ?? '';
 		// The light runs from left to right, and each one hops when it arrives.
-		night.querySelectorAll<HTMLElement>('[data-rest]').forEach((pet, i) => setTimeout(() => {
-			if (night.classList.contains('lit') === on) act(pet.querySelector('.crew'), on ? 'done' : pet.dataset.rest as CrewState);
-		}, on && !quiet() ? 700 + i * 230 : 0));
+		night.querySelectorAll<HTMLElement>('.pet').forEach((pet, i) => setTimeout(() => act(pet.querySelector('.crew'), 'done'), quiet() ? 0 : 700 + i * 230));
 	});
 }
 

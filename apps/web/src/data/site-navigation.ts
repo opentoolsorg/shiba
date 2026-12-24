@@ -1,6 +1,6 @@
 import {
 	ApiIcon, BookOpen01Icon, Brain02Icon, BrowserIcon, BubbleChatIcon, Calendar03Icon, CheckListIcon, CloudServerIcon, FavouriteIcon,
-	File02Icon, GithubIcon, ListViewIcon, MicroscopeIcon, News01Icon, Note01Icon, PlayCircleIcon, PlugSocketIcon, Rocket01Icon,
+	File02Icon, GithubIcon, ListViewIcon, Mail01Icon, MicroscopeIcon, News01Icon, Note01Icon, PlayCircleIcon, PlugSocketIcon, Rocket01Icon,
 	Shield01Icon, SourceCodeIcon, Store01Icon, ThumbsUpIcon, UserAdd01Icon, UserGroupIcon, UserMultiple02Icon, Wrench01Icon,
 } from '@hugeicons/core-free-icons';
 import type { Coat } from '../lib/crew';
@@ -31,7 +31,8 @@ type SiteMenu =
 const jobs = (texts: Record<string, string>) =>
 	Object.entries(texts).flatMap(([slug, text]) => USE_CASES.filter((u) => u.slug === slug).map((u) => ({ title: u.name, text, href: `/use-cases/${slug}/`, coat: u.coat })));
 
-export const EARLY_ACCESS = '/waitlist/';
+/** The second button of a sales block. The main one is `TALK` in custom-agents.ts. */
+export const EARLY = { label: 'Get early access', href: '/waitlist/' };
 export const APP_URL = 'https://app.tryshiba.dev/tasks/';
 
 /** The one menu that every page shares, the docs included. */
@@ -100,7 +101,7 @@ export const SITE_MENU: SiteMenu[] = [
 		],
 		all: [{ label: 'All use cases', href: '/use-cases/' }, { label: 'All industries', href: '/industries/' }],
 	},
-	{ kind: 'link', label: 'Prices', href: '/pricing/', active: ['/pricing/'] },
+	{ kind: 'link', label: 'Pricing', href: '/pricing/', active: ['/pricing/'] },
 	{
 		kind: 'menu', id: 'resources', label: 'Resources', active: ['/docs/', '/reference/', '/blog/', '/research/', '/why-shiba/'],
 		groups: [
@@ -108,6 +109,7 @@ export const SITE_MENU: SiteMenu[] = [
 				{ title: 'First steps', text: 'Give one job, and check it', href: '/docs/getting-started/', icon: Rocket01Icon },
 				{ title: 'Docs', text: 'A guide for every part', href: '/docs/', icon: BookOpen01Icon },
 				{ title: 'API reference', text: 'Every call, with an example', href: '/reference/api/', icon: ApiIcon },
+				{ title: 'Early access', text: 'Join the list, for free', href: EARLY.href, icon: Mail01Icon },
 			] },
 			{ title: 'Read', coat: 'research', links: [
 				{ title: 'Blog', text: 'Guides and engineering notes', href: '/blog/', icon: News01Icon },
@@ -126,7 +128,7 @@ export const SITE_MENU: SiteMenu[] = [
 export const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
 	{ title: 'Product', links: [
 		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Company brain', href: '/company-brain/' }, { label: 'Custom agents', href: '/custom-agents/' }, { label: 'Features', href: '/features/' }, { label: 'Use cases', href: '/use-cases/' }, { label: 'Connectors', href: '/connectors/' },
-		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'Prices', href: '/pricing/' },
+		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'Pricing', href: '/pricing/' }, { label: 'Book a demo', href: '/demo/' }, { label: 'Early access', href: EARLY.href },
 	] },
 	{ title: 'Employees', links: CREW.map((c) => ({ label: c.name, href: `/employees/#${c.id}` })) },
 	{ title: 'For your business', links: [...BUSINESSES.map((b) => ({ label: b.name, href: `/industries/${b.slug}/` })), { label: 'All industries', href: '/industries/' }] },

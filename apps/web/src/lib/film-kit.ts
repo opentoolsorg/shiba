@@ -1,7 +1,7 @@
 // The parts that every film shares: its types, its easing and its small drawings.
 import type { Coat, CrewState } from "./crew.ts";
 
-export type FilmKind = "job" | "web" | "chat" | "link" | "room" | "data" | "brain" | "live" | "slack" | "teams";
+export type FilmKind = "job" | "web" | "chat" | "link" | "room" | "data" | "brain" | "live" | "slack" | "teams" | "discord";
 export interface FilmSpec {
 	kind: FilmKind;
 	coat?: Coat;

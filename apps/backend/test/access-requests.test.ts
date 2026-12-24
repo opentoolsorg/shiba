@@ -7,6 +7,7 @@ import { handleBetterAuth } from "../src/better-auth.js";
 import type { Env } from "../src/env.js";
 import { isPublicRequest } from "../src/public-routes.js";
 import { scheduledJobs } from "../src/scheduled-jobs.js";
+import { isWebsiteForm, websitePreflight, withWebsiteCors } from "../src/website-forms.js";
 import { acceptTeamWorkspaceInvitation, getTeamWorkspace, listTeamWorkspaces } from "../src/team-workspaces-store.js";
 import { applyAllMigrations } from "./fixtures/all-migrations.js";
 
@@ -74,6 +75,34 @@ describe("asking for access", () => {
     ]);
     expect(count(sqlite)).toBe(1);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("takes a demo request from the website, which cannot read, invite or delete", async () => {
+    const { env } = fixture();
+    const website = { origin: "https://tryshiba.dev" };
+    expect((await ask(env, { email: ASKER, name: "Ana Lee", company: "Acme", note: "Demo request. Company size: 11 to 50." }, website))?.status).toBe(202);
+    const [saved] = (await listAccessRequests(env)).requests;
+    expect(saved).toMatchObject({ email: ASKER, name: "Ana Lee", company: "Acme", note: "Demo request. Company size: 11 to 50." });
+    expect((await handleAccessRequests(request(`/api/access-requests/${saved!.id}/invite`, "POST", { expectedInvitedAt: null }, website), env))?.status).toBe(403);
+    expect((await handleAccessRequests(request(`/api/access-requests/${saved!.id}`, "DELETE", undefined, website), env))?.status).toBe(403);
+  });
+
+  it("keeps the note of a second request from a known address", async () => {
+    const { env } = fixture();
+    await ask(env, { email: ASKER, company: "Acme", note: "Weekly reports" });
+    await ask(env, { email: ASKER, company: "Acme", note: "Demo request." });
+    expect((await listAccessRequests(env)).requests.map((item) => item.note)).toEqual(["Demo request. Earlier: Weekly reports"]);
+  });
+
+  it("lets only the website post the two forms from another origin", () => {
+    const from = (path: string, origin: string) => isWebsiteForm(request(path, "POST", {}, { origin }));
+    expect(from("/api/access-requests", "https://tryshiba.dev")).toBe(true);
+    expect(from("/api/waitlist", "https://tryshiba.dev")).toBe(true);
+    expect(from("/api/access-requests", "https://other.test")).toBe(false);
+    expect(from("/api/runs", "https://tryshiba.dev")).toBe(false);
+    expect(websitePreflight().headers.get("Access-Control-Allow-Headers")).toBe("Content-Type");
+    const answer = withWebsiteCors(Response.json({}, { status: 429 }));
+    expect([answer.status, answer.headers.get("Access-Control-Allow-Origin")]).toEqual([429, "https://tryshiba.dev"]);
   });
 
   it("drops a request that fills the hidden field, without saying so", async () => {

@@ -31,7 +31,7 @@ const tracks = [
 const questions = [
   { q: 'When will the plans go on sale?', a: 'We do not have a date yet. We will email the list when they do.' },
   { q: 'Do I get a confirmation email?', a: 'No. The form tells you when you are on the list.' },
-  { q: 'What will it cost?', a: 'The software is free. The planned prices for Shiba Cloud are on the prices page. They are for the company, not for each person.' },
+  { q: 'What will it cost?', a: 'The software is free. The planned prices for Shiba Cloud are on the pricing page. They are for the company, not for each person.' },
   { q: 'What do you do with my details?', a: 'We keep your email, your choice, the time, and your GitHub name if you add it. We also keep a hash of your IP address for a short time, to stop spam. We do not share the list.' },
 ];
 
@@ -64,7 +64,7 @@ const schema = [
     <div class="wrap duo">
       <div class="copy">
         <h1 id="waitlist-title">Get early access.</h1>
-        <p class="lead">Shiba Cloud plans are not on sale yet. Join the list, and we will email you when they are.</p>
+        <p class="lead">Shiba Cloud plans are not on sale yet. Join the list, and we will email you when they are. To see Shiba at work first, <a href="/demo/">book a demo</a>.</p>
       </div>
 
       <div class="card">
@@ -191,6 +191,8 @@ const schema = [
 </MarketingPage>
 
 <script>
+  import { formUrl } from '../data/forms';
+
   const form = document.querySelector<HTMLFormElement>('#waitlist-form');
   const status = document.querySelector<HTMLElement>('#form-status');
   const formError = document.querySelector<HTMLElement>('#form-error');
@@ -253,6 +255,11 @@ const schema = [
     if (!wanted) check('github');
   };
   form?.addEventListener('change', showGithub);
+  // A price card sends people here with their choice in the address.
+  const wish = new URLSearchParams(location.search).get('interest');
+  form?.querySelectorAll<HTMLInputElement>('input[name="interest"]').forEach((input) => {
+    if (input.value === wish) input.checked = true;
+  });
   // A browser can put back an old choice after a reload.
   showGithub();
 
@@ -280,7 +287,7 @@ const schema = [
     try {
       let response: Response;
       try {
-        response = await fetch('/api/waitlist', {
+        response = await fetch(formUrl('/api/waitlist'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
