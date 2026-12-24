@@ -76,7 +76,7 @@ export function GroupsSettings({ workspaceId }: { workspaceId?: string }): JSX.E
         <button
           type="submit"
           disabled={busy}
-          className="h-9 rounded-lg bg-(--primary) px-3 text-xs font-medium text-white disabled:opacity-50"
+          className="h-9 rounded-full bg-(--primary) px-3 text-xs font-medium text-white disabled:opacity-50"
         >
           Create
         </button>

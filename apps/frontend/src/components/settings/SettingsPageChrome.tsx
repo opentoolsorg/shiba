@@ -4,7 +4,7 @@ import { SkeletonLines } from "../surface";
 import type { SettingsReadState } from "./settings-read";
 
 export const settingsActionClass =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-(--border-1) bg-(--button) px-3.5 text-xs font-semibold text-(--fg) hover:bg-(--button-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--button) px-3.5 text-xs font-semibold text-(--fg) hover:bg-(--button-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
 export function SettingsPageFrame({ title, description, children }: { title: string; description: string; children: ReactNode }): JSX.Element {
   return (

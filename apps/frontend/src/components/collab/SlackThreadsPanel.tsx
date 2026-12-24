@@ -67,7 +67,7 @@ export function SlackThreadsPanel({ detail, activeRoomId, ownsRoom, busy, select
             type="button"
             disabled={busy || !selectedSlackSource}
             onClick={linkSlackSource}
-            className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
+            className="min-h-11 rounded-full border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
           >
             Link
           </button>

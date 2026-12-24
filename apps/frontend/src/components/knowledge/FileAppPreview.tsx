@@ -16,7 +16,7 @@ const snapshot = z
   .refine(({ columns, rows }) => rows.every((row) => row.length === columns.length));
 const result = z.strictObject({ preview: snapshot });
 const action =
-  "inline-flex min-h-11 items-center gap-2 border border-(--line) px-3 text-xs font-medium hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+  "inline-flex min-h-11 items-center gap-2 rounded-full border border-(--line) px-3 text-xs font-medium hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const unavailable = "Couldn’t load this preview.";
 const refusal: Readonly<Record<number, string>> = {
   401: "Sign in with Cloudflare Access to open this preview.",
@@ -79,7 +79,7 @@ function PreviewDialog({
   return (
     <Dialog defaultOpen onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
-      <DialogContent className="max-w-5xl overflow-hidden rounded-none border-(--line) p-0">
+      <DialogContent className="max-w-5xl overflow-hidden border-(--line) p-0">
       <DialogHeader className="shrink-0 items-center border-(--line) px-4 py-2">
         <DialogTitle className="flex min-w-0 items-center gap-2 text-sm">
           <AppWindow size={16} aria-hidden="true" /> App preview
@@ -93,7 +93,7 @@ function PreviewDialog({
           <LockKeyhole size={14} aria-hidden="true" /> Private · Read-only. Nothing is saved.
         </p>
         {state.kind === "loading" && (
-          <div role="status" className="space-y-3 border border-(--line) p-3">
+          <div role="status" className="space-y-3 rounded-lg border border-(--line) p-3">
             <p>Loading preview…</p>
             <div aria-hidden="true" className="space-y-2">
               <div className="h-4 w-1/2 bg-(--panel-2)" />
@@ -102,7 +102,7 @@ function PreviewDialog({
           </div>
         )}
         {state.kind === "refused" && (
-          <p role="alert" className="border border-(--line) p-3">
+          <p role="alert" className="rounded-lg border border-(--line) p-3">
             {state.message}
           </p>
         )}
@@ -126,7 +126,7 @@ function PreviewDialog({
               </p>
             )}
             {state.preview.rows.length === 0 ? (
-              <p className="border border-(--line) p-3 text-(--ink-2)">
+              <p className="rounded-lg border border-(--line) p-3 text-(--ink-2)">
                 This snapshot has no rows.
               </p>
             ) : (
@@ -139,7 +139,7 @@ function PreviewDialog({
                 <section
                   aria-label="Preview table"
                   tabIndex={0}
-                  className="max-w-full overflow-x-auto border border-(--line) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
+                  className="max-w-full overflow-x-auto rounded-lg border border-(--line) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
                 >
                   <table
                     className="w-full table-fixed text-left text-sm tabular-nums"

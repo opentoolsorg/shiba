@@ -72,18 +72,18 @@ export function SkillLibraryCards(): JSX.Element {
             Curated templates install as drafts — review and activate before runs use them.
           </p>
         </div>
-        <div className="flex rounded-button border border-(--border-1) p-0.5 text-[12px]">
+        <div className="flex rounded-full border border-(--border-1) p-0.5 text-[12px]">
           <button
             type="button"
             onClick={() => setTab("library")}
-            className={`px-2.5 py-1 rounded-button ${tab === "library" ? "bg-(--secondary) text-(--fg)" : "text-(--muted-foreground-2)"}`}
+            className={`px-2.5 py-1 rounded-full ${tab === "library" ? "bg-(--secondary) text-(--fg)" : "text-(--muted-foreground-2)"}`}
           >
             Library
           </button>
           <button
             type="button"
             onClick={() => setTab("installed")}
-            className={`px-2.5 py-1 rounded-button ${tab === "installed" ? "bg-(--secondary) text-(--fg)" : "text-(--muted-foreground-2)"}`}
+            className={`px-2.5 py-1 rounded-full ${tab === "installed" ? "bg-(--secondary) text-(--fg)" : "text-(--muted-foreground-2)"}`}
           >
             Installed
           </button>
@@ -133,7 +133,7 @@ function LibraryCard({
             {skill.updateAvailable ? (
               <>
                 <span className="text-[12px] text-(--warning-fg)">Update available</span>
-                <button type="button" disabled={busy} onClick={() => void onInstall(skill.slug)} className="min-h-11 rounded border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2 text-[12px] text-(--text-link) disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => void onInstall(skill.slug)} className="min-h-11 rounded-full border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2 text-[12px] text-(--text-link) disabled:opacity-50">
                   Save update draft
                 </button>
               </>
@@ -147,7 +147,7 @@ function LibraryCard({
             type="button"
             disabled={busy}
             onClick={() => void onInstall(skill.slug)}
-            className="min-h-11 shrink-0 text-[12px] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] text-(--text-link) rounded px-3 py-1 disabled:opacity-50"
+            className="min-h-11 shrink-0 text-[12px] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] text-(--text-link) rounded-full px-3 py-1 disabled:opacity-50"
           >
             Install
           </button>

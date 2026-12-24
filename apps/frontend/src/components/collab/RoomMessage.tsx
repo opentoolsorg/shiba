@@ -191,7 +191,7 @@ export const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId
             className="w-full min-w-0 resize-y rounded-xl border border-(--input-border) bg-(--input) px-3 py-2 text-base leading-6 text-(--fg) sm:text-sm"
           />
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={on.cancelEdit} className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
+            <button type="button" onClick={on.cancelEdit} className="min-h-11 rounded-full px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
               Cancel edit
             </button>
             <button type="submit" disabled={busy || !editDraft.trim() || editDraft.trim() === decodeMentions(item.body, mentions)} className={`${viewButtonClass} disabled:opacity-50`}>

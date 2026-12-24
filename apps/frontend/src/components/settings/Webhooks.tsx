@@ -96,7 +96,7 @@ export function WebhooksSettingsPanel(): JSX.Element {
             HTTPS endpoint
             <input
               aria-label="Webhook URL"
-              className="mt-1 w-full border border-(--border-1) bg-(--bg) px-2 py-1.5 text-sm text-(--fg)"
+              className="mt-1 w-full rounded-(--radius-control) border border-(--border-1) bg-(--bg) px-2 py-1.5 text-sm text-(--fg)"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://example.com/hooks/shiba"
@@ -107,7 +107,7 @@ export function WebhooksSettingsPanel(): JSX.Element {
             aria-label="Add webhook"
             disabled={busy || !url.trim()}
             onClick={() => void create()}
-            className="border border-(--border-1) px-3 py-2 text-xs font-mono"
+            className="rounded-full border border-(--border-1) px-3 py-2 text-xs font-mono"
           >
             Add subscription
           </button>
@@ -125,10 +125,10 @@ export function WebhooksSettingsPanel(): JSX.Element {
               <div className="text-sm font-semibold text-(--fg) break-all">{sub.url}</div>
               <div className="text-[12px] font-mono text-(--muted-foreground-2)">{sub.events.join(", ")}</div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className="text-[12px] font-mono border border-(--border-1) px-2 py-1" onClick={() => void testSend(sub.id)}>
+                <button type="button" className="text-[12px] font-mono rounded-full border border-(--border-1) px-2 py-1" onClick={() => void testSend(sub.id)}>
                   Test send
                 </button>
-                <button type="button" className="text-[12px] font-mono border border-(--border-1) px-2 py-1" onClick={() => void loadDeliveries(sub.id)}>
+                <button type="button" className="text-[12px] font-mono rounded-full border border-(--border-1) px-2 py-1" onClick={() => void loadDeliveries(sub.id)}>
                   Deliveries
                 </button>
               </div>

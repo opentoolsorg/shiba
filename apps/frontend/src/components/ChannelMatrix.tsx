@@ -247,7 +247,7 @@ export function ChannelMatrix({
                       href={entry.setupHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
+                      className="inline-flex min-h-11 items-center rounded-full border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
                     >
                       {entry.setupLabel} ↗
                     </a>

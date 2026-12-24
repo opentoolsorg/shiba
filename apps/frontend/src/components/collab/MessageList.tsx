@@ -72,7 +72,7 @@ export function EarlierMessages({ olderCursor, olderLoad, loadOlderMessages }: {
     <div className="flex flex-col items-center gap-1">
       <button
         type="button"
-        className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:text-(--muted-foreground-2)"
+        className="min-h-11 rounded-full px-3 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:text-(--muted-foreground-2)"
         disabled={olderLoad === "loading"}
         onClick={() => void loadOlderMessages()}
       >

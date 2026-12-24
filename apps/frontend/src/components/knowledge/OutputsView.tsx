@@ -95,23 +95,23 @@ export function OutputsView({ onNavigate, onOpenEvidence }: { onNavigate?: (view
             </> : null}
           </p>
         </header>
-        {!!options?.imageModels.length && <form onSubmit={(event) => void createImage(event)} className="mb-6 space-y-3 border border-(--border-1) p-4">
+        {!!options?.imageModels.length && <form onSubmit={(event) => void createImage(event)} className="mb-6 space-y-3 rounded-(--radius-card) border border-(--border-1) p-4">
           <h2 className="font-medium">Create an image</h2>
           <label className="block text-sm">Describe your image
-            <textarea required maxLength={2000} value={prompt} onChange={(event) => setPrompt(event.target.value)} className="mt-1 block min-h-24 w-full border border-(--border-1) bg-(--card) p-2" placeholder="A quiet coastal town at sunrise…" />
+            <textarea required maxLength={2000} value={prompt} onChange={(event) => setPrompt(event.target.value)} className="mt-1 block min-h-24 w-full rounded-(--radius-control) border border-(--border-1) bg-(--card) p-2" placeholder="A quiet coastal town at sunrise…" />
           </label>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="min-w-0 max-w-full text-sm">Style<select value={model} onChange={(event) => setModel(event.target.value)} className="mt-1 block min-h-11 max-w-full border border-(--border-1) bg-(--card) px-3">
+            <label className="min-w-0 max-w-full text-sm">Style<select value={model} onChange={(event) => setModel(event.target.value)} className="mt-1 block min-h-11 max-w-full rounded-(--radius-control) border border-(--border-1) bg-(--card) px-3">
               <option value="">Choose for me</option>
               {options.imageModels.filter((item) => aspectRatio === "1:1" || item.supportsDimensions).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select></label>
-            <label className="text-sm">Shape<select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value); if (event.target.value !== "1:1" && options.imageModels.some((item) => item.id === model && !item.supportsDimensions)) setModel(""); }} className="mt-1 block min-h-11 border border-(--border-1) bg-(--card) px-3">
+            <label className="text-sm">Shape<select value={aspectRatio} onChange={(event) => { setAspectRatio(event.target.value); if (event.target.value !== "1:1" && options.imageModels.some((item) => item.id === model && !item.supportsDimensions)) setModel(""); }} className="mt-1 block min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--card) px-3">
               {options.imageAspectRatios.map((shape) => <option key={shape} value={shape}>{shapeLabels[shape] ?? "Custom"} · {shape}</option>)}
             </select></label>
-            <button type="submit" disabled={busy || !prompt.trim()} className="min-h-11 border border-(--border-1) bg-(--inverse) px-4 text-sm text-(--inverse-text) disabled:opacity-50">{busy ? "Creating your image…" : "Create image"}</button>
+            <button type="submit" disabled={busy || !prompt.trim()} className="min-h-11 rounded-full border border-(--border-1) bg-(--primary) px-4 text-sm text-(--primary-text) hover:bg-(--button-primary-hover) disabled:opacity-50">{busy ? "Creating your image…" : "Create image"}</button>
           </div>
         </form>}
-        {(options || optionsFailed) && <section aria-labelledby="outputs-video-heading" className="mb-6 flex flex-col gap-3 border border-(--border-1) p-4 sm:flex-row sm:items-end sm:justify-between">
+        {(options || optionsFailed) && <section aria-labelledby="outputs-video-heading" className="mb-6 flex flex-col gap-3 rounded-(--radius-card) border border-(--border-1) p-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h2 id="outputs-video-heading" className="font-medium">Create a video</h2>
             {videoEnabled
@@ -119,21 +119,21 @@ export function OutputsView({ onNavigate, onOpenEvidence }: { onNavigate?: (view
               : <p id="outputs-video-reason" className="mt-1 text-sm text-(--muted-foreground-2)">{videoReason}</p>}
           </div>
           {videoEnabled ? <div className="flex flex-wrap items-end gap-3">
-            <label className="text-sm">Video shape<select value={shape} onChange={(event) => setVideoShape(event.target.value)} className="mt-1 block min-h-11 border border-(--border-1) bg-(--card) px-3">
+            <label className="text-sm">Video shape<select value={shape} onChange={(event) => setVideoShape(event.target.value)} className="mt-1 block min-h-11 rounded-(--radius-control) border border-(--border-1) bg-(--card) px-3">
               {videoShapes.map((shape) => <option key={shape} value={shape}>{shapeLabels[shape] ?? "Custom"} · {shape}</option>)}
             </select></label>
-            <a href={`/threads/?${new URLSearchParams({ prompt: `Create a ${shape} video of `, create: "video" })}`} className="inline-flex min-h-11 items-center gap-2 border border-(--border-1) bg-(--inverse) px-4 text-sm text-(--inverse-text)">
+            <a href={`/threads/?${new URLSearchParams({ prompt: `Create a ${shape} video of `, create: "video" })}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-(--border-1) bg-(--primary) px-4 text-sm text-(--primary-text) hover:bg-(--button-primary-hover)">
               <MessageSquare aria-hidden="true" size={14} /> Create in Chat
             </a>
-          </div> : <button type="button" disabled aria-describedby="outputs-video-reason" className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start border border-(--border-1) px-4 text-sm opacity-50 sm:self-auto">
+          </div> : <button type="button" disabled aria-describedby="outputs-video-reason" className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full border border-(--border-1) px-4 text-sm opacity-50 sm:self-auto">
             <MessageSquare aria-hidden="true" size={14} /> Create in Chat
           </button>}
         </section>}
         <nav aria-label="Output types" className="mb-4 flex flex-wrap gap-2">
-          {([["", "All"], ["image", "Images"], ["video", "Videos"], ["document", "Documents"], ["archive", "Run deliverables"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`min-h-11 border border-(--border-1) px-3 text-sm ${filter === value ? "bg-(--panel-2) font-medium" : "bg-(--card)"}`}>{label}</button>)}
+          {([["", "All"], ["image", "Images"], ["video", "Videos"], ["document", "Documents"], ["archive", "Run deliverables"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`min-h-11 rounded-full border border-(--border-1) px-4 text-sm ${filter === value ? "bg-(--panel-2) font-medium" : "bg-(--card)"}`}>{label}</button>)}
         </nav>
         {error ? <LoadErrorState message={error} onRetry={refresh} /> : null}
-        {items === null ? <p role="status" className="py-6 text-sm">Loading outputs…</p> : !items.length && !error ? <div className="border border-dashed border-(--border-1) px-4 py-12 text-center"><h2 className="font-medium">{filter === "document" ? "No documents yet" : "No outputs yet"}</h2><p className="mt-2 text-sm text-(--muted-foreground-2)">{filter === "document" ? "Create a report or a page in Chat to see it here." : "Create an image, generate a document in Chat, or finish a task to see your work here."}</p></div> : null}
+        {items === null ? <p role="status" className="py-6 text-sm">Loading outputs…</p> : !items.length && !error ? <div className="rounded-lg border border-dashed border-(--border-1) px-4 py-12 text-center"><h2 className="font-medium">{filter === "document" ? "No documents yet" : "No outputs yet"}</h2><p className="mt-2 text-sm text-(--muted-foreground-2)">{filter === "document" ? "Create a report or a page in Chat to see it here." : "Create an image, generate a document in Chat, or finish a task to see your work here."}</p></div> : null}
         <ul className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
           {items?.map((item) => <OutputTile key={item.id} item={item} documentsOnly={filter === "document"} onOpenEvidence={onOpenEvidence} />)}
         </ul>
@@ -165,7 +165,7 @@ function OutputTile({ item, documentsOnly, onOpenEvidence }: { item: OutputItem;
         ? <img src={href} alt={item.title} loading="lazy" className="aspect-video w-full bg-white object-contain" />
         : <GeneratedFileIcon kind={fileKind} size={32} />;
       label = generatedFileLabel(fileKind);
-      actions = <a download className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-(--border-1) px-3 text-xs" href={href}><Download size={12} /> Download</a>;
+      actions = <a download className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-(--radius-control) border border-(--border-1) px-3 text-xs" href={href}><Download size={12} /> Download</a>;
     } else {
       const Icon = document?.kind === "page" ? PanelsTopLeft : FileText;
       preview = <Icon aria-hidden="true" size={32} className="text-(--muted-foreground-2)" />;
@@ -179,18 +179,18 @@ function OutputTile({ item, documentsOnly, onOpenEvidence }: { item: OutputItem;
     label = item.media
       ? [`Made with ${item.media.label}`, item.media.aspectRatio, item.media.durationSeconds ? `${item.media.durationSeconds} sec` : null, modeLabels[item.media.mode]].filter(Boolean).join(" · ")
       : archive ? "Run deliverable" : image ? "Image" : "Video";
-    actions = <a download className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-(--border-1) px-3 text-xs" href={item.downloadPath}><Download size={12} /> Download</a>;
+    actions = <a download className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-(--radius-control) border border-(--border-1) px-3 text-xs" href={item.downloadPath}><Download size={12} /> Download</a>;
   }
 
   return (
-    <li className="flex min-w-0 flex-col border border-(--border-1) bg-(--card)">
+    <li className="flex min-w-0 flex-col rounded-lg border border-(--border-1) bg-(--card)">
       <div className="flex min-h-40 items-center justify-center border-b border-(--border-1) bg-(--panel-2)">{preview}</div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <p className="font-medium wrap-anywhere">{item.title}</p>
         <p className="text-xs text-(--muted-foreground-2) wrap-anywhere">{label}</p>
         {!isDocument && item.media?.prompt && <details><summary className="cursor-pointer truncate" title="Expand description">{item.media.prompt}</summary><p className="mt-2 whitespace-pre-wrap wrap-break-word">{item.media.prompt}</p></details>}
         <time dateTime={date.toISOString()} className="text-xs text-(--muted-foreground-2)">{date.toLocaleDateString()}</time>
-        {item.runId && onOpenEvidence ? <button type="button" className="min-h-11 border border-(--border-1) px-3 text-xs" onClick={() => onOpenEvidence(item.runId!)}>Inspect run evidence</button> : null}
+        {item.runId && onOpenEvidence ? <button type="button" className="min-h-11 rounded-full border border-(--border-1) px-4 text-xs" onClick={() => onOpenEvidence(item.runId!)}>Inspect run evidence</button> : null}
         {actions && <div className="mt-auto">{actions}</div>}
       </div>
     </li>

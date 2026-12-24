@@ -52,7 +52,7 @@ const emptyDraft = (): Draft => ({
   context: [],
 });
 
-const pickerButton = "relative inline-flex h-11 min-w-0 items-center gap-1.5 rounded-lg px-2 text-xs font-normal lg:h-8 text-(--muted-foreground-1) transition-colors hover:bg-(--surface-subtle) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
+const pickerButton = "relative inline-flex h-11 min-w-0 items-center gap-1.5 rounded-full px-2 text-xs font-normal lg:h-8 text-(--muted-foreground-1) transition-colors hover:bg-(--surface-subtle) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
 const popoverPanel = "absolute bottom-9 left-0 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-(--border-1) bg-(--card) p-3 shadow-lg";
 const smallInput = "h-8 w-full rounded-md border border-(--border-1) bg-transparent px-2 text-xs text-(--fg) outline-hidden focus:ring-2 focus:ring-(--ring) dark:scheme-dark";
 
@@ -365,7 +365,7 @@ function ComposerSettings({ draft, reviewers, disabled, patch }: { draft: Draft;
           <span className="text-xs text-(--muted-foreground-2)">Status</span>
           <div className="flex gap-1">
             {(["backlog", "todo"] as const).map((status) => (
-              <button key={status} type="button" aria-pressed={draft.status === status} onClick={() => patch({ status })} className={`h-7 rounded-md px-2 text-xs ${draft.status === status ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-1) hover:bg-(--surface-subtle)"}`}>{status === "todo" ? "Todo" : "Backlog"}</button>
+              <button key={status} type="button" aria-pressed={draft.status === status} onClick={() => patch({ status })} className={`h-7 rounded-full px-2 text-xs ${draft.status === status ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-1) hover:bg-(--surface-subtle)"}`}>{status === "todo" ? "Todo" : "Backlog"}</button>
             ))}
           </div>
         </div>
@@ -373,7 +373,7 @@ function ComposerSettings({ draft, reviewers, disabled, patch }: { draft: Draft;
           <span className="text-xs text-(--muted-foreground-2)">Priority</span>
           <div className="flex flex-wrap gap-1">
             {(["none", "low", "medium", "high", "urgent"] as const).map((priority) => (
-              <button key={priority} type="button" aria-pressed={draft.priority === priority} onClick={() => patch({ priority })} className={`h-7 rounded-md px-2 text-xs capitalize ${draft.priority === priority ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-1) hover:bg-(--surface-subtle)"}`}>{priority}</button>
+              <button key={priority} type="button" aria-pressed={draft.priority === priority} onClick={() => patch({ priority })} className={`h-7 rounded-full px-2 text-xs capitalize ${draft.priority === priority ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-1) hover:bg-(--surface-subtle)"}`}>{priority}</button>
             ))}
           </div>
         </div>
@@ -554,7 +554,7 @@ export function WorkQuickAdd({
               return (
                 <div key={submission.id} className="flex items-center justify-between gap-3 rounded-md border border-(--border-1) bg-(--surface-subtle) px-3 py-2">
                   <p role="alert" className="min-w-0 text-xs text-red-600 dark:text-red-400">Couldn’t add “{title}”. {failureMessage}</p>
-                  <button type="button" disabled={disabled || submission.retrying} aria-label={`${submission.retrying ? "Retrying" : "Retry"} ${title}`} onClick={() => void retrySubmission(submission)} className="inline-flex h-7 items-center gap-1 rounded-md bg-(--card) px-2 text-xs text-(--fg) shadow-sm disabled:opacity-50">
+                  <button type="button" disabled={disabled || submission.retrying} aria-label={`${submission.retrying ? "Retrying" : "Retry"} ${title}`} onClick={() => void retrySubmission(submission)} className="inline-flex h-7 items-center gap-1 rounded-full bg-(--card) px-2 text-xs text-(--fg) shadow-sm disabled:opacity-50">
                     {submission.retrying ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
                     {submission.retrying ? "Retrying…" : "Retry"}
                   </button>

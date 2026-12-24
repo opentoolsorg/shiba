@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { validateUiAnswer, type UiAnswer, type UiBlock } from "@shiba/shared";
 import { ConnectAppCard } from "./ConnectAppCard";
+import { fieldClass, primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 export interface UiBlockCardProps {
   runId: string;
@@ -11,8 +12,8 @@ export interface UiBlockCardProps {
   sessionId?: string;
 }
 
-const buttonClass = "min-h-9 rounded border border-(--border-1) px-3 py-1 text-sm disabled:opacity-50";
-const inputClass = "rounded border border-(--border-1) bg-(--bg) px-2 py-1 text-sm";
+const buttonClass = viewButtonClass;
+const inputClass = fieldClass;
 
 export function UiBlockCard(props: UiBlockCardProps) {
   const candidate = props.block as Partial<UiBlock> | null;
@@ -114,7 +115,7 @@ function InteractiveUiBlockCard({ runId, block, fallbackText, status = "pending"
                 : field.kind === "textarea" ? <textarea className={inputClass} required={field.required} placeholder={field.placeholder} maxLength={field.maxLength} value={String(shownValues[field.id] ?? "")} onChange={(event) => setValues({ ...values, [field.id]: event.target.value })} />
                   : <input className={inputClass} type="text" required={field.required} placeholder={field.placeholder} maxLength={field.maxLength} value={String(shownValues[field.id] ?? "")} onChange={(event) => setValues({ ...values, [field.id]: event.target.value })} />}
           </label>)}
-          <button className={buttonClass} type="submit">{block.submitLabel}</button>
+          <button className={primaryButtonClass} type="submit">{block.submitLabel}</button>
         </form> : null}
       </fieldset>
       {staged && !disabled ? <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Destructive confirmation">

@@ -11,9 +11,17 @@ export async function selectRepositoryTask(page) {
   await taskComposer.or(draft).or(startThread).first().waitFor({ state: "visible" });
   if (await startThread.isVisible()) await startThread.click();
   await taskComposer.or(draft).first().waitFor({ state: "visible" });
-  if (!(await taskComposer.isVisible())) {
-    if (!(await draft.first().inputValue()).trim()) await draft.first().fill("Prepare a repository task");
-    await page.getByRole("button", { name: "Turn into task", exact: true }).filter({ visible: true }).first().click();
+  // A reopened thread can change from the chat composer to its remembered task composer during these
+  // steps, so a step that finds no draft looks again.
+  const deadline = Date.now() + 30_000, timeout = 2_000;
+  while (!(await taskComposer.isVisible())) {
+    try {
+      if (!(await draft.first().inputValue({ timeout })).trim()) await draft.first().fill("Prepare a repository task", { timeout });
+      await page.getByRole("button", { name: "Turn into task", exact: true }).filter({ visible: true }).first().click({ timeout });
+      await taskComposer.waitFor({ state: "visible", timeout });
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+    }
   }
   const skip = page.getByRole("button", { name: "Skip for now", exact: true });
   if (await skip.isVisible()) await skip.click();

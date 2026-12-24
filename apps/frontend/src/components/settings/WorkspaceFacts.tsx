@@ -87,7 +87,7 @@ export function WorkspaceFactsSettings(): JSX.Element {
                     </p>
                   </div>
                   <button type="button" aria-label={`Delete fact ${fact.id}`} disabled={busy} onClick={() => void remove(fact)}
-                    className="border border-(--border-1) px-3 py-2 text-xs font-mono text-(--destructive) hover:bg-(--secondary) disabled:opacity-50">
+                    className="rounded-full border border-(--border-1) px-3 py-2 text-xs font-mono text-(--destructive) hover:bg-(--secondary) disabled:opacity-50">
                     Delete
                   </button>
                 </li>

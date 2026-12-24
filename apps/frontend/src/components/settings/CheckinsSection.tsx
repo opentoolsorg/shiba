@@ -19,8 +19,8 @@ const WEEKDAYS: Array<{ day: CheckinWeekday; short: string; long: string }> = [
   { day: 0, short: "Sun", long: "Sunday" },
 ];
 const INPUT = "min-h-11 rounded-md border border-(--border-2) bg-(--input) px-3 text-sm text-(--fg)";
-const PRIMARY = "min-h-11 shrink-0 rounded-lg bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-60";
-const SECONDARY = "min-h-11 shrink-0 rounded-lg border border-(--border-1) px-4 text-sm font-semibold text-(--fg) disabled:opacity-60";
+const PRIMARY = "min-h-11 shrink-0 rounded-full bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-60";
+const SECONDARY = "min-h-11 shrink-0 rounded-full border border-(--border-1) px-4 text-sm font-semibold text-(--fg) disabled:opacity-60";
 
 function browserTimeZone(): string {
   try {

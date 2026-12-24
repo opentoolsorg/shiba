@@ -50,7 +50,7 @@ export function RunDeliverables({
       className="border-t border-(--border-1) pt-3 flex flex-col gap-2"
     >
       <h4 className="text-xs font-semibold text-(--fg)">Deliverables</h4>
-      {onOpenEvidence ? <button type="button" className="min-h-11 self-start border border-(--border-1) px-3 text-xs" onClick={() => onOpenEvidence(runId)}>Inspect run evidence</button> : null}
+      {onOpenEvidence ? <button type="button" className="min-h-11 self-start rounded-full border border-(--border-1) px-4 text-xs" onClick={() => onOpenEvidence(runId)}>Inspect run evidence</button> : null}
       <p className="text-xs text-(--muted-foreground-2)">
         Captured files pass presence and size checks, with JSON syntax checked when applicable.
         Review their content before using or publishing it.

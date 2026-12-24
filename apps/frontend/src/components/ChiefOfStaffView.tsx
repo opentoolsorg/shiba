@@ -22,8 +22,8 @@ export interface ChiefOfStaffViewProps {
 
 const MUTED = "text-(--muted-foreground-2)";
 const CARD = "rounded-card border border-(--border-1) bg-(--card) shadow-card";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-full border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-full border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", onOpenChief, onOpenApprovals, onOpenOutputs, onOpenEmployee, loading = false, error = null, onRetry }: ChiefOfStaffViewProps): JSX.Element {
   const userName = user?.name?.trim();

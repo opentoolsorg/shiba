@@ -13,7 +13,7 @@ const STATUS: Record<HandoffCardStatus, { tone: ChipTone; label: string }> = {
   reported: { tone: "ok", label: "Done" },
   cancelled: { tone: "neutral", label: "Cancelled" },
 };
-const QUIET_ACTION = "inline-flex min-h-11 items-center rounded-lg px-2 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const QUIET_ACTION = "inline-flex min-h-11 items-center rounded-full px-2 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 export function handoffReason(body: string): string | null {
   const marker = " · because ";

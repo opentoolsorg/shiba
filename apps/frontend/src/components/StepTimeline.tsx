@@ -420,7 +420,7 @@ export function StepTimeline({
                   type="button"
                   onClick={() => onStarter?.(starter.task)}
                   style={{ "--enter-delay": `${150 + starterIndex * 60}ms` } as CSSProperties}
-                  className="inline-flex items-center gap-1.5 text-xs text-(--fg) bg-(--card) hover:bg-(--secondary) border border-(--border-1) rounded-button px-3 py-1.5 touch:min-h-11 transition-colors active:scale-95 animate-enter"
+                  className="inline-flex items-center gap-1.5 text-xs text-(--fg) bg-(--card) hover:bg-(--secondary) border border-(--border-1) rounded-full px-3 py-1.5 touch:min-h-11 transition-colors active:scale-95 animate-enter"
                 >
                   <span aria-hidden="true"><starter.icon className="w-3.5 h-3.5" strokeWidth={2} /></span>
                   {starter.label}

@@ -122,7 +122,7 @@ export function SwarmDeskView({
               type="button"
               onClick={handleApply}
               disabled={isApplyDisabled}
-              className="bg-(--primary) text-(--primary-text) hover:bg-[color-mix(in_oklch,var(--primary)_88%,black)] min-h-9 rounded-button text-xs font-semibold px-4 py-1.5 flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none"
+              className="bg-(--primary) text-(--primary-text) hover:bg-[color-mix(in_oklch,var(--primary)_88%,black)] min-h-9 rounded-full text-xs font-semibold px-4 py-1.5 flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none"
             >
               Use as task
             </button>
@@ -138,7 +138,7 @@ export function SwarmDeskView({
           onChange={(event) => setSearch(event.target.value)}
           className="w-full min-h-11 bg-(--card) border border-(--border-2) rounded-button px-3 text-sm text-(--fg) placeholder-(--muted-foreground-3) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
         />
-        {selectedCard ? <section aria-label="Selected run summary" className="border border-(--border-2) bg-(--card) p-4"><h3 className="text-sm font-semibold">{selectedCard.title}</h3><p className="mt-1 text-xs text-(--muted-foreground-2)">{selectedCard.repoUrl} · {selectedCard.baseBranch} · {selectedCard.status}</p><p className="mt-2 text-xs">{selectedCard.task}</p>{selectedCard.pullUrl ? <a className="mt-2 inline-block text-xs underline" href={selectedCard.pullUrl}>Pull request</a> : null}</section> : null}
+        {selectedCard ? <section aria-label="Selected run summary" className="rounded-(--radius-card) border border-(--border-2) bg-(--card) p-4"><h3 className="text-sm font-semibold">{selectedCard.title}</h3><p className="mt-1 text-xs text-(--muted-foreground-2)">{selectedCard.repoUrl} · {selectedCard.baseBranch} · {selectedCard.status}</p><p className="mt-2 text-xs">{selectedCard.task}</p>{selectedCard.pullUrl ? <a className="mt-2 inline-block text-xs underline" href={selectedCard.pullUrl}>Pull request</a> : null}</section> : null}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
           {SWARM_LANES.map((lane) => {
             const cards: SwarmCard[] = desk[lane].filter((card) =>
@@ -153,7 +153,7 @@ export function SwarmDeskView({
                 className="paper-window rounded-button overflow-hidden flex flex-col"
               >
                 <header className="bez-titlebar">
-                  <h3 className="text-[12px] font-mono">
+                  <h3 className="text-[12px]">
                     {laneLabel}
                   </h3>
                   <span className="text-[12px] font-mono text-white/90">
@@ -184,7 +184,7 @@ export function SwarmDeskView({
                             {card.title}
                           </h4>
                           <div className="flex flex-wrap items-center gap-2 text-[12px] text-(--muted-foreground-2)">
-                            {card.issueRef ? <span className="font-mono border border-(--border-2) px-1.5 py-0.5">{card.issueRef}</span> : null}
+                            {card.issueRef ? <span className="font-mono rounded-full border border-(--border-2) px-1.5 py-0.5">{card.issueRef}</span> : null}
                             <span>{formatRunAge(card.updatedAt, Date.now())}</span>
                             {card.costUsd != null ? <span>${card.costUsd.toFixed(2)}</span> : null}
                           </div>
@@ -201,7 +201,7 @@ export function SwarmDeskView({
 
                           {/* Screenshot preview if present */}
                           {typeof card.screenshotUrl === "string" && card.screenshotUrl.trim().length > 0 ? (
-                            <div className="border border-(--border-1) overflow-hidden bg-(--bg)">
+                            <div className="rounded-lg border border-(--border-1) overflow-hidden bg-(--bg)">
                               <img
                                 src={card.screenshotUrl}
                                 alt="Run preview"
@@ -221,13 +221,13 @@ export function SwarmDeskView({
                                 type="button"
                                 onClick={() => handleShare(card.runId)}
                                 disabled={isSharing}
-                                className="text-[12px] font-mono font-medium text-(--text-link) hover:text-(--text-link) border border-(--border-1) hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--card) px-2.5 py-1 rounded-button transition-colors disabled:opacity-50 motion-reduce:transition-none"
+                                className="text-[12px] font-mono font-medium text-(--text-link) hover:text-(--text-link) border border-(--border-1) hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--card) px-2.5 py-1 rounded-full transition-colors disabled:opacity-50 motion-reduce:transition-none"
                               >
                                 {isSharing ? "Sharing..." : "Share"}
                               </button>
                               {lane === "needs_review" && onResolve ? (
                                 <button type="button" onClick={() => handleResolve(card.runId)} disabled={Boolean(resolving[card.runId])}
-                                  className="min-h-11 text-[12px] font-mono text-(--text-link) border border-(--border-2) px-2 rounded-button disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
+                                  className="min-h-11 text-[12px] font-mono text-(--text-link) border border-(--border-2) px-2 rounded-full disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
                                   {resolving[card.runId] ? "Resolving..." : "Mark resolved"}
                                 </button>
                               ) : null}
@@ -244,7 +244,7 @@ export function SwarmDeskView({
                                 {shareError}
                               </div>
                             ) : null}
-                            {resolveErrors[card.runId] ? <div role="alert" className="text-[12px] font-mono text-(--destructive) border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 break-all">{resolveErrors[card.runId]}</div> : null}
+                            {resolveErrors[card.runId] ? <div role="alert" className="text-[12px] font-mono text-(--destructive) rounded-lg border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 break-all">{resolveErrors[card.runId]}</div> : null}
                           </div>
                         </article>
                       );

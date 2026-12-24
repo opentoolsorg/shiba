@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import type { ReportSlackIntent, ReportSlackState } from "@shiba/shared";
 import { ReportSlackClient } from "../report-slack-client";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { fieldClass, viewButtonClass } from "./ui/button-classes";
 
-const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
-const FIELD = "mt-1 min-h-11 min-w-0 w-full border border-(--input-line) bg-(--paper) px-3 py-2 text-xs";
+const BUTTON = viewButtonClass;
+const FIELD = `mt-1 ${fieldClass}`;
 type Props = { workspaceId: string; libraryId: string; report: { id: string; reportHash: string; expiresAt: number }; onClose: () => void };
 export function ReportSlackDisclosure(props: Props): JSX.Element {
   return <ReportSlackDisclosureContent key={`${props.workspaceId}:${props.libraryId}:${props.report.id}:${props.report.reportHash}`} {...props} />;
@@ -75,7 +76,7 @@ function ReportSlackDisclosureContent({ workspaceId, libraryId, report, onClose 
       action === "disclose" ? "Creator disclosure consent recorded. A separate human approval and send is still required." : action === "cancel" ? "Disclosure draft cancelled. Nothing is sent by this cancellation."
         : "Delivery status returned. Only a sent receipt confirms Slack accepted the message; unknown outcomes are not retried.");
   };
-  return <section aria-label="Review report disclosure to Slack" className="mt-4 min-w-0 border border-(--line) bg-(--card) p-4 text-xs">
+  return <section aria-label="Review report disclosure to Slack" className="mt-4 min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card) p-4 text-xs">
     <header className="flex flex-wrap justify-between gap-2"><h5 className="font-semibold">Separate report disclosure to Slack</h5><button type="button" className={BUTTON} disabled={busy} onClick={onClose}>Close Slack disclosure</button></header>
     <p className="mt-3">The report remains private until you explicitly disclose it. Source connection ownership, native identity, configured room policy and exact destination are checked separately. Generating a report never creates or sends a Slack message.</p>
     <button type="button" className={`${BUTTON} mt-3`} disabled={busy} onClick={() => { void perform((signal) => client.read(signal), "Current disclosure state refreshed. No send was retried."); }}>Refresh Slack disclosure state</button>

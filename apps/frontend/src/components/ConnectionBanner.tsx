@@ -31,7 +31,7 @@ export function ConnectionBanner({
       <button
         type="button"
         onClick={onRetry}
-        className="shrink-0 touch:min-h-11 px-3 py-1 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-(--card) text-(--destructive-fg) font-medium hover:bg-(--destructive-soft) transition-colors"
+        className="shrink-0 touch:min-h-11 px-3 py-1 rounded-full border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-(--card) text-(--destructive-fg) font-medium hover:bg-(--destructive-soft) transition-colors"
       >
         Retry now
       </button>

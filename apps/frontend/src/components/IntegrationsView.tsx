@@ -84,7 +84,7 @@ function IntegrationRow({
           href={action.href}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 self-start rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-full border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </a>
@@ -92,7 +92,7 @@ function IntegrationRow({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 self-start rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-full border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </button>
@@ -223,7 +223,7 @@ export function IntegrationsView({ initialPart, ...props }: IntegrationsViewProp
     moved.current = false;
   }, [part]);
 
-  if (!props.workspaceId && props.allowPersonalScope === false) return <section aria-label="Workspace app setup unavailable" className="p-4 text-(--ink)"><h2 className="text-xl">Select a workspace for app setup</h2><p className="mt-2 text-sm">Personal integration setup is unavailable for this session. Choose an active team workspace to view explicitly shared accounts.</p>{props.onChooseWorkspace && <button type="button" className="mt-4 min-h-11 border border-(--line) px-3 text-xs" onClick={props.onChooseWorkspace}>Choose a workspace</button>}</section>;
+  if (!props.workspaceId && props.allowPersonalScope === false) return <section aria-label="Workspace app setup unavailable" className="p-4 text-(--ink)"><h2 className="text-xl">Select a workspace for app setup</h2><p className="mt-2 text-sm">Personal integration setup is unavailable for this session. Choose an active team workspace to view explicitly shared accounts.</p>{props.onChooseWorkspace && <button type="button" className="mt-4 min-h-11 rounded-full border border-(--line) px-4 text-xs" onClick={props.onChooseWorkspace}>Choose a workspace</button>}</section>;
 
   const scopeKey = `${props.actorId}:${props.workspaceId ?? ""}:${props.workspaceRole}`;
   const workspaceLabel = props.workspaceId ? props.workspaceName ?? "Workspace" : "Personal";
@@ -270,7 +270,7 @@ const PART_WORDS: Partial<Record<AppsPart, { title: string; line: string }>> = {
 };
 
 const BackToApps = (): JSX.Element => (
-  <AppsPartLink part={null} className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-button px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) touch:min-h-11">
+  <AppsPartLink part={null} className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) touch:min-h-11">
     <ArrowLeft className="size-3.5" aria-hidden="true" />Back to Apps
   </AppsPartLink>
 );
@@ -296,7 +296,7 @@ function WorkspacePluginImport({ workspaceId }: { workspaceId: string }): JSX.El
   const [manifestNotice, setManifestNotice] = useState<AgentPackageTranslationNotice | null>(null);
   const [message, setMessage] = useState("");
   return <>
-    {message ? <p role="status" className="border border-(--border-1) bg-(--panel) p-2 text-xs">{message}</p> : null}
+    {message ? <p role="status" className="rounded-lg border border-(--border-1) bg-(--panel) p-2 text-xs">{message}</p> : null}
     {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
     <AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
   </>;
@@ -812,7 +812,7 @@ function PersonalIntegrationsView({
                   input.scrollIntoView({ behavior: "smooth", block: "center" });
                 }
               }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-button bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:opacity-90"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-(--primary) px-3 text-xs font-medium text-(--primary-text) hover:bg-(--button-primary-hover) shadow-card"
             >
               <Search className="size-3.5" aria-hidden="true" /> Search apps
             </button>
@@ -896,8 +896,8 @@ function PersonalIntegrationsView({
             <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-(--muted-foreground-2)">Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.</p>
             {onOpenSettings && onNavigate ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-button border border-(--border-1) bg-(--button) px-3 text-xs font-medium text-(--fg) hover:bg-(--button-hover)">Review app setup</button>
-                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-button border border-(--border-1) bg-(--button) px-3 text-xs font-medium text-(--fg) hover:bg-(--button-hover)">Review employee permissions</button>
+                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-full border border-(--border-1) bg-(--button) px-3 text-xs font-medium text-(--fg) hover:bg-(--button-hover)">Review app setup</button>
+                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-full border border-(--border-1) bg-(--button) px-3 text-xs font-medium text-(--fg) hover:bg-(--button-hover)">Review employee permissions</button>
               </div>
             ) : null}
           </section>
@@ -911,10 +911,10 @@ function PersonalIntegrationsView({
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {AGENT_TEMPLATES.map((template) => (
                     <article key={template.id} className="flex min-h-44 flex-col rounded-card border border-(--border-1) bg-(--panel) p-4">
-                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-(--border-1) px-2 py-0.5 font-mono text-[12px] uppercase text-(--muted-foreground-2)">{template.categories[0]}</span></div>
+                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="rounded-full border border-(--border-1) px-2 py-0.5 font-mono text-[12px] uppercase text-(--muted-foreground-2)">{template.categories[0]}</span></div>
                       <p className="mt-2 text-xs leading-relaxed text-(--muted-foreground-2)">{template.description}</p>
                       <p className="mt-3 font-mono text-[12px] text-(--muted-foreground-2)">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
-                      <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-(--primary) px-3 pt-0 text-xs font-semibold text-(--text-link) disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
+                      <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center rounded-full border border-(--primary) px-4 pt-0 text-xs font-semibold text-(--text-link) disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
                     </article>
                   ))}
                 </div>
@@ -926,7 +926,7 @@ function PersonalIntegrationsView({
             <div className="mx-auto max-w-4xl rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card">
               <h3 className="text-sm font-semibold">Import a static agent package</h3>
               <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">Works the same in a local self-hosted Worker and a cloud deployment because translation uses the same authenticated `/api/employee-bundles/manifest-preview` route. Remote MCP entries are requirements only until you connect and grant them separately.</p>
-              {marketplaceMessage ? <p role="status" className="mt-3 border border-(--border-1) bg-(--panel) p-2 text-xs">{marketplaceMessage}</p> : null}
+              {marketplaceMessage ? <p role="status" className="mt-3 rounded-lg border border-(--border-1) bg-(--panel) p-2 text-xs">{marketplaceMessage}</p> : null}
               {bundleRecipe ? <EmployeeBundleReview recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMarketplaceMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
               <AgentPackageManifestImport onTranslated={(recipe, notice) => { setMarketplaceMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
             </div>
@@ -941,7 +941,7 @@ function PersonalIntegrationsView({
               ].map(([title, copy]) => <article key={title} className="rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-2 text-xs leading-relaxed text-(--muted-foreground-2)">{copy}</p></article>)}
               <div className="md:col-span-3 rounded-card border border-(--border-1) bg-(--panel) p-4">
                 <p className="text-xs text-(--muted-foreground-2)">Memory is built in and user-controlled. It is available in local and cloud deployments through the same Worker memory APIs; there is no third-party memory plugin runtime yet.</p>
-                <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 border border-(--primary) px-3 text-xs font-semibold text-(--text-link) disabled:opacity-50">Open Memory</button>
+                <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 rounded-full border border-(--primary) px-4 text-xs font-semibold text-(--text-link) disabled:opacity-50">Open Memory</button>
               </div>
             </div>
           </div>
@@ -1166,8 +1166,8 @@ function PersonalIntegrationsView({
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover)">Review app setup</button>
-                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover)">Review employee permissions</button>
+                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover)">Review app setup</button>
+                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-full border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover)">Review employee permissions</button>
                 </div>
               </section>
               <WorkspaceConnectorsPanel bindingInputs={bindingInputs} actorId={actorId} onManagePermissions={() => onNavigate?.("employee-tools")} onChooseWorkspace={onChooseWorkspace} onChanged={() => setCatalogRefresh((value) => value + 1)} />

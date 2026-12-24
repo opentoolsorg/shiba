@@ -22,14 +22,14 @@ export function ClearConversationDialog({
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
-            className="px-4 py-2 rounded-(--radius-button) text-sm font-medium text-(--muted-foreground-2) hover:text-(--fg) bg-(--card) border border-(--border-1) transition-colors"
+            className="px-4 py-2 rounded-full text-sm font-medium text-(--muted-foreground-2) hover:text-(--fg) bg-(--card) border border-(--border-1) transition-colors"
             onClick={onCancel}
           >
             Cancel
           </button>
           <button
             type="button"
-            className="px-4 py-2 rounded-(--radius-button) text-sm font-semibold text-(--destructive-text) bg-(--destructive) hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-card"
+            className="px-4 py-2 rounded-full text-sm font-semibold text-(--destructive-text) bg-(--destructive) hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-card"
             onClick={onConfirm}
           >
             Yes, Clear History

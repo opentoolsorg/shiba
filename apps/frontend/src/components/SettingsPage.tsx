@@ -252,7 +252,7 @@ function SettingsSectionSwitcher({ active, team, hiddenOnDesktop, onSelect, onOp
         type="button"
         aria-pressed={advancedOpen}
         onClick={toggleAdvanced}
-        className="min-h-11 shrink-0 rounded-lg border border-(--border-1) px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) aria-pressed:bg-(--secondary-hover) aria-pressed:text-(--fg)"
+        className="min-h-11 shrink-0 rounded-full border border-(--border-1) px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) aria-pressed:bg-(--secondary-hover) aria-pressed:text-(--fg)"
       >
         Advanced
       </button>
@@ -355,7 +355,7 @@ function PersonalWorkspaceNotice({
       {onOpenPersonalWorkspace ? <button
         type="button"
         onClick={onOpenPersonalWorkspace}
-        className="mt-4 min-h-11 rounded-lg border border-(--border-1) px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+        className="mt-4 min-h-11 rounded-full border border-(--border-1) px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
       >
         Switch to personal workspace
       </button> : null}
@@ -420,7 +420,7 @@ export function SettingsPage({
             type="button"
             onClick={onBack}
             // The computer has the menu beside this page.
-            className="lg:hidden h-11 sm:h-7 touch:h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
+            className="lg:hidden h-11 sm:h-7 touch:h-11 px-2.5 rounded-full border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
           >
             Back to app
           </button>

@@ -38,7 +38,7 @@ const VIEWS: Array<{ id: ExtensionSkillView; label: string }> = [
   { id: "archived", label: "Archived" },
 ];
 
-const QUIET = "inline-flex min-h-11 items-center rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const QUIET = "inline-flex min-h-11 items-center rounded-full px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 interface FormValues {
   name: string;
@@ -456,7 +456,7 @@ function SkillDialog({
                   onClick={() =>
                     void scopeAction(() => onMove(skill, scope === "workspace" ? "personal" : "workspace"))
                   }
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                 >
                   {scope === "workspace" ? <UserRound className="size-3.5" /> : <Users className="size-3.5" />}
                   {scope === "workspace" ? "Move to Personal" : "Share to Workspace"}
@@ -468,7 +468,7 @@ function SkillDialog({
                       type="button"
                       disabled={actionBusy}
                       onClick={() => void scopeAction(() => onRestore(skill))}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                     >
                       <RotateCcw className="size-3.5" /> Restore
                     </button>
@@ -478,7 +478,7 @@ function SkillDialog({
                       type="button"
                       disabled={actionBusy}
                       onClick={() => void scopeAction(() => onArchive(skill))}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                     >
                       <Archive className="size-3.5" /> Archive
                     </button>
@@ -561,7 +561,7 @@ function SkillDialog({
                 type="button"
                 onClick={() => void deleteSkill()}
                 disabled={deleting}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
               >
                 {deleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                 Delete
@@ -571,7 +571,7 @@ function SkillDialog({
 
           <div className="flex items-center gap-2">
             {error ? <span role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
-            <DialogClose className="inline-flex min-h-11 items-center rounded-md border border-(--border-1) px-3 text-xs font-medium text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
+            <DialogClose className="inline-flex min-h-11 items-center rounded-full border border-(--border-1) px-3 text-xs font-medium text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
               Cancel
             </DialogClose>
             {canEdit ? (
