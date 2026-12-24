@@ -170,6 +170,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A self-hosted installation no longer sends invitation, email check and password emails with Shiba's own address, which Cloudflare refuses there. Set `BETTER_AUTH_VERIFICATION_FROM` in `.env`; setup now asks for it. While it is empty, these emails stay off and no address is blocked.
 - A chat that is in task mode opens with its task box at once. Before, it could first show the message box of a normal chat for a moment.
 - On a phone, the page stays when the menu does not load. The menu's place shows what happened and a **Reload** button. Before, an error page replaced the whole dashboard.
 - Small faults on the dashboard. **Ask** shows at once on a new task of an AI employee, and the Tasks tab of an employee shows the full task names. An old link to an employee opens in the team that is open and never changes the workspace. **Account** starts from your saved name, not your email. An employee has the same face on every page. **Create employee** says what is missing. **Files** lists **Pages** only when the deployment has them.

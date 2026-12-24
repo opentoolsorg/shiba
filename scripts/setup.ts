@@ -170,6 +170,9 @@ for (const [name, hint] of [
   await ask(name, hint);
 }
 
+console.log("\n== Account emails (invitations, email checks and password resets) ==");
+await ask("BETTER_AUTH_VERIFICATION_FROM", "sender address that you verified in Cloudflare Email Sending (blank = these emails stay off)");
+
 console.log("\n== Agent mailbox (inbound email identity for runs) ==");
 await ask("AGENT_MAILBOX", "address the agent uses to sign up/receive OTPs", "dev@tryshiba.dev");
 save();

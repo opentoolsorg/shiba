@@ -220,7 +220,8 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     ...(preview || locked ? {} : { send_email }),
     vars: {
       ...base.vars,
-      ...(preview ? { SHIBA_PREVIEW_COMMIT: input.previewCommit ?? "" } : present(env, OPERATOR_VARS)),
+      // The committed sender belongs to the hosted app. Cloudflare refuses it in another account, and refused emails block the recipient.
+      ...(preview ? { SHIBA_PREVIEW_COMMIT: input.previewCommit ?? "" } : { BETTER_AUTH_VERIFICATION_FROM: "", ...present(env, OPERATOR_VARS) }),
       WORKER_HOSTNAME: deployment.workerHost,
       BETTER_AUTH_URL: `https://${deployment.workerHost}`,
       // REQUIRE_ACCESS without ACCESS_AUD trusts a client-sent Access email header, so only pair them.

@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
 import { useLiveRead, useWorkspaceEvents } from "../state/workspace-events";
-import { createCompletionDrivenPoll, POLL_REQUEST_TIMEOUT_MS } from "../polling";
+import { createCompletionDrivenPoll, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "../polling";
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
 import { reuseSame } from "../same-answer";
 import { roomLinkUrl } from "../room-links";
@@ -745,7 +745,7 @@ function ScopedCollaborationView({
           loseRoomAccess(selected);
         } else if (!cancelled) {
           if (selected) setDetailFailureRoomId(selected);
-          setError(cause instanceof Error ? cause.message : String(cause));
+          setError(readErrorText(cause, "Could not reach Shiba. Check your connection and try again."));
           setRetryableError(true);
         }
       }

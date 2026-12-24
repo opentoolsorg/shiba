@@ -13,7 +13,7 @@ import {
 } from "../team-workspaces-client";
 import { forgetAnswers, keepAnswer, recallAnswer } from "../last-answers";
 import { markChecklistDone } from "../onboarding-checklist";
-import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "../polling";
 import { WorkspaceAiPanel } from "./WorkspaceAiPanel";
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 import { confirmAction } from "./ui/ConfirmDialog";
@@ -229,7 +229,7 @@ function TeamWorkspaceSurface({
         setWorkspace(null);
         setCreatedLink(null);
         setLoadFailed(timeout.aborted || !lostWorkspaceAccess(cause));
-        setError(cause instanceof Error ? cause.message : "Workspace unavailable.");
+        setError(readErrorText(cause, "Workspace unavailable."));
         if (cause instanceof TeamWorkspaceRequestError && [401, 403, 404].includes(cause.status))
           onChanged?.();
       }

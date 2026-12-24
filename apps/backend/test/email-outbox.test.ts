@@ -76,4 +76,17 @@ describe("email outbox", () => {
     });
     expect(f.sqlite.prepare("SELECT status FROM email_outbox WHERE outbox_id = ?").get(outboxId)?.status).toBe("failed");
   });
+
+  it("does not block a recipient while the operator has no sender", async () => {
+    const f = fixture();
+    const mail = { kind: "verification", to: "waiting@example.test", meta: { url: "https://mail.example.test/api/auth/verify-email" } } as const;
+    f.env.BETTER_AUTH_VERIFICATION_FROM = "";
+    const outboxId = await enqueueTransactionalEmail(f.env, mail);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await expect(deliverEmailOutboxMessage(f.env, { outboxId: outboxId! })).rejects.toThrow("sender is not configured");
+    }
+    f.env.BETTER_AUTH_VERIFICATION_FROM = "auth@example.test";
+    expect(await enqueueTransactionalEmail(f.env, mail)).toMatch(/^eml_/);
+    expect(f.send).toHaveBeenCalledTimes(1);
+  });
 });

@@ -41,7 +41,7 @@ On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a
 
 - **Memory only.** The answers live in the open tab. A reload starts empty.
 - **Same account.** The session check names the account. Another account, or the sign-in screen, removes all answers. Each key also names the workspace.
-- **The server decides.** The new answer always replaces the last one. A refused or failed read removes it, except a failed app list, which stays when the accounts still load.
+- **The server decides.** The new answer always replaces the last one. A refused or failed read removes it, except a failed app list, which stays when the accounts still load. A read that gets no answer in 20 seconds is not a refusal: the kept answer stays, and the next read decides.
 - **Typed text stays.** A form that opens on the last answer keeps what a person typed when a newer answer comes. A read that started before a save never replaces the saved values. Another workspace opens a new Settings page.
 - **Chats count as read later.** A chat from the last visit has `fromLastVisit`. Unread marks and read marks wait until the server shows the chat again.
 
@@ -152,7 +152,7 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 ## Notes for AI
 
 - To make a page use `last-answers.ts`, put the account and the workspace in the key, and call `forgetAnswers` when a read is refused. For a form, remount it when the version changes, so old text is never saved over new text.
-- Do not use `reuseSame` for the runs in `src/state/retained-runs.ts` and the approvals in `src/state/tool-approvals.ts`. Work compares those objects to see that the server answered again.
+- Do not use `reuseSame` for the runs in `src/state/retained-runs.ts` and the approvals in `src/state/approvals.ts`. Work compares those objects to see that the server answered again.
 - To add an early read, add its address to `browser/session-bootstrap.ts` and let its first reader call `fetchEarly`. Add only a read that every page of that workspace makes at start. Otherwise the request is wasted.
 - The runs summary is early because it decides whether the setup guide opens by itself. When it comes after the setup progress, the guide opens and closes again, and the thread behind it loads twice.
 - Do not import `src/app.tsx`, or a file that imports it, from `dashboard-start.tsx` or from the router. A static import puts the dashboard back in the sign-in screen.

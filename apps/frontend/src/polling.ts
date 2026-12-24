@@ -15,6 +15,11 @@ export interface PollPauseSource {
 /** A request that never answers would stop its poll, so a polled read gives up after this time. */
 export const POLL_REQUEST_TIMEOUT_MS = 20_000;
 
+/** The text to show for a failed read. The browser's own text for the time limit, "signal timed out", helps nobody. */
+export function readErrorText(cause: unknown, fallback: string): string {
+  return cause instanceof Error && cause.name !== "TimeoutError" ? cause.message : fallback;
+}
+
 export interface CompletionDrivenPollOptions {
   /** Delay between one load settling and the next load starting. */
   intervalMs: number;

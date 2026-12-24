@@ -247,7 +247,7 @@ export function useTeamWorkspaceDirectory({
     } catch (cause) {
       if (active())
         // No answer is not a refusal: an open workspace stays, and the next read decides.
-        setState((previous) => timeout.aborted && previous.verified ? previous : ({
+        setState((previous) => timeout.aborted && previous.verified ? { ...previous, loading: false } : ({
           verified: false,
           scope,
           workspaces: [],

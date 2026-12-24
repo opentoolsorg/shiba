@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { ConnectedComputer, PairingTokenResponse } from "@shiba/shared";
 import { currentPersonalAccounts, PersonalExecutionClient, personalGrantAvailable, type PersonalExecutionGrant } from "../personal-execution-client";
 import { isDesktopShell } from "../desktop-status";
-import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
+import { createCompletionDrivenPoll, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { PersonalExecutionControls } from "./PersonalExecutionControls";
 
 const FIELD = "mt-1 min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) p-2 text-sm";
@@ -73,7 +73,8 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
     // What expires must do so on time, also while a read is slow.
     const clock = window.setInterval(() => setNow(Date.now()), 5_000);
     const load = () => { setNow(Date.now()); if (!operating.current && poll.current) return reload(); };
-    const reads = createCompletionDrivenPoll({ intervalMs: 5_000, load, pause: documentVisibilityPause() });
+    // Also in a hidden tab: an account counts as offline without a fresh read, and that clears the selection.
+    const reads = createCompletionDrivenPoll({ intervalMs: 5_000, load });
     return () => { live.current = false; reading.current++; abort.abort(); window.clearInterval(clock); reads.stop(); };
   }, [reload]);
   useEffect(() => {

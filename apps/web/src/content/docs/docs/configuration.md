@@ -36,9 +36,10 @@ After a change, run these checks:
 ```sh
 pnpm env:load
 pnpm env:scan
-pnpm check:deploy
 pnpm check:dev-vars
 ```
+
+`pnpm check:deploy` is for contributors. It compares the committed files with the public Shiba installation, so it fails after you put your own IDs in `wrangler.jsonc`.
 
 ## Address and sign-in
 
@@ -48,7 +49,7 @@ Change the first three values. The defaults belong to the public Shiba installat
 | --- | --- | --- |
 | `WORKER_HOSTNAME` | `app.tryshiba.dev` | Your public hostname, without `https://`. Shiba uses it in links and screenshots |
 | `BETTER_AUTH_URL` | `https://app.tryshiba.dev` | The dashboard address for the built-in sign-in |
-| `BETTER_AUTH_VERIFICATION_FROM` | `no-reply@tryshiba.dev` | The verified sender for invitation and password emails |
+| `BETTER_AUTH_VERIFICATION_FROM` | `no-reply@tryshiba.dev` | The verified sender for invitation and password emails. With bootstrap, it is empty until you set it, and these emails stay off. After five failed tries, Shiba stops sending to that address |
 | `REQUIRE_ACCESS` | Unset | Any value requires Cloudflare Access. Set `ACCESS_AUD` too. Bootstrap sets both when you set `ACCESS_EMAILS` |
 | `ACCESS_AUD` | Unset, secret | Your Access application audience. Shiba uses it to verify each sign-in. Do not set it with bootstrap |
 | `BETTER_AUTH_SECRET` | Unset, secret | Turns on email and password sign-in. Use 32 characters or more |

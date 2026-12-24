@@ -113,6 +113,7 @@ it("keeps the notifications when the time limit ends an answer in the middle", a
   await act(async () => { await vi.advanceTimersByTimeAsync(POLL_REQUEST_TIMEOUT_MS); });
   expect(reads).toBe(2);
   expect(screen.queryByText("Ana mentioned you")).not.toBeNull();
+  expect(screen.queryByText("Could not load notifications.")).not.toBeNull();
 });
 
 it("reads an open room also in a hidden tab, because that read saves an employee's result", async () => {
@@ -124,7 +125,16 @@ it("reads an open room also in a hidden tab, because that read saves an employee
   expect(reads()).toBe(2);
 });
 
-it.each(views.filter(([path]) => path !== `/api/collaboration/rooms/${roomId}`))("does not read %s in a hidden tab, and reads it once on return", async (path, view) => {
+it("reads personal accounts also in a hidden tab, because an account without a fresh read loses its selection", async () => {
+  const reads = stubUnansweredReads("/api/personal-execution/computers");
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  render(<PersonalExecutionSetup workspaceId={workspaceId} actorId={actorId} onSelectionChange={() => {}} />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(POLL_REQUEST_TIMEOUT_MS + 5_001); });
+  expect(reads()).toBe(2);
+});
+
+const readsWhileHidden = [`/api/collaboration/rooms/${roomId}`, "/api/personal-execution/computers"];
+it.each(views.filter(([path]) => !readsWhileHidden.includes(path)))("does not read %s in a hidden tab, and reads it once on return", async (path, view) => {
   const reads = stubUnansweredReads(path);
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   render(view());

@@ -104,6 +104,11 @@ test("operator settings come from the environment", () => {
   assert.equal(config.vars.WORKER_HOSTNAME, "shiba.example.com");
 });
 
+test("an install never sends email as the hosted app", () => {
+  assert.equal(selfHost().vars.BETTER_AUTH_VERIFICATION_FROM, "");
+  assert.equal(selfHost({ env: { BETTER_AUTH_VERIFICATION_FROM: "no-reply@example.com" } }).vars.BETTER_AUTH_VERIFICATION_FROM, "no-reply@example.com");
+});
+
 test("Access is required only together with the audience of the managed application", () => {
   assert.equal(selfHost().vars.REQUIRE_ACCESS, undefined);
   const { vars } = selfHost({ accessAud: "aud" });

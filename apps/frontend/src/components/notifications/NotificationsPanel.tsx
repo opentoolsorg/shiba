@@ -1,7 +1,7 @@
 import { Bell, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import type { WorkspaceNotification } from "@shiba/shared";
-import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "../../polling";
 import { useLiveRead, useWorkspaceEvents } from "../../state/workspace-events";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../ui/Dialog";
 
@@ -51,7 +51,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
       { signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS) },
     )
       .then((body) => setItems(body.notifications ?? []))
-      .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
+      .catch((cause) => setError(readErrorText(cause, "Could not load notifications.")))
       .finally(() => setLoading(false));
   }, [workspaceId]);
 
