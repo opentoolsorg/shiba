@@ -12,7 +12,6 @@ import { resetSandboxProviderCache } from "../src/ports/sandbox/registry.js";
 import {
   HARNESS_RETRY,
   RetryExhaustedError,
-  backoffDelayMs,
   classifyRetryable,
   retrySchedule,
   withRetry,
@@ -223,29 +222,15 @@ describe("retrySchedule", () => {
     // The budget is spent: the schedule refuses a fifth wait outright.
     await expect(Effect.runPromise(step(0, new Error("x")))).rejects.toThrow();
   });
-});
 
-describe("backoffDelayMs", () => {
-  const policy: RetryPolicy = { maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 250, retryIf: () => true };
-
-  it("grows exponentially from baseDelayMs", () => {
-    vi.spyOn(Math, "random").mockReturnValue(1);
-    expect(backoffDelayMs(policy, 1)).toBe(100);
-    expect(backoffDelayMs(policy, 2)).toBe(200);
-  });
-
-  it("never exceeds maxDelayMs even at the jitter ceiling", () => {
-    vi.spyOn(Math, "random").mockReturnValue(1);
-    // 100 * 2^(3-1) = 400, capped at 250.
-    expect(backoffDelayMs(policy, 3)).toBe(250);
-    expect(backoffDelayMs(policy, 8)).toBe(250);
-  });
-
-  it("jitters inside [0, cap] and never above it", () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    expect(backoffDelayMs(policy, 8)).toBe(0);
-    vi.spyOn(Math, "random").mockReturnValue(0.5);
-    expect(backoffDelayMs(policy, 2)).toBe(100);
+  it("jitters each wait inside [0, cap]", async () => {
+    const step = await Effect.runPromise(
+      Schedule.toStep(retrySchedule({ maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 250, retryIf: () => true })),
+    );
+    vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0.5);
+    const [, first] = await Effect.runPromise(step(0, new Error("x")));
+    const [, second] = await Effect.runPromise(step(0, new Error("x")));
+    expect([first, second].map(Duration.toMillis)).toEqual([0, 100]);
   });
 });
 

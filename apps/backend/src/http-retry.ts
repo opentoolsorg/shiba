@@ -1,8 +1,10 @@
 /**
  * Bounded backoff for GitHub and model HTTP calls. Aborts are never
  * retried. POST retries only when the server says the call did not land
- * (408, 429, 503) or the socket failed before a response.
+ * (408, 429, 503) or the socket failed before a response. The waits and the
+ * cancel come from `withRetry`; this file only says what an answer means.
  */
+import { RetryExhaustedError, withRetry, type RetryPolicy } from "./harness/retry.js";
 
 export interface FetchBackoffOptions {
   attempts?: number;
@@ -14,32 +16,6 @@ export interface FetchBackoffOptions {
 
 const RETRY_POST_STATUSES = new Set([408, 429, 503]);
 const RETRY_GET_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
-
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      const error = new Error("Run cancelled.");
-      error.name = "AbortError";
-      reject(error);
-    };
-    if (signal?.aborted) {
-      onAbort();
-      return;
-    }
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-export function backoffDelayMs(attempt: number, baseDelayMs: number, maxDelayMs: number): number {
-  const exponential = baseDelayMs * 2 ** Math.max(0, attempt - 1);
-  return Math.random() * Math.min(exponential, maxDelayMs);
-}
 
 export function isTimeoutError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
@@ -58,33 +34,39 @@ function retryStatus(method: string, status: number): boolean {
   return RETRY_POST_STATUSES.has(status);
 }
 
+/** A retryable answer, thrown so the shared budget waits and tries again. */
+class RetryableResponse extends Error {
+  constructor(readonly response: Response) {
+    super(`status ${response.status}`);
+  }
+}
+
 export async function fetchWithBackoff(
   input: RequestInfo | URL,
   init?: RequestInit,
   options: FetchBackoffOptions = {},
 ): Promise<Response> {
-  const attempts = options.attempts ?? 3;
-  const baseDelayMs = options.baseDelayMs ?? 200;
-  const maxDelayMs = options.maxDelayMs ?? 2000;
   const fetchImpl = options.fetchImpl ?? ((resource: RequestInfo | URL, next?: RequestInit) => fetch(resource, next));
   const signal = options.signal ?? init?.signal ?? undefined;
   const method = (init?.method ?? "GET").toUpperCase();
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    if (signal?.aborted) throw cancelled();
-    try {
+  const policy: RetryPolicy = {
+    maxAttempts: options.attempts ?? 3,
+    baseDelayMs: options.baseDelayMs ?? 200,
+    maxDelayMs: options.maxDelayMs ?? 2000,
+    retryIf: () => true,
+  };
+  try {
+    return await withRetry(policy, async () => {
       const response = await fetchImpl(input, { ...init, signal });
-      if (!retryStatus(method, response.status) || attempt === attempts) return response;
-      await sleep(backoffDelayMs(attempt, baseDelayMs, maxDelayMs), signal);
-    } catch (error) {
-      if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw cancelled();
-      lastError = error;
-      if (attempt === attempts) {
-        if (isTimeoutError(error)) throw new Error("request timed out (status 408)");
-        throw error;
-      }
-      await sleep(backoffDelayMs(attempt, baseDelayMs, maxDelayMs), signal);
-    }
+      if (retryStatus(method, response.status)) throw new RetryableResponse(response);
+      return response;
+    }, signal);
+  } catch (error) {
+    // `retryIf` accepts every error, so the only other rejection is an abort.
+    if (!(error instanceof RetryExhaustedError)) throw cancelled();
+    const last = error.cause;
+    if (last instanceof RetryableResponse) return last.response;
+    if (isTimeoutError(last)) throw new Error("request timed out (status 408)");
+    throw last;
   }
-  throw lastError instanceof Error ? lastError : new Error("request failed");
 }
