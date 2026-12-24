@@ -22,51 +22,42 @@ import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import { flag } from "../config/flags.js";
 import type { Env } from "../env.js";
 import { redactContextImportText } from "../owner-memory-ingestion.js";
+import { joinChunks } from "../knowledge/knowledge-chunk.js";
 import { enqueue, type QueuePayload } from "../platform/queues.js";
 import { collaborationWorkspaceFor } from "./brain-access.js";
 import { pruneBrainVectors } from "./brain-confirm.js";
 import { resolveEntity } from "./brain-entities.js";
 import { BRAIN_EXTRACT_MAX_INPUT_CHARS, extractBrainClaims } from "./brain-extract.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
+import { splitBrainText } from "./brain-text.js";
 import { autoAcceptTrustedClaims } from "./brain-trusted.js";
+
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
-/** Part size for room text. Below the extraction budget, so redaction never pushes a part over. */
-const BRAIN_ROOM_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
+/** Part size for source text. Below the extraction budget, so redaction never pushes a part over. */
+const BRAIN_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
+/**
+ * Most parts of one file or note that are read, about 230,000 characters. One job makes one model
+ * call per part and several D1 queries per claim, and an invocation has a limit for both.
+ */
+export const BRAIN_MAX_DOCUMENT_PARTS = 10;
+/** Each writer request has its own D1 query budget, including linked entities and auto-accepts. */
+export const BRAIN_MAX_CLAIMS_PER_WRITE = 100;
 
 /**
- * Room text in parts for extraction. Redaction runs on the whole text first, so a secret's label
- * and its value never fall into two parts that are redacted apart.
+ * Source text in parts for extraction, one model call each. Redaction runs on the whole text
+ * first, so a secret's label and its value never fall into two parts that are redacted apart.
  */
-export function roomTextParts(text: string, size = BRAIN_ROOM_PART_CHARS): string[] {
-  return splitBrainText(redactContextImportText(text), size);
-}
-
-/**
- * Split text into parts of at most `size` characters, on line breaks where it can and inside a
- * line only when one line is longer than `size`.
- */
-export function splitBrainText(text: string, size: number): string[] {
-  const parts: string[] = [];
-  let current = "";
-  for (const line of text.split("\n")) {
-    const pieces: string[] = [];
-    for (let start = 0; start < line.length || start === 0; start += size) {
-      pieces.push(line.slice(start, start + size));
-      if (line.length <= size) break;
-    }
-    for (const piece of pieces) {
-      const joined = current ? `${current}\n${piece}` : piece;
-      if (joined.length <= size) current = joined;
-      else {
-        if (current) parts.push(current);
-        current = piece;
-      }
-    }
-  }
-  if (current) parts.push(current);
-  // Every part is read: the job marks the message read afterwards, so a dropped part would be
-  // lost for good. A window holds at most one message longer than the budget.
-  return parts;
+export function sourceTextParts(
+  kind: BrainExtractMessage["sourceKind"],
+  text: string,
+  size = BRAIN_PART_CHARS,
+): string[] {
+  const parts = splitBrainText(redactContextImportText(text), size);
+  // Every part of a room is read: its messages are marked read when the job is queued, so a
+  // dropped part would be lost for good. A window holds at most one message over the budget.
+  if (kind === "room" || parts.length <= BRAIN_MAX_DOCUMENT_PARTS) return parts;
+  console.warn(`brain extraction reads the first ${BRAIN_MAX_DOCUMENT_PARTS} of ${parts.length} parts`);
+  return parts.slice(0, BRAIN_MAX_DOCUMENT_PARTS);
 }
 
 /** Deployment gate. One install serves many workspaces, so each one also opts in (`companyBrainOnFor`). */
@@ -161,7 +152,7 @@ export async function scheduleBrainExtraction(
   }
 }
 
-export async function knowledgeSourceText(
+async function knowledgeSourceText(
   env: Env,
   message: BrainExtractMessage,
 ): Promise<SourceText | null> {
@@ -184,7 +175,7 @@ export async function knowledgeSourceText(
   )
     .bind(message.sourceKind, message.sourceId, message.version)
     .all<{ text: string }>();
-  const text = chunks.results.map((row) => row.text).join("\n");
+  const text = joinChunks(chunks.results.map((row) => row.text));
   if (!text.trim()) return null;
   return {
     text,
@@ -195,7 +186,7 @@ export async function knowledgeSourceText(
   };
 }
 
-export async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
+async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
   const workspaceId = collaborationWorkspaceFor(message.workspaceId);
   const room = await env.AGENT_AUDIT.prepare(
     "SELECT title, created_by_user_id FROM collaboration_rooms WHERE tenant_id=? AND workspace_id=? AND room_id=?",
@@ -250,46 +241,85 @@ export interface BrainExtractionResult {
   skipped?: "disabled" | "stale" | "empty";
 }
 
-export async function runBrainExtraction(
+const sourceText = (env: Env, message: BrainExtractMessage) =>
+  message.sourceKind === "room" ? roomSourceText(env, message) : knowledgeSourceText(env, message);
+
+const sourceTextHash = (source: SourceText) =>
+  claimTextHash(`${source.label}\u0000${source.text}`);
+
+function extractedClaimValue(claim: BrainExtractedClaim): string {
+  return (
+    claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
+      ? `${claim.value} (${claim.object})`
+      : claim.value
+  ).slice(0, 400);
+}
+
+export function extractedClaimFingerprint(workspaceId: string, claim: BrainExtractedClaim): Promise<string> {
+  return claimFingerprint(workspaceId, claim.subject, claim.predicate, extractedClaimValue(claim));
+}
+
+/** What the model found in one source. The hash covers the label and the text that it read. */
+export interface BrainSourceRead {
+  textHash: string;
+  claims: BrainExtractedClaim[];
+  /** A multi-batch extraction retires old pending claims only after every batch succeeds. */
+  deferRetire?: true;
+  /** The final writer request reconciles the source against the complete set of extracted facts. */
+  finalizeFingerprints?: string[];
+}
+
+/**
+ * The slow half of a job: the model reads the source. It writes nothing. The answer is null when
+ * there is nothing to read. Then the brain is off, the version is not current or the room is empty.
+ */
+export async function readBrainSource(
   env: Env,
   message: BrainExtractMessage,
-  extract: typeof extractBrainClaims = extractBrainClaims,
+): Promise<BrainSourceRead | null> {
+  if (!(await companyBrainOnFor(env, message.workspaceId))) return null;
+  const source = await sourceText(env, message);
+  if (!source) return null;
+  const claims: BrainExtractedClaim[] = [];
+  for (const part of sourceTextParts(message.sourceKind, source.text))
+    claims.push(...(await extractBrainClaims(env, source.label, part)));
+  return { textHash: await sourceTextHash(source), claims };
+}
+
+/**
+ * The write half of a job, inside the workspace's writer. It never asks the model to read. When
+ * the text changed after `readBrainSource`, it fails, and the queue retries the job.
+ */
+export async function writeBrainClaims(
+  env: Env,
+  message: BrainExtractMessage,
+  read: BrainSourceRead | null,
 ): Promise<BrainExtractionResult> {
   const empty = { pending: 0, unresolved: 0, known: 0 };
   // Checked again when the job runs: the workspace can be switched off while a job is queued.
   if (!(await companyBrainOnFor(env, message.workspaceId))) return { ...empty, skipped: "disabled" };
   const store = new BrainStore(env.AGENT_AUDIT);
   await pruneBrainVectors(env, store).catch(() => undefined);
-  const source =
-    message.sourceKind === "room"
-      ? await roomSourceText(env, message)
-      : await knowledgeSourceText(env, message);
+  // The model call can outlast an edit, archive or a newer version.
+  const source = await sourceText(env, message);
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
-  // A room window holds at most one message longer than the budget; read such text in parts,
-  // so nothing past the budget is cut. Files and notes keep one call per version.
-  const claims: BrainExtractedClaim[] = [];
-  const parts = message.sourceKind === "room" ? roomTextParts(source.text) : [source.text];
-  for (const part of parts) claims.push(...(await extract(env, source.label, part)));
-  // Fence again: the model call can outlast an edit, archive or a newer version.
-  if (message.sourceKind !== "room" && !(await knowledgeSourceText(env, message)))
-    return { ...empty, skipped: "stale" };
-  if (message.sourceKind !== "room")
+  if (read?.textHash !== (await sourceTextHash(source)))
+    throw new Error("Brain source changed while it was read; retry the job.");
+  if (read.claims.length > BRAIN_MAX_CLAIMS_PER_WRITE)
+    throw new Error("Brain extraction exceeds one writer request's claim budget.");
+  if (read.finalizeFingerprints) {
+    if (message.sourceKind !== "room")
+      await store.retireSource(message.sourceKind, message.sourceId, message.version, read.finalizeFingerprints);
+    return empty;
+  }
+  if (message.sourceKind !== "room" && !read.deferRetire)
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
   const result: BrainExtractionResult = { ...empty };
   /** New claims with a record; a trusted source accepts them after the fence below. */
   const matched: string[] = [];
-  for (const claim of claims) {
-    const value = (
-      claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
-        ? `${claim.value} (${claim.object})`
-        : claim.value
-    ).slice(0, 400);
-    const fingerprint = await claimFingerprint(
-      message.workspaceId,
-      claim.subject,
-      claim.predicate,
-      value,
-    );
+  for (const claim of read.claims) {
+    const value = extractedClaimValue(claim);
+    const fingerprint = await extractedClaimFingerprint(message.workspaceId, claim);
     if (
       await store.knownFingerprint(message.workspaceId, fingerprint, {
         kind: message.sourceKind,
