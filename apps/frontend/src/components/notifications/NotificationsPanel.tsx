@@ -1,6 +1,7 @@
 import { Bell, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import type { WorkspaceNotification } from "@shiba/shared";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
 import { useLiveRead, useWorkspaceEvents } from "../../state/workspace-events";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../ui/Dialog";
 
@@ -19,6 +20,8 @@ async function notificationsFetch<T>(
     },
   });
   const payload = (await response.json().catch(() => ({}))) as T & { error?: string };
+  // A time limit that ends the body gives an empty answer, which must not empty the list.
+  init?.signal?.throwIfAborted();
   if (!response.ok) throw new Error(payload.error ?? `Request failed (${response.status})`);
   return payload;
 }
@@ -42,9 +45,10 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
   const reload = useCallback(() => {
     setLoading(true);
     setError("");
-    void notificationsFetch<{ notifications: WorkspaceNotification[] }>(
+    return notificationsFetch<{ notifications: WorkspaceNotification[] }>(
       "/api/workspace-notifications",
       workspaceId,
+      { signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS) },
     )
       .then((body) => setItems(body.notifications ?? []))
       .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
@@ -53,9 +57,8 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
 
   useEffect(() => {
     if (!open) return;
-    reload();
-    const timer = window.setInterval(reload, 15_000);
-    return () => window.clearInterval(timer);
+    const poll = createCompletionDrivenPoll({ intervalMs: 15_000, load: reload, pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [open, reload]);
 
   useEffect(() => {

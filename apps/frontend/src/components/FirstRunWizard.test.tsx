@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FirstRunWizard, type FirstRunProgressSnapshot } from "./FirstRunWizard";
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
@@ -32,6 +32,28 @@ function setupFetch() {
 }
 
 describe("FirstRunWizard persisted progress", () => {
+  it("does not read the progress in a hidden tab, and reads it once on return", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      setupFetch();
+      const onRefresh = vi.fn(async () => {});
+      render(<FirstRunWizard open progress={progress} onRefresh={onRefresh} onClose={() => {}} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(onRefresh).toHaveBeenCalledTimes(2);
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(onRefresh).toHaveBeenCalledTimes(2);
+      visibility.mockReturnValue("visible");
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(onRefresh).toHaveBeenCalledTimes(3);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("opens the useful role step directly without requiring optional setup", async () => {
     setupFetch();
     const onStepChange = vi.fn(async () => {});

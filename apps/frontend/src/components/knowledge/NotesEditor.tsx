@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { useWorkspaceEvents } from "../../state/workspace-events";
 import { optimisticMutation } from "../../state/optimistic";
 import { patchNotes } from "../../state/note-events";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../../polling";
 import { NoteChatPanel } from "./NoteChatPanel";
 import { NoteDocument } from "./NoteDocument";
 import { noteEditorExtensions } from "./note-editor-extensions";
@@ -104,9 +105,9 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
     saveTimer.current = setTimeout(() => { void latestSave.current(); }, 600);
   }
 
-  const loadNotes = useCallback(async () => {
+  const loadNotes = useCallback(async (signal?: AbortSignal) => {
     const revision = eventRevision.current;
-    const response = await fetch(`/api/notes?scope=${scope}`, { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId ?? undefined) });
+    const response = await fetch(`/api/notes?scope=${scope}`, { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId ?? undefined), signal });
     const body = await response.json() as { notes?: KnowledgeNote[]; error?: string };
     if (!response.ok || !Array.isArray(body.notes)) throw new Error(body.error ?? "Notes unavailable.");
     if (contextRef.current !== context) return;
@@ -197,8 +198,8 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
 
   useEffect(() => {
     if (live) return;
-    const timer = setInterval(() => { void loadNotes().catch(() => {}); }, 5_000);
-    return () => clearInterval(timer);
+    const poll = createCompletionDrivenPoll({ intervalMs: 5_000, waitFirst: true, load: () => loadNotes(AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)), pause: documentVisibilityPause() });
+    return () => poll.stop();
   }, [live, loadNotes]);
 
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, [scope, workspaceId]);

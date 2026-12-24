@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage } from "@shiba/shared";
@@ -576,6 +576,45 @@ describe("BotRuntimeChat", () => {
     expect(activity.textContent).toContain("1 inherited permission");
     expect(activity.textContent).toContain("child cannot widen access");
     expect(activity.textContent).toContain("Delegation stayed inside the approval boundary.");
+  });
+
+  it("waits for a slow state read while the employee asks another one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const timeout = new AbortController();
+    const timeouts = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    try {
+      let stateReads = 0;
+      vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.includes("/runtime/state")) {
+          stateReads += 1;
+          if (stateReads === 1) return json({ conversationId: "thread-1", messages: [], memories: [], executions: [] });
+          return new Promise<Response>((_resolve, reject) => { init?.signal?.addEventListener("abort", () => reject(new Error("The request timed out."))); });
+        }
+        return new Response(new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (const event of [
+              { type: "execution", execution },
+              { type: "tool", tool: { toolCallId: "tool-1", toolName: "delegate_agent", state: "call", input: {} } },
+            ]) controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+          },
+        }), { headers: { "content-type": "text/event-stream" } });
+      }));
+      render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+      await screen.findByText(/Ask a question, draft a plan/);
+      fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "Ask the writer" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send runtime message" }));
+      await screen.findByLabelText("Runtime tool activity");
+      await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
+      expect(stateReads).toBe(2);
+      await act(async () => { timeout.abort(); });
+      expect(screen.queryByText("The request timed out.")).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_500); });
+      expect(stateReads).toBe(3);
+    } finally {
+      timeouts.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("cancels the active streamed execution against the exact thread", async () => {
