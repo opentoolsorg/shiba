@@ -26,6 +26,7 @@
     "flags:doc": "node scripts/list-flags.ts",
     "selfhost:smoke": "node scripts/self-hosting-smoke.ts",
     "sdk:check-types": "pnpm openapi:check && pnpm -C packages/sdk check:types",
+    "eval:brain": "node apps/backend/test/brain-extraction/run.ts",
     "env:load": "varlock load",
     "env:scan": "varlock scan",
     "check": "biome check --formatter-enabled=false --assist-enabled=false .",

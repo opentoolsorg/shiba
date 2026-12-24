@@ -106,7 +106,10 @@ export const BRAIN_MAX_CLAIMS_PER_ANSWER = 60;
 /** Facts due for a check that the review list shows at once. */
 export const BRAIN_DUE_LIST_LIMIT = 20;
 
-/** One claim as the extraction model must return it. Anything else is dropped. */
+/**
+ * One claim as the extraction model must return it. Anything else is dropped. A date or an alias
+ * list in a wrong form is left out, and the fact stays.
+ */
 export const brainExtractedClaimSchema = z.object({
   subject: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
   subjectKind: brainEntityKindSchema,
@@ -118,15 +121,12 @@ export const brainExtractedClaimSchema = z.object({
   statedOn: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+    .optional()
+    .catch(undefined),
   /** Emails or handles the source shows for the subject. */
-  aliases: z.array(z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS)).max(5).optional(),
+  aliases: z.array(z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS)).max(5).optional().catch(undefined),
 });
 export type BrainExtractedClaim = z.infer<typeof brainExtractedClaimSchema>;
-
-export const brainExtractionSchema = z.object({
-  claims: z.array(z.unknown()).max(200),
-});
 
 /** Payload bound as `INGEST_QUEUE` for brain extraction. `type` separates it from knowledge ingestion messages. */
 export const brainExtractMessageSchema = z

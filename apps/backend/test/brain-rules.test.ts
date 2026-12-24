@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { extractBrainClaims, parseBrainExtraction } from "../src/brain/brain-extract.js";
+import { describe, expect, it, vi } from "vitest";
+import { extractSourceClaims } from "../src/brain/brain-extract.js";
 import {
   BRAIN_CONFLICT_WINDOW_MS,
   decideFreshness,
@@ -163,8 +163,12 @@ describe("brain same-entity matching", () => {
   });
 });
 
+/** The claims of one short text, when the model gives this answer. */
+const claimsOf = (answer: unknown) =>
+  extractSourceClaims({ AI: { run: async () => answer } } as never, "file", "notes", "Ada leads Atlas.");
+
 describe("brain extraction parsing", () => {
-  it("keeps valid claims, drops invalid ones, and never accepts unknown predicates", () => {
+  it("keeps valid claims, drops invalid ones, and never accepts unknown predicates", async () => {
     const text =
       "```json\n" +
       JSON.stringify({
@@ -192,15 +196,22 @@ describe("brain extraction parsing", () => {
         ],
       }) +
       "\n```";
-    expect(parseBrainExtraction(text)).toEqual([
+    expect(await claimsOf(text)).toEqual([
       {
         subject: "Ada Lovelace",
         subjectKind: "person",
         predicate: "role",
         value: "Head of engineering",
       },
+      // No kind for the object, so its name stays as text with no link.
+      {
+        subject: "Ada Lovelace",
+        subjectKind: "person",
+        predicate: "works_on",
+        value: "Falcon",
+      },
     ]);
-    expect(() => parseBrainExtraction("no json here")).toThrow(/no JSON object/);
+    await expect(claimsOf("no json here")).rejects.toThrow(/no list of claims/);
   });
 });
 
@@ -316,11 +327,8 @@ describe("brain room windows", () => {
 });
 
 describe("brain extraction model output", () => {
-  const run = (answer: unknown) =>
-    extractBrainClaims({ AI: { run: async () => answer } } as never, "notes", "Ada leads Atlas.");
-
   it("reads the chat-completion shape", async () => {
-    const claims = await run({
+    const claims = await claimsOf({
       choices: [
         {
           message: {
@@ -334,12 +342,79 @@ describe("brain extraction model output", () => {
   });
 
   it("treats a reply with no text as a failure, so the queue retries", async () => {
-    await expect(run({ response: "" })).rejects.toThrow(/no text/);
+    await expect(claimsOf({ response: "" })).rejects.toThrow(/no text/);
+  });
+
+  it("skips a malformed claim and keeps the rest, in a whole answer and in a cut one", async () => {
+    const claim = (subject: string) =>
+      JSON.stringify({ subject, subjectKind: "person", predicate: "role", value: "Lead" });
+    const malformed = ['{"subject":"B" "x"}', claim("C").replace("Lead", 'the "big" lead')];
+    const list = `{"claims":[${[claim("Ada"), ...malformed, claim("Dee")].join(",")}`;
+    for (const response of [`${list}]}`, list])
+      expect((await claimsOf({ response })).map((item) => item.subject)).toEqual(["Ada", "Dee"]);
+  });
+
+  it("asks again when a claim does not close, because the claims after it cannot be read", async () => {
+    const role = { subjectKind: "person", predicate: "role", value: "Lead" };
+    const [ada, ben] = ["Ada", "Ben"].map((subject) => JSON.stringify({ subject, ...role }));
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({ response: `{"claims":[${ada!.slice(0, -1)},${ben}]}` })
+      .mockResolvedValueOnce({ response: `{"claims":[${ada},${ben}]}` });
+    const claims = await extractSourceClaims({ AI: { run } } as never, "file", "notes", "Ada and Ben lead.");
+    expect(claims.map((item) => item.subject)).toEqual(["Ada", "Ben"]);
+  });
+
+  it("never shows the model a secret that a NUL character splits", async () => {
+    const run = vi.fn(async (_model: string, _input: unknown) => ({ response: '{"claims":[]}' }));
+    const text = "Ada\u0000 leads Atlas. pass\u0000word=hunter2secret";
+    await extractSourceClaims({ AI: { run } } as never, "file", "notes", text);
+    const shown = JSON.stringify(run.mock.calls[0]![1]);
+    expect(shown).toContain("Ada leads Atlas. [redacted]");
+    expect(shown).not.toContain("hunter2secret");
+  });
+
+  it("keeps a link that names the other record only in object or only in value", async () => {
+    const owns = { subject: "Ada", subjectKind: "person", predicate: "owns" };
+    const claims = await claimsOf({
+      response: JSON.stringify({
+        claims: [
+          { ...owns, object: "Atlas", objectKind: "project", statedOn: null, aliases: null },
+          { ...owns, value: "Heron", objectKind: "project" },
+        ],
+      }),
+    });
+    expect(claims).toEqual([
+      { ...owns, value: "Atlas", object: "Atlas", objectKind: "project" },
+      { ...owns, value: "Heron", object: "Heron", objectKind: "project" },
+    ]);
+  });
+
+  it("drops a date that the text does not give", async () => {
+    const role = { subject: "Ada", subjectKind: "person", predicate: "role", value: "Lead" };
+    const response = JSON.stringify({ claims: [{ ...role, statedOn: "2023-10-27" }] });
+    expect(await claimsOf({ response })).toEqual([role]);
+    const env = { AI: { run: async () => ({ response }) } } as never;
+    const dated = await extractSourceClaims(env, "file", "notes", "On 27 October 2023 Ada became lead.");
+    expect(dated).toEqual([{ ...role, statedOn: "2023-10-27" }]);
+  });
+
+  it("asks about each half when the list is full, so no fact past the limit is lost", async () => {
+    const lines = Array.from({ length: 100 }, (_, i) => `Person${i} leads work in the office.`);
+    const ai = {
+      run: async (_model: string, input: { messages: Array<{ content: string }> }) => {
+        const people = input.messages[1]!.content.match(/Person\d+/g) ?? [];
+        const role = { subjectKind: "person", predicate: "role", value: "Lead" };
+        return { response: JSON.stringify({ claims: people.map((subject) => ({ subject, ...role })) }) };
+      },
+    };
+    const claims = await extractSourceClaims({ AI: ai } as never, "file", "notes", lines.join("\n"));
+    expect(claims).toHaveLength(100);
   });
 
   it("asks again about each half of a long text when the answer is cut off", async () => {
     // One fact per line. The model stops after 40 facts, in the middle of the next one.
-    const lines = Array.from({ length: 60 }, (_, i) => `Person${i} leads work. ${"x".repeat(150)}`);
+    const lines = Array.from({ length: 60 }, (_, i) => `Person${i} leads work. ${"x".repeat(70)}`);
     const ai = {
       run: async (_model: string, input: { messages: Array<{ content: string }> }) => {
         const people = input.messages[1]!.content.match(/Person\d+/g) ?? [];
@@ -350,15 +425,101 @@ describe("brain extraction model output", () => {
         return { response: facts.length > 40 ? `${list},{"subject":"Pers` : `${list}]}` };
       },
     };
-    const claims = await extractBrainClaims({ AI: ai } as never, "notes", lines.join("\n"));
+    const claims = await extractSourceClaims({ AI: ai } as never, "file", "notes", lines.join("\n"));
     expect(claims.map((item) => item.subject)).toEqual(lines.map((line) => line.split(" ")[0]));
   });
 
-  it("keeps the whole claims of a short text when the answer is cut off", async () => {
-    const claims = await run({
-      response:
-        '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"},{"subject":"B',
+  it("never has more than five calls open for one source, also when every part is halved", async () => {
+    // Six parts. An answer has room for 20 people, so each part is halved twice.
+    const lines = Array.from({ length: 360 }, (_, i) => `Person${i} leads work. ${"x".repeat(70)}`);
+    let open = 0;
+    let most = 0;
+    const ai = {
+      run: async (_model: string, input: { messages: Array<{ content: string }> }) => {
+        open++;
+        most = Math.max(most, open);
+        await Promise.resolve();
+        open--;
+        const people = input.messages[1]!.content.match(/Person\d+/g) ?? [];
+        const role = { subjectKind: "person", predicate: "role", value: "Lead" };
+        const facts = people.map((subject) => JSON.stringify({ subject, ...role }));
+        return { response: `{"claims":[${facts.slice(0, 20).join(",")}${facts.length > 20 ? "" : "]}"}` };
+      },
+    };
+    const claims = await extractSourceClaims({ AI: ai } as never, "file", "notes", lines.join("\n"));
+    expect(claims.map((item) => item.subject)).toEqual(lines.map((line) => line.split(" ")[0]));
+    expect(most).toBe(5);
+  });
+
+  it("stops reading a source that already gave as many facts as one source may keep", async () => {
+    const lines = Array.from({ length: 1_500 }, (_, i) => `Person${i} leads work. ${"x".repeat(100)}`);
+    let peopleRead = 0;
+    const ai = {
+      run: async (_model: string, input: { messages: Array<{ content: string }> }) => {
+        const people = input.messages[1]!.content.match(/Person\d+/g) ?? [];
+        peopleRead += people.length;
+        const role = { subjectKind: "person", predicate: "role", value: "Lead" };
+        return { response: JSON.stringify({ claims: people.map((subject) => ({ subject, ...role })) }) };
+      },
+    };
+    const claims = await extractSourceClaims({ AI: ai } as never, "file", "notes", lines.join("\n"));
+    expect(claims).toHaveLength(400);
+    expect(claims.at(-1)?.subject).toBe("Person399");
+    expect(peopleRead).toBeLessThan(900);
+  });
+
+  it("stops reading after 8 minutes and keeps the facts found so far", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 40 parts, and each call takes 100 seconds. Five calls run at once, so a round takes 500.
+    const text = Array.from({ length: 40 }, (_, part) => `Part${part} `.repeat(740)).join("\n");
+    const ai = {
+      run: vi.fn(async (_model: string, input: { messages: Array<{ content: string }> }) => {
+        vi.setSystemTime(Date.now() + 100_000);
+        const subject = /Part\d+/.exec(input.messages[1]!.content)![0];
+        return { response: JSON.stringify({ claims: [{ subject, subjectKind: "person", predicate: "role", value: "Lead" }] }) };
+      }),
+    };
+    const claims = await extractSourceClaims({ AI: ai } as never, "file", "notes", text).finally(() => vi.useRealTimers());
+    expect(claims.length).toBeGreaterThan(0);
+    expect(claims).toHaveLength(ai.run.mock.calls.length);
+    expect(ai.run.mock.calls.length).toBeLessThanOrEqual(10);
+  });
+
+  it("keeps a fact when only its date, its aliases or the kind of its link are wrong", async () => {
+    const claims = await claimsOf({
+      response: JSON.stringify({
+        claims: [
+          { subject: "Ada", subjectKind: "person", predicate: "role", value: "Lead", statedOn: "2026-03", aliases: "ada@example.test" },
+          { subject: "Ada", subjectKind: "person", predicate: "reports_to", value: "manager", object: "Omar Haddad" },
+          { subject: "Ada", subjectKind: "person", predicate: "works_on", value: "the Atlas backend", object: "Atlas", objectKind: "company" },
+        ],
+      }),
     });
+    expect(claims.map(({ predicate, value, object }) => [predicate, value, object])).toEqual([
+      ["role", "Lead", undefined],
+      ["reports_to", "Omar Haddad", undefined],
+      ["works_on", "the Atlas backend", undefined],
+    ]);
+  });
+
+  it("reads the list after the thinking, not a draft inside it", async () => {
+    const list = '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"}]}';
+    const claims = await claimsOf({ response: `<think>Maybe {"claims": []}?</think>${list}` });
     expect(claims.map((item) => item.subject)).toEqual(["Ada"]);
+  });
+
+  it("asks a short text again without thinking when its answer is cut, and keeps whole claims", async () => {
+    const ai = {
+      run: vi.fn(async (_model: string, _input: { chat_template_kwargs?: unknown }) => ({
+        response:
+          '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"},{"subject":"B',
+      })),
+    };
+    const claims = await extractSourceClaims({ AI: ai } as never, "file", "notes", "Ada leads Atlas.");
+    expect(claims.map((item) => item.subject)).toEqual(["Ada"]);
+    expect(ai.run.mock.calls.map(([, input]) => input.chat_template_kwargs)).toEqual([
+      undefined,
+      { enable_thinking: false },
+    ]);
   });
 });

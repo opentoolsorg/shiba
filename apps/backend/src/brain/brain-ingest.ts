@@ -21,41 +21,15 @@ import {
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import { flag } from "../config/flags.js";
 import type { Env } from "../env.js";
-import { redactContextImportText } from "../owner-memory-ingestion.js";
 import { joinChunks } from "../knowledge/knowledge-chunk.js";
 import { enqueue, type QueuePayload } from "../platform/queues.js";
 import { collaborationWorkspaceFor } from "./brain-access.js";
 import { resolveEntity } from "./brain-entities.js";
-import { BRAIN_EXTRACT_MAX_INPUT_CHARS, extractBrainClaims } from "./brain-extract.js";
+import { extractSourceClaims } from "./brain-extract.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
-import { splitBrainText } from "./brain-text.js";
 import { autoAcceptTrustedClaims } from "./brain-trusted.js";
 
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
-/** Part size for source text. Below the extraction budget, so redaction never pushes a part over. */
-const BRAIN_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
-/**
- * Most parts of one file or note that are read, about 230,000 characters. One job makes one model
- * call per part and several D1 queries per claim, and an invocation has a limit for both.
- */
-export const BRAIN_MAX_DOCUMENT_PARTS = 10;
-
-/**
- * Source text in parts for extraction, one model call each. Redaction runs on the whole text
- * first, so a secret's label and its value never fall into two parts that are redacted apart.
- */
-export function sourceTextParts(
-  kind: BrainExtractMessage["sourceKind"],
-  text: string,
-  size = BRAIN_PART_CHARS,
-): string[] {
-  const parts = splitBrainText(redactContextImportText(text), size);
-  // Every part of a room is read: its messages are marked read when the job is queued, so a
-  // dropped part would be lost for good. A window holds at most one message over the budget.
-  if (kind === "room" || parts.length <= BRAIN_MAX_DOCUMENT_PARTS) return parts;
-  console.warn(`brain extraction reads the first ${BRAIN_MAX_DOCUMENT_PARTS} of ${parts.length} parts`);
-  return parts.slice(0, BRAIN_MAX_DOCUMENT_PARTS);
-}
 
 /** Deployment gate. One install serves many workspaces, so each one also opts in (`companyBrainOnFor`). */
 export function companyBrainEnabled(env: unknown): boolean {
@@ -261,9 +235,7 @@ export async function readBrainSource(
   if (!(await companyBrainOnFor(env, message.workspaceId))) return null;
   const source = await sourceText(env, message);
   if (!source) return null;
-  const claims: BrainExtractedClaim[] = [];
-  for (const part of sourceTextParts(message.sourceKind, source.text))
-    claims.push(...(await extractBrainClaims(env, source.label, part)));
+  const claims = await extractSourceClaims(env, message.sourceKind, source.label, source.text);
   return { textHash: await sourceTextHash(source), claims };
 }
 

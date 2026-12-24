@@ -4,7 +4,6 @@ import { acceptBrainClaim, stateBrainFact } from "../src/brain/brain-confirm.js"
 import { brainThreadContextBlock } from "../src/brain/brain-context.js";
 import {
   parseBrainExtractMessage,
-  sourceTextParts,
   setCompanyBrainEnabled,
 } from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
@@ -20,6 +19,7 @@ import {
   type BrainWriteOp,
   runBrainExtractionWrite,
 } from "../src/brain/brain-writer.js";
+import { sourceTextParts } from "../src/brain/brain-extract.js";
 import type { Env } from "../src/env.js";
 import { archiveFile, insertFileRecord, updateFileDetails } from "../src/files/files-store.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
@@ -94,7 +94,8 @@ async function fixture(options: { brain?: boolean } = {}) {
     scope: "personal" | "workspace",
     claims: Claim[],
     name = `doc-${++fileCount}.md`,
-    text = `Notes for ${name}`,
+    // The dates are in the text, because extraction drops a date the text does not give.
+    text = `Notes for ${name} ${claims.map((claim) => claim.statedOn ?? "").join(" ")}`,
   ) {
     objects.set(name, new TextEncoder().encode(text));
     replies.push(claims);
@@ -720,8 +721,8 @@ describe("company brain extraction and reads", () => {
     expect(values).toEqual([{ value: "Engineer" }, { value: "Platform" }]);
 
     const huge = "y\n".repeat(200);
-    expect(sourceTextParts("file", huge, 4)).toHaveLength(10);
-    expect(sourceTextParts("room", huge, 4).length).toBeGreaterThan(10);
+    expect(sourceTextParts("file", huge, 4)).toHaveLength(40);
+    expect(sourceTextParts("room", huge, 4)).toHaveLength(100);
   });
 
   it("redacts room text before it is split, so a secret's label and value stay together", () => {

@@ -9,11 +9,12 @@ import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import type { Env } from "../env.js";
 import { enqueue } from "../platform/queues.js";
 import { brainWorkspaceForCollaboration } from "./brain-access.js";
-import { BRAIN_EXTRACT_MAX_INPUT_CHARS } from "./brain-extract.js";
 import { BRAIN_ROOM_BATCH_MESSAGES, companyBrainEnabled } from "./brain-ingest.js";
 import { BrainStore } from "./brain-store.js";
 
 export const BRAIN_ROOMS_PER_TICK = 25;
+/** Message text that one room job takes, about four model calls. */
+const ROOM_WINDOW_CHARS = 24_000;
 /** Leave the newest minute alone, so a message edited right after it was sent is read once. */
 export const BRAIN_ROOM_SETTLE_MS = 60_000;
 /**
@@ -25,9 +26,9 @@ export const BRAIN_ROOM_LATE_MS = 24 * 60 * 60 * 1000;
 const LINE_OVERHEAD_CHARS = 80;
 
 /**
- * How many of these messages (oldest first) one job takes: as many as fit the extraction
- * budget, and always the first one. A first message longer than the budget goes alone, and the
- * job reads it in parts, so no text is cut.
+ * How many of these messages (oldest first) one job takes: as many as fit `budgetChars`, and
+ * always the first one. A first message longer than the budget goes alone, and the job reads it
+ * in parts, so no text is cut.
  */
 export function roomWindowSize(
   rows: Array<{ chars: number }>,
@@ -88,10 +89,7 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
         BRAIN_ROOM_BATCH_MESSAGES,
       )
       .all<{ message_id: string; created_at: number; chars: number }>();
-    const window = unread.results.slice(
-      0,
-      roomWindowSize(unread.results, BRAIN_EXTRACT_MAX_INPUT_CHARS),
-    );
+    const window = unread.results.slice(0, roomWindowSize(unread.results, ROOM_WINDOW_CHARS));
     if (!window.length) {
       // Nothing new: note the visit so this room goes to the back of the queue.
       await store.markRoomRead(workspaceId, link.room_id, [], BRAIN_ROOM_LATE_MS);
