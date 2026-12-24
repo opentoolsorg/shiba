@@ -213,7 +213,7 @@ not show:
    the last one for each workspace. Without an employee, one line says how to hire or who to ask. That line
    hides while the setup asks its questions, because the answer adds the first employees.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
-   of its starter pack first. They hide while the setup asks its questions. Each job page says when the
+   of its starter pack first. A type with a note about private data (`keepOut`) gets the call job only when its pack names it. They hide while the setup asks its questions. Each job page says when the
    team has no AI key (`team-ai-gate.ts`, shared with the chat). Every job but SEO can fill in an example
    (`jobs/examples.ts`), so a person without a file or a call still gets a first result.
 5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A

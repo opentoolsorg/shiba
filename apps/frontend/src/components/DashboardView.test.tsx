@@ -164,6 +164,14 @@ describe("Home", () => {
     expect(chips()?.[0]).toBe("Write a post");
   });
 
+  it("does not offer a call to a business that must keep private data out", async () => {
+    started = { ...START, aiReady: true, business: { type: "health-practices", website: "", firstWork: "chat" } };
+    show({ workspaceId: WORKSPACE, teamStart: setupSteps });
+    await screen.findByRole("heading", { name: "Set up Acme" });
+    expect(within(screen.getByRole("region", { name: "Ready-made jobs" })).getAllByRole("button").map((chip) => chip.textContent))
+      .toEqual(["Write a post", "Improve a web page", "Ask a spreadsheet", "Read ad results"]);
+  });
+
   it("has one main button: the open setup step, or the message box once it has text", async () => {
     show({ workspaceId: WORKSPACE, teamStart: setupSteps });
     expect(isMain(send())).toBe(true);

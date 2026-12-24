@@ -3,14 +3,14 @@
  * order; a member gets the places to begin. A step is done when the server
  * finds the record behind it, never because somebody clicked.
  */
-import { type AgentJobKind, type BusinessType, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
+import { type AgentJobKind, BUSINESS_KITS, type BusinessType, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
 import { Check } from "lucide-react";
 import { type JSX, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { lazyView } from "../lazy-view";
 import { TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { BusinessSetup } from "./BusinessSetup";
-import { FIRST_WORK } from "./first-work";
+import { FIRST_WORK, fitsBusiness } from "./first-work";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 interface Saved { first?: FirstWorkId; hidden?: true; later?: true; business?: BusinessType }
@@ -233,7 +233,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
     );
   if (finished) return null;
   const kinds = Object.keys(FIRST_WORK) as FirstWorkId[];
-  const choices = pack ? [...pack.jobs, ...kinds.filter((id) => !pack.jobs.some((job) => job === id))] : kinds;
+  const choices = pack ? [...pack.jobs, ...kinds.filter((id) => !pack.jobs.some((job) => job === id) && fitsBusiness(id, business?.type))] : kinds;
   return (
     <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done`} onHide={onHide} headingRef={heading}>
       <>
@@ -296,8 +296,9 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
 }
 
 function MemberStart({ status, onHide, ...props }: TeamStartCardProps & { status: TeamStartStatus; onHide: () => void }): JSX.Element {
-  const work = status.business?.firstWork;
-  const job = work && work !== "chat" ? work : "call_followup";
+  const { type, firstWork: work } = status.business ?? {};
+  const job = work && work !== "chat" ? work : ((type && STARTER_PACKS[type].jobs[0]) ?? "call_followup");
+  const keepOut = type && BUSINESS_KITS[type].keepOut;
   const places = [
     ...(props.onChatWithEmployee ? [{ title: "Chat with an AI employee", detail: "Only you can see this chat.", label: "Start a chat", run: props.onChatWithEmployee }] : []),
     { title: "Try a ready-made job", detail: FIRST_WORK[job].result, label: "Open jobs", run: () => props.onOpenJob(job) },
@@ -311,6 +312,8 @@ function MemberStart({ status, onHide, ...props }: TeamStartCardProps & { status
             AI does not answer here yet. {status.managers.length ? `Ask ${status.managers.join(" or ")}` : "Ask an owner or admin"} to connect the company's AI key.
           </p>
         )}
+        {/* Only the person who did the setup saw this note there. */}
+        {keepOut ? <p role="note" className="border-t border-(--border-1) px-4 py-3 text-[13px] text-(--fg) sm:px-5">{keepOut}</p> : null}
         <ul className="divide-y divide-(--border-1) border-t border-(--border-1)">
           {places.map((place) => (
             <li key={place.title} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">

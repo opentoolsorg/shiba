@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import type { TeamStartStatus } from "@shiba/shared";
+import type { BusinessType, TeamStartStatus } from "@shiba/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { showTeamStart } from "../team-start-saved";
+import { FIRST_WORK } from "./first-work";
 import { TeamStartCard, type TeamStartCardProps } from "./TeamStartCard";
 
 const EMPTY: TeamStartStatus = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: ["ana@example.com"], guidance: { instructions: false, voice: false }, starterEmployees: {} };
@@ -118,6 +119,32 @@ describe("the first steps of a workspace", () => {
     press("Open group chats");
     expect(actions.onChatWithEmployee).toHaveBeenCalledOnce();
     expect(actions.onOpenGroupChats).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the first job of the type", { type: "restaurants", website: "", firstWork: "chat" }, "content_draft", null],
+    ["a note about what stays out", { type: "health-practices", website: "", firstWork: "chat" }, "content_draft", /^Do not paste names, health details/],
+    ["the job that the workspace chose", { type: "agencies", website: "", firstWork: "ad_report" }, "ad_report", null],
+    ["a call while the type is not known", null, "call_followup", null],
+  ] as const)("gives a member %s", async (_name, business, job, note) => {
+    const actions = open({ ...EMPTY, aiReady: true, business }, { viewerRole: "member" });
+    await screen.findByRole("heading", { name: "Welcome to Acme" });
+    screen.getByText(FIRST_WORK[job].result);
+    press("Open jobs");
+    expect(actions.onOpenJob).toHaveBeenCalledWith(job);
+    if (note) expect(screen.getByRole("note").textContent).toMatch(note);
+    else expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("offers the call job to a business with private data only when its pack names it", async () => {
+    const choices = async (type: BusinessType) => {
+      open({ ...EMPTY, aiReady: true, business: { type, website: "", firstWork: "chat" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+      const shown = Boolean(screen.queryByRole("button", { name: "Follow up after calls" }));
+      cleanup();
+      return shown;
+    };
+    expect([await choices("health-practices"), await choices("law-offices"), await choices("restaurants")]).toEqual([false, true, true]);
   });
 
   const NEW: TeamStartStatus = { ...EMPTY, business: null };
