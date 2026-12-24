@@ -27,7 +27,7 @@ function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee, onOpenHome }
               onChatWithEmployee={onChatWithEmployee}
               onOpenHome={onOpenHome}
             />
-            <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={canManage} />
+            <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={canManage} hideUntilUsed />
             <UsageBreakdownCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} />
             <More><button type="button" className={settingsActionClass} onClick={() => onSelectSection("billing")}>Balance and top-up history<span aria-hidden="true">→</span></button></More>
           </>

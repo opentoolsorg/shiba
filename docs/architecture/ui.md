@@ -130,7 +130,7 @@ renders "not available to you", a 501 or 503 renders unavailable, and anything e
 renders a retryable error.
 
 The desktop has a bar and a list. The bar, `AppNavRail`, is 80px wide: an icon with its word for Agents,
-Library, Apps and Automations (personal only), then More with All tasks, Memory, Skills and Activity, then
+Library, Apps, Automations (personal only) and Skills, then More with All tasks, Memory and Activity, then
 Settings and the account. The Shiba mark opens Home for a team. The list is beside the bar, 288px wide, and
 belongs to the open area. On every Agents page it is `AgentsPanel`: Needs you, the agents, then the other
 pages of the area at its end. Library, Settings, Automations, Memory and Mailbox have a list of their own, and
@@ -143,7 +143,8 @@ list, in More and in the phone drawer. A second address of a page (`approvals`, 
 and Alt+1 to Alt+7 keep the pages that they had before.
 
 Below `lg` (1024px) `PhoneTabBar` takes the place of the bar: Agents with the count, Library, Apps,
-Automations (personal only) and More. Agents opens the list first, and a tap on a row opens the page. The bar
+Automations (personal only) and More. A phone has room for five words, so Skills is in More there. Agents
+opens the list first, and a tap on a row opens the page. The bar
 is the last row of the page column, so it never covers content, and it keeps the safe area of the phone. A
 page that ends with a message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`.
 The bar goes away while the on-screen keyboard is open. More opens every area as a drawer (`AppNavRail` with
@@ -153,14 +154,15 @@ Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): 
 apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
 cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is
 signed out or the connector service is not set up. A team member asks for an app from the tile, and an
-owner or admin sees the open requests above the list. Everything for a developer or for setup is behind
-Advanced at the end (`AdvancedApps`). The switch is off at first and stays as the person left it in that
-browser (`advanced-switch.ts`). Each part has its own address, `/settings/?tab=integrations&integration=<part>`,
+owner or admin sees the open requests above the list. At the end is `AdvancedApps`: MCP servers and MCP
+clients and tokens are in sight, and everything else for a developer or for setup is behind Advanced. The
+switch is off at first and stays as the person left it in that browser (`advanced-switch.ts`). Each part
+has its own address, `/settings/?tab=integrations&integration=<part>`,
 and `apps-parts.ts` is the one owner of those names and of the older ones (`?marketplace=`, `mcps`, the
 Slack and Discord install returns). An invited person does not see MCP servers, MCP clients and tokens,
 Custom APIs or **Add it as a custom app**, also as a team owner: the server keeps these for the person who
 runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
-keep their own views and addresses, but only the Advanced list links to them.
+keep their own views and addresses, but only these two lists link to them.
 
 When the apps cannot load, `useAppsData` returns one `problem`. `failed` is about one search or category and
 shows **Try again**. `email` means that the server found no verified email for this sign-in
@@ -207,12 +209,17 @@ not show:
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
 2. Setup (`TeamStartCard`) while a team is new. The blocks below wait for it, for two seconds at most, so the card
    does not push them down ([Dashboard loading](dashboard-loading.md)). Only the next step shows, with the count of done
-   steps. **Show all steps** lists the others, and a press on one opens that step. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
-   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. The second
+   steps. **Show all steps** lists the others, and a press on one opens that step. The steps for an app and for the
+   team have **Not for me**: this browser keeps that, the list says "Skipped", and the card goes away when the rest is done. **Hide** says that **Get started** in the
+   account menu brings the card back. That entry shows also a finished card, with the list of its steps. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
+   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. A press on a
+   type folds the others away, so the website and **Continue** are in view. The arrow keys do not fold the list. The second
    screen shows the text from the website, up to three facts to fill in, the employees, and the rules that Shiba adds
    (`business-kits.ts`). The server puts the rules at the end of the workspace instructions, and another type replaces
-   them. The first result then comes from a chat with one of these employees, which offers an example message
-   (`starterMessages` in the employee's settings). **Change** on that step offers the ready-made jobs instead. A team has no other checklist: the ring
+   them. The answers stay in `sessionStorage` until they are saved, so a reload or **Not now** keeps them. The first result then comes from a chat with one of these employees, which offers an example message
+   (`starterMessages` in the employee's settings). Before that, the step for the AI key offers **See an example first**:
+   the message of the type's first employee, and an answer written in advance (`example-answers.ts`). It loads only when
+   a person opens it. **Change** on the step for the first result offers the ready-made jobs instead. A team has no other checklist: the ring
    at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
 3. The message box (`AskEmployee.tsx`). In a team it sends: the text waits in `runtime-drafts.ts`, and the
    employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
@@ -221,7 +228,7 @@ not show:
    the last one for each workspace. Without an employee, one line says how to hire or who to ask. That line
    hides while the setup asks its questions, because the answer adds the first employees.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
-   of its starter pack first. They hide while the setup asks its questions. Each job page says when the
+   of its starter pack first. A type with a note about private data (`keepOut`) gets the call job only when its pack names it. They hide while the setup asks its questions. Each job page says when the
    team has no AI key (`team-ai-gate.ts`, shared with the chat). Every job but SEO can fill in an example
    (`jobs/examples.ts`), so a person without a file or a call still gets a first result.
 5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A

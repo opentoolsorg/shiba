@@ -81,7 +81,7 @@ In Slack, Teams, Discord and Telegram, the task stops without this card. Your ad
 
 **MCP** is a standard way to connect AI tools. You can add a remote MCP server or start from a preset.
 
-A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Apps → Advanced → MCP servers** and check the server and its sign-in. Then review and enable each tool.
+A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Apps → MCP servers** and check the server and its sign-in. Then review and enable each tool.
 
 To connect the other way, from an MCP client to Shiba, see [MCP clients](/docs/mcp/).
 

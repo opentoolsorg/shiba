@@ -4,6 +4,7 @@ import type { Env } from "../src/env.js";
 import { createCollaborationRoom, addCollaborationMember, getCollaborationRoom, removeCollaborationMember, humanActorId } from "../src/collaboration-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { setOrgModelKey } from "../src/org-model-keys-store.js";
+import { markEmployeeAnswered } from "../src/team-start.js";
 import { handleTeamWorkspaces } from "../src/team-workspaces-routes.js";
 import {
   acceptTeamWorkspaceInvitation, changeTeamWorkspaceMember, createTeamWorkspace,
@@ -285,11 +286,19 @@ describe("workspace human-session routes", () => {
     await setOrgModelKey({ ...f.env, MODEL_CREDENTIAL_KEY: "ab".repeat(32) } as Env, org, "openai", "sk-company-key");
     await createCustomAgent(f.env, org, "helper", { name: "Helper", instructions: "Help." });
     await createTeamWorkspaceInvitation(f.env, f.workspaceId, alice, { email: bob, role: "member" });
-    f.sqlite.prepare("INSERT INTO workspace_ai_daily_usage(org_id,day,replies) VALUES(?,?,1)").run(org, "2026-12-22");
+    // This count can be of a message that failed.
+    f.sqlite.prepare("INSERT INTO workspace_ai_daily_usage(org_id,day,replies) VALUES(?,?,1)").run(org, "2027-01-04");
     f.sqlite.prepare("INSERT INTO slack_installations VALUES('s1',?,'o','o','{}','a','t','b','b','i','[]',1,1,1,'active','d',NULL,NULL,NULL,1,1,NULL)").run(f.workspaceId);
     f.sqlite.prepare("INSERT INTO agent_jobs(id,org_id,created_by,kind,title,status,created_at,updated_at) VALUES('j1',?,?,'call_followup','Call','ready',1,1)").run(org, bob);
     // Bob's job is private to Bob, so it does not count as a result for Alice.
-    expect(await start()).toEqual({ ...empty, aiReady: true, appConnected: true, hasEmployee: true, employeeAnswered: true, invited: true });
+    expect(await start()).toEqual({ ...empty, aiReady: true, appConnected: true, hasEmployee: true, employeeAnswered: false, invited: true });
+    await markEmployeeAnswered(f.env, org);
+    await markEmployeeAnswered(f.env, org);
+    expect(await start()).toMatchObject({ employeeAnswered: true });
+    // Before the mark there was only the count, so a team from that time keeps its step.
+    f.sqlite.prepare("DELETE FROM workspace_ai_daily_usage").run();
+    f.sqlite.prepare("INSERT INTO workspace_ai_daily_usage(org_id,day,replies) VALUES(?,?,1)").run(org, "2026-12-22");
+    expect(await start()).toMatchObject({ employeeAnswered: true });
     f.sqlite.prepare("UPDATE agent_jobs SET created_by=?").run(alice);
     // One call each for access, for the facts, and for the table that can be missing. None waits for another.
     const trips = countD1Trips(f.env);

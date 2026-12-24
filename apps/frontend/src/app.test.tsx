@@ -6,11 +6,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { App, preloadAppViews } from "./app";
 import { fetchSharedGet } from "./live-status";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
-import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
+import type { FirstRunProgressSnapshot } from "./onboarding-progress-client";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import { rememberLastEmployee } from "./last-employee";
+import { teamStartKey } from "./team-start-saved";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { writeConversationMode } from "./conversation-mode";
 import { composerDraftScope, readDraft, readSubmittedDraft, writeDraft, writeSubmittedDraft, setSavedLibraryActor } from "./saved";
@@ -2160,26 +2161,54 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("heading", { name: "Create a team workspace" })).toBeNull();
   });
 
-  it("closes team setup without a second checklist in the menu", async () => {
+  describe("the way into a team", () => {
     const id = `ws_${"a".repeat(24)}`;
-    const actor = "owner@example.com";
-    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
-    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
-    const originalFetch = fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-      const path = String(url);
-      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
-      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
-      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
-      return originalFetch(url, options);
-    }));
-    render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Set up a team task" }));
-    await screen.findByRole("heading", { name: "First task in Design team" });
-    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "First task in Design team" })).toBeNull());
-    expect(readChecklist(id).done).not.toContain("first-task");
-    expect(screen.queryByRole("button", { name: /^Get started,/ })).toBeNull();
+    const start = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: ["owner@example.com"], guidance: { instructions: false, voice: false }, starterEmployees: {} };
+    function openTeam(role: "owner" | "member", path: string, { noAnswer = false, ...props }: ComponentProps<typeof App> & { noAnswer?: boolean } = {}) {
+      const actor = `${role}@example.com`;
+      localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+      localStorage.setItem(teamStartKey(id, actor), JSON.stringify({ hidden: true }));
+      window.history.replaceState(null, "", path);
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const address = String(url);
+        if (address === "/api/whoami" && noAnswer) { noAnswer = false; return Response.json({ error: "Down" }, { status: 500 }); }
+        if (address === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: role === "member" });
+        if (address === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role, version: 1, joinedAt: 1 } }] });
+        if (address === `/api/workspaces/${id}/start`) return Response.json({ start });
+        if (address === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+        if (address === "/api/collaboration/rooms") return Response.json({ rooms: [] });
+        return originalFetch(url, options);
+      }));
+      render(<App {...props} />);
+    }
+
+    it.each([["Get started", "owner"], ["Get started", "member"], ["Open setup guide", "owner"], ["Open setup guide", "member"]] as const)("opens Home and brings the hidden card back from %s (%s)", async (entry, role) => {
+      openTeam(role, "/work/");
+      await screen.findByRole("group", { name: "Work views" });
+      if (entry === "Get started") {
+        fireEvent.click(await screen.findByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+        fireEvent.click(screen.getByRole("menuitem", { name: entry }));
+      } else {
+        fireEvent.click(await screen.findByRole("button", { name: "Search" }));
+        fireEvent.click(await screen.findByRole("option", { name: entry }));
+      }
+      await screen.findByRole("region", { name: role === "owner" ? "Set up Design team" : "Welcome to Design team" });
+      expect(window.location.pathname).toBe("/home/");
+    });
+
+    it.each([["an owner", "owner"], ["a member", "member"]] as const)("starts %s on Home after a sign-in at the bare address", async (_name, role) => {
+      openTeam(role, "/app/", { signedInHere: true });
+      expect(await screen.findByRole("heading", { level: 1, name: /^Good / })).toBeTruthy();
+      expect(window.location.pathname).toBe("/home/");
+    });
+
+    it("starts on Home at the bare address when the first session check fails", async () => {
+      openTeam("owner", "/app/", { noAnswer: true });
+      fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+      expect(await screen.findByRole("heading", { level: 1, name: /^Good / })).toBeTruthy();
+      expect(window.location.pathname).toBe("/home/");
+    });
   });
 
   it("uses workspace actor IDs to assign and edit a team task with employee profiles", async () => {
@@ -3474,7 +3503,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Join your team" });
     expect(window.location.hash).toBe("");
     // The form asks for a token only when the link brought none.
-    expect(screen.queryByLabelText("Invitation token")).toBeNull();
+    expect(screen.queryByLabelText(/^Invitation link/)).toBeNull();
     for (const [url, options] of vi.mocked(fetch).mock.calls) {
       expect(String(url)).not.toContain(token);
       expect(options?.method ?? "GET").toBe("GET");
@@ -3515,7 +3544,7 @@ describe("app Work and Threads routing", () => {
     expect(window.location.hash).toContain(token);
     await act(async () => { mocks.suspension = null; resume(); });
     await screen.findByRole("heading", { name: "Join your team" });
-    expect(screen.queryByLabelText("Invitation token")).toBeNull();
+    expect(screen.queryByLabelText(/^Invitation link/)).toBeNull();
     expect(window.location.hash).toBe("");
     expect(screen.getByText("Email transport is unavailable.")).toBeTruthy();
   });

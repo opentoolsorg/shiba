@@ -25,7 +25,7 @@ export { getSsoConfig, isSsoEmailAllowed } from "./sso.js";
 import { handleBootstrapVerification, sendBootstrapVerificationLink, type BootstrapVerificationAdapter } from "./bootstrap-verification.js";
 export type { BootstrapVerificationAdapter } from "./bootstrap-verification.js";
 import {
-  readBetterAuthAccountPolicy, readCurrentSession, recordBetterAuthAccountPolicy,
+  readBetterAuthAccountPolicy, readCurrentSession, recordBetterAuthAccountPolicy, removeUnconfirmedAccount,
   type BetterAuthAccountPolicy,
 } from "./better-auth-account-policy.js";
 export type { BetterAuthAccountPolicy } from "./better-auth-account-policy.js";
@@ -36,7 +36,7 @@ export interface BetterAuthEnrollmentAdapter {
   unavailableReason?: string;
   validateInvitation(input: { token: string; email: string }): Promise<{ invitationId: string; workspaceId: string } | null>;
   isEnrollmentCurrent(input: { invitationId: string; workspaceId: string; email: string }): Promise<boolean>;
-  sendVerificationEmail(input: { email: string; url: string; request?: Request }): Promise<void>;
+  sendVerificationEmail(input: { email: string; url: string; invitationId: string | null; request?: Request }): Promise<void>;
   sendPasswordResetEmail(input: { email: string; url: string; request?: Request }): Promise<void>;
 }
 export const BETTER_AUTH_INVITATION_HEADER = "x-shiba-workspace-invitation";
@@ -240,6 +240,12 @@ function assertOwnerBootstrap(
   }
 }
 
+/** True while the invitation that opened this account can still finish it. */
+async function isInvitationOpen(enrollment: BetterAuthEnrollmentAdapter | undefined, policy: BetterAuthAccountPolicy | null): Promise<boolean> {
+  return policy?.kind === "invited" && enrollment?.enabled === true && policy.invitationId !== null && policy.workspaceId !== null &&
+    await enrollment.isEnrollmentCurrent({ invitationId: policy.invitationId, workspaceId: policy.workspaceId, email: policy.email });
+}
+
 /** Run admission before Better Auth's existing-email lookup, not only its create hook.
  * The hook remains authoritative against stale invitations and concurrent requests.
  */
@@ -257,7 +263,7 @@ async function signupAdmission(request: Request, env: BetterAuthLaneEnv, enrollm
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof body.password !== "string" || body.password.length < 8 || body.password.length > 128 || typeof body.name !== "string" || !body.name.trim()) {
     return Response.json({ message: "Invalid sign-up request." }, { status: 400 });
   }
-  const denied = () => Response.json({ message: "Sign-up is closed or locked. A valid invitation or setup authorization is required." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  const denied = (code?: string) => Response.json({ message: "Sign-up is closed or locked. A valid invitation or setup authorization is required.", code }, { status: 403, headers: { "Cache-Control": "no-store" } });
   const row = await env.AGENT_AUDIT!.prepare('SELECT COUNT(*) AS c FROM "user"').first<{ c: number }>();
   if (Number(row?.c ?? 0) === 0) {
     const token = configuredSecret(env.BETTER_AUTH_BOOTSTRAP_TOKEN);
@@ -265,12 +271,15 @@ async function signupAdmission(request: Request, env: BetterAuthLaneEnv, enrollm
     if ((owner && owner.toLowerCase() !== email) || ((!isLoopbackRequest(request) || token) && (!token || !secretsEqual(token, request.headers.get(BETTER_AUTH_BOOTSTRAP_HEADER) ?? "")))) return denied();
   } else {
     const token = request.headers.get(BETTER_AUTH_INVITATION_HEADER) ?? "";
-    if (!enrollment?.enabled || !/^[a-f0-9]{64}$/i.test(token) || !await enrollment.validateInvitation({ token, email })) return denied();
+    if (!enrollment?.enabled || !/^[a-f0-9]{64}$/i.test(token) || !await enrollment.validateInvitation({ token, email })) return denied("INVITATION_UNAVAILABLE");
     const taken = await env.AGENT_AUDIT!.prepare(
       `SELECT id FROM "user" WHERE lower(trim(email))=? LIMIT 1`,
     ).bind(email).first<{ id: string }>();
-    if (taken?.id) {
-      return Response.json({ message: "User already exists." }, { status: 422, headers: { "Cache-Control": "no-store" } });
+    // Nobody can confirm an account after its own invitation ended, so a new invitation replaces it. Somebody else
+    // could have opened the old account, so nothing of it stays. While its invitation is open, sign-in still works.
+    if (taken?.id && (await isInvitationOpen(enrollment, await readBetterAuthAccountPolicy(env.AGENT_AUDIT!, taken.id)) ||
+      !await removeUnconfirmedAccount(env.AGENT_AUDIT!, taken.id))) {
+      return Response.json({ message: "User already exists.", code: "USER_ALREADY_EXISTS" }, { status: 422, headers: { "Cache-Control": "no-store" } });
     }
   }
   const headers = new Headers(request.headers);
@@ -389,14 +398,16 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
       sendOnSignIn: false,
       autoSignInAfterVerification: false,
       expiresIn: 60 * 60,
-      beforeEmailVerification: async (user) => {
-        const policy = await readBetterAuthAccountPolicy(env.AGENT_AUDIT!, user.id);
-        if (policy?.kind !== "invited" || !enrollment?.enabled ||
-          !policy.invitationId || !policy.workspaceId ||
-          !await enrollment.isEnrollmentCurrent({ invitationId: policy.invitationId,
-            workspaceId: policy.workspaceId, email: policy.email })) {
-          throw new APIError("FORBIDDEN", { message: "This invitation is unavailable. Ask for a new invitation." });
+      beforeEmailVerification: async (user, request) => {
+        if (await isInvitationOpen(enrollment, await readBetterAuthAccountPolicy(env.AGENT_AUDIT!, user.id))) return;
+        // The person came from an email. The refusal goes back to the app, as Better Auth does for a broken link.
+        const callbackURL = request && new URL(request.url).searchParams.get("callbackURL");
+        if (callbackURL) {
+          const app = new URL(callbackURL, request.url);
+          app.searchParams.set("error", "INVITATION_ENDED");
+          throw new APIError("FOUND", undefined, { location: app.href });
         }
+        throw new APIError("FORBIDDEN", { message: "This invitation is unavailable. Ask for a new invitation." });
       },
       sendVerificationEmail: async ({ user, url }, request) => {
         try {
@@ -409,10 +420,8 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
               { accountId: user.id, email: policy.email });
             return;
           }
-          if (!policy || !enrollment?.enabled || !policy.invitationId || !policy.workspaceId ||
-            !await enrollment.isEnrollmentCurrent({ invitationId: policy.invitationId,
-              workspaceId: policy.workspaceId, email: policy.email })) throw new Error("Verification unavailable.");
-          await enrollment.sendVerificationEmail({ email: policy.email, url, request });
+          if (!policy || !enrollment || !await isInvitationOpen(enrollment, policy)) throw new Error("Verification unavailable.");
+          await enrollment.sendVerificationEmail({ email: policy.email, url, invitationId: policy.invitationId, request });
         } catch {
           // BetterAuth 1.7.7 swallows send callback exceptions. Record the
           // request outcome explicitly so the handler cannot report delivery.

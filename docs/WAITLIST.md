@@ -4,6 +4,8 @@ The website has a signup form at `/waitlist/` for project updates and contributo
 
 The form does **not** control access to Shiba. Anyone can read the code and host it without signing up.
 
+The page says so, and links to the way into the hosted app: the access request form at `https://app.tryshiba.dev/app/?access=request`. The link is next to "Try it myself" and on the panel after the form. Those requests are a different list. The owner of the deployment answers them in the app.
+
 ## What is stored
 
 The `Waitlist` Durable Object keeps one row for each email address, in SQLite.
@@ -11,7 +13,7 @@ The `Waitlist` Durable Object keeps one row for each email address, in SQLite.
 | Field | Value |
 | --- | --- |
 | `email` | The address in lowercase. |
-| `interest` | `early-access`, `contribute`, `both`, `pro-plan` or `team-plan`. The form offers the first three. |
+| `interest` | `early-access`, `contribute`, `both`, `pro-plan` or `team-plan`. The form offers `early-access`, `team-plan` and `contribute`. |
 | `github` | A GitHub username, or empty. |
 | `created_at` | The time of the signup, in milliseconds. |
 

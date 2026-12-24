@@ -1,10 +1,10 @@
 import type { AgentJob, CallFollowupResult } from "@shiba/shared";
 import { type JSX, useId, useRef, useState } from "react";
 import { startCallFollowup } from "../../jobs-client";
-import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
+import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { EXAMPLE_CALL } from "./examples";
-import { cardClass, CopyButton, Field, fieldClass } from "./job-ui";
+import { cardClass, CopyButton, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 /** Paste one call, get a draft. The text stays in the form until the draft arrives. */
 export function CallFollowupForm({ workspaceId, onDone }: {
@@ -15,7 +15,7 @@ export function CallFollowupForm({ workspaceId, onDone }: {
   const [title, setTitle] = useState("");
   const [transcript, setTranscript] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function submit() {
@@ -27,7 +27,7 @@ export function CallFollowupForm({ workspaceId, onDone }: {
       setTranscript("");
       onDone(job);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The job could not start.");
+      setError(cause);
       onDone(null);
     } finally {
       setBusy(false);
@@ -55,11 +55,11 @@ export function CallFollowupForm({ workspaceId, onDone }: {
             placeholder="Paste the text of the call" onChange={(event) => setTranscript(event.target.value)} />
         )}
       </Field>
-      {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
+      <JobError error={error} />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className={primaryButtonClass} disabled={busy || !title.trim() || !transcript.trim()}>
+        <StartAiJobButton disabled={busy || !title.trim() || !transcript.trim()}>
           {busy ? "Writing the follow-up" : "Write the follow-up"}
-        </button>
+        </StartAiJobButton>
         <button type="button" className={viewButtonClass} disabled={busy} onClick={() => fileInput.current?.click()}>
           Open a text file
         </button>
