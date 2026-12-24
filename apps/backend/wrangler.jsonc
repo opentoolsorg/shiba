@@ -5,12 +5,12 @@
   // Optional secret VAULT_KEYRING: {"current":"k2","keys":{"k2":"<hex64>"}}.
   // VAULT_WRITE_V2=1 opts into keyed ciphertext; default off preserves legacy writes.
   "placement": { "mode": "smart" },
-  // Sign-in codes and search text are in query strings, so the logs leave query strings out.
+  // Share links carry bearer credentials in URL paths. Keep custom logs, but not full invocation logs.
   "observability": {
     "redact_query_string": true,
     "logs": {
       "enabled": true,
-      "invocation_logs": true
+      "invocation_logs": false
     }
   },
   "compatibility_date": "2026-06-01",
