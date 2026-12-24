@@ -2,6 +2,14 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/configuration-schema.json",
   "name": "shiba-ai-coworker",
   "main": "src/index.ts",
+  // Share links carry bearer credentials in URL paths. Keep custom logs, but not full invocation logs.
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    }
+  },
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat", "legacy_module_registry"],
   "assets": {
