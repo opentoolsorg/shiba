@@ -26,12 +26,12 @@ export interface WorkHeaderProps {
 const VIEWS = ["list", "board", "timeline", "organization"] as const;
 const focusRing = "focus-visible:outline-2 focus-visible:outline-(--ring)";
 
-/** Top bar of Work: the one title, how many tasks are open, the view switch, search and New task. */
+/** Top bar of All tasks: the one title, how many tasks are open, the view switch, search and New task. */
 export function WorkHeader({ countLabel, onSearch, searchOpen = false, activeView, onViewChange, newTask }: WorkHeaderProps): JSX.Element {
   return (
     <header className="flex min-h-[48px] w-full shrink-0 select-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
       <div className="flex min-w-0 flex-1 items-baseline gap-2 sm:flex-none">
-        <h1 className="text-[15px] font-semibold text-(--fg)">Work</h1>
+        <h1 className="text-[15px] font-semibold text-(--fg)">All tasks</h1>
         {countLabel ? <span className="shrink-0 text-[12px] tabular-nums text-(--muted-foreground-3)">{countLabel}</span> : null}
       </div>
 

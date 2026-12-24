@@ -1,5 +1,6 @@
 // Icons that the dashboard shows at its start.
 import {
+  Activity01Icon,
   AiSparklesIcon,
   AlertCircleIcon,
   ArrowLeft01Icon,
@@ -30,6 +31,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { defineIcon } from "./define-icon";
 
+export const Activity = defineIcon("Activity", Activity01Icon);
 export const Bell = defineIcon("Bell", BellIcon);
 export const BookOpen = defineIcon("BookOpen", BookOpen01Icon);
 export const Brain = defineIcon("Brain", Brain01Icon);

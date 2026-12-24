@@ -13,7 +13,7 @@ const header = (props: Partial<Parameters<typeof WorkHeader>[0]> = {}) =>
 describe("WorkHeader", () => {
   it("has one title with the number of open tasks", () => {
     header({ countLabel: "0 open" });
-    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Work"]);
+    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["All tasks"]);
     expect(screen.getByText("0 open")).toBeTruthy();
   });
 

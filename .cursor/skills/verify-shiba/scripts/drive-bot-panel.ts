@@ -69,7 +69,7 @@ const panel = () => page.getByRole("complementary", { name: "Employee details" }
 const drawer = () => page.locator("#agent-details");
 const openTeamAgents = async () => {
   const rail = page.getByRole("navigation", { name: "Workspace areas", exact: true });
-  await rail.getByRole("button", { name: "Employees", exact: true }).click();
+  await rail.getByRole("button", { name: /^Agents/ }).click();
   await page.waitForTimeout(600);
 };
 
@@ -77,7 +77,7 @@ const openTeamAgents = async () => {
 async function waitForBotRow(name, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const row = page.locator('aside[aria-label="Employees"]').getByRole("button", { name: new RegExp(name) }).first();
+    const row = page.locator('aside[aria-label="Agents"]').getByRole("button", { name: new RegExp(name) }).first();
     if (await row.isVisible().catch(() => false)) return row;
     await page.waitForTimeout(300);
   }

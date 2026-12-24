@@ -217,7 +217,7 @@ describe("a task for a person", () => {
     expect(log().textContent).not.toContain(link(taskId));
     for (const address of other) expect(log().textContent).toContain(address);
     expect(within(log()).getAllByRole("link")).toHaveLength(1);
-    fireEvent.click(within(log()).getByRole("link", { name: "Open in Work" }));
+    fireEvent.click(within(log()).getByRole("link", { name: "Open in All tasks" }));
     expect(onOpenTask).toHaveBeenCalledExactlyOnceWith(taskId);
   });
 

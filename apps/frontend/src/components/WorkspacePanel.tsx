@@ -226,7 +226,7 @@ export function StoredApprovalCard({
         </button>
         {onOpenInWork ? (
           <button type="button" className={WORK_LINK} onClick={onOpenInWork}>
-            Open in Work
+            Open in All tasks
           </button>
         ) : null}
       </div>

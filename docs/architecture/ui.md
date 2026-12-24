@@ -129,23 +129,25 @@ for a team, `/api/integrations/provider/meta` for a personal scope). A 401, 403 
 renders "not available to you", a 501 or 503 renders unavailable, and anything else
 renders a retryable error.
 
-The desktop has one menu, `AppNavRail`, about 224px wide and made of words. From top to bottom it
-holds the workspace switcher and Search; Home (teams only), Needs you, Chats, Work, Library and Apps;
-Employees with up to eight people, and a `+` to hire where the person may; More with Skills, Memory and Automations; then Settings.
-A heading opens the area's own page, and the current area unfolds its other pages under it. Employees
-opens one employee, so **All employees** is a page under it. A second
-address of the same page (`approvals`, or `collaboration` for a team's group chats) is in no menu. There is
-no second menu beside the page: a side panel exists only where a page has a list of its own
-(employees and their threads, personal chats, the mailbox, memory, automations and the settings
-sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
+The desktop has a bar and a list. The bar, `AppNavRail`, is 80px wide: an icon with its word for Agents,
+Library, Apps and Automations (personal only), then More with All tasks, Memory, Skills and Activity, then
+Settings and the account. The Shiba mark opens Home for a team. The list is beside the bar, 288px wide, and
+belongs to the open area. On every Agents page it is `AgentsPanel`: Needs you, the agents, then the other
+pages of the area at its end. Library, Settings, Automations, Memory and Mailbox have a list of their own, and
+a page without one has the full width. A team's group chats still list the rooms in the page itself.
 
-Below `lg` (1024px) `PhoneTabBar` takes the place of the menu: Home (teams only), Needs you with its
-count, Chats, Work and More. A person has no Home, so Chats is first. It is the last row of the page
-column, so it never covers content, and it keeps the safe area of the phone. A page that ends with a
-message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`. The bar goes away
-while the on-screen keyboard is open. It is not drawn at all beside the computer menu. More opens the
-same `AppNavRail` list as a drawer, with Library, Skills and the rest directly in it. On a person's Chats
-page, the top bar opens the list of chats (`SessionsSidebar`).
+Above both is one strip, `ShellStrip`: the switch that closes the list, Back, Forward, the workspace and
+Search. So a page has no switch of its own. `styles.css` places the bar, the strip, the list and the page in
+one grid. `areaSubpages` and `areasForScope` (`app-navigation.ts`) are the one source for the pages in the
+list, in More and in the phone drawer. A second address of a page (`approvals`, `collaboration`) is in no menu,
+and Alt+1 to Alt+7 keep the pages that they had before.
+
+Below `lg` (1024px) `PhoneTabBar` takes the place of the bar: Agents with the count, Library, Apps,
+Automations (personal only) and More. Agents opens the list first, and a tap on a row opens the page. The bar
+is the last row of the page column, so it never covers content, and it keeps the safe area of the phone. A
+page that ends with a message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`.
+The bar goes away while the on-screen keyboard is open. More opens every area as a drawer (`AppNavRail` with
+`variant="sheet"`). On a person's chat, the top bar opens the list of chats (`SessionsSidebar`).
 
 Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
 apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
@@ -167,7 +169,8 @@ response, and `library-open-intent.ts` carries it to its own page. Files (folder
 and Projects are under Library in the menu. A type tab shows only when it has something.
 
 One thing has one name on screen: Apps (not extensions, connectors or integrations), Needs you (not
-inbox or approvals), Work, Chats with **New chat** (not thread), and What it may do (not tool policy).
+inbox or approvals), All tasks (not work), and What it may do (not tool policy). The menu and the list say
+Agents. The pages still say employee until the rename has its own change.
 Harness, sandbox and slug are words for Advanced only. An employee without a role or title is an "AI
 employee", never "Custom". An empty Chats, Library, Files, Skills or Apps page says in one line what it is for
 and has one button. The Channels tab shows only when the workspace has a channel, because nothing in
@@ -175,7 +178,7 @@ the dashboard can make one. A room task takes its name from the first line of it
 
 An employee row shows the face, the name, "Needs you" or "Working" when that is known, and the title
 of the newest thread or task. It says nothing for a quiet or unknown state. The rows are left out
-while the Employees side panel shows the same people. A team's rows read the shared task list, so a
+while the list of agents shows the same people. A team's rows read the shared task list, so a
 team workspace polls it on every page.
 
 Menus list only pages that open in the selected workspace. `isViewListedForScope`
@@ -222,10 +225,10 @@ open setup step it is always the send button, or **Hire an employee** when there
 An approval card keeps its own Approve button. Home shows no counts, no run history and no
 connection chip; one line appears when the personal connection fails or no provider is connected.
 
-Needs you is one page (`components/NeedsYouView.tsx`) in a personal and a team workspace. The menu
-opens it as `operations`; `approvals` is its older address and shows the same page. It is one list,
-newest first, built by `buildNeedsYouItems` (`state/needs-you.ts`), and the menu, search and the page
-count that same list. The sources are:
+Needs you is one page (`components/NeedsYouView.tsx`) in a personal and a team workspace. The first row of
+the list of agents opens it as `operations`, also when nothing waits; `approvals` is its older address and shows the same page. It is one list,
+newest first, built by `buildNeedsYouItems` (`state/needs-you.ts`), and the count on Agents, search and the page
+read that same list. The sources are:
 
 | Entry | Source | Where it is decided |
 | --- | --- | --- |
@@ -233,7 +236,7 @@ count that same list. The sources are:
 | Team approval | shared tasks with `viewerCanApprove` | On the card (`RoomApprovalReview`), only by the requester |
 | Request of an AI employee | `GET /api/employee-tools/approvals` | On the card; an MCP request opens What it may do |
 | Question | `questions` of `GET /api/needs-you` | On the card (`UiBlockQuestions`) |
-| Team task to approve, review or unblock | `teamWorkNeedsYouReason` | In Work |
+| Team task to approve, review or unblock | `teamWorkNeedsYouReason` | In All tasks |
 | Problem | `GET /api/operational-inbox`, without its approvals | On the page that owns it |
 
 A problem is listed only when its page opens in the selected workspace, so a team does not see failed
@@ -245,10 +248,10 @@ on the page and on Home, and every minute elsewhere. An invited account owns no 
 questions. The server leaves out the question of a run that ended, because nothing reads the answer; an
 app connection card stays, because it resumes its own paused call. Personal decisions and the audit log are under History.
 
-Work is one page (`WorkView`) with one title, a view switch (List, Board, Timeline, Organization, saved as
+All tasks is one page (`WorkView`, address `work`) with one title, a view switch (List, Board, Timeline, Organization, saved as
 `?view=`) and three filters: All, Assigned to me (teams only) and Needs you. The filters belong to the
-page, not to the address, and hold in List, Board and Timeline. Work has no side panel. **New task** in a
-team, from any page, opens Work with the cursor in "Describe a task" (`handleNewTask`).
+page, not to the address, and hold in List, Board and Timeline. It has no list beside it. **New task** in a
+team, from any page, opens All tasks with the cursor in "Describe a task" (`handleNewTask`).
 
 Skills is one page (`SkillsPage`): the title, one line, a switch for the two kinds, the saved skills, then the
 templates. **For one task** is a versioned skill of `/api/skills`: a person adds it to a task after **Mark
@@ -259,12 +262,12 @@ is enabled. **New skill** is the only blue button, and the form is closed until 
 Chats has one title and one **New chat** button. In a team, `CollaborationView` lists the rooms itself, and
 New chat (`RoomRail`) offers a group chat, the AI employees that the viewer may chat with (their own chat on
 the employee page) and the other members (a direct message). In the personal workspace the list is
-`AgentsPanel` under the title Chats: New chat starts a chat with Shiba, and each employee row has its own +.
+`AgentsPanel`: New chat starts a chat with Shiba, and each employee row has its own +.
 
 In a team, **Assign a task** in a chat makes a normal saved task when a person gets it (`createTaskRequest`, the
-same route as Work's own box). A chat message names the task, and `work-task-link.ts` shows the address in its last
-line as **Open in Work**. The whole workspace sees the task, so messages and notes of the chat are not copied into it.
-Only work for an AI employee is a handoff with an approval. A row in Work that comes from a handoff has a `roomId`
+same route as the box of All tasks). A chat message names the task, and `work-task-link.ts` shows the address in its last
+line as **Open in All tasks**. The whole workspace sees the task, so messages and notes of the chat are not copied into it.
+Only work for an AI employee is a handoff with an approval. A row in All tasks that comes from a handoff has a `roomId`
 (`isRoomTask`). The Work routes refuse every change of it, so the list and the panel show it read-only, with its owner
 and **Open chat**. Cancelled work, also a rejected request, has its own group in the list and a mark on the board.
 A direct message shows the other person's name. The stored title names both people, so `directMessagePeer` derives it.
@@ -300,8 +303,7 @@ department without people does not show. The browser remembers which departments
 and a search (name, job, department) opens them. The menu opens the employee that the person
 used last (`last-employee.ts`), or the first one, in a team. Below `lg` there is no room for both, so it
 opens the page of all employees (`CustomAgentsView`). In a team that page is the same list in full, so
-it has no panel beside it. The Jobs page of a team has none either. For a person the panel also holds the chats, so it stays, and the page hides
-its own list while the panel is open. Archived employees are only in its
+the page hides its own list while the panel is open. Archived employees are only in its
 Archived tab, and Templates and Import are there too.
 
 There is one employee page (`components/employees/EmployeePage.tsx`): the chat in the
@@ -310,7 +312,7 @@ middle and a panel with three tabs at the right. The address says which part is 
 | Tab | Sections | What it holds |
 | --- | --- | --- |
 | Result | `result` | The last finished work that has something in it (`employee-result.ts`). The tab does not exist without one. |
-| Tasks | `work`, `goals` | Assigned tasks, recent work, runs, routines and goals. A list without rows does not show. |
+| Tasks | `work`, `goals` | Assigned tasks, routines, recent work, runs and goals. A list without rows does not show. In a team, `TeamRoutines.tsx` shows the scheduled work, and **From routines** on Home shows the newest result of at most five routines, for seven days. |
 | Setup | `profile`, `tools`, `slack`, `access` | Rows that open in place: Instructions, Apps, Slack, Who can use it, Department, Advanced. |
 
 Slug, version, harness, coding model, sandbox, repository and deliverables are only in
@@ -338,7 +340,7 @@ the person can change it. The answer goes to the top of the instructions, before
 from what the person typed. Nothing else is saved: no tool, app, model or access, and no work starts. A name that is in
 use gets a free slug, because this form never shows one. **Create employee** stays usable: when a word is
 missing, it puts the cursor in that field and says so. **More options** opens the full form with
-the same words, or the draft that the browser kept. The hire button, the `+` of the menu and the
+the same words, or the draft that the browser kept. The hire button and the
 `+` of the list open the same question. In a team only an owner or admin can create an employee
 (the server decides), so a member has no `+`, and **Hire employee** on the page says who to ask.
 

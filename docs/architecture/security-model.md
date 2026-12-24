@@ -229,6 +229,20 @@ AI employees broaden the security model beyond the coding sandbox:
 - employee-to-employee execution remains disabled until the coordination gates
   in `docs/team-employee-coordination.md` pass.
 
+### Routines that start without a person
+
+An employee of a team can start saved work by itself (`team-routines.ts`). For such an employee, this is the only chat turn that no person
+starts, so it has the least authority:
+
+- the turn has no tool actor: no apps, no web, no files, and no other employee. Its result stays in Shiba;
+- only an owner or admin can save, start or delete a routine. An API key can do none of it;
+- before each run, Shiba checks that the employee is active and that the person who saved the routine is still
+  an owner or admin. If not, it turns the routine off and says why;
+- the kill switch, the company's own AI key and the daily limit of replies apply, as in a chat;
+- everyone who can see the employee can read its routines and results.
+
+Do not give this turn a tool actor without a new decision about approvals. Nobody is there to approve an action.
+
 ## Self-configuration receipts and undo
 
 Employee tool levels still cannot weaken sandbox, publication, or external-write

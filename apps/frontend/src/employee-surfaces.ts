@@ -17,7 +17,7 @@ export interface PolledRead<T> {
  * outlives its address or workspace. `list` names the list that every answer
  * has: an answer without it is a failure, so it cannot break the page.
  */
-function usePolledRead<T>(path: string | null, workspaceId: string | undefined, intervalMs: number, list: keyof T): PolledRead<T> {
+export function usePolledRead<T>(path: string | null, workspaceId: string | undefined, intervalMs: number, list: keyof T): PolledRead<T> {
   const [state, setState] = useState<{ key: string; data: T | null; failed: boolean; gone: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const key = `${workspaceId ?? ""} ${path ?? ""}`;

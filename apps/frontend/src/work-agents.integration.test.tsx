@@ -346,7 +346,7 @@ describe("Agents page", () => {
       agent("a2", "Reviewer", "pr-reviewer"),
       agent("a3", "Triage", "support-triage"),
     ]);
-    const list = screen.getByRole("list", { name: "Employees" });
+    const list = screen.getByRole("list", { name: "Agents" });
     // Shiba, then one department with the three others.
     expect(list.children).toHaveLength(2);
     expect(within(within(list).getByRole("list", { name: "General" })).getAllByRole("listitem")).toHaveLength(3);
@@ -397,10 +397,10 @@ describe("Agents page", () => {
   it("keeps built-in Shiba available without saved agents and supports hiring", () => {
     const onNewAgent = vi.fn();
     panel([], [], { onNewAgent });
-    const list = screen.getByRole("list", { name: "Employees" });
+    const list = screen.getByRole("list", { name: "Agents" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("Shiba")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "New employee" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add an agent" }));
     expect(onNewAgent).toHaveBeenCalledOnce();
   });
 });

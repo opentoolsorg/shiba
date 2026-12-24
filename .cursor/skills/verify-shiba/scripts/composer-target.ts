@@ -39,28 +39,35 @@ export async function openAppView(page, view) {
       (dialog) => dialog.getByRole("button", { name: "Not now", exact: true }).click());
   }
   const rail = page.getByRole("navigation", { name: "Workspace areas", exact: true }).filter({ visible: true }).first();
-  if (["Agents", "Chats", "Work"].includes(view)) {
-    const area = { Agents: "Employees", Chats: "Chats", Work: "Work" }[view];
-    await rail.getByRole("button", { name: area, exact: true }).click();
+  // While something waits, the name of Agents ends with ", N waiting".
+  const agents = rail.getByRole("button", { name: /^Agents(?: ?, \d+ waiting)?$/ });
+  if (view === "Chats") {
+    // Agents opens the newest chat with Shiba. The shortcut keeps the chat that is selected.
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press("Alt+Digit2");
     return;
   }
-  if (view === "Roster") {
-    // Employees opens one employee, or the roster while the account still loads.
-    // All employees, under it, opens the roster (and its create form) from both.
-    await rail.getByRole("button", { name: "Employees", exact: true }).click();
-    const all = rail.getByRole("button", { name: "All employees", exact: true });
-    await all.or(page.getByRole("heading", { level: 1, name: "Employees", exact: true })).first().waitFor();
-    if (await all.isVisible()) await all.click();
-    await page.getByRole("heading", { level: 1, name: "Employees", exact: true }).waitFor();
+  if (view === "Work") {
+    await rail.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "All tasks", exact: true }).click();
     return;
   }
   if (view === "Integrations") {
     await rail.getByRole("button", { name: "Apps", exact: true }).click();
     return;
   }
-  if (view !== "Approvals") throw new Error(`Unsupported fixture destination: ${view}`);
-  // Needs you opens Approvals. Its name ends with ", N waiting" while something waits.
-  await rail.getByRole("button", { name: /^Needs you(?: ?, \d+ waiting)?$/ }).click();
+  if (!["Agents", "Roster", "Approvals"].includes(view)) throw new Error(`Unsupported fixture destination: ${view}`);
+  await agents.click();
+  if (view === "Agents") return;
+  const list = page.getByRole("complementary", { name: "Agents", exact: true });
+  if (view === "Roster") {
+    // All agents, under the list, opens the roster and its create form.
+    await list.getByRole("button", { name: "All agents", exact: true }).click();
+    await page.getByRole("heading", { level: 1, name: "Agents", exact: true }).waitFor();
+    return;
+  }
+  // Needs you opens Approvals. The row has a number while something waits.
+  await list.getByRole("button", { name: /^Needs you ?\d*$/ }).click();
 }
 
 /** Pull requests left navigation but stays routable: open the Work diff surface by URL, keeping the session. */
@@ -72,8 +79,7 @@ export async function openPullRequests(page) {
 }
 
 export async function openEmployeeThread(page, employeeName, threadName) {
-  // The list beside the menu is named after its page: Chats on that page, Employees on the others.
-  const panel = page.getByRole("complementary", { name: /^(Chats|Employees)$/ });
+  const panel = page.getByRole("complementary", { name: "Agents", exact: true });
   // The default employee's card toggles with "Expand/Collapse <name> threads"; other employees'
   // rows open the employee on click and expand only through the "Show <name> threads" chevron.
   const toggle = panel.getByRole("button", { name: `Expand ${employeeName} threads`, exact: true })
@@ -89,7 +95,7 @@ export async function openEmployeeThread(page, employeeName, threadName) {
 export async function openEmployeePage(page, employeeName) {
   const name = employeeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const row = { name: new RegExp(`^${name}`) };
-  await page.getByRole("complementary", { name: "Employees", exact: true }).getByRole("button", row)
+  await page.getByRole("complementary", { name: "Agents", exact: true }).getByRole("button", row)
     .or(page.getByRole("link", row)).first().click();
   await page.getByRole("heading", { level: 1, name: employeeName, exact: true }).waitFor();
 }

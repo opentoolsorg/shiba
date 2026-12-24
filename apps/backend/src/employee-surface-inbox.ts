@@ -1,7 +1,7 @@
 /**
  * The inbox of one AI employee for messages from outside its own chat.
  *
- * Slack and group chats use it today. Another place, such as Teams, needs only
+ * Slack, group chats and team routines use it today. Another place, such as Teams, needs only
  * its own `EmployeeSurface`. The inbox keeps each message once, answers in the
  * background after the sender has its ack, keeps one conversation in order, and
  * leaves no "Working on it…" behind when the object restarts.
@@ -31,6 +31,9 @@ export const SURFACE_INTERRUPTED_TEXT = "I was interrupted before I finished. Pl
 export const SURFACE_FAILED_TEXT = "I could not finish this. Please try again in a minute.";
 export type SurfaceProblem = "flood" | "unavailable" | { text: string };
 
+/** The text to post. `ok` is false when it only says why no answer came. `cut` is true when the answer reached its limit. */
+export interface SurfaceAnswer { text: string; ok: boolean; cut?: boolean }
+
 /** One message, checked and ready to answer. */
 export interface SurfaceTurn {
   profile: EmployeeRuntimeProfile;
@@ -40,10 +43,10 @@ export interface SurfaceTurn {
   message: string;
   surfaceNote: string;
   toolActorId?: string;
-  /** Shows people that the employee works, and returns the ID of that sign. */
-  begin(): Promise<string>;
+  /** Shows people that the employee works, and returns the ID of that sign. `null` stops the turn before the model: nobody waits for it any more. */
+  begin(): Promise<string | null>;
   /** Shows the answer. `sign` is what `begin` returned, or null when it failed. */
-  finish(sign: string | null, answer: string): Promise<void>;
+  finish(sign: string | null, answer: string, how: SurfaceAnswer): Promise<void>;
   /** Turns the sign into a plain reason why no answer comes. */
   giveUp(sign: string, reason: string): Promise<void>;
 }
@@ -92,8 +95,8 @@ export interface SurfaceInboxHost {
   forgetConversation(conversationId: string): void;
   /** Erases the words of a conversation and keeps the count of its turns. */
   eraseConversationWords(conversationId: string): void;
-  /** Runs one turn and returns the text to post. `started` is called when the employee begins. */
-  answer(turn: SurfaceTurn, started: () => Promise<void>): Promise<string>;
+  /** Runs one turn and returns the text to post. `started` is called when the employee begins, and an error from it ends the turn before the model. */
+  answer(turn: SurfaceTurn, started: () => Promise<void>): Promise<SurfaceAnswer>;
   background(run: () => Promise<void>): void;
 }
 
@@ -249,19 +252,21 @@ export class EmployeeSurfaceInbox {
       keepSign(SIGN_UNKNOWN);
       try {
         sign = await turn.begin();
-        keepSign(sign);
       } catch (error) {
         // The answer is still tried below, and its failure is recorded.
         log.warn("Employee surface sign failed", { error: redactSecrets(String(error)) });
+        return;
       }
+      if (sign === null) throw new Error("Nobody waits for this answer any more.");
+      keepSign(sign);
     };
     const answer = await this.host.answer(turn, started).catch((error: unknown) => {
       log.error("Employee surface turn failed", redactSecrets(String(error)));
-      return SURFACE_FAILED_TEXT;
+      return { text: SURFACE_FAILED_TEXT, ok: false };
     });
     if (sign === null) keepSign(SIGN_UNKNOWN);
     try {
-      await turn.finish(sign, answer);
+      await turn.finish(sign, answer.text, answer);
     } catch (error) {
       if (sign !== null) await turn.giveUp(sign, SURFACE_FAILED_TEXT).catch(() => undefined);
       throw error;
