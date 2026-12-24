@@ -70,6 +70,41 @@ describe("the agent builder", () => {
     });
   });
 
+  it("opens a ready employee of the business without an AI call, and saves it with its example", async () => {
+    const { sent, calls } = server({ "/start": [{ start: { business: { type: "restaurants", website: "", firstWork: "chat" }, starterEmployees: { "social-post-writer": "active", "review-reply-writer": "removed" } } }] });
+    render(<CustomAgentsView workspaceId={workspaceId} workspaceRole="owner" initialHire />);
+    await screen.findByText("Already here");
+    screen.getByText(/^Removed from this workspace before/);
+    expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(1);
+    type("Start with a ready employee", "home-services");
+    fireEvent.click(button("Open Estimate Writer"));
+    await screen.findByText(/^This one is ready to use/);
+    fireEvent.click(button(/^Write an estimate for Ms\. Lopez/));
+    fireEvent.click(button("Create employee"));
+    await waitFor(() => expect(sent("/api/custom-agents")).toHaveLength(1));
+    expect(sent("/api/custom-agents")[0]?.body).toEqual({
+      // The slug of the template, so the setup knows that this employee is there.
+      slug: "estimate-writer",
+      config: expect.objectContaining({ name: "Estimate Writer", roleTemplateId: "finance", starterMessages: [expect.stringMatching(/^Write an estimate for Ms\. Lopez/)] }),
+    });
+    expect(calls.some((call) => call.path.includes("/builder/"))).toBe(false);
+  });
+
+  it("suggests jobs for the business, and puts the chosen one in the question", async () => {
+    const { sent } = server({ "builder/ideas": [new Error("Write what your business does first."), { ideas: [{ title: "Answer rental questions", work: "I answer the same questions about bikes every day." }] }, new Error("Try later.")] });
+    render(<CustomAgentsView workspaceId={workspaceId} workspaceRole="owner" initialHire />);
+    fireEvent.click(await screen.findByRole("button", { name: "Not sure? Suggest jobs for my business" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Write what your business does first.");
+    type("What takes your time every week?", "We rent bikes.");
+    fireEvent.click(button("Not sure? Suggest jobs for my business"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer rental questions/ }));
+    expect(sent("builder/ideas")[1]?.body).toEqual({ business: "We rent bikes." });
+    expect(value("What takes your time every week?")).toBe("I answer the same questions about bikes every day.");
+    fireEvent.click(button("Suggest other jobs"));
+    await screen.findByText("Try later.");
+    expect(sent("builder/ideas")[2]?.body).toEqual({ business: "We rent bikes." });
+  });
+
   it("keeps the person's name, and writes again with their answers", async () => {
     const { sent } = await openDraft({ "builder/draft": [{ draft: drafted }, { draft: { ...drafted, title: "Returns writer", instructions: "Returns take 30 days.", questions: [], toCheck: [] } }] }, "Lou");
     await screen.findByText("Shiba asks");

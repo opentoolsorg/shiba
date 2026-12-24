@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from "react";
-import type { TeamWorkspaceMember } from "@shiba/shared";
+import type { EmployeeIdea, TeamWorkspaceMember } from "@shiba/shared";
 import { suggestRole, type HireRole, type NewHire } from "../../employee-hire";
 import { failureText } from "../../employee-builder-client";
 import { EMPLOYEE_TEMPLATES } from "../../employee-templates";
@@ -12,12 +12,14 @@ export interface HireFormProps {
   onHire: (hire: NewHire) => void;
   /** Writes the employee from the answer, for the person to read and test. Rejects with words that the form shows. */
   onDraft?: (hire: NewHire) => Promise<void>;
+  /** Asks for jobs that fit the business. The text is what the person typed so far. */
+  onIdeas?: (business: string) => Promise<EmployeeIdea[]>;
   /** Opens the full form with what the person typed here. */
   onMoreOptions: (hire: NewHire) => void;
 }
 
 /** One question, then a name. The role comes from the answer and the person can change it. */
-export function HireForm({ busy: saving, hasSavedDraft, onHire, onDraft, onMoreOptions }: HireFormProps): JSX.Element {
+export function HireForm({ busy: saving, hasSavedDraft, onHire, onDraft, onIdeas, onMoreOptions }: HireFormProps): JSX.Element {
   const [answer, setAnswer] = useState("");
   const [name, setName] = useState("");
   // Null until the person picks a role; after that, a longer answer does not change it.
@@ -27,6 +29,10 @@ export function HireForm({ busy: saving, hasSavedDraft, onHire, onDraft, onMoreO
   const [missing, setMissing] = useState<"answer" | "name" | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState("");
+  const [ideas, setIdeas] = useState<EmployeeIdea[] | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const about = useRef("");
+  const [ideasError, setIdeasError] = useState("");
   const busy = saving || drafting;
   const roleHelp = useId();
   const missingHelp = useId();
@@ -58,6 +64,21 @@ export function HireForm({ busy: saving, hasSavedDraft, onHire, onDraft, onMoreO
       setDrafting(false);
     }
   };
+  const suggest = async () => {
+    if (busy || thinking || !onIdeas) return;
+    // A chosen idea is not a text about the business, so the earlier words go out again.
+    const business = ideas?.some((idea) => idea.work === answer) ? about.current : answer.trim();
+    about.current = business;
+    setThinking(true);
+    setIdeasError("");
+    try {
+      setIdeas(await onIdeas(business));
+    } catch (error) {
+      setIdeasError(failureText(error, "Shiba could not be reached. Try again."));
+    } finally {
+      setThinking(false);
+    }
+  };
   const problem = (field: "answer" | "name", text: string) => missing === field
     ? <p id={missingHelp} role="alert" className="text-xs text-(--destructive)">{text}</p> : null;
   const invalid = (field: "answer" | "name") => missing === field ? { "aria-invalid": true, "aria-describedby": missingHelp } : {};
@@ -66,7 +87,16 @@ export function HireForm({ busy: saving, hasSavedDraft, onHire, onDraft, onMoreO
       <textarea ref={question} value={answer} maxLength={2000} rows={4} disabled={busy} {...invalid("answer")} onChange={(event) => { setAnswer(event.target.value); setMissing(null); }}
         placeholder="I follow up with leads after each call." className={`${FIELD} resize-y`} />
     </label>
-    {problem("answer", "Write what this employee must do.")}</div>
+    {problem("answer", "Write what this employee must do.")}
+    {onIdeas ? <>
+      <button type="button" disabled={busy || thinking} onClick={() => void suggest()} className="min-h-11 self-start text-left text-[13px] font-medium text-(--text-link) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-60">{thinking ? "Looking at your business…" : ideas ? "Suggest other jobs" : "Not sure? Suggest jobs for my business"}</button>
+      {ideasError ? <p role="alert" className="text-xs text-(--destructive)">{ideasError}</p> : null}
+      <div aria-live="polite">{ideas ? <ul aria-label="Suggested jobs" className="flex flex-col gap-2">{ideas.map((idea) => <li key={idea.title}>
+        <button type="button" disabled={busy} onClick={() => { setAnswer(idea.work); setMissing(null); question.current?.focus(); }} className={`${ACTION} h-auto w-full flex-col items-start gap-0.5 py-2 text-left whitespace-normal`}>
+          <span className="font-medium">{idea.title}</span><span className={`text-[13px] font-normal ${MUTED}`}>{idea.work}</span>
+        </button>
+      </li>)}</ul> : null}</div>
+    </> : null}</div>
     {answer.trim() ? <div>
       <label className="flex flex-col gap-2 text-sm font-medium text-(--fg)">Role
         <select value={role} disabled={busy} aria-describedby={roleHelp} onChange={(event) => setPicked(event.target.value as HireRole)} className={`${FIELD} min-h-11`}>

@@ -55,6 +55,17 @@ export interface HireDraft {
   toCheck: string[];
 }
 
+export const EMPLOYEE_IDEAS_MAX = 4;
+/** What the business does, for a workspace whose settings do not say it. */
+export const employeeIdeasInputSchema = z.object({ business: z.string().trim().max(EMPLOYEE_DESCRIPTION_MAX_CHARS).default("") }).strict();
+export type EmployeeIdeasInput = z.infer<typeof employeeIdeasInputSchema>;
+
+/** A job that an AI employee could do in this business. The person can send "work" to the draft. */
+export interface EmployeeIdea {
+  title: string;
+  work: string;
+}
+
 export const employeeChangeInputSchema = z
   .object({
     instructions: text(EMPLOYEE_INSTRUCTIONS_MAX_CHARS),

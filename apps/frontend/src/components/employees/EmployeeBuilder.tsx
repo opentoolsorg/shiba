@@ -1,5 +1,5 @@
 /** The draft that Shiba wrote from a person's words. They can correct it, answer its questions and test it. Nothing is saved before Create. */
-import { EMPLOYEE_ANSWER_MAX_CHARS, EMPLOYEE_INSTRUCTIONS_MAX_CHARS, type CustomAgentConfig, type HireDraft } from "@shiba/shared";
+import { EMPLOYEE_ANSWER_MAX_CHARS, EMPLOYEE_INSTRUCTIONS_MAX_CHARS, type AgentTemplate, type CustomAgentConfig, type HireDraft } from "@shiba/shared";
 import { type JSX, useEffect, useRef, useState } from "react";
 import { draftHire, failureText } from "../../employee-builder-client";
 import { draftedConfig, type HireRole, type NewHire } from "../../employee-hire";
@@ -21,6 +21,14 @@ export interface BuilderDraft {
   title: string;
   role: HireRole;
   instructions: string;
+  /** Started from a ready employee, and not from the person's words. */
+  ready?: true;
+}
+
+/** A ready employee as a draft. It needs no AI call, so it opens at once and without a key. */
+export function startReady(template: Pick<AgentTemplate, "name" | "description" | "instructions" | "roleTemplateId">, sample: string | undefined): BuilderDraft {
+  const draft: HireDraft = { name: template.name, title: "", roleTemplateId: template.roleTemplateId ?? null, instructions: template.instructions, questions: [], examples: sample ? [sample] : [], apps: [], toCheck: [] };
+  return { ...startBuilder({ name: "", answer: template.description, role: "" }, draft), ready: true };
 }
 
 /** The person's own name and role win over the ones that the model picked. */
@@ -39,7 +47,7 @@ export function EmployeeBuilder({ value, onChange, busy: saving, workspaceId, on
   workspaceId?: string;
   onCreate: (config: CustomAgentConfig) => void;
 }): JSX.Element {
-  const { hire, draft, given, name, title, role, instructions } = value;
+  const { hire, draft, given, name, title, role, instructions, ready } = value;
   const edit = (change: Partial<BuilderDraft>) => onChange((current) => ({ ...current, ...change }));
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [drafting, setDrafting] = useState(false);
@@ -76,13 +84,13 @@ export function EmployeeBuilder({ value, onChange, busy: saving, workspaceId, on
       setDrafting(false);
     }
   };
-  const ready = Boolean(name.trim() && instructions.trim());
+  const complete = Boolean(name.trim() && instructions.trim());
   // A line that the person removed or changed needs no check.
   const toCheck = draft.toCheck.filter((line) => instructions.includes(line));
   return <div className="flex w-full max-w-3xl flex-col gap-6" aria-busy={busy}>
     <div>
       <h2 ref={heading} tabIndex={-1} className="text-base font-semibold text-(--fg) focus:outline-hidden">Check the draft</h2>
-      <p className={`mt-1 text-sm ${MUTED}`}>Shiba wrote this from your words. Change what is wrong, then test it. It is not an employee yet. This tab keeps the draft until you save or discard it.</p>
+      <p className={`mt-1 text-sm ${MUTED}`}>{ready ? "This one is ready to use. Change what does not fit your business, then test it." : "Shiba wrote this from your words. Change what is wrong, then test it."} It is not an employee yet. This tab keeps the draft until you save or discard it.</p>
     </div>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className={LABEL}>Name
@@ -119,7 +127,7 @@ export function EmployeeBuilder({ value, onChange, busy: saving, workspaceId, on
       <TryEmployee draft={{ name: name.trim(), ...(title.trim() ? { title: title.trim() } : {}), instructions: instructions.trim() }} examples={draft.examples} workspaceId={workspaceId} />
     </div>
     <div className="flex flex-wrap items-center gap-3 border-t border-(--border-1) pt-5">
-      <button type="button" disabled={busy || !ready} onClick={() => onCreate(draftedConfig({ name, title, instructions, roleTemplateId: role || null }))} className={PRIMARY}>{saving ? "Saving…" : "Create employee"}</button>
+      <button type="button" disabled={busy || !complete} onClick={() => onCreate(draftedConfig({ name, title, instructions, roleTemplateId: role || null, examples: draft.examples }))} className={PRIMARY}>{saving ? "Saving…" : "Create employee"}</button>
       <p className={`text-xs ${MUTED}`}>Its chat opens next. It starts no work, and it has no access to your apps until you give it.</p>
     </div>
   </div>;

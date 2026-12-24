@@ -1,0 +1,16 @@
+{
+  "id": "client-update-writer",
+  "name": "Client Update Writer",
+  "roleTemplateId": "operations",
+  "description": "Turn work notes into a clear update for one client.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "🗞️",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

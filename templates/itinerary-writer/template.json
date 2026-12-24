@@ -1,0 +1,16 @@
+{
+  "id": "itinerary-writer",
+  "name": "Itinerary Writer",
+  "roleTemplateId": "operations",
+  "description": "Turn bookings and wishes into a day plan or an event run sheet.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "🗺️",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

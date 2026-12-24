@@ -1,0 +1,16 @@
+{
+  "id": "supplier-message-writer",
+  "name": "Supplier Message Writer",
+  "roleTemplateId": "operations",
+  "description": "Draft orders, questions and reminders to your suppliers.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "📦",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

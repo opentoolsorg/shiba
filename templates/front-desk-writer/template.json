@@ -1,0 +1,16 @@
+{
+  "id": "front-desk-writer",
+  "name": "Front Desk Writer",
+  "roleTemplateId": "support",
+  "description": "Write ready answers to the questions that people ask you every day.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "🛎️",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

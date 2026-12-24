@@ -152,6 +152,8 @@ export interface CustomAgentConfig {
    * by file id. Absent means the role mark the bot is seeded with still applies.
    */
   avatar?: AgentAvatarChoice;
+  /** Messages that an empty chat offers, so a person can try the employee at once. They grant nothing. */
+  starterMessages?: readonly string[];
   /** Optional workspace outputs frozen into each approval. */
   expectedDeliverables?: readonly string[];
   /**
@@ -193,6 +195,9 @@ export interface CustomAgentVersionRow {
   config: CustomAgentConfig;
   savedAt: number;
 }
+
+export const MAX_STARTER_MESSAGES = 3;
+export const STARTER_MESSAGE_MAX_CHARS = 1_000;
 
 /** A bot's Library links to at most this many knowledge files. */
 export const MAX_BOT_LIBRARY_FILES = 8;

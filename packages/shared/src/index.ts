@@ -9,6 +9,7 @@ export * from "./agent-host.js";
 export * from "./agent-jobs.js";
 export * from "./agent-package-import.js";
 export * from "./agent-templates.js";
+export * from "./business-kits.js";
 export * from "./business-setup.js";
 export * from "./employee-builder.js";
 export * from "./antigravity.js";

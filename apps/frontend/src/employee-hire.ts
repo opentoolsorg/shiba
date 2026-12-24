@@ -1,4 +1,4 @@
-import { departmentForRoleTemplate, EMPLOYEE_GENERAL_RULES, type HireDraft, sanitizeCustomAgentSlug, type CustomAgentConfig } from "@shiba/shared";
+import { departmentForRoleTemplate, EMPLOYEE_GENERAL_RULES, type HireDraft, MAX_STARTER_MESSAGES, sanitizeCustomAgentSlug, type CustomAgentConfig } from "@shiba/shared";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { EMPLOYEE_TEMPLATES, type EmployeeTemplate } from "./employee-templates";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
@@ -41,15 +41,14 @@ export function suggestRole(answer: string): HireRole {
 
 const JOB_INTRO = "Your main job is this work, which takes time every week:";
 
-/** The instructions of a new employee: the person's own words first, then the rules of the role. */
-export function hireInstructions(answer: string, role: HireRole): string {
-  const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
+/** The instructions of a new employee: the person's own words first, then the general rules. The long role texts are for work in a repository. */
+export function hireInstructions(answer: string): string {
   return `${JOB_INTRO}
 ${answer.trim()}
 
 Start with this work. Ask one short question when a detail is missing.
 
-${template?.config.instructions ?? EMPLOYEE_GENERAL_RULES}`;
+${EMPLOYEE_GENERAL_RULES}`;
 }
 
 /** The job in the person's own few words, for an employee that the short form made. Null for other instructions. */
@@ -73,23 +72,23 @@ export function hireConfig({ name, answer, role }: NewHire): CustomAgentConfig {
   const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
   return {
     name: name.trim(),
-    instructions: hireInstructions(answer, role),
+    instructions: hireInstructions(answer),
     ...(template ? {
       roleTemplateId: template.id,
       department: departmentForRoleTemplate(template.id),
       ...(template.config.emoji ? { emoji: template.config.emoji } : {}),
-      ...(template.config.expectedDeliverables?.length ? { expectedDeliverables: template.config.expectedDeliverables } : {}),
     } : {}),
   };
 }
 
 /** What a drafted employee saves. The person read this text and could change it. */
-export function draftedConfig({ name, title, instructions, roleTemplateId }: Pick<HireDraft, "name" | "title" | "instructions" | "roleTemplateId">): CustomAgentConfig {
+export function draftedConfig({ name, title, instructions, roleTemplateId, examples }: Pick<HireDraft, "name" | "title" | "instructions" | "roleTemplateId" | "examples">): CustomAgentConfig {
   const template = EMPLOYEE_TEMPLATES.find((item) => item.id === roleTemplateId);
   return {
     name: name.trim(),
     instructions: instructions.trim(),
     ...(title.trim() ? { title: title.trim() } : {}),
+    ...(examples.length ? { starterMessages: examples.slice(0, MAX_STARTER_MESSAGES) } : {}),
     ...(template ? {
       roleTemplateId: template.id,
       department: departmentForRoleTemplate(template.id),

@@ -57,6 +57,10 @@ function renderInline(text: string, allowMailto: boolean, words: Words): ReactNo
   });
 }
 
+const cellsOf = (row: string) => row.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
+
 /**
  * Renders a small markdown subset to React nodes; raw input never reaches innerHTML.
  * `words` changes the plain words after the markdown is read. Its result is never markdown. Code and addresses stay.
@@ -86,7 +90,31 @@ export function MarkdownPreview({ source, allowMailto = true, words = (text) => 
     );
     list = null;
   };
-  for (const line of source.split("\n")) {
+  const lines = source.split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    if (TABLE_ROW.test(line) && TABLE_RULE.test(lines[index + 1] ?? "")) {
+      flushParagraph();
+      flushList();
+      const rows: string[][] = [];
+      for (index += 2; TABLE_ROW.test(lines[index] ?? ""); index += 1) rows.push(cellsOf(lines[index] ?? ""));
+      // The loop adds one again, and the line after the table still has to be read.
+      index -= 1;
+      const cell = "border border-(--border-1) px-2 py-1 text-left align-top";
+      blocks.push(
+        <div key={`t${blocks.length}`} className="max-w-full overflow-x-auto">
+          <table className="border-collapse text-[0.95em]">
+            <thead>
+              <tr>{cellsOf(line).map((text, i) => <th key={`${i}-${text}`} scope="col" className={`${cell} font-semibold`}>{renderInline(text, allowMailto, words)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((row, r) => <tr key={`${r}-${row.join("|")}`}>{row.map((text, i) => <td key={`${i}-${text}`} className={cell}>{renderInline(text, allowMailto, words)}</td>)}</tr>)}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
     const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
