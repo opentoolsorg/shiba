@@ -16,6 +16,14 @@ export class TeamWorkspaceRequestError extends Error {
   }
 }
 
+/**
+ * The network or the server failed, so the answer says nothing about access. What a page
+ * shows can stay. A refusal is not temporary, and neither is an answer of an unknown form.
+ */
+export function isTemporaryFailure(cause: unknown): boolean {
+  return cause instanceof TypeError || (cause instanceof TeamWorkspaceRequestError && ![401, 403, 404].includes(cause.status));
+}
+
 export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body) headers.set("Content-Type", "application/json");
@@ -162,6 +170,8 @@ interface DirectoryState {
   workspaces: TeamWorkspaceSummary[];
   selectedWorkspaceId: string;
   loading: boolean;
+  /** The last answer listed the workspaces of this account. A later check that fails for a moment does not undo that. */
+  checked: boolean;
   error: string | null;
 }
 
@@ -186,6 +196,7 @@ export function useTeamWorkspaceDirectory({
     workspaces: [],
     selectedWorkspaceId: "",
     loading: false,
+    checked: false,
     error: null,
   });
 
@@ -206,6 +217,7 @@ export function useTeamWorkspaceDirectory({
       selectedWorkspaceId:
         previous.scope === scope ? previous.selectedWorkspaceId : remembered(scope),
       loading: true,
+      checked: previous.scope === scope && previous.checked,
       error: null,
     }));
     try {
@@ -239,17 +251,18 @@ export function useTeamWorkspaceDirectory({
             rememberLastTeamWorkspace(scope, selected);
           }
         }
-        return { verified: !unavailable && !revoked, scope, workspaces, selectedWorkspaceId: selected, loading: false,
+        return { verified: !unavailable && !revoked, scope, workspaces, selectedWorkspaceId: selected, loading: false, checked: !unavailable && !revoked,
           error: unavailable || revoked ? TEAM_WORKSPACE_REVOKED_ERROR : null };
       });
     } catch (cause) {
       if (active())
-        setState((previous) => ({
+        setState((previous) => previous.scope === scope && previous.checked && isTemporaryFailure(cause) ? { ...previous, loading: false } : ({
           verified: false,
           scope,
           workspaces: [],
           selectedWorkspaceId: previous.scope === scope ? previous.selectedWorkspaceId : remembered(scope),
           loading: false,
+          checked: false,
           error: cause instanceof Error ? cause.message : "Workspace directory unavailable.",
         }));
     }
@@ -275,7 +288,7 @@ export function useTeamWorkspaceDirectory({
         const id = requested || personalAllowed ? requested : defaultWorkspace(scope, previous.workspaces);
         if (
           previous.scope !== scope ||
-          previous.loading ||
+          (previous.loading && !previous.checked) ||
           (id && !previous.workspaces.some((item) => item.workspaceId === id))
         )
           return previous;

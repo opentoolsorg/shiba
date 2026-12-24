@@ -348,7 +348,7 @@ function PersonalWorkspaceNotice({
 }): JSX.Element {
   return (
     <section aria-label="Personal workspace setting" className={className}>
-      <h2 className="text-base font-medium">{invited ? "This setting is not part of a team" : "Open this setting in your personal workspace"}</h2>
+      <h1 className="text-base font-medium">{invited ? "This setting is not part of a team" : "Open this setting in your personal workspace"}</h1>
       <p className="mt-2 text-(--muted-foreground-2)">{invited
         ? `Only the person who runs this Shiba can open ${label}.`
         : `${label} applies to your account or this deployment, not to the selected team.`}</p>
@@ -410,6 +410,8 @@ export function SettingsPage({
   const guarded = Boolean(onOpenPersonalWorkspace) || personalDataBlocked;
   const opensHere = !guarded || activeSection === "team" || (team && isTeamScopeSection(activeSection));
   const currentLabel = getSectionLabel(activeSection);
+  // For the pages that show no title of their own.
+  const hiddenTitle = <h1 className="sr-only">{currentLabel}</h1>;
   const mainCardContent = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <ViewHeader workspace={workspaceId ? "Workspace" : "Personal"} section="Settings" view={currentLabel}>
@@ -418,7 +420,7 @@ export function SettingsPage({
             type="button"
             onClick={onBack}
             // The computer has the menu beside this page.
-            className="lg:hidden h-7 touch:min-h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
+            className="lg:hidden h-11 sm:h-7 touch:h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
           >
             Back to app
           </button>
@@ -439,7 +441,7 @@ export function SettingsPage({
           />
         ) : (activeSection === "providers" || (activeSection === "ai" && !team)) && providersBlocked ? (
           <section aria-label="Personal provider setup unavailable" className="m-6 text-sm text-(--fg)">
-            <h2 className="text-base font-medium">You cannot connect an AI account here</h2>
+            <h1 className="text-base font-medium">You cannot connect an AI account here</h1>
             <p className="mt-2">Your account joined by invitation. Your team’s AI key pays for its chats and jobs.</p>
           </section>
         ) : SCOPED_PAGE_SECTIONS.includes(activeSection) ? (
@@ -471,13 +473,13 @@ export function SettingsPage({
         ) : activeSection === "remote" ? (
           <RemoteAccessView workspaceId={workspaceId} actorId={workspaceId ? actorId?.trim().toLowerCase() : undefined} />
         ) : activeSection === "groups" ? (
-          <div className="max-w-4xl mx-auto p-6 lg:p-8"><GroupsSettings workspaceId={workspaceId} /></div>
+          <div className="max-w-4xl mx-auto p-6 lg:p-8">{hiddenTitle}<GroupsSettings workspaceId={workspaceId} /></div>
         ) : activeSection === "sharing" ? (
-          <div className="max-w-4xl mx-auto p-6 lg:p-8"><SharingSettings workspaceId={workspaceId} /></div>
+          <div className="max-w-4xl mx-auto p-6 lg:p-8">{hiddenTitle}<SharingSettings workspaceId={workspaceId} /></div>
         ) : activeSection === "archived" ? (
-          <div className="max-w-4xl mx-auto p-6 lg:p-8"><ArchivedSettings workspaceId={workspaceId} /></div>
+          <div className="max-w-4xl mx-auto p-6 lg:p-8">{hiddenTitle}<ArchivedSettings workspaceId={workspaceId} /></div>
         ) : activeSection === "admin" ? (
-          <div className="max-w-4xl mx-auto p-6 lg:p-8"><AdminSettings onOpenTeam={() => handleSectionChange("team")} /></div>
+          <div className="max-w-4xl mx-auto p-6 lg:p-8">{hiddenTitle}<AdminSettings onOpenTeam={() => handleSectionChange("team")} /></div>
         ) : (
           <div className="max-w-4xl mx-auto p-6 lg:p-8 flex flex-col gap-6">
             <SettingsSectionBody

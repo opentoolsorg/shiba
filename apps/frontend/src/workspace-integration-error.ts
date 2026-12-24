@@ -1,6 +1,8 @@
+/** The server's answer to a sign-in that has no verified email. */
+export const NATIVE_SESSION_REQUIRED = "workspace_native_session_required";
 /** Error codes that get their own sentence. */
 const EXPLAINED_CODES = new Map([
-  ["workspace_native_session_required", "Workspace app sharing requires a verified email sign-in. This identity is not supported for shared app setup."],
+  [NATIVE_SESSION_REQUIRED, "Workspace app sharing requires a verified email sign-in. Open the Apps page to see your next step."],
   ["workspace_consent_unconfirmed", "The sign-in did not start. Try again."],
   ["workspace_disconnect_check_failed", "We could not check the old account. Try again in a moment."],
   ["workspace_disconnect_requires_inspection", "This account was connected in another way. Ask the person who runs your Shiba to remove it."],

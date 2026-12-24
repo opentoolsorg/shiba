@@ -175,6 +175,30 @@ describe("NotesEditor", () => {
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith("memory");
   });
 
+  it("saves the last words of a person who leaves before the autosave", async () => {
+    const { patches } = await openNoteWithMemoryShortcut();
+    await editBody("Last words");
+    expect(patches).toHaveLength(0);
+    cleanup();
+    expect(patches.map((patch) => patch.body)).toEqual([{ title: "Plan", markdown: "Last words\n", expectedVersion: 1 }]);
+  });
+
+  it("saves words typed during a save after the person left, and says when that fails", async () => {
+    const { patches } = await openNoteWithMemoryShortcut();
+    const title = screen.getByRole("textbox", { name: "Note title" });
+    fireEvent.change(title, { target: { value: "First edit" } });
+    fireEvent.blur(title);
+    await editBody("Typed during the save");
+    cleanup();
+    // The editor closes a moment after the page.
+    await waitFor(() => expect(current.editor?.isDestroyed).toBe(true));
+    expect(patches).toHaveLength(1);
+    await act(async () => patches[0]!.finish(Response.json({ note: { ...note, title: "First edit", version: 2 } })));
+    expect(patches[1]?.body).toEqual({ title: "First edit", markdown: "Typed during the save\n", expectedVersion: 2 });
+    await act(async () => patches[1]!.finish(Response.json({}, { status: 500 })));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Your last change to the note could not be saved.");
+  });
+
   it("keeps the edited note open if the save fails and allows another attempt", async () => {
     const { patches, onNavigate, shortcut } = await openNoteWithMemoryShortcut();
     await editBody("Keep my draft");

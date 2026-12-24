@@ -683,7 +683,7 @@ function ProviderRow({
         <ProviderMark label={card.label} />
         <div className="flex min-w-32 flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h4 className="truncate text-sm font-medium text-(--fg)">{card.label}</h4>
+            <h3 className="truncate text-sm font-medium text-(--fg)">{card.label}</h3>
             {card.isDefault ? (
               <span className="shrink-0 rounded-md border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-(--primary-soft) px-1.5 py-0.5 text-[12px] font-medium text-(--text-link)">
                 Default
@@ -991,9 +991,9 @@ function SectionHeading({
 }): JSX.Element {
   return (
     <div>
-      <h3 id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`${SECTION_TITLE} outline-hidden`}>
+      <h2 id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`${SECTION_TITLE} outline-hidden`}>
         {title}
-      </h3>
+      </h2>
       {detail ? <p className={SECTION_DETAIL}>{detail}</p> : null}
     </div>
   );
@@ -1142,7 +1142,7 @@ export function ProvidersBoard({
         </p>
       ) : null}
 
-      {error && snapshot === null ? null : (
+      {error && snapshot === null ? <h2 className="sr-only">Coding connections</h2> : (
         <>
           {snapshot && !loading ? (
             <ModelStatus
@@ -1241,6 +1241,7 @@ export function ProvidersBoard({
   return (
     <MainCard className="bg-(--card)">
       <div data-testid="providers-page" className="flex min-h-0 flex-1 flex-col">
+        <h1 className="sr-only">Providers</h1>
         <ViewHeader
           workspace={scopeCrumb}
           section="Settings"

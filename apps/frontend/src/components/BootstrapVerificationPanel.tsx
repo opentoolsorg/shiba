@@ -1,24 +1,33 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { BootstrapVerificationError, confirmBootstrapVerification, getBootstrapVerificationStatus, requestBootstrapVerification, type BootstrapVerificationStatus } from "../bootstrap-verification-client";
 
-const button = "min-h-11 rounded-button border border-(--border-1) px-3 text-sm disabled:opacity-50";
+const button = "min-h-11 rounded-button border border-(--border-1) px-3 text-sm disabled:opacity-50 aria-disabled:opacity-50";
 const safeError = (error: unknown) => error instanceof BootstrapVerificationError ? error.message : "Verification could not be reached. Try again after checking your account.";
 
-export function BootstrapVerificationPanel({ identityKey, onVerified }: { identityKey: string; onVerified?: () => void }): JSX.Element {
-  return <VerificationPanel key={identityKey} onVerified={onVerified} />;
+interface VerificationPanelProps {
+  onVerified?: () => void;
+  /** Replaces the panel for a sign-in that is not the first account. The server verifies no other account here. */
+  otherSignIn?: ReactNode;
 }
-function VerificationPanel({ onVerified }: { onVerified?: () => void }): JSX.Element {
+export function BootstrapVerificationPanel({ identityKey, ...props }: VerificationPanelProps & { identityKey: string }): JSX.Element {
+  return <VerificationPanel key={identityKey} {...props} />;
+}
+function VerificationPanel({ onVerified, otherSignIn }: VerificationPanelProps): JSX.Element {
   const scope = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<BootstrapVerificationStatus | null>(null);
   const [pending, setPending] = useState(false), [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null), [unsupported, setUnsupported] = useState(false);
   const load = async (controller: AbortController) => {
     try {
       const next = await getBootstrapVerificationStatus(controller.signal);
       if (scope.current !== controller || controller.signal.aborted) return;
       setStatus(next); setError(null);
       if (next.emailVerified) onVerified?.();
-    } catch (caught) { if (scope.current === controller && !controller.signal.aborted) { setStatus(null); setMessage(null); setError(safeError(caught)); } }
+    } catch (caught) { if (scope.current === controller && !controller.signal.aborted) {
+      setStatus(null); setMessage(null); setError(safeError(caught));
+      // 401: another kind of account. 404: this deployment has no Shiba accounts.
+      setUnsupported(caught instanceof BootstrapVerificationError && [401, 404].includes(caught.status));
+    } }
     finally { if (scope.current === controller && !controller.signal.aborted) setPending(false); }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: The keyed inner form owns one authenticated scope; refresh uses the latest render's callback.
@@ -35,7 +44,7 @@ function VerificationPanel({ onVerified }: { onVerified?: () => void }): JSX.Ele
       const result = await requestBootstrapVerification(status.statusSnapshot, controller.signal);
       if (scope.current === controller && !controller.signal.aborted) {
         if (result === "verified") { setStatus({ ...status, emailVerified: true }); onVerified?.(); }
-        else setMessage("Check your email. Open the link, then choose Confirm email. No new account or sign-in is created.");
+        else setMessage("Check your email. Open the link, then choose Confirm email. After that, refresh the status here. No new account or sign-in is created.");
       }
     } catch (caught) { if (scope.current === controller && !controller.signal.aborted) {
       if (caught instanceof BootstrapVerificationError && [401, 403, 404, 409].includes(caught.status)) setStatus(null);
@@ -43,7 +52,8 @@ function VerificationPanel({ onVerified }: { onVerified?: () => void }): JSX.Ele
     } }
     finally { if (scope.current === controller && !controller.signal.aborted) setPending(false); }
   };
-  return <section aria-label="Bootstrap email verification" className="rounded-button border border-(--border-1) bg-(--card) p-4 text-sm">
+  if (unsupported && otherSignIn) return <>{otherSignIn}</>;
+  return <section aria-label="Email verification" className="rounded-button border border-(--border-1) bg-(--card) p-4 text-sm">
     <h3 className="font-semibold">Verify your dashboard email</h3>
     <p className="mt-2 text-(--muted-foreground-2)">Verification enables features that require confirmed email ownership. Existing dashboard access stays available.</p>
     {status ? <p className="mt-2 break-all">{status.email} · {status.emailVerified ? "Verified" : "Not verified"}</p> : pending ? <p role="status">Checking account verification…</p> : null}
@@ -52,7 +62,8 @@ function VerificationPanel({ onVerified }: { onVerified?: () => void }): JSX.Ele
     {error ? <p role="alert" className="mt-2">{error}</p> : null}
     <div className="mt-3 flex flex-wrap gap-2">
       {status && !status.emailVerified ? <button type="button" className={button} onClick={() => void send()} disabled={pending || !status.available}>Send verification email</button> : null}
-      <button type="button" className={button} onClick={refresh} disabled={pending}>Refresh verification status</button>
+      {/* Not `disabled`: that drops the keyboard focus of the person who chose it. */}
+      <button type="button" className={button} onClick={() => { if (!pending) refresh(); }} aria-disabled={pending}>Refresh verification status</button>
     </div>
   </section>;
 }

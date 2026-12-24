@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { fetchEarly } from "./early-reads";
-import { teamWorkspaceHeaders } from "./team-workspaces-client";
+import { isTemporaryFailure, teamWorkspaceHeaders, TeamWorkspaceRequestError } from "./team-workspaces-client";
 
 const REVALIDATE_JOIN_MS = 500;
 
@@ -9,6 +9,7 @@ const REVALIDATE_JOIN_MS = 500;
 export function useCustomAgentOptions(enabled = true, workspaceId?: string, actorId?: string, archived = false): {
   agents: CustomAgentWire[];
   loading: boolean;
+  /** The last read failed. After a network or server error, `agents` still holds the answer before it. */
   error: string | null;
   refresh: () => void;
   /** Reload for entering a view: joins a load that just started; never use it after a write. */
@@ -44,14 +45,14 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
       loading: true, error: null }));
     void fetchEarly(archived ? "/api/custom-agents?archived=true" : "/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId), signal: requestController.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error(String(response.status));
+        if (!response.ok) throw new TeamWorkspaceRequestError(String(response.status), response.status);
         return (await response.json()) as { agents?: CustomAgentWire[] };
       })
       .then((body) => {
         if (active()) setState({ scope, generation, agents: body.agents ?? [], loading: false, error: null });
       })
-      .catch(() => {
-        if (active()) setState({ scope, generation, agents: [], loading: false, error: "unavailable" });
+      .catch((cause: unknown) => {
+        if (active()) setState((previous) => ({ scope, generation, agents: isTemporaryFailure(cause) ? previous.agents : [], loading: false, error: "unavailable" }));
       });
   }, [enabled, scope, generation, workspaceId, archived]);
 

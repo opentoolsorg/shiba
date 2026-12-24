@@ -248,14 +248,14 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-(--surface-subtle) text-(--fg)">
       <div className="border-b border-(--border-1) bg-(--card) px-6 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
         <div>
-          <h2 className="text-base font-semibold text-(--fg) flex items-center gap-2">
+          <h1 className="text-base font-semibold text-(--fg) flex items-center gap-2">
             <span>Remote Access</span>
             {fleet.kind === "ready" ? (
               <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                 {online}/{computers.length} online
               </span>
             ) : null}
-          </h2>
+          </h1>
           <p className="text-xs text-(--muted-foreground-1) mt-0.5">
             Pair local machines with one command. Daemons connect outbound — no open ports on your computer.
           </p>
@@ -295,7 +295,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
         <div className="max-w-5xl mx-auto flex flex-col gap-6">
           <section aria-labelledby="connections-heading" className="flex flex-col gap-3">
             <div className="pb-1 border-b border-(--border-1)">
-              <h3 id="connections-heading" className="text-sm font-semibold text-(--fg)">Connections</h3>
+              <h2 id="connections-heading" className="text-sm font-semibold text-(--fg)">Connections</h2>
             </div>
             <div className="rounded-xl border border-(--border-1) bg-(--card) p-4 shadow-card grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="flex items-center gap-2">
@@ -356,7 +356,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
 
           <section aria-labelledby="computers-heading" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-1 border-b border-(--border-1)">
-              <h3 id="computers-heading" className="text-sm font-semibold text-(--fg)">Computers</h3>
+              <h2 id="computers-heading" className="text-sm font-semibold text-(--fg)">Computers</h2>
               <span className="text-xs font-mono text-(--muted-foreground-1)">
                 {computers.length + sharedItems.length + browserItems.length} listed · paired machines refresh every {POLL_MS / 1000}s
               </span>
@@ -394,13 +394,13 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
             {showEmpty ? (
               <div className="flex flex-col items-center justify-center py-10 border border-dashed border-(--border-1) rounded-xl bg-(--card) text-center p-6">
                 <Laptop className="size-8 text-(--muted-foreground-1) mb-2" strokeWidth={1.5} />
-                <h4 className="text-sm font-semibold text-(--fg)">
+                <h3 className="text-sm font-semibold text-(--fg)">
                   {fleet.kind === "disabled"
                     ? "Remote access is off on this deployment"
                     : fleet.kind === "restricted"
                       ? "No shared computers or browser profiles"
                       : "No computers paired"}
-                </h4>
+                </h3>
                 <p className="text-xs text-(--muted-foreground-1) max-w-sm mt-0.5">
                   {fleet.kind === "disabled" ? (
                     <>

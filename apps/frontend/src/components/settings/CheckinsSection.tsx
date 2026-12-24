@@ -82,12 +82,15 @@ export function CheckinsSection({ workspaceId }: { workspaceId?: string }): JSX.
 
   const zones = useMemo(() => timeZones(draft?.timeZone ?? "UTC"), [draft?.timeZone]);
 
-  const save = async (path: string, body: unknown, message: string) => {
+  /** The card has two forms. `take` updates the saved one only, so unsaved changes in the other one stay. */
+  const save = async (path: string, body: unknown, message: string, take: (next: CheckinSettingsResponse) => void) => {
     setSaving(true);
     setNotice("");
     setError(null);
     try {
-      apply(await request(workspaceId, path, { method: "PUT", body: JSON.stringify(body) }));
+      const next = await request(workspaceId, path, { method: "PUT", body: JSON.stringify(body) });
+      setSettings(next);
+      take(next);
       setNotice(message);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -115,7 +118,7 @@ export function CheckinsSection({ workspaceId }: { workspaceId?: string }): JSX.
   return (
     <Card>
       <section aria-labelledby="checkins-heading" className="border-b border-(--border-1) px-4 py-4">
-        <h3 id="checkins-heading" className="text-sm font-medium text-(--fg)">Check-ins</h3>
+        <h2 id="checkins-heading" className="text-sm font-medium text-(--fg)">Check-ins</h2>
         <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">
           A short summary at the times you choose: approvals waiting on you, runs that finished or need a look, tasks waiting on you, and automations scheduled later that day. Shiba builds it from workspace state without a model call and sends nothing when there is nothing to report.
         </p>
@@ -208,7 +211,7 @@ export function CheckinsSection({ workspaceId }: { workspaceId?: string }): JSX.
               weekdays: draft.weekdays,
               timeZone: draft.timeZone,
               ...(settings.canReceiveWeeklyDigest ? { weeklyDigest: draft.weeklyDigest, weeklyDay: draft.weeklyDay, weeklyTime: draft.weeklyTime } : {}),
-            }, "Check-in settings saved.")}
+            }, "Check-in settings saved.", (next) => setDraft(next.prefs))}
             className={PRIMARY}
           >
             Save check-ins
@@ -217,7 +220,7 @@ export function CheckinsSection({ workspaceId }: { workspaceId?: string }): JSX.
       </section>
       {settings.canEditWorkspace ? (
         <section aria-labelledby="checkins-estimate-heading" className="px-4 py-4">
-          <h3 id="checkins-estimate-heading" className="text-sm font-medium text-(--fg)">Time-saved estimate</h3>
+          <h2 id="checkins-estimate-heading" className="text-sm font-medium text-(--fg)">Time-saved estimate</h2>
           <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">
             The weekly digest multiplies completed runs by this many minutes. It is an assumption, not a measurement, and the digest says so.
             {settings.workspace.isDefault ? " Currently the default." : ""}
@@ -236,7 +239,7 @@ export function CheckinsSection({ workspaceId }: { workspaceId?: string }): JSX.
             <button
               type="button"
               disabled={saving || minutes.trim() === ""}
-              onClick={() => void save(`${PATH}/workspace`, { minutesSavedPerRun: Math.round(Number(minutes)) }, "Estimate saved.")}
+              onClick={() => void save(`${PATH}/workspace`, { minutesSavedPerRun: Math.round(Number(minutes)) }, "Estimate saved.", (next) => setMinutes(String(next.workspace.minutesSavedPerRun)))}
               className={SECONDARY}
             >
               Save estimate

@@ -82,12 +82,23 @@ The dashboard was measured on 24 December 2026 with a large test workspace. The 
 `lazyView` in `src/lazy-view.tsx` puts a view in its own file. Three rules decide when that file loads:
 
 - **The first view.** `VIEW_CODE` in `src/app.tsx` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
-- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus, the run cards and the pages of the menu when the browser is idle. It waits until the person's access is verified.
+- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus, the run cards and the pages of the menu when the browser is idle. It waits until the person's access is verified and the code of the first view has loaded. On a slow network it would otherwise delay the page that the person opened. The early load of Chats for a team also waits for the first view. The read ahead starts after the common pieces.
 - **Everything else.** The file loads when the view first shows.
 
 A view that is already loaded renders at once, without "Loading…". Pass `quiet` for a piece that often shows nothing, such as a dialog. Use `withViews` for a step that needs the view on screen, such as a move of the focus.
 
 `src/components/thread-page.ts` puts the parts of a conversation page in one file, so they show together.
+
+The router shows `SessionPending` until the dashboard code is there. `defaultPendingMinMs` is 0 in `src/router.tsx`, because the dashboard opens with the same screen. The router's own minimum of 500 ms would only add a wait.
+
+## Nothing moves while a page loads
+
+A part that comes late must not push down what a person already reads. The target is a layout shift (CLS) below 0.1. There are two ways to do this:
+
+- **Wait for the part above.** On a team's Home, the setup card is above the message box. The message box, the ready-made jobs and the employees show only when the card is ready (`onReady` in `TeamStartCard.tsx`). The wait ends after two seconds, or when the read fails. An owner or admin of a team that finished the setup does not wait, and a person who chose **Hide** does not either. This browser remembers both.
+- **Keep the space.** A loading block in Settings can take `loadingClass` in `ReadBoundary`, with about the height of the loaded part. **Settings → General** of a team does this. Update the class when the form gets much longer or shorter.
+
+**Needs you** and **From routines** on Home do neither yet. When their answers come after the rest of Home, they move the blocks below them.
 
 ## Menus and dialogs
 
@@ -157,6 +168,8 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 - The runs summary is early because it decides whether the setup guide opens by itself. When it comes after the setup progress, the guide opens and closes again, and the thread behind it loads twice.
 - Do not import `src/app.tsx`, or a file that imports it, from `dashboard-start.tsx` or from the router. A static import puts the dashboard back in the sign-in screen.
 - Do not import `zod` in a file that the sign-in screen needs. It is a large library, and that screen has no other use for it.
+- Start new background work in `src/app.tsx` only after `firstViewLoaded`. `app.test.tsx` checks this for the view code.
+- The unit tests have no page layout, so they cannot find a layout shift. Measure it in a browser with a slow network.
 - A shared hook that lives in a lazy view pulls the view into the start files. Move the hook to its own file, as `src/custom-agent-options.ts` does.
 - Do not import `components/ui/Menu`, `Dialog`, `Listbox` or `ConfirmDialog` in `src/app.tsx` or in a file that it imports without a lazy view. One such import puts about 70 KB back in the first page.
 - The first page needs the names of the employee roles from `src/employee-roles.ts`. The long instructions are in `src/employee-templates.ts`. Do not import them in the frame.
