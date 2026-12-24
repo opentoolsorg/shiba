@@ -107,6 +107,20 @@ describe("JobsView", () => {
     expect((screen.getByRole("button", { name: "Find the pages" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it.each([["an owner or admin", "bad_key", true, 1], ["an owner or admin", "no_credit", true, 1], ["an owner or admin", undefined, true, 0], ["a member", "bad_key", false, 0]] as const)("leads %s to the AI settings after a job failed with %s", async (_name, code, manages, buttons) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => init?.method === "POST"
+      ? Response.json({ error: "The AI account is out of credit.", code }, { status: 409 })
+      : Response.json(url.endsWith("/settings") ? { settings: { ...spent, repliesToday: 0 } } : { jobs: [] })));
+    const onOpenAiSettings = vi.fn();
+    render(<TeamSetupProvider value={manages ? { workspaceId: "ws_team", actorId: "ana@example.com", onOpenHome: vi.fn() } : null}><JobsView workspaceId="ws_team" onOpenAiSettings={onOpenAiSettings} /></TeamSetupProvider>);
+    fill();
+    expect((await screen.findByRole("alert")).textContent).toBe("The AI account is out of credit.");
+    const open = screen.queryAllByRole("button", { name: "Open AI settings" });
+    expect(open).toHaveLength(buttons);
+    for (const button of open) fireEvent.click(button);
+    expect(onOpenAiSettings).toHaveBeenCalledTimes(buttons);
+  });
+
   it.each([["ready", 1], ["running", 0]] as const)("shows the next step of the setup only under a finished result (%s)", async (status, lines) => {
     const job = status === "ready" ? ready : { ...ready, status, result: null };
     const start = { aiReady: true, firstResult: true, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: [], guidance: { instructions: false, voice: false }, starterEmployees: {} };

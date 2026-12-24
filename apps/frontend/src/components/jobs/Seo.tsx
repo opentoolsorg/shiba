@@ -6,7 +6,7 @@ import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { BriefActions } from "./BriefActions";
 import { FilePicker } from "./FilePicker";
-import { cardClass, Field, fieldClass, Lines, StartAiJobButton, WebLink } from "./job-ui";
+import { cardClass, Field, fieldClass, JobError, Lines, StartAiJobButton, WebLink } from "./job-ui";
 import { useJobStart } from "./use-job-start";
 
 interface SeoFormProps {
@@ -45,7 +45,7 @@ export function SeoForms({ workspaceId, url, onUrl, fileId, onFileId, onDone }: 
               placeholder="how to clean a wool coat" onChange={(event) => setPhrase(event.target.value)} />
           )}
         </Field>
-        {brief.error ? <p role="alert" className="text-sm text-(--destructive)">{brief.error}</p> : null}
+        <JobError error={brief.error} />
         <div className="flex flex-wrap items-center gap-2">
           <StartAiJobButton disabled={brief.busy || !phrase.trim()}>
             {brief.busy ? "Writing the brief" : "Write the brief"}
@@ -57,7 +57,7 @@ export function SeoForms({ workspaceId, url, onUrl, fileId, onFileId, onDone }: 
         <form aria-label="Find pages to refresh" className="flex flex-col gap-4" onSubmit={on(() => void refresh.run(() => startSeoRefresh(workspaceId, { fileId })))}>
           <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={refresh.busy} uploading={uploading} onFileId={onFileId} onUploading={setUploading} onError={refresh.setError}
             hint="Open Performance, turn on Compare and export. Use the file Pages.csv. No AI reads it." />
-          {refresh.error ? <p role="alert" className="text-sm text-(--destructive)">{refresh.error}</p> : null}
+          <JobError error={refresh.error} />
           <div>
             <button type="submit" className={viewButtonClass} disabled={refresh.busy || uploading || !fileId}>
               {refresh.busy ? "Reading the file" : "Find the pages"}

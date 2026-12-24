@@ -55,7 +55,7 @@ const call = async (env: Env, path: string, method = "GET", body?: unknown, orig
     }),
     env,
   );
-  const wire = (await response!.json()) as { job?: AgentJob; jobs?: AgentJob[]; error?: string };
+  const wire = (await response!.json()) as { job?: AgentJob; jobs?: AgentJob[]; error?: string; code?: string };
   return { status: response!.status, ...wire };
 };
 const start = (env: Env, input: unknown = { title: "Launch call", transcript }) =>
@@ -175,11 +175,12 @@ describe("call follow-up job", () => {
   });
 
   it.each([
-    [401, {}, 409, "refused"],
+    [401, {}, 409, "refused", "bad_key"],
+    [402, {}, 409, "out of credit", "no_credit"],
     [429, {}, 503, "busy"],
     [200, { ...message, stop_reason: "max_tokens", content: [{ type: "text", text: "{" }] }, 422, "cut off"],
     [200, { ...message, stop_reason: "refusal", content: [] }, 422, "declined"],
-  ])("explains provider status %i", async (providerStatus, body, status, words) => {
+  ])("explains provider status %i", async (providerStatus, body, status, words, code?: string) => {
     const { env } = setup();
     state.orgId = `team:${TEAM}`;
     await setOrgModelKey(env, state.orgId, "anthropic", "sk-ant-team-key");
@@ -187,6 +188,8 @@ describe("call follow-up job", () => {
     const failed = await start(env);
     expect(failed.status).toBe(status);
     expect(failed.error).toContain(words);
+    // Only a fault that the AI settings end has a code.
+    expect(failed.code).toBe(code);
     expect(JSON.stringify(failed)).not.toContain("sk-ant-team-key");
   });
 });

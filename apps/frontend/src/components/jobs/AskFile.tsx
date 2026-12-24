@@ -6,7 +6,7 @@ import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { EXAMPLE_INVOICES, EXAMPLE_QUESTION } from "./examples";
 import { FilePicker } from "./FilePicker";
-import { CopyButton, DataGrid, Field, fieldClass, StartAiJobButton } from "./job-ui";
+import { CopyButton, DataGrid, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 /** Choose or upload a CSV export, then ask one question about it. */
 export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
@@ -19,7 +19,7 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   async function submit() {
     setBusy(true);
@@ -29,7 +29,7 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
       setQuestion("");
       onDone(job);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The job could not start.");
+      setError(cause);
       onDone(null);
     } finally {
       setBusy(false);
@@ -53,7 +53,7 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
             placeholder="Who is more than 30 days late, and how much do they owe?" onChange={(event) => setQuestion(event.target.value)} />
         )}
       </Field>
-      {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
+      <JobError error={error} />
       <div className="flex flex-wrap items-center gap-2">
         <StartAiJobButton disabled={busy || uploading || !fileId || !question.trim()}>
           {busy ? "Finding the answer" : "Get the answer"}

@@ -11,7 +11,7 @@ import { saveAsNote, startContentDraft } from "../../jobs-client";
 import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { EXAMPLE_BRIEF } from "./examples";
-import { CopyButton, Field, fieldClass, StartAiJobButton } from "./job-ui";
+import { CopyButton, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 const FORMAT_WORDS: Record<ContentFormat, string> = {
   social_post: "Social post",
@@ -28,7 +28,7 @@ export function ContentDraftForm({ workspaceId, onDone }: {
   const [brief, setBrief] = useState("");
   const [examples, setExamples] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   async function submit() {
     setBusy(true);
@@ -39,7 +39,7 @@ export function ContentDraftForm({ workspaceId, onDone }: {
       setBrief("");
       onDone(job);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The job could not start.");
+      setError(cause);
       onDone(null);
     } finally {
       setBusy(false);
@@ -75,7 +75,7 @@ export function ContentDraftForm({ workspaceId, onDone }: {
             onChange={(event) => setExamples(event.target.value)} />
         )}
       </Field>
-      {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
+      <JobError error={error} />
       <div className="flex flex-wrap items-center gap-2">
         <StartAiJobButton disabled={busy || !brief.trim()}>
           {busy ? "Writing the draft" : "Write the draft"}

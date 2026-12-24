@@ -8,7 +8,7 @@ import { formatTimeAgo } from "../../ui-helpers";
 import { takeLibraryTarget } from "../knowledge/library-open-intent";
 import { ComposerModelGateProvider, ComposerModelNotice } from "../ComposerModelGate";
 import { LoadErrorState } from "../LoadErrorState";
-import { NextSetupStep } from "../NextSetupStep";
+import { NextSetupStep, useTeamSetup } from "../NextSetupStep";
 import { viewButtonClass } from "../ui/button-classes";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { PageShell } from "../ui/PageShell";
@@ -71,6 +71,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
   onOpenAiSettings?: () => void;
 }): JSX.Element {
   const { gate } = useTeamAiGate({ workspaceId, members: workspaceMembers, onOpenAiSettings, purpose: "start a job" });
+  const setup = useTeamSetup();
   // The daily limit of replies does not count jobs, so only a missing key stops one.
   const noKey = Boolean(workspaceId) && gate.blocked && gate.action !== "Change the limit";
   const [jobs, setJobs] = useState<AgentJobSummary[] | null>(null);
@@ -192,7 +193,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
             {workspaceId ? (
               <ComposerModelGateProvider value={gate}><ComposerModelNotice id="jobs-ai-notice" /></ComposerModelGateProvider>
             ) : null}
-            <ComposerModelGateProvider value={{ blocked: noKey }}>
+            <ComposerModelGateProvider value={{ blocked: noKey, onConnect: setup ? onOpenAiSettings : undefined }}>
               <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
               <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
               <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>

@@ -95,7 +95,7 @@ async function runJob(
       log.error("agent_job_failed", { kind, error: error instanceof Error ? error.name : "unknown" });
     const message = known ? error.message : "Something went wrong. Start the job again.";
     await store.fail(id, message);
-    return json({ error: message, job: await store.get(id) }, known ? error.status : 500);
+    return json({ error: message, ...(known && error.code ? { code: error.code } : {}), job: await store.get(id) }, known ? error.status : 500);
   }
 }
 

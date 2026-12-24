@@ -3,7 +3,7 @@
  * company pays its provider directly. The personal workspace uses the deployment's Workers AI.
  * A team without a key gets a clear refusal, never the deployment's model.
  */
-import { isTeamWorkspaceId } from "@shiba/shared";
+import { type EmployeeRuntimeErrorCode, isTeamWorkspaceId } from "@shiba/shared";
 import { generateText } from "ai";
 import { type CompanyChatModel, CompanyChatModelError, resolveCompanyChatModel } from "../company-chat-model.js";
 import { classifyEmployeeRuntimeError } from "../employee-runtime-errors.js";
@@ -17,6 +17,8 @@ export class JobError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Only for a fault that the AI settings end, so the page can lead there. */
+    readonly code?: EmployeeRuntimeErrorCode,
   ) {
     super(message);
     this.name = "JobError";
@@ -54,8 +56,8 @@ const REASONING_HEADROOM_TOKENS = 8_000;
 /** Provider error text can repeat request details, so only its code decides the words. */
 function providerFailure(error: unknown): JobError {
   switch (classifyEmployeeRuntimeError(error)) {
-    case "bad_key": return new JobError(KEY_REFUSED, 409);
-    case "no_credit": return new JobError(NO_CREDIT, 409);
+    case "bad_key": return new JobError(KEY_REFUSED, 409, "bad_key");
+    case "no_credit": return new JobError(NO_CREDIT, 409, "no_credit");
     case "busy": return new JobError(BUSY, 503);
     case "too_long": return new JobError(TOO_LONG, 422);
     default: return new JobError(UNAVAILABLE, 502);
