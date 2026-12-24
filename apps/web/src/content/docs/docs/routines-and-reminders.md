@@ -5,9 +5,13 @@ description: Schedule a report that repeats, choose where Shiba posts it, and as
 
 A routine repeats a task on a schedule, such as a weekday summary of open support tickets. A reminder is one message that an employee posts later in the same conversation.
 
-A routine never skips approval. Each scheduled run waits for a person to approve it. Shiba posts the report only after the approved run finishes.
+A task routine never skips approval. Each scheduled run waits for a person to approve it. Shiba posts the report only after the approved run finishes.
 
-Open routines from your personal workspace. The app does not show them while a team workspace is selected.
+Open task routines from your personal workspace. The app does not show them while a team workspace is selected.
+
+## Team routines
+
+An employee in a team workspace can write a result at a set time. A team routine starts without a new approval. It has no connected apps, no web access and no files.
 
 ## Create a report routine
 

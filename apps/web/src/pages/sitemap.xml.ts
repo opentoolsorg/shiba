@@ -28,6 +28,7 @@ export async function GET() {
 		{ path: '/why-shiba/' },
 		{ path: '/licensing/' },
 		{ path: '/pricing/' },
+		{ path: '/demo/' },
 		{ path: '/security/' },
 		{ path: '/compare/viktor/' },
 		{ path: '/blog/why-i-built-shiba/' },

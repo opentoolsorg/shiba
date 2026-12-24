@@ -54,9 +54,13 @@ export async function addAccessRequest(env: StoreEnv, input: Record<string, unkn
   // An invitation works for 24 hours. A person who missed it asks again, and the request opens again.
   await env.AGENT_AUDIT.prepare(`INSERT INTO access_requests (request_id, email, name, company, note, created_at)
     VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT (email) DO UPDATE SET created_at = excluded.created_at, invited_at = NULL
-      WHERE access_requests.invited_at <= excluded.created_at - ?`)
-    .bind(`acr_${randomHex(12)}`, email, name, company, note, now, TEAM_WORKSPACE_INVITATION_TTL_MS).run();
+    ON CONFLICT (email) DO UPDATE SET
+      note = CASE WHEN excluded.note IS NULL OR instr(COALESCE(access_requests.note, ''), excluded.note) > 0 THEN access_requests.note
+        ELSE substr(excluded.note || COALESCE(' Earlier: ' || access_requests.note, ''), 1, ?) END,
+      created_at = CASE WHEN access_requests.invited_at <= ? THEN excluded.created_at ELSE access_requests.created_at END,
+      invited_at = CASE WHEN access_requests.invited_at <= ? THEN NULL ELSE access_requests.invited_at END`)
+    .bind(`acr_${randomHex(12)}`, email, name, company, note, now,
+      ACCESS_REQUEST_LIMITS.note, now - TEAM_WORKSPACE_INVITATION_TTL_MS, now - TEAM_WORKSPACE_INVITATION_TTL_MS).run();
 }
 
 export async function listAccessRequests(env: StoreEnv, now = Date.now()): Promise<AccessRequestList> {

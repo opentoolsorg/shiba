@@ -301,7 +301,7 @@ describe("paid plans", () => {
     expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({
       plan: "business",
       status: "active",
-      maxPeople: 15,
+      maxPeople: 25,
       periodEnd: 1_802_592_000_000,
     });
     expect(await creditedMicroUsd(db, SUBJECT)).toBe(40_000_000);
@@ -328,7 +328,7 @@ describe("paid plans", () => {
       status: "active",
       items: { data: [{ price: { id: "price_scale" }, current_period_end: 1_805_000_000 }] },
     });
-    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({ plan: "scale", maxPeople: 40 });
+    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({ plan: "scale", maxPeople: 60 });
     await webhook("customer.subscription.deleted", {
       id: "sub_1",
       customer: "cus_team",

@@ -128,7 +128,7 @@ or `authorizeV1Request` directly. Unauthenticated → **401**
 | `GET /api/v1/openapi.json` | `v1-routes.ts`/`v1/openapi.ts` | none — public spec |
 | `GET /api/integrations/provider/callback` | `integrations-provider-routes.ts` | none — static OAuth-return HTML page |
 | `POST /api/waitlist` | `waitlist.ts` | none — Origin allowlist (worker origin or Pages origin) + JSON + DO; `/api/admin/waitlist` stays gated |
-| `POST /api/access-requests` | `access-requests-routes.ts` | none — same origin + JSON + `AUTH_RATE_LIMIT` for each IP + 200 new requests a day. It stores the request only, and every address gets the same answer. Reading, inviting and deleting need the browser session of the first account (`bootstrap` policy) |
+| `POST /api/access-requests` | `access-requests-routes.ts` | none — same origin or the website origin + JSON + `AUTH_RATE_LIMIT` for each IP + 200 new requests a day. It stores the request only, and every address gets the same answer. Reading, inviting and deleting need the browser session of the first account (`bootstrap` policy) |
 | `POST /api/sentry/webhook` | (see §2) | exempt here *and* signature-verified inside |
 | `GET /share/[cf]/{token}`, `GET /api/share/file/{token}` | `share-routes.ts` | none — share-link token is the credential; unknown token → 404 |
 

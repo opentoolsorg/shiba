@@ -1,20 +1,20 @@
 ---
 import '../../styles/crew.css';
+import { TALK } from '../../data/custom-agents';
 import { crewName } from '../../data/home';
-import { EARLY_ACCESS } from '../../data/site-navigation';
+import { EARLY } from '../../data/site-navigation';
 import { crew, type Coat } from '../../lib/crew';
 
 /** The painted night street. Both pictures are our own painting: one dark, one with the lamps on. */
 const team: Coat[] = ['marketing', 'operations', 'main', 'research', 'engineering'];
-const WAIT = 'The crew is ready to light the street. They are waiting for your yes.';
-const LIT = 'The lights are on. Thank you for the yes.';
 
 // The same small stars on every build.
 let seed = 7;
 const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const stars = Array.from({ length: 30 }, () => {
+const stars = Array.from({ length: 30 }, (_, i) => {
 	const size = (1.2 + next() * 2).toFixed(1);
-	return `left:${(next() * 100).toFixed(1)}%;top:${(next() * 46).toFixed(1)}%;width:${size}px;height:${size}px;opacity:${(.4 + next() * .5).toFixed(2)};animation-delay:-${(next() * 4).toFixed(1)}s`;
+	// The stars stay on the two sides, away from the words.
+	return `left:${(next() * 22 + (i % 2 ? 78 : 0)).toFixed(1)}%;top:${(next() * 46).toFixed(1)}%;width:${size}px;height:${size}px;opacity:${(.4 + next() * .5).toFixed(2)};animation-delay:-${(next() * 4).toFixed(1)}s`;
 });
 ---
 
@@ -22,15 +22,43 @@ const stars = Array.from({ length: 30 }, () => {
 	<img src="/assets/street/town.jpg" alt="" width="1920" height="1200" loading="lazy" decoding="async" />
 	<img class="lights" src="/assets/street/lights.webp" alt="" width="1920" height="1200" loading="lazy" decoding="async" />
 	<div aria-hidden="true"><i class="shoot"></i>{stars.map((style) => <i class="star" style={style}></i>)}</div>
-	<h2 id="start-title">Hand over your first job.</h2>
-	<p class="lead" aria-live="polite" data-night-text data-wait={WAIT} data-lit={LIT}>{WAIT}</p>
-	<div class="row"><button type="button" class="btn" data-light>Approve</button><a class="btn quiet" href={EARLY_ACCESS}>Get early access</a></div>
-	<div class="team">{team.map((coat) => <button type="button" class="pet" aria-label={`Pet ${crewName(coat)}`} data-rest={coat === 'main' ? 'asking' : 'idle'} set:html={crew({ coat, state: coat === 'main' ? 'asking' : 'idle' })} />)}</div>
+	<h2 id="start-title">Hand over your first job.<br /><span>Keep the last word.</span></h2>
+	<p class="lead">Shiba writes the plan, waits for your yes, and brings back work that you can check.</p>
+	<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href={EARLY.href}>{EARLY.label}</a></div>
+	<p class="fine">The demo is free, and shows one of your jobs. Or <a href="/docs/self-hosting/">self-host for free</a>.</p>
+	<!-- The orange Shiba asks for a yes, as in the app. -->
+	<div class="asks"><span aria-live="polite" data-night-text data-lit="The lights are on.">Can I turn on the lights?</span><button type="button" data-light>Approve</button></div>
+	<div class="team">{team.map((coat) => <button type="button" class="pet" aria-label={`Pet ${crewName(coat)}`} set:html={crew({ coat, state: coat === 'main' ? 'asking' : 'idle' })} />)}</div>
 </div>
 
 <style>
 	/* The street is a night scene in both themes, so its buttons keep the light theme's blue. */
 	.night { --accent: #2f6fed; --hover: #1f5cd6; --on: #fff; --link: #9dbfff; }
-	@media (scripting: none) { [data-light] { display: none; } }
+	h2 { font-size: clamp(2.5rem, 5.6vw, 4.6rem); line-height: 1.04; }
+	h2 span { color: #a9c6e2; }
+	.night .lead { max-width: 34rem; margin-top: 1.1rem; text-wrap: balance; }
+	.night .row { margin-top: 1.7rem; }
+	.row .btn { min-height: 58px; padding-inline: 2rem; font-size: 1.08rem; }
+	/* Solid, so that the picture does not show through the words. */
+	.night .row .btn.quiet { background: #f6f4f1; color: #1d1513; }
+	.night .fine { margin-block: 1rem 2.2rem; color: #dbe6ee; }
+	.night .fine a { color: inherit; }
+	/* A shade over the picture, so that the words stay easy to read. */
+	.night::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#06131c99, #06131c66 52%, #06131c00 72%); }
+	.asks { position: relative; display: flex; align-items: center; gap: .8rem; margin: auto 0 -1.3rem; padding: 7px 7px 7px 1.1rem; border-radius: 99px; background: #fff; color: #1d1513; font-size: .98rem; font-weight: 500; white-space: nowrap; box-shadow: 0 14px 34px -14px #000a; }
+	.asks::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 0 0 4px; background: inherit; transform: rotate(45deg); }
+	.asks button { position: relative; z-index: 1; min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 99px; background: var(--accent); color: var(--on); font: inherit; font-weight: 560; cursor: pointer; }
+	.asks [aria-disabled] { background: #dcf4e8; color: #0f7a4f; cursor: default; }
+	.asks + .team { margin-top: 0; }
+	@media (hover: hover) {
+		.night .row .btn.quiet:hover { background: #fff; }
+		.asks button:not([aria-disabled]):hover { background: var(--hover); }
+	}
+	@media (max-width: 760px) {
+		.night::after { background: linear-gradient(#06131ce0, #06131cd1 58%, #06131c33 76%, #06131c00); }
+		.row .btn { padding-inline: 1rem; }
+		.asks { gap: .6rem; padding-left: .95rem; font-size: .92rem; }
+	}
+	@media (scripting: none) { .asks { display: none; } .asks + .team { margin-top: auto; } }
 	@media (prefers-reduced-motion: reduce) { .night .lights { transition: none; } }
 </style>
