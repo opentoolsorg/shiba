@@ -112,7 +112,10 @@ export function useTeamWorkItems(
           denied = true; accessDenied.current = true;
         }
         if (current.current === key && !controller.signal.aborted && requestGeneration === generation) {
-          setState((state) => state.key === key && !state.error && isTemporaryFailure(error) ? { ...state, stale: true } : ({ ...EMPTY, key, readRevision: state.readRevision, error: error instanceof Error ? error.message : "Shared work is unavailable." }));
+          setState((state) => {
+            if (state.key === key && !state.error && isTemporaryFailure(error)) return { ...state, stale: true };
+            return { ...EMPTY, key, readRevision: state.readRevision, error: error instanceof Error ? error.message : "Shared work is unavailable." };
+          });
         }
       } finally {
         if (!denied && current.current === key && !controller.signal.aborted && requestGeneration === generation) {

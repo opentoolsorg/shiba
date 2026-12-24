@@ -1,4 +1,4 @@
-/** The server's answer to a sign-in that has no verified email. */
+/** The server found no current account with a verified email for this sign-in, or could not check. */
 export const NATIVE_SESSION_REQUIRED = "workspace_native_session_required";
 /** Error codes that get their own sentence. */
 const EXPLAINED_CODES = new Map([

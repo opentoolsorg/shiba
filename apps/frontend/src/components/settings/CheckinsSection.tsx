@@ -63,18 +63,16 @@ export function CheckinsSection({ workspaceId }: { workspaceId?: string }): JSX.
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const apply = useCallback((next: CheckinSettingsResponse) => {
-    setSettings(next);
-    setDraft(next.prefs);
-    setMinutes(String(next.workspace.minutesSavedPerRun));
-  }, []);
-
   const reload = useCallback(() => {
     setError(null);
     void request(workspaceId, PATH)
-      .then(apply)
+      .then((next) => {
+        setSettings(next);
+        setDraft(next.prefs);
+        setMinutes(String(next.workspace.minutesSavedPerRun));
+      })
       .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }, [apply, workspaceId]);
+  }, [workspaceId]);
 
   useEffect(() => {
     reload();

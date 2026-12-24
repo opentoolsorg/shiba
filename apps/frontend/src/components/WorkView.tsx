@@ -94,7 +94,6 @@ export interface WorkViewProps {
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
   sharedTasksError?: string;
-  /** The last refresh failed, and the tasks are the ones from before it. */
   sharedTasksStale?: boolean;
   sharedTaskMutationError?: string;
   onDismissTaskMutationError?: () => void;
