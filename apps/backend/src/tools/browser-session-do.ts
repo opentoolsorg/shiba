@@ -23,6 +23,7 @@ import {
   captureBrowserRefs,
   captureTeachTarget,
   checkForPerson,
+  inspectBrowserElement,
   rejectCookieBanner,
   settleBrowserPage,
   teachSkillMarkdown,
@@ -448,6 +449,33 @@ export class BrowserSession extends DurableObject<Env> {
     return expectedLabel;
   }
 
+  /**
+   * Clicks, or types when there is text. The check and the action use one element,
+   * so the page cannot swap it between them. An approval never covers a password.
+   */
+  private async act(page: Page, selector: string, approved: boolean | undefined, text?: string) {
+    const element = await page.$(selector);
+    if (!element) throw new BrowserCommandError("No element on the page matches that selector.");
+    const check = async () => {
+      const found = await inspectBrowserElement(page, element, selector);
+      this.assertRefAction({ sensitive: found.credential, submitLike: found.submits }, approved);
+      return found;
+    };
+    try {
+      await check();
+      if (text === undefined) return await element.click();
+      // Some fields turn into a password field on focus. A page in the background gets that event
+      // only with the first key, so bring it to the front before the check.
+      await page.emulateFocusedPage(true);
+      await element.focus();
+      if (!(await check()).focused)
+        throw new BrowserCommandError("That element does not take text. Choose the field itself.");
+      await page.keyboard.type(text);
+    } finally {
+      await element.dispose().catch(() => undefined);
+    }
+  }
+
   private async actOnSteps(session: Session, page: Page, steps: BrowserStep[], approved?: boolean) {
     if (session.signedIn)
       throw new BrowserCommandError("Batch browser actions are disabled after saved sign-in.");
@@ -468,8 +496,7 @@ export class BrowserSession extends DurableObject<Env> {
       const target = this.resolveRef(session, step.ref, undefined);
       this.assertRefAction(target, approved);
       await this.assertFreshRef(session, page, target);
-      if (step.kind === "click") await page.click(target.selector);
-      else await page.type(target.selector, step.text);
+      await this.act(page, target.selector, approved, step.kind === "type" ? step.text : undefined);
       results.push({ kind: step.kind, ref: step.ref, ok: true });
       await settleBrowserPage(page, 1500);
     }
@@ -793,7 +820,7 @@ export class BrowserSession extends DurableObject<Env> {
           this.assertRefAction(target, command.approved);
           if (command.ref) await this.assertFreshRef(session, page, target);
           const selector = target.selector;
-          await page.click(selector);
+          await this.act(page, selector, command.approved);
           const settled = await settleBrowserPage(page, 1500);
           const snapshot = await this.snapshot(session, page, settled);
           await this.persistProfileState(session, page);
@@ -810,7 +837,7 @@ export class BrowserSession extends DurableObject<Env> {
           this.assertRefAction(target, command.approved);
           if (command.ref) await this.assertFreshRef(session, page, target);
           const selector = target.selector;
-          await page.type(selector, command.text);
+          await this.act(page, selector, command.approved, command.text);
           const settled = await settleBrowserPage(page, 1000);
           const snapshot = await this.snapshot(session, page, settled);
           await this.persistProfileState(session, page);

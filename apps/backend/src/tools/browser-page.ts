@@ -1,4 +1,4 @@
-import type { Frame, Page } from "@cloudflare/puppeteer";
+import type { ElementHandle, Frame, Page } from "@cloudflare/puppeteer";
 import { z } from "zod";
 
 export interface BrowserSnapshotElement {
@@ -96,6 +96,8 @@ interface PersonSignals {
  */
 export function browserPageMetadataInPage(
   input: { mode: "snapshot" | "person" } | { mode: "inspect"; selector: string },
+  /** The element to inspect, when the caller already holds it. */
+  held?: Element,
 ) {
   const exactLabelLimit = 1024;
   const displayLabelLimit = 160;
@@ -201,8 +203,17 @@ export function browserPageMetadataInPage(
     };
   };
   if (input.mode === "inspect") {
-    const element = document.querySelector(input.selector);
-    return element ? metadataFor(element) : null;
+    const element = held ?? document.querySelector(input.selector);
+    if (!element) return null;
+    const active = (element.getRootNode?.() as Document | undefined)?.activeElement;
+    // A selector can name the text inside a submit button.
+    const button = element.closest?.<HTMLButtonElement>("button,input");
+    return {
+      ...metadataFor(element),
+      credential: secretField(element),
+      submits: Boolean(button?.form && /^(submit|image)$/.test(button.type)),
+      focused: Boolean(active && element.contains(active)),
+    };
   }
   const personSignals = () => {
     const shownText = (element: HTMLElement | null) => element?.innerText ?? "";
@@ -628,6 +639,20 @@ export async function verifyBrowserRefTarget(
   } catch {
     return false;
   }
+}
+
+/** What a click or text on this one element would touch now. Unlike `sensitive` and `submitLike`, these are exact. */
+export async function inspectBrowserElement(
+  page: Pick<Page, "evaluate">,
+  element: ElementHandle<Element>,
+  selector: string,
+): Promise<{ credential: boolean; submits: boolean; focused: boolean }> {
+  const found = await page.evaluate(
+    browserPageMetadataInPage,
+    { mode: "inspect", selector } as const,
+    element,
+  );
+  return found as { credential: boolean; submits: boolean; focused: boolean };
 }
 
 export async function captureBrowserRefs(

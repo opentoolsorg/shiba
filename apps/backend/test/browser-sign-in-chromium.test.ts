@@ -53,6 +53,10 @@ const pages: Record<string, string> = {
   "/email-again": form("/email-again", `<input name="identifier" type="text">`),
   "/password-again": form("/password-again", `<input name="password" type="password">`),
   "/dialogs": `<title>Before</title><script>alert("load")</script><button style="width:200px;height:90px" onclick="alert('x');document.title=confirm('Sure?')?'yes':'no'">Ask</button>`,
+  "/fields": `<form onsubmit="document.title='sent';return false">
+    <input id="name"><input id="pw" type="password"><input id="code" autocomplete="one-time-code">
+    <input id="flips" onfocus="this.type='password'"><label id="tag" for="pw">Key</label>
+    <button id="go"><span id="inner">Go</span></button></form><a id="gift" href="#gift">Gift cards</a>`,
   "/stuck": `<button onclick="for(;;){}">Loop</button>`,
   "/dead-link": `<a href="http://dead.example.test:1/" style="display:block;width:200px;height:90px">Report</a>`,
   // Pages that need no person.
@@ -212,6 +216,29 @@ chromiumTest("a page dialog does not block the browser", async () => {
   const clicked = await send({ kind: "click", selector: "button" });
   expect(clicked).toMatchObject({ status: 200, body: { snapshot: { title: "no" } } });
   expect((await control({ action: "stop" })).body).toMatchObject({ state: "closed" });
+});
+chromiumTest("checks the real element behind a selector, also after an approval", async () => {
+  const { send, control, endpoint } = await openSession("/fields");
+  const own = await puppeteer.connect({ browserWSEndpoint: endpoint });
+  const page = (await own.pages())[0]!;
+  const values = () => page.evaluate(() => Array.from(document.querySelectorAll("input"), (field) => field.value));
+  const credential = { status: 409, body: { error: "Credential fields require saved sign-in or direct human takeover." } };
+  for (const selector of ["#pw", "#code", "#flips"])
+    expect.soft([selector, await send({ kind: "type", selector, text: "hunter-2", approved: true })]).toEqual([selector, credential]);
+  for (const selector of ["#pw", "#code"])
+    expect.soft([selector, await send({ kind: "click", selector, approved: true })]).toEqual([selector, credential]);
+  expect.soft((await send({ kind: "type", selector: "#tag", text: "hunter-2", approved: true })).status).toBe(409);
+  expect(await values()).toEqual(["", "", "", ""]);
+
+  expect((await send({ kind: "type", selector: "#name", text: "Ada", approved: true })).status).toBe(200);
+  expect(await values()).toEqual(["Ada", "", "", ""]);
+  expect((await send({ kind: "click", selector: "#gift" })).status).toBe(200);
+  for (const selector of ["#go", "#inner"])
+    expect.soft((await send({ kind: "click", selector })).body.error).toMatch(/require human approval/);
+  expect(await page.title()).not.toBe("sent");
+  expect((await send({ kind: "click", selector: "#go", approved: true })).status).toBe(200);
+  expect(await page.title()).toBe("sent");
+  await control({ action: "stop" });
 });
 chromiumTest("Stop closes the browser while a page holds a command", async () => {
   const { send, control } = await openSession("/stuck");
