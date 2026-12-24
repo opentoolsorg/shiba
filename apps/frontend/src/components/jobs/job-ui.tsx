@@ -1,9 +1,8 @@
-import { Check, Copy } from "lucide-react";
-import { type JSX, type ReactNode, useEffect, useId, useState } from "react";
+import { type JSX, type ReactNode, useId } from "react";
 import { JobRequestError } from "../../jobs-client";
 import { AiSettingsButton } from "../AiSettingsButton";
 import { useComposerModelGate } from "../ComposerModelGate";
-import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
+import { primaryButtonClass } from "../ui/button-classes";
 
 export const fieldClass =
   "w-full rounded-md border border-(--input-border) bg-(--card) px-3 py-2 text-sm text-(--fg) placeholder:text-(--muted-foreground-3) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:opacity-60";
@@ -48,27 +47,6 @@ export function JobError({ error }: { error: unknown }): JSX.Element | null {
       <p role="alert" className="text-sm text-(--destructive)">{typeof error === "string" ? error : error instanceof Error ? error.message : "The job could not start."}</p>
       <AiSettingsButton code={error instanceof JobRequestError ? error.code : undefined} onOpen={onConnect} />
     </div>
-  );
-}
-
-export function CopyButton({ text, label }: { text: string; label: string }): JSX.Element {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  useEffect(() => {
-    if (state === "idle") return;
-    const timer = setTimeout(() => setState("idle"), 2500);
-    return () => clearTimeout(timer);
-  }, [state]);
-  const copy = () =>
-    Promise.resolve()
-      .then(() => navigator.clipboard.writeText(text))
-      .then(() => setState("copied"), () => setState("failed"));
-  return (
-    <button type="button" className={viewButtonClass} onClick={() => void copy()}>
-      {state === "copied" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-      <span aria-live="polite">
-        {state === "copied" ? "Copied" : state === "failed" ? "Could not copy" : label}
-      </span>
-    </button>
   );
 }
 

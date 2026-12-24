@@ -6,41 +6,14 @@ import type { Env } from "../env.js";
 import { executeMeetingSummaryWorkflow, type MeetingSummaryWorkflowInput } from "../meeting-capture.js";
 import { queueMeetingPublicationApproval } from "../meeting-publication.js";
 import { generateSlackMedia, postSlackMediaResult, type SlackMediaResult, type SlackMediaWorkflowInput } from "../slack-media-output.js";
-import {
-  getSlackImportJob,
-  processSlackImportPage,
-  slackHistoryPager,
-  type SlackImportJobRow,
-} from "../slack-import/store.js";
-
-export type SlackImportWorkflowParams = {
-  jobId: string;
-  tenantId: string;
-  workspaceId: string;
-};
+import { runSlackImport } from "../slack-import/history.js";
+import type { SlackImportParams } from "../slack-import/store.js";
 
 export type AutomationRunInput = { automationId: string; runId: string; commandId?: string };
 
-export class SlackImportWorkflow extends WorkflowEntrypoint<Env, SlackImportWorkflowParams> {
-  async run(event: WorkflowEvent<SlackImportWorkflowParams>, step: WorkflowStep): Promise<void> {
-    const { jobId, tenantId, workspaceId } = event.payload;
-    let job: SlackImportJobRow | null = await getSlackImportJob(this.env, tenantId, workspaceId, jobId);
-    const pager = slackHistoryPager;
-    if (!job || !pager) return;
-    for (let guard = 0; guard < 64; guard += 1) {
-      const current: SlackImportJobRow = job;
-      job = await step.do(`page-${guard}`, async (): Promise<SlackImportJobRow> =>
-        processSlackImportPage(
-          this.env,
-          current,
-          pager,
-          Date.now(),
-          async (message) => `slack_import_${message.ts.replace(/\./g, "_")}`,
-        ),
-      );
-      if (job.status === "completed" || job.status === "cancelled" || job.status === "failed") break;
-      if (!job.cursorTs) break;
-    }
+export class SlackImportWorkflow extends WorkflowEntrypoint<Env, SlackImportParams> {
+  async run(event: WorkflowEvent<SlackImportParams>, step: WorkflowStep): Promise<void> {
+    await runSlackImport(this.env, event.payload, step);
   }
 }
 

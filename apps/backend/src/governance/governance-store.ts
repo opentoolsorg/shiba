@@ -78,7 +78,7 @@ function resourceKind(value: unknown): GovernanceResourceKind {
   return parsed.data;
 }
 
-async function requireManager(env: StoreEnv, workspace: string, userId: string): Promise<void> {
+export async function requireManager(env: StoreEnv, workspace: string, userId: string): Promise<void> {
   const membership = await getTeamWorkspaceMembership(env, workspace, userId);
   if (!membership || (membership.role !== "owner" && membership.role !== "admin")) {
     throw new GovernanceError("Workspace admin required.", 403);
@@ -185,7 +185,7 @@ export async function upsertResourceGrant(
   input: {
     resourceKind: unknown;
     resourceId: unknown;
-    principalKind: "user" | "group" | "guest";
+    principalKind: "user" | "group";
     principalId: unknown;
     access: unknown;
   },
@@ -378,7 +378,7 @@ export async function bestGrantAccess(
   workspaceId: string,
   resourceKind: GovernanceResourceKind,
   resourceId: string,
-  principals: { kind: "user" | "group" | "guest"; id: string }[],
+  principals: { kind: "user" | "group"; id: string }[],
 ): Promise<GovernanceAccessLevel | null> {
   if (principals.length === 0) return null;
   const clauses = principals.map(() => "(principal_kind=? AND principal_id=?)").join(" OR ");

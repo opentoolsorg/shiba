@@ -4,9 +4,10 @@ import { startDataQuestion } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
 import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
+import { CopyButton } from "../ui/CopyButton";
 import { EXAMPLE_INVOICES, EXAMPLE_QUESTION } from "./examples";
 import { FilePicker } from "./FilePicker";
-import { CopyButton, DataGrid, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
+import { DataGrid, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 /** Choose or upload a CSV export, then ask one question about it. */
 export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {

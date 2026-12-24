@@ -20,9 +20,6 @@ export type GovernanceResourceKind = z.infer<typeof governanceResourceKindSchema
 export const governanceAccessLevelSchema = z.enum(["view", "comment", "edit", "manage"]);
 export type GovernanceAccessLevel = z.infer<typeof governanceAccessLevelSchema>;
 
-export const governancePrincipalKindSchema = z.enum(["user", "group", "guest"]);
-export type GovernancePrincipalKind = z.infer<typeof governancePrincipalKindSchema>;
-
 const ACCESS_RANK: Record<GovernanceAccessLevel, number> = {
   view: 1,
   comment: 2,
@@ -42,7 +39,6 @@ export const governanceActorSchema = z.object({
   userId: z.string().email().or(z.string().min(1)),
   membershipRole: z.enum(["owner", "admin", "member"]).optional(),
   membershipVersion: z.number().int().positive().optional(),
-  guestId: z.string().optional(),
 });
 
 export type GovernanceActor = z.infer<typeof governanceActorSchema>;
@@ -59,7 +55,6 @@ export type CanAccessReason =
   | "member_default"
   | "group_grant"
   | "direct_grant"
-  | "guest_grant"
   | "denied";
 
 export interface CanAccessResult {
@@ -100,3 +95,23 @@ export const shareLinkSummarySchema = z.object({
 });
 
 export type ShareLinkSummary = z.infer<typeof shareLinkSummarySchema>;
+
+export type GuestItemKind = "file" | "note";
+
+/** A guest in the list of an owner or admin. */
+export interface GuestInvitation {
+  guestId: string;
+  email: string;
+  /** Null when the file or note is archived or no longer shared in the workspace. */
+  itemName: string | null;
+  /** The inviter, when that person is no longer an owner or admin. The link does not open then. */
+  formerInviter: string | null;
+  expiresAt: number;
+  openedAt: number | null;
+}
+
+/** What a guest sees after opening the link. */
+export type GuestLinkContent = { name: string; invitedBy: string; workspaceName: string; expiresAt: number } & (
+  | { kind: "file"; size: number }
+  | { kind: "note"; markdown: string }
+);
