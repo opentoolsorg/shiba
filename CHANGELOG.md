@@ -192,6 +192,7 @@ How to use this file:
 - **Ask on the side** in an employee thread, **Workspace facts** in **Settings** and a change of the **Spending limits** in **Analytics** work. Before, the server did not know their addresses and answered "Not found".
 - **Ask on the side** reads the employee chat that is on screen. Before, it could read only older threads.
 - **API keys** shows when a key was last used.
+- Links, search results and reloads open the right chat, task, file or page, and a task comment stays on the screen. **Members** says when a new person needs email to join.
 - The Slack import reads Slack. Before, it never did, and it added two sample messages to a room. In a team workspace, an owner or admin opens **Settings → Slack and Teams** and chooses **Copy history once**. Shiba copies what people wrote in the channel into a room, with their names, times and threads.
 - A message that came from Slack or Teams shows its author in a team room by name, or by Slack user ID when Shiba does not know the name. Before, it showed an internal ID.
 - A Slack message keeps text such as `Array<string>` or `<div>` in a team room. Before, the brackets were lost.
