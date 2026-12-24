@@ -53,14 +53,12 @@ npx wrangler d1 create shiba-audit                 # database_id must equal a426
 npx wrangler r2 bucket create shiba-attachments
 npx wrangler vectorize create shiba-memory --dimensions=768 --metric=cosine
 npx wrangler vectorize create-metadata-index shiba-memory --property-name=agent --type=string
-npx wrangler vectorize create-metadata-index shiba-memory --property-name=workspace --type=string
-npx wrangler vectorize create-metadata-index shiba-memory --property-name=kind --type=string
 ```
 
 - [ ] KV `AGENT_TOKENS` exists with the pinned id (or update wrangler.jsonc).
 - [ ] D1 `shiba-audit` exists with the pinned id.
 - [ ] R2 `shiba-attachments` exists.
-- [ ] Vectorize `shiba-memory` (768-dim cosine) + `agent`, `workspace` and `kind` string metadata indexes.
+- [ ] Vectorize `shiba-memory` (768-dim cosine) + `agent` string metadata index.
 - [ ] Email Routing → Email Sending enabled on the account (SEND_EMAIL binding).
 - [ ] AI Gateway named `default` exists (GATEWAY_ID=default) with BYOK keys
       for google-ai-studio / anthropic / openai / grok / opencode-go as needed.

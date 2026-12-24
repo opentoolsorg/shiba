@@ -157,11 +157,7 @@ Schema version 1 shape:
       "key": "memory",
       "dimensions": 768,
       "metric": "cosine",
-      "metadataIndexes": [
-        { "propertyName": "agent", "indexType": "string" },
-        { "propertyName": "workspace", "indexType": "string" },
-        { "propertyName": "kind", "indexType": "string" }
-      ]
+      "metadataIndexes": [{ "propertyName": "agent", "indexType": "string" }]
     }],
     "queues": [{
       "binding": "INGEST_QUEUE",
