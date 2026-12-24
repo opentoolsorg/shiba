@@ -1507,6 +1507,23 @@ describe("company brain routes", () => {
     for (const id of [first, duplicate]) expect((await store.claim(f.workspaceId, id))?.status).toBe("history");
   });
 
+  it.each(["keep_ownership", "end_ownership"])("takes %s for each pair that the page shows", async (action) => {
+    const f = await fixture();
+    const { own } = ownerships(f);
+    const [mei, omar, kim] = [await own("Mei", "Billing", 10), await own("Omar", "Billing", 20), await own("Kim", "Billing", 15)];
+    // Mei was checked after Omar was accepted, and before Kim was. So the page asks about Mei and Kim.
+    const set = f.sqlite.prepare("UPDATE brain_claims SET confirmed_at=?, verified_at=? WHERE id=?");
+    set.run(100, 300, mei);
+    set.run(200, 200, omar);
+    set.run(400, 400, kim);
+    const asked = async () =>
+      (await f.call("/api/brain/open-items")).body.handovers.map((item: any) => [item.older.id, item.newer.id]);
+    expect(await asked()).toContainEqual([mei, kim]);
+    const body = { action, claimId: mei, newerClaimId: kim };
+    expect((await f.call("/api/brain/corrections", "POST", body)).status).toBe(200);
+    expect(await asked()).not.toContainEqual([mei, kim]);
+  });
+
   it("never ends an ownership with a fact of the same owner, or for a fact the person cannot see", async () => {
     const f = await fixture();
     const { store, records, own } = ownerships(f);
@@ -1522,8 +1539,10 @@ describe("company brain routes", () => {
 
     // A merge after the check makes both facts name one owner, so the write changes nothing.
     const omar = await own("Omar Haddad", "Billing", 30);
+    const [older, newer] = [(await store.claim(f.workspaceId, first))!, (await store.claim(f.workspaceId, omar))!];
     await store.mergeEntities(f.workspaceId, records.get("Omar Haddad")!, records.get("Mei Chen")!);
-    expect(await store.endOwnership(f.workspaceId, first, omar)).toBe(false);
+    const correction = { action: "end_ownership" as const, claimId: first, newerClaimId: omar };
+    expect(await store.answerOwnership(f.workspaceId, ADA, older, newer, correction, [first], "pair")).toBe(false);
     expect((await store.claim(f.workspaceId, first))?.status).toBe("current");
   });
 

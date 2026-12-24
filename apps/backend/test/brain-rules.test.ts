@@ -156,7 +156,7 @@ describe("brain changed owner", () => {
     const latest = owns("mei", 30, { id: "mei-latest" });
     expect(asked([first, middle, latest])).toEqual([["omar", "mei-latest"]]);
     expect(asked([first, owns("mei", 15, { id: "mei-second" }), middle])).toEqual([["mei-second", "omar"]]);
-    const privateLatest = { ...latest, source_scope: "personal", source_created_by: "alice" };
+    const privateLatest = { ...latest, source_scope: "personal" as const, source_created_by: "alice" };
     expect(asked([first, middle, privateLatest])).toEqual([["mei-first", "omar"]]);
   });
 

@@ -1042,27 +1042,6 @@ export class BrainStore {
   }
 
   /**
-   * End a current `owns` fact on the date a newer owner was stated. Several owners can be
-   * current, so no other fact of the group changes and no group lock is needed. The caller
-   * checks `canEndOwnership` first. An edit, a merge or another answer can land between that
-   * check and this write, so the guards repeat what can change. Returns false then.
-   */
-  async endOwnership(workspaceId: string, claimId: string, newerId: string): Promise<boolean> {
-    const result = await this.db
-      .prepare(
-        `UPDATE brain_claims SET status='history', invalid_at=n.stated_at
-         FROM (SELECT entity_id, object_entity_id, stated_at FROM brain_claims
-               WHERE workspace_id=? AND id=? AND predicate='owns' AND status='current') AS n
-         WHERE brain_claims.workspace_id=? AND brain_claims.id=? AND brain_claims.predicate='owns'
-           AND brain_claims.status='current' AND brain_claims.stated_at<n.stated_at
-           AND brain_claims.object_entity_id=n.object_entity_id AND brain_claims.entity_id<>n.entity_id`,
-      )
-      .bind(workspaceId, newerId, workspaceId, claimId)
-      .run();
-    return (result.meta?.changes ?? 0) > 0;
-  }
-
-  /**
    * A person confirms a current fact is still true. Only `verified_at` changes, so no group
    * lock is needed. The status guard makes a check that lands after an edit made the fact
    * history, or a dismissal rejected it, change nothing. Returns false then.

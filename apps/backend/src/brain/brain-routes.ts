@@ -44,6 +44,7 @@ import {
   setCompanyBrainEnabled,
 } from "./brain-ingest.js";
 import { BrainReader } from "./brain-read.js";
+import type { BrainClaimRow } from "./brain-store.js";
 import { brainAliasOf } from "./brain-text.js";
 import { canEditBrainSettings, handleBrainTrustedSources } from "./brain-trusted.js";
 import { runBrainWrite } from "./brain-writer.js";
@@ -206,10 +207,12 @@ export async function applyCorrection(
         if (!canEndOwnership({ older, newer }) || !older.object_entity_id)
           return json({ error: "The newer fact cannot end this one. Reload and try again." }, 409);
         const evidence = await reader.access.filter(await store.ownershipsOf(workspaceId, older.object_entity_id));
-        // Validate the exact displayed pair against latest evidence. Another owner may have been
-        // accepted since the user opened the page.
+        // Another owner may have been accepted since the person opened the page. The second look
+        // leaves out the "Still true" checks, so a person can still change that answer.
         const pairKey = ownershipPairKey({ older, newer });
-        if (!openHandovers(evidence.map((row) => ({ ...row, verified_at: row.confirmed_at }))).some((pair) => ownershipPairKey(pair) === pairKey))
+        const asks = (rows: BrainClaimRow[]) =>
+          openHandovers(rows).some((pair) => ownershipPairKey(pair) === pairKey);
+        if (!asks(evidence) && !asks(evidence.map((row) => ({ ...row, verified_at: row.confirmed_at }))))
           return json({ error: "The ownership evidence changed. Reload and try again." }, 409);
         const olderIds = evidence.filter((row) =>
           row.entity_id === older.entity_id && canEndOwnership({ older: row, newer }),
