@@ -183,7 +183,7 @@ deliverables, and the page preview of a run. The card says "Made by" with the na
 Generated items and other items each have their own limit of 500, so new uploads never hide generated work.
 A video, and each preview in a team, loads when its card is on the screen.
 
-Files that an employee keeps between tasks show as "Saved by" with its name. They follow the rule of
+Files that an employee keeps between tasks are `generated` too, and show as "Saved by" with its name. They follow the rule of
 `employee-files-routes.ts`: only the signed-in person, only their own files, never a team or an API key. Their
 names are only inside the stored object, so the Library reads at most 20 employees and 32 MB, and marks "saved files" as
 incomplete after that or after a failed read. A person removes them in Computer > Saved files.

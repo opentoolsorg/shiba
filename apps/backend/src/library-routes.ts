@@ -225,6 +225,7 @@ function savedFileItems({ employees }: SavedFilesOverview, agents: Map<string, s
       bytes: file.bytes,
       createdAt: updatedAt ?? 0,
       description: file.path.includes("/") ? file.path : "",
+      generated: true,
       downloadPath: `/api/custom-agents/${encodeURIComponent(employeeId)}/files?path=${encodeURIComponent(file.path)}`,
       source: { kind: "saved-file", label: `Saved by ${agentName ?? "an AI employee"}`, agentId: employeeId, ...(agentName ? { agentName } : {}) },
     }));

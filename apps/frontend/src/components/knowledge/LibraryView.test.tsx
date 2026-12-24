@@ -187,16 +187,16 @@ describe("Library view", () => {
     api({ ...response, items: [...items,
       item("gen", "Generated image.png", { type: "images", mime: "image/png", previewPath: "/api/files/gen/download", generated: true, prompt: "A town at sunrise" }),
       item("brief", "brief.md", { generated: true, source: { ...run, agentId: "atlas", agentName: "Atlas" } }),
-      item("kept", "kept.md", { description: "plans/kept.md", source: { kind: "saved-file", label: "Saved by Atlas", agentId: "atlas", agentName: "Atlas" } }),
+      item("kept", "kept.md", { description: "plans/kept.md", generated: true, source: { kind: "saved-file", label: "Saved by Atlas", agentId: "atlas", agentName: "Atlas" } }),
     ] });
     render(<LibraryView />);
     expect((await screen.findByRole("img", { name: "A town at sunrise" })).getAttribute("src")).toBe("/api/files/gen/download?inline=1");
     expect(screen.getByText("Generated · A town at sunrise")).toBeTruthy();
     expect(screen.getByText("Made by Atlas · About brief.md")).toBeTruthy();
     expect(screen.getByText("Saved by Atlas · plans/kept.md")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Generated 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generated 3" }));
     expect(screen.queryByText("pricing-sources.pdf")).toBeNull();
-    expect(screen.queryByText("kept.md")).toBeNull();
+    expect(screen.getByText("kept.md")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Images 1" }));
     expect(screen.queryByText("brief.md")).toBeNull();
     expect(screen.getByRole("button", { name: "Generated 1" }).getAttribute("aria-pressed")).toBe("true");

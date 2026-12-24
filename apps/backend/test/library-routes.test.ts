@@ -252,7 +252,7 @@ describe("saved employee files in the library", () => {
   it("shows them to the person who owns them, and to nobody else", async () => {
     const { saved, nova } = await savedFixture();
     expect((await saved("alice", "personal")).items).toMatchObject([{
-      title: "may 1.md", type: "documents", bytes: 4, description: "plans/may 1.md",
+      title: "may 1.md", type: "documents", bytes: 4, generated: true, description: "plans/may 1.md",
       downloadPath: `/api/custom-agents/${nova.id}/files?path=plans%2Fmay%201.md`,
       source: { label: "Saved by Nova", agentId: nova.id, agentName: "Nova" },
     }]);
