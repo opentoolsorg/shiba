@@ -184,6 +184,7 @@ How to use this file:
 
 ### Fixed
 - The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
+- An AI employee's saved file is deleted only when a task clearly deleted it. Before, an edit together with a rename could delete it. The task summary names each file that was not kept.
 - In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.

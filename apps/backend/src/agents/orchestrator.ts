@@ -26,6 +26,7 @@ import {
   type ExecutionTarget,
   exactPayloadApprovalInputHash,
   executionBudgetSnapshot,
+  executionTargetIssue,
   executionTargetSchema,
   expectedDeliverablesSchema,
   type FindingSeverity,
@@ -5398,7 +5399,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (input.executionTarget !== undefined) {
       const parsed = executionTargetSchema.safeParse(input.executionTarget);
       if (!parsed.success)
-        return Response.json({ error: "Invalid execution target." }, { status: 400 });
+        return Response.json({ error: executionTargetIssue(parsed.error) ?? "Invalid execution target." }, { status: 400 });
       executionTarget = parsed.data;
       if (executionTarget.kind === "connected-app") {
         return Response.json(

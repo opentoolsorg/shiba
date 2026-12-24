@@ -23,7 +23,7 @@
 import { InputError, parseGitHubRepoUrl, timingSafeEqualString } from "./security.js";
 import { randomHex } from "./mailbox-store.js";
 import { parseRoutineWatch, type RoutineWatch, type RoutineWatchState } from "./routine-watch.js";
-import { executionTargetSchema, type DryRunBlockedAction, type ExecutionTarget, type RoutineDeliveryReceipt, type RoutineDeliveryTarget } from "@shiba/shared";
+import { executionTargetIssue, executionTargetSchema, type DryRunBlockedAction, type ExecutionTarget, type RoutineDeliveryReceipt, type RoutineDeliveryTarget } from "@shiba/shared";
 import { postSystemOne, readNoulAnswer, type TypeSafeFetch } from "./typesafe.js";
 
 /** Minimum gap between two schedule firings, in minutes. */
@@ -683,7 +683,7 @@ export function createAutomation(input: CreateAutomationInput): CreatedAutomatio
   let executionTarget: ExecutionTarget | undefined;
   if (input.executionTarget !== undefined) {
     const parsedTarget = executionTargetSchema.safeParse(input.executionTarget);
-    if (!parsedTarget.success) throw new InputError("Invalid automation execution target.");
+    if (!parsedTarget.success) throw new InputError(executionTargetIssue(parsedTarget.error) ?? "Invalid automation execution target.");
     executionTarget = parsedTarget.data;
     if (executionTarget.kind === "connected-app") {
       throw new InputError("Connected-app automation runs are unavailable until a permissioned adapter exists.");

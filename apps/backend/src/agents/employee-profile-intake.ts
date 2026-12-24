@@ -2,6 +2,7 @@ import {
   addWorkspaceOutputPrefix,
   type CustomAgentRecord,
   type ExecutionTarget,
+  executionTargetIssue,
   executionTargetSchema,
   expectedDeliverablesSchema,
   type VerifierKind,
@@ -152,7 +153,7 @@ export async function applyEmployeeProfileAtIntake(
   if (executionTarget?.kind === "artifact-workspace" && expectedDeliverables !== undefined) {
     const parsed = executionTargetSchema.safeParse({ ...executionTarget, expectedDeliverables: [...expectedDeliverables] });
     if (!parsed.success)
-      return { ok: false, reason: "workspace-target", message: "Profile outputs do not fit the selected workspace." };
+      return { ok: false, reason: "workspace-target", message: executionTargetIssue(parsed.error) ?? "Profile outputs do not fit the selected workspace." };
     frozenTarget = parsed.data;
   }
   return {

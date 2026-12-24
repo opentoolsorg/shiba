@@ -112,7 +112,10 @@ export function BotComputerTab({
       {employee ? (
         <LiveScreen employee={employee} workspaceId={workspaceId} run={runs.find((run) => run.computer && run.status === "running")} />
       ) : null}
-      {employee && !workspaceId ? <EmployeeFiles employeeId={employee.id} name={employee.name} /> : null}
+      {employee && !workspaceId ? (
+        <EmployeeFiles key={employee.id} employeeId={employee.id} name={employee.name}
+          finishedRuns={runs.filter((run) => run.status !== "pending" && run.status !== "running").map((run) => run.runId).join()} />
+      ) : null}
       <section aria-labelledby="bot-computer-where" className="flex flex-col gap-2">
         <h3 id="bot-computer-where" className="text-xs font-medium text-(--muted-foreground-2)">Where this employee runs</h3>
         <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">

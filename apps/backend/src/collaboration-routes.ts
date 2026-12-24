@@ -8,6 +8,7 @@ import {
   type PersonalExecutionSnapshot,
   childHandoffLineage,
   MAX_HANDOFF_BUDGET,
+  executionTargetIssue,
   executionTargetSchema,
   validateCollaborationHandoff,
   validateCollaborationMessage,
@@ -1711,8 +1712,8 @@ export async function handleCollaboration(
         const targetResult = body.executionTarget === undefined
           ? null
           : executionTargetSchema.safeParse(body.executionTarget);
-        if (body.executionTarget !== undefined && !targetResult?.success) {
-          return invalidBody("Employee work destination is invalid.");
+        if (targetResult && !targetResult.success) {
+          return invalidBody(executionTargetIssue(targetResult.error) ?? "Employee work destination is invalid.");
         }
         const requestedTarget = targetResult?.success ? targetResult.data : undefined;
         if (requestedTarget?.kind === "connected-app") {

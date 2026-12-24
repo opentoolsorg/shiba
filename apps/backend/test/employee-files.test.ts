@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,6 +28,7 @@ const directories: string[] = [];
 beforeEach(() => { who.user = "ana@example.test"; });
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }); });
 
+const noWait = async () => {};
 const text = (path: string, content: string): EmployeeFile => ({ path, content, encoding: "utf8" });
 
 /** The real migrations in SQLite, and an in-memory bucket that keeps real bytes. */
@@ -65,10 +66,39 @@ describe("saved files of an employee", () => {
     const { env, ref, objects } = await setup();
     await saveEmployeeFiles(env, ref, { files: [text("base.md", "base")], removed: [] }, "run-0");
     await Promise.all([
-      saveEmployeeFiles(env, ref, { files: [text("a.md", "a")], removed: [] }, "run-a"),
-      saveEmployeeFiles(env, ref, { files: [text("b.md", "b")], removed: ["base.md"] }, "run-b"),
+      saveEmployeeFiles(env, ref, { files: [text("a.md", "a")], removed: [] }, "run-a", undefined, noWait),
+      saveEmployeeFiles(env, ref, { files: [text("b.md", "b")], removed: ["base.md"] }, "run-b", undefined, noWait),
     ]);
     expect((await loadEmployeeFiles(env, ref))?.map((file) => file.path)).toEqual(["a.md", "b.md"]);
+    expect(objects.size).toBe(1);
+  });
+
+  it("waits a random, short time and tries again when other tasks save first", async () => {
+    const { env, ref, bucket, objects } = await setup();
+    await saveEmployeeFiles(env, ref, { files: [text("base.md", "base")], removed: [] }, "run-0");
+    const waits: number[] = [];
+    const { put } = bucket;
+    let others = 0;
+    bucket.put = async (key, bytes) => {
+      const stored = await put(key, bytes);
+      if (others < 8) {
+        others += 1;
+        const name = `other-${others}.md`;
+        const mine = bucket.put;
+        bucket.put = put;
+        await saveEmployeeFiles(env, ref, { files: [text(name, name)], removed: [] }, name);
+        bucket.put = mine;
+      }
+      return stored;
+    };
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      await saveEmployeeFiles(env, ref, { files: [text("mine.md", "mine")], removed: [] }, "run-mine", undefined, async (ms) => { waits.push(ms); });
+    } finally {
+      vi.mocked(Math.random).mockRestore();
+    }
+    expect(waits).toEqual([100, 200, 400, 800, 1_000, 1_000, 1_000, 1_000]);
+    expect(await loadEmployeeFiles(env, ref)).toHaveLength(10);
     expect(objects.size).toBe(1);
   });
 
@@ -94,7 +124,7 @@ describe("saved files of an employee", () => {
     const { db, env, ref, objects } = await setup();
     if (sets) await saveEmployeeFiles(env, ref, { files: [text("a.md", "old")], removed: [] }, "run-1");
     db.prepare("UPDATE org_custom_agents SET deleted_at = 1 WHERE id = ?").run(ref.employeeId);
-    await expect(saveEmployeeFiles(env, ref, { files: [text("a.md", "new")], removed: [] }, "run-2")).rejects.toThrow("deleted");
+    await expect(saveEmployeeFiles(env, ref, { files: [text("a.md", "new")], removed: [] }, "run-2", undefined, noWait)).rejects.toThrow("deleted");
     expect(objects.size).toBe(sets);
   });
 
@@ -195,10 +225,10 @@ async function runTask(options: { kept?: EmployeeFile[]; ephemeral?: boolean; te
     async exec(command, opts) {
       const argv = tokenizeCommand(command)!;
       if (argv[0] === "test-harness") { worked(); return { stdout: "done\n", stderr: "", exitCode: 0 }; }
-      const stdout = execFileSync(argv[0]!, argv.slice(1).map(mapped), {
+      const done = spawnSync(argv[0]!, argv.slice(1).map(mapped), {
         cwd: opts?.cwd ? mapped(opts.cwd) : root, env: { ...process.env, ...opts?.env }, maxBuffer: 4_000_000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
       });
-      return { stdout, stderr: "", exitCode: 0 };
+      return { stdout: done.stdout, stderr: done.stderr, exitCode: done.status ?? 1 };
     },
   };
   const input: CodingTaskInput = {
@@ -232,7 +262,7 @@ describe("saved files in a task", () => {
     });
     expect(result.status).toBe("completed");
     expect(seen).toEqual(["old", [0, 255, 10]]);
-    expect(changes).toEqual({ files: [{ path: "data.bin", content: "AQAC", encoding: "base64" }, text("notes.md", "new")], removed: ["old/gone.md"], skipped: [] });
+    expect(changes).toEqual({ files: [{ path: "data.bin", content: "AQAC", encoding: "base64" }, text("notes.md", "new")], removed: ["old/gone.md"], skipped: [], held: [] });
     expect(result.files).toEqual([]);
     expect(task()).toContain("employee-files/");
   }, 60_000);
@@ -260,12 +290,12 @@ describe("saved files in a task", () => {
         git("commit", "-qm", "nested");
       },
     });
-    expect(changes).toEqual({ files: [text("notes.csv", "new")], removed: ["gone.csv"], skipped: [".gitignore"] });
+    expect(changes).toEqual({ files: [text("notes.csv", "new")], removed: [], skipped: [".gitignore"], held: ["gone.csv"] });
   }, 60_000);
 
   it.each(["*.csv\n", "employee-files/\n"])("keeps unchanged files when the workspace ignores %j", async (ignore) => {
     const { changes } = await runTask({ kept: [text("notes.csv", "old"), text("data/sales.csv", "1")], work: (_folder, root) => writeFileSync(join(root, ".gitignore"), ignore) });
-    expect(changes).toEqual({ files: [], removed: [], skipped: [] });
+    expect(changes).toEqual({ files: [], removed: [], skipped: [], held: [] });
   }, 60_000);
 
   it("keeps the saved copy when a task gives the file a name that cannot be kept", async () => {
@@ -273,7 +303,73 @@ describe("saved files in a task", () => {
       renameSync(join(folder, "notes.md"), join(folder, "Preis (März).md"));
       rmSync(join(folder, "gone.md"));
     } });
-    expect(changes).toEqual({ files: [], removed: ["gone.md"], skipped: ["Preis (März).md"] });
+    expect(changes).toEqual({ files: [], removed: [], skipped: ["Preis (März).md"], held: ["gone.md", "notes.md"] });
+  }, 60_000);
+
+  const git = (folder: string, ...argv: string[]) => execFileSync("git", ["-C", folder, "-c", "user.name=t", "-c", "user.email=t@t.test", ...argv], { stdio: "ignore" });
+
+  it.each<[string, (folder: string, root: string) => void, string[]]>([
+    ["is edited and gets an unusual name", (folder) => {
+      rmSync(join(folder, "notes.md"));
+      writeFileSync(join(folder, "Notes (v2).md"), "new");
+    }, ["Notes (v2).md"]],
+    ["gets a name that Git ignores", (folder, root) => {
+      writeFileSync(join(root, ".gitignore"), "*.log\n");
+      renameSync(join(folder, "notes.md"), join(folder, "notes.log"));
+    }, ["notes.log"]],
+    ["moves into a nested repository", (folder) => {
+      mkdirSync(join(folder, "nested"));
+      renameSync(join(folder, "notes.md"), join(folder, "nested/notes.md"));
+      git(join(folder, "nested"), "init", "-q");
+      git(join(folder, "nested"), "add", ".");
+      git(join(folder, "nested"), "commit", "-qm", "nested");
+    }, ["nested"]],
+    ["gets a name with a line break", (folder) => renameSync(join(folder, "notes.md"), join(folder, "no\ntes.md")), ["no tes.md"]],
+    ["disappears with the whole folder", (folder) => rmSync(folder, { recursive: true }), []],
+  ])("keeps the saved copy when it %s", async (_name, work, skipped) => {
+    const { result, changes } = await runTask({ kept: [text("notes.md", "old")], work });
+    expect(result.status).toBe("completed");
+    expect(changes).toEqual({ files: [], removed: [], skipped, held: ["notes.md"] });
+  }, 60_000);
+
+  it("does not let a new file take the place of a saved folder that must stay", async () => {
+    const { changes } = await runTask({ kept: [text("data/sales.csv", "1")], work: (folder) => {
+      renameSync(join(folder, "data/sales.csv"), join(folder, "Sales (v2).csv"));
+      rmSync(join(folder, "data"), { recursive: true });
+      writeFileSync(join(folder, "data"), "x");
+    } });
+    expect(changes).toEqual({ files: [], removed: [], skipped: ["Sales (v2).csv", "data"], held: ["data/sales.csv"] });
+  }, 60_000);
+
+  it("keeps a new file that takes the place of a deleted folder, also when the task commits it", async () => {
+    const { changes } = await runTask({ kept: [text("data/sales.csv", "1")], work: (folder, root) => {
+      rmSync(join(folder, "data"), { recursive: true });
+      writeFileSync(join(folder, "data"), "x");
+      git(root, "add", ".");
+      git(root, "commit", "-qm", "work");
+    } });
+    expect(changes).toEqual({ files: [text("data", "x")], removed: ["data/sales.csv"], skipped: [], held: [] });
+  }, 60_000);
+
+  it("finishes without saving when the task makes a new repository of its workspace", async () => {
+    const { result, changes } = await runTask({ kept: [text("notes.md", "old")], work: (_folder, root) => {
+      writeFileSync(join(root, "out/report.md"), "# Report");
+      rmSync(join(root, ".git"), { recursive: true });
+      git(root, "init", "-q");
+      git(root, "add", ".");
+      git(root, "commit", "-qm", "fresh");
+    } });
+    expect(result).toMatchObject({ status: "completed", changedFiles: ["out/report.md"] });
+    expect(changes).toEqual({ files: [], removed: [], skipped: [], held: [], problem: "the changes of this task could not be read." });
+  }, 60_000);
+
+  it.each([true, false])("says that there are too many files (ephemeral=%s)", async (ephemeral) => {
+    const { result, changes } = await runTask({ kept, ephemeral, work: (folder, root) => {
+      for (let index = 0; index < 900; index++) writeFileSync(join(folder, `file-${index}.md`), String(index));
+      writeFileSync(join(root, "report.md"), "# Report");
+    } });
+    expect(result.status, result.summary).toBe("completed");
+    expect(changes).toMatchObject({ files: [], removed: [], problem: expect.stringContaining("at most 64 files") });
   }, 60_000);
 
   it("names a file that it cannot keep, and still finishes", async () => {
@@ -286,17 +382,18 @@ describe("saved files in a task", () => {
       },
     });
     expect(result.status).toBe("completed");
-    expect(changes).toEqual({ files: [text("ok.md", "ok")], removed: [], skipped: [".hidden", "big.txt", "link"] });
+    expect(changes).toEqual({ files: [text("ok.md", "ok")], removed: [], skipped: [".hidden", "big.txt", "link"], held: [] });
   }, 60_000);
 
-  it.each([true, false])("reports no changes when the folder became a link, so nothing is removed (ephemeral=%s)", async (ephemeral) => {
+  it.each([[true, ""], [false, ""], [true, "employee-files\n"]])("removes nothing when the folder became a link (ephemeral=%s, .gitignore=%j)", async (ephemeral, ignore) => {
     const { result, changes } = await runTask({ kept, ephemeral, work: (folder, root) => {
       rmSync(folder, { recursive: true });
       symlinkSync("/etc", folder);
+      if (ignore) writeFileSync(join(root, ".gitignore"), ignore);
       writeFileSync(join(root, "report.md"), "# Report");
     } });
     expect(result.status).toBe("completed");
-    expect(changes).toBeUndefined();
+    expect(changes).toMatchObject({ files: [], removed: [], problem: expect.any(String) });
   }, 60_000);
 
   it("does not start the work when the files cannot be loaded", async () => {

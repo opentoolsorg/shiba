@@ -97,6 +97,14 @@ files for one person's next task, in the folder `employee-files/`.
   checkpoint starts from the baseline, so a saved file that a new `.gitignore`
   or a nested repository hides is still saved and never counts as removed. A new
   file that a `.gitignore` hides is not saved.
+- A saved file is removed only when the folder is still there and everything in
+  it could be kept. One file that cannot be kept, or a missing folder, holds every
+  removal of that run: the gone file can be the same file with a new name. The
+  summary names the files that were not kept and the saved files that stay.
+- A task that makes a new `.git` in its workspace still finishes, but it saves
+  nothing, because the baseline is gone. The summary says so.
+- A required output cannot be in `employee-files/`. The workspace target refuses
+  it at intake.
 - `opencode-agent.ts` saves last, after the archive and the deliverables. A run
   that fails or is cancelled changes nothing. A failed save does not fail the
   run: the summary says it.
@@ -106,7 +114,11 @@ files for one person's next task, in the folder `employee-files/`.
 ### Notes for AI
 
 - Each save writes a new R2 key and swaps the row only when it still has the old
-  key. Keep this order: it is what protects two runs that end together.
+  key. Keep this order: it is what protects two runs that end together. A save
+  that loses the swap waits a short random time and tries again, at most ten times.
+- Git leaves out ignored files without a word. `EMPLOYEE_FILES_LEFTOVER_READER`
+  finds them with the index of the settled checkpoint. Do not replace it with the
+  index of the repository: the task can change that one.
 - When the row write throws, its result is not known. Do not delete an object
   then, unless the row says that it is not in use.
 - When an employee is deleted, its files go first. A failure stops the delete, so
