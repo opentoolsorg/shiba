@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConfirmHost } from "../ui/ConfirmDialog";
 import { ProjectsView } from "./ProjectsView";
 
 afterEach(() => {
@@ -281,5 +282,47 @@ describe("ProjectsView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Browse files" }));
     fireEvent.click(screen.getByRole("button", { name: "Open notes" }));
     expect(onNavigate.mock.calls).toEqual([["files"], ["notes"]]);
+  });
+
+  describe("when an answer comes after the person chose another project", () => {
+    const other = { ...project, id: "p2", name: "Hiring" };
+    const nameField = () => screen.queryByLabelText<HTMLInputElement>("Rename project")?.value;
+
+    it("shows the chosen project only", async () => {
+      const { mock } = api([project, other]);
+      const answerNow = mock.getMockImplementation()!;
+      let answerFirst = () => {};
+      mock.mockImplementation((input, init) => String(input) === "/api/projects/p1"
+        ? new Promise((resolve) => { answerFirst = () => resolve(answerNow(input, init)); })
+        : answerNow(input, init));
+      render(<ProjectsView />);
+      fireEvent.click(await screen.findByRole("button", { name: /Hiring/ }));
+      await waitFor(() => expect(nameField()).toBe("Hiring"));
+      await act(async () => answerFirst());
+      expect(nameField()).toBe("Hiring");
+      // While the next project loads, the one before it must not take a rename or a delete.
+      fireEvent.click(screen.getByRole("button", { name: /Release preparation/ }));
+      expect(nameField()).toBeUndefined();
+      expect(screen.getByText("Loading project…")).toBeTruthy();
+    });
+
+    it("keeps the chosen project open after the other one is deleted", async () => {
+      const { mock } = api([project, other]);
+      const answerNow = mock.getMockImplementation()!;
+      let deleted = () => {};
+      mock.mockImplementation((input, init) => init?.method === "DELETE"
+        ? new Promise((resolve) => { deleted = () => resolve(Response.json({ ok: true })); })
+        : answerNow(input, init));
+      render(<><ConfirmHost /><ProjectsView /></>);
+      await waitFor(() => expect(nameField()).toBe("Release preparation"));
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Delete project" }));
+      await waitFor(() => expect(mock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true));
+      fireEvent.click(screen.getByRole("button", { name: /Hiring/ }));
+      await waitFor(() => expect(nameField()).toBe("Hiring"));
+      await act(async () => deleted());
+      expect(nameField()).toBe("Hiring");
+      expect(new URLSearchParams(window.location.search).get("project")).toBe("p2");
+    });
   });
 });

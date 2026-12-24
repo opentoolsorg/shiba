@@ -17,10 +17,12 @@ export interface PaletteBot {
   unread: number | null;
 }
 
+const NO_BOTS: PaletteBot[] = [];
 const cache = new Map<string, { at: number; bots: PaletteBot[] }>();
 
 export function usePaletteBots(workspaceId: string | null, open: boolean): { bots: PaletteBot[]; refresh: () => Promise<void> } {
-  const [bots, setBots] = useState<PaletteBot[]>([]);
+  // Kept by workspace: a late answer of another team must not show here.
+  const [botsOf, setBotsOf] = useState<Readonly<Record<string, PaletteBot[]>>>({});
   const refresh = useCallback(async () => {
     if (!workspaceId) return;
     const response = await fetch("/api/palette/bots", { credentials: "same-origin", headers: teamWorkspaceHeaders(workspaceId) });
@@ -28,13 +30,13 @@ export function usePaletteBots(workspaceId: string | null, open: boolean): { bot
     const body = await response.json() as { bots?: PaletteBot[] };
     const next = body.bots ?? [];
     cache.set(workspaceId, { at: Date.now(), bots: next });
-    setBots(next);
+    setBotsOf((current) => ({ ...current, [workspaceId]: next }));
   }, [workspaceId]);
 
   useEffect(() => {
     if (!open || !workspaceId) return;
     const hit = cache.get(workspaceId);
-    if (hit && Date.now() - hit.at < 30_000) { setBots(hit.bots); return; }
+    if (hit && Date.now() - hit.at < 30_000) { setBotsOf((current) => ({ ...current, [workspaceId]: hit.bots })); return; }
     void refresh();
   }, [open, refresh, workspaceId]);
 
@@ -52,5 +54,5 @@ export function usePaletteBots(workspaceId: string | null, open: boolean): { bot
     },
   });
 
-  return { bots, refresh };
+  return { bots: (workspaceId ? botsOf[workspaceId] : undefined) ?? NO_BOTS, refresh };
 }

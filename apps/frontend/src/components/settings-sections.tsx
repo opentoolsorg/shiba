@@ -1119,10 +1119,11 @@ export function SettingsSectionBody({
         {slackSyncWorkspaceId ? <h2 className="sr-only">Channel connections</h2> : null}
         {slackSyncWorkspaceId && !slackWorkspaceId ? <p className="text-xs text-(--muted-foreground-1)">A team owner connects Slack and Microsoft Teams.</p> : null}
         {slackWorkspaceId && slackActorId ? <SlackInstallationsPanel workspaceId={slackWorkspaceId} actorId={slackActorId} /> : null}
-        {slackSyncWorkspaceId ? <SlackSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
+        {/* A new workspace starts each card again, or it keeps the data and the form of the last one. */}
+        {slackSyncWorkspaceId ? <SlackSyncSection key={`slack:${slackSyncWorkspaceId}`} workspaceId={slackSyncWorkspaceId} /> : null}
         {slackWorkspaceId && nativeSession ? <TeamsConnectionPanel workspaceId={slackWorkspaceId} /> : null}
-        {slackSyncWorkspaceId ? <TeamsSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
-        {invited ? null : <SlackImportSection workspaceId={slackSyncWorkspaceId} />}
+        {slackSyncWorkspaceId ? <TeamsSyncSection key={`teams:${slackSyncWorkspaceId}`} workspaceId={slackSyncWorkspaceId} /> : null}
+        {invited ? null : <SlackImportSection key={`import:${slackSyncWorkspaceId ?? "personal"}`} workspaceId={slackSyncWorkspaceId} />}
         {onOpenChannels ? <SectionLink label="Other chat channels" onClick={onOpenChannels} /> : null}
       </SectionShell>
     );
@@ -1132,7 +1133,7 @@ export function SettingsSectionBody({
     return (
       <SectionShell title="Notifications" description="In-app alerts for mentions, thread replies, and approvals, plus scheduled check-ins.">
         <NotificationPrefsSection workspaceId={slackSyncWorkspaceId} pushAvailable={!invited} onNavigate={onNavigate} />
-        <CheckinsSection workspaceId={slackSyncWorkspaceId} />
+        <CheckinsSection key={slackSyncWorkspaceId ?? "personal"} workspaceId={slackSyncWorkspaceId} />
       </SectionShell>
     );
   }
