@@ -42,6 +42,8 @@ import {
 import { assertPublicBrowserUrl } from "./tools/browser-url.js";
 import { handleSlackEmployeeRoute, SLACK_EMPLOYEE_ROUTE } from "./slack-employee-routes.js";
 import { revokeSlackConnectionsForEmployee } from "./slack-employee-store.js";
+import { handleTeamRoutines, TEAM_ROUTINE_RESULTS_ROUTE, TEAM_ROUTINES_ROUTE } from "./team-routines.js";
+import { deleteRoutinesOfEmployee } from "./team-routines-store.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 
 function publicAgent(record: Awaited<ReturnType<typeof listCustomAgents>>[number]) {
@@ -209,6 +211,8 @@ export async function handleCustomAgents(
                       : runtimeRoute[2]!;
     return handleEmployeeRuntimeRequest(request, env, auth, runtimeAgentId, action);
   }
+
+  if (TEAM_ROUTINE_RESULTS_ROUTE.test(url.pathname) || TEAM_ROUTINES_ROUTE.test(url.pathname)) return handleTeamRoutines(request, env, auth);
 
   if (EMPLOYEE_SURFACES_ROUTE.test(url.pathname)) return handleEmployeeSurfacesOverview(request, env, auth, earlySurfaces);
   const surfaceRoute = url.pathname.match(EMPLOYEE_SURFACE_ROUTE);
@@ -545,6 +549,8 @@ export async function handleCustomAgents(
       const agent = await getCustomAgentById(env, auth.orgId, agentId, { includeArchived: true });
       if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
       await retireDeletedEmployeeEmail(env, agent, async () => {
+        // First, because nobody can reach the routines of a deleted employee. When this fails, the person can delete again.
+        await deleteRoutinesOfEmployee(env, auth.orgId, agentId);
         await deleteCustomAgent(env, auth.orgId, agentId);
         await revokeBrowserProfileStates(env, { orgId: auth.orgId, employeeId: agentId }).catch(
           () => 0,

@@ -310,7 +310,7 @@ middle and a panel with three tabs at the right. The address says which part is 
 | Tab | Sections | What it holds |
 | --- | --- | --- |
 | Result | `result` | The last finished work that has something in it (`employee-result.ts`). The tab does not exist without one. |
-| Tasks | `work`, `goals` | Assigned tasks, recent work, runs, routines and goals. A list without rows does not show. |
+| Tasks | `work`, `goals` | Assigned tasks, routines, recent work, runs and goals. A list without rows does not show. In a team, `TeamRoutines.tsx` shows the scheduled work, and **From routines** on Home shows the newest result of at most five routines, for seven days. |
 | Setup | `profile`, `tools`, `slack`, `access` | Rows that open in place: Instructions, Apps, Slack, Who can use it, Department, Advanced. |
 
 Slug, version, harness, coding model, sandbox, repository and deliverables are only in

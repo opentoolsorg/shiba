@@ -140,6 +140,7 @@ export * from "./slack-sync.js";
 export * from "./team-model-money.js";
 export * from "./team-model-sessions.js";
 export * from "./team-onboarding-task.js";
+export * from "./team-routines.js";
 export * from "./ui-blocks.js";
 export * from "./usage-breakdown.js";
 export * from "./usage-budget.js";
