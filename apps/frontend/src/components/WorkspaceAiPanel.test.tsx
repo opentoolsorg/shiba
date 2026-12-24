@@ -9,6 +9,7 @@ const WORKSPACE = `ws_${"a".repeat(24)}`;
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -67,6 +68,26 @@ it("lets the server check a new key with its models, then offers a chat as the o
   expect(field("AI key").value).toBe("");
   expect(field("AI key").placeholder).toBe("Saved. Ends in 4321");
   expect(details().open).toBe(false);
+});
+
+it("keeps the models closed after a save, and brings the result into view for eyes and for a screen reader", async () => {
+  api(none, { "/anthropic": () => Response.json({ ok: true, check: WORKS }), "/settings": () => Response.json({ ok: true, settings: anthropic }) });
+  const shown: string[] = [];
+  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) { shown.push(this.textContent ?? ""); });
+  panel(true, vi.fn());
+  fireEvent.change(await screen.findByLabelText("AI key"), { target: { value: "sk-new" } });
+  const models = screen.getByText("Models and daily limit").closest("details")!;
+  // The empty status is there before the answer, so a screen reader hears the change.
+  const live = [...screen.getByRole("button", { name: "Save" }).closest("form")!.querySelectorAll('[role="status"]')];
+  expect(models.open).toBe(false);
+  expect(shown).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const result = await screen.findByText(`Saved. ${WORKS.message}`);
+  expect(live).toContain(result);
+  expect(shown.at(-1)).toMatch(/^Save.*The key works\.Chat with an employee$/);
+  expect(models.open).toBe(false);
+  fireEvent.change(field("AI provider"), { target: { value: "xai" } });
+  expect(models.open).toBe(true);
 });
 
 it("makes Home the main button when there is no employee to chat with", async () => {
@@ -219,8 +240,9 @@ it("removes a key only after a confirmation", async () => {
 
 it("shows a member one sentence and who to ask, with no controls", async () => {
   const { keys: _keys, ...seen } = anthropic;
-  api(seen);
+  // The server names the person who invited this member, and that wins over the list of the page.
+  api({ ...seen, managers: ["boss@example.test"] });
   const view = panel(false);
-  expect(await screen.findByText(/uses Anthropic \(claude-sonnet-5-6\)\. 12 of 300 AI replies are used today\. To change this, ask owner@example\.test\./)).toBeTruthy();
+  expect(await screen.findByText(/uses Anthropic \(claude-sonnet-5-6\)\. 12 of 300 AI replies are used today\. To change this, ask boss@example\.test\./)).toBeTruthy();
   expect(view.container.querySelectorAll("input, select, button")).toHaveLength(0);
 });

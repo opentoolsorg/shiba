@@ -120,7 +120,7 @@ function KeySteps({ provider, dailyReplyLimit, saved }: { provider: OrgModelProv
           ))}
         </ol>
         <p>Then paste the key in the field “AI key” above.</p>
-        <p>A daily limit protects your company: AI employees give at most {dailyReplyLimit.toLocaleString("en-US")} replies a day in total. You can change it below.</p>
+        <p>A daily limit protects your company: AI employees give at most {dailyReplyLimit.toLocaleString("en-US")} replies a day in total. You can change it in “Models and daily limit”.</p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span>Does somebody else manage your AI account?</span>
           <button type="button" className={viewButtonClass} onClick={() => void copy()}>Copy a message for that person</button>
@@ -158,6 +158,11 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   const [busy, setBusy] = useState<"test" | "save" | "remove" | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  // The steps fold away on a save, so the page moves. The buttons and the answer stay in view.
+  useEffect(() => {
+    if (result) actions.current?.scrollIntoView?.({ block: "nearest" });
+  }, [result]);
 
   const request = useCallback(
     <T,>(path: string, init: RequestInit = {}) =>
@@ -213,7 +218,8 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   } else if (!status || !form) {
     content = <p role="status" className={HINT}>Loading AI settings…</p>;
   } else if (!canManage) {
-    const ask = managers.length > 0 ? managers.join(" or ") : "a workspace owner or admin";
+    const people = status.managers ?? managers;
+    const ask = people.length > 0 ? people.join(" or ") : "a workspace owner or admin";
     content = (
       <p className="text-xs text-(--fg)">
         {status.provider
@@ -228,7 +234,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
     const limitValid = /^\d+$/.test(form.dailyReplyLimit) && limit <= WORKSPACE_AI_MAX_DAILY_REPLIES;
     const apiKey = form.apiKey.trim();
     // The defaults are right for a first key. xAI has none, so its model needs an answer.
-    const openDetails = status.provider !== null || WORKSPACE_AI_DEFAULT_MODELS[form.provider] === null;
+    const needsModel = WORKSPACE_AI_DEFAULT_MODELS[form.provider] === null;
     const ready = (stored !== undefined || apiKey !== "") && form.model.trim() !== "";
     const set = (change: Partial<Form>) => {
       typed.current = true;
@@ -341,7 +347,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
           </label>
         </div>
         <KeySteps key={form.provider} provider={form.provider} dailyReplyLimit={status.dailyReplyLimit} saved={stored !== undefined} />
-        <details open={openDetails || undefined}>
+        <details open={needsModel || undefined}>
           <summary className={SUMMARY}>Models and daily limit</summary>
           <div className="grid gap-4 pt-2 sm:grid-cols-2">
           <label className={LABEL}>
@@ -387,6 +393,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
           </p>
           </div>
         </details>
+        <div ref={actions} className="grid scroll-my-4 gap-3">
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={goesOn ? `${viewButtonClass} disabled:opacity-50` : primaryButtonClass} disabled={busy !== null || !ready || !limitValid}>
             {busy === "save" ? (apiKey ? "Checking the key…" : "Saving…") : "Save"}
@@ -400,6 +407,16 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
             </button>
           ) : null}
         </div>
+        {/* It is always in the page, because a screen reader can miss a status that arrives together with its text. */}
+        <p role="status" className={result?.ok ? "text-xs text-(--fg)" : "sr-only"}>{result?.ok ? result.message : ""}</p>
+        {result && !result.ok ? <p role="alert" className="text-xs text-red-600 dark:text-red-400">{result.message}</p> : null}
+        {goesOn || (result?.saved && status.provider && onChatWithEmployee) ? (
+          <div className="flex flex-wrap gap-2">
+            {onChatWithEmployee ? <button type="button" className={goesOn ? primaryButtonClass : viewButtonClass} onClick={onChatWithEmployee}>Chat with an employee</button> : null}
+            {goesOn && onOpenHome ? <button type="button" className={onChatWithEmployee ? viewButtonClass : primaryButtonClass} onClick={onOpenHome}>Go on at Home</button> : null}
+          </div>
+        ) : null}
+        </div>
         {!ready ? (
           <p className={HINT}>
             {stored === undefined && apiKey === "" ? `Paste your ${label} key` : "Type the name of a model"}
@@ -410,17 +427,6 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
           <p className={HINT}>
             When you press Save, Shiba asks the AI for one very short answer. Your AI account pays for it. A key that does not work is not saved.
           </p>
-        ) : null}
-        {result ? (
-          <p role={result.ok ? "status" : "alert"} className={`text-xs ${result.ok ? "text-(--fg)" : "text-red-600 dark:text-red-400"}`}>
-            {result.message}
-          </p>
-        ) : null}
-        {goesOn || (result?.saved && status.provider && onChatWithEmployee) ? (
-          <div className="flex flex-wrap gap-2">
-            {onChatWithEmployee ? <button type="button" className={goesOn ? primaryButtonClass : viewButtonClass} onClick={onChatWithEmployee}>Chat with an employee</button> : null}
-            {goesOn && onOpenHome ? <button type="button" className={onChatWithEmployee ? viewButtonClass : primaryButtonClass} onClick={onOpenHome}>Go on at Home</button> : null}
-          </div>
         ) : null}
       </form>
     );
