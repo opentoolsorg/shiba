@@ -208,7 +208,7 @@ describe("BrainView", () => {
 
   it.each([
     ["No, only Omar Haddad", { action: "end_ownership", claimId: "bclm_old", newerClaimId: "bclm_new" }],
-    ["Yes, both own it", { action: "verify_claim", claimId: "bclm_old" }],
+    ["Yes, both own it", { action: "keep_ownership", claimId: "bclm_old", newerClaimId: "bclm_new" }],
   ])("asks about an older owner and sends the answer %s", async (name, body) => {
     const calls: Array<{ url: string; body?: unknown }> = [];
     mockFetch(calls, { handover: true });

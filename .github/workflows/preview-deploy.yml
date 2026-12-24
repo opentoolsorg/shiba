@@ -14,11 +14,12 @@ concurrency:
 jobs:
   preview:
     # Same-repository code only; a maintainer label remains the deploy opt-in.
+    # A pull request without the label never had a stage, so its close destroys nothing.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'preview:deploy') &&
       (github.event.action == 'closed' ||
        (github.event.pull_request.state == 'open' &&
-        contains(github.event.pull_request.labels.*.name, 'preview:deploy') &&
         !contains(github.event.pull_request.labels.*.name, 'skip:check')))
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -711,6 +711,62 @@ describe("company brain extraction and reads", () => {
     expect(f.sqlite.prepare("SELECT value FROM brain_claims").all()).toEqual([{ value: "Engineer" }]);
   });
 
+  it("preserves existing pending facts when the model returns only a truncated envelope", async () => {
+    const f = await fixture();
+    const file = await f.ingest("workspace", [role("Engineer")]);
+    vi.mocked(f.env.AI.run).mockResolvedValueOnce({ response: '{"claims":[' } as never).mockResolvedValueOnce({ response: '{"claims":[' } as never);
+    await expect(runBrainExtractionWrite(f.env, {
+      type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file",
+      sourceId: file.id, version: 1,
+    })).rejects.toThrow(/incomplete answer/);
+    expect(f.sqlite.prepare("SELECT value FROM brain_claims").all()).toEqual([{ value: "Engineer" }]);
+  });
+
+  it("writes dense source claims in bounded writer batches without retiring the earlier batches", async () => {
+    const f = await fixture();
+    let failSecondBatch = false;
+    class FlakyWriter extends BrainWriter {
+      protected override write(workspaceId: string, op: BrainWriteOp): Promise<Response> {
+        if (op.kind === "extraction" && op.read?.deferRetire && op.read.claims.length < 100 && failSecondBatch) {
+          failSecondBatch = false;
+          return Promise.resolve(Response.json({}, { status: 503 }));
+        }
+        return super.write(workspaceId, op);
+      }
+    }
+    const writer = brainWriterBinding(f.env, (ctx, env) => new FlakyWriter(ctx, env));
+    const claims = Array.from({ length: 120 }, (_, i) => role(`Role ${i}`));
+    const reading = f.ingest("workspace", claims.slice(0, 40), "dense.md", `${"x".repeat(99)}\n`.repeat(300));
+    f.replies.push(claims.slice(40, 80), claims.slice(80));
+    const file = await reading;
+    expect(writer.calls).toHaveLength(3);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+    const job = {
+      type: "brain-extract" as const, workspaceId: f.workspaceId, sourceKind: "file" as const,
+      sourceId: file.id, version: 1,
+    };
+    const replacement = Array.from({ length: 120 }, (_, i) => role(`Changed role ${i}`));
+    failSecondBatch = true;
+    f.replies.push(replacement.slice(0, 40), replacement.slice(40, 80), replacement.slice(80));
+    await expect(runBrainExtractionWrite(f.env, job)).rejects.toThrow(/write failed/);
+    // The old facts are still present and the first 100 new claims are durable.
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 220 });
+    f.replies.push(replacement.slice(0, 40), replacement.slice(40, 80), replacement.slice(80));
+    const retry = await runBrainExtractionWrite(f.env, job);
+    expect(retry).toMatchObject({ pending: 20, known: 100 });
+    expect(writer.calls).toHaveLength(8);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE value LIKE 'Role %'").get()).toEqual({ n: 0 });
+    // An older self-hosted install without a writer must not delete earlier pending claims.
+    delete (f.env as Partial<Env>).BRAIN_WRITER;
+    f.replies.push(claims.slice(0, 40), claims.slice(40, 80), claims.slice(80));
+    await expect(runBrainExtractionWrite(f.env, {
+      type: "brain-extract", workspaceId: f.workspaceId, sourceKind: "file",
+      sourceId: file.id, version: 1,
+    })).rejects.toThrow(/BRAIN_WRITER binding/);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 120 });
+  });
+
   it("reads a long file to its end, in parts, up to the limit for one document", async () => {
     const f = await fixture();
     // ingest() queues the first part's answer; this one is for the second part.

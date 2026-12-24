@@ -186,6 +186,8 @@ passed('Creating a bot opens a real bound conversation');
 async function reopenThread(){
   await openAppView(page, "Chats");
   await openEmployeeThread(page,config.name,session.name);
+  // The thread before it stays on screen, with its own composer, until the Worker answers the resume request.
+  await page.getByRole('group',{name:config.name+' threads',exact:true}).locator('button[aria-current="page"]').filter({has:page.getByText(session.name,{exact:true})}).waitFor();
   await assertThreadProfile();
 }
 async function queue(task){

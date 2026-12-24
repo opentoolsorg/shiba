@@ -2,14 +2,14 @@
  * `brain.rooms` scheduled job: for each synced Slack or Teams room, queue one brain extraction
  * job for human messages the brain has not read yet. Reads go by message id, not by time:
  * a Slack retry can store an older message after newer ones, so each visit looks back a day
- * from the newest message read and skips only the ids already queued (`brain_room_reads`).
- * The ids are recorded only after the job is queued or has run.
+ * from the newest message read and skips only the ids already read (`brain_room_reads`).
+ * The ids are recorded only after the extraction write succeeds.
  */
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import type { Env } from "../env.js";
 import { enqueue } from "../platform/queues.js";
 import { brainWorkspaceForCollaboration } from "./brain-access.js";
-import { BRAIN_ROOM_BATCH_MESSAGES, companyBrainEnabled } from "./brain-ingest.js";
+import { BRAIN_ROOM_BATCH_MESSAGES, BRAIN_ROOM_LATE_MS, companyBrainEnabled } from "./brain-ingest.js";
 import { BrainStore } from "./brain-store.js";
 
 export const BRAIN_ROOMS_PER_TICK = 25;
@@ -17,11 +17,6 @@ export const BRAIN_ROOMS_PER_TICK = 25;
 const ROOM_WINDOW_CHARS = 24_000;
 /** Leave the newest minute alone, so a message edited right after it was sent is read once. */
 export const BRAIN_ROOM_SETTLE_MS = 60_000;
-/**
- * How far back each visit looks for messages that arrived late. Slack retries a failed event
- * for about an hour; a message that arrives more than a day after its own time is not read.
- */
-export const BRAIN_ROOM_LATE_MS = 24 * 60 * 60 * 1000;
 /** Room for the date and author name the extraction text puts before each message. */
 const LINE_OVERHEAD_CHARS = 80;
 
@@ -114,7 +109,9 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
       );
       continue;
     }
-    await store.markRoomRead(workspaceId, link.room_id, window, BRAIN_ROOM_LATE_MS);
+    // A visit after queueing is only a fairness timestamp. The writer consumes ids after
+    // complete extraction; otherwise a failed or truncated result would lose messages.
+    if (env.INGEST_QUEUE) await store.markRoomRead(workspaceId, link.room_id, [], BRAIN_ROOM_LATE_MS);
     queued += 1;
   }
   return queued;

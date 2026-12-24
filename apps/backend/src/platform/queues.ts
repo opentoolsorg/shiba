@@ -37,9 +37,11 @@ export async function enqueue(kind: QueueKind, payload: Record<string, unknown>,
   await queue.send({ kind, v: 1, body: payload });
 }
 
-/** A preview or test stage adds its name to each queue ("shiba-ingest-pr-12"); handlers use the base name. */
+/** Every Alchemy stage suffixes the configured queues, not just PR previews. */
 function baseQueueName(queueName: string): string {
-  return queueName.replace(/-(?:pr-\d+|test-[\w-]+)$/, "");
+  // Keep a dead-letter queue separate from its live queue, even without a registered handler.
+  const configured = /^(shiba-(?:ingest|webhooks|email)(?:-dlq)?)(?:-[a-z0-9-]+)?$/.exec(queueName);
+  return configured?.[1] ?? queueName.replace(/-(?:pr-\d+|test-[\w-]+)$/, "");
 }
 
 export async function dispatchQueueBatch(
@@ -50,7 +52,7 @@ export async function dispatchQueueBatch(
   const { ensureQueueConsumersRegistered } = await import("./queue-consumers.js");
   await ensureQueueConsumersRegistered();
   const queueName = batch.queue;
-  const handlers = handlersByQueue[baseQueueName(queueName)] ?? [];
+  const handlers = handlersByQueue[queueName] ?? handlersByQueue[baseQueueName(queueName)] ?? [];
   if (handlers.length === 0) {
     log.info(`queue ${queueName}: no handlers registered (${batch.messages.length} message(s) acked)`);
     for (const message of batch.messages) message.ack();

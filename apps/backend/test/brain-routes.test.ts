@@ -770,6 +770,18 @@ describe("company brain routes", () => {
     ]);
   });
 
+  it("leaves a failed extraction window unread so the next visit retries it", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    room.say("m1", "Falcon is paused.", now - 5 * 60_000);
+    vi.mocked(f.env.AI.run).mockRejectedValueOnce(new Error("AI unavailable"));
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS total FROM brain_room_reads").get()).toEqual({ total: 0 });
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+  });
+
   it("reads a room message that arrives late with an older time", async () => {
     const f = await fixture();
     const room = await syncedRoom(f);
@@ -1441,6 +1453,24 @@ describe("company brain routes", () => {
     };
     return { store, records, own };
   }
+
+  it("keeps only the displayed pair and retires duplicate older evidence together", async () => {
+    const f = await fixture();
+    const { own, store } = ownerships(f);
+    const first = await own("Mei Chen", "Billing", 10);
+    const duplicate = await own("Mei Chen", "Billing", 15);
+    const omar = await own("Omar Haddad", "Billing", 20);
+    const answer = (action: string, claimId: string, newerClaimId: string) =>
+      f.call("/api/brain/corrections", "POST", { action, claimId, newerClaimId });
+    expect((await f.call("/api/brain/open-items")).body.handovers.map((item: any) => item.older.id)).toEqual([duplicate]);
+    expect((await answer("keep_ownership", duplicate, omar)).status).toBe(200);
+    expect((await f.call("/api/brain/open-items")).body.handovers).toEqual([]);
+    const sana = await own("Sana Iqbal", "Billing", 30);
+    expect((await answer("keep_ownership", duplicate, omar)).status).toBe(409);
+    expect((await f.call("/api/brain/open-items")).body.handovers.map((item: any) => item.newer.id)).toContain(sana);
+    expect((await answer("end_ownership", duplicate, sana)).status).toBe(200);
+    for (const id of [first, duplicate]) expect((await store.claim(f.workspaceId, id))?.status).toBe("history");
+  });
 
   it("never ends an ownership with a fact of the same owner, or for a fact the person cannot see", async () => {
     const f = await fixture();

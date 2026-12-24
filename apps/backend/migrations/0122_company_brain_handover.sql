@@ -16,3 +16,5 @@ DROP TABLE brain_corrections;
 ALTER TABLE brain_corrections_handover_migration RENAME TO brain_corrections;
 CREATE INDEX IF NOT EXISTS brain_corrections_workspace
   ON brain_corrections(workspace_id, created_at);
+
+CREATE INDEX IF NOT EXISTS brain_corrections_ownership ON brain_corrections(workspace_id, action);

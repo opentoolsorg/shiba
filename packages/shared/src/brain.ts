@@ -275,7 +275,7 @@ export const brainCorrectionSchema = z.discriminatedUnion("action", [
   /** The older owner no longer owns the thing: the fact ends on the date of the newer one. */
   z
     .object({
-      action: z.literal("end_ownership"),
+      action: z.enum(["end_ownership", "keep_ownership"]),
       claimId: z.string().min(1),
       newerClaimId: z.string().min(1),
     })

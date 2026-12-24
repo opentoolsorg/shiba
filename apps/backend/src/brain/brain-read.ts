@@ -662,7 +662,7 @@ export class BrainReader {
     ) {
       const page = await this.store.sharedOwnerships(this.workspaceId, { limit: HANDOVER_PAGE, offset });
       for (const row of await this.access.filter(page)) owners.set(row.id, row);
-      found = openHandovers([...owners.values()]);
+      found = openHandovers([...owners.values()], await this.store.keptOwnershipPairs(this.workspaceId, [...owners.keys()]));
       if (page.length < HANDOVER_PAGE) break;
     }
     found.splice(BRAIN_HANDOVER_LIST_LIMIT);
