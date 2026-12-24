@@ -6,6 +6,18 @@ import { readWorkspaceBusiness } from "./workspace-business.js";
 import { getWorkspaceAiSettings } from "./workspace-ai-settings-store.js";
 import { getWorkspaceBehaviour } from "./workspace-behaviour-store.js";
 
+/** A `day` that is no date, kept beside the daily counts. Those also hold replies that failed, so they cannot say this. */
+const ANSWERED = "answered";
+/** Until this day only the count was kept, so an older count still says that an employee answered. */
+const LAST_DAY_WITHOUT_MARK = "2026-12-25";
+
+/** Called for each saved answer of an AI employee. Only the first one writes a row. */
+export async function markEmployeeAnswered(env: Pick<Env, "AGENT_AUDIT">, orgId: string): Promise<void> {
+  await env.AGENT_AUDIT.prepare("INSERT INTO workspace_ai_daily_usage (org_id, day, replies) VALUES (?, ?, 1) ON CONFLICT DO NOTHING")
+    .bind(orgId, ANSWERED)
+    .run();
+}
+
 const STARTER_IDS = [...new Set(Object.values(STARTER_PACKS).flatMap((pack) => pack.employees))];
 
 /** The caller checks membership first. Every fact comes from a real record, so nothing here can be ticked by a click. */
@@ -30,14 +42,14 @@ export async function readTeamStart(
           OR EXISTS(SELECT 1 FROM slack_installations WHERE workspace_id = ?2 AND state IN ('active', 'refreshing'))
           OR EXISTS(SELECT 1 FROM teams_connections WHERE workspace_id = ?2 AND generation IS NOT NULL)) AS app_connected,
         EXISTS(SELECT 1 FROM org_custom_agents WHERE org_id = ?1 AND deleted_at IS NULL AND archived_at IS NULL) AS has_employee,
-        EXISTS(SELECT 1 FROM workspace_ai_daily_usage WHERE org_id = ?1 AND replies > 0) AS employee_answered,
+        EXISTS(SELECT 1 FROM workspace_ai_daily_usage WHERE org_id = ?1 AND (day = ?6 OR (day <= ?7 AND replies > 0))) AS employee_answered,
         ((SELECT COUNT(*) FROM team_workspace_memberships
             WHERE tenant_id = ?4 AND workspace_id = ?2 AND status = 'active') > 2
           OR EXISTS(SELECT 1 FROM team_workspace_invitations
             WHERE tenant_id = ?4 AND workspace_id = ?2 AND issuer_user_id = ?3
               AND (status = 'accepted' OR (status = 'pending' AND expires_at > ?5)))) AS invited`,
     )
-      .bind(orgId, workspaceId, viewer, COLLAB_TENANT_ID, now)
+      .bind(orgId, workspaceId, viewer, COLLAB_TENANT_ID, now, ANSWERED, LAST_DAY_WITHOUT_MARK)
       .first<Record<"first_result" | "app_connected" | "has_employee" | "employee_answered" | "invited", number>>(),
     database.prepare(
       `SELECT user_id FROM team_workspace_memberships
