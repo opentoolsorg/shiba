@@ -1,5 +1,6 @@
 /**
- * The only writer of the company brain tables (migration 0107_company_brain.sql).
+ * The only writer of the company brain tables (migration 0107_company_brain.sql), except
+ * `brain_vectors` (`brain-vectors.ts`).
  * Reads here are unfiltered by viewer: callers must pass rows through `brain-access.ts`
  * before anything leaves the Worker.
  */
@@ -757,59 +758,6 @@ export class BrainStore {
     if (!((results[0]?.meta?.changes ?? 0) > 0)) return "locked";
     if (confirm && !((results[confirmIndex]?.meta?.changes ?? 0) > 0)) return "changed";
     return "applied";
-  }
-
-  async hasVector(workspaceId: string, textHash: string): Promise<boolean> {
-    return Boolean(
-      await this.db
-        .prepare("SELECT 1 AS hit FROM brain_vectors WHERE workspace_id=? AND text_hash=?")
-        .bind(workspaceId, textHash)
-        .first<{ hit: number }>(),
-    );
-  }
-
-  async addVector(workspaceId: string, textHash: string): Promise<void> {
-    await this.db
-      .prepare(
-        "INSERT OR IGNORE INTO brain_vectors (workspace_id,text_hash,created_at) VALUES (?,?,?)",
-      )
-      .bind(workspaceId, textHash, this.now())
-      .run();
-  }
-
-  /** Vectors no live claim uses any more. */
-  async orphanVectors(limit = 100): Promise<Array<{ workspace_id: string; text_hash: string }>> {
-    const rows = await this.db
-      .prepare(
-        `SELECT v.workspace_id, v.text_hash FROM brain_vectors v
-       WHERE NOT EXISTS (SELECT 1 FROM brain_claims c WHERE c.workspace_id=v.workspace_id AND c.text_hash=v.text_hash AND c.status IN ('current','conflict'))
-       LIMIT ?`,
-      )
-      .bind(limit)
-      .all<{ workspace_id: string; text_hash: string }>();
-    return rows.results;
-  }
-
-  /** Remove the marker only while no live claim uses the text. Returns true when it was removed. */
-  async removeOrphanVector(workspaceId: string, textHash: string): Promise<boolean> {
-    const result = await this.db
-      .prepare(
-        `DELETE FROM brain_vectors WHERE workspace_id=? AND text_hash=?
-         AND NOT EXISTS (SELECT 1 FROM brain_claims c WHERE c.workspace_id=? AND c.text_hash=? AND c.status IN ('current','conflict'))`,
-      )
-      .bind(workspaceId, textHash, workspaceId, textHash)
-      .run();
-    return (result.meta?.changes ?? 0) > 0;
-  }
-
-  /** A live claim with this text, if any (used to rebuild a vector that cleanup removed). */
-  async liveClaimByTextHash(workspaceId: string, textHash: string): Promise<BrainClaimRow | null> {
-    return this.db
-      .prepare(
-        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND text_hash=? AND status IN ('current','conflict') LIMIT 1`,
-      )
-      .bind(workspaceId, textHash)
-      .first<BrainClaimRow>();
   }
 
   /** Live claims whose text matches one of these vectors. */

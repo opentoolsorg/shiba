@@ -130,6 +130,12 @@ export interface Env {
    */
   MEMORY_VECTORS: VectorizeIndex;
   /**
+   * Vectorize index `shiba-context` (768-dim, cosine): vectors of files, notes and company brain
+   * facts, written only by `platform/context-vectors.ts`. Searches filter on `workspace` and
+   * `kind`, so both need a string metadata index before the first vector is written.
+   */
+  CONTEXT_VECTORS: VectorizeIndex;
+  /**
    * R2 bucket holding every inbound attachment body (keyed `emailId/partId`)
    * plus raw-source dumps of unparseable mail (`emailId/raw-source`). The
    * `email_attachments` manifest records which keys exist. Bucket name:

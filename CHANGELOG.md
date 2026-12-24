@@ -169,6 +169,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain reads a long file or note in parts, up to about 230,000 characters. Before, it read only the first 24,000. A source with many facts no longer fails when the answer of the AI model is cut off.
 - An installation made with Alchemy runs its file, webhook and email queues. Before, only the scheduled jobs queue had a consumer, so work in the other queues waited. Set `BETTER_AUTH_VERIFICATION_FROM` to a sender address of your own before you upgrade. Waiting emails go out after the upgrade, and an address that fails five times gets no more emails. PR previews run the queues too.
 - On a phone, the page stays when the menu does not load. The menu's place shows what happened and a **Reload** button. Before, an error page replaced the whole dashboard.

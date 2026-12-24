@@ -128,6 +128,16 @@ for (const [type, [prop, attr]] of Object.entries(identities)) {
   });
 }
 
+test("a metadata index that names its vector index by reference stays inside the preview graph", () => {
+  const p = plan(), index = { fqn: "CONTEXT_VECTORS", type: "Cloudflare.VectorizeIndex", action: "create", props: { name: `shiba-context-${stage}` } };
+  const metadata = { fqn: "ContextKindIndex", type: "Cloudflare.VectorizeMetadataIndex", action: "create", props: { indexName: { $resource: "CONTEXT_VECTORS" } } };
+  p.resources.push(index, metadata); validatePlan(p);
+  metadata.state = { status: "created", props: {}, attr: { accountId: account, indexName: `shiba-context-${stage}` } }; validatePlan(p);
+  metadata.state.attr.indexName = `shiba-memory-${stage}`; assert.throws(() => validatePlan(p), /State target changed/);
+  delete metadata.state; metadata.props.indexName.$resource = "DB"; assert.throws(() => validatePlan(p), /Unscoped/);
+  metadata.props.indexName.$resource = "CONTEXT_VECTORS"; index.props.name = "shiba-context"; assert.throws(() => validatePlan(p), /Unscoped/);
+});
+
 test("partial or changed state is not safe to reconcile", () => {
   const p = plan(); p.resources[1].state = { status: "updating", attr: { accountId: account, databaseName: `shiba-audit-${stage}` } };
   assert.throws(() => validatePlan(p), /Incomplete/);

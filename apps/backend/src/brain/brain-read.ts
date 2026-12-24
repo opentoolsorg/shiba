@@ -16,6 +16,7 @@ import {
 } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { ftsMatchExpression, reciprocalRankFusion } from "../knowledge/knowledge-search.js";
+import { searchContextVectors } from "../platform/context-vectors.js";
 import { BrainAccess } from "./brain-access.js";
 import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
 import { decideSameEntity, type SameEntityAnswer } from "./brain-match.js";
@@ -36,7 +37,6 @@ const RESOLVE_LIMIT = 10;
 const CLAIMS_SHOWN = 200;
 const OPEN_ITEMS_SHOWN = 100;
 
-const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 const VECTOR_TOP_K = 30;
 const FTS_TOP_K = 30;
 
@@ -480,31 +480,22 @@ export class BrainReader {
   }
 
   private async semanticClaims(query: string): Promise<BrainClaimRow[]> {
-    if (!this.env.AI || !this.env.MEMORY_VECTORS) return [];
-    try {
-      const embedded = (await this.env.AI.run(EMBEDDING_MODEL, { text: [query] })) as {
-        data?: number[][];
-      };
-      const vector = embedded.data?.[0];
-      if (!vector?.length) return [];
-      const matches = await this.env.MEMORY_VECTORS.query(vector, {
-        topK: VECTOR_TOP_K,
-        returnMetadata: true,
-        filter: { workspace: this.workspaceId, kind: "brain" },
-      });
-      // Vectors are keyed by claim text hash, so one vector can stand for several claims.
-      const hashes: string[] = [];
-      for (const item of matches.matches ?? []) {
-        const hash = (item.metadata as { textHash?: unknown } | undefined)?.textHash;
-        if (typeof hash === "string" && (await brainVectorId(this.workspaceId, hash)) === item.id)
-          hashes.push(hash);
-      }
-      const rows = await this.store.claimsByTextHashes(this.workspaceId, hashes);
-      const order = new Map(hashes.map((hash, index) => [hash, index]));
-      return rows.sort((a, b) => (order.get(a.text_hash) ?? 0) - (order.get(b.text_hash) ?? 0));
-    } catch {
-      return [];
+    const matches = await searchContextVectors(
+      this.env,
+      query,
+      { workspace: this.workspaceId, kind: "brain" },
+      { topK: VECTOR_TOP_K },
+    );
+    // Vectors are keyed by claim text hash, so one vector can stand for several claims.
+    const hashes: string[] = [];
+    for (const item of matches) {
+      const hash = (item.metadata as { textHash?: unknown } | undefined)?.textHash;
+      if (typeof hash === "string" && (await brainVectorId(this.workspaceId, hash)) === item.id)
+        hashes.push(hash);
     }
+    const rows = await this.store.claimsByTextHashes(this.workspaceId, hashes);
+    const order = new Map(hashes.map((hash, index) => [hash, index]));
+    return rows.sort((a, b) => (order.get(a.text_hash) ?? 0) - (order.get(b.text_hash) ?? 0));
   }
 
   async related(

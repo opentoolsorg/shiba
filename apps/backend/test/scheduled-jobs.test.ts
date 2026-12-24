@@ -18,7 +18,7 @@ const names = [
   "learning.sweep", "founder.stripe", "founder.meta", "founder.hubspot", "founder.reconcile", "founder.reads",
   "founder.slack", "founder.stripe-slack", "founder.reconcile-slack", "slack.private-status",
   "founder.reviews", "founder.connectors", "automations.tick", "team-routines.tick", "drafts.sweep", "discord.gateway",
-  "usage.alerts", "checkins.tick", "notifications.fanout", "brain.rooms", "slack.sync-retry", "teams.sync-retry", "slack.dm-poll", "teams.dm-poll", "sync.operations", "audit.prune", "access-requests.prune",
+  "usage.alerts", "checkins.tick", "notifications.fanout", "brain.rooms", "context.vectors", "slack.sync-retry", "teams.sync-retry", "slack.dm-poll", "teams.dm-poll", "sync.operations", "audit.prune", "access-requests.prune",
 ] as const;
 const queuedNames = names;
 const scheduledAt = 1_800_000_000_000;

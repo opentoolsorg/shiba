@@ -20,14 +20,13 @@ import {
   type BrainClaimEdit,
   type BrainClaimRow,
   type BrainStore,
-  brainVectorId,
   claimFingerprint,
   claimSearchText,
   claimTextHash,
   isAutoAcceptedClaim,
 } from "./brain-store.js";
+import { embedClaimText } from "./brain-vectors.js";
 
-const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 /** Tries before a group change gives up because others keep changing the same group. */
 const GROUP_ATTEMPTS = 5;
 
@@ -38,62 +37,6 @@ export class BrainConfirmError extends Error {
     readonly candidates?: Array<{ entityId: string; name: string }>,
   ) {
     super(message);
-  }
-}
-
-/**
- * Embed after the write. A text hash that already has a vector is reused, not embedded again,
- * unless `force` is set: cleanup forces it, because a marker can exist for a vector it deleted.
- */
-export async function embedClaimText(
-  env: Env,
-  store: BrainStore,
-  claim: Pick<BrainClaimRow, "workspace_id" | "text_hash" | "subject" | "predicate" | "value">,
-  options: { force?: boolean } = {},
-): Promise<void> {
-  if (!env.AI || !env.MEMORY_VECTORS) return;
-  if (!options.force && (await store.hasVector(claim.workspace_id, claim.text_hash))) return;
-  try {
-    const result = (await env.AI.run(EMBEDDING_MODEL, {
-      text: [claimSearchText(claim.subject, claim.predicate, claim.value)],
-    })) as { data?: number[][] };
-    const values = result.data?.[0];
-    if (!values?.length) return;
-    await env.MEMORY_VECTORS.upsert([
-      {
-        id: await brainVectorId(claim.workspace_id, claim.text_hash),
-        values,
-        metadata: { kind: "brain", workspace: claim.workspace_id, textHash: claim.text_hash },
-      },
-    ]);
-    await store.addVector(claim.workspace_id, claim.text_hash);
-  } catch (error) {
-    // Search degrades to keyword-only for this claim; D1 stays the source of truth.
-    console.error(
-      "brain claim embedding failed",
-      error instanceof Error ? error.message : String(error),
-    );
-  }
-}
-
-/**
- * Remove vectors no live claim uses. Best effort; reads never trust a vector without its D1 row.
- * The remote delete runs first, so a failed delete keeps its markers for the next run. Each
- * marker then goes only while no live claim uses its text. A fact can become live again while
- * this runs, and its own embedding can write the marker after the delete, so every text that is
- * live after the delete is embedded again, marker or not.
- */
-export async function pruneBrainVectors(env: Env, store: BrainStore): Promise<void> {
-  if (!env.MEMORY_VECTORS) return;
-  const orphans = await store.orphanVectors();
-  if (!orphans.length) return;
-  await env.MEMORY_VECTORS.deleteByIds(
-    await Promise.all(orphans.map((row) => brainVectorId(row.workspace_id, row.text_hash))),
-  );
-  for (const row of orphans) {
-    await store.removeOrphanVector(row.workspace_id, row.text_hash);
-    const live = await store.liveClaimByTextHash(row.workspace_id, row.text_hash);
-    if (live) await embedClaimText(env, store, live, { force: true });
   }
 }
 
@@ -281,7 +224,7 @@ export async function confirmEditedBrainClaim(
     throw new BrainConfirmError("This fact changed. Reload and try again.", 409);
   const confirmed = await store.claim(workspaceId, claimId);
   if (!confirmed) throw new BrainConfirmError("Fact not found.", 404);
-  await embedClaimText(env, store, confirmed);
+  await embedClaimText(env, confirmed);
   return confirmed;
 }
 
@@ -312,7 +255,7 @@ export async function acceptBrainClaim(
     throw new BrainConfirmError("Only a pending fact can be accepted.", 409);
   const confirmed = await store.claim(workspaceId, claim.id);
   if (!confirmed) throw new BrainConfirmError("Fact not found.", 404);
-  if (confirmed.status !== "history") await embedClaimText(env, store, confirmed);
+  if (confirmed.status !== "history") await embedClaimText(env, confirmed);
   return confirmed;
 }
 
@@ -342,7 +285,7 @@ export async function autoAcceptBrainClaim(
   });
   if (outcome !== "applied") return null;
   const confirmed = await store.claim(workspaceId, claimId);
-  if (confirmed && confirmed.status !== "history") await embedClaimText(env, store, confirmed);
+  if (confirmed && confirmed.status !== "history") await embedClaimText(env, confirmed);
   return confirmed;
 }
 

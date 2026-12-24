@@ -162,7 +162,8 @@ Each object owns its own SQLite; nothing else writes to it. Full table:
 | `AGENT_AUDIT` | D1 `shiba-audit` | Durable, queryable workspace records: membership, goals and plans, collaboration, integrations, audit. Schema changes only through `apps/backend/migrations/`. |
 | `ATTACHMENTS`, `ARTIFACTS`, `FILES` | R2 | Private bytes: email attachments over 256 KB, run artifacts, workspace files. |
 | `AGENT_TOKENS` | KV | Agent bearer-token records keyed by token hash. |
-| `MEMORY_VECTORS` | Vectorize `shiba-memory` | Memory embeddings (768-dim, cosine), filtered by employee; knowledge chunks (`kind: knowledge`) and company brain claims (`kind: brain`) filtered by workspace. |
+| `MEMORY_VECTORS` | Vectorize `shiba-memory` | Agent memory embeddings (768-dim, cosine), filtered by employee. |
+| `CONTEXT_VECTORS` | Vectorize `shiba-context` | Embeddings of file and note chunks (`kind: knowledge`) and company brain claims (`kind: brain`), filtered by workspace and kind. Written only through `platform/context-vectors.ts`. |
 
 ### Async work and compute
 

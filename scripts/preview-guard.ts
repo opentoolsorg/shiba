@@ -40,7 +40,11 @@ export function validatePlan({ stage, account, resources, actions = [], operatio
     assert.ok(!["adopted", "replace", "orphaned"].includes(row.action), "Adoption/replacement requires manual review");
     const props = row.props ?? row.state?.props;
     assert.ok(props, "Missing resource properties");
-    if (identity) scoped(props[identity[0]]);
+    // A metadata index names its vector index by reference, so its target is the name of that index.
+    const parent = row.type === "Cloudflare.VectorizeMetadataIndex" &&
+      resources.find((r) => r.type === "Cloudflare.VectorizeIndex" && r.fqn === props.indexName?.$resource);
+    const name = parent ? parent.props?.name : props[identity?.[0]];
+    if (identity) scoped(name);
     if (consumer) {
       const queues = resources.filter((r) => r.type === "Cloudflare.Queues.Queue");
       const queue = queues.find((r) => props.queueId?.$resource === r.fqn || (operation === "destroy" && r.state?.attr?.queueId === props.queueId));
@@ -63,7 +67,7 @@ export function validatePlan({ stage, account, resources, actions = [], operatio
       assert.equal(row.state.attr?.accountId, account, "State account is unproven");
       if (identity) {
         scoped(row.state.attr[identity[1]]);
-        assert.equal(row.state.attr[identity[1]], props[identity[0]], "State target changed");
+        assert.equal(row.state.attr[identity[1]], name, "State target changed");
       }
       if (row.type === "Cloudflare.Worker") {
         assert.ok(!row.state.attr.domain && !row.state.attr.routes?.length && !row.state.attr.crons?.length, "Existing preview has live triggers");

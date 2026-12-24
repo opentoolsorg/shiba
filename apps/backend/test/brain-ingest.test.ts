@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acceptBrainClaim, pruneBrainVectors, stateBrainFact } from "../src/brain/brain-confirm.js";
+import { acceptBrainClaim, stateBrainFact } from "../src/brain/brain-confirm.js";
 import { brainThreadContextBlock } from "../src/brain/brain-context.js";
 import {
   parseBrainExtractMessage,
@@ -9,7 +9,7 @@ import {
 } from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
-import { BrainStore, brainVectorId } from "../src/brain/brain-store.js";
+import { BrainStore } from "../src/brain/brain-store.js";
 import {
   createBrainChatTools,
   registerBrainMcpTools,
@@ -64,12 +64,12 @@ async function fixture(options: { brain?: boolean } = {}) {
       },
     },
     AI: {
-      run: vi.fn(async (_model: string, input: { text?: string[] }) => {
-        if (input.text) return { data: input.text.map(() => [0.1, 0.2, 0.3]) };
+      run: vi.fn(async (_model: string, input: { input?: string[] }) => {
+        if (input.input) return { data: input.input.map(() => ({ embedding: [0.1, 0.2, 0.3] })) };
         return { response: JSON.stringify({ claims: replies.shift() ?? [] }) };
       }),
     },
-    MEMORY_VECTORS: {
+    CONTEXT_VECTORS: {
       upsert: vi.fn(async (items: Array<{ id: string }>) => {
         for (const item of items) vectors.set(item.id, item);
       }),
@@ -696,59 +696,17 @@ describe("company brain extraction and reads", () => {
     });
     expect([...f.vectors.keys()].filter((id) => id.startsWith("bvec_"))).toHaveLength(1);
     const embedCalls = (
-      f.env.AI.run as unknown as { mock: { calls: Array<[string, { text?: string[] }]> } }
-    ).mock.calls.filter(([, input]) => Array.isArray(input.text));
+      f.env.AI.run as unknown as { mock: { calls: Array<[string, { input?: string[] }]> } }
+    ).mock.calls.filter(([, input]) => Array.isArray(input.input));
     expect(embedCalls).toHaveLength(1);
   });
 
-  it("rebuilds a vector that cleanup deleted while the fact became live again", async () => {
+  it("reads a file whose embedding failed", async () => {
     const f = await fixture();
-    const store = new BrainStore(f.env.AGENT_AUDIT);
-    const claim = await stateBrainFact(f.env, store, f.workspaceId, ADA, {
-      subject: "Falcon",
-      subjectKind: "project",
-      predicate: "status",
-      value: "On track",
-    });
-    const vectorId = await brainVectorId(f.workspaceId, claim.text_hash);
-    expect(f.vectors.has(vectorId)).toBe(true);
-    // The fact stops being live, so cleanup takes its vector.
-    f.sqlite.prepare("UPDATE brain_claims SET status='history' WHERE id=?").run(claim.id);
-    const deleteByIds = vi.mocked(f.env.MEMORY_VECTORS.deleteByIds);
-    deleteByIds.mockImplementationOnce(async (ids: string[]) => {
-      // Someone states the fact again: it is live and its own embedding has run, but its
-      // marker write is still on the way.
-      f.sqlite.prepare("UPDATE brain_claims SET status='current' WHERE id=?").run(claim.id);
-      for (const id of ids) f.vectors.delete(id);
-      return { mutationId: "m", count: ids.length } as never;
-    });
-    const liveClaim = store.liveClaimByTextHash.bind(store);
-    store.liveClaimByTextHash = async (workspaceId, textHash) => {
-      const row = await liveClaim(workspaceId, textHash);
-      // The late marker write lands before cleanup rebuilds.
-      await store.addVector(workspaceId, textHash);
-      return row;
-    };
-    await pruneBrainVectors(f.env, store);
-    expect(f.vectors.has(vectorId)).toBe(true);
-    expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(true);
-  });
-
-  it("keeps vector markers for the next cleanup when the remote delete fails", async () => {
-    const f = await fixture();
-    const store = new BrainStore(f.env.AGENT_AUDIT);
-    const claim = await stateBrainFact(f.env, store, f.workspaceId, ADA, {
-      subject: "Falcon",
-      subjectKind: "project",
-      predicate: "status",
-      value: "On track",
-    });
-    f.sqlite.prepare("UPDATE brain_claims SET status='history' WHERE id=?").run(claim.id);
-    vi.mocked(f.env.MEMORY_VECTORS.deleteByIds).mockRejectedValueOnce(new Error("Vectorize down"));
-    await expect(pruneBrainVectors(f.env, store)).rejects.toThrow("Vectorize down");
-    expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(true);
-    await pruneBrainVectors(f.env, store);
-    expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(false);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(f.env.CONTEXT_VECTORS.upsert).mockRejectedValueOnce(new Error("index down"));
+    await f.ingest("workspace", [role("Engineer")]);
+    expect(f.sqlite.prepare("SELECT value FROM brain_claims").all()).toEqual([{ value: "Engineer" }]);
   });
 
   it("reads a long file to its end, in parts, up to the limit for one document", async () => {

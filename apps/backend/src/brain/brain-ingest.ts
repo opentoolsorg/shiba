@@ -25,7 +25,6 @@ import { redactContextImportText } from "../owner-memory-ingestion.js";
 import { joinChunks } from "../knowledge/knowledge-chunk.js";
 import { enqueue, type QueuePayload } from "../platform/queues.js";
 import { collaborationWorkspaceFor } from "./brain-access.js";
-import { pruneBrainVectors } from "./brain-confirm.js";
 import { resolveEntity } from "./brain-entities.js";
 import { BRAIN_EXTRACT_MAX_INPUT_CHARS, extractBrainClaims } from "./brain-extract.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
@@ -281,7 +280,6 @@ export async function writeBrainClaims(
   // Checked again when the job runs: the workspace can be switched off while a job is queued.
   if (!(await companyBrainOnFor(env, message.workspaceId))) return { ...empty, skipped: "disabled" };
   const store = new BrainStore(env.AGENT_AUDIT);
-  await pruneBrainVectors(env, store).catch(() => undefined);
   // The model call can outlast an edit, archive or a newer version.
   const source = await sourceText(env, message);
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };

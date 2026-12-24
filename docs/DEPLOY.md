@@ -130,6 +130,13 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
 
 5. Verify: Access login (if configured), `/internal/health`, `/api/setup/status`, throwaway task with publishing disabled.
 
+6. **Vector metadata indexes:** the Worker does not wait for the metadata indexes of `shiba-context`. Alchemy waits only for what a Worker binding names, and that is the vector index. A vector written before its metadata index never matches a search. If a metadata index failed or came late, deploy again and clear the marks. The `context.vectors` job then embeds all text again:
+
+   ```sh
+   npx wrangler d1 execute shiba-audit --remote --config apps/backend/wrangler.jsonc \
+     --command "UPDATE knowledge_chunks SET vector_state=NULL; UPDATE brain_vectors SET vector_state=NULL"
+   ```
+
 ### First self-hosted install: lock-first sequence
 
 `pnpm run bootstrap` is the one-command operator path. It patches `.env` without rewriting comments or unchanged values, mints missing operational secrets locally, and loads the saved file with dotenv semantics for the deploy child while process environment stays authoritative. It uses the resumable lock-first sequence only when the operator explicitly types the selected hostname or `.shiba/selfhost-install.json` has an incomplete install for that live host:
@@ -170,7 +177,7 @@ All declared infrastructure bindings must be available for deployment even when 
 | --- | --- |
 | Core state and sandbox | `WorkOrchestrator`, `OpenCodeAgent`, `Sandbox`, `Automations`, `Mailbox`, `EmailDirectory`, `Memory`, `Waitlist`, `ModelConfig`, `LocalDispatch`, `ChatGptAuth`, `UserProviderOAuth` |
 | Assets and compute | `ASSETS`, `AI`, `LOADER`, `BROWSER` |
-| Storage and limits | `AGENT_TOKENS`, `AGENT_AUDIT`, `ATTACHMENTS`, `MEMORY_VECTORS`, `MCP_RATE_LIMIT` |
+| Storage and limits | `AGENT_TOKENS`, `AGENT_AUDIT`, `ATTACHMENTS`, `MEMORY_VECTORS`, `CONTEXT_VECTORS`, `MCP_RATE_LIMIT` |
 | Email transport | `SEND_EMAIL` |
 
 | Feature/lane | Secret names |

@@ -84,13 +84,13 @@ async function fixture() {
     FILES: bucket,
     ATTACHMENTS: bucket,
     AI: {
-      run: vi.fn(async (_model: string, input: { text?: string[] }) =>
-        input.text
-          ? { data: input.text.map(() => [0.1, 0.2]) }
+      run: vi.fn(async (_model: string, input: { input?: string[] }) =>
+        input.input
+          ? { data: input.input.map(() => ({ embedding: [0.1, 0.2] })) }
           : { response: JSON.stringify({ claims: replies.shift() ?? [] }) },
       ),
     },
-    MEMORY_VECTORS: {
+    CONTEXT_VECTORS: {
       upsert: vi.fn(async () => {}),
       query: vi.fn(async () => ({ matches: [] })),
       deleteByIds: vi.fn(async () => {}),

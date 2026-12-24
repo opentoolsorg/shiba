@@ -174,6 +174,19 @@ const AgentTokens = Cloudflare.KV.Namespace("AGENT_TOKENS", {
   title: `shiba-agent-tokens${resSuffix}`,
 });
 
+// Hoisted so each metadata index can name its parent by reference: that is how Alchemy knows to
+// create the parent first. A name as plain text gives no order.
+const MemoryVectors = Cloudflare.Vectorize.Index("MEMORY_VECTORS", {
+  name: `shiba-memory${resSuffix}`,
+  dimensions: 768,
+  metric: "cosine",
+});
+const ContextVectors = Cloudflare.Vectorize.Index("CONTEXT_VECTORS", {
+  name: `shiba-context${resSuffix}`,
+  dimensions: 768,
+  metric: "cosine",
+});
+
 const IngestQueue = Cloudflare.Queues.Queue("INGEST_QUEUE", { name: `shiba-ingest${resSuffix}` });
 const IngestDlq = Cloudflare.Queues.Queue("INGEST_DLQ", { name: `shiba-ingest-dlq${resSuffix}` });
 const WebhookQueue = Cloudflare.Queues.Queue("WEBHOOK_QUEUE", { name: `shiba-webhooks${resSuffix}` });
@@ -391,11 +404,8 @@ export const Worker = Cloudflare.Worker("Worker", {
       // deliberate operator step.
       ...(isPreview || process.env.SHIBA_SELF_HOST === "1" ? { migrations: "./apps/backend/migrations" } : {}),
     }),
-    MEMORY_VECTORS: Cloudflare.Vectorize.Index("MEMORY_VECTORS", {
-      name: `shiba-memory${resSuffix}`,
-      dimensions: 768,
-      metric: "cosine",
-    }),
+    MEMORY_VECTORS: MemoryVectors,
+    CONTEXT_VECTORS: ContextVectors,
     ...(!isPreview ? { SEND_EMAIL: Cloudflare.Email.SendEmail("SEND_EMAIL") } : {}),
 
     // Pre-auth limit on /mcp — wrangler [[ratelimits]] MCP_RATE_LIMIT.
@@ -789,9 +799,22 @@ export default Alchemy.Stack(
       });
     }
     // Scoped memory recall filters on `agent`; Vectorize ignores unindexed metadata.
+    const memoryVectors = yield* MemoryVectors;
     yield* Cloudflare.Vectorize.MetadataIndex("MemoryAgentIndex", {
-      indexName: `shiba-memory${resSuffix}`,
+      indexName: memoryVectors.indexName,
       propertyName: "agent",
+      indexType: "string",
+    });
+    // File, note and brain search filter on both of these (CONTEXT_VECTOR_FILTERS).
+    const contextVectors = yield* ContextVectors;
+    yield* Cloudflare.Vectorize.MetadataIndex("ContextWorkspaceIndex", {
+      indexName: contextVectors.indexName,
+      propertyName: "workspace",
+      indexType: "string",
+    });
+    yield* Cloudflare.Vectorize.MetadataIndex("ContextKindIndex", {
+      indexName: contextVectors.indexName,
+      propertyName: "kind",
       indexType: "string",
     });
     if (DashboardAccess && MachineBypass) {

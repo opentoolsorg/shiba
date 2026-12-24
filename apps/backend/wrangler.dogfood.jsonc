@@ -340,6 +340,10 @@
     {
       "binding": "MEMORY_VECTORS",
       "index_name": "shiba-memory-dogfood"
+    },
+    {
+      "binding": "CONTEXT_VECTORS",
+      "index_name": "shiba-context-dogfood"
     }
   ],
   "send_email": [
