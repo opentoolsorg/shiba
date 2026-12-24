@@ -4,7 +4,13 @@ import type { Env } from "../src/env.js";
 import { handleOrgModelKeys } from "../src/org-model-keys-routes.js";
 import { getDecryptedOrgModelKey, setOrgModelKey } from "../src/org-model-keys-store.js";
 import { handleOrgSandboxSettings } from "../src/org-sandbox-routes.js";
-import { createTeamWorkspace } from "../src/team-workspaces-store.js";
+import { readTeamStart } from "../src/team-start.js";
+import {
+  acceptTeamWorkspaceInvitation,
+  changeTeamWorkspaceMember,
+  createTeamWorkspace,
+  createTeamWorkspaceInvitation,
+} from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 describe("org sandbox and model keys routes security", () => {
@@ -272,8 +278,28 @@ describe("company AI key of a team workspace", () => {
       backgroundModel: "claude-haiku-5-5",
       dailyReplyLimit: 50,
       repliesToday: 0,
+      managers: [OWNER_A],
     });
     expect((await call("GET", "", member)).text).not.toContain("4321");
+  });
+
+  it("tells a member to ask the person who invited them, and Home names the same one", async () => {
+    const { env, a, call } = await setup();
+    const boss = "boss@example.test", hired = "hired@example.test";
+    const invite = async (from: string, email: string, role: string) =>
+      acceptTeamWorkspaceInvitation(env, email, (await createTeamWorkspaceInvitation(env, a, from, { email, role })).token);
+    // The person who set the workspace up is its first owner, and not the boss of the people in it.
+    await invite(OWNER_A, boss, "owner");
+    await invite(boss, hired, "member");
+    const asked = async (viewer: string) => {
+      const { managers } = (await call("GET", "/settings", { as: viewer, workspace: a })).body.settings;
+      expect((await readTeamStart(env, a, viewer)).managers).toEqual(managers);
+      return managers;
+    };
+    expect(await asked(hired)).toEqual([boss]);
+    expect(await asked(MEMBER_A)).toEqual([OWNER_A, boss]);
+    await changeTeamWorkspaceMember(env, a, OWNER_A, boss, { role: "member", expectedVersion: 1 });
+    expect(await asked(hired)).toEqual([OWNER_A]);
   });
 
   it("refuses every write and test from a member", async () => {

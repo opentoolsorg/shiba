@@ -11,6 +11,7 @@ import {
   setOrgModelKey,
 } from "./org-model-keys-store.js";
 import { type ResolvedOrgAuth, resolveOrgForApiRequest } from "./org-request-auth.js";
+import { managersToAsk } from "./team-start.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 import {
   countWorkspaceAiReplies,
@@ -46,21 +47,23 @@ async function replyModels(env: Env, orgId: string, provider: OrgModelProvider):
   return settings.provider === provider && settings.model ? settings : (WORKSPACE_AI_DEFAULT_MODELS[provider] ?? {});
 }
 
-/** What the settings screen shows. A member gets the choices and the count, never key details. */
+/** What the settings screen shows. A member gets the choices, the count and who to ask, never key details. */
 async function workspaceAiStatus(
   env: Env,
   orgId: string,
-  showKeys: boolean,
+  member: { workspaceId: string; userId: string } | null,
 ): Promise<WorkspaceAiStatus> {
-  const [settings, repliesToday, keys] = await Promise.all([
+  const [settings, repliesToday, keys, managers] = await Promise.all([
     getWorkspaceAiSettings(env, orgId),
     countWorkspaceAiReplies(env, orgId, Date.now()),
-    showKeys ? listOrgModelKeyStatuses(env, orgId) : null,
+    member ? null : listOrgModelKeyStatuses(env, orgId),
+    member ? managersToAsk(env, member.workspaceId, member.userId) : null,
   ]);
   return {
     ...settings,
     configured: settings.provider !== null,
     repliesToday,
+    ...(managers ? { managers } : {}),
     ...(keys
       ? {
           keys: keys.map(({ provider, configured, last4 }) => ({
@@ -80,7 +83,7 @@ async function handleSettings(request: Request, env: Env, auth: ResolvedOrgAuth)
       { status: 400 },
     );
   }
-  const manages = auth.workspace?.role !== "member";
+  const member = auth.workspace?.role === "member" ? auth.workspace : null;
   if (request.method === "PUT") {
     const body: unknown = await request.json().catch(() => null);
     const parsed = parseWorkspaceAiSettings(body);
@@ -104,7 +107,7 @@ async function handleSettings(request: Request, env: Env, auth: ResolvedOrgAuth)
     return Response.json({ error: "Method not allowed." }, { status: 405 });
   }
   return Response.json(
-    { ok: true, settings: await workspaceAiStatus(env, auth.orgId, manages) },
+    { ok: true, settings: await workspaceAiStatus(env, auth.orgId, member) },
     { headers: { "cache-control": "no-store" } },
   );
 }

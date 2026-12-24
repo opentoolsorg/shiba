@@ -38,6 +38,8 @@ export interface WorkspaceAiStatus extends WorkspaceAiSettings {
   repliesToday: number;
   /** Owners and admins only: which providers have a saved key. */
   keys?: { provider: OrgModelProvider; configured: boolean; last4?: string }[];
+  /** Members only: who to ask for a change. The same people, in the same order, as `TeamStartStatus.managers`. */
+  managers?: string[];
 }
 
 /** What a check of an AI key says. The message is always Shiba's own sentence. */
