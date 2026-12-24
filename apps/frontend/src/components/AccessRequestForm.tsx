@@ -1,9 +1,11 @@
 /** "Ask for access" on the sign-in screen. The request goes to the person who runs this Shiba; it opens no account. */
-import { ACCESS_REQUEST_LIMITS } from "@shiba/shared";
+import { ACCESS_REQUEST_LIMITS, HEARD_FROM } from "@shiba/shared";
 import { type FormEvent, type JSX, useEffect, useRef, useState } from "react";
 
 const labelClass = "flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)";
 const inputClass = "w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)";
+/** The source goes into the same note, so it needs some of its space. */
+const NOTE_LIMIT = ACCESS_REQUEST_LIMITS.note - 40;
 
 /** `email` and `name` are what the person typed in the form before this one. */
 export function AccessRequestForm({ email, name }: { email?: string; name?: string }): JSX.Element {
@@ -16,14 +18,14 @@ export function AccessRequestForm({ email, name }: { email?: string; name?: stri
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+    const { source, ...fields } = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
     setPending(true);
     setError(null);
     try {
       const response = await fetch("/api/access-requests", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(fields),
+        body: JSON.stringify(source ? { ...fields, note: `Heard from: ${source}. ${fields.note ?? ""}`.trim() } : fields),
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) {
@@ -62,14 +64,21 @@ export function AccessRequestForm({ email, name }: { email?: string; name?: stri
       </label>
       <label className={labelClass}>
         What should Shiba do for you? (optional)
-        <textarea name="note" rows={3} maxLength={ACCESS_REQUEST_LIMITS.note} className={`${inputClass} py-2.5`} />
+        <textarea name="note" rows={3} maxLength={NOTE_LIMIT} className={`${inputClass} py-2.5`} />
+      </label>
+      <label className={labelClass}>
+        How did you hear about Shiba? (optional)
+        <select name="source" className={inputClass}>
+          <option value="">Select an option</option>
+          {HEARD_FROM.map((source) => <option key={source}>{source}</option>)}
+        </select>
       </label>
       {/* Hidden from people. Only a program fills it. */}
       <div aria-hidden="true" className="hidden">
         <label>Website<input name="website" type="text" tabIndex={-1} autoComplete="off" /></label>
       </div>
       <p className="text-xs leading-relaxed text-(--muted-foreground-2)">
-        The person who runs this Shiba reads your answers and uses them only to decide about access.
+        The person who runs this Shiba reads your answers. They help to decide about access, and show how people find Shiba.
       </p>
       {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
       <button type="submit" disabled={pending}

@@ -1,7 +1,7 @@
 import { type JSX, useState } from "react";
 import { saveAsNote } from "../../jobs-client";
 import { viewButtonClass } from "../ui/button-classes";
-import { CopyButton } from "./job-ui";
+import { CopyButton } from "../ui/CopyButton";
 
 /** Copy a finished brief, or save it as a private note. */
 export function BriefActions({

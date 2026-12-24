@@ -74,8 +74,6 @@ Related but **not** webhook-signature lanes:
 - `handleSlackCoworker` (`slack-coworker-routes.ts`, `/api/slack/coworker*`) —
   dashboard surface behind the Access gate + team-member policy; `verify()`
   resolves workspace membership inside.
-- `handleSlackImport` (`slack-import/routes.ts`, `/api/slack-import*`) —
-  Access gate + member checks.
 - `handleIntegrationsRoutes` (`integrations-routes.ts`,
   `/api/integrations/slack/verify`, `/github/status`, `/linear/status`) —
   Access gate + session.
@@ -131,6 +129,7 @@ or `authorizeV1Request` directly. Unauthenticated → **401**
 | `POST /api/access-requests` | `access-requests-routes.ts` | none — same origin or the website origin + JSON + `AUTH_RATE_LIMIT` for each IP + 200 new requests a day. It stores the request only, and every address gets the same answer. Reading, inviting and deleting need the browser session of the first account (`bootstrap` policy) |
 | `POST /api/sentry/webhook` | (see §2) | exempt here *and* signature-verified inside |
 | `GET /share/[cf]/{token}`, `GET /api/share/file/{token}` | `share-routes.ts` | none — share-link token is the credential; unknown token → 404 |
+| `POST /api/guest/open`, `POST /api/guest/file` | `governance/guest-link-routes.ts` | none — the guest token in the body is the credential; same origin + JSON + `AUTH_RATE_LIMIT` for each IP. Each call checks again that the guest is not removed or ended, that the inviter is an owner or admin, that the workspace allows guest invites, and that the item is still shared in it. Everything else → 404 |
 
 ### 4c. Session-gated `/api/*` handlers (post-gate, index.ts order)
 
@@ -142,6 +141,7 @@ authz on top. Dynamic-import handlers marked †.
 | `enforceTeamMemberApiPolicy` (`team-member-auth.ts`) | policy gate, not a route | Denies restricted better-auth "invited" members per-path allowlists; no-op for unauthenticated. `refuseRestrictedEmployeeRun` in the same file refuses their runs (`POST /api/collaboration/rooms/{id}/handoffs` to an employee, `POST /api/employee-goals/{id}/execute`) with 403 `deployment_operator_required` before any write |
 | `handleRunOutputArchives` (`run-output-archive-routes.ts`) | `/api/run-output-archives*` | better-auth **bootstrap** session only; 403 otherwise; rejects `authorization`/`X-Shiba-Workspace` headers |
 | `handleSlackInstallations` (`slack-installations-routes.ts`) | `/api/slack/installations*` (non-callback) | native workspace **owner** via `resolveOrgForApiRequest` + membership; CSRF/origin checks |
+| `handleSlackSync` (`slack-sync-routes.ts`) | `/api/slack/sync*` (non-events) | native workspace member via `resolveOrgForApiRequest` + membership; **owner or admin** for the connection, channel links and imports; a new link or import needs a room that the caller is in; CSRF/origin checks |
 | `handleSlackCoworker`† (`slack-coworker-routes.ts`) | `/api/slack/coworker*` | member `verify()` + workspace binding |
 | `handleSharedComputers` (`shared-computer-routes.ts`) | `/api/shared-computers*` | member auth; session-scoped operations |
 | `handleWorkspaceIntegrations` (`workspace-integrations-routes.ts`) | `/api/workspace-integrations*` | member auth |
@@ -178,7 +178,6 @@ authz on top. Dynamic-import handlers marked †.
 | `handleApprovals` (`approvals-routes.ts`) | `/api/approvals` | session |
 | `handleCollaborationWithRealtime`† (`collaboration-room-routes.ts`) | `/api/collaboration/*` | session + room membership; `/realtime` is a WebSocket upgrade |
 | `handleNotifications`† (`notifications/notifications-routes.ts`) | `/api/workspace-notifications*` | member |
-| `handleSlackImport`† (`slack-import/routes.ts`) | `/api/slack-import*` | member |
 | `handleComputers` (`computers-routes.ts`) | `/api/computers*` | session/member; pairing-token flow |
 | `proxyToSandbox` (`sandbox/proxy.ts`) | preview hostnames only — **not** a path route | n/a (hostname-routed) |
 | `handleDenRoutes` (`den-routes.ts`) | `/api/dens/*`, legacy `/api/captains/*` | session |

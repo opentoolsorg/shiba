@@ -103,7 +103,7 @@ If you edit or delete a message that is part of a handoff, that handoff can no l
 
 ## Use a room with Slack or Teams
 
-A message that came from a linked Slack or Teams channel says **Mirrored from Slack** or **Mirrored from Teams**. Edit or delete it in Slack or Teams, not in Shiba.
+A message that came from a linked Slack or Teams channel says **From Slack** or **From Teams**. Edit or delete it in Slack or Teams, not in Shiba.
 
 When a room is linked for sync, an edit or delete of your own message also goes to the linked channel.
 

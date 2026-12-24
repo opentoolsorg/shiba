@@ -19,6 +19,7 @@
     "@shiba/sdk": "workspace:*",
     "@shiba/shared": "workspace:*",
     "@shiba/theme": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
     "@tiptap/extension-code": "3.35.2",

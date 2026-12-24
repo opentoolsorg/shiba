@@ -460,9 +460,12 @@ These rules hold for every read and change:
   to keep, so it shows the error.
 - **A late answer.** An answer belongs to the workspace that its request started in. Check that before you
   store it (`put` in `work-mutations.ts`).
-  The same holds for the open item: `ProjectsView`, `PagesView` and `InboxTab` drop an answer for an item that is
-  no longer open, and the page shows only the selected one. A settings card gets a `key` with the workspace. Two
-  cards beside each other need different keys.
+  The same holds for the open item: `InboxTab` drops an answer for an item that is no longer open. A settings card
+  gets a `key` with the workspace. Two cards beside each other need different keys.
+- **React Query.** `ProjectsView` and `PagesView` read through `src/query-client.ts`, which holds the two rules above
+  for them. The key of a query starts with the workspace and ends with the item, so a late answer cannot reach another
+  item. A change goes through `useChange`, which then reads the page again. Give `queryClient` to `useQuery` as the
+  second argument: there is no provider, so the first page does not load the library.
 - **Unsaved text.** A page that saves after a pause also saves when it closes (`saveOnLeave` in
   `NotesEditor.tsx`). A card with two forms updates only the form that the person saved.
 
