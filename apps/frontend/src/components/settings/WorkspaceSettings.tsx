@@ -1,5 +1,6 @@
 import type { TeamWorkspaceDetail, TeamWorkspaceSummary } from "@shiba/shared";
 import { useState, type FormEvent, type JSX } from "react";
+import { readAhead } from "../../last-answers";
 import { teamWorkspaceRequest } from "../../team-workspaces-client";
 import { SettingsCard, SettingsFacts, SettingsPageFrame, ReadBoundary, settingsActionClass } from "./SettingsPageChrome";
 import { MemoryControls } from "./MemoryControls";
@@ -20,13 +21,24 @@ export async function readWorkspaceDetail(workspaceId: string, signal: AbortSign
   return workspace;
 }
 
+const memoryKeyOf = (workspaceId: string) => `settings-workspace:${workspaceId}`;
+
+/** The people and facts of a team. General, Members, and AI and spending share one read. */
+export function useWorkspaceDetail(workspaceId: string) {
+  return useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId, memoryKeyOf(workspaceId));
+}
+export const readWorkspaceAhead = (workspaceId: string, signal: AbortSignal) =>
+  readAhead(memoryKeyOf(workspaceId), signal, () => readWorkspaceDetail(workspaceId, signal));
+
 async function readWorkspaceList(signal: AbortSignal): Promise<TeamWorkspaceSummary[]> {
   const body = (await readSettingsJson("/api/workspaces", undefined, signal)) as { workspaces?: TeamWorkspaceSummary[] };
   return Array.isArray(body.workspaces) ? body.workspaces : [];
 }
 
 function WorkspaceNameForm({ workspace, onSaved }: { workspace: TeamWorkspaceDetail; onSaved: () => void }): JSX.Element {
-  const [name, setName] = useState(workspace.name);
+  // The page can show the last answer first. A newer one changes the field only while the person has not typed.
+  const [edit, setEdit] = useState<{ name: string; version: number } | null>(null);
+  const name = edit?.name ?? workspace.name;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const next = name.trim();
@@ -37,11 +49,13 @@ function WorkspaceNameForm({ workspace, onSaved }: { workspace: TeamWorkspaceDet
     try {
       await teamWorkspaceRequest(`/api/workspaces/${encodeURIComponent(workspace.workspaceId)}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: next, expectedVersion: workspace.version }),
+        body: JSON.stringify({ name: next, expectedVersion: edit?.version ?? workspace.version }),
       });
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The name could not be saved. Try again.");
+      // The error said that the name changed meanwhile, so the next press may replace it.
+      setEdit({ name, version: workspace.version });
       setBusy(false);
     }
   };
@@ -49,7 +63,7 @@ function WorkspaceNameForm({ workspace, onSaved }: { workspace: TeamWorkspaceDet
     <form onSubmit={(event) => void save(event)} className="flex flex-wrap items-end gap-2 border-b border-(--border-1) px-4 py-4">
       <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-[12px] font-medium text-(--fg)">
         Workspace name
-        <input value={name} maxLength={120} required disabled={busy} onChange={(event) => setName(event.target.value)}
+        <input value={name} maxLength={120} required disabled={busy} onChange={(event) => setEdit({ name: event.target.value, version: edit?.version ?? workspace.version })}
           className="min-h-11 w-full rounded-md border border-(--border-2) bg-(--input) px-3 text-sm font-normal text-(--fg) disabled:opacity-70" />
       </label>
       <button type="submit" className={`${settingsActionClass} disabled:opacity-50`} disabled={busy || !next || next === workspace.name}>{busy ? "Saving…" : "Save name"}</button>
@@ -59,7 +73,7 @@ function WorkspaceNameForm({ workspace, onSaved }: { workspace: TeamWorkspaceDet
 }
 
 function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceId: string; onOpenTeam: () => void; onChanged?: () => void }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
+  const { state, reload } = useWorkspaceDetail(workspaceId);
   const [saved, setSaved] = useState(false);
   return (
     <ReadBoundary state={state} onRetry={reload} what="Workspace">
@@ -93,7 +107,7 @@ function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceI
 }
 
 function PersonalWorkspaceFacts({ onSelectWorkspace }: { onSelectWorkspace?: (workspaceId: string) => void }): JSX.Element {
-  const { state, reload } = useSettingsRead(readWorkspaceList, "personal");
+  const { state, reload } = useSettingsRead(readWorkspaceList, "personal", "settings-workspaces");
   return (
     <>
       <SettingsCard title="Personal workspace">

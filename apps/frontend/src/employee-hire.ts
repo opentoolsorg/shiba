@@ -1,4 +1,4 @@
-import { departmentForRoleTemplate, sanitizeCustomAgentSlug, type CustomAgentConfig } from "@shiba/shared";
+import { departmentForRoleTemplate, EMPLOYEE_GENERAL_RULES, type HireDraft, MAX_STARTER_MESSAGES, sanitizeCustomAgentSlug, type CustomAgentConfig } from "@shiba/shared";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { EMPLOYEE_TEMPLATES, type EmployeeTemplate } from "./employee-templates";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
@@ -39,19 +39,16 @@ export function suggestRole(answer: string): HireRole {
   return best;
 }
 
-const GENERAL_RULES = `Prepare drafts for a person to check. Never invent facts, numbers, sources or finished work. If a detail, a file or access is missing, say what you need. Do not say that you sent, posted, bought or changed something outside this chat. Each external action needs a connected app and an approval of the exact action.`;
-
 const JOB_INTRO = "Your main job is this work, which takes time every week:";
 
-/** The instructions of a new employee: the person's own words first, then the rules of the role. */
-export function hireInstructions(answer: string, role: HireRole): string {
-  const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
+/** The instructions of a new employee: the person's own words first, then the general rules. The long role texts are for work in a repository. */
+export function hireInstructions(answer: string): string {
   return `${JOB_INTRO}
 ${answer.trim()}
 
 Start with this work. Ask one short question when a detail is missing.
 
-${template?.config.instructions ?? GENERAL_RULES}`;
+${EMPLOYEE_GENERAL_RULES}`;
 }
 
 /** The job in the person's own few words, for an employee that the short form made. Null for other instructions. */
@@ -66,6 +63,8 @@ export interface NewHire {
   name: string;
   answer: string;
   role: HireRole;
+  /** True when the person picked the role. Otherwise it is a guess from their words. */
+  rolePicked?: boolean;
 }
 
 /** What the short form saves. It sets a role label and words only: no tool, app, model or access. */
@@ -73,19 +72,33 @@ export function hireConfig({ name, answer, role }: NewHire): CustomAgentConfig {
   const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
   return {
     name: name.trim(),
-    instructions: hireInstructions(answer, role),
+    instructions: hireInstructions(answer),
     ...(template ? {
       roleTemplateId: template.id,
       department: departmentForRoleTemplate(template.id),
       ...(template.config.emoji ? { emoji: template.config.emoji } : {}),
-      ...(template.config.expectedDeliverables?.length ? { expectedDeliverables: template.config.expectedDeliverables } : {}),
+    } : {}),
+  };
+}
+
+/** What a drafted employee saves. The person read this text and could change it. */
+export function draftedConfig({ name, title, instructions, roleTemplateId, examples }: Pick<HireDraft, "name" | "title" | "instructions" | "roleTemplateId" | "examples">): CustomAgentConfig {
+  const template = EMPLOYEE_TEMPLATES.find((item) => item.id === roleTemplateId);
+  return {
+    name: name.trim(),
+    instructions: instructions.trim(),
+    ...(title.trim() ? { title: title.trim() } : {}),
+    ...(examples.length ? { starterMessages: examples.slice(0, MAX_STARTER_MESSAGES) } : {}),
+    ...(template ? {
+      roleTemplateId: template.id,
+      department: departmentForRoleTemplate(template.id),
+      ...(template.config.emoji ? { emoji: template.config.emoji } : {}),
     } : {}),
   };
 }
 
 /** Saves a new employee. A person never sees the slug here, so a name that is in use gets a free one. */
-export async function hireEmployee(hire: NewHire, workspaceId?: string): Promise<CustomAgentWire> {
-  const config = hireConfig(hire);
+export async function hireEmployee(config: CustomAgentConfig, workspaceId?: string): Promise<CustomAgentWire> {
   const free = () => crypto.randomUUID().slice(0, 8);
   const slug = sanitizeCustomAgentSlug(config.name.slice(0, 48));
   const send = async (value: string) => {

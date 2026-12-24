@@ -1,0 +1,17 @@
+{
+  "id": "social-post-writer",
+  "name": "Social Post Writer",
+  "roleTemplateId": "marketing",
+  "description": "Turn your news, offers and dates into a week of posts.",
+  "categories": [
+    "ops",
+    "marketing"
+  ],
+  "appearance": "📣",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

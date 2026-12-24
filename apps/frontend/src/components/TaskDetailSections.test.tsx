@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkItem } from "../team-work-items";
-import { parseCondition, parseContextItem, TaskDetailSections } from "./TaskDetailSections";
+import { MarkdownPreview, parseCondition, parseContextItem, TaskDetailSections } from "./TaskDetailSections";
 
 afterEach(() => {
   cleanup();
@@ -162,6 +162,17 @@ describe("TaskDetailSections", () => {
     expect(onChange).toHaveBeenLastCalledWith({ doneWhen: ["[x] Tests pass", "[x] Docs updated"] });
     fireEvent.click(screen.getByRole("button", { name: "Remove condition Docs updated" }));
     expect(onChange).toHaveBeenLastCalledWith({ doneWhen: ["[ ] Tests pass"] });
+  });
+});
+
+describe("a table in an answer", () => {
+  it("shows its rows and the text after it, and leaves a line with bars alone", () => {
+    render(<MarkdownPreview source={"The estimate:\n| Item | Amount |\n|---|---:|\n| Work | 165 |\n| **Sum** | 342 |\nTiles are not included.\n\n| not a table |"} />);
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Item", "Amount"]);
+    expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Work", "165", "Sum", "342"]);
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    screen.getByText("Tiles are not included.");
+    screen.getByText("| not a table |");
   });
 });
 

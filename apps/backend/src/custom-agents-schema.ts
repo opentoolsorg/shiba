@@ -11,9 +11,11 @@ import {
   CUSTOM_AGENT_DEPARTMENTS,
   CUSTOM_AGENT_ROLE_TEMPLATE_IDS,
   MAX_BOT_LIBRARY_FILES,
+  MAX_STARTER_MESSAGES,
   BOT_LIBRARY_FILE_ID,
   expectedDeliverablesSchema,
   RESPONSE_STYLE_PRESETS,
+  STARTER_MESSAGE_MAX_CHARS,
   type CustomAgentConfig,
 } from "@shiba/shared";
 
@@ -63,6 +65,7 @@ export const CustomAgentConfigSchema = Schema.Struct({
   expectedDeliverables: Schema.optional(Schema.Array(Bounded(240)).check(
     Schema.makeFilter((paths) => expectedDeliverablesSchema.safeParse(paths).success || "Invalid expected deliverable paths."),
   )),
+  starterMessages: Schema.optional(Schema.Array(Bounded(STARTER_MESSAGE_MAX_CHARS)).check(Schema.isMaxLength(MAX_STARTER_MESSAGES))),
   libraryFileIds: Schema.optional(Schema.Array(Bounded(64)).check(
     Schema.isMaxLength(MAX_BOT_LIBRARY_FILES),
     Schema.makeFilter((ids: ReadonlyArray<string>) => new Set(ids).size === ids.length || "Library file ids must be unique."),

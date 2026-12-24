@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import type { LibraryResponse } from "@shiba/shared";
 import { readPinned, writePinned } from "../../agent-pins";
 import { employeeRole } from "../../employee-roles";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../../last-answers";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
@@ -29,10 +30,24 @@ const GRID_CLASS: Record<ViewMode, string> = {
   list: "flex flex-col gap-2",
 };
 
+const memoryKeyOf = (workspaceId: string | null | undefined) => `library:${workspaceId ?? "personal"}`;
+
+async function readLibrary(workspaceId: string | null | undefined, signal?: AbortSignal): Promise<LibraryResponse> {
+  const response = await fetch("/api/library", { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId ?? undefined), signal });
+  const body = await response.json().catch(() => ({})) as LibraryResponse & { error?: string };
+  // An answer without its counts shows the error with Retry. The sidebar cannot draw it.
+  if (!response.ok || !body.counts || !Array.isArray(body.items)) throw new Error(body.error ?? `Library unavailable (${response.status}).`);
+  return body;
+}
+
+/** Reads the list before the person opens the Library. */
+export const readLibraryAhead = (workspaceId: string | undefined, signal: AbortSignal) =>
+  readAhead(memoryKeyOf(workspaceId), signal, () => readLibrary(workspaceId, signal));
+
 type LibraryViewProps = { workspaceId?: string | null; agents?: CustomAgentWire[]; onNewThread?: (agentId: string) => void; newThreadDisabledReason?: string; pages?: ReactNode; onAddFiles?: () => void; onOpen?: (target: LibraryTarget) => void };
 
 export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisabledReason, pages, onAddFiles, onOpen }: LibraryViewProps = {}): JSX.Element {
-  const [data, setData] = useState<LibraryResponse | null>(null);
+  const [data, setData] = useState<LibraryResponse | null>(() => recallAnswer(memoryKeyOf(workspaceId)) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
@@ -60,13 +75,13 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
 
   useEffect(() => {
     let active = true;
-    setData(null); setError(null);
-    void fetch("/api/library", { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId ?? undefined) }).then(async (response) => {
-      const body = await response.json().catch(() => ({})) as LibraryResponse & { error?: string };
-      if (!response.ok) throw new Error(body.error ?? `Library unavailable (${response.status}).`);
-      if (active) setData(body);
+    setData(recallAnswer(memoryKeyOf(workspaceId)) ?? null); setError(null);
+    void readLibrary(workspaceId).then((body) => {
+      if (!active) return;
+      setData(keepAnswer(memoryKeyOf(workspaceId), body));
     }).catch((err: unknown) => {
       if (!active) return;
+      forgetAnswers(memoryKeyOf(workspaceId));
       setData(null);
       setError(err instanceof Error ? err.message : "Library failed to load.");
     });

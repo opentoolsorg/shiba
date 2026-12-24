@@ -26,7 +26,12 @@ import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
 import { hireConfig, hireEmployee, type NewHire } from "../employee-hire";
+import { ChangeInstructions } from "./employees/ChangeInstructions";
+import { type BuilderDraft, EmployeeBuilder, startBuilder, startReady } from "./employees/EmployeeBuilder";
+import { TryEmployee, type TrialProfile } from "./employees/TryEmployee";
+import { draftHire, suggestWork } from "../employee-builder-client";
 import { HireForm, HireNotAllowed } from "./employees/HireForm";
+import { ReadyEmployees } from "./employees/ReadyEmployees";
 import { EmployeeDepartments, EmployeeRowText } from "./employees/EmployeeDepartments";
 import { SlackBadge } from "./employees/SlackBadge";
 import { useEmployeeSurfaces } from "../employee-surfaces";
@@ -265,6 +270,25 @@ function ScopedCustomAgentsView({
   const [formOpen, setFormOpen] = useState(false);
   /** The short hire form. The full form opens from it. */
   const [hireOpen, setHireOpen] = useState(false);
+  /** The draft that Shiba wrote from the short form. */
+  const [built, setBuilt] = useState<BuilderDraft | null>(null);
+  const builtKey = `shiba-hire-draft-v1:${JSON.stringify([actorId ?? "", workspaceId ?? ""])}`;
+  // This tab keeps the draft, so a look at another page does not lose it.
+  useEffect(() => {
+    if (!built) return;
+    try { sessionStorage.setItem(builtKey, JSON.stringify(built)); } catch { /* Storage is optional. */ }
+  }, [built, builtKey]);
+  const forgetBuilt = () => {
+    try { sessionStorage.removeItem(builtKey); } catch { /* Storage is optional. */ }
+  };
+  const keptBuilt = (): BuilderDraft | null => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(builtKey) ?? "null") as BuilderDraft | null;
+      return typeof kept?.instructions === "string" && Array.isArray(kept.draft?.questions) ? kept : null;
+    } catch { return null; }
+  };
+  /** Counts the forms that opened, so an answer for a form that closed is dropped. */
+  const formNumber = useRef(0);
   const canHire = !workspaceId || workspaceRole !== "member";
   const [importOpen, setImportOpen] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -441,6 +465,8 @@ function ScopedCustomAgentsView({
     setPendingTemplate(null);
     setFormOpen(false);
     setHireOpen(false);
+    formNumber.current++;
+    setBuilt(null);
     setEditingId(null);
     setForm(discardDraft ? EMPTY_FORM : readRoleDraft(draftScope));
     setExpectedVersion(undefined);
@@ -449,8 +475,16 @@ function ScopedCustomAgentsView({
     openedForm.current = null;
   };
 
-  const cancelForm = () => {
+  const cancelForm = async () => {
     if (busy) return;
+    if (built && !await confirmAction({
+      title: "Leave this draft?",
+      description: "The draft and your changes are not saved, and leaving discards them.",
+      confirmLabel: "Discard the draft",
+      cancelLabel: "Stay here",
+    })) return;
+    if (!isActive()) return;
+    if (built) forgetBuilt();
     if (pageEditor) {
       pageEditor.onCancel();
       return;
@@ -504,6 +538,7 @@ function ScopedCustomAgentsView({
     setNotice(null);
     if (tab === "archived") { setAgents(null); setTab("active"); }
     setHireOpen(true);
+    setBuilt(keptBuilt());
     toTop();
   };
 
@@ -586,6 +621,7 @@ function ScopedCustomAgentsView({
   /** A new employee is in the list, and its chat opens. Nothing runs, and it has no access. */
   const welcome = async (saved: CustomAgentWire, discardDraft: boolean) => {
     keepRecord(saved);
+    if (built) forgetBuilt();
     setNotice({ tone: "ok", text: "Employee created." });
     setCreatedAgentForToolSetup(workspaceId ? null : saved);
     resetForm(discardDraft);
@@ -594,13 +630,22 @@ function ScopedCustomAgentsView({
     if (onStartThread) await startThread(saved);
   };
 
-  const hireFromAnswer = async (hire: NewHire) => {
+  const draftFromAnswer = async (hire: NewHire) => {
+    const form = formNumber.current;
+    const draft = await draftHire({ description: hire.answer.trim() }, workspaceId);
+    if (!isActive() || form !== formNumber.current) return;
+    setNotice(null);
+    setBuilt(startBuilder(hire, draft));
+    toTop();
+  };
+
+  const createEmployee = async (config: CustomAgentConfig) => {
     if (!isActive() || savingAgent.current || busy || !canHire) return;
     savingAgent.current = true;
     setBusy(true);
     setNotice(null);
     try {
-      const saved = await hireEmployee(hire, workspaceId);
+      const saved = await hireEmployee(config, workspaceId);
       if (isActive()) await welcome(saved, false);
     } catch (error) {
       if (isActive()) setNotice({ tone: "err", text: error instanceof Error && !(error instanceof TypeError) ? error.message : "The employee was not saved: the backend could not be reached." });
@@ -830,6 +875,21 @@ function ScopedCustomAgentsView({
       </li>
     );
   };
+  /** What the form would save, for a test before it is saved. */
+  const formProfile: TrialProfile = {
+    name: form.name.trim(),
+    instructions: form.instructions.trim(),
+    ...(form.title.trim() ? { title: form.title.trim() } : {}),
+    ...(isResponseStylePreset(form.responseStyle) ? { responseStyle: form.responseStyle } : {}),
+    ...(form.model.trim() ? { model: form.model.trim() } : {}),
+  };
+  const savedProfile: TrialProfile | undefined = editingConfig ? {
+    name: editingConfig.name,
+    instructions: editingConfig.instructions.trim(),
+    ...(editingConfig.title ? { title: editingConfig.title } : {}),
+    ...(editingConfig.responseStyle ? { responseStyle: editingConfig.responseStyle } : {}),
+    ...(editingConfig.model ? { model: editingConfig.model } : {}),
+  } : undefined;
   const noticeLine = notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null;
 
   return (
@@ -838,16 +898,21 @@ function ScopedCustomAgentsView({
       <div ref={scroller} data-employees-scroll="" className="relative flex-1 overflow-y-auto overscroll-contain p-4 lg:p-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6">
           {screen === "loading-editor" ? <>
-            {backButton("employee profile", cancelForm)}
+            {backButton("employee profile", () => void cancelForm())}
             {loadError ? <LoadErrorState message={loadError} onRetry={refresh} /> : <p role="status">Loading employee editor…</p>}
           </> : screen === "hire" ? <>
-            {backButton("Agents", cancelForm)}
+            {backButton("Agents", () => void cancelForm())}
             <h1 className="font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">New employee</h1>
             {noticeLine}
-            {canHire ? <HireForm busy={busy} hasSavedDraft={hasDraft(form)} onHire={(hire) => void hireFromAnswer(hire)} onMoreOptions={openFullForm} /> : <HireNotAllowed members={workspaceMembers} />}
+            {canHire && built ? <EmployeeBuilder value={built} onChange={(change) => setBuilt((current) => current && change(current))} busy={busy} workspaceId={workspaceId} onCreate={(config) => void createEmployee(config)} />
+              : canHire ? <>
+                <ReadyEmployees workspaceId={workspaceId} disabled={busy} onPick={(template, sample) => { formNumber.current += 1; setNotice(null); setBuilt(startReady(template, sample)); toTop(); }} />
+                <h2 className="text-sm font-semibold text-(--fg)">Or describe your own</h2>
+                <HireForm busy={busy} hasSavedDraft={hasDraft(form)} onHire={(hire) => void createEmployee(hireConfig(hire))} onDraft={draftFromAnswer} onIdeas={(business) => suggestWork(business, workspaceId)} onMoreOptions={openFullForm} />
+              </> : <HireNotAllowed members={workspaceMembers} />}
           </> : screen === "form" ? (
             <>
-              {backButton(pageEditor ? "employee profile" : "Agents", cancelForm)}
+              {backButton(pageEditor ? "employee profile" : "Agents", () => void cancelForm())}
               {noticeLine}
                 <form
                   className={`rounded-(--radius-card) border border-(--border-1) bg-(--card) p-5 flex flex-col gap-5 shadow-card w-full max-w-3xl`}
@@ -871,7 +936,7 @@ function ScopedCustomAgentsView({
                       </div>
                     </div>
                     {editingId ? (
-                      <button type="button" onClick={cancelForm} disabled={busy} className="text-xs text-(--text-link) hover:underline">
+                      <button type="button" onClick={() => void cancelForm()} disabled={busy} className="text-xs text-(--text-link) hover:underline">
                         Cancel edit
                       </button>
                     ) : hasDraft(form) ? (
@@ -1020,6 +1085,17 @@ function ScopedCustomAgentsView({
                       className={`${FIELD} resize-y min-h-[88px]`}
                     />
                   </label>
+
+                  <details className="rounded-(--radius-button) border border-(--border-1) px-3">
+                    <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
+                      <span>Change and test with Shiba</span>
+                      <span className="text-[12px] font-normal text-(--muted-foreground-2)">Before you save</span>
+                    </summary>
+                    <div className="flex flex-col gap-5 pb-4">
+                      <ChangeInstructions instructions={form.instructions} employeeId={editingId ?? undefined} workspaceId={workspaceId} onAccept={(text) => editField("instructions", text)} />
+                      <TryEmployee draft={formProfile} live={savedProfile} employeeId={editingId ?? undefined} workspaceId={workspaceId} />
+                    </div>
+                  </details>
 
                   <label className="flex flex-col gap-1 text-[12px] font-mono text-(--muted-foreground-2)">
                     Response style
@@ -1220,7 +1296,7 @@ function ScopedCustomAgentsView({
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-(--border-1)">
                     <button
                       type="button"
-                      onClick={cancelForm}
+                      onClick={() => void cancelForm()}
                       disabled={busy}
                       className={BTN}
                     >

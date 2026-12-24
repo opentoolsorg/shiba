@@ -1,37 +1,105 @@
 ---
-import FactTable from '../components/marketing/FactTable.astro';
+import {
+	BubbleChatIcon, CheckListIcon, Key01Icon, Note01Icon, PlugSocketIcon, ThumbsUpIcon, Tick02Icon, UserGroupIcon, UserShield01Icon,
+} from '@hugeicons/core-free-icons';
+import { WORKSPACE_PLANS, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, WORKSPACE_TRIAL_DAYS, type WorkspacePlanId } from '@shiba/shared';
+import Crew from '../components/crew/Crew.astro';
 import SalesPage from '../components/marketing/SalesPage.astro';
-import { WORKSPACE_PLANS, WORKSPACE_TRIAL_DAYS } from '@shiba/shared';
+import { SETUP_PRICE, TALK } from '../data/custom-agents';
+import { EARLY_ACCESS } from '../data/site-navigation';
+import { renderIconSvg } from '../lib/icon-svg';
 
 const description = 'Planned Shiba Cloud prices, per organization and not per person. Not on sale yet. Bring your own AI model keys. Credits cover compute such as task sandboxes.';
-const schema = {
-	'@context': 'https://schema.org',
-	'@type': 'WebPage',
-	name: 'Shiba Cloud pricing',
-	description,
-	url: 'https://tryshiba.dev/pricing/',
-};
 
-const { trial, starter, business, scale } = WORKSPACE_PLANS;
-const plans = [trial, starter, business, scale].map((plan) => ({
+/** One hour of the standard computer, from the rates in `apps/backend/src/sandbox-metering.ts`. Change both together. */
+const RUN_HOUR_USD = 0.22;
+const money = (usd: number) => `$${Number.isInteger(usd) ? usd : (Math.round(usd * 100) / 100).toFixed(2)}`;
+const forWhom: Record<WorkspacePlanId, string> = {
+	trial: 'See if it fits your work.',
+	starter: 'For one person, or a very small team.',
+	business: 'For a team that shares AI employees.',
+	scale: 'For a company with more than one team.',
+};
+const plans = Object.values(WORKSPACE_PLANS).map((plan) => ({
 	...plan,
-	term: plan.priceUsd === 0 ? `for ${WORKSPACE_TRIAL_DAYS} days` : 'a month',
-	credit: plan.priceUsd === 0 ? `$${plan.creditUsd}` : `$${plan.creditUsd} a month`,
+	paid: plan.priceUsd > 0,
+	forWhom: forWhom[plan.id],
+	// Rounded down, because it is an estimate.
+	hours: Math.floor(plan.creditUsd / RUN_HOUR_USD / 5) * 5,
+	each: money(plan.priceUsd / plan.maxPeople),
 }));
-const every = plans.map(() => 'Yes');
-const rows = [
-	{ name: 'People', cells: plans.map((plan) => `Up to ${plan.maxPeople}`) },
-	{ name: 'Run credit', cells: plans.map((plan) => plan.credit) },
-	{ name: 'More credit when you need it', cells: every },
-	{ name: 'Your own AI model keys', cells: every },
-	{ name: 'Approval before each run', cells: every },
+const most = Math.max(...plans.map((plan) => plan.maxPeople));
+
+const included = [
+	{ icon: UserGroupIcon, title: 'AI employees', text: 'Start from a role, or write your own.' },
+	{ icon: BubbleChatIcon, title: 'Group chats', text: 'People and AI employees in one place.' },
+	{ icon: CheckListIcon, title: 'Ready-made jobs', text: 'Notes after a call, content, ads and more.' },
+	{ icon: Note01Icon, title: 'Skills', text: 'Save good instructions once.' },
+	{ icon: PlugSocketIcon, title: 'Your apps', text: 'Each employee gets only the access you give.' },
+	{ icon: Key01Icon, title: 'Your own AI key', text: 'You choose the AI provider, and pay it directly.' },
+	{ icon: ThumbsUpIcon, title: 'Your yes first', text: 'No run starts before a person approves it.' },
+	{ icon: UserShield01Icon, title: 'Roles', text: 'Owner, admin and member.' },
+];
+const bills = [
+	{ coat: 'main', title: 'The plan', who: 'You pay Shiba', text: 'One price for the company each month. You do not pay for each person, or for each AI employee.' },
+	{ coat: 'operations', title: 'Run credit', who: 'In the plan', text: `It pays for the computer that a run uses. That is about ${money(RUN_HOUR_USD)} for one hour. Credit that you do not use stays on your account.` },
+	{ coat: 'research', title: 'The AI model', who: 'You pay your AI provider', text: 'You connect your own key, and your provider sends you the bill. Shiba adds nothing to it.' },
+] as const;
+
+type Row = { name: string; text: string; cells: string[] | true | string };
+const table: { title: string; rows: Row[] }[] = [
+	{ title: 'The plan', rows: [
+		{ name: 'People', text: 'Owners, admins and members.', cells: plans.map((plan) => `Up to ${plan.maxPeople}`) },
+		{ name: 'Price for each person', text: 'When the team is full.', cells: plans.map((plan) => (plan.paid ? plan.each : '$0')) },
+		{ name: 'Run credit', text: 'It pays for computer time.', cells: plans.map((plan) => `$${plan.creditUsd}${plan.paid ? ' a month' : ' once'}`) },
+		{ name: 'Run time for that credit', text: 'An estimate, for the standard computer.', cells: plans.map((plan) => `About ${plan.hours} hours`) },
+		{ name: 'More credit', text: `Add $${WORKSPACE_TOP_UP_MIN_USD} to $${WORKSPACE_TOP_UP_MAX_USD} when you need it.`, cells: true },
+	] },
+	{ title: 'AI employees', rows: [
+		{ name: 'Ready-made and your own', text: 'Start from a role template, or write the instructions.', cells: true },
+		{ name: 'Private chats and group chats', text: 'Mention an employee, and it answers in the thread.', cells: true },
+		{ name: 'Ready-made jobs', text: 'Call follow-up, content, ads, SEO, and questions about a file.', cells: true },
+		{ name: 'Skills', text: 'Your team reviews a skill before a run uses it.', cells: true },
+		{ name: 'An employee in Slack', text: 'With its own name and picture. A Slack admin must agree.', cells: true },
+	] },
+	{ title: 'Apps and AI', rows: [
+		{ name: 'Your own AI key', text: 'One key for the workspace. Your provider bills you.', cells: true },
+		{ name: 'Connected apps', text: 'You give access to each employee, one app at a time.', cells: true },
+		{ name: 'MCP servers', text: 'An owner or admin adds each one.', cells: true },
+	] },
+	{ title: 'Control', rows: [
+		{ name: 'Approval before each run', text: 'A person reads the plan, and says yes or no.', cells: true },
+		{ name: 'Roles', text: 'An owner invites any role. An admin invites members.', cells: true },
+		{ name: 'Spend by person and employee', text: 'Owners and admins see all of it. Members see their own.', cells: true },
+		{ name: 'A daily limit for AI replies', text: 'An owner or admin can change it.', cells: true },
+	] },
+	{ title: 'Help', rows: [
+		{ name: 'Guides', text: 'A guide for every part, and first steps in the app.', cells: true },
+		{ name: 'An engineer who sets it up', text: `For one workflow. Care after that is ${SETUP_PRICE.care} a month.`, cells: `Optional, from ${SETUP_PRICE.from}` },
+	] },
+	{ title: 'Not ready yet', rows: [
+		{ name: 'Schedules for a team', text: 'They work in a personal workspace today.', cells: 'Not in a team workspace yet' },
+		{ name: 'Runs by invited people', text: 'They can chat and use jobs. The host must start a run.', cells: 'Not yet' },
+		{ name: 'Company brain', text: 'Facts about your company, with their sources.', cells: 'Early access, off by default' },
+		{ name: 'Single sign-on', text: 'One sign-in provider for one installation.', cells: 'Only when you run Shiba yourself' },
+	] },
 ];
 const questions = [
-	{ q: 'What does run credit pay for?', a: 'The computer time that a job uses. AI model use is not in it.' },
-	{ q: 'Who pays for the AI model?', a: 'You do. You connect your own key, and pay your AI provider directly.' },
+	{ q: 'What does run credit pay for?', a: 'The computer time that a run uses. AI model use is not in it.' },
+	{ q: `How far does $${WORKSPACE_PLANS.starter.creditUsd} of credit go?`, a: `About ${plans.find((plan) => plan.id === 'starter')?.hours} hours of run time, at about ${money(RUN_HOUR_USD)} an hour. This is an estimate from the current rate. A chat with an employee uses your AI key, and not this credit.` },
+	{ q: 'What happens when the credit is gone?', a: `New runs do not start, and running ones stop. An owner or admin can add $${WORKSPACE_TOP_UP_MIN_USD} to $${WORKSPACE_TOP_UP_MAX_USD} at any time.` },
 	{ q: 'Do I lose the credit that I do not use?', a: 'No. Plan credit that you do not use stays on your account.' },
+	{ q: 'Do I pay for each person or each AI employee?', a: 'No. You pay one price for the company. The plan sets how many people can join.' },
+	{ q: 'Who pays for the AI model?', a: 'You do. You connect your own key, and pay your AI provider directly.' },
+	{ q: 'How does the trial work?', a: `It is ${WORKSPACE_TRIAL_DAYS} days, with $${WORKSPACE_PLANS.trial.creditUsd} of credit and no card. Each workspace gets one trial.` },
+	{ q: 'Can I change or cancel a plan?', a: 'Yes. An owner or admin does it on the billing page.' },
 	{ q: 'Can I run Shiba for free?', a: 'Yes. Shiba is open source, and you can run it in your own Cloudflare account. Hosting and model use still cost money.' },
+	{ q: 'What if you set it up for us?', a: `Setup of one AI workflow starts at ${SETUP_PRICE.from}. Ongoing care is ${SETUP_PRICE.care} a month.` },
 	{ q: 'When can I buy a plan?', a: 'Not yet. Join the early access list, and we will tell you.' },
+];
+const schema = [
+	{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Shiba Cloud pricing', description, url: 'https://tryshiba.dev/pricing/' },
+	{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: questions.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
 ];
 ---
 
@@ -49,44 +117,190 @@ const questions = [
 	schema={schema}
 >
 	<section class="tight" aria-label="Planned prices">
-		<div class="wrap plans4">
-			{plans.map((plan) => (
-				<article class:list={[plan.id === 'business' && 'mid']} aria-labelledby={`plan-${plan.id}`}>
-					<h2 id={`plan-${plan.id}`}>{plan.name}</h2>
-					<p class="big">${plan.priceUsd}<small> {plan.term}</small></p>
-					<p>Up to {plan.maxPeople} people</p>
-					<p class="fine">{plan.credit} of run credit</p>
-				</article>
-			))}
-		</div>
-	</section>
-
-	<section class="tight">
-		<div class="wrap"><h2 class="mb">What each plan has</h2><FactTable label="What each plan has" corner="Part" columns={plans.map((plan) => plan.name)} rows={rows} /></div>
-	</section>
-
-	<section class="tight" aria-labelledby="setup-title">
 		<div class="wrap">
-			<div class="panel setup">
-				<div><h2 id="setup-title">Want us to set it up?</h2><p class="lead">We can set up a ready AI workflow for you from $1,500. Ongoing care is $300 a month.</p></div>
-				<a class="btn quiet" href="https://github.com/opentoolsorg/shiba/issues">Contact us on GitHub</a>
+			<div class="sizer" data-sizer>
+				<label for="people">How many people are in your team?</label>
+				<input id="people" type="range" min="1" max={most + 10} value="8" autocomplete="off" />
+				<output for="people"></output>
+			</div>
+			<div class="tiers">
+				{plans.map((plan) => (
+					<article class:list={['tier', plan.id === 'business' && 'chosen']} aria-labelledby={`plan-${plan.id}`} data-tier={plan.name} data-price={plan.priceUsd} data-max={plan.maxPeople}>
+						<h2 id={`plan-${plan.id}`}>{plan.name}</h2>
+						<p class="whom">{plan.forWhom}</p>
+						<p class="cost">${plan.priceUsd}<small> {plan.paid ? 'a month' : `for ${WORKSPACE_TRIAL_DAYS} days`}</small></p>
+						<a class="btn" href={EARLY_ACCESS} aria-label={`Join the list for ${plan.name}`}>Join the list</a>
+						<ul>
+							<li>Up to {plan.maxPeople} people</li>
+							<li>${plan.creditUsd} of run credit{plan.paid ? ' a month' : ', once'}</li>
+							<li>About {plan.hours} hours of run time</li>
+							<li>{plan.paid ? `${plan.each} for each person in a full team` : 'No card'}</li>
+						</ul>
+					</article>
+				))}
+				<article class="tier bigger" aria-labelledby="plan-bigger" data-tier="bigger">
+					<div>
+						<h2 id="plan-bigger">More than {most} people, or your own systems?</h2>
+						<p class="whom">A Shiba engineer works with your team, and builds an agent for your job. From {SETUP_PRICE.from}, then {SETUP_PRICE.care} a month for care.</p>
+						<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href="/custom-agents/">See custom agents</a></div>
+					</div>
+					<div class="fdes"><Crew coat="engineering" state="asking" /><Crew coat="support" /></div>
+				</article>
 			</div>
 		</div>
 	</section>
 
-	<section class="tight">
+	<section class="tight" aria-labelledby="same-title">
+		<div class="wrap">
+			<div class="top"><h2 id="same-title">Every plan has the same features.</h2><p class="lead">Only the number of people and the credit change.</p></div>
+			<ul class="same">{included.map((item) => <li><span set:html={renderIconSvg(item.icon)} /><b>{item.title}</b><p>{item.text}</p></li>)}</ul>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="bills-title">
+		<div class="wrap">
+			<div class="top"><h2 id="bills-title">Where your money goes.</h2><p class="lead">There are three costs. Only one of them is a bill from us.</p></div>
+			<div class="bills">{bills.map((bill) => <article style={`--tone:var(--tint-${bill.coat})`}><p class="payee">{bill.who}</p><h3>{bill.title}</h3><p>{bill.text}</p></article>)}</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="table-title">
+		<div class="wrap">
+			<h2 class="mb" id="table-title">Compare the plans</h2>
+			<div class="scroll" role="region" aria-labelledby="table-title" tabindex="0">
+				<table class="cmp">
+					<thead><tr><th scope="col"><span class="sr-only">Part</span></th>{plans.map((plan) => <th scope="col">{plan.name}<small>${plan.priceUsd}{plan.paid && ' a month'}</small></th>)}</tr></thead>
+					{table.map((group) => (
+						<tbody>
+							<tr class="band"><th scope="colgroup" colspan={plans.length + 1}>{group.title}</th></tr>
+							{group.rows.map((row) => (
+								<tr>
+									<th scope="row">{row.name}<small>{row.text}</small></th>
+									{row.cells === true
+										? plans.map(() => <td><span class="tick" set:html={renderIconSvg(Tick02Icon)} /><span class="sr-only">Yes</span></td>)
+										: typeof row.cells === 'string'
+											? <td colspan={plans.length} class="note">{row.cells}</td>
+											: row.cells.map((cell) => <td>{cell}</td>)}
+								</tr>
+							))}
+						</tbody>
+					))}
+				</table>
+			</div>
+			<p class="fine after">Run time is an estimate from the current rate. A rate can change. Read the <a href="/docs/product-status/">product status</a> for all limits.</p>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="faq-title">
 		<div class="wrap faq">
-			<h2>About money</h2>
+			<h2 id="faq-title">About money</h2>
 			<div>{questions.map((item, i) => <details open={i === 0}><summary>{item.q}</summary><p>{item.a}</p></details>)}</div>
 		</div>
-		<div class="wrap"><p class="fine own">Running Shiba yourself stays free under its license. See <a href="/licensing/">what the license permits</a> and <a href="/docs/costs/">what it costs to run</a>.</p></div>
+		<div class="wrap"><p class="fine after">Running Shiba yourself stays free under its license. See <a href="/licensing/">what the license permits</a> and <a href="/docs/costs/">what it costs to run</a>.</p></div>
 	</section>
 </SalesPage>
 
+<script>
+	// The slider marks the smallest paid plan that has room for the team.
+	const sizer = document.querySelector<HTMLElement>('[data-sizer]');
+	const input = sizer?.querySelector('input');
+	const output = sizer?.querySelector('output');
+	const tiers = [...document.querySelectorAll<HTMLElement>('[data-tier]')];
+	const paid = tiers.filter((tier) => Number(tier.dataset.price) > 0);
+
+	function fit(): void {
+		if (!input || !output) return;
+		const people = Number(input.value);
+		const tier = paid.find((item) => people <= Number(item.dataset.max));
+		const count = people === 1 ? '1 person' : input.value === input.max ? `${people} people or more` : `${people} people`;
+		const each = tier && (Math.round((Number(tier.dataset.price) / people) * 100) / 100).toFixed(2);
+		output.textContent = tier ? `${count}: ${tier.dataset.tier}, $${each} a month for each person` : `${count}: talk to us`;
+		tiers.forEach((item) => item.classList.toggle('chosen', item === (tier ?? tiers.at(-1))));
+	}
+	input?.addEventListener('input', fit);
+	fit();
+</script>
+
 <style>
-	.setup { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.6rem 3rem; }
-	.setup .lead { margin-top: .8rem; }
-	.setup .btn.quiet { background: var(--card); }
-	@media (hover: hover) { .setup .btn.quiet:hover { background: var(--line); } }
-	.own { margin-top: 1.6rem; }
+	.sizer { display: grid; grid-template-columns: auto minmax(180px, 1fr) minmax(0, 27.5rem); gap: .4rem 1.8rem; align-items: center; margin-bottom: 14px; padding: 1rem 1.6rem; border-radius: 26px; background: var(--panel); }
+	.sizer label { font-weight: 560; }
+	.sizer input { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+	.sizer output { min-height: 1.55em; font-variant-numeric: tabular-nums; }
+	@media (scripting: none) { .sizer { display: none; } }
+
+	.tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+	.tier { display: flex; flex-direction: column; padding: clamp(18px, 2.2vw, 28px); border-radius: 26px; background: var(--panel); transition: background .2s ease, color .2s ease; }
+	.tier h2 { font-size: 1.5rem; font-weight: 560; letter-spacing: -.03em; line-height: 1.2; }
+	.whom { margin-top: .3rem; color: var(--muted); line-height: 1.4; }
+	.tier:not(.bigger) .whom { min-height: 2.8em; }
+	.cost { margin-block: 1.5rem 1.2rem; font-size: clamp(2.5rem, 4.6vw, 3.9rem); font-weight: 550; letter-spacing: -.06em; line-height: 1.05; }
+	.cost small { color: var(--muted); font-size: .98rem; font-weight: 400; letter-spacing: 0; }
+	.tier:not(.bigger) .btn { background: var(--card); color: var(--ink); }
+	.tier ul { margin: 1.3rem 0 0; padding: 0; list-style: none; }
+	.tier li { padding: .7rem 0; border-top: 1px solid var(--line); line-height: 1.35; }
+	.tier li:last-child { padding-bottom: 0; }
+	.chosen:not(.bigger) { background: var(--accent); color: var(--on); }
+	.chosen:not(.bigger) :is(.whom, .cost small) { color: inherit; }
+	.chosen:not(.bigger) .btn { background: var(--on); color: var(--accent); }
+	.chosen:not(.bigger) li { border-color: color-mix(in srgb, var(--on) 32%, transparent); }
+
+	.bigger { flex-direction: row; grid-column: 1 / -1; align-items: flex-end; justify-content: space-between; gap: 1rem 3rem; overflow: hidden; padding: 0 clamp(18px, 4vw, 56px); background: var(--tint-engineering); }
+	.bigger > div:first-child { flex: 1; align-self: center; max-width: 44rem; padding-block: clamp(22px, 3vw, 40px); }
+	.bigger h2 { font-size: clamp(1.7rem, 2.6vw, 2.3rem); letter-spacing: -.04em; line-height: 1.1; }
+	.bigger .whom { margin-top: .7rem; color: var(--tint-ink); line-height: 1.5; }
+	.bigger .row { margin-top: 1.3rem; }
+	.bigger .btn.quiet { background: var(--card); }
+	.bigger.chosen { box-shadow: inset 0 0 0 3px var(--accent); }
+	.fdes { display: flex; flex: none; align-items: flex-end; width: 290px; margin-bottom: -5px; }
+	.fdes > :global(*) { flex: 1 1 0; margin-inline: -3%; }
+	.fdes > :global(:first-child) { flex-grow: 1.35; z-index: 1; }
+	@media (hover: hover) {
+		.tier:not(.bigger, .chosen) .btn:hover, .bigger .btn.quiet:hover { background: var(--line); }
+		.chosen:not(.bigger) .btn:hover { background: var(--soft); color: var(--link); }
+	}
+
+	.same { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.2rem 1.6rem; margin: 0; padding: 0; list-style: none; }
+	.same span { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: .8rem; border-radius: 14px; background: var(--soft); }
+	.same :global(svg) { width: 24px; height: 24px; }
+	.same b { font-size: 1.12rem; font-weight: 560; letter-spacing: -.015em; }
+	.same p { color: var(--muted); line-height: 1.45; }
+
+	.bills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+	.bills article { display: flex; flex-direction: column; min-height: 250px; padding: clamp(20px, 2.4vw, 32px); border-radius: 28px; background: var(--tone); }
+	.bills p { color: var(--tint-ink); }
+	.bills .payee { margin-bottom: auto; padding-bottom: 1.6rem; color: var(--ink); }
+	.bills h3 { margin-bottom: .4rem; font-size: clamp(1.6rem, 2.6vw, 2.2rem); letter-spacing: -.04em; line-height: 1.1; }
+
+	/* The words for screen readers must not widen the page. */
+	.scroll { position: relative; }
+	.cmp { min-width: 760px; table-layout: fixed; }
+	.cmp th:first-child { width: 40%; }
+	.cmp small { display: block; color: var(--muted); font-size: .92rem; font-weight: 400; line-height: 1.4; }
+	.cmp tbody th { color: var(--ink); }
+	.cmp :is(td, thead th:not(:first-child)) { text-align: center; }
+	.cmp .band th { padding-top: 2.4rem; font-size: 1.3rem; font-weight: 560; letter-spacing: -.025em; }
+	.cmp .note { color: var(--muted); }
+	.tick { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--oksoft); color: var(--ok); vertical-align: middle; }
+	.tick :global(svg) { width: 17px; height: 17px; }
+	.after { margin-top: 1.4rem; }
+
+	@media (max-width: 1100px) {
+		.sizer { grid-template-columns: minmax(0, 1fr); }
+		.tiers, .same { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 760px) {
+		.bills { grid-template-columns: minmax(0, 1fr); }
+		.bills article { min-height: 0; }
+		.bigger { flex-direction: column; align-items: stretch; gap: 0; padding-inline: 20px; }
+		.fdes { width: min(260px, 80%); margin-inline: auto; }
+		.cmp { min-width: 640px; }
+		.cmp th:first-child { width: 210px; }
+		.cmp .band th { position: static; }
+	}
+	@media (max-width: 640px) {
+		.tiers { grid-template-columns: minmax(0, 1fr); }
+		.tier { border-radius: 24px; }
+		.tier:not(.bigger) .whom { min-height: 0; }
+		.same { gap: 1.6rem 1.2rem; }
+	}
 </style>

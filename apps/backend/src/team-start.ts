@@ -1,4 +1,4 @@
-import { STARTER_PACKS, type TeamStartStatus } from "@shiba/shared";
+import { STARTER_PACKS, type TeamStartStatus, withoutBusinessRules } from "@shiba/shared";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
 import { readTogether } from "./d1-read-together.js";
 import type { Env } from "./env.js";
@@ -62,7 +62,7 @@ export async function readTeamStart(
     invited: Boolean(facts?.invited),
     managers: managers.results.map((row) => row.user_id),
     ...(business === undefined ? {} : { business }),
-    guidance: { instructions: Boolean(behaviour.instructions.trim()), voice: Boolean(behaviour.brand.voice?.trim()) },
+    guidance: { instructions: Boolean(withoutBusinessRules(behaviour.instructions)), voice: Boolean(behaviour.brand.voice?.trim()) },
     starterEmployees: Object.fromEntries(starters.results.map((row) => [row.slug, row.active ? "active" : "removed"])),
   };
 }

@@ -1,0 +1,17 @@
+{
+  "id": "viewing-notes-writer",
+  "name": "Viewing Notes Writer",
+  "roleTemplateId": "operations",
+  "description": "Turn notes from a viewing or an inspection into messages and next steps.",
+  "categories": [
+    "ops",
+    "sales"
+  ],
+  "appearance": "🔑",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

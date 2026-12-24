@@ -1,6 +1,8 @@
 /** Authenticated, versioned skill library. Source URLs are provenance only. */
 import { useEffect, useEffectEvent, useRef, useState, type JSX } from "react";
-import { teamWorkspaceHeaders, TeamWorkspaceRequestError } from "../team-workspaces-client";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
+import { reuseSame } from "../same-answer";
+import { teamWorkspaceHeaders, teamWorkspaceRequest, TeamWorkspaceRequestError } from "../team-workspaces-client";
 import type { LibrarySkillCard, SavedSkill } from "../saved";
 import { SkillLibraryCards } from "./SkillLibraryCards";
 import {
@@ -66,6 +68,7 @@ function PersonalSkillsView({ embedded, scope, onNavigate }: { embedded: boolean
 }
 
 interface TeamSkillVersion { version: number; name: string; instructions: string }
+const PAGE_SIZE = 25;
 const TEAM_FIELD = "min-h-11 w-full rounded-(--radius-control) border border-(--input-border) bg-(--input) px-3 py-2 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const QUIET = "inline-flex min-h-11 items-center rounded-md px-2 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) hover:underline disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const CONTROL = `${viewButtonClass} disabled:cursor-not-allowed disabled:opacity-50`;
@@ -80,11 +83,25 @@ function teamSkillState(skill: SavedSkill): string {
   ].join(" · ");
 }
 
+interface KeptSkills { skills: SavedSkill[]; cursor: string | null }
+const memoryKeyOf = (actorId: string | undefined, workspaceId: string) => `team-skills:${actorId ?? ""}:${workspaceId}`;
+
+/** Reads the first page before the person opens a team's Skills. */
+export function readTeamSkillsAhead(actorId: string, workspaceId: string, signal: AbortSignal): Promise<void> {
+  return readAhead(memoryKeyOf(actorId, workspaceId), signal, async (): Promise<KeptSkills> => {
+    const body = await teamWorkspaceRequest<{ skills: SavedSkill[]; nextCursor?: string }>(`/api/skills?limit=${PAGE_SIZE}`, { headers: teamWorkspaceHeaders(workspaceId), signal });
+    if (!Array.isArray(body.skills)) throw new Error("Invalid skill response.");
+    return { skills: body.skills, cursor: body.nextCursor ?? null };
+  });
+}
+
 /** Team drafts never enter the legacy module-global personal skill cache. */
 function TeamSkillReview({ page, workspaceId, actorId, isCurrent, canManage }: { page: SkillsPageFrame; workspaceId: string; actorId?: string; isCurrent: () => boolean; canManage: boolean }): JSX.Element {
   const nameInput = useRef<HTMLInputElement>(null);
-  const [skills, setSkills] = useState<SavedSkill[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const memoryKey = memoryKeyOf(actorId, workspaceId);
+  const [kept] = useState(() => recallAnswer<KeptSkills>(memoryKey));
+  const [skills, setSkills] = useState<SavedSkill[]>(kept?.skills ?? []);
+  const [cursor, setCursor] = useState<string | null>(kept?.cursor ?? null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -127,10 +144,10 @@ function TeamSkillReview({ page, workspaceId, actorId, isCurrent, canManage }: {
     const epoch = ++requestEpoch.current;
     setLoading(true);
     try {
-      const body = await request<{ skills: SavedSkill[]; nextCursor?: string }>(`/api/skills?limit=25${nextCursor ? `&cursor=${encodeURIComponent(nextCursor)}` : ""}`);
+      const body = await request<{ skills: SavedSkill[]; nextCursor?: string }>(`/api/skills?limit=${PAGE_SIZE}${nextCursor ? `&cursor=${encodeURIComponent(nextCursor)}` : ""}`);
       if (!active() || epoch !== requestEpoch.current) return;
       if (!Array.isArray(body.skills)) throw new Error("Invalid skill response.");
-      setSkills((previous) => nextCursor ? [...new Map([...previous, ...body.skills].map((skill) => [skill.id, skill])).values()] : body.skills);
+      setSkills((previous) => nextCursor ? [...new Map([...previous, ...body.skills].map((skill) => [skill.id, skill])).values()] : reuseSame(previous, body.skills));
       setCursor(typeof body.nextCursor === "string" ? body.nextCursor : null); setError(null);
     } catch (cause) {
       if (active() && epoch === requestEpoch.current) { setSkills([]); setCursor(null); setHistory(null); setError(cause instanceof Error ? cause.message : "Skills unavailable."); }
@@ -143,6 +160,12 @@ function TeamSkillReview({ page, workspaceId, actorId, isCurrent, canManage }: {
     return () => { alive.current = false; requestEpoch.current++; historyEpoch.current++; abort.abort(); };
     // A keyed mount owns the workspace's local data and all pending requests.
   }, []);
+
+  // The next visit loads one page again, so only one page is kept.
+  useEffect(() => {
+    if (error) forgetAnswers(memoryKey);
+    else if (!loading && skills.length <= PAGE_SIZE) keepAnswer(memoryKey, { skills, cursor });
+  }, [memoryKey, skills, cursor, loading, error]);
 
   const perform = async (operation: () => Promise<void>) => {
     if (!active() || pending.current) return;
@@ -244,7 +267,7 @@ function TeamSkillReview({ page, workspaceId, actorId, isCurrent, canManage }: {
           <h2 id="team-saved-skills" className="text-sm font-semibold">Saved skills</h2>
           <button type="button" className={QUIET} disabled={busy || loading} onClick={() => { setHistory(null); void load(); }}>Refresh<span className="sr-only"> skills</span></button>
         </div>
-        {loading && skills.length === 0 ? <p role="status" className="text-[13px] text-(--muted-foreground-2)">Loading skills…</p>
+        {loading && !kept && skills.length === 0 ? <p role="status" className="text-[13px] text-(--muted-foreground-2)">Loading skills…</p>
           : skills.length === 0 ? (error ? null : <EmptyState framed title="No skills yet" description="Write down one way of working, such as how to answer a complaint." />)
           : <ListGroup aria-label="Saved skills">{skills.map((skill) => {
             const next = decision(skill);

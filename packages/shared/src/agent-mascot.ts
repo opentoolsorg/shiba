@@ -122,6 +122,22 @@ const TEMPLATE_LOOKS: Record<string, AgentMascotLook> = {
   "customer-reply-writer": { shape: "round", color: COATS.support, eyes: "big", acc: "headset" },
   "review-reply-writer": { shape: "bean", color: COATS.support, eyes: "star", acc: "check" },
   "quote-follow-up-writer": { shape: "hex", color: COATS.sales, eyes: "pill", acc: "clipboard" },
+  "social-post-writer": { shape: "squircle", color: COATS.marketing, eyes: "star", acc: "megaphone" },
+  "enquiry-reply-writer": { shape: "round", color: COATS.sales, eyes: "happy", acc: "headset" },
+  "estimate-writer": { shape: "hex", color: APP_COATS.finance, eyes: "squint", acc: "list" },
+  "payment-reminder-writer": { shape: "bean", color: APP_COATS.finance, eyes: "pill", acc: "clipboard" },
+  "client-update-writer": { shape: "capsule", color: COATS.operations, eyes: "happy", acc: "pen" },
+  "document-request-writer": { shape: "squircle", color: COATS.operations, eyes: "pill", acc: "list" },
+  "listing-writer": { shape: "pebble", color: COATS.marketing, eyes: "big", acc: "pen" },
+  "viewing-notes-writer": { shape: "egg", color: COATS.sales, eyes: "wink", acc: "clipboard" },
+  "front-desk-writer": { shape: "cloud", color: COATS.support, eyes: "happy", acc: "headset" },
+  "notice-writer": { shape: "pebble", color: COATS.operations, eyes: "big", acc: "megaphone" },
+  "procedure-writer": { shape: "hex", color: COATS.operations, eyes: "squint", acc: "check" },
+  "lesson-planner": { shape: "egg", color: APP_COATS.product, eyes: "star", acc: "pen" },
+  "itinerary-writer": { shape: "pebble", color: COATS.support, eyes: "wink", acc: "compass" },
+  "supplier-message-writer": { shape: "bean", color: COATS.operations, eyes: "wink", acc: "list" },
+  "job-ad-writer": { shape: "round", color: APP_COATS.hr, eyes: "happy", acc: "pen" },
+  "notes-to-tasks-writer": { shape: "squircle", color: COATS.operations, eyes: "squint", acc: "check" },
 };
 
 /**

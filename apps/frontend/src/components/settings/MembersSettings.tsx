@@ -1,10 +1,9 @@
 import type { JSX } from "react";
 import { ReadBoundary, SettingsCard, SettingsNote, SettingsPageFrame, UnavailableState, settingsActionClass } from "./SettingsPageChrome";
-import { useSettingsRead } from "./settings-read";
-import { formatDay, readWorkspaceDetail } from "./WorkspaceSettings";
+import { formatDay, useWorkspaceDetail } from "./WorkspaceSettings";
 
 function TeamMembers({ workspaceId, actorId, onOpenTeam }: { workspaceId: string; actorId?: string | null; onOpenTeam: () => void }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
+  const { state, reload } = useWorkspaceDetail(workspaceId);
   const actor = actorId?.trim().toLowerCase();
   return (
     <ReadBoundary state={state} onRetry={reload} what="Members">

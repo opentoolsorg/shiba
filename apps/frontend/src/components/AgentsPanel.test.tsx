@@ -561,7 +561,7 @@ describe("AgentsPanel", () => {
     });
 
     it("shows the job from the hire answer when the role names another department", () => {
-      const instructions = hireInstructions("I answer customer tickets about late orders and refunds every day.", "support");
+      const instructions = hireInstructions("I answer customer tickets about late orders and refunds every day.");
       panel({ agents: [
         person("moved", "Lou", { roleTemplateId: "support", department: "operations", instructions }),
         person("same", "Ada", { roleTemplateId: "support", department: "support", instructions }),

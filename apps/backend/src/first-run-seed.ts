@@ -34,8 +34,8 @@ function templateById(id: string) {
   return found;
 }
 
-/** A catalog template as a new employee. It has no tools and no connected app. */
-export function employeeFromTemplate(id: string): { slug: string; config: CustomAgentConfig } {
+/** A catalog template as a new employee, with one message to try it with. It has no tools and no connected app. */
+export function employeeFromTemplate(id: string, sample?: string): { slug: string; config: CustomAgentConfig } {
   const template = templateById(id);
   return {
     slug: template.id,
@@ -45,6 +45,7 @@ export function employeeFromTemplate(id: string): { slug: string; config: Custom
       harness: template.harness ?? "opencode",
       ...(template.appearance ? { emoji: template.appearance } : {}),
       ...(template.roleTemplateId ? { roleTemplateId: template.roleTemplateId } : {}),
+      ...(sample ? { starterMessages: [sample] } : {}),
     },
   };
 }
@@ -87,7 +88,7 @@ const CHIEF_OF_STAFF: { slug: string; config: CustomAgentConfig } = {
 };
 
 function starterRoster(): { slug: string; config: CustomAgentConfig }[] {
-  return [CHIEF_OF_STAFF, ...STARTER_TEMPLATE_IDS.map(employeeFromTemplate)];
+  return [CHIEF_OF_STAFF, ...STARTER_TEMPLATE_IDS.map((id) => employeeFromTemplate(id))];
 }
 
 export function seedWorkspaceName(user: string): string {

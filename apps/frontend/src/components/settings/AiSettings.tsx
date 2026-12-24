@@ -4,15 +4,14 @@ import { UsageBreakdownCard } from "../UsageBreakdownCard";
 import { WorkspaceAiPanel } from "../WorkspaceAiPanel";
 import { WorkspaceBillingCard } from "../WorkspaceBillingCard";
 import { ReadBoundary, SettingsPageFrame, settingsActionClass } from "./SettingsPageChrome";
-import { useSettingsRead } from "./settings-read";
-import { readWorkspaceDetail } from "./WorkspaceSettings";
+import { useWorkspaceDetail } from "./WorkspaceSettings";
 
 function More({ children }: { children: ReactNode }): JSX.Element {
   return <div className="flex flex-wrap gap-2">{children}</div>;
 }
 
 function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee, onOpenHome }: { workspaceId: string; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void; onOpenHome?: () => void }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
+  const { state, reload } = useWorkspaceDetail(workspaceId);
   return (
     <ReadBoundary state={state} onRetry={reload} what="AI and spending">
       {(workspace) => {

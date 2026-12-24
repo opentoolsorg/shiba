@@ -8,7 +8,7 @@ export const FIRST_WORK: Record<FirstWorkId, { choice: string; starter: string; 
   ad_report: { choice: "Read ad results", starter: "Read ad results", result: "Give an ad export. See what changed for each campaign." },
   seo_brief: { choice: "Improve a web page", starter: "Improve a web page", result: "Give a page and a search phrase. Get a brief for your writer." },
   meeting_prep: { choice: "Prepare for a meeting", starter: "Prepare for a meeting", result: "Give an invite and your notes. Get one page before the call." },
-  chat: { choice: "Something else", starter: "Something else", result: "Tell an AI employee what you need, in your own words." },
+  chat: { choice: "Ask an AI employee", starter: "Ask an AI employee", result: "Open a chat and pick the example, or write your own message. You get a draft to check." },
 };
 
 type StarterJob = Exclude<FirstWorkId, "chat">;

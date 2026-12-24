@@ -633,7 +633,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     await waitFor(() => expect(document.querySelector('aside[aria-label="Agents"]')).not.toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Show Finance Auditor threads" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(screen.getByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
@@ -1573,6 +1573,15 @@ describe("app Work and Threads routing", () => {
     await openList();
     fireEvent.click(within(phoneList()!).getByRole("button", { name: /Default session/ }));
     await waitFor(() => expect(phoneList()).toBeNull());
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) =>
+      String(url) === "/api/sessions" && options?.method === "POST"
+        ? Response.json({ session: { id: "12121212-1212-4212-8212-121212121212", name: "New chat", agentName: "web:test-operator:new", updatedAt: 1 } })
+        : originalFetch(url, options)));
+    await openList();
+    fireEvent.click(within(phoneList()!).getByRole("button", { name: "New chat" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe("12121212-1212-4212-8212-121212121212"));
+    expect(phoneList()).toBeNull();
   });
 
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
@@ -2483,6 +2492,33 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await screen.findByRole("button", { name: "What it may do" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", builder.id));
   }, 15_000);
+
+  it("shows a new hire's own message box before the list of employees comes back", async () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const scout = { id: "cag-scout", slug: "scout", version: 1, config: { name: "Scout", instructions: "Review the supplied data.", harness: "opencode" } };
+    let hired = false;
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/sessions" && options?.method === "POST") return Response.json({ session: { id: "12121212-1212-4212-8212-121212121212", name: "Scout", agentName: "scout-agent", updatedAt: 1, metadata: { customAgentId: scout.id } } });
+      if (path !== "/api/custom-agents") return originalFetch(url, options);
+      if (options?.method === "POST") {
+        hired = true;
+        return Response.json({ agent: scout }, { status: 201 });
+      }
+      return hired ? new Promise<Response>(() => {}) : Response.json({ agents: [] });
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More options" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Scout" } });
+    fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: scout.config.instructions } });
+    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
+    await screen.findByRole("button", { name: "Rename thread" });
+    expect(screen.getByRole("textbox", { name: "Runtime message" })).toBeTruthy();
+    expect(screen.queryByRole("form", { name: "Chat composer" })).toBeNull();
+  });
 
   it("lists the Agents pages beside the personal landing", async () => {
     window.history.replaceState(null, "", "/");

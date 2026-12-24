@@ -83,7 +83,7 @@ async function readConnections(workspaceId: string | undefined, signal: AbortSig
 }
 
 export function ConnectionsSettings({ workspaceId, onOpenIntegrations }: { workspaceId?: string; onOpenIntegrations?: () => void }): JSX.Element {
-  const { state, reload } = useSettingsRead((signal) => readConnections(workspaceId, signal), workspaceId ?? "personal");
+  const { state, reload } = useSettingsRead((signal) => readConnections(workspaceId, signal), workspaceId ?? "personal", `settings-connections:${workspaceId ?? "personal"}`);
   const scopeLabel = workspaceId ? "shared with this workspace" : "owned by you";
   return (
     <SettingsPageFrame title="Connections" description={`App accounts ${scopeLabel}, with the state the connector service reports for each.`}>

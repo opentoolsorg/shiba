@@ -5,27 +5,6 @@ import { CREW } from './crew';
 
 export const crewName = (coat: Coat): string => CREW.find((c) => c.id === coat)?.name ?? 'Shiba';
 
-export interface BoardJob {
-	id: string;
-	coat: Coat;
-	name: string;
-	/** The column that the job starts in. */
-	at: 0 | 1 | 2;
-	/** Jobs in the first column have a plan that waits for a yes. */
-	plan?: string[];
-}
-export const BOARD_COLUMNS: { name: string; note: string; state: CrewState }[] = [
-	{ name: 'Needs you', note: 'Plan is ready', state: 'asking' },
-	{ name: 'Working', note: 'Doing the work', state: 'thinking' },
-	{ name: 'Done', note: 'Ready for your check', state: 'done' },
-];
-export const BOARD_JOBS: BoardJob[] = [
-	{ id: 'report', coat: 'marketing', name: 'Client report', at: 0, plan: ['Read the notes for this month', 'Write one page for the client', 'Mark numbers with no source'] },
-	{ id: 'products', coat: 'operations', name: 'Product list check', at: 0, plan: ['Compare the export with the checklist', 'List what is missing', 'Draft a fix for each gap'] },
-	{ id: 'settings', coat: 'engineering', name: 'Settings bug', at: 1 },
-	{ id: 'supplier', coat: 'research', name: 'Supplier choice', at: 2 },
-];
-
 export type JobResult =
 	| { kind: 'lines'; lines: [name: string, text: string][] }
 	| { kind: 'bars'; bars: { name: string; value: string; share: number; best?: boolean }[] }

@@ -1,0 +1,17 @@
+{
+  "id": "enquiry-reply-writer",
+  "name": "Enquiry Reply Writer",
+  "roleTemplateId": "sales",
+  "description": "Answer new enquiries and booking questions, with the right questions back.",
+  "categories": [
+    "ops",
+    "sales"
+  ],
+  "appearance": "📩",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

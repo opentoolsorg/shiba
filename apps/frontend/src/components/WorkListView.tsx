@@ -1,6 +1,7 @@
 import { ChevronDown, ListChecks } from "lucide-react";
 import { type JSX, type KeyboardEvent, useState } from "react";
 import { isRoomTask, teamWorkReviewerActor, type TeamWorkItem, type TeamWorkReviewerCandidate } from "../team-work-items";
+import { useRowLimit } from "../row-limit";
 import type { TaskDetailAgent } from "./TaskDetailPanel";
 import { viewButtonClass } from "./ui/ViewChrome";
 import { sortByWorkOrder } from "./work-order";
@@ -201,6 +202,7 @@ export function WorkListView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const visible = sortByWorkOrder(tasks.filter((task) => !task.archived));
+  const rowLimit = useRowLimit(visible.length);
   const searchText = query.trim();
 
   if (error) {
@@ -316,7 +318,7 @@ export function WorkListView({
             </button>
             {open ? (
               <ul id={listId} aria-label={group.label}>
-                {rows.slice(0, limit).map((task) => {
+                {rows.slice(0, Math.min(limit, rowLimit)).map((task) => {
                   const selected = task.id === selectedId;
                   const done = group.id === "done";
                   const planning = workListGroup(task.status);
