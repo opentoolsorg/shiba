@@ -3,7 +3,7 @@
  * goes to the Worker once and never comes back; this panel sees its last four
  * characters at most, and a member sees none of it.
  */
-import { type FormEvent, type JSX, useCallback, useEffect, useId, useState } from "react";
+import { type FormEvent, type JSX, useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ORG_MODEL_PROVIDER_LABELS,
   ORG_MODEL_PROVIDERS,
@@ -12,6 +12,7 @@ import {
   WORKSPACE_AI_MAX_DAILY_REPLIES,
   type WorkspaceAiStatus,
 } from "@shiba/shared";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { LoadErrorState } from "./LoadErrorState";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
@@ -52,6 +53,14 @@ function formFor(status: WorkspaceAiStatus, provider: OrgModelProvider): Form {
   };
 }
 
+const memoryKeyOf = (workspaceId: string) => `workspace-ai:${workspaceId}`;
+
+async function readStatus(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceAiStatus> {
+  return (await teamWorkspaceRequest<{ settings: WorkspaceAiStatus }>(`${API}/settings`, { headers: teamWorkspaceHeaders(workspaceId), signal })).settings;
+}
+export const readWorkspaceAiAhead = (workspaceId: string, signal: AbortSignal) =>
+  readAhead(memoryKeyOf(workspaceId), signal, () => readStatus(workspaceId, signal));
+
 export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithEmployee, onOpenHome }: {
   workspaceId: string;
   canManage: boolean;
@@ -64,8 +73,12 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
 }): JSX.Element {
   const titleId = useId();
   const limitHintId = useId();
-  const [status, setStatus] = useState<WorkspaceAiStatus | null>(null);
-  const [form, setForm] = useState<Form | null>(null);
+  const [status, setStatus] = useState<WorkspaceAiStatus | null>(() => recallAnswer(memoryKeyOf(workspaceId)) ?? null);
+  const [form, setForm] = useState<Form | null>(() => status && formFor(status, status.provider ?? ORG_MODEL_PROVIDERS[0]));
+  /** The person typed in the form, so an answer that was still on its way must not replace their text. */
+  const typed = useRef(false);
+  /** Counts the saves and removals. A read that started before one of them is older, so its answer is dropped. */
+  const changes = useRef(0);
   const [busy, setBusy] = useState<"test" | "save" | "remove" | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -76,20 +89,30 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
     [workspaceId],
   );
   const show = useCallback((next: WorkspaceAiStatus) => {
+    keepAnswer(memoryKeyOf(workspaceId), next);
+    typed.current = false;
     setStatus(next);
     setForm(formFor(next, next.provider ?? ORG_MODEL_PROVIDERS[0]));
     setLoadError(null);
-  }, []);
+  }, [workspaceId]);
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      const started = changes.current;
       try {
-        const { settings } = await request<{ settings: WorkspaceAiStatus }>("/settings", { signal });
-        if (!signal?.aborted) show(settings);
+        const settings = await readStatus(workspaceId, signal);
+        if (signal?.aborted || started !== changes.current) return;
+        if (typed.current) {
+          keepAnswer(memoryKeyOf(workspaceId), settings);
+          setStatus(settings);
+          setLoadError(null);
+        } else show(settings);
       } catch (cause) {
-        if (!signal?.aborted) setLoadError(cause instanceof Error ? cause.message : "The AI settings are unavailable.");
+        if (signal?.aborted || started !== changes.current) return;
+        forgetAnswers(memoryKeyOf(workspaceId));
+        setLoadError(cause instanceof Error ? cause.message : "The AI settings are unavailable.");
       }
     },
-    [request, show],
+    [workspaceId, show],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -98,6 +121,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   }, [load]);
 
   const act = async (action: "test" | "save" | "remove", work: () => Promise<ActionResult>) => {
+    if (action !== "test") changes.current++;
     setBusy(action);
     setResult(null);
     try {
@@ -133,6 +157,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
     const openDetails = status.provider !== null || WORKSPACE_AI_DEFAULT_MODELS[form.provider] === null;
     const ready = (stored !== undefined || apiKey !== "") && form.model.trim() !== "";
     const set = (change: Partial<Form>) => {
+      typed.current = true;
       setResult(null);
       setForm({ ...form, ...change });
     };
@@ -208,6 +233,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
               value={form.provider}
               disabled={busy !== null}
               onChange={(event) => {
+                typed.current = true;
                 setResult(null);
                 setForm({ ...formFor(status, event.target.value as OrgModelProvider), dailyReplyLimit: form.dailyReplyLimit });
               }}

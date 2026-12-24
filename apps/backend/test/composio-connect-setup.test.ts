@@ -164,6 +164,61 @@ describe("Composio catalog browsing", () => {
   });
 });
 
+describe("Composio catalog speed", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("asks for accounts, apps and setup at the same time", async () => {
+    const waiting: Array<() => void> = [], asked: string[] = [];
+    const provider = createConnectorProvider(env, { fetchImpl: async (input) => {
+      asked.push(new URL(String(input)).pathname);
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return Response.json({ items: [], next_cursor: null });
+    } });
+    const page = provider.listCatalog({ userId: "alice", limit: 50 });
+    await vi.waitFor(() => expect([...asked].sort()).toEqual(["/auth_configs", "/connected_accounts", "/toolkits"]));
+    for (const answer of waiting) answer();
+    expect(await page).toMatchObject({ items: [] });
+  });
+
+  it("answers a search that finds nothing without waiting for the setup state", async () => {
+    const fake = fakeComposio({ toolkits: [], configPage: () => new Promise<Response>(() => {}) as unknown as Response });
+    expect(await fake.provider.listCatalog({ userId: "alice", limit: 50, query: "nothing" })).toMatchObject({ items: [], hasMore: false });
+  });
+
+  it("reads the shared lists again only after their time, but the accounts every time", async () => {
+    vi.useFakeTimers();
+    const fake = fakeComposio({ toolkits: [oauthApp("app")] });
+    const reads = () => ["/connected_accounts", "/toolkits", "/auth_configs"].map((path) => fake.of(path, "GET").length);
+    await only(fake);
+    await fake.provider.listCatalog({ userId: "bob", limit: 50 });
+    expect(reads()).toEqual([2, 1, 1]);
+    vi.advanceTimersByTime(60_001);
+    await only(fake);
+    expect(reads()).toEqual([3, 1, 2]);
+    vi.advanceTimersByTime(10 * 60_000);
+    await only(fake);
+    expect(reads()).toEqual([4, 2, 3]);
+  });
+
+  it("does not reuse a search or a failed read", async () => {
+    let fail = true;
+    const fake = fakeComposio({ toolkits: [oauthApp("app")], configs: [config("app", "ac_1", "OAUTH2")], configPage: () => fail ? new Response("private", { status: 500 }) : Response.json({ items: [config("app", "ac_1", "OAUTH2")], next_cursor: null }) });
+    expect((await only(fake)).setupState).toBe("unverified");
+    fail = false;
+    expect((await only(fake)).setupState).toBe("ready");
+    for (let search = 0; search < 2; search += 1) await fake.provider.listCatalog({ userId: "alice", limit: 50, query: "app" });
+    expect(fake.of("/toolkits", "GET")).toHaveLength(3);
+  });
+
+  it("shows a new auth config on the next read", async () => {
+    const fake = fakeComposio({ toolkits: [managedApp("app")] });
+    await only(fake);
+    await fake.provider.beginConnect({ ...CONNECT, providerKey: "app" });
+    await only(fake);
+    expect(fake.of("/auth_configs", "GET").filter((call) => !call.params.has("toolkit_slug"))).toHaveLength(2);
+  });
+});
+
 describe("Composio first connect", () => {
   it("creates the shared OAuth config once and links in the same call", async () => {
     const fake = fakeComposio({ toolkits: [managedApp("app")] });

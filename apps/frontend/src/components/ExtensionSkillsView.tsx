@@ -25,6 +25,7 @@ import {
   restoreExtensionSkill,
   updateExtensionSkill,
 } from "../extension-skills";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
 import { SkillsPage, type SkillsPageFrame } from "./SkillsPage";
 import { primaryButtonClass } from "./ui/button-classes";
 import { EmptyState, type Scope } from "./ui/ContextPanel";
@@ -51,6 +52,11 @@ interface DialogState {
   skill?: ExtensionSkillRecord;
 }
 
+const memoryKeyOf = (workspaceId: string | undefined, view: ExtensionSkillView) => `extension-skills:${workspaceId ?? "personal"}:${view}`;
+
+/** Reads a person's own skills before they open Skills. */
+export const readSkillsAhead = (signal: AbortSignal) =>
+  readAhead(memoryKeyOf(undefined, "personal"), signal, () => fetchExtensionSkills("personal", { signal }));
 
 export function ExtensionSkillsView({
   page,
@@ -64,8 +70,9 @@ export function ExtensionSkillsView({
   canManage?: boolean;
 } = {}): JSX.Element {
   const [view, setView] = useState<ExtensionSkillView>(workspaceId || scope === "workspace" ? "workspace" : "personal");
-  const [skills, setSkills] = useState<ExtensionSkillRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const memoryKey = memoryKeyOf(workspaceId, view);
+  const [skills, setSkills] = useState<ExtensionSkillRecord[]>(() => recallAnswer(memoryKey) ?? []);
+  const [loading, setLoading] = useState(() => !recallAnswer(memoryKey));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -77,15 +84,18 @@ export function ExtensionSkillsView({
   const requestScope = () => ({ workspaceId, signal: controller.current.signal });
   useEffect(() => { const abort = new AbortController(); controller.current = abort; return () => { abort.abort(); }; }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opening = false) => {
     const generation = ++loadGeneration.current;
-    setLoading(true);
+    const last = opening ? recallAnswer<ExtensionSkillRecord[]>(memoryKey) : undefined;
+    if (last) setSkills(last);
+    setLoading(!last);
     setLoadError(null);
     try {
       const rows = await fetchExtensionSkills(view, { workspaceId, signal: controller.current.signal });
-      if (generation === loadGeneration.current) setSkills(rows);
+      if (generation === loadGeneration.current) { keepAnswer(memoryKey, rows); setSkills(rows); }
     } catch (cause) {
       if (generation === loadGeneration.current) {
+        forgetAnswers(memoryKey);
         setSkills([]);
         setDialog(null);
         setLoadError(cause instanceof Error ? cause.message : "Skills could not be loaded.");
@@ -93,10 +103,10 @@ export function ExtensionSkillsView({
     } finally {
       if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [view, workspaceId]);
+  }, [view, workspaceId, memoryKey]);
 
   useEffect(() => {
-    void load();
+    void load(true);
     return () => {
       loadGeneration.current += 1;
     };

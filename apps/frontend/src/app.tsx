@@ -356,10 +356,10 @@ const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
 export function preloadAppViews(): Promise<void> {
   return preloadViews([
     AccessRequestsCard, AgentDetailsPanel, AgentsPanel, BotRuntimeChat, ChatsPanel, ConnectModelDialog,
-    CustomAgentsView, EmployeeOnboarding, FirstRunSetup, FirstRunThreadGuide, InviteTeamCard, MailboxPanel,
-    MemoryPanel, PullRequestCard, ReviewFindings, RunProgressCard, SessionsSidebar, SettingsPage,
-    SettingsPanel, ShortcutsDialog, StepTimeline, TaskComposer, TaskConversationCard, TaskHistory,
-    TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
+    CustomAgentsView, DashboardView, EmployeeOnboarding, FilesView, FirstRunSetup, FirstRunThreadGuide,
+    IntegrationsView, InviteTeamCard, LibraryView, MailboxPanel, MemoryPanel, NeedsYouView, PullRequestCard, ReviewFindings,
+    RunProgressCard, SessionsSidebar, SettingsPage, SettingsPanel, ShortcutsDialog, SkillsView, StepTimeline,
+    TaskComposer, TaskConversationCard, TaskHistory, TeamStartCard, UiBlockQuestions, WorkView, ...RAIL_PARTS, ...THREAD_PAGE,
   ]);
 }
 
@@ -1541,6 +1541,19 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   useEffect(() => {
     if (accessVerified) return whenIdle(() => void preloadAppViews());
   }, [accessVerified]);
+  // Someone with neither a team nor private data has nothing to read yet.
+  const readAheadFor = accessVerified && (teamWorkspaceId || privateDataEnabled) ? orchestratorName?.trim().toLowerCase() : undefined;
+  useEffect(() => {
+    if (!readAheadFor) return;
+    const controller = new AbortController();
+    const cancel = whenIdle(() => void preloadAppViews().then(async () => {
+      // A tab that nobody looks at does not ask for pages that nobody opens.
+      if (controller.signal.aborted || document.hidden) return;
+      const { readPagesAhead } = await import("./read-ahead");
+      await readPagesAhead({ actorId: readAheadFor, workspaceId: teamWorkspaceId || undefined, signal: controller.signal });
+    }).catch(() => undefined));
+    return () => { cancel(); controller.abort(); };
+  }, [readAheadFor, teamWorkspaceId]);
   useEffect(() => {
     if (accessVerified && teamIdentityAvailable && orchestratorName) rememberSignedInAccount(orchestratorName.trim().toLowerCase());
   }, [accessVerified, teamIdentityAvailable, orchestratorName]);
@@ -4554,6 +4567,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
         updateWorkDraft({ customAgentId: profile.id });
         applyThreadProfile(profile);
         setNotice(null);
+        // A new employee joins the list now. Without it, the page first shows Shiba's message box and then changes it.
+        applyCustomAgentRecord(profile, true);
         refreshCustomAgents();
         setMainView("threads");
         setMobileSessionsOpen(false);
@@ -4564,6 +4579,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       }
     },
     [
+      applyCustomAgentRecord,
       applyThreadProfile,
       orchestratorName,
       refreshCustomAgents,

@@ -1,6 +1,6 @@
 # Dashboard loading
 
-This page owns what the browser loads before a person can use the dashboard, and the server reads that the first screen waits for. Read it before you change `session-bootstrap.ts`, `early-reads.ts`, `dashboard-start.tsx`, `lazy-view.tsx`, the chunk groups in `apps/frontend/vite.config.ts`, the session check or `/api/setup/status`.
+This page owns what the browser loads before a person can use the dashboard, and the server reads that the first screen waits for. Read it before you change `session-bootstrap.ts`, `early-reads.ts`, `last-answers.ts`, `dashboard-start.tsx`, `lazy-view.tsx`, the chunk groups in `apps/frontend/vite.config.ts`, the session check or `/api/setup/status`.
 
 ## Before the dashboard opens
 
@@ -35,12 +35,30 @@ The first-run seed runs beside the reads. The dashboard waits for it only when t
 
 On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a personal workspace, and from 3 to 2 for a team. The number of requests stayed the same.
 
+## Coming back to a page
+
+`src/last-answers.ts` keeps what a page last showed. Apps, Chats, the Library, Files, Skills, Members and most Settings sections use it. On the next visit the page shows that answer at once and asks the server again. These rules keep it safe:
+
+- **Memory only.** The answers live in the open tab. A reload starts empty.
+- **Same account.** The session check names the account. Another account, or the sign-in screen, removes all answers. Each key also names the workspace.
+- **The server decides.** The new answer always replaces the last one. A refused or failed read removes it, except a failed app list, which stays when the accounts still load.
+- **Typed text stays.** A form that opens on the last answer keeps what a person typed when a newer answer comes. A read that started before a save never replaces the saved values. Another workspace opens a new Settings page.
+- **Chats count as read later.** A chat from the last visit has `fromLastVisit`. Unread marks and read marks wait until the server shows the chat again.
+
+The app keeps at most 40 answers and drops the oldest first.
+
+## Read ahead
+
+`src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, the Library, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens. When a page is refused meanwhile, the answer read ahead is dropped too.
+
+This costs about 11 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
+
 ## View code
 
 `lazyView` in `src/lazy-view.tsx` puts a view in its own file. Three rules decide when that file loads:
 
 - **The first view.** `VIEW_CODE` in `src/app.tsx` maps a page to its view code. The code for the page in the address starts to load when the dashboard opens. It does not wait for the session check.
-- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus and the run cards when the browser is idle. It waits until the person's access is verified.
+- **The common pieces.** `preloadAppViews` loads the chat, the task composer, Work, Employees, the side panels, the menus, the run cards and the pages of the menu when the browser is idle. It waits until the person's access is verified.
 - **Everything else.** The file loads when the view first shows.
 
 A view that is already loaded renders at once, without "Loading…". Pass `quiet` for a piece that often shows nothing, such as a dialog. Use `withViews` for a step that needs the view on screen, such as a move of the focus.
@@ -95,6 +113,10 @@ This section covers the built-in sign-in (Better Auth). Each signed-in request r
 
 `src/probe-cache.ts` in the backend keeps a passed gateway or GitHub check for 60 seconds in each Worker instance. A failed check is never kept, so a repair shows on the next read. A connection that breaks can show as healthy for up to 60 seconds. Only the setup status uses this cache. A run does not.
 
+## App list
+
+`listCatalog` in the Composio adapter reads the person's accounts, the app list and the auth configs at the same time. Each Worker instance keeps the first page of the app list for 10 minutes and the auth configs for 60 seconds. These lists are the same for every person. It never keeps a person's accounts, a search or a failed read. When Shiba creates an auth config, the kept configs are dropped. A connect always reads the configs again.
+
 ## Database indexes
 
 Migration `0119_request_path_indexes.sql` adds five indexes for reads that people wait for: connected apps, unfinished app actions, saved run outputs, handoffs by id, and copies of provider direct messages. It changes no table and no row. The code works without it, but these reads then scan more rows.
@@ -105,6 +127,7 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 
 ## Notes for AI
 
+- To make a page use `last-answers.ts`, put the account and the workspace in the key, and call `forgetAnswers` when a read is refused. For a form, remount it when the version changes, so old text is never saved over new text.
 - To add an early read, add its address to `browser/session-bootstrap.ts` and let its first reader call `fetchEarly`. Add only a read that every page of that workspace makes at start. Otherwise the request is wasted.
 - The runs summary is early because it decides whether the setup guide opens by itself. When it comes after the setup progress, the guide opens and closes again, and the thread behind it loads twice.
 - Do not import `src/app.tsx`, or a file that imports it, from `dashboard-start.tsx` or from the router. A static import puts the dashboard back in the sign-in screen.
