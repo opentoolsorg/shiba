@@ -1377,6 +1377,20 @@ describe("app Work and Threads routing", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
   });
 
+  it.each([
+    ["/home/", null], ["/work/", null], ["/threads/", null], ["/memory/?tab=files", null], ["/custom-agents/", "Agents"],
+    ["/settings/", "General"], ["/custom-agents/?tab=team", "Your team workspace"], ["/settings/?tab=providers", "Providers"], ["/settings/?tab=agents", "MCP"], ["/settings/?tab=remote", "Remote Access"],
+  ])("has one main region at %s, without the top bar in it, and the title of the page", async (path, title) => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", path);
+    render(<App />);
+    // The page that shows while the session loads has a main region of its own.
+    const topBarButton = await screen.findByRole("button", { name: "Open command menu" });
+    const main = screen.getByRole("main");
+    expect(main.contains(topBarButton)).toBe(false);
+    if (title) expect((await within(main).findByRole("heading", { level: 1 })).textContent).toContain(title);
+  });
+
   it("opens General when no section is selected", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/settings/");
@@ -5391,6 +5405,26 @@ describe("view code that arrives late or never", () => {
       expect(await screen.findByLabelText("Name")).toBeTruthy();
     } finally {
       vi.doUnmock("./components/CustomAgentsView");
+    }
+  }, 20_000);
+
+  it("loads the code of the other pages only after the page that the person opened", async () => {
+    window.history.replaceState(null, "", "/files/");
+    vi.stubGlobal("requestIdleCallback", (run: () => void) => { run(); return 1; });
+    vi.stubGlobal("cancelIdleCallback", () => {});
+    const { ColdApp, arrive } = await appWithLate("./components/knowledge/FilesView");
+    const loadOther = vi.fn();
+    vi.doMock("./components/ShortcutsDialog", (importOriginal) => { loadOther(); return importOriginal(); });
+    try {
+      render(<ColdApp />);
+      await screen.findByText("Loading…");
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(loadOther).not.toHaveBeenCalled();
+      arrive();
+      await waitFor(() => expect(loadOther).toHaveBeenCalled());
+    } finally {
+      vi.doUnmock("./components/knowledge/FilesView");
+      vi.doUnmock("./components/ShortcutsDialog");
     }
   }, 20_000);
 

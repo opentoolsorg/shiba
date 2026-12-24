@@ -72,6 +72,7 @@ export function AgentsView({ workspace, workspaceId }: { workspace?: string; wor
 
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden bg-(--bg) text-(--fg)">
+      <h1 className="sr-only">MCP</h1>
       <ViewHeader workspace={workspace} section="Apps" view="MCP" count={loading ? "Loading clients" : clientsError ? "Clients unavailable" : `${principals.length} clients`}>
         <button type="button" aria-label="Search clients" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)} className={viewButtonClass}><Search aria-hidden="true" className="size-4" /></button>
         <fieldset aria-label="MCP configuration" className="flex min-w-0 flex-wrap gap-1 rounded-lg bg-(--secondary) p-1">
@@ -83,13 +84,13 @@ export function AgentsView({ workspace, workspaceId }: { workspace?: string; wor
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
           <section aria-label="About MCP" className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-xl"><h3 className="text-lg font-medium">Bring Shiba to your tools.</h3><p className="mt-2 text-[13px] leading-relaxed text-(--muted-foreground-2)">Configure an MCP client to use Shiba’s gateway with a scoped agent token. These are technical client credentials, not your reusable employee agents.</p></div>
+            <div className="max-w-xl"><h2 className="text-lg font-medium">Bring Shiba to your tools.</h2><p className="mt-2 text-[13px] leading-relaxed text-(--muted-foreground-2)">Configure an MCP client to use Shiba’s gateway with a scoped agent token. These are technical client credentials, not your reusable employee agents.</p></div>
             <span className="rounded-full border border-(--border-1) bg-(--section) px-3 py-1.5 text-xs text-(--muted-foreground-2)">Connection not verified</span>
           </section>
           {error ? <p role="alert" className="rounded-lg bg-(--destructive-soft) p-3 text-sm text-(--fg)">{error}</p> : null}
           <section aria-label="Gateway configuration" className="min-w-0 rounded-xl border border-(--border-1) bg-(--card) p-4 sm:p-5">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 border-b border-(--border-1) pb-3">
-              <div className="min-w-0"><h3 className="text-[13px] font-medium">Gateway endpoint</h3><code className="break-all text-xs text-(--muted-foreground-2)">{mcpEndpoint}</code></div>
+              <div className="min-w-0"><h2 className="text-[13px] font-medium">Gateway endpoint</h2><code className="break-all text-xs text-(--muted-foreground-2)">{mcpEndpoint}</code></div>
               <button type="button" onClick={() => copyToClipboard(mcpEndpoint, "endpoint")} className={viewButtonClass}>{copiedSnippet === "endpoint" ? "Copied" : "Copy URL"}</button>
             </div>
             <p className="py-3 text-xs text-(--muted-foreground-2)">Connect an MCP client to Shiba. Connection is not verified here.</p>
@@ -99,7 +100,7 @@ export function AgentsView({ workspace, workspaceId }: { workspace?: string; wor
               <li>Copy the client configuration into your local client.</li>
             </ol>
             <p className="mb-3 text-xs text-(--muted-foreground-2)">Keep real tokens out of shared screenshots and source control.</p>
-            <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-[13px] font-medium">{mcpTab === "cli" ? "Mint a token" : "Client configuration"}</h3><button type="button" onClick={() => copyToClipboard(snippet, "snippet")} className={viewButtonClass}>{copiedSnippet === "snippet" ? "Copied" : "Copy configuration"}</button></div>
+            <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-[13px] font-medium">{mcpTab === "cli" ? "Mint a token" : "Client configuration"}</h2><button type="button" onClick={() => copyToClipboard(snippet, "snippet")} className={viewButtonClass}>{copiedSnippet === "snippet" ? "Copied" : "Copy configuration"}</button></div>
             <pre className="overflow-x-auto rounded-lg border border-(--border-1) bg-(--section) p-4 font-mono text-xs leading-relaxed text-(--fg)">{snippet}</pre>
             <p className="mt-3 text-xs leading-relaxed text-(--muted-foreground-2)">Replace <code>scout</code> with the principal assigned in Mailbox. Use <code>--write</code> to store the token hash in the deployed <code>AGENT_TOKENS</code> namespace. Without it, the token cannot authenticate. Never paste tokens into a mailbox or public log.</p>
             <a href="/docs/mcp/" className="inline-flex min-h-11 items-center rounded text-[13px] text-(--fg) underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-(--ring)">Connection guide</a>

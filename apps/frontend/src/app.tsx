@@ -675,7 +675,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     return view ?? DEFAULT_VIEW;
   });
   const firstView = useRef(mainView);
-  useEffect(() => void preloadViews(VIEW_CODE[firstView.current] ?? []), []);
+  // The code of every other page waits for this one, or on a slow network it delays what the person opened.
+  const [firstViewLoaded, setFirstViewLoaded] = useState(false);
+  useEffect(() => void preloadViews(VIEW_CODE[firstView.current] ?? []).then(() => setFirstViewLoaded(true)), []);
   const currentNavigation = useRef({ view: mainView });
   if (currentNavigation.current.view !== mainView) currentNavigation.current = { view: mainView };
   const { draft: workDraft, update: updateWorkDraft, reset: resetWorkDraft } = useComposerDraft();
@@ -1273,8 +1275,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     },
   );
   useEffect(() => {
-    if (hasTeamWorkspaces) void CollaborationView.preload();
-  }, [hasTeamWorkspaces]);
+    if (hasTeamWorkspaces && firstViewLoaded) void CollaborationView.preload();
+  }, [hasTeamWorkspaces, firstViewLoaded]);
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
   }, [roomRoute.clearIntent]);
@@ -1545,11 +1547,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     !restrictedTeamMember;
   // A team member opens most of the same pieces, so both scopes wait only for verified access.
   const accessVerified = signedIn && workspaceAuthorityReady;
+  const preloadReady = accessVerified && firstViewLoaded;
   useEffect(() => {
-    if (accessVerified) return whenIdle(() => void preloadAppViews());
-  }, [accessVerified]);
+    if (preloadReady) return whenIdle(() => void preloadAppViews());
+  }, [preloadReady]);
   // Someone with neither a team nor private data has nothing to read yet.
-  const readAheadFor = accessVerified && (teamWorkspaceId || privateDataEnabled) ? orchestratorName?.trim().toLowerCase() : undefined;
+  const readAheadFor = preloadReady && (teamWorkspaceId || privateDataEnabled) ? orchestratorName?.trim().toLowerCase() : undefined;
   useEffect(() => {
     if (!readAheadFor) return;
     const controller = new AbortController();
@@ -5257,7 +5260,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   /** Needs you and Home show the same entries with the same actions. */
   const needsYouFailed = [
     ...(!teamWorkspaceId && storedApprovalsError !== null ? ["approvals"] : []),
-    ...(teamWorkspaceId && sharedWork.error ? ["approvals", "tasks"] : []),
+    ...(teamWorkspaceId && (sharedWork.error || sharedWork.stale) ? ["approvals", "tasks"] : []),
     ...needsYouSources.failed,
   ];
   const needsYouActions: NeedsYouActions = {
@@ -5728,7 +5731,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
           </div>
         ) : null}
 
-        <div className="shiba-app-content flex-1 flex min-w-0 min-h-0">
+        <main className="shiba-app-content flex-1 flex min-w-0 min-h-0">
           {phoneListShown ? <div className="shiba-phone-list flex min-h-0 min-w-0 flex-1 lg:hidden">{destinationPanel}</div> : null}
           <MainCard className={`rounded-none! border-0! bg-transparent! shadow-none! ${phoneListShown ? "max-lg:hidden" : ""}`}>
             {AREA_HEADER_VIEWS.includes(mainView) ? (
@@ -5995,6 +5998,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     sharedTasks={sharedWork.tasks}
                     sharedTasksLoading={sharedWork.loading}
                     sharedTasksError={sharedWork.error ?? undefined}
+                    sharedTasksStale={sharedWork.stale}
                     sharedTaskMutationError={sharedWork.mutationError ?? undefined}
                     onDismissTaskMutationError={sharedWork.dismissError}
                     onRetrySharedTasks={sharedWork.reload}
@@ -6246,7 +6250,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 onNavigate={openView}
                 employees={workEmployees}
                 employeesLoading={customAgentsLoading}
-                employeesError={customAgentsError}
+                employeesError={customAgentRecords.length ? null : customAgentsError}
                 onRetryEmployees={refreshCustomAgents}
                 employeeStatusFor={employeeStatusFor}
                 latestWorkFor={latestWorkFor}
@@ -6354,7 +6358,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 ) : null}
 
                 {/* CENTER: conversation timeline + composer */}
-                <main
+                <div
                   className={`group/thread flex min-h-full min-w-0 shrink-0 flex-col bg-(--bg) xl:min-h-0 ${conversationMode === "chat" ? "flex-[1_0_auto] xl:flex-1 xl:overflow-y-auto" : "flex-1 overflow-hidden"}`}
                   aria-busy={busy}
                 >
@@ -7053,7 +7057,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                       </div>
                     </>
                   )}
-                </main>
+                </div>
                 {agentDetailsOpen ? (
                   <AgentDetailsPanel
                     key={customAgentId || "shiba"}
@@ -7618,7 +7622,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               <ChiefOfStaffView
                 employees={workEmployees}
                 loading={customAgentsLoading}
-                error={customAgentsError}
+                error={customAgentRecords.length ? null : customAgentsError}
                 onRetry={refreshCustomAgents}
                 onOpenChief={
                   teamWorkspaceId
@@ -7887,7 +7891,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               }}
             />
           ) : null}
-        </div>
+        </main>
         <PhoneTabBar
           activeView={mainView}
           teamSelected={Boolean(teamWorkspaceId)}

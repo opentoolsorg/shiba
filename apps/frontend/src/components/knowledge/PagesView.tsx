@@ -171,22 +171,24 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
     }
   };
 
-  if (list.kind === "loading") return <p className="p-6 text-sm text-(--muted-foreground)">Loading pages…</p>;
+  const pageTitle = <h1 className="sr-only">Pages</h1>;
+  if (list.kind === "loading") return <>{pageTitle}<p className="p-6 text-sm text-(--muted-foreground)">Loading pages…</p></>;
   if (list.kind === "disabled") {
     return (
       <section className="p-6 text-sm text-(--muted-foreground)">
-        <h2 className="text-base font-medium text-(--fg)">Pages</h2>
+        <h1 className="text-base font-medium text-(--fg)">Pages</h1>
         <p className="mt-2">Hosted pages are not turned on for this deployment.</p>
       </section>
     );
   }
-  if (list.kind === "failed") return <LoadErrorState message={list.message} onRetry={() => void load()} />;
+  if (list.kind === "failed") return <>{pageTitle}<LoadErrorState message={list.message} onRetry={() => void load()} /></>;
 
   const pending = detail?.pendingRequest ?? null;
   const pendingVersion: HostedPageVersion | undefined = pending ? detail?.versions.find((item) => item.version === pending.version) : undefined;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:flex-row">
+      {pageTitle}
       <aside className="flex w-full flex-col gap-3 lg:w-72">
         <form
           className="flex flex-col gap-2 rounded-md border border-(--border-1) p-3"

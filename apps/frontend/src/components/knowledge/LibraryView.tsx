@@ -120,7 +120,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
     <LibrarySidebar data={data} section={section} onSection={setSection} query={query} onQuery={setQuery} agentLooks={agentLooks} pinned={pinned} onTogglePin={togglePin} onNewThread={onNewThread} newThreadDisabledReason={newThreadDisabledReason} pages={pages} />
     <div className="flex min-w-0 flex-1 flex-col">
     <LibraryTopBar title={sectionTitle(section, data)} canBack={history.index > 0} canForward={history.index < history.stack.length - 1} onBack={() => setHistory((h) => ({ ...h, index: h.index - 1 }))} onForward={() => setHistory((h) => ({ ...h, index: h.index + 1 }))} view={view} onView={setView} selectMode={selectMode} onSelectMode={() => { setSelectMode((on) => !on); setSelected(new Set()); setSaveError(false); }} onAddFiles={onAddFiles} />
-    <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-4">
+    <section aria-label="Library items" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-4">
       {selectMode ? <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-(--muted-foreground-2)">
         <span>{selected.size} selected</span>
         <button type="button" disabled={downloadable.length === 0} onClick={() => void downloadSelected()} className="inline-flex h-8 items-center rounded-lg bg-(--surface-subtle) px-3 text-[13px] font-medium text-(--fg) outline-hidden hover:bg-(--surface-muted) focus-visible:ring-1 focus-visible:ring-(--border-3) disabled:opacity-40 touch:h-11">Download {downloadable.length}</button>
@@ -144,7 +144,7 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
           {searching ? <button type="button" onClick={() => setQuery("")} className="inline-flex h-8 items-center rounded-lg bg-(--surface-muted) px-3 text-[13px] text-(--fg) outline-hidden transition-colors hover:bg-(--surface-subtle) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11">Clear search</button> : null}
         </div>
         : <ul className={GRID_CLASS[view]}>{visible.map((item) => <li key={item.id} className={view === "masonry" ? "mb-2 break-inside-avoid" : ""}><LibraryCard item={item} workspaceId={workspaceId} view={view} selectMode={selectMode} selected={selected.has(item.id)} onToggle={() => toggleSelected(item.id)} onOpen={onOpen && ((opened) => opened.open && onOpen(opened.open))} /></li>)}</ul>}
-    </main>
+    </section>
     </div>
   </div>;
 }

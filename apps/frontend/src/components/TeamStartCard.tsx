@@ -16,7 +16,17 @@ import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 /** The steps that do not fit every business. */
 const OPTIONAL_STEPS = ["app", "invite"];
-interface Saved { first?: FirstWorkId; hidden?: true; later?: true; business?: BusinessType; skipped?: string[] }
+interface Saved {
+  first?: FirstWorkId;
+  hidden?: true;
+  later?: true;
+  business?: BusinessType;
+  skipped?: string[];
+  /** The last answer had nothing left to show, so Home does not wait for the next one. */
+  done?: true;
+}
+/** A slow answer does not hold Home longer than this. */
+const MAX_WAIT_MS = 2_000;
 function readSaved(key: string): Saved {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}") as Saved | null;
@@ -24,6 +34,7 @@ function readSaved(key: string): Saved {
       ...(value?.first && Object.hasOwn(FIRST_WORK, value.first) ? { first: value.first } : {}),
       ...(value?.hidden === true ? { hidden: true } : {}),
       ...(value?.later === true ? { later: true } : {}),
+      ...(value?.done === true ? { done: true } : {}),
       ...(value?.business && Object.hasOwn(STARTER_PACKS, value.business) ? { business: value.business } : {}),
       ...(Array.isArray(value?.skipped) ? { skipped: OPTIONAL_STEPS.filter((id) => value.skipped?.includes(id)) } : {}),
     };
@@ -62,14 +73,17 @@ export interface TeamStartCardProps {
   /** Another button on Home is the main one now, so the card keeps its own quiet. */
   quiet?: boolean;
   onShown?: (shown: TeamStartShown) => void;
+  /** The card has its place, or has nothing to show. Before that, it would push down what is below it. */
+  onReady?: (ready: boolean) => void;
   onBusiness?: (type: BusinessType | undefined) => void;
 }
 
 export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
-  const { workspaceId, actorId, onBusiness } = props;
+  const { workspaceId, actorId, onReady, onBusiness } = props;
   const key = teamStartKey(workspaceId, actorId);
   const [saved, setSaved] = useState(() => readSaved(key));
   const [status, setStatus] = useState<TeamStartStatus | null>(null);
+  const [gaveUp, setGaveUp] = useState(false);
   const [asked, setAsked] = useState(() => isTeamStartAsked(key));
   const { hidden } = saved;
   useEffect(() => {
@@ -83,20 +97,28 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
         if (!abort.signal.aborted) setStatus(start);
       }).catch(() => {
         // Home works without this card, so a failed read shows nothing.
+        if (!abort.signal.aborted) setGaveUp(true);
       });
     };
     read();
+    const timer = window.setTimeout(() => setGaveUp(true), MAX_WAIT_MS);
     // A key or an app is often connected in another tab.
     window.addEventListener("focus", read);
     return () => {
       abort.abort();
+      window.clearTimeout(timer);
       window.removeEventListener("focus", read);
     };
   }, [workspaceId, hidden]);
+  const ready = Boolean(hidden || (saved.done && !asked) || status || gaveUp);
+  // Before the paint, so the card and the rest of Home show together.
+  useLayoutEffect(() => onReady?.(ready), [onReady, ready]);
   useEffect(() => {
     const show = () => {
       setSaved(({ hidden: _hidden, ...rest }) => rest);
       setAsked(true);
+      // Home is open already. A new wait would remove the message box and the text in it.
+      setGaveUp(true);
     };
     window.addEventListener(TEAM_START_SHOWN, show);
     return () => window.removeEventListener(TEAM_START_SHOWN, show);
@@ -235,6 +257,10 @@ function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = 
     onShown?.({ main, jobs, hires: asking });
     return () => onShown?.(NOTHING_SHOWN);
   }, [onShown, main, jobs, asking]);
+  const nothingLeft = finished && !asking;
+  useEffect(() => {
+    if (nothingLeft !== Boolean(saved.done)) onSave({ done: nothingLeft || undefined });
+  }, [nothingLeft, saved.done, onSave]);
   const mainClass = quiet ? viewButtonClass : primaryButtonClass;
   if (asking)
     return (

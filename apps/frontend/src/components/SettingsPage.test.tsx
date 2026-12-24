@@ -22,6 +22,11 @@ beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => Response.json({}))));
 const MAIN = ["General", "Members", "AI and spending", "Slack and Teams", "Account", "Notifications", "Appearance"];
 /** The links on screen, without the headings that fold. */
 const links = () => screen.getAllByRole("button").filter((button) => !button.hasAttribute("aria-expanded")).map((button) => button.textContent);
+/** The levels of the headings on screen that are more than one below the heading before them. */
+const skippedLevels = () => {
+  const levels = screen.getAllByRole("heading").map((heading) => Number(heading.tagName[1]));
+  return levels.filter((level, index) => level > (levels[index - 1] ?? 0) + 1);
+};
 
 describe("SettingsPanel", () => {
   it("shows seven links, and the rest only behind Advanced, which this browser remembers", () => {
@@ -276,17 +281,23 @@ describe("SettingsPage", () => {
     const page = (section: string, props = {}) => <SettingsPage section={section} actorId="test@example.com" workspaceId={id} slackSyncWorkspaceId={id} onOpenPersonalWorkspace={vi.fn()} personalDataBlocked {...props} />;
     const view = render(page("team"));
     expect(await screen.findByRole("button", { name: /^Roles & permissions/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Acme team");
+    expect(skippedLevels()).toEqual([]);
     expect(screen.queryByRole("button", { name: "General" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Team coworker launchpad" })).toBeNull();
 
     view.rerender(page("ai"));
     expect(await screen.findByRole("heading", { name: "AI for this workspace" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("AI and spending");
+    expect(skippedLevels()).toEqual([]);
 
     // This page was out of reach for a team before, though it needs one.
     view.rerender(page("slack"));
     expect(await screen.findByText("Slack channel sync")).toBeTruthy();
     expect(screen.getByText("Teams channel sync")).toBeTruthy();
     expect(screen.getByText("A team owner connects Slack and Microsoft Teams.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Slack and Teams");
+    expect(skippedLevels()).toEqual([]);
 
     // The choices of a team are kept under that team.
     view.rerender(page("notifications"));
@@ -456,6 +467,19 @@ describe("the section switcher", () => {
     expect(onSectionChange).toHaveBeenCalledWith("webhooks");
     fireEvent.change(switcher, { target: { value: "analytics" } });
     expect(onNavigate).toHaveBeenCalledWith("analytics");
+  });
+
+  it.each([
+    ["workspace", "General"], ["members", "Members"], ["ai", "AI and spending"], ["connections", "Connections"], ["billing", "Billing"], ["usage", "Usage"], ["integrations", "App service"],
+    ["providers", "Providers"], ["account", "Account"], ["api-keys", "API keys"], ["webhooks", "Webhooks"], ["appearance", "Appearance"], ["connected-apps", "Connected apps"],
+    ["remote", "Remote Access"], ["groups", "Groups"], ["sharing", "Sharing"], ["archived", "Archived"], ["admin", "Admin"], ["workspace-facts", "Workspace facts"],
+    ["models", "Models"], ["sandbox", "Sandbox provider"], ["repositories", "Repositories"], ["environments", "Environments"], ["slack", "Slack and Teams"], ["slack-import", "Slack and Teams"],
+    ["automations", "Automations"], ["mailbox", "Mailbox"], ["notifications", "Notifications"], ["deployment", "Deployment"],
+  ])("gives the %s page one title, and skips no heading level after it", async (section, title) => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "unavailable" }, { status: 503 })));
+    render(<SettingsPage section={section} actorId="test@example.com" />);
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain(title);
+    expect(skippedLevels()).toEqual([]);
   });
 
   it("opens General first, and still gates a personal page inside a team", async () => {

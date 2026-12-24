@@ -11,9 +11,9 @@ import { LoadErrorState } from "../LoadErrorState";
 import { confirmAction } from "../ui/ConfirmDialog";
 
 const inputClass =
-  "h-9 min-h-9 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--card) px-3 text-sm text-(--fg) outline-hidden transition-shadow focus-visible:border-(--border-3) focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)]";
+  "h-9 min-h-9 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--card) px-3 text-base text-(--fg) outline-hidden transition-shadow focus-visible:border-(--border-3) focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklch,var(--ring)_20%,transparent)] sm:text-sm touch:min-h-11";
 const buttonClass =
-  "h-9 min-h-9 shrink-0 rounded-md border border-(--border-1) bg-(--panel) px-4 text-sm text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50";
+  "h-9 min-h-9 shrink-0 rounded-md border border-(--border-1) bg-(--panel) px-4 text-sm text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50 touch:min-h-11";
 
 async function readJson<T>(response: Response, fallback: string): Promise<T> {
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };
@@ -343,7 +343,7 @@ export function ProjectsView({
                 <>
                   <div className="mb-4 flex flex-wrap gap-2">
                     <input
-                      className={inputClass}
+                      className={`${inputClass} max-sm:basis-full`}
                       aria-label="Rename project"
                       value={rename}
                       onChange={(e) => setRename(e.target.value)}
@@ -415,7 +415,7 @@ export function ProjectsView({
                   <div className="grid gap-4 2xl:grid-cols-2">
                     <section
                       aria-label="Project files"
-                      className="rounded-md border border-(--border-1) p-4"
+                      className="min-w-0 rounded-md border border-(--border-1) p-4"
                     >
                       <h2 className="mb-2 font-medium">
                         Files{" "}
@@ -456,7 +456,7 @@ export function ProjectsView({
                             <span className="truncate">{file.name}</span>
                             <button
                               type="button"
-                              className="shrink-0 text-xs underline underline-offset-2"
+                              className="shrink-0 text-xs underline underline-offset-2 touch:-my-2 touch:min-h-11 touch:min-w-11"
                               disabled={!canMutateProject || busy}
                               onClick={() => void setMembership("file", file.id, false)}
                             >
@@ -473,7 +473,7 @@ export function ProjectsView({
                     </section>
                     <section
                       aria-label="Project notes"
-                      className="rounded-md border border-(--border-1) p-4"
+                      className="min-w-0 rounded-md border border-(--border-1) p-4"
                     >
                       <h2 className="mb-2 font-medium">
                         Notes{" "}
@@ -514,7 +514,7 @@ export function ProjectsView({
                             <span className="truncate">{note.title}</span>
                             <button
                               type="button"
-                              className="shrink-0 text-xs underline underline-offset-2"
+                              className="shrink-0 text-xs underline underline-offset-2 touch:-my-2 touch:min-h-11 touch:min-w-11"
                               disabled={!canMutateProject || busy}
                               onClick={() => void setMembership("note", note.id, false)}
                             >
@@ -543,7 +543,7 @@ export function ProjectsView({
           <p className="mt-3 text-xs text-(--muted-foreground-2)">
             <button
               type="button"
-              className="font-medium text-(--fg) underline underline-offset-2"
+              className="font-medium text-(--fg) underline underline-offset-2 touch:min-h-11"
               onClick={() => onNavigate("files")}
             >
               Browse files
@@ -551,7 +551,7 @@ export function ProjectsView({
             {" · "}
             <button
               type="button"
-              className="font-medium text-(--fg) underline underline-offset-2"
+              className="font-medium text-(--fg) underline underline-offset-2 touch:min-h-11"
               onClick={() => onNavigate("notes")}
             >
               Open notes

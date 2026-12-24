@@ -405,13 +405,74 @@ describe("looking up requested apps", () => {
   });
 });
 
-describe("messages and focus", () => {
-  it("tells a person with the wrong kind of sign-in what is wrong", async () => {
-    override = (call) => call.url.pathname.includes("/workspace-integrations/") ? Response.json({ error: "workspace_native_session_required" }, { status: 403 }) : null;
-    show();
-    expect(await screen.findByText(/requires a verified email sign-in/)).toBeTruthy();
+describe("a sign-in without a verified email", () => {
+  const VERIFICATION = "/api/auth/bootstrap-verification", CATALOG = "/api/workspace-integrations/catalog";
+  const refused = () => Response.json({ error: "workspace_native_session_required" }, { status: 403 });
+  const firstAccount = (emailVerified: boolean) => ({ kind: "bootstrap", email: "alice@example.test", emailVerified, available: true, statusSnapshot: "a".repeat(64) });
+  const readsOf = (path: string) => calls.filter((call) => call.method === "GET" && call.url.pathname === path);
+  /** The server refuses every team app read while `blocked` is true. */
+  const refuse = (blocked: () => boolean, verification: (call: Call) => Response) => {
+    override = (call) => call.url.pathname === VERIFICATION ? verification(call)
+      : blocked() && call.url.pathname.includes("/workspace-integrations/") ? refused() : null;
+  };
+
+  it("lets the first account verify its email, then loads the apps and the requests", async () => {
+    let verified = false;
+    requests.ws_1 = [requestRow()];
+    refuse(() => !verified, (call) => Response.json(call.method === "POST" ? { sent: true } : firstAccount(verified)));
+    show({ workspaceRole: "owner" });
+    expect(await screen.findByText("alice@example.test · Not verified")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Team apps need a verified email" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
+    expect(screen.queryByText(/Team requests are not available/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
+    expect(await screen.findByText(/^Check your email/)).toBeTruthy();
+    verified = true;
+    const check = screen.getByRole("button", { name: "Refresh verification status" });
+    check.focus();
+    fireEvent.click(check);
+    expect(await card("slack")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Apps" }));
+    expect(await screen.findByRole("heading", { name: "Requests from your team" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Team apps need a verified email" })).toBeNull();
   });
 
+  it.each([401, 404])("tells a person who cannot verify here what to do (%i)", async (status) => {
+    refuse(() => true, () => Response.json({ error: "no" }, { status }));
+    show();
+    expect(await screen.findByRole("heading", { name: "This sign-in cannot use team apps" })).toBeTruthy();
+    expect(screen.getByText(/^Sign in with a Shiba account that has a verified email/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: /verification|Try again/ })).toBeNull();
+  });
+
+  it("does not leave a request loading when only the apps need a verified email", async () => {
+    requests.ws_1 = [requestRow()];
+    override = (call) => call.url.pathname === VERIFICATION ? Response.json(firstAccount(false))
+      : /\/workspace-integrations\/(catalog|connections)$/.test(call.url.pathname) ? refused() : null;
+    show({ workspaceRole: "owner" });
+    expect(await screen.findByRole("heading", { name: "Team apps need a verified email" })).toBeTruthy();
+    expect((await requestRowOnPage()).querySelector(".skeleton")).toBeNull();
+  });
+
+  it("keeps the email check on screen during a new read, so a refused verified email does not start a loop", async () => {
+    let answer: (response: Response) => void = () => {};
+    override = (call) => call.url.pathname === VERIFICATION ? Response.json(firstAccount(true))
+      : call.url.pathname === CATALOG && readsOf(CATALOG).length === 2 ? new Promise((resolve) => { answer = resolve; })
+      : call.url.pathname.includes("/workspace-integrations/") ? refused() : null;
+    show({ workspaceRole: "owner" });
+    await waitFor(() => expect(readsOf(CATALOG)).toHaveLength(2));
+    expect(screen.getByText("alice@example.test · Verified")).toBeTruthy();
+    answer(refused());
+    fireEvent.change(screen.getByLabelText("Search apps"), { target: { value: "canva" } });
+    await waitFor(() => expect(searchesFor("canva")).toHaveLength(1));
+    expect(screen.getByText("alice@example.test · Verified")).toBeTruthy();
+    expect(readsOf(CATALOG)).toHaveLength(3);
+    expect(readsOf(VERIFICATION)).toHaveLength(1);
+  });
+});
+
+describe("messages and focus", () => {
   it("clears the old problem while the old account is removed", async () => {
     stubPopup();
     override = (call) => {
