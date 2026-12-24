@@ -533,7 +533,7 @@ export async function handleBetterAuth(
   }
   if (url.pathname === `${BETTER_AUTH_BASE_PATH}/invitation-policy` && request.method === "GET") {
     return Response.json({ enabled: enrollment?.enabled === true,
-      ...(enrollment?.enabled ? {} : { reason: "Invitation enrollment is currently unavailable. Contact your workspace owner." }) },
+      ...(enrollment?.enabled ? {} : { reason: "You cannot create an account yet, because this Shiba cannot send the email that confirms your address. Ask the person who invited you to set up email. If you already have an account, sign in to join." }) },
     { headers: { "Cache-Control": "no-store" } });
   }
   const callbackProvider = url.pathname.match(/^\/api\/auth\/callback\/([^/]+)\/?$/)?.[1];

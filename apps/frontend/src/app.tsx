@@ -5838,6 +5838,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             ) : mainView === "team" ? (
               <TeamWorkspaceView
                 actorId={signedIn ? orchestratorName : null}
+                nativeSession={authMode === "better-auth"}
                 checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceCreateOpen ? undefined : teamWorkspaceId || undefined}
                 invitationToken={invitationToken}
