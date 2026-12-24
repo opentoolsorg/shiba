@@ -168,6 +168,19 @@ export const TEAM_WORKSPACE_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>
   "jobs",
   "settings",
 ]);
+/** Views that carry no header of their own; the app renders the shared view header above them. */
+export const AREA_HEADER_VIEWS: readonly AppNavView[] = [
+  "files",
+  "notes",
+  "pages",
+  "projects",
+  "outputs",
+  "team",
+  "remote",
+  "employee-tools",
+  "jobs",
+  "chief-of-staff",
+];
 /**
  * Whether menus, side panels, search and shortcuts offer a view in the selected workspace scope. An
  * unlisted view stays routable. Memory is listed for a team because it opens the shared Company brain there.
