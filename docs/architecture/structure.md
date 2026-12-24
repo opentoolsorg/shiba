@@ -51,7 +51,8 @@ required approval; credentials never enter containers.
 The hosted dashboard is a catch-all SPA, not one file-backed route per surface.
 The Worker serves the shell only at the six canonical flat destinations —
 `/home/`, `/threads/`, `/work/`, `/custom-agents/`, `/memory/`, and `/settings/` —
-plus sign-in and special public shell paths. Retired flat view paths are public
+plus the two memory pages with an address of their own (`/knowledge/brain/` and
+`/knowledge/wiki/`), sign-in and special public shell paths. Retired flat view paths are public
 308 aliases in `packages/shared/src/dashboard-routes.ts`; the redirect target
 carries the hosted surface in `?tab=` and preserves unrelated deep-link query
 keys. The SPA resolves that query to the owning surface component, while the
