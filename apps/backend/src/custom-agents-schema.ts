@@ -16,7 +16,6 @@ import {
   expectedDeliverablesSchema,
   RESPONSE_STYLE_PRESETS,
   STARTER_MESSAGE_MAX_CHARS,
-  type CustomAgentConfig,
 } from "@shiba/shared";
 
 const Bounded = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
@@ -99,10 +98,6 @@ export type UpdateCustomAgentInput = Schema.Schema.Type<typeof UpdateCustomAgent
 function decodeOrNull<S extends Schema.ConstraintDecoder<unknown>>(schema: S, input: unknown): S["Type"] | null {
   const decoded = Schema.decodeUnknownResult(schema)(input);
   return Result.isSuccess(decoded) ? decoded.success : null;
-}
-
-export function decodeCustomAgentConfig(input: unknown): CustomAgentConfig | null {
-  return decodeOrNull(CustomAgentConfigSchema, input);
 }
 
 export function decodeCreateCustomAgent(input: unknown): CreateCustomAgentInput | null {

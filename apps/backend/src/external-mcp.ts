@@ -28,6 +28,8 @@ import { sha256Hex } from "./agent-tokens.js";
 import { orgIdForRecord, type TokenRecord } from "./agent-tokens.js";
 import { decideConnectionDispatch, type ConnectionGrant, type CapabilityPolicy } from "./connection-policy.js";
 import { modelCredentialKeyConfigured } from "./subscription-credentials.js";
+import { isRecord } from "./security.js";
+import { d1SchemaMarkerApplied, d1TableExists } from "./d1-write-check.js";
 import { asEmployeeActionApproval, findEmployeeActionApproval, getEmployeeActionApproval, isEmployeeExternalMcpApprovalCurrent, requestEmployeeActionApproval, type EmployeeApprovalRecord, type EmployeeExternalMcpApprovalContext } from "./employee-tool-store.js";
 import { finishCapabilityInvocationApproval } from "./capability-invocations.js";
 
@@ -56,7 +58,6 @@ export interface ExternalMcpTool {
   effect: ExternalMcpEffect; policy: ToolPolicy; reviewedAt: number | null; enabled: boolean;
   recommendedEffect: ExternalMcpEffect;
 }
-export interface ExternalMcpAccess { capabilityId: string; principal: string; enabled: boolean; updatedAt: number }
 
 /** Worker-created boundary only. Never accepted from upstream tool arguments or remote MCP clients. */
 export interface ExternalMcpEmployeeBoundary {
@@ -72,21 +73,6 @@ export const EMPLOYEE_MCP_READ_META = "com.shiba/employee-mcp-read";
 
 const EXTERNAL_MCP_SCHEMA_MARKER = "ws04_external_mcp_v2";
 const initialized = new WeakSet<D1Database>();
-
-async function d1TableExists(db: D1Database, table: string): Promise<boolean> {
-  const row = await db.prepare(
-    `SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1`,
-  ).bind(table).first<{ ok: number }>();
-  return row?.ok === 1;
-}
-
-async function d1SchemaMarkerApplied(db: D1Database, markerId: string): Promise<boolean> {
-  if (!(await d1TableExists(db, "shiba_schema_markers"))) return false;
-  const marker = await db.prepare(
-    `SELECT 1 AS ok FROM shiba_schema_markers WHERE marker_id = ? LIMIT 1`,
-  ).bind(markerId).first<{ ok: number }>();
-  return marker?.ok === 1;
-}
 
 async function externalMcpSchemaReady(db: D1Database): Promise<boolean> {
   if (await d1SchemaMarkerApplied(db, EXTERNAL_MCP_SCHEMA_MARKER)) return true;
@@ -162,10 +148,6 @@ function toolRow(row: Record<string, unknown> | null, catalogId: string | null =
     gatewayName: row.gateway_name, description: row.description, inputSchema, schemaVersion: row.schema_version,
     effect: toolPolicyToLegacyEffect(policy), policy, reviewedAt: row.reviewed_at as number | null, enabled: row.enabled === 1,
     recommendedEffect: recommended };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function configuredHosts(env: Env): Set<string> {
@@ -352,7 +334,7 @@ async function withClient<T>(env: Env, server: ExternalMcpServer, action: (clien
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
     import("@modelcontextprotocol/sdk/validation/cfworker"),
   ]);
-  const transport = new StreamableHTTPClientTransport(endpoint, { fetch: safeFetch as never,
+  const transport = new StreamableHTTPClientTransport(endpoint, { fetch: safeFetch,
     requestInit: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
     reconnectionOptions: { initialReconnectionDelay: 100, maxReconnectionDelay: 100, reconnectionDelayGrowFactor: 1, maxRetries: 0 } });
   const client = new Client({ name: "shiba-external-mcp", version: "0.1.0" }, { jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });

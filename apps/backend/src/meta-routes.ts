@@ -1,7 +1,6 @@
 /**
  * Small dashboard metadata routes: `/api/whoami`, `/api/setup/status`,
  * `/api/agents` (CLI catalog + token principals), `/api/email/openapi.json`.
- * Extracted from index.ts.
  */
 import { listTokens, orgIdForRecord } from "./agent-tokens.js";
 import emailOpenApi from "./email-openapi.json";
@@ -172,12 +171,8 @@ export async function handleMeta(request: Request, env: Env): Promise<Response |
         Array.isArray(connections.connectionOrder) ? (connections.connectionOrder as string[]) : [],
       );
       const policyValue =
-        policy.policy && typeof policy.policy === "object" && policy.policy !== null
-          ? policy.policy
-          : EMPTY_POLICY;
+        policy.policy && typeof policy.policy === "object" ? policy.policy : EMPTY_POLICY;
       const rolePins =
-        typeof policyValue === "object" &&
-        policyValue !== null &&
         "rolePins" in policyValue &&
         typeof (policyValue as { rolePins?: unknown }).rolePins === "object"
           ? (policyValue as { rolePins: Record<string, { harness: string; model?: string }> }).rolePins
@@ -185,8 +180,6 @@ export async function handleMeta(request: Request, env: Env): Promise<Response |
       const modelSnapshot = {
         connections: orderConnections(list, order),
         policy:
-          typeof policyValue === "object" &&
-          policyValue !== null &&
           "version" in policyValue &&
           typeof (policyValue as { version?: unknown }).version === "number"
             ? (policyValue as typeof EMPTY_POLICY)

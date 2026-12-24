@@ -16,7 +16,6 @@ export async function fetchAgentsMd(
       "X-GitHub-Api-Version": "2022-11-28",
     },
   });
-  if (response.status === 404) return null;
   if (!response.ok) return null;
   const body = await response.json() as { content?: string; encoding?: string };
   if (body.encoding !== "base64" || typeof body.content !== "string") return null;

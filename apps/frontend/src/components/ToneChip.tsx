@@ -1,8 +1,4 @@
-/**
- * ToneChip — the small status pill shared by the Integrations / Settings /
- * Analytics surfaces. Same palette as AgentsView's CHIP_TONES (that map is
- * private to AgentsView; this is the reusable component form).
- */
+/** The small status pill shared by the Integrations / Settings / Analytics surfaces. */
 import type { JSX } from "react";
 
 const TONE_CLASSES = {

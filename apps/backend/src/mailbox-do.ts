@@ -1,5 +1,5 @@
 /**
- * Mailbox Durable Object (megaplan task 2): thin JSON-over-fetch surface
+ * Mailbox Durable Object: thin JSON-over-fetch surface
  * over {@link MailboxStore} on `ctx.storage.sql`.
  *
  * Instance model: one stub per mailbox address
@@ -32,6 +32,7 @@ import {
   type UpdateDraftInput,
 } from "./mailbox-store.js";
 import { APPROVAL_TTL_MS } from "./pending-approvals.js";
+import { badRequest, notFound, pathParam, requiredString } from "./route-utils.js";
 import { InputError } from "./security.js";
 import { log } from "./obs/log.js";
 
@@ -96,21 +97,6 @@ export async function registeredMailbox(env: Env, address: string): Promise<Mail
 
 function json(body: unknown, init?: ResponseInit): Response {
   return Response.json(body, init);
-}
-
-function notFound(what = "Not found."): Response {
-  return json({ error: what }, { status: 404 });
-}
-
-function badRequest(message: string): Response {
-  return json({ error: message }, { status: 400 });
-}
-
-function requiredString(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new InputError(`${field} must be a non-empty string.`);
-  }
-  return value;
 }
 
 function optString(value: unknown): string | undefined {
@@ -181,15 +167,6 @@ function limitParam(raw: string | null): number | undefined {
   return Number(raw);
 }
 
-/** Path segment decode — a malformed %escape is a 400, not a 500. */
-function pathParam(raw: string | undefined): string {
-  try {
-    return decodeURIComponent(raw ?? "");
-  } catch {
-    throw new InputError("Path parameter is not valid percent-encoding.");
-  }
-}
-
 export class Mailbox {
   private readonly store: MailboxStore;
 
@@ -198,7 +175,7 @@ export class Mailbox {
     private readonly env: Env,
   ) {
     const exec: SqlExec = (sql, ...params) =>
-      ctx.storage.sql.exec(sql, ...params).toArray() as unknown as SqlRow[];
+      ctx.storage.sql.exec<SqlRow>(sql, ...params).toArray();
     this.store = new MailboxStore(exec, (fn) => ctx.storage.transactionSync(fn));
     ctx.blockConcurrencyWhile(async () => {
       this.store.init();
@@ -237,16 +214,7 @@ export class Mailbox {
     if (this.isDirectory || this.address === "") {
       return null;
     }
-    const res = await mailboxDirectoryStub(this.env).fetch(
-      new Request(
-        `https://internal${ROUTE_PREFIX}/mailboxes/${encodeURIComponent(this.address)}`,
-      ),
-    );
-    if (!res.ok) {
-      throw new Error(`Mailbox directory lookup failed (${res.status}).`);
-    }
-    const body = (await res.json()) as { mailbox?: MailboxRecord | null };
-    return body.mailbox ?? null;
+    return registeredMailbox(this.env, this.address);
   }
 
   private async mailboxMeta(): Promise<Response> {

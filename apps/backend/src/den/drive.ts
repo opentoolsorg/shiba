@@ -36,9 +36,3 @@ export async function writeDenDriveFile(
   });
   return { path, size: content.length, updatedAt: now };
 }
-
-/** @deprecated Use {@link readDenDriveFile}. */
-export const readCaptainDriveFile = readDenDriveFile;
-
-/** @deprecated Use {@link writeDenDriveFile}. */
-export const writeCaptainDriveFile = writeDenDriveFile;

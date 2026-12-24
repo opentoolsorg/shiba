@@ -211,7 +211,7 @@ export function taskVisibleToPrincipal(task: DurableTask, principal: string | nu
 /** Freeze the same post-default input hash that the run approval gate checks. */
 export function frozenTaskInputFromApproval(approval: PendingApproval): FrozenTaskInput {
   return {
-    body: structuredClone(approval) as unknown as Record<string, unknown>,
+    body: { ...structuredClone(approval) },
     inputHash: runInputHash(runApprovalInput(approval)),
     threadKey: approval.threadKey,
   };

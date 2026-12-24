@@ -1,4 +1,6 @@
+import { sha256Hex } from "./agent-tokens.js";
 import type { SlackInstallationStart, SlackInstallationDecision } from "@shiba/shared";
+import { bytesToBase64Url } from "./agent-host-crypto.js";
 import type { WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { membershipSql } from "./workspace-integrations-store.js";
 import { hashToolArgs } from "./mcp-gateway.js";
@@ -15,7 +17,6 @@ export interface SlackOAuthDeps { fetch?: typeof fetch; verifyInstallation?: typ
 interface BotCredential { accessToken: string; refreshToken?: string; expiresAt: number | null }
 /** Counted per Shiba workspace, so one company's Slack workspaces never stop another company from connecting. */
 const installationRoomSql = "(SELECT COUNT(*) FROM slack_installations WHERE workspace_id=?)<16";
-const encode = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 /** Installation metadata stays on the fixed Slack origin, with no redirect or raw error propagation. */
 export async function verifySlackInstallationBot(token: string): Promise<{ teamId: string; userId: string; botId: string; scopes?: string[] }> {
   const response = await fetch("https://slack.com/api/auth.test", { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8_000), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" } });
@@ -30,7 +31,7 @@ export async function verifySlackInstallationBot(token: string): Promise<{ teamI
   } catch { throw new SlackInstallationError("slack_installation_identity_unavailable", 503); }
   finally { await reader?.cancel().catch(() => {}); }
 }
-export async function slackStateHash(value: string): Promise<string> { return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), (byte) => byte.toString(16).padStart(2, "0")).join(""); }
+export function slackStateHash(value: string): Promise<string> { return sha256Hex(value); }
 async function oauthRequest(env: SlackInstallationEnv, body: URLSearchParams, deps: SlackOAuthDeps): Promise<Record<string, unknown>> {
   const init: RequestInit = { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8_000), headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() };
   const response = await (deps.fetch ? deps.fetch("https://slack.com/api/oauth.v2.access", init) : globalThis.fetch("https://slack.com/api/oauth.v2.access", init));
@@ -58,10 +59,10 @@ export async function startSlackInstallation(env: SlackInstallationEnv, member: 
   const prior = await env.AGENT_AUDIT.prepare("SELECT id,input_hash FROM slack_installation_oauth WHERE workspace_id=? AND owner_account_id=? AND request_id=?").bind(member.workspaceId, member.accountId, input.requestId).first<{ id: string; input_hash: string }>();
   // State is intentionally not recoverable from storage or replayed into a second OAuth launch.
   if (prior) throw new SlackInstallationError(prior.input_hash === inputHash ? "slack_oauth_start_already_requested" : "slack_oauth_request_conflict");
-  const state = encode(crypto.getRandomValues(new Uint8Array(32))), verifier = encode(crypto.getRandomValues(new Uint8Array(64)));
+  const state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32))), verifier = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(64)));
   const id = `sio_${crypto.randomUUID().replaceAll("-", "")}`, scope = { workspaceId: member.workspaceId, subject: id, purpose: `pkce:${member.accountId}` };
   const sealed = await sealSlackSecret(env, scope, verifier), stateHash = await slackStateHash(state), now = Date.now();
-  const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  const challenge = bytesToBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   await verifySession(); const native = membershipSql(member, true);
   const inserted = await env.AGENT_AUDIT.prepare(`INSERT INTO slack_installation_oauth(id,state_hash,workspace_id,owner_account_id,owner_member_json,request_id,input_hash,scopes_json,config_json,verifier_key_id,verifier_cipher,state,created_at,expires_at)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE ${native.sql} AND (SELECT COUNT(*) FROM slack_installation_oauth WHERE owner_account_id=? AND created_at>?)<3

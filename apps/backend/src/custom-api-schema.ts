@@ -13,7 +13,7 @@ import {
   isCustomApiMethod,
   type CustomApiOperationInput,
 } from "@shiba/shared";
-import { InputError } from "./security.js";
+import { InputError, isRecord } from "./security.js";
 
 const MAX_DEPTH = 6;
 const MAX_PROPERTIES = 64;
@@ -24,10 +24,6 @@ const PROPERTY_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]{0,63})\}/g;
 const PATH_CHARS = /^\/[A-Za-z0-9\-._~/{}:@!$&'()*+,;=]*$/;
 const SCALAR_TYPES = new Set(["string", "number", "integer", "boolean"]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Placeholder names in a path template, in order. */
 export function pathPlaceholders(pathTemplate: string): string[] {

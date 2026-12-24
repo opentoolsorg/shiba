@@ -1,5 +1,5 @@
 /**
- * PLAN-V2-NEXT P9 — the DO's append-only event log.
+ * The DO's append-only event log.
  *
  * The log lives inside the persisted `OrchestratorState` so an append
  * lands in the same `setState` write as the state mutation the event

@@ -1,11 +1,11 @@
-// T63 — subscription to the desktop bridge's status. In a plain browser there
+// Subscription to the desktop bridge's status. In a plain browser there
 // is no bridge; the hook stays null and every caller falls back to the
 // pre-desktop behaviour.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DesktopStatus, ShibaDesktopBridge } from "@shiba/shared";
 
 // window.shibaDesktop is injected by the desktop preload only when the
-// renderer origin equals the configured origin (DESKTOP-PLAN §3.5, D4). The
+// renderer origin equals the configured origin. The
 // canonical augmentation also lives in desktop.d.ts; duplicating it here keeps
 // this module self-contained in programs that import it without the ambient
 // file (e.g. the backend test tsconfig, which pulls frontend sources through

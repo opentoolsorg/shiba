@@ -16,12 +16,14 @@ import {
   type EmployeeAccessLevel,
   type EmployeeRuntimeDelegation,
   type EmployeeRuntimeDelegationExchange,
+  type EmployeeRuntimeMessage,
+  type EmployeeRuntimeState,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
 import { EMPLOYEE_DELEGATION_MAX_HOPS } from "./employee-delegation.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
-import type { ResolvedOrgAuth } from "./org-request-auth.js";
+import { DASHBOARD_ORG_ID, type ResolvedOrgAuth } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
 import { employeeAccessDenial, resolveEmployeeAccess } from "./governance/employee-access.js";
 
@@ -135,6 +137,17 @@ async function scopedConversationId(actorIdentity: string, conversationId: strin
   return `u_${actorHash}_${base64UrlEncode(conversationId)}`;
 }
 
+/** The messages of the signed-in person's own chat with an employee in their personal workspace, oldest first. */
+export async function personalChatMessages(request: Request, env: Env, employeeId: string, conversationId: string): Promise<EmployeeRuntimeMessage[]> {
+  if (!env.EmployeeRuntime) return [];
+  const actorIdentity = await runtimeActorIdentity(request, env, { orgId: DASHBOARD_ORG_ID, principal: null });
+  const url = new URL("https://internal/internal/employee-runtime/state");
+  url.searchParams.set("conversationId", await scopedConversationId(actorIdentity, conversationId));
+  const response = await employeeRuntimeStub(env, DASHBOARD_ORG_ID, employeeId).fetch(url);
+  if (!response.ok) throw new Error(`The employee chat could not be read (${response.status}).`);
+  return (await response.json() as EmployeeRuntimeState).messages;
+}
+
 async function runtimeToolActorId(request: Request, env: Env, auth: ResolvedOrgAuth): Promise<string | null> {
   if (auth.principal?.apiKey && !auth.principal.scopes.includes("api:read")) return null;
   if (auth.principal) return auth.principal.principal;
@@ -186,8 +199,8 @@ async function handleDelegationExchange(
     delegation: {
       id: delegation.id, status: delegation.status, hop: delegation.lineage.hop, maxHops: EMPLOYEE_DELEGATION_MAX_HOPS,
       task: delegation.task, permissionCeiling: delegation.permissionCeiling,
-      ...(delegation.result !== undefined ? { result: delegation.result } : {}),
-      ...(delegation.cancellationReason !== undefined ? { cancellationReason: delegation.cancellationReason } : {}),
+      result: delegation.result,
+      cancellationReason: delegation.cancellationReason,
       createdAt: delegation.createdAt, updatedAt: delegation.updatedAt,
       asker: { employeeId: parent.id, name: parent.config.name },
       target: { employeeId: target.id, name: target.config.name, archived: Boolean(target.archivedAt) },

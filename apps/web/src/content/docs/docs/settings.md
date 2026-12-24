@@ -22,7 +22,6 @@ In a team workspace, **Advanced** lists only the pages that work there. If a pag
 | **Repositories** | Save repositories that the task composer suggests. This list stays in your browser and does not connect GitHub. |
 | **Environments** | Read-only. See whether the model gateway, sign-in, Slack, automations and mailbox are set up. |
 | **Slack and Teams** | Read-only. See whether Slack credentials, approvers and repository routing are set up. |
-| **Slack import**, in **Slack and Teams** | Copy the history of one Slack channel into a room. Slack must be set up first. |
 | **Models** | Choose the model for each kind of work. The page also shows the values that the installation sets. |
 | **Sandbox** | Choose the default sandbox provider, which is the service that runs approved work. A choice on the task or the employee comes first, then this page, then the installation. |
 

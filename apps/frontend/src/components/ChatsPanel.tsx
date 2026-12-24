@@ -38,7 +38,6 @@ export interface ChatsPanelProps {
   sessions?: SessionItem[];
   onNewChat?: () => void;
 
-  // Workspace data props
   teamRooms?: TeamRoomItem[];
   onSelectTeamRoom?: (id: string) => void;
   onNewTeamRoom?: () => void;
@@ -58,18 +57,7 @@ export interface ChatsPanelProps {
   className?: string;
 }
 
-/**
- * ChatsPanel — Contextual secondary panel (~265px) for the Chats destination.
- *
- * Header: Title "Chats", search toggle, and "+ New chat" action.
- * Scope switch: Personal | Workspace.
- * Personal scope:
- *   - "Recents" (SessionItem list from SessionsSidebar), empty text "No personal chats yet".
- * Workspace scope:
- *   - "Chats" (team rooms/handoffs).
- *   - "Channels" (collaboration rooms with "+" action to create rooms).
- *   - "Activity" (activity feed, else bell + "No activity yet.").
- */
+/** The panel beside Chats: a person's recent chats, or a workspace's chats, channels and activity. */
 export function ChatsPanel({
   scope,
   active,
@@ -150,7 +138,6 @@ export function ChatsPanel({
       actions={headerActions}
       className={className}
     >
-      {/* Search Input Bar */}
       {isSearchOpen || query ? (
         <div className="px-1 pb-2 pt-0.5 shrink-0">
           <div className="relative">
@@ -183,7 +170,6 @@ export function ChatsPanel({
         </div>
       ) : null}
 
-      {/* Scope: Personal */}
       {scope === "personal" ? (
         <PanelGroup
           label="Recents"
@@ -224,7 +210,6 @@ export function ChatsPanel({
         </PanelGroup>
       ) : null}
 
-      {/* Scope: Workspace */}
       {scope === "workspace" && !showWorkspaceGroups ? (
         <p className="px-2.5 py-2 text-[12px] text-(--muted-foreground-1)">
           Team chats and shared work open in the main view.
@@ -232,7 +217,6 @@ export function ChatsPanel({
       ) : null}
       {scope === "workspace" && showWorkspaceGroups ? (
         <>
-          {/* PanelGroup: Chats */}
           <PanelGroup
             label="Chats"
             emptyText={normalizedQuery ? "No team chats match your search" : "No team chats yet"}
@@ -275,7 +259,6 @@ export function ChatsPanel({
             })}
           </PanelGroup>
 
-          {/* PanelGroup: Channels */}
           <PanelGroup
             label="Channels"
             emptyText={normalizedQuery ? "No channels match your search" : "No channels yet"}
@@ -316,7 +299,6 @@ export function ChatsPanel({
             })}
           </PanelGroup>
 
-          {/* PanelGroup: Activity */}
           <PanelGroup label="Activity">
             {filteredActivity.length > 0 ? (
               filteredActivity.map((activity) => {

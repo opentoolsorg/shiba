@@ -1,5 +1,6 @@
 import { runInputHash, type DelegatedRun } from "@shiba/shared";
 import { z } from "zod";
+import { sha256Hex } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import { redactSecrets } from "./security.js";
 import { parseSlackCommandScope } from "./slack-thread.js";
@@ -29,10 +30,6 @@ export class SlackCommandReplyUnknownError extends Error {
   }
 }
 
-async function sha256(text: string): Promise<string> {
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 function privateReplyText(text: string): string {
   const characters = Array.from(redactSecrets(text).slice(-10_000));
   const kept: string[] = [];
@@ -48,7 +45,7 @@ function privateReplyText(text: string): string {
 }
 
 async function destinationKey(approvalId: string): Promise<string> {
-  return `slack-command-replies/${await sha256(approvalId)}/destination.json`;
+  return `slack-command-replies/${await sha256Hex(approvalId)}/destination.json`;
 }
 
 async function readObject(bucket: R2Bucket, key: string): Promise<{ value: unknown; etag: string } | null> {
@@ -57,7 +54,7 @@ async function readObject(bucket: R2Bucket, key: string): Promise<{ value: unkno
   if (object.size > MAX_RECEIPT_BYTES) throw new Error("Private Slack reply receipt exceeds its limit.");
   const text = await object.text();
   if (new TextEncoder().encode(text).byteLength > MAX_RECEIPT_BYTES) throw new Error("Private Slack reply receipt exceeds its limit.");
-  if (object.customMetadata?.sha256 !== await sha256(text)) throw new Error("Private Slack reply receipt digest does not match.");
+  if (object.customMetadata?.sha256 !== await sha256Hex(text)) throw new Error("Private Slack reply receipt digest does not match.");
   return { value: JSON.parse(text), etag: object.etag };
 }
 
@@ -65,7 +62,7 @@ async function writeObject(bucket: R2Bucket, key: string, value: Destination | C
   const text = JSON.stringify(value);
   return bucket.put(key, text, {
     onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" },
-    customMetadata: { sha256: await sha256(text) }, httpMetadata: { contentType: "application/json" },
+    customMetadata: { sha256: await sha256Hex(text) }, httpMetadata: { contentType: "application/json" },
   });
 }
 
@@ -133,8 +130,8 @@ export async function deliverSlackCommandReply(
       destination.approvalId !== run.approval.approvalId || destination.approvalInputHash !== run.approval.inputHash ||
       destination.createdAt > now + 60_000 || now - destination.createdAt > RETENTION_MS) throw new Error("Private Slack reply destination does not match the approved run.");
   const text = privateReplyText(input.text);
-  const textHash = await sha256(text);
-  const claimKey = baseKey.replace("destination.json", `delivery-${await sha256(input.effectId)}.json`);
+  const textHash = await sha256Hex(text);
+  const claimKey = baseKey.replace("destination.json", `delivery-${await sha256Hex(input.effectId)}.json`);
   const previous = await readObject(bucket, claimKey);
   const priorClaim = previous ? claimSchema.parse(previous.value) : null;
   if (priorClaim && priorClaim.textHash !== textHash) throw new Error("Private Slack reply differs from its saved delivery intent.");

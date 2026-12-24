@@ -221,10 +221,10 @@ export function RoomRail({
         <SegmentedControlSelection />
           {(
             [
-              { id: "channel" as const, label: "Channels" },
-              { id: "dm" as const, label: "DMs" },
-              { id: "room" as const, label: SECTION_LABELS.room },
-              { id: "saved" as const, label: "Saved" },
+              { id: "channel", label: "Channels" },
+              { id: "dm", label: "DMs" },
+              { id: "room", label: SECTION_LABELS.room },
+              { id: "saved", label: "Saved" },
             ] as const
           ).filter((tab) => tab.id !== "channel" || hasChannels || roomListTab === "channel").map((tab) => {
             const unread = tab.id === "saved" ? 0 : tabUnread[tab.id] ?? 0;

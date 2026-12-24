@@ -1,8 +1,7 @@
 /**
  * Per-surface request auth: Cloudflare Access identity, the exact
  * signature-authenticated callback paths, and the bearer-surface
- * exemptions (/mcp, automation webhooks). Extracted from index.ts — the
- * split keeps each surface's own gate, per PLAN.md §18.0.
+ * exemptions (/mcp, automation webhooks). Each surface keeps its own gate.
  */
 import { SLACK_EMPLOYEE_EVENTS_PATH } from "./slack-employee-manifest.js";
 import { parseAutomationWebhookPath } from "./automations.js";
@@ -164,11 +163,6 @@ export async function isAuthorizedRequest(
   );
 }
 
-/**
- * Async identity resolution for the dashboard surfaces: the verified
- * Access email when Access is configured, the better-auth session email
- * for the built-in lane, else the raw header (loopback dev) or null.
- */
 export function requireSameOriginBrowserMutation(request: Request): Response | null {
   if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") {
     return null;
@@ -196,6 +190,11 @@ export function requireApplicationJson(request: Request): Response | null {
   return null;
 }
 
+/**
+ * Async identity resolution for the dashboard surfaces: the verified
+ * Access email when Access is configured, the better-auth session email
+ * for the built-in lane, else the raw header (loopback dev) or null.
+ */
 export async function resolveUserId(
   request: Request,
   env: Env,

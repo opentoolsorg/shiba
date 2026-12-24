@@ -8,6 +8,7 @@ import {
   type SlackCoworkerPrivateStatusTarget,
 } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
+import { sha256Hex } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import type { WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { membershipSql } from "./workspace-integrations-store.js";
@@ -88,14 +89,6 @@ function configured(env: Env): boolean {
     return false;
   }
 }
-async function hash(value: unknown) {
-  return Array.from(
-    new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value))),
-    ),
-    (b) => b.toString(16).padStart(2, "0"),
-  ).join("");
-}
 async function source(
   env: Env,
   member: WorkspaceNativeMember,
@@ -134,7 +127,7 @@ async function derive(
   const target: SlackCoworkerPrivateStatusTarget = {
     kind: "private-slack-status-v1",
     installationId: installation.id,
-    installationDigest: await hash(installation),
+    installationDigest: await sha256Hex(JSON.stringify(installation)),
     appId: s.app_id,
     teamId: s.team_id,
     channelId: s.channel_id,
@@ -527,7 +520,7 @@ export async function tickSlackCoworkerPrivateStatus(
         targetPin.threadTs !== sourcePin.thread_ts ||
         targetPin.slackUserId !== sourcePin.slack_user_id ||
         targetPin.installationId !== sourcePin.installation_id ||
-        (await hash(installationPin)) !== targetPin.installationDigest
+        (await sha256Hex(JSON.stringify(installationPin))) !== targetPin.installationDigest
       )
         throw new Error("private_status_target_changed");
       const member = JSON.parse(row.member_json) as WorkspaceNativeMember,
@@ -545,7 +538,7 @@ export async function tickSlackCoworkerPrivateStatus(
       }
       const installation = JSON.parse(row.installation_json) as SlackInstallationSnapshot,
         target = JSON.parse(row.target_json) as SlackCoworkerPrivateStatusTarget;
-      if ((await hash(installation)) !== target.installationDigest || !configured(env))
+      if ((await sha256Hex(JSON.stringify(installation))) !== target.installationDigest || !configured(env))
         throw new Error("installation_changed");
       const { token } = await readSlackInstallationCredential(env, installation),
         http = deps.fetch ?? fetch;

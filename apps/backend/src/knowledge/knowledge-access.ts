@@ -1,6 +1,6 @@
 /**
  * Access checks for knowledge-scoped resources (files, notes, search).
- * Uses WS06 `canAccess` when `governance/resource-access` is deployed; otherwise owner/member fallback.
+ * Combines `canAccess` from `governance/resource-access` with an owner/member fallback.
  */
 import { type GovernanceAccessLevel, isTeamWorkspaceId, type GovernanceResourceKind, type KnowledgeScope } from "@shiba/shared";
 import type { Env } from "../env.js";
@@ -20,7 +20,7 @@ export async function canAccessKnowledgeResource(
   resource: KnowledgeResourceAccess,
 ): Promise<boolean> {
   if (resource.scope === "personal") {
-    return viewerUserId.trim().toLowerCase() === resource.createdBy.trim().toLowerCase();
+    return sameUser(viewerUserId, resource.createdBy);
   }
   const governance = await governanceCanAccess(env, viewerUserId, resource);
   if (governance) return true;
@@ -35,7 +35,7 @@ async function governanceCanAccess(
   viewerUserId: string,
   resource: KnowledgeResourceAccess,
   access: GovernanceAccessLevel = "view",
-): Promise<boolean | null> {
+): Promise<boolean> {
   const { canAccess } = await import("../governance/resource-access.js");
   const membership = await getTeamWorkspaceMembership(env, resource.workspaceId, viewerUserId);
   const result = await canAccess(env, {

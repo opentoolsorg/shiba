@@ -8,6 +8,7 @@ import {
 } from "@shiba/shared";
 import type { V1Context } from "./context.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-mutation.js";
+import { badRequest, decodePathId, mutationFailure, parseJson } from "../route-utils.js";
 import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "../org-request-auth.js";
 import { skillTeamGrant, withCurrentSkillAuthority } from "../team-skill-authority.js";
 import { membersCanShareInWorkspace } from "../governance/governance-store.js";
@@ -44,35 +45,6 @@ function withPermissions(skill: ExtensionSkillRecord, userId: string, canManageW
   };
 }
 
-async function jsonBody(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const value: unknown = await request.json();
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function badRequest(message: string): Response {
-  return Response.json({ error: message }, { status: 400 });
-}
-
-function scopeFailure(result: { ok: false; reason: string }): Response {
-  const status = result.reason === "not_found" ? 404 : result.reason === "forbidden" ? 403 : 409;
-  return Response.json({ ok: false, error: result.reason }, { status });
-}
-
-function decodeSkillId(raw: string): string | null {
-  try {
-    const id = decodeURIComponent(raw);
-    return id && id.length <= 160 && !/[\\/]/.test(id) && !id.includes("\0") ? id : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Session/API-key-authenticated `/api/v1/extensions/skills` routes. */
 export async function handleExtensionSkills(ctx: V1Context): Promise<Response | null> {
   const pathname = ctx.url.pathname.replace(/\/$/, "") || "/";
@@ -87,7 +59,6 @@ export async function handleExtensionSkills(ctx: V1Context): Promise<Response | 
 async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | null): Promise<Response | null> {
   const { request, url, env, principal } = ctx;
   const pathname = url.pathname.replace(/\/$/, "") || "/";
-  if (pathname !== BASE && !pathname.startsWith(`${BASE}/`)) return null;
   if (!env.AGENT_AUDIT) return Response.json({ error: "skill_storage_unavailable" }, { status: 503 });
 
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -127,7 +98,7 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
       }), { headers: { "cache-control": "no-store" } });
     }
     if (request.method === "POST") {
-      const body = await jsonBody(request);
+      const body = await parseJson(request);
       if (!body || typeof body.name !== "string" || typeof body.description !== "string" || typeof body.instructions !== "string") {
         return badRequest("name, description, and instructions are required");
       }
@@ -160,7 +131,7 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
 
   const match = pathname.match(/^\/api\/v1\/extensions\/skills\/([^/]+)(?:\/(instructions|scope|archive|restore))?$/);
   if (!match) return Response.json({ error: "Not found." }, { status: 404 });
-  const id = decodeSkillId(match[1]!);
+  const id = decodePathId(match[1]!);
   if (!id) return badRequest("Invalid skill id.");
   const action = match[2];
 
@@ -172,7 +143,7 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
 
   if (action === "scope") {
     if (request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405 });
-    const body = await jsonBody(request);
+    const body = await parseJson(request);
     if (!body || !scopes.includes(body.to as ExtensionSkillScope)) return badRequest("to must be personal or workspace");
     const current = await getExtensionSkill(env, orgId, userId, id, { workspaceId });
     const role: ExtensionScopeRole | null = team
@@ -197,7 +168,7 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
       return Response.json({ ok: false, error: planned.reason }, { status });
     }
     const result = await setExtensionSkillScope(env, orgId, userId, id, body.to as ExtensionSkillScope, { teamGrant });
-    return result.ok ? Response.json({ ok: true }) : scopeFailure(result);
+    return result.ok ? Response.json({ ok: true }) : mutationFailure(result);
   }
 
   if (action === "archive" || action === "restore") {
@@ -205,7 +176,7 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
     const result = action === "archive"
       ? await archiveExtensionSkill(env, orgId, userId, id, Date.now(), { canManageWorkspace, teamGrant })
       : await restoreExtensionSkill(env, orgId, userId, id, { canManageWorkspace, teamGrant });
-    return result.ok ? Response.json({ ok: true }) : scopeFailure(result);
+    return result.ok ? Response.json({ ok: true }) : mutationFailure(result);
   }
 
   if (request.method === "GET") {
@@ -213,7 +184,7 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
     return skill ? Response.json(team?.role === "member" ? { ...skill, permissions: { canEdit: false, canMove: false, canArchive: false, canRestore: false, canDelete: false } } : withPermissions(skill, userId, canManageWorkspace), { headers: { "cache-control": "no-store" } }) : Response.json(null, { status: 404 });
   }
   if (request.method === "PATCH") {
-    const body = await jsonBody(request);
+    const body = await parseJson(request);
     if (!body) return badRequest("Invalid request body.");
     if ((team || body.expectedVersion !== undefined) && (!Number.isSafeInteger(body.expectedVersion) || Number(body.expectedVersion) < 1)) return badRequest("expectedVersion must be the reviewed skill version");
     const updates: { name?: string; description?: string; instructions?: string; enabled?: boolean } = {};

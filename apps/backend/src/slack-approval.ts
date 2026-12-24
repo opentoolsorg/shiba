@@ -1,5 +1,5 @@
 /**
- * Block Kit approval with an approver allowlist (PLAN T15).
+ * Block Kit approval with an approver allowlist.
  *
  * Security model: a valid Slack signature proves the request came from
  * Slack — it proves nothing about who clicked. A Block Kit button in a
@@ -228,7 +228,7 @@ export function approvalCardText(input: ApprovalCardInput): string {
  * Block Kit approval card. Renders the exact structured input that will
  * execute (same discipline as the dashboard approval cards) and two
  * buttons whose values are pointers back to the pending approval.
- * Email kinds render the megaplan's copy — "Agent X requests email send
+ * Email kinds render as "Agent X requests email send
  * to Y: subject" — where X is the mailbox/agent identity and the
  * record's task already carries the action phrase ("email send to
  * Y: subject" / "email delete of id \"subject\""). Those fields are
@@ -453,7 +453,7 @@ function parseBlockActionsPayload(payloadParam: string | null): BlockActionPaylo
   const first = Array.isArray(actions) ? (actions[0] as { action_id?: unknown; value?: unknown } | undefined) : undefined;
   const actionId = typeof first?.action_id === "string" ? first.action_id : "";
   const value = typeof first?.value === "string" ? first.value : "";
-  const responseUrl = typeof record.response_url === "string" ? (record.response_url as string) : "";
+  const responseUrl = typeof record.response_url === "string" ? record.response_url : "";
   const message = record.message as { blocks?: unknown; thread_ts?: string; ts?: string } | undefined;
   const container = record.container as { thread_ts?: string } | undefined;
   const threadTs = message?.thread_ts ?? container?.thread_ts ?? message?.ts;

@@ -159,6 +159,9 @@ function queuedRunFields(input: ComposerSubmissionInput, plan: WorkPlan) {
 
 const blocked = (notice: string): ComposerSubmission => ({ kind: "blocked", notice });
 
+export const CHAT_ATTACHMENT_NOTICE =
+  "Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.";
+
 /**
  * Decides what a composer submit does — send chat, send app-tools work, queue a
  * run, or hand a task to the orchestrator — or which notice blocks it. The
@@ -166,9 +169,6 @@ const blocked = (notice: string): ComposerSubmission => ({ kind: "blocked", noti
  * the one shown. The caller first checks that this thread's draft is restored
  * and on screen; network calls, draft clearing and restore stay with it.
  */
-export const CHAT_ATTACHMENT_NOTICE =
-  "Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.";
-
 export function decideComposerSubmission(input: ComposerSubmissionInput): ComposerSubmission {
   const command = parseChatCommand(input.task);
   if (command) return { kind: "command", command };

@@ -24,7 +24,8 @@ import {
 } from "@shiba/shared";
 import { resolveComputerTarget } from "./computer.js";
 import type { Env } from "./env.js";
-import { jsonResult, orchestratorScreen } from "./mcp-screen-tools.js";
+import { orchestratorScreen } from "./mcp-screen-tools.js";
+import { jsonResult } from "./mcp-tool-result.js";
 import type { ToolRegistry } from "./mcp-gateway.js";
 import type { ScreenAction } from "./screen-control.js";
 
@@ -97,10 +98,10 @@ export function registerComputerTools(registry: ToolRegistry, env: Env): void {
       ...(input.elementToken !== undefined
         ? { elementToken: input.elementToken }
         : { x: input.x, y: input.y }),
-      ...(input.button !== undefined ? { button: input.button } : {}),
-      ...(input.clicks !== undefined ? { clicks: input.clicks } : {}),
-      ...(input.risk !== undefined ? { risk: input.risk } : {}),
-      ...(input.confirm !== undefined ? { confirm: input.confirm } : {}),
+      button: input.button,
+      clicks: input.clicks,
+      risk: input.risk,
+      confirm: input.confirm,
     }),
     description: `Click once, twice, or three times by accessibility elementToken or pixel coordinate. ${note}`,
   });
@@ -109,7 +110,7 @@ export function registerComputerTools(registry: ToolRegistry, env: Env): void {
     schema: computerDragInputSchema,
     action: (input) => ({
       type: "drag", x1: input.x1, y1: input.y1, x2: input.x2, y2: input.y2,
-      ...(input.button !== undefined ? { button: input.button } : {}),
+      button: input.button,
     }),
     description: `Drag from one display coordinate to another. ${note}`,
   });

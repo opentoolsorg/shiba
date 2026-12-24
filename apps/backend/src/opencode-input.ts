@@ -37,6 +37,8 @@ const codingTaskInputSchema = z.object({
   sandboxProvider: z.string().min(1).max(64).optional(),
   customAgentId: z.string().min(1).max(128).optional(),
   customAgentVersion: z.number().int().positive().optional(),
+  /** Worker-authored: this private task reads and saves its employee's lasting files. */
+  employeeFiles: z.literal(true).optional(),
   skillPins: z.array(z.object({
     skillId: z.string().regex(/^skill-[a-f0-9]{24}$/),
     version: z.number().int().positive(),
@@ -47,13 +49,13 @@ const codingTaskInputSchema = z.object({
   /** Which coding agent runs the task. Validated at approval time, never in the container. */
   harness: z.enum(HARNESS_IDS).optional(),
   /**
-   * T52: the delegation role this run executes under. The parent resolved
+   * The delegation role this run executes under. The parent resolved
    * harness+model from the operator's role pin before minting this
    * envelope; carried here as frozen provenance like every other field.
    */
   role: z.enum(AGENT_ROLES).optional(),
   /**
-   * T48: which subscription account a subscription-authed harness runs
+   * Which subscription account a subscription-authed harness runs
    * under — maps to `CLAUDE_SUBSCRIPTION_TOKEN` (default) or
    * `CLAUDE_SUBSCRIPTION_TOKEN_<ACCOUNT>` Worker secrets. Frozen by the
    * approval hash like every other input field; never the credential.
@@ -84,7 +86,7 @@ const codingTaskInputSchema = z.object({
     })
     .optional(),
   /**
-   * T45: the project's test command as argv (e.g. ["pnpm","test"]). Runs
+   * The project's test command as argv (e.g. ["pnpm","test"]). Runs
    * inside the sandbox through the scoped executor — it must match the
    * harness's declared execAllowlist, and verify fails the run when it is
    * refused or exits nonzero.
@@ -102,7 +104,7 @@ const codingTaskInputSchema = z.object({
    */
   forkCheckpointRef: z.string().regex(/^refs\/shiba\/checkpoints\//).optional(),
   /**
-   * T68: approved env, sealed for `envOwner` (the orchestrator name) and
+   * Approved env, sealed for `envOwner` (the orchestrator name) and
    * bound to `envDigest`. This envelope is persisted in the child's chat
    * history, so the values only ever appear here sealed.
    */
@@ -117,19 +119,19 @@ const codingTaskInputSchema = z.object({
     runId: z.string().min(1).max(512),
   }).strict().optional(),
   envOwner: z.string().min(1).max(320).optional(),
-  /** T72: the human opted in to running the repo's `.shiba/setup.json` initialize. */
+  /** The human opted in to running the repo's `.shiba/setup.json` initialize. */
   runSetup: z.boolean().optional(),
   computer: z.boolean().optional(),
   /** Bounded desktop dimensions frozen with the cloud-computer opt-in. */
   computerDisplay: computerDisplaySchema.optional(),
-  /** T69: approved files, read from R2 under `attachmentOwner` (the orchestrator name). */
+  /** Approved files, read from R2 under `attachmentOwner` (the orchestrator name). */
   attachments: z
     .array(z.object({ name: z.string().regex(RUN_ATTACHMENT_NAME), sha256: z.string().regex(/^[a-f0-9]{64}$/), size: z.number().int().nonnegative() }))
     .max(MAX_RUN_ATTACHMENTS)
     .optional(),
   attachmentOwner: z.string().min(1).max(320).optional(),
   /**
-   * T51: the approved runtime. `"local"` runs on the operator's machine
+   * The approved runtime. `"local"` runs on the operator's machine
    * via the dispatch mailbox — admissible only from a dashboard intake
    * under SHIBA_LOCAL_RUNTIME=1; every chat surface refuses it at intake.
    */
@@ -239,15 +241,15 @@ const codingTaskResultSchema = z.object({
    */
   pullUrl: z.string().optional(),
   /**
-   * Stored screenshot link captured at run end (T33), carried on the
+   * Stored screenshot link captured at run end, carried on the
    * envelope like pullUrl so the parent records it from structured output.
    * The sandbox preview URL itself is ephemeral and never leaves the worker.
    */
   screenshotUrl: z.string().optional(),
-  /** Phase 3: browser E2E frame manifest served from this Worker. */
+  /** Browser E2E frame manifest served from this Worker. */
   browserE2eManifestUrl: z.string().optional(),
   /**
-   * T46: evidence that a declared testCommand actually ran — command (shell-
+   * Evidence that a declared testCommand actually ran — command (shell-
    * joined form), exit code, and a bounded output tail. Rides the envelope so
    * the PR body quotes the real verification output instead of a summary.
    */
@@ -259,7 +261,7 @@ const codingTaskResultSchema = z.object({
     })
     .optional(),
   /**
-   * T42 typed run signals, in emission order. The orchestrator persists
+   * Typed run signals, in emission order. The orchestrator persists
    * them on the run row so a waiter reads the milestone it needs instead
    * of ordering by convention. Partial on a failed run.
    */
@@ -273,7 +275,7 @@ const codingTaskResultSchema = z.object({
     )
     .optional(),
   /**
-   * Token/cost usage the harness's event stream reported (T-usage). Rides
+   * Token/cost usage the harness's event stream reported. Rides
    * the envelope so the parent persists real numbers on the run row; absent
    * when the harness emitted no usage — never estimated.
    */

@@ -459,8 +459,7 @@ export class EmployeeRuntimeStore {
     const now = Date.now();
     for (const row of automatic) {
       const memoryId = String(row.id);
-      this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, memoryId);
-      this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
+      this.deleteMemoryRaw(memoryId);
       this.exec(`UPDATE employee_runtime_memory_journal SET retired_at=? WHERE memory_id=? AND retired_at IS NULL`, now, memoryId);
     }
   }
@@ -590,7 +589,7 @@ export class EmployeeRuntimeStore {
     return rows.map(rowToMemory);
   }
 
-  private pruneMemories(protectedMemoryIds: readonly string[] = [], partition?: { scope: string; conversationId?: string }): void {
+  private pruneMemories(protectedMemoryIds: readonly string[], partition: { scope: string; conversationId?: string }): void {
     const protectedIds = [...new Set(protectedMemoryIds)];
     const placeholders = protectedIds.map(() => "?").join(",");
     const exclusion = protectedIds.length ? `AND id NOT IN (${placeholders})` : "";
@@ -598,14 +597,8 @@ export class EmployeeRuntimeStore {
     // writes prune only their own conversation, employee writes only employee
     // memory, team writes only team memory. Narrower-scope callers must never
     // delete wider memory as a side effect of writing.
-    const partitionSql = partition
-      ? partition.scope === "personal"
-        ? `AND scope='personal' AND conversation_id=?`
-        : `AND scope=?`
-      : "";
-    const partitionParams: Array<string | number | boolean | null> = partition
-      ? [partition.scope === "personal" ? (partition.conversationId ?? "") : partition.scope]
-      : [];
+    const partitionSql = partition.scope === "personal" ? `AND scope='personal' AND conversation_id=?` : `AND scope=?`;
+    const partitionParam = partition.scope === "personal" ? (partition.conversationId ?? "") : partition.scope;
     const essentialCount = Number(this.exec(`SELECT COUNT(*) AS n FROM employee_runtime_memories WHERE essential=1`)[0]?.n ?? 0);
     const protectedNonessential = protectedIds.length
       ? Number(this.exec(
@@ -616,17 +609,16 @@ export class EmployeeRuntimeStore {
     const keepNonessential = Math.max(0, MAX_MEMORIES - essentialCount - protectedNonessential);
     const kept = new Set(this.exec(
       `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion} ${partitionSql} ORDER BY updated_at DESC,rowid DESC LIMIT ?`,
-      ...protectedIds, ...partitionParams, keepNonessential,
+      ...protectedIds, partitionParam, keepNonessential,
     ).map((row) => String(row.id)));
     const candidates = this.exec(
       `SELECT id FROM employee_runtime_memories WHERE essential=0 ${exclusion} ${partitionSql}`,
-      ...protectedIds, ...partitionParams,
+      ...protectedIds, partitionParam,
     );
     for (const row of candidates) {
       const memoryId = String(row.id);
       if (kept.has(memoryId)) continue;
-      this.exec(`DELETE FROM employee_runtime_memories WHERE id=?`, memoryId);
-      this.exec(`DELETE FROM employee_runtime_memory_fts WHERE memory_id=?`, memoryId);
+      this.deleteMemoryRaw(memoryId);
     }
   }
 
@@ -1026,7 +1018,7 @@ function rowToMemory(row: SqlRow): EmployeeRuntimeMemory {
     ...(row.conversation_id != null ? { conversationId: String(row.conversation_id) } : {}),
     scope: row.scope as EmployeeRuntimeMemory["scope"], kind: row.kind as EmployeeRuntimeMemory["kind"],
     content: String(row.content), ...(row.topic != null ? { topic: String(row.topic) } : {}), essential: Number(row.essential) === 1,
-    ...(row.origin === "automatic" ? { origin: "automatic" as const } : { origin: "manual" as const }),
+    origin: row.origin === "automatic" ? "automatic" : "manual",
     createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
   };
 }

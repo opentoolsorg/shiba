@@ -7,6 +7,7 @@ import {
   type TeamWorkspaceRole,
 } from "@shiba/shared";
 import { flag } from "../config/flags.js";
+import { clip } from "../operational-inbox.js";
 
 /**
  * Pure check-in logic: slot math in the member's own time zone, selection of
@@ -102,7 +103,6 @@ export function canSeeWorkspaceTotals(role: TeamWorkspaceRole): boolean {
   return role === "owner" || role === "admin";
 }
 
-// ---------------------------------------------------------------------------
 // Source records (already read from the stores that own them)
 
 export interface CheckinApprovalRecord {
@@ -199,9 +199,6 @@ export function taskWaitsOn(task: CheckinTaskRecord, userId: string): boolean {
   return task.waitingOn.some((entry) => entry.trim().toLowerCase() === userId);
 }
 
-// ---------------------------------------------------------------------------
-// Daily check-in
-
 export interface DailyDigestInput {
   now: number;
   since: number;
@@ -225,11 +222,6 @@ export interface CheckinDigest {
   title: string;
   body: string;
   counts: DigestCounts;
-}
-
-function clip(text: string | undefined, length = 80): string {
-  const clean = (text ?? "").replace(/\s+/g, " ").trim();
-  return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
 }
 
 function plural(count: number, one: string, many = `${one}s`): string {
@@ -304,7 +296,7 @@ export function buildDailyDigest(input: DailyDigestInput): CheckinDigest | null 
   const lines: string[] = [];
   if (pending.length > 0) {
     lines.push(`Waiting on your approval: ${plural(pending.length, "request")}.`);
-    for (const approval of pending.slice(0, LIST_LIMIT)) lines.push(`- ${clip(approval.task) || `${approval.kind ?? "run"} approval`}`);
+    for (const approval of pending.slice(0, LIST_LIMIT)) lines.push(`- ${clip(approval.task, 80) || `${approval.kind ?? "run"} approval`}`);
   }
   if (finished.length > 0) {
     const outcome = [
@@ -313,15 +305,15 @@ export function buildDailyDigest(input: DailyDigestInput): CheckinDigest | null 
       counts.cancelled ? `${counts.cancelled} cancelled` : "",
     ].filter(Boolean).join(", ");
     lines.push(`Finished since your last check-in: ${plural(finished.length, "run")} (${outcome}).`);
-    for (const run of finished.slice(0, LIST_LIMIT)) lines.push(`- ${run.status}: ${clip(run.task) || run.runId}`);
+    for (const run of finished.slice(0, LIST_LIMIT)) lines.push(`- ${run.status}: ${clip(run.task, 80) || run.runId}`);
   }
   if (attention.length > 0) {
     lines.push(`Needs a look: ${plural(attention.length, "run")} failed or stopped making progress.`);
-    for (const run of stuck.slice(0, LIST_LIMIT)) lines.push(`- no progress: ${clip(run.task) || run.runId}`);
+    for (const run of stuck.slice(0, LIST_LIMIT)) lines.push(`- no progress: ${clip(run.task, 80) || run.runId}`);
   }
   if (tasks.length > 0) {
     lines.push(`Tasks waiting on you: ${tasks.length}.`);
-    for (const task of tasks.slice(0, LIST_LIMIT)) lines.push(`- ${clip(task.title)}`);
+    for (const task of tasks.slice(0, LIST_LIMIT)) lines.push(`- ${clip(task.title, 80)}`);
   }
   if (upcoming.length > 0) {
     lines.push(`Scheduled later today: ${plural(upcoming.length, "automation")}.`);
@@ -346,9 +338,6 @@ export function buildDailyDigest(input: DailyDigestInput): CheckinDigest | null 
     : upcoming.length > 0 ? `Shiba check-in: ${plural(upcoming.length, "automation")} later today` : "Shiba check-in: credits need attention";
   return { title: clip(title, 160), body: bounded(lines), counts };
 }
-
-// ---------------------------------------------------------------------------
-// Weekly owner/admin digest
 
 export interface WeeklyDigestInput {
   now: number;

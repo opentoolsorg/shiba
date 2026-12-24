@@ -4,6 +4,7 @@ import type {
   PersonalPairingScope,
   SlackCoworkerPrivateStatusTarget,
 } from "@shiba/shared";
+import { sha256Hex } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import type { WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { SlackInstallationError } from "./slack-installations-crypto.js";
@@ -90,14 +91,6 @@ const audienceSql = `(SELECT json_group_array(json_object('actorId',x.actor_id,'
 function fail(code = "slack_coworker_authority_changed", status = 403): never {
   throw new SlackInstallationError(code, status);
 }
-async function digest(value: unknown) {
-  return Array.from(
-    new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value))),
-    ),
-    (b) => b.toString(16).padStart(2, "0"),
-  ).join("");
-}
 function sessionGuard(member: WorkspaceNativeMember, session: SlackCoworkerSession) {
   return {
     sql: `EXISTS(SELECT 1 FROM "session" s WHERE s.id=? AND s.userId=? AND CASE WHEN typeof(s.expiresAt) IN ('integer','real') THEN s.expiresAt ELSE CAST((julianday(s.expiresAt)-2440587.5)*86400000 AS INTEGER) END>${nowSql}) AND ?>${nowSql}`,
@@ -121,7 +114,7 @@ async function current(env: Env, row: Row, withSession?: SlackCoworkerSession, r
       p.digest !== row.digest ||
       p.workspaceId !== m.workspaceId ||
       p.actorId !== m.userId ||
-      (await digest({ ...p, digest: "" })) !== row.digest
+      (await sha256Hex(JSON.stringify({ ...p, digest: "" }))) !== row.digest
     )
       return false;
     if (
@@ -318,7 +311,7 @@ export async function prepareSlackCoworkerSubmission(
     expiresAt,
     consent: PURPOSE,
   };
-  preview.digest = await digest(preview);
+  preview.digest = await sha256Hex(JSON.stringify(preview));
   const sg = sessionGuard(member, session);
   const result =
     await env.AGENT_AUDIT.prepare(`INSERT INTO slack_coworker_execution_v2(id,request_id,draft_id,handoff_id,workspace_id,account_id,member_json,scope_json,preview_json,digest,audience_json,profile_json,state,created_at,expires_at,session_id,session_expires_at)
@@ -534,7 +527,7 @@ export async function bindSlackCoworkerApproval(
     const saved = await env.AGENT_AUDIT.prepare(
       "UPDATE slack_coworker_execution_v2 SET frozen_task_hash=?,approval_id=? WHERE handoff_id=? AND state='queuing' AND frozen_task_hash IS NULL AND approval_id IS NULL",
     )
-      .bind(await digest(task), approvalId, handoffId)
+      .bind(await sha256Hex(JSON.stringify(task)), approvalId, handoffId)
       .run();
     return saved.meta.changes === 1;
   } catch {
@@ -601,7 +594,7 @@ export async function isSlackCoworkerV2Current(
     if (task !== undefined) {
       if (
         row.frozen_task_hash
-          ? (await digest(task)) !== row.frozen_task_hash
+          ? (await sha256Hex(JSON.stringify(task))) !== row.frozen_task_hash
           : task !== p.task.trim()
       )
         return false;

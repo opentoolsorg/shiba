@@ -300,13 +300,11 @@ export function validateScreenAction(action: ScreenAction, display?: string | nu
       step === null ||
       typeof step !== "object" ||
       Array.isArray(step) ||
-      (step as { type?: string }).type === undefined ||
-      (step as { type?: string }).type === "steps" ||
-      !["click", "type", "scroll", "key", "shot"].includes((step as { type: string }).type)
+      !["click", "type", "scroll", "key", "shot"].includes(step.type)
     ) {
       throw new ScreenActionError("steps must contain primitive screen actions.");
     }
-    if ((step as { type?: string; elementToken?: unknown }).type === "click" && (step as { elementToken?: unknown }).elementToken !== undefined) {
+    if (step.type === "click" && step.elementToken !== undefined) {
       throw new ScreenActionError("steps clicks must use x/y coordinates.");
     }
     screenActionArgv(step, display);

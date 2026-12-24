@@ -1,5 +1,5 @@
 /**
- * Codex harness (PLAN.md T22).
+ * Codex harness.
  *
  * API-key only, for the same reason as Claude Code: no subscription
  * credentials are proxied. The container gets the dummy key; the real one is
@@ -19,6 +19,7 @@ import {
   type HarnessEvent,
   PROVIDER_HOSTS,
   PROVIDER_KEY_ENV,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -158,7 +159,7 @@ export class CodexHarness implements AgentHarness {
   parseEvent(line: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {
     return parseCodexEvent(line, sanitize);
   }
-  /** T43 declared capabilities — the gates read this, not the name. */
+
   capabilities(_model?: string): HarnessCapabilities {
     return {
       streamsText: true,
@@ -179,16 +180,9 @@ export class CodexHarness implements AgentHarness {
     };
   }
 
-  /** Deterministic outcome check — gates the completed claim (T43/T46 feed). */
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-}
-
-/** The CLI takes a bare model id; the `provider/` prefix is ours. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 export const codexHarness = new CodexHarness();

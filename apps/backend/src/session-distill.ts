@@ -1,5 +1,5 @@
 /**
- * Session distillation (megaplan task 10): when a retained run reaches a
+ * Session distillation: when a retained run reaches a
  * terminal `completed`/`error` state, its transcript is summarized through
  * the orchestrator model into long-term memory — up to 10 durable facts
  * banked on the orchestrator's Memory DO stub plus one session row on the
@@ -48,8 +48,8 @@ const DEFAULT_AGENT = "orchestrator";
 const ROUTE_BASE = "https://internal/internal/memory";
 
 /**
- * `MEMORY_ENABLED` kill switch — defined on the DO (bank dedupe + alarm
- * sweep honor it too) and re-exported here where the flag was born.
+ * `MEMORY_ENABLED` kill switch — defined on the DO because bank dedupe and
+ * the alarm sweep honor it too.
  */
 export { memoryEnabled };
 

@@ -16,12 +16,12 @@ import {
   type HarnessCapabilities,
   type HarnessConfigFile,
   type HarnessEvent,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
 import { CodexErrorEvent, parseCodexEvent } from "./codex.js";
 import {
-  CODEX_DEVICE_AUTH_HOSTS,
   codexDeviceAuthHomeDir,
   codexDeviceAuthVolumeForUser,
   usesCodexDeviceAuth,
@@ -192,11 +192,6 @@ export class CodexSubscriptionHarness implements AgentHarness {
     }
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-}
-
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 export const codexSubscriptionHarness = new CodexSubscriptionHarness();

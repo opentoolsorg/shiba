@@ -19,9 +19,3 @@ export function ensureQueueConsumersRegistered(): Promise<void> {
   })();
   return registerPromise;
 }
-
-/** Test seam: reset lazy registration between cases. */
-export function resetQueueConsumersRegistrationForTests(): void {
-  registered = false;
-  registerPromise = undefined;
-}

@@ -7,11 +7,10 @@ import type {
 } from "@shiba/shared";
 import { randomHex } from "./mailbox-store.js";
 import type { AuditEnv } from "./audit.js";
-import { teamSkillWriteGuard, type SkillMutationOptions, type TeamSkillGrant } from "./team-skill-grant.js";
+import { teamSkillWriteGuard, type SkillMutationOptions } from "./team-skill-grant.js";
 
 export interface ExtensionSkillsEnv extends AuditEnv {}
 
-export type ExtensionSkillTeamGrant = TeamSkillGrant;
 interface MutationOptions extends SkillMutationOptions {
   canManageWorkspace?: boolean;
   expectedVersion?: number;

@@ -87,6 +87,8 @@ export interface EmployeeRunToolContext {
   customApiActions?: CustomApiEmployeeAction[];
   /** In-memory proof supplied only by the owning EmployeeRuntime; never persisted into approval bindings. */
   runtimeExecutionPrevalidated?: boolean;
+  /** Set by the owning EmployeeRuntime, where each turn has a new execution id. */
+  conversationId?: string;
 }
 
 /** Admission check for a queued or handed-off run: same profile version and a live resource grant for every configured scope. */
@@ -282,7 +284,7 @@ export function createEmployeeRunTools(
       allowedCapabilityIds: context.allowed,
       resourcesByCapability: context.resources,
       levelsByCapability: context.levels,
-    });
+    }, context.conversationId);
     const body = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok) {
       // A missing app account pauses the run instead of failing the turn. The

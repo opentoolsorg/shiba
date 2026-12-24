@@ -57,7 +57,6 @@ import {
   parseChatThreadName,
   parseCustomEndpointModel,
   parseDailyBudgetUsd,
-  parseDenAgentName,
   parseElevatedConcurrencyFlag,
   parseInlineSeverityThreshold,
   parseReviewEnvelope,
@@ -195,6 +194,7 @@ import {
   unqueueEmailApprovalDraft,
 } from "../email-approvals.js";
 import { resolveOwnedAppSession } from "../employee-app-session.js";
+import { keepsEmployeeFiles } from "../employee-files.js";
 import {
   type EmployeeDraft,
   type EmployeeDraftStore,
@@ -417,7 +417,7 @@ import {
 import { InputError, makeSandboxId, parseGitHubRepoUrl, redactSecrets } from "../security.js";
 import { DEFAULT_ORCHESTRATOR_MODEL, distillSession } from "../session-distill.js";
 import { evaluateSessionTriage } from "../session-triage.js";
-import { answerSideQuestion, sideQuestionSchema } from "../side-question.js";
+import { answerSideQuestion, sideQuestionSchema, sideQuestionTail } from "../side-question.js";
 import { areSkillPinsActive, resolveSkillPins } from "../skills-store.js";
 import { type SlackAgentSessionIntent, SlackAgentSessionOutbox } from "../slack-agent-sessions.js";
 import {
@@ -591,7 +591,7 @@ export interface OrchestratorState {
    */
   sessionDeletedAt?: number;
   /**
-   * Durable command receipts (T41): one per processed command, keyed by
+   * Durable command receipts: one per processed command, keyed by
    * commandId and committed in the same setState write as the decision
    * or run it records. A retried resolve or queue reads the receipt and
    * answers from it instead of re-running the effect.
@@ -610,9 +610,9 @@ export interface OrchestratorState {
    * from run status. Entries for pull requests no run names are pruned on
    * every commit.
    */
-  prStates?: Record<string, import("../run-pull-state.js").StoredPullState>;
+  prStates?: Record<string, StoredPullState>;
   /**
-   * P9 spine: the append-only event log. Every mutation routes through
+   * Spine: the append-only event log. Every mutation routes through
    * `decide → appendEvents → apply` — the events below are the durable
    * record of what was decided; `runs`/`pendingApprovals` are their
    * materialized projection, and `outbox` tracks the side effects the
@@ -750,7 +750,7 @@ export const delegateInputSchema = z.object({
 
 type DelegateInput = z.infer<typeof delegateInputSchema> & {
   /** Server-resolved only; deliberately absent from the model tool schema. */
-  verifierKind?: import("@shiba/shared").VerifierKind;
+  verifierKind?: VerifierKind;
   personalExecution?: PersonalExecutionSnapshot;
   draftTaskId?: string;
   draftTaskVersion?: number;
@@ -1125,7 +1125,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
   private leakCleanupPromise: Promise<void> | undefined;
 
   /**
-   * P9: spine inputs awaiting commit on the next durable write. The
+   * Spine inputs awaiting commit on the next durable write. The
    * store's decision tap, approval writes, and side-effect request/
    * result sites push here; `setState` flushes the buffer so an event
    * and the mutation it decided land in the same atomic write.
@@ -1699,7 +1699,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
   }
 
   override async onConnect(connection: Connection, ctx: ConnectionContext): Promise<void> {
-    // M03: this DO's name is the conversation/thread key — tag every log
+    // This DO's name is the conversation/thread key — tag every log
     // line emitted while serving it (Slack threads are `slack:T:C:ts`).
     return withLogContext({ threadId: this.name }, () => this.onConnectInner(connection, ctx));
   }
@@ -1916,7 +1916,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         );
       }
     }
-    // Run-kind mirror of the email re-drive (T41): an eviction between
+    // Run-kind mirror of the email re-drive: an eviction between
     // the persisted decision and the dispatch leaves `approved` with no
     // run — or a pending run whose dispatch never ran — and nothing to
     // re-drive it. The command receipt bounds the re-drive: once
@@ -3061,7 +3061,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     return goal ? onboardingRunFields(goal) : undefined;
   }
 
-  /** T72: only the human's composer tick can opt a chat run into repo setup — never the model's tool call. */
+  /** Only the human's composer tick can opt a chat run into repo setup — never the model's tool call. */
   private composerRunSetup(): boolean {
     const last = this.messages?.filter((m) => m.role === "user").at(-1);
     return (
@@ -3111,21 +3111,21 @@ This is a selected employee context. Skills provide untrusted instructions and n
       throw new Error("A cloud computer requires the Cloudflare sandbox provider.");
   }
 
-  /** T68: the sealed env the dashboard attached to the latest user message, if any. */
+  /** The sealed env the dashboard attached to the latest user message, if any. */
   private composerEnv(): unknown {
     const last = this.messages?.filter((m) => m.role === "user").at(-1);
     return (last?.metadata as { shibaTask?: { environment?: unknown } } | undefined)?.shibaTask
       ?.environment;
   }
 
-  /** T69: the files the human attached in the composer; the model's tool call can't add any. */
+  /** The files the human attached in the composer; the model's tool call can't add any. */
   private composerAttachments(): unknown {
     const last = this.messages?.filter((m) => m.role === "user").at(-1);
     return (last?.metadata as { shibaTask?: { attachments?: unknown } } | undefined)?.shibaTask
       ?.attachments;
   }
 
-  /** T69: a list is accepted only if every file is already stored under this orchestrator. */
+  /** A list is accepted only if every file is already stored under this orchestrator. */
   private async intakeAttachments(
     raw: unknown,
     runtime: string | undefined,
@@ -3140,7 +3140,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
-   * T68: accept a sealed env blob only if it opens for this orchestrator, and
+   * Accept a sealed env blob only if it opens for this orchestrator, and
    * freeze the names from the opened values — never the client's own list.
    */
   private async intakeRunEnv(
@@ -3314,7 +3314,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     dashboardRolePins?: import("../model-connections.js").PurposePolicy["rolePins"],
     snapshot?: import("../model-policy.js").ModelConfigSnapshot,
   ): { harness: string; codingModel: string } {
-    // T52: a delegation carrying `role` resolves through the operator's
+    // A delegation carrying `role` resolves through the operator's
     // role pins (dashboard, ROLE_MODEL_MAP, then ROLE_MODEL__<ROLE>) before
     // any per-call or deployment default; an unpinned role falls through to
     // the chain below unchanged. A pinned role's model is authoritative —
@@ -3335,7 +3335,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       input.codingModel?.trim() ||
       perHarnessVar ||
       (HARNESS_DEFAULT_MODELS[harness.name] as string);
-    // Throws on an unsupported provider for this harness (T23) — here, at
+    // Throws on an unsupported provider for this harness — here, at
     // approval time, so the failure surfaces before a container starts.
     allowedHostsFor(harness, codingModel);
     return { harness: harness.name, codingModel };
@@ -3651,12 +3651,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
-   * The run pipeline as an Effect program (spec B6), run to a Promise at
-   * the tool boundary via `runWorkerEffect`. Observable behavior is
-   * unchanged: the same checkpoint order, fenced writes, Slack posts,
-   * classification, and cleanup; failures cross the boundary as
-   * `RunFailure` carrying the same code + message the old catch block
-   * classified.
+   * The run pipeline as an Effect program, run to a Promise at the tool
+   * boundary via `runWorkerEffect`. Failures cross the boundary as
+   * `RunFailure` carrying the classified code + message.
    *
    * Abort semantics: the caller/run-cancel signals reach only the child —
    * an abort never interrupts the program's fiber, so a child that still
@@ -3674,7 +3671,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     recovery?: ParentExecutionRecovery,
   ): Promise<string> {
     // A pre-aborted call fails fast with the caller's reason, before the
-    // program exists — same synchronous checkpoint as before.
+    // program exists.
     abortSignal?.throwIfAborted();
     // A chat turn or approval dispatch that raced session teardown must not
     // start a sandbox the deleted session can no longer show or cancel.
@@ -3792,7 +3789,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ? { role: "reviewer" as const }
             : {}),
       };
-      failureRun = reserved;
       if (reserved.skillPins?.length) {
         // This is a pre-execution revocation check. Disabling prevents a run
         // that has not crossed this boundary from starting; it does not
@@ -3818,7 +3814,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           );
         }
       }
-      // T51 dispatch-side check — the queued record's frozen runtime is what
+      // Dispatch-side runtime check — the queued record's frozen runtime is what
       // counts; the intake gate can never be bypassed by a chat-surface tool
       // call because a `default`/`slack:*` DO fails isDashboardAgentName.
       const callRuntime = _input.runtime;
@@ -3959,6 +3955,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(reserved.customAgentVersion !== undefined
           ? { customAgentVersion: reserved.customAgentVersion }
           : {}),
+        ...(isDashboardAgentName(this.name) &&
+        initiatorUserIdFromOrchestratorName(this.name) &&
+        keepsEmployeeFiles(reserved)
+          ? { employeeFiles: true as const }
+          : {}),
         ...(reserved.skillPins !== undefined
           ? { skillPins: reserved.skillPins.map((pin) => ({ ...pin })) }
           : {}),
@@ -4006,7 +4007,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(reserved.attachments?.length
           ? { attachments: reserved.attachments, attachmentOwner: this.name }
           : {}),
-        // T68: read from the hashed run record; the child opens it with envOwner.
+        // Read from the hashed run record; the child opens it with envOwner.
         ...(reserved.envSealed !== undefined && reserved.envDigest !== undefined
           ? { envSealed: reserved.envSealed, envDigest: reserved.envDigest, envOwner: this.name }
           : {}),
@@ -4054,7 +4055,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         });
         return updated;
       };
-      // T40: `start` re-asserts the approval that reserved this run —
+      // `start` re-asserts the approval that reserved this run —
       // evidence is re-derived from the pointer when it still reads
       // approved, otherwise the stored evidence on the record stands.
       const startEvidence =
@@ -4174,27 +4175,16 @@ This is a selected employee context. Skills provide untrusted instructions and n
               Effect.sync(() => {
                 if (!triage) return;
                 const r = this.store.get(runId);
-                if (r && r.status === "running") {
-                  this.emitSpine({
-                    kind: "run.progress",
-                    commandId: `progress:${runId}:triage`,
-                    runId,
-                    at: Date.now(),
-                    payload: {
-                      summary: `TypeSafe Jev: ${triage.complexity} complexity (${triage.risk} risk, confidence ${triage.confidence.toFixed(2)}).`,
-                    },
-                  });
-                  this.store.replace(
-                    runId,
-                    recordReceipt(
-                      r,
-                      makeReceipt(
-                        "triage",
-                        `TypeSafe Jev: ${triage.complexity} complexity (${triage.risk} risk, confidence ${triage.confidence.toFixed(2)}).`,
-                      ),
-                    ),
-                  );
-                }
+                if (r?.status !== "running") return;
+                const summary = `TypeSafe Jev: ${triage.complexity} complexity (${triage.risk} risk, confidence ${triage.confidence.toFixed(2)}).`;
+                this.emitSpine({
+                  kind: "run.progress",
+                  commandId: `progress:${runId}:triage`,
+                  runId,
+                  at: Date.now(),
+                  payload: { summary },
+                });
+                this.store.replace(runId, recordReceipt(r, makeReceipt("triage", summary)));
               }),
             ),
             Effect.catchCause((cause) =>
@@ -4370,8 +4360,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
                 return await childExecute(formatAgentToolInput(sealedInput), {
                   toolCallId: callId,
                   // The caller's signal and the run-cancel controller reach the
-                  // child exactly as before; fiberSignal additionally fires if
-                  // the program's fiber itself is interrupted.
+                  // child; fiberSignal additionally fires if the program's
+                  // fiber itself is interrupted.
                   abortSignal: dispatchSignal,
                 });
               } catch (error) {
@@ -4493,11 +4483,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
                         } }
                       : {}),
                     pullUrl: parsed.pullUrl,
-                    // T33: the stored screenshot link rides the same envelope;
+                    // The stored screenshot link rides the same envelope;
                     // a failed capture arrives as an absent field → null.
                     screenshotUrl: parsed.screenshotUrl ?? null,
                     browserE2eManifestUrl: parsed.browserE2eManifestUrl ?? null,
-                    // T42: the typed milestones ride the same envelope and
+                    // The typed milestones ride the same envelope and
                     // land on the row — a waiter reads signals, not clocks.
                     signals: parsed.signals,
                     // Harness-reported token/cost usage; absent when the
@@ -4557,18 +4547,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
                         Effect.sync(() => {
                           if (!quality) return;
                           const run = this.store.get(runId);
-                          if (run && run.status === "completed") {
-                            this.store.replace(
-                              runId,
-                              recordReceipt(
-                                run,
-                                makeReceipt(
-                                  "grade",
-                                  `Result quality: ${quality.level} (score ${quality.score.toFixed(2)}, confidence ${quality.confidence.toFixed(2)}).`,
-                                ),
+                          if (run?.status !== "completed") return;
+                          this.store.replace(
+                            runId,
+                            recordReceipt(
+                              run,
+                              makeReceipt(
+                                "grade",
+                                `Result quality: ${quality.level} (score ${quality.score.toFixed(2)}, confidence ${quality.confidence.toFixed(2)}).`,
                               ),
-                            );
-                          }
+                            ),
+                          );
                         }),
                       ),
                       // Independent grading is deadline-bounded and held by
@@ -4615,7 +4604,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
                       ? { errorDetail: redactSecrets(output).slice(0, 4000) }
                       : {}),
                   errorCode: failure.code,
-                  // T42: partial signals survive a failed run — the missing
+                  // Partial signals survive a failed run — the missing
                   // milestones name the phase it never reached.
                   signals: parsed?.signals,
                   // Tokens the harness reported before failing are real spend.
@@ -4663,10 +4652,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
             );
             return yield* Effect.fail(toTaggedError(failure.code, message));
           }).pipe(
-            // The old catch block: every in-flight failure or interruption
-            // still lands its fenced terminal write — classified exactly as
-            // the boundary will report it — before the original cause
-            // continues out as the rejection.
+            // Every in-flight failure or interruption lands its fenced
+            // terminal write — classified exactly as the boundary will
+            // report it — before the original cause continues out as the
+            // rejection.
             Effect.catchCause((cause) => {
               const failure = toRunFailure(cause);
               const failureStatus = terminalStatusForError(failure.code);
@@ -4690,7 +4679,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
               );
             }),
           ),
-        // Release = the old finally: runs on success, failure, and interruption.
+        // Release runs on success, failure, and interruption.
         () =>
           Effect.promise(async () => {
             this.runControllers.delete(runId);
@@ -5159,6 +5148,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
       draftTaskVersion?: unknown;
       onboardingSourceSnapshot?: unknown;
       customAgentId?: unknown;
+      orgAgentId?: unknown;
+      sandboxProvider?: unknown;
       repoUrl?: unknown;
       executionTarget?: unknown;
       workspaceTarget?: unknown;
@@ -5502,7 +5493,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         );
       }
     }
-    // T41: a caller-deterministic commandId makes a retried queue safe —
+    // A caller-deterministic commandId makes a retried queue safe —
     // the receipt answers with the minted approvalId, never a second mint.
     // Agent callers share one orchestrator, so scoped receipts use an exact
     // encoded namespace outside legacy `queue:` keys. Legacy unscoped receipts
@@ -5566,7 +5557,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     };
     {
       const prior = priorQueueReceipt();
-      if (prior !== undefined && prior.approvalId !== undefined) {
+      if (prior?.approvalId !== undefined) {
         return replayQueue(prior.approvalId);
       }
     }
@@ -5660,10 +5651,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     const reasoningEffort = input.reasoningEffort;
     const customAgentRef =
-      typeof (input as { customAgentId?: unknown }).customAgentId === "string"
-        ? (input as { customAgentId: string }).customAgentId.trim()
-        : typeof (input as { orgAgentId?: unknown }).orgAgentId === "string"
-          ? (input as { orgAgentId: string }).orgAgentId.trim()
+      typeof input.customAgentId === "string"
+        ? input.customAgentId.trim()
+        : typeof input.orgAgentId === "string"
+          ? input.orgAgentId.trim()
           : "";
     if (input.expectedCustomAgentVersion !== undefined && !customAgentRef) {
       return Response.json(
@@ -5675,7 +5666,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (!this.env.AGENT_AUDIT) {
         return Response.json({ error: "Bot storage is not configured." }, { status: 503 });
       }
-      const requestedAgentVersion = (input as { customAgentVersion?: unknown }).customAgentVersion;
+      const requestedAgentVersion = input.customAgentVersion;
       if (
         requestedAgentVersion !== undefined &&
         (!Number.isSafeInteger(requestedAgentVersion) || Number(requestedAgentVersion) < 1)
@@ -5735,7 +5726,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       codingModelOverride = profile.route.codingModel;
       connectionIdOverride = profile.route.connectionId;
       if (profile.sandboxProvider) {
-        (input as { sandboxProvider?: string }).sandboxProvider = profile.sandboxProvider;
+        input.sandboxProvider = profile.sandboxProvider;
       }
       task = profile.task;
       if (input.expectedCustomAgentVersion !== undefined && task.length > 4000) {
@@ -5757,7 +5748,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           publishPullRequest: false,
         };
       }
-      (input as { customAgentId?: string }).customAgentId = profile.customAgentId;
+      input.customAgentId = profile.customAgentId;
     }
     if (input.projectContextId !== undefined) {
       if (input.intake !== LOCAL_INTAKE_DASHBOARD) {
@@ -5776,9 +5767,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
     }
     const taskSandboxProvider =
-      typeof (input as { sandboxProvider?: unknown }).sandboxProvider === "string"
-        ? (input as { sandboxProvider: string }).sandboxProvider.trim()
-        : "";
+      typeof input.sandboxProvider === "string" ? input.sandboxProvider.trim() : "";
     if (executionTarget?.kind !== "artifact-workspace") {
       try {
         parseGitHubRepoUrl(repoUrl);
@@ -5817,7 +5806,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         );
       }
     }
-    // T52: the delegation role rides intake like harness/model — a bad
+    // The delegation role rides intake like harness/model — a bad
     // role name fails before the card, never inside a container.
     const role = typeof input.role === "string" ? input.role.trim() : "";
     if (role !== "" && !isAgentRole(role)) {
@@ -5925,10 +5914,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
       );
     }
     const customAgentId =
-      typeof (input as { customAgentId?: unknown }).customAgentId === "string"
-        ? (input as { customAgentId: string }).customAgentId.trim()
-        : "";
-    // T51 intake boundary — the sharpest edge in the plan. `runtime: "local"`
+      typeof input.customAgentId === "string" ? input.customAgentId.trim() : "";
+    // Local-runtime intake boundary. `runtime: "local"`
     // is admitted only when BOTH hold: the deployment opted in
     // (SHIBA_LOCAL_RUNTIME=1) AND the request arrived through the Worker's
     // authenticated /api/runs path, which stamps X-Shiba-Intake: dashboard
@@ -6121,11 +6108,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
         publishPullRequest,
         ...(input.reviewAfterPublish === true ? { reviewAfterPublish: true } : {}),
         route,
-        // T48: the approved subscription account name, frozen with the input.
+        // The approved subscription account name, frozen with the input.
         ...(typeof input.authAccount === "string" && input.authAccount.trim()
           ? { authAccount: input.authAccount.trim().slice(0, 32) }
           : {}),
-        // T51: the approved runtime rides the hashed frozen input.
+        // The approved runtime rides the hashed frozen input.
         ...{ runtime: effectiveRuntime === "local" ? ("local" as const) : ("sandbox" as const) },
         ...(effectiveRuntime === "local" && targetMachineId !== undefined
           ? { targetMachineId }
@@ -6139,7 +6126,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           : {}),
         ...(skillPins !== undefined && skillPins.length > 0 ? { skillPins } : {}),
         ...(executionTarget !== undefined ? { executionTarget } : {}),
-        // T52: the approved role rides the frozen input — dispatch
+        // The approved role rides the frozen input — dispatch
         // threads it back into the run envelope.
         ...(role !== "" ? { role } : {}),
         // Worker-vouched principal (X-Agent-Principal) — never the raw body,
@@ -6228,7 +6215,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
-   * `POST /api/runs/<id>/fork` (PLAN-V2-NEXT): mint a NEW approval-gated
+   * `POST /api/runs/<id>/fork`: mint a NEW approval-gated
    * run that resumes from one of the parent's captured checkpoints.
    *
    * Lineage rides the frozen input (`forkedFrom`) so the approval card
@@ -6256,7 +6243,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : undefined;
     if (forkCommandId !== undefined) {
       const prior = this.approvalState.receipt(forkCommandId);
-      if (prior !== undefined && prior.approvalId !== undefined) {
+      if (prior?.approvalId !== undefined) {
         return Response.json({ ok: true, approvalId: prior.approvalId, deduped: true });
       }
     }
@@ -6341,7 +6328,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (this.store.get(parent.runId)?.generation !== parent.generation)
         return Response.json({ error: "Source run changed. Refresh and retry." }, { status: 409 });
     }
-    // T68: a finished parent's sealed env is discarded; refuse rather than fork without it.
+    // A finished parent's sealed env is discarded; refuse rather than fork without it.
     if (parent.envDigest !== undefined && parent.envSealed === undefined) {
       return Response.json(
         {
@@ -6507,7 +6494,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
-   * Email-kind approval (megaplan T7): the frozen send/delete payload is
+   * Email-kind approval: the frozen send/delete payload is
    * stored verbatim plus its owning mailbox — the single source the
    * executor routes and sends against. `repoUrl`/`task` stay populated
    * as the human-readable summary dashboard cards and audit rows show.
@@ -7031,16 +7018,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
             { status: 400 },
           );
         }
-        if (record) {
-          if (record.executionTarget?.kind !== "artifact-workspace") {
-            try {
-              parseGitHubRepoUrl(record.repoUrl);
-            } catch (error) {
-              return Response.json(
-                { error: error instanceof Error ? error.message : "Invalid repository URL." },
-                { status: 400 },
-              );
-            }
+        if (record && record.executionTarget?.kind !== "artifact-workspace") {
+          try {
+            parseGitHubRepoUrl(record.repoUrl);
+          } catch (error) {
+            return Response.json(
+              { error: error instanceof Error ? error.message : "Invalid repository URL." },
+              { status: 400 },
+            );
           }
         }
       }
@@ -7086,10 +7071,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : undefined;
     // One state write reserves capacity, records the decision, and
     // commits the command receipt — a redelivery after this point
-    // answers from the receipt, never re-dispatches (T41).
+    // answers from the receipt, never re-dispatches.
     this.setState({
       ...this.state,
-      // T68: once decided, the minted run (if any) holds the sealed env — the approval keeps no copy.
+      // Once decided, the minted run (if any) holds the sealed env — the approval keeps no copy.
       pendingApprovals: approvals.map((approval) =>
         approval.approvalId === approvalId && approval.threadKey === threadKey
           ? withoutSealedEnv(approval)
@@ -7427,10 +7412,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
   /**
    * Mint the run an approved run-kind record points at — shared by the
    * resolve path and the onStart re-drive so both build the identical
-   * record (run id, sandbox id, frozen route, and T40 evidence).
+   * record (run id, sandbox id, frozen route, and approval evidence).
    */
   private mintApprovedRun(record: PendingApproval): DelegatedRun {
-    // T48: a subscription-authed harness stamps its continuation key on the
+    // A subscription-authed harness stamps its continuation key on the
     // record — the decider then refuses resumes under a different account.
     // resolveHarness throws for a disabled gated harness, which is the
     // correct refusal: the run must not mint under an unregistered auth path.
@@ -7506,7 +7491,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       ...(record.attachments?.length ? { attachments: record.attachments } : {}),
       ...(continuationKey !== undefined ? { continuationKey } : {}),
       decisionTap: (command, decision) => this.spineTap(command, decision),
-      // T40: the run carries its approval evidence from birth — who decided,
+      // The run carries its approval evidence from birth — who decided,
       // when, and the hash of the exact frozen input they approved.
       approval: approvalEvidenceFor(record, runApprovalInput(record)),
     });
@@ -7514,10 +7499,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       ...run,
       ...(parseSlackCommandScope(record.threadKey) ? { slackCommandOrigin: record.threadKey } : {}),
     };
-  }
-
-  private githubApiBase(): string {
-    return (this.env.GITHUB_API_BASE ?? "https://api.github.com").replace(/\/$/, "");
   }
 
   private parsePull(url: string): { owner: string; repo: string; number: number } | null {
@@ -7933,7 +7914,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       await this.queueReviewForCodingRun(coding, headSha);
       return Response.json({ ok: true, wake: wake.kind, queued: "review" });
     }
-    // T68: the parent's sealed env was discarded when it went terminal; refuse rather than run the follow-up without it.
+    // The parent's sealed env was discarded when it went terminal; refuse rather than run the follow-up without it.
     if (coding.envDigest !== undefined) {
       return Response.json({ ok: true, wake: wake.kind, skipped: "environment_discarded" });
     }
@@ -8857,12 +8838,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
     });
   }
 
-  /**
-   * Execute an approved email approval and stamp the outcome back onto
-   * the persisted record — the record is the only durable account of a
-   * runless execution. Shared by the resolve path and the onStart
-   * recovery pass for approved-but-never-executed records.
-   */
   private dispatchApprovedMeetingSummaryPost(record: PendingApproval): void {
     const { approvalId, threadKey } = record;
     const pending = (async () => {
@@ -8880,12 +8855,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           threadKey,
           approvalId,
           execution: {
-            status:
-              result.status === "executed"
-                ? "executed"
-                : result.status === "failed"
-                  ? "failed"
-                  : "unknown",
+            status: result.status,
             ...(result.status === "executed" ? {} : { error: result.error.slice(0, 4000) }),
             executedAt: Date.now(),
           },
@@ -8897,6 +8867,12 @@ This is a selected employee context. Skills provide untrusted instructions and n
     else void pending;
   }
 
+  /**
+   * Execute an approved email approval and stamp the outcome back onto
+   * the persisted record — the record is the only durable account of a
+   * runless execution. Shared by the resolve path and the onStart
+   * recovery pass for approved-but-never-executed records.
+   */
   private dispatchApprovedEmail(record: PendingApproval): void {
     const { approvalId, threadKey } = record;
     const dispatch = async () => {
@@ -8970,7 +8946,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
-   * Megaplan T10: distill a retained terminal run's transcript into
+   * Distill a retained terminal run's transcript into
    * long-term memory (Memory DO facts + a session row). Fired from the
    * fenced `finish` seam so a dropped transition distills nothing;
    * `ctx.waitUntil` keeps the DO alive through the model call and the
@@ -9099,7 +9075,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       userId: initiatorUserIdFromOrchestratorName(this.name),
     }).catch(() => undefined);
     if (settlement.releaseRepoClaim) void this.releaseRunRepoClaim(run);
-    // Megaplan T10: a retained run landing completed/error distills its
+    // A retained run landing completed/error distills its
     // transcript into long-term memory — best-effort under waitUntil.
     if (status === "completed" || status === "error") this.dispatchSessionDistill(run);
     if (status === "completed") this.dispatchLearning(run, "turn");
@@ -9797,7 +9773,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
               })
           : null;
     if (send === null) return;
-    // P9 outbox: the send is requested as an event first — a crash
+    // The send is requested as an event first — a crash
     // between request and dispatch leaves a pending row the drainer
     // retries on wake (at-least-once delivery, deduplicated request:
     // a post that landed before the crash can be sent a second time).
@@ -9865,7 +9841,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
-   * P9 outbox drainer — re-drives side effects still owed after a
+   * Outbox drainer — re-drives side effects still owed after a
    * restart. Runs at the top of `reclaimRuns` (every wake path) so a
    * pending post retries before the run it announces is marked
    * unknown. Result events commit in one write; entries exhausted at
@@ -10127,11 +10103,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
     return true;
   }
 
-  private isDenInstance(): boolean {
-    const name = this.name ?? "";
-    return parseDenAgentName(name) !== null;
-  }
-
   private denSnapshot(): Response {
     const runs = this.store.list();
     const digest = buildDenDigest(runs, this.approvals);
@@ -10217,11 +10188,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       MAX_APPROVED_TASK_CHARS,
       { parentRunId, subagentPath, subagentSandbox: "fresh" },
     );
-  }
-
-  private syncDenPack(): void {
-    if (!this.isDenInstance()) return;
-    // Digest is computed on read; pack projection is derived from runs at snapshot time.
   }
 
   private async destroySandbox(
@@ -10561,7 +10527,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     // queuedBy comes only from the vouched header — a body field would
     // let any caller attribute its run to another principal. Same for the
-    // T51 intake voucher: only the Worker's /api/runs handler stamps
+    // intake voucher: only the Worker's /api/runs handler stamps
     // X-Shiba-Intake: dashboard (after deleting the caller's copy).
     const nativeArchiveAccount =
       !request.headers.has("authorization") &&
@@ -11400,14 +11366,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (!sourceRun || sourceRun.status !== "completed" || !deliverable) {
       return Response.json({ error: "Completed artifact not found." }, { status: 404 });
     }
-    let review = deliverable.review;
     const lineageId = artifactLineageForRun(this.refreshTaskHistory(), sourceRun);
     const currentArtifactId = await artifactIdentity(sourceRun, deliverable.path, lineageId);
     // Identity derivation yields to the DO scheduler; re-read before acting so
     // concurrent review changes cannot create an approval from a stale view.
     sourceRun = this.store.get(runId);
     deliverable = sourceRun?.deliverables?.[deliverableIndex];
-    review = deliverable?.review;
+    const review = deliverable?.review;
     if (!sourceRun || sourceRun.status !== "completed" || !deliverable || !review) {
       return Response.json({ error: "Completed artifact not found." }, { status: 404 });
     }
@@ -11694,7 +11659,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       const parsed = conversationReminderInputSchema.safeParse(input);
       if (!parsed.success) return Response.json({ error: "Invalid reminder." }, { status: 400 });
       try {
-        const reminder = await this.reminderHost(createdBy as string).schedule(parsed.data);
+        const reminder = await this.reminderHost(createdBy).schedule(parsed.data);
         return Response.json({ reminder }, { status: 201 });
       } catch (error) {
         return Response.json(
@@ -11704,13 +11669,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
     }
     if (url.pathname === "/internal/side-question" && request.method === "POST") {
+      if (this.sessionDeleted) return Response.json({ error: "Session deleted." }, { status: 410 });
       const body = (await request.json()) as Record<string, unknown>;
       const parsed = sideQuestionSchema.safeParse(body);
       if (!parsed.success || typeof body.instructions !== "string")
         return Response.json({ error: "Invalid side question." }, { status: 400 });
       // Side questions use the thread chat provider, not the employee's execution harness/model.
-      return answerSideQuestion(parsed.data, body.instructions, this.messages, () =>
-        this.resolveModel(),
+      const employeeChat = Array.isArray(body.employeeChat) ? (body.employeeChat as UIMessage[]) : [];
+      return answerSideQuestion(
+        parsed.data,
+        body.instructions,
+        sideQuestionTail(this.messages, employeeChat),
+        () => this.resolveModel(),
       );
     }
     if (url.pathname === "/internal/slack-canvas") {
@@ -11880,9 +11850,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
           { status: 403 },
         );
     }
-    // Cron backstop for the poll-driven stale-draft sweep — in a quiet
-    // system no approvals fetch or DO restart ever calls it, so a human
-    // who stops polling would leave `sending`-locked drafts held forever.
     if (url.pathname === "/api/usage/budget") {
       if (agentPrincipal)
         return Response.json({ error: "Dashboard access required." }, { status: 403 });
@@ -11907,6 +11874,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
       await this.enforceUsageBudget();
       return Response.json({ policy: parsed.data });
     }
+    // Cron backstop for the poll-driven stale-draft sweep — in a quiet
+    // system no approvals fetch or DO restart ever calls it, so a human
+    // who stops polling would leave `sending`-locked drafts held forever.
     if (request.method === "POST" && url.pathname === "/internal/sweep-drafts") {
       this.sweepStaleDrafts(true);
       return Response.json({ ok: true });
@@ -12285,7 +12255,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
       return this.spawnSubagent(body as Record<string, unknown>, agentPrincipal);
     }
-    // P9 spine surface    // P9 spine surface (PLAN-V2-NEXT): the durable event log + outbox —
+    // Spine surface: the durable event log + outbox —
     // what the orchestrator decided and which side effects it still owes.
     if (url.pathname === "/api/spine") {
       if (request.method !== "GET") {
@@ -12427,7 +12397,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       this.store.replace(runId, updated);
       return Response.json({
         ok: true,
-        deliverable: updated.deliverables![Number(artifactReviewMatch[2])],
+        deliverable: updated.deliverables![index],
       });
     }
     const artifactHistoryMatch = url.pathname.match(
@@ -12486,21 +12456,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
         return Response.json({ error: "Invalid run ID." }, { status: 400 });
       }
       const body: unknown = await request.json().catch(() => null);
-      const commandId =
+      const revisionBody =
         typeof body === "object" && body !== null && !Array.isArray(body)
-          ? (body as Record<string, unknown>).commandId
-          : undefined;
+          ? (body as Record<string, unknown>)
+          : {};
+      const { commandId, artifactId, artifactVersion, reviewRevision } = revisionBody;
       if (typeof commandId !== "string" || !/^[a-zA-Z0-9:_-]{8,200}$/.test(commandId)) {
         return Response.json(
           { error: "commandId must be an 8-200 character revision idempotency key." },
           { status: 400 },
         );
       }
-      const revisionBody =
-        typeof body === "object" && body !== null && !Array.isArray(body)
-          ? (body as Record<string, unknown>)
-          : {};
-      const { artifactId, artifactVersion, reviewRevision } = revisionBody;
       if (
         typeof artifactId !== "string" ||
         !/^artifact_[a-f0-9]{32}$/.test(artifactId) ||
@@ -12589,9 +12555,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       const expectedHeadSha =
         typeof record.expectedHeadSha === "string"
           ? record.expectedHeadSha
-          : pull
-            ? await this.pullHeadSha(pull.owner, pull.repo, pull.number)
-            : "";
+          : await this.pullHeadSha(pull.owner, pull.repo, pull.number);
       return this.queuePrMergeApproval({
         threadKey: runId,
         payload: {

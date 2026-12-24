@@ -12,7 +12,7 @@ import {
   insertDelivery,
 } from "./store.js";
 import { parseEvents } from "./store.js";
-import { WEBHOOK_EVENT_KINDS, type WebhookEventKind } from "./types.js";
+import { WEBHOOK_EVENT_KINDS } from "./types.js";
 import { validateWebhookDestination } from "./ssrf.js";
 
 const WORKSPACE = "self-hosted";
@@ -126,7 +126,7 @@ export async function handleOutboundWebhooks(request: Request, env: Env): Promis
     if (redeliverId && action?.includes("redeliver") && request.method === "POST") {
       const delivery = await insertDelivery(env, {
         subscriptionId: subId,
-        event: "run.completed" as WebhookEventKind,
+        event: "run.completed",
         payload: { redeliveryOf: redeliverId, at: new Date().toISOString() },
       });
       try {

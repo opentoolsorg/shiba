@@ -1,5 +1,5 @@
 /**
- * T44 — git checkpointing via hidden refs (PLAN.md §18.5), the t3code
+ * Git checkpointing via hidden refs, the t3code
  * CheckpointStore pattern scoped to shiba's destroyed-on-settle sandbox.
  *
  * `refs/shiba/checkpoints/<runId>/<seq>` commits capture the whole worktree
@@ -88,6 +88,10 @@ async function git(
  * Commit the entire worktree (tracked + untracked) to `ref` via a temporary
  * index, leaving HEAD, the real index, and the user's branch untouched.
  * Returns the checkpoint commit oid.
+ *
+ * `git add -A` skips an ignored file only while the index does not have it. With
+ * `earlier`, each file of that commit stays tracked, so a new `.gitignore` or a
+ * new repository inside the folder does not make a file look deleted.
  */
 export async function captureCheckpoint(
   ops: CheckpointOps,
@@ -95,6 +99,7 @@ export async function captureCheckpoint(
   runId: string,
   seq: number,
   signal?: AbortSignal,
+  earlier?: string,
 ): Promise<string> {
   const ref = checkpointRef(runId, seq);
   const gitDir = (await git(ops, workdir, ["rev-parse", "--git-dir"], undefined, signal)).trim();
@@ -108,7 +113,7 @@ export async function captureCheckpoint(
     GIT_COMMITTER_NAME: "shiba",
     GIT_COMMITTER_EMAIL: "shiba@shiba.local",
   };
-  await git(ops, workdir, ["read-tree", "HEAD"], env, signal);
+  await git(ops, workdir, ["read-tree", ...(earlier ? [earlier] : []), "HEAD"], env, signal);
   await git(ops, workdir, ["add", "-A"], env, signal);
   const tree = (await git(ops, workdir, ["write-tree"], env, signal)).trim();
   const commit = (

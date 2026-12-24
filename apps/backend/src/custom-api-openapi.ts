@@ -14,14 +14,10 @@ import {
   type CustomApiOperationInput,
 } from "@shiba/shared";
 import { normalizeOperationInput, simplifySchema } from "./custom-api-schema.js";
-import { InputError } from "./security.js";
+import { InputError, isRecord } from "./security.js";
 
 const METHODS: readonly CustomApiMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const MAX_REF_DEPTH = 16;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 class Resolver {
   private readonly root: Record<string, unknown>;

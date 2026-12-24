@@ -46,7 +46,7 @@ export function ChangeInstructions({ instructions, employeeId, workspaceId, disa
     setError("");
     setAccepted(false);
     try {
-      const change = await draftChange({ instructions, change: request.trim(), ...(employeeId ? { employeeId } : {}) }, workspaceId);
+      const change = await draftChange({ instructions, change: request.trim(), employeeId }, workspaceId);
       setProposal({ ...change, from: instructions });
     } catch (failure) {
       setError(failureText(failure, "Shiba could not be reached. Try again."));

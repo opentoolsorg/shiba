@@ -1,5 +1,5 @@
 import type { Env } from "../env.js";
-import { registerQueueHandler, type QueuePayload } from "../platform/queues.js";
+import { registerQueueHandler } from "../platform/queues.js";
 import { executeWebhookDelivery } from "./deliver.js";
 import type { WebhookQueueMessage } from "./types.js";
 
@@ -30,7 +30,7 @@ function parseWebhookBody(body: unknown): WebhookQueueMessage | null {
 }
 
 async function handleWebhookQueueMessage(message: Message<unknown>, env: Env): Promise<void> {
-  const payload = parseWebhookBody(message.body as QueuePayload | WebhookQueueMessage);
+  const payload = parseWebhookBody(message.body);
   if (!payload) {
     message.ack();
     return;
@@ -41,7 +41,7 @@ async function handleWebhookQueueMessage(message: Message<unknown>, env: Env): P
   }
 }
 
-/** WS09 — register against WS01 queue names (append-only; safe to call once at boot). */
+/** Register against the webhook queue names (append-only; safe to call once at boot). */
 export function registerWebhookQueueConsumers(): void {
   for (const queueName of WEBHOOK_QUEUE_NAMES) {
     registerQueueHandler(queueName, async (message, env) => {

@@ -42,9 +42,9 @@ async function isSuppressed(env: Env, to: string): Promise<boolean> {
   return row !== null;
 }
 
-async function scheduleDelivery(env: Env, outboxId: string, delaySeconds?: number): Promise<void> {
+async function scheduleDelivery(env: Env, outboxId: string): Promise<void> {
   if (env.EMAIL_QUEUE) {
-    await env.EMAIL_QUEUE.send(emailJobPayload(outboxId), delaySeconds ? { delaySeconds } : undefined);
+    await env.EMAIL_QUEUE.send(emailJobPayload(outboxId));
     return;
   }
   const { deliverEmailOutboxMessage } = await import("./delivery.js");
@@ -176,8 +176,4 @@ export async function listEmailDeliveryStatus(
       updatedAt: row.updated_at,
     })),
   };
-}
-
-export async function isEmailAddressSuppressed(env: Env, email: string): Promise<boolean> {
-  return isSuppressed(env, email);
 }

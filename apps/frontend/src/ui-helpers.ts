@@ -71,8 +71,8 @@ export function toolDisplayName(part: ToolPart): string {
 
 /**
  * /api/runs list URL. Ordinary views consume the lean `view=summary`
- * projection (leader-owned backend contract: required run fields plus
- * `hasDiff`, without diff/receipts/signals/steering); the diff inspector
+ * projection (required run fields plus `hasDiff`, without
+ * diff/receipts/signals/steering); the diff inspector
  * asks for the full payload. No `limit` — retained history stays whole.
  */
 export function runsListUrl(
@@ -91,11 +91,7 @@ export function runsListUrl(
 // cache by output identity so re-rendered history doesn't re-stringify.
 const toolOutputCache = new WeakMap<object, string>();
 
-/**
- * Default tool-output renderer for the step timeline. Identical to the old
- * inline formatter, plus a WeakMap memo keyed on the output object — React
- * element identity can't stop a re-render, but this stops the re-serialize.
- */
+/** Default tool-output renderer for the step timeline. */
 export function formatToolOutput(part: ToolPart): string | null {
   if (typeof part !== "object" || part === null) return null;
   const typed = part as Record<string, unknown>;

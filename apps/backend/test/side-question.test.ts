@@ -1,22 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateText, type LanguageModel, type UIMessage } from "ai";
 import { getAgentByName } from "agents/routing";
-import { answerSideQuestion, sideQuestionSchema } from "../src/side-question.js";
+import { answerSideQuestion, sideQuestionSchema, sideQuestionTail } from "../src/side-question.js";
 import { handleSideQuestion } from "../src/side-question-routes.js";
+import { handleEmployeeRuntimeRequest } from "../src/employee-runtime-routes.js";
 import { isAuthorizedRequest } from "../src/request-auth.js";
 import { getCustomAgentById } from "../src/custom-agents-store.js";
 import type { Env } from "../src/env.js";
 
 vi.mock("ai", () => ({ generateText: vi.fn() }));
 vi.mock("agents/routing", () => ({ getAgentByName: vi.fn() }));
-vi.mock("../src/request-auth.js", () => ({ isAuthorizedRequest: vi.fn(async () => true), resolveUserId: async () => "owner" }));
-vi.mock("../src/custom-agents-store.js", () => ({ getCustomAgentById: vi.fn(async () => ({ config: { instructions: "You are Scout." } })) }));
+vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeof import("../src/request-auth.js")>(), isAuthorizedRequest: vi.fn(async () => true), resolveUserId: async () => "owner" }));
+vi.mock("../src/custom-agents-store.js", () => ({ getCustomAgentById: vi.fn(async () => ({ id: "scout", config: { instructions: "You are Scout." } })) }));
 
 const threadId = "11111111-1111-4111-8111-111111111111";
 const env = { WorkOrchestrator: {} } as Env;
 const input = { question: "Progress?", threadId, earlier: [] };
 const model = {} as LanguageModel;
-const send = (body: unknown = input, headers = {}) => handleSideQuestion(new Request("http://localhost/api/employees/scout/side-question", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }), env);
+const send = (body: unknown = input, headers = {}, target = env) => handleSideQuestion(new Request("http://localhost/api/employees/scout/side-question", { method: "POST", headers: { "Content-Type": "application/json", Origin: "http://localhost", ...headers }, body: JSON.stringify(body) }), target);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,6 +50,20 @@ describe("stateless side questions", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: expect.stringContaining("Please try again") });
   });
+  it("reads the employee chat, except in an older thread with chat messages of its own", () => {
+    const message = (id: string, shibaMode?: string) => ({ id, role: "user", parts: [], ...(shibaMode ? { metadata: { shibaMode } } : {}) }) as UIMessage;
+    const employeeChat = [message("employee")];
+    expect(sideQuestionTail([], employeeChat)).toBe(employeeChat);
+    expect(sideQuestionTail([message("work", "work")], employeeChat)).toBe(employeeChat);
+    const work = [message("work", "work")];
+    expect(sideQuestionTail(work, [])).toBe(work);
+    const older = [message("chat", "chat")];
+    expect(sideQuestionTail(older, employeeChat)).toBe(older);
+  });
+  it("reports an empty model answer as a failure", async () => {
+    vi.mocked(generateText).mockResolvedValue({ text: " " } as never);
+    expect((await answerSideQuestion(input, "Scout", [], () => model)).status).toBe(502);
+  });
   it("hides other provider errors", async () => {
     vi.mocked(generateText).mockRejectedValue(new Error("private provider detail"));
     const response = await answerSideQuestion(input, "Scout", [], () => model);
@@ -77,7 +92,28 @@ describe("side-question ownership", () => {
     expect(getCustomAgentById).toHaveBeenCalledWith(env, "self-hosted", "scout", {});
     const request = infer.mock.calls[0]![0] as unknown as Request;
     expect(new URL(request.url).pathname).toBe("/internal/side-question");
-    expect(await request.json()).toEqual({ ...input, instructions: "You are Scout." });
+    expect(await request.json()).toEqual({ ...input, instructions: "You are Scout.", employeeChat: [] });
+  });
+  it("sends the employee chat that the dashboard shows for the same thread", async () => {
+    const { infer } = registry();
+    const reads: string[] = [];
+    const messages = [{ id: "m1", conversationId: "stored", role: "user", content: "Ship the launch page.", createdAt: 1 }];
+    const target = { ...env, EmployeeRuntime: { idFromName: (name: string) => name, get: (name: string) => ({ fetch: async (url: URL) => { reads.push(`${name} ${url.searchParams.get("conversationId")}`); return Response.json({ messages }); } }) } } as unknown as Env;
+    expect((await send(input, {}, target))?.status).toBe(200);
+    expect(await (infer.mock.calls[0]![0] as unknown as Request).json()).toMatchObject({ employeeChat: [{ id: "m1", role: "user", parts: [{ type: "text", text: "Ship the launch page." }] }] });
+    await handleEmployeeRuntimeRequest(new Request(`http://localhost/api/custom-agents/scout/runtime/state?conversationId=${threadId}`), target, { orgId: "self-hosted", principal: null }, "scout", "state");
+    expect(reads).toHaveLength(2);
+    expect(reads[0]).toBe(reads[1]);
+  });
+  it("does not answer when the employee chat cannot be read", async () => {
+    const { infer } = registry();
+    const target = { ...env, EmployeeRuntime: { idFromName: (name: string) => name, get: () => ({ fetch: async () => new Response(null, { status: 500 }) }) } } as unknown as Env;
+    expect((await send(input, {}, target))?.status).toBe(502);
+    expect(infer).not.toHaveBeenCalled();
+  });
+  it("refuses a request from another site", async () => {
+    expect((await send(input, { Origin: "https://other.example" }))?.status).toBe(403);
+    expect(getAgentByName).not.toHaveBeenCalled();
   });
   it("requires authentication before accessing storage", async () => {
     vi.mocked(isAuthorizedRequest).mockResolvedValue(false);

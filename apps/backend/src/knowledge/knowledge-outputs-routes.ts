@@ -108,7 +108,7 @@ export async function handleKnowledgeOutputs(request: Request, env: Env): Promis
           bytes: row.size,
           downloadPath: `/api/files/${row.id}/download`,
           createdAt: row.updated_at,
-          ...(row.r2_key.startsWith(GENERATED_DOCUMENT_PREFIX) && generatedDocumentKind(row.mime) ? { documentKind: generatedDocumentKind(row.mime) } : {}),
+          documentKind: row.r2_key.startsWith(GENERATED_DOCUMENT_PREFIX) ? generatedDocumentKind(row.mime) : undefined,
           ...(row.media_kind ? { media: { kind: row.media_kind, mode: row.mode, model: row.model, label: imageModels.find((model) => model.id === row.model)?.label ?? "Video studio", prompt: row.prompt, aspectRatio: row.aspect_ratio,
             width: row.width ?? undefined, height: row.height ?? undefined, durationSeconds: row.duration_seconds ?? undefined, sourceIds: JSON.parse(row.source_file_ids) as string[] } } : {}),
         });

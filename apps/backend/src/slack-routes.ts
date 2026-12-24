@@ -3,7 +3,7 @@
  * `/shiba <github-repo-url> <task>`, queues an orchestrator run, and
  * returns an ephemeral "Task queued" reply.
  *
- * Signature verification itself lives in src/slack.ts (Agent 7); this
+ * Signature verification itself lives in src/slack.ts; this
  * module only wires the command to the orchestrator.
  */
 import { chatCommandHelpText, parseChatCommand } from "@shiba/shared";
@@ -143,7 +143,7 @@ async function queueSlackRun(
           threadKey: approvalThreadKey,
           repoUrl: parsed.repoUrl,
           task: parsed.task,
-          ...(parsed.workspaceTarget ? { workspaceTarget: parsed.workspaceTarget } : {}),
+          workspaceTarget: parsed.workspaceTarget,
           channelId: params.get("channel_id") ?? undefined,
           userId: params.get("user_id") ?? undefined,
           harness,

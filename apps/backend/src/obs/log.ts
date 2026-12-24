@@ -1,5 +1,5 @@
 /**
- * Structured operational logging (target-architecture M03).
+ * Structured operational logging.
  *
  * One JSON object per line through `console.*` — Workers Logs ingests it
  * natively, so previews are queryable without a log shipper. Every line
@@ -8,7 +8,7 @@
  * scope installed at entry boundaries (`withLogContext`) and are merged
  * into each line automatically.
  *
- * Call-site shapes mirror `console.*` so the M03 sweep stays mechanical:
+ * Call sites have the same shape as `console.*`:
  *
  *   log.error("Slack mention dispatch failed", redactSecrets(String(error)));
  *   log.warn("memory_sweep_failed", { instance: this.agent, error: message });
@@ -39,16 +39,6 @@ const storage = new AsyncLocalStorage<LogContextFields>();
 export function withLogContext<T>(fields: LogContextFields, fn: () => T): T {
   const parent = storage.getStore();
   return storage.run({ ...parent, ...definedEntries(fields) }, fn);
-}
-
-/**
- * Merge `fields` into the active context mid-flight (e.g. a thread id that
- * is only known after early returns). No-op outside `withLogContext`.
- */
-export function extendLogContext(fields: LogContextFields): void {
-  const store = storage.getStore();
-  if (store === undefined) return;
-  Object.assign(store, definedEntries(fields));
 }
 
 /** The active context, or undefined outside `withLogContext`. */

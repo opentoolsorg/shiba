@@ -3,6 +3,7 @@ import { authoritativeArtifactReview, parseArtifactReview } from "./artifact-met
 import { getAgentByName } from "agents/routing";
 import { isCollaborationApprovalDispatchable } from "./collaboration-context.js";
 import { collaborationExecutorIdentity } from "./collaboration-executor.js";
+import { isSameCollaborationHandoff } from "./collaboration-live-routes.js";
 import { canReadCollaborationRoom } from "./collaboration-room-access.js";
 import { getCollaborationHandoff, getCollaborationMembership, getCollaborationRoom, humanActorId, type CollaborationHandoffRow, type CollaborationScope } from "./collaboration-store.js";
 import { signInternalRequest } from "./edge-identity.js";
@@ -20,15 +21,6 @@ function failure(status = 404): Response {
   return Response.json({ error: status === 503 ? "Shared deliverable is unavailable." : "Deliverable not found." }, {
     status, headers: { "Cache-Control": "private, no-store" },
   });
-}
-
-function sameHandoff(a: CollaborationHandoffRow, b: CollaborationHandoffRow | null): b is CollaborationHandoffRow {
-  return b !== null && b.status === "active" && a.handoffId === b.handoffId && a.roomId === b.roomId &&
-    a.tenantId === b.tenantId && a.workspaceId === b.workspaceId &&
-    a.runId === b.runId && a.approvalId === b.approvalId && a.executorAgentName === b.executorAgentName &&
-    a.senderUserId === b.senderUserId && a.senderActorId === b.senderActorId &&
-    a.recipientUserId === b.recipientUserId && a.recipientActorId === b.recipientActorId &&
-    a.profileVersion === b.profileVersion && a.rootHandoffId === b.rootHandoffId;
 }
 
 /** No session search, casing guess, or default-owner fallback is permitted for a shared download. */
@@ -105,7 +97,7 @@ async function currentAccess(request: Request, env: Env, scope: CollaborationSco
   const identity = { tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId: handoff.roomId };
   if (!await canReadCollaborationRoom(env, identity, scope.userId)) return false;
   const current = await getCollaborationHandoff(env, scope, handoff.handoffId);
-  if (!sameHandoff(handoff, current)) return false;
+  if (!isSameCollaborationHandoff(handoff, current)) return false;
   const root = await getCollaborationHandoff(env, scope, handoff.rootHandoffId);
   if (!root || root.roomId !== handoff.roomId || root.status !== "active") return false;
   if (!await isCollaborationApprovalDispatchable(env, {

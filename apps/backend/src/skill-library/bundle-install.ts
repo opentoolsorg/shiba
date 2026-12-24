@@ -69,14 +69,14 @@ export async function getBundleInstall(env: AuditEnv, orgId: string, ownerId: st
   const row = await env.AGENT_AUDIT.prepare(
     `SELECT ${COLUMNS} FROM skill_bundle_installs WHERE org_id = ? AND installed_by = ? AND source = ? AND bundle_id = ?`,
   ).bind(orgId, ownerId, source, bundleId).first();
-  return row ? rowFromRecord(row as Record<string, unknown>) : null;
+  return row ? rowFromRecord(row) : null;
 }
 
 export async function listBundleInstalls(env: AuditEnv, orgId: string, ownerId: string): Promise<BundleInstallRow[]> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT ${COLUMNS} FROM skill_bundle_installs WHERE org_id = ? AND installed_by = ? ORDER BY updated_at DESC LIMIT 200`,
   ).bind(orgId, ownerId).all();
-  return (rows.results ?? []).map((row) => rowFromRecord(row as Record<string, unknown>)).filter((row): row is BundleInstallRow => row !== null);
+  return (rows.results ?? []).map((row) => rowFromRecord(row)).filter((row): row is BundleInstallRow => row !== null);
 }
 
 async function installedSkills(env: AuditEnv, orgId: string, ownerId: string, row: BundleInstallRow): Promise<Map<string, SkillRecord>> {

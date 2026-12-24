@@ -3,6 +3,7 @@ import { avatarLook, normalizeAgentAvatar, type AgentAvatarChoice, type AgentMas
 import { mascotExpression, resolveAgentLook, type AgentAvatarStatus } from "../agent-mascots";
 import { employeeRole, type EmployeeRole } from "../employee-roles";
 import { AgentMascot } from "./AgentMascot";
+import { personInitials } from "./collab/PersonAvatar";
 import { SHIBA_BRAND_LOOK } from "./ShibaMark";
 
 export type { AgentAvatarStatus };
@@ -16,11 +17,6 @@ const statusColor: Partial<Record<AgentAvatarStatus, string>> = {
 };
 
 const initialsClass = "inline-flex size-full items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100";
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "")).toUpperCase();
-}
 
 /** Memoized: the menu, the lists and the chats show the same few faces many times. */
 export const AgentAvatar = memo(function AgentAvatar({ id: actorId, name, size = 40, status, role, mascotPreset, look, avatar, live = true, imageSrc, decorative = false, className = "" }: {
@@ -60,8 +56,8 @@ export const AgentAvatar = memo(function AgentAvatar({ id: actorId, name, size =
       {showImage ? (
         <img src={portrait} alt={decorative ? "" : name} aria-hidden={decorative || undefined} onError={() => setFailedSrc(portrait ?? null)} className="size-full rounded-full object-cover" />
       ) : portrait ? (
-        decorative ? <span aria-hidden="true" className={initialsClass} style={{ fontSize: Math.max(10, size * 0.38) }}>{initials(name)}</span>
-        : <span role="img" aria-label={name} className={initialsClass} style={{ fontSize: Math.max(10, size * 0.38) }}>{initials(name)}</span>
+        decorative ? <span aria-hidden="true" className={initialsClass} style={{ fontSize: Math.max(10, size * 0.38) }}>{personInitials(name)}</span>
+        : <span role="img" aria-label={name} className={initialsClass} style={{ fontSize: Math.max(10, size * 0.38) }}>{personInitials(name)}</span>
       ) : (
         <AgentMascot look={resolved} expression={expression} live={live} small={size <= 24} label={decorative ? undefined : name} />
       )}

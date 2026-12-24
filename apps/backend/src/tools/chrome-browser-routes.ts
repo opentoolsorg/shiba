@@ -36,7 +36,7 @@ async function privateThread(request: Request, env: Env): Promise<{ actor: strin
       return json({ error: "Thread registry is unavailable." }, 503);
     }
     if (!session || validateSessionRecordIntegrity(session, actor) !== null || session.id !== id || session.agentName !== name || session.deletingAt ||
-        Boolean(session.metadata?.teamWorkspaceId) || String(session.metadata?.orgId ?? "").startsWith("team:")) {
+        session.metadata?.teamWorkspaceId || String(session.metadata?.orgId ?? "").startsWith("team:")) {
       return json({ error: "Session not found." }, 404);
     }
   }

@@ -6,8 +6,8 @@ import { redactSecrets } from "./security.js";
 import { log } from "./obs/log.js";
 
 /**
- * `GET /api/audit` — the dashboard's read on the D1 audit log (megaplan
- * T13), same Access gate as `/api/runs`. Rows come back newest-first;
+ * `GET /api/audit` — the dashboard's read on the D1 audit log,
+ * same Access gate as `/api/runs`. Rows come back newest-first;
  * `?principal=` narrows to one agent, `?limit=` clamps at 200. The
  * `args_hash` column is a SHA-256 fingerprint — never the args — so it
  * is safe to return verbatim.

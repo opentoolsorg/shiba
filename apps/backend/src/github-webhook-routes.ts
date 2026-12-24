@@ -1,17 +1,12 @@
 /**
  * `/api/github/webhook` — HMAC-verified GitHub deliveries, deduped through
- * the Automations DO, then fanned out under waitUntil. Extracted from
- * index.ts.
+ * the Automations DO, then fanned out under waitUntil.
  */
+import { sha256Hex } from "./agent-tokens.js";
 import { automationsStub } from "./automations-stub.js";
 import type { Env } from "./env.js";
 import { redactSecrets, verifyGitHubWebhookSignature } from "./security.js";
 import { log } from "./obs/log.js";
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 export async function handleGitHubWebhook(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response | null> {
   const url = new URL(request.url);

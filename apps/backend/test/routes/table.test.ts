@@ -89,6 +89,8 @@ const PATHS = [
   "/api/workspaces/ws_one/events",
   "/api/governance",
   "/api/governanceX",
+  "/api/admin/workspace-facts",
+  "/api/admin/workspace-facts/fact_1",
   "/api/email/delivery-status",
   "/api/first-run-seed",
   "/api/employee-bundles",
@@ -157,6 +159,7 @@ const PATHS = [
   "/api/v1/tasks",
   "/links/approvals/one",
   "/api/usage",
+  "/api/usage/budget",
   "/api/usage/breakdown",
   "/api/billing",
   "/api/billing/checkout",
@@ -169,6 +172,7 @@ const PATHS = [
   "/api/screenshots/one",
   "/api/e2e-evidence/run/file",
   "/api/sessions",
+  "/api/employees/emp/side-question",
   "/api/rooms/room/websocket",
   "/api/mailboxes",
   "/api/emails-search",
@@ -742,7 +746,7 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "sandboxResponse",
-      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse filesResponse hostedPagesResponse inboxResponse integrationsResponse jobsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
+      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse filesResponse hostedPagesResponse inboxResponse integrationsResponse jobsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse sideQuestionResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
       "SDK sandbox proxy can decline before normal routing.",
     ],
     [
@@ -968,6 +972,16 @@ const INTENDED_SHADOWS = Object.fromEntries(
     [
       "webSessionsResponse",
       "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "sideQuestionResponse",
+      "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "workspaceFactsResponse",
+      "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [

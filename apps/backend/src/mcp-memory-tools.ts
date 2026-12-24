@@ -1,5 +1,5 @@
 /**
- * Memory MCP tools (megaplan task 9): the four-tool long-term-memory
+ * Memory MCP tools: the four-tool long-term-memory
  * surface registered on the gateway's {@link ToolRegistry}.
  *
  * Routing mirrors the Memory DO's instance model: facts live on per-agent
@@ -23,13 +23,13 @@
  * - `memory_sessions` reads `global`'s sessions table with the exact verified
  *   principal as its agent filter. A caller cannot select another agent.
  */
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { Scope } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import { MEMORY_REGISTRY_NAME, memoryRegistryStub, memoryStub, ownerMemoryStub } from "./memory-do.js";
 import type { FactRecord, SessionRecord } from "./memory-store.js";
 import type { ToolRegistry } from "./mcp-gateway.js";
+import { jsonResult } from "./mcp-tool-result.js";
 import { InputError } from "./security.js";
 
 /** Matches the `ROUTE_PREFIX` convention the Memory DO uses for stub.fetch. */
@@ -67,23 +67,11 @@ function requireOwnMemoryPrincipal(principal: string): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// DO plumbing
-// ---------------------------------------------------------------------------
-
 /**
- * Read a JSON response off a `global`-stub call. A 4xx maps to
+ * Read a JSON response off a Memory stub call. A 4xx maps to
  * {@link InputError} (the caller's input named something absent/invalid);
  * anything else is a store fault.
  */
-async function registryJson<T>(
-  env: Env,
-  path: string,
-  init?: RequestInit,
-): Promise<T | null> {
-  return stubJson<T>(memoryRegistryStub(env), path, init);
-}
-
 async function stubJson<T>(
   stub: DurableObjectStub,
   path: string,
@@ -116,17 +104,6 @@ function jsonPost(body: unknown): RequestInit {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Response presenters
-// ---------------------------------------------------------------------------
-
-function jsonResult(payload: Record<string, unknown>): CallToolResult {
-  return {
-    content: [{ type: "text", text: JSON.stringify(payload) }],
-    structuredContent: payload,
-  };
-}
-
 /** A fact hit joined through the registry carries its owning agent. */
 interface RecalledFact {
   id: string;
@@ -147,10 +124,8 @@ function recallView(hit: Record<string, unknown>): RecalledFact {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Arg parsing — the SDK validates these against the published JSON schema;
 // handlers re-parse so direct `registry.invoke` callers get the same gate.
-// ---------------------------------------------------------------------------
 
 function parseArgs<S extends z.ZodType>(schema: S, args: Record<string, unknown>): z.infer<S> {
   const parsed = schema.safeParse(args);
@@ -159,10 +134,6 @@ function parseArgs<S extends z.ZodType>(schema: S, args: Record<string, unknown>
   }
   return parsed.data;
 }
-
-// ---------------------------------------------------------------------------
-// registerMemoryTools
-// ---------------------------------------------------------------------------
 
 export function registerMemoryTools(registry: ToolRegistry, env: Env, memoryPrincipal?: string): void {
   const READ: Scope = "memory:read";
@@ -226,7 +197,7 @@ export function registerMemoryTools(registry: ToolRegistry, env: Env, memoryPrin
       const body = await stubJson<{ fact: FactRecord & { agent: string } }>(
         memoryStub(env, principal),
         "/facts",
-        jsonPost({ fact, source, ...(ttl !== undefined ? { ttl } : {}) }),
+        jsonPost({ fact, source, ttl }),
       );
       return jsonResult({ fact: body?.fact ?? null });
     },
@@ -278,13 +249,11 @@ export function registerMemoryTools(registry: ToolRegistry, env: Env, memoryPrin
       if (agent !== undefined && agent !== principal) {
         throw new InputError("memory_sessions can only read the verified caller's own sessions.");
       }
-      const params = new URLSearchParams();
-      params.set("agent", principal);
+      const params = new URLSearchParams({ agent: principal });
       if (limit !== undefined) params.set("limit", String(limit));
-      const qs = params.toString();
-      const body = await registryJson<{ sessions: SessionRecord[] }>(
-        env,
-        `/sessions${qs === "" ? "" : `?${qs}`}`,
+      const body = await stubJson<{ sessions: SessionRecord[] }>(
+        memoryRegistryStub(env),
+        `/sessions?${params.toString()}`,
       );
       return jsonResult({ agent: principal, sessions: body?.sessions ?? [] });
     },

@@ -20,7 +20,6 @@ export interface ConversationWorkspaceHeadingProps {
   artifactWorkspaceName: string;
   machineName?: string;
 
-  // Top-bar header integration props
   crumbs?: string[];
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
@@ -34,12 +33,9 @@ function repositoryLabel(repoUrl: string): string {
 }
 
 /**
- * ConversationWorkspaceHeading — Thread header and execution target indicator.
- *
- * Truthfully displays where the next task will run (sandbox vs local paired computer;
- * git repository vs artifact workspace; or connected app tools).
- * When `crumbs` is provided, renders the 48px top bar header row with breadcrumb,
- * execution target badge, and right-aligned actions.
+ * Shows where the next task will run: the sandbox or a paired computer, a
+ * repository or an artifact workspace, or connected app tools. With `crumbs`
+ * it is the top bar.
  */
 export function ConversationWorkspaceHeading({
   title,
@@ -98,13 +94,11 @@ export function ConversationWorkspaceHeading({
       </div>
     );
 
-  // If breadcrumbs are provided, render 48px top bar
   if (crumbs && crumbs.length > 0) {
     return (
       <header
         className={`h-12 min-h-[48px] w-full px-4 flex items-center justify-between select-none shrink-0 border-b border-(--border-1) bg-(--card) ${className}`.trim()}
       >
-        {/* Left: sidebar toggle + breadcrumbs */}
         <div className="flex items-center gap-2.5 min-w-0">
           {onToggleSidebar ? (
             <Tooltip
@@ -160,13 +154,11 @@ export function ConversationWorkspaceHeading({
         {/* Heading hidden visually when in breadcrumb mode, but accessible */}
         <h1 className="sr-only">{title}</h1>
 
-        {/* Right actions */}
         {actions ? <div className="flex items-center gap-1">{actions}</div> : null}
       </header>
     );
   }
 
-  // Compact heading mode (default)
   return (
     <div className={`min-w-0 flex flex-col gap-0.5 select-none ${className}`.trim()}>
       <h1 className="text-base font-semibold text-(--fg) truncate">
