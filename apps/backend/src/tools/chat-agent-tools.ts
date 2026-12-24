@@ -188,7 +188,9 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
         description: "Generate a paid short MP4 from text or your image artifact. Requires human confirmation before spending.",
         inputSchema: videoInputSchema,
         needsApproval: true,
-        execute: async (input) => generateVideo(env, input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }),
+        execute: async (input, { abortSignal }) => generateVideo(
+          env, input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }, { signal: abortSignal },
+        ),
       }),
     } : {}),
     generate_image: tool({

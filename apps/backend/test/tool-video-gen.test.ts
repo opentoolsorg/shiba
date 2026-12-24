@@ -130,6 +130,35 @@ describe("video job lifecycle", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it("stops waiting when the person stops the chat, and warns about the charge", async () => {
+    const { env, put } = fixture();
+    const controller = new AbortController();
+    const request = vi.fn<typeof fetch>(async () => {
+      // The stop lands after the paid job exists and before the first poll.
+      queueMicrotask(() => controller.abort());
+      return Response.json({ id: "job_1" });
+    });
+    vi.stubGlobal("fetch", request);
+    try {
+      const tools = createChatAgentMediaTools(env, { runId: context.runId, userId: context.userId });
+      const result = await tools.generate_video?.execute?.(input, {
+        toolCallId: "video-1", messages: [], context: undefined, abortSignal: controller.signal,
+      });
+      expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/cancelled.*may still charge/) });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(request).toHaveBeenCalledOnce();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("does not start a paid job after a stop", async () => {
+    const { env, backend } = fixture();
+    const result = await generateVideo(env, input, context, { backend, wait: async () => {}, signal: AbortSignal.abort() });
+    expect(result).toEqual({ ok: false, error: "Video generation was cancelled before it started." });
+    expect(backend.start).not.toHaveBeenCalled();
+  });
+
   it("does not expose provider exception details or retry creation", async () => {
     const { env, backend, put } = fixture();
     backend.start.mockRejectedValue(new Error("credential=private-test-value"));
