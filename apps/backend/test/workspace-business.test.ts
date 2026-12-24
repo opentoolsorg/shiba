@@ -188,8 +188,14 @@ describe("the draft from a website", () => {
 
   it("uses the page's own words when there is no AI key or no readable answer", async () => {
     const own = "Harbour Studio. Campaigns for cafes in Leeds.";
-    const noKey = async () => { throw new JobError("This workspace has no AI key yet.", 409); };
-    expect(await draftBusiness(page, noKey)).toMatchObject({ about: own, voice: "", note: expect.stringContaining("no AI key") });
+    // An owner reads this in the setup, so it does not say to ask an owner.
+    const noKey = async () => { throw new JobError("This workspace has no AI key yet. Ask an owner or admin to add one in Settings.", 409); };
+    expect(await draftBusiness(page, noKey)).toEqual({ about: own, voice: "", note: "This is the page's own title and description. You connect your company's AI key in the next step." });
+    // Each other reason stays.
+    const paused = async () => { throw new JobError("AI access is paused on this deployment.", 503); };
+    expect((await draftBusiness(page, paused)).note).toBe("This is the page's own title and description. AI access is paused on this deployment.");
+    const refused = async () => async () => { throw new JobError("Your company's AI key was refused.", 409); };
+    expect((await draftBusiness(page, refused)).note).toBe("This is the page's own title and description. Your company's AI key was refused.");
     expect(await draftBusiness(page, model("Sorry, I cannot."))).toMatchObject({ about: own });
   });
 
@@ -206,7 +212,7 @@ describe("the draft from a website", () => {
     const { sqlite, orgId, post } = await setup();
     const opened = vi.fn(async (_url: string) => new Response(HTML, { headers: { "content-type": "text/html" } }));
     vi.stubGlobal("fetch", opened);
-    expect(await post({ website: "harbour.example" }, "/draft")).toMatchObject({ status: 200, draft: { about: "Harbour Studio. Campaigns for cafes in Leeds." } });
+    expect(await post({ website: "harbour.example" }, "/draft")).toMatchObject({ status: 200, draft: { about: "Harbour Studio. Campaigns for cafes in Leeds.", note: expect.stringContaining("AI key in the next step") } });
     expect(opened.mock.calls.map(([url]) => url)).toEqual(["https://harbour.example/"]);
     const use = sqlite.prepare("INSERT INTO agent_job_calls (id,org_id,used_at) VALUES (?,?,?)");
     for (let index = 0; index < 99; index++) use.run(`use_${index}`, orgId, Date.now());

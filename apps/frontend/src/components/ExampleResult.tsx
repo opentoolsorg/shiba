@@ -8,7 +8,7 @@ export function ExampleResult({ type }: { type: BusinessType }): JSX.Element {
   const name = AGENT_TEMPLATES.find(({ id }) => id === employee)?.name;
   return (
     <section aria-label="Example" className="flex w-full min-w-0 flex-col gap-3 text-[13px] text-(--fg) sm:pl-9">
-      <p>Example. We wrote this answer by hand. Your AI employee writes its own when the key is connected.</p>
+      <p>Example. This answer was written in advance. Your AI employee writes its own when the key is connected.</p>
       {[{ title: `You write to ${name}`, text: BUSINESS_KITS[type].samples[employee] }, { title: `${name} answers`, text: answer }].map(({ title, text }) => (
         <div key={title} className="rounded-md bg-(--secondary) px-3 py-2">
           <h3 className="font-medium">{title}</h3>

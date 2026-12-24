@@ -230,7 +230,7 @@ function ManagerStart({ status, saved, onSave, onStatus, onHide, quiet = false, 
   const mainClass = quiet ? viewButtonClass : primaryButtonClass;
   if (asking)
     return (
-      <StartFrame title={`Set up ${props.workspaceName}`} detail="Say what kind of business it is. Shiba prepares AI employees that you can try at once." onHide={onHide} headingRef={heading}>
+      <StartFrame title={`Set up ${props.workspaceName}`} detail="Say what kind of business it is. Shiba prepares AI employees for it." onHide={onHide} headingRef={heading}>
         <BusinessSetup
           workspaceId={props.workspaceId}
           actorId={props.actorId}
