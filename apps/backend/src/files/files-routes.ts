@@ -8,8 +8,9 @@ import { enqueueIngestion, enqueueOrMarkFailed } from "../knowledge/knowledge-in
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { GENERATED_DOCUMENT_PREFIX } from "../tools/document-gen.js";
 import {
-  archiveFile, copyFileToWorkspace, createEmptyTextFile, createFolder, FilesStoreError, getFile, listArchivedFilesPage, listFilesPage, listFolders, restoreFile, retryFileIngestion, updateFileDetails, updateTextFileContent,
+  archiveFile, copyFileToWorkspace, createEmptyTextFile, createFolder, FilesStoreError, getFile, listArchivedFilesPage, listFilesPage, listFolders, readStoredFile, restoreFile, retryFileIngestion, updateFileDetails, updateTextFileContent,
 } from "./files-store.js";
+import { attachmentResponse } from "./attachment-response.js";
 import { forgetDataTable } from "../jobs/data/data-question.js";
 import {
   completeMultipartUpload, createMultipartUploadSession, maxUploadBytes, uploadPart,
@@ -21,11 +22,6 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 
 /** Types a browser could render as an active document on the dashboard origin; they always download in a sandbox. */
 const ACTIVE_MARKUP_MIME = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|text\/markdown)$/i;
-
-function attachmentDisposition(name: string): string {
-  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "") || "download";
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`;
-}
 
 async function workspaceFromRequest(request: Request, env: Env): Promise<{ workspaceId: string; userId: string } | Response> {
   const { userId, authorized } = await resolveRequestIdentity(request, env);
@@ -275,11 +271,13 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
   }
 
   if (suffix === "/download" && request.method === "GET") {
-    const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`).bind(fileId).first<{ r2_key: string }>();
-    if (!stored) return json({ error: "File bytes missing." }, 404);
-    const bucket = stored.r2_key.startsWith("outputs/videos/") ? env.ARTIFACTS : filesBucket(env);
-    if (!bucket) return json({ error: "File storage unavailable." }, 503);
-    const object = await bucket.get(stored.r2_key);
+    let object: Awaited<ReturnType<typeof readStoredFile>>;
+    try {
+      object = await readStoredFile(env, fileId);
+    } catch (error) {
+      if (error instanceof FilesStoreError) return json({ error: error.message }, error.status);
+      throw error;
+    }
     if (!object) return json({ error: "File bytes missing." }, 404);
     if (!ACTIVE_MARKUP_MIME.test(file.mime)) {
       return new Response(object.body, {
@@ -292,16 +290,7 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
         },
       });
     }
-    return new Response(object.body, {
-      headers: {
-        "Content-Type": `${file.mime}; charset=utf-8`,
-        "Content-Disposition": attachmentDisposition(file.name),
-        "Content-Security-Policy": "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-        "Cache-Control": "private, no-store",
-      },
-    });
+    return attachmentResponse(object.body, file.name, `${file.mime}; charset=utf-8`);
   }
 
   if (suffix === "/preview" && request.method === "GET") {

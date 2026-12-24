@@ -175,6 +175,18 @@ export function pullRequestWorkStatus(phase: PullRequestPhase): string {
   return phase === "linked" ? "pr-open" : phase === "open" ? "pr-review" : `pr-${phase}`;
 }
 
+/** Saves bytes as a file on the reader's computer. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

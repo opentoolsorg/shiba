@@ -10,6 +10,7 @@ import { connectLinkTokenFromHash } from "@shiba/shared";
 
 const QuickPanel = lazy(() => import("../components/QuickPanel").then((module) => ({ default: module.QuickPanel })));
 const ConnectLinkPage = lazy(() => import("../components/ConnectLinkPage").then((module) => ({ default: module.ConnectLinkPage })));
+const GuestPage = lazy(() => import("../components/GuestPage").then((module) => ({ default: module.GuestPage })));
 const SlackRunCanvas = lazy(() => import("../components/SlackRunCanvas").then((module) => ({ default: module.SlackRunCanvas })));
 
 export const Route = createFileRoute("/$")({
@@ -52,6 +53,7 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
     return <BootstrapVerificationCallback />;
   }
   if (connectLinkToken) return <Suspense fallback={null}><ConnectLinkPage token={connectLinkToken} /></Suspense>;
+  if (/^\/guest\/?$/.test(pathname)) return <Suspense fallback={<RouteLoading label="Opening the link…" />}><GuestPage /></Suspense>;
   if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <Suspense fallback={<RouteLoading label="Loading quick panel…" />}><QuickPanel /></Suspense>;
   return pathname === "/slack-canvas" || pathname === "/slack-canvas/"
     ? <Suspense fallback={<RouteLoading label="Loading Slack canvas…" />}><SlackRunCanvas search={search} /></Suspense>

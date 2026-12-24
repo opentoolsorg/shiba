@@ -10,8 +10,9 @@ import { type JSX, useState } from "react";
 import { saveAsNote, startContentDraft } from "../../jobs-client";
 import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
+import { CopyButton } from "../ui/CopyButton";
 import { EXAMPLE_BRIEF } from "./examples";
-import { CopyButton, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
+import { Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 const FORMAT_WORDS: Record<ContentFormat, string> = {
   social_post: "Social post",

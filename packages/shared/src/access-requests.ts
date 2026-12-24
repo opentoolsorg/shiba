@@ -1,6 +1,9 @@
 /** The longest text each field of the "Ask for access" form takes. */
 export const ACCESS_REQUEST_LIMITS = { email: 254, name: 100, company: 100, note: 500 } as const;
 
+/** Answers to "How did you hear about Shiba?". The answer goes into the note, so the owner reads it with the request. */
+export const HEARD_FROM = ["GitHub", "Product Hunt", "Hacker News", "A search", "An AI assistant", "Social media", "A friend or colleague", "Something else"] as const;
+
 /** One person who asked for access. Only the first account of the deployment can read it. */
 export interface AccessRequest {
   id: string;

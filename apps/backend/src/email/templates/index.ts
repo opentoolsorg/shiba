@@ -131,6 +131,18 @@ export function renderEmailTemplate(kind: EmailTemplateKind, meta: EmailTemplate
         footer: "If you did not expect this invitation, ignore this email.",
       });
     }
+    case "guest_invitation": {
+      const inviter = meta.inviter ?? "Somebody", item = meta.itemName ?? "an item";
+      return compose({
+        subject: `${inviter} shared "${item}" with you`,
+        preview: "Open it with the link. You need no account. The link works for 7 days.",
+        title: `Open "${item}"`,
+        before: [`${inviter} shared "${item}" with you on Shiba. You can read it. You cannot change it.`],
+        link: { label: "Open", url },
+        after: ["You need no account.", "The link works for 7 days. Everybody who has the link can open it, so do not forward this email."],
+        footer: "If you do not know this person, ignore this email.",
+      });
+    }
     default: {
       const _exhaustive: never = kind;
       throw new Error(`Unknown email template: ${String(_exhaustive)}`);
