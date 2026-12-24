@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import { fakeSqlStorage } from "./fixtures/do-sql-storage.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import type { Env } from "../src/env.js";
-import { createCustomAgent, deleteCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
+import { handleCustomAgents } from "../src/custom-agents-routes.js";
+import { createCustomAgent, deleteCustomAgent, getCustomAgentById, updateCustomAgent } from "../src/custom-agents-store.js";
 import { EmailDirectory, lookupEmployeeEmail } from "../src/email-directory-do.js";
 import { disableEmployeeEmail, enableEmployeeEmail, resolveEmployeeEmailRecipient, retireDeletedEmployeeEmail } from "../src/employee-email.js";
+import { resolveEmployeeRunToolContext } from "../src/employee-run-tools.js";
+import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import { Mailbox } from "../src/mailbox-do.js";
 
 function addMailboxDirectory(env: Env): void {
@@ -114,5 +117,41 @@ describe("per-employee email routing", () => {
     await retireDeletedEmployeeEmail(env, renamed, () => deleteCustomAgent(env, "org-a", agent.id));
     expect(await lookupEmployeeEmail(env, "research@agents.example.com")).toBeNull();
   });
+  it("keeps the employee's tools when the email route turns email on and off", async () => {
+    const env = harness();
+    const tool = "mcp:shiba:run_status";
+    const { id } = await createCustomAgent(env, "org-a", "scout", { name: "Scout", instructions: "Triage mail.", toolScopes: [tool] });
+    await replaceEmployeeToolGrants(env, {
+      orgId: "org-a", employeeId: id, employeeVersion: 1, actorId: "owner@example.com", role: "operator",
+      capabilityIds: [tool], resourcesByCapability: { [tool]: ["run-1"] },
+    });
+    for (const [enabled, employeeVersion] of [[true, 2], [false, 3]] as const) {
+      const response = await handleCustomAgents(new Request(`https://x/api/custom-agents/${id}/email`, {
+        method: "PUT", headers: { "content-type": "application/json", origin: "https://x" }, body: JSON.stringify({ enabled }),
+      }), env, { orgId: "org-a", principal: null });
+      expect(response?.status).toBe(200);
+      expect(await response?.json()).toMatchObject({ agent: { version: employeeVersion }, emailRouting: { enabled } });
+      expect(await resolveEmployeeRunToolContext(env, id, "org-a", "owner@example.com")).toMatchObject({
+        employeeVersion, allowed: [tool], resources: { [tool]: ["run-1"] },
+      });
+    }
+  });
 
+  it("does not bring back tools that someone removed while email was being turned on", async () => {
+    const env = harness();
+    const agent = await createCustomAgent(env, "org-a", "scout", { name: "Scout", instructions: "Triage mail.", toolScopes: ["mcp:shiba:run_status"] });
+    const mailboxes = env.Mailbox.get(env.Mailbox.idFromName("directory"));
+    let removed = false;
+    env.Mailbox = { idFromName: (name: string) => ({ name }), get: () => ({ fetch: async (request: Request) => {
+      if (!removed) {
+        removed = true;
+        await updateCustomAgent(env, "org-a", agent.id, { ...agent.config, toolScopes: [] }, 1);
+      }
+      return mailboxes.fetch(request);
+    } }) } as unknown as DurableObjectNamespace;
+
+    await expect(enableEmployeeEmail(env, agent, { localPart: "scout" })).rejects.toThrow("Version conflict");
+    expect(await getCustomAgentById(env, "org-a", agent.id)).toMatchObject({ version: 2, config: { toolScopes: [] } });
+    expect(await lookupEmployeeEmail(env, "scout@agents.example.com")).toBeNull();
+  });
 });

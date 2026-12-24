@@ -1203,9 +1203,6 @@ function ScopedCustomAgentsView({
                           </select>
                         </label>
                       </div>
-                      {editingConfig?.toolScopes?.length ? <button type="button" onClick={() => setEditingConfig((current) => current ? { ...current, toolScopes: [] } : current)} className="text-xs text-(--warning-fg) text-left">
-                        Custom tool grants are unsupported. Use default tool permissions to save this profile.
-                      </button> : null}
                       <label className="flex flex-col gap-1 text-[12px] font-mono text-(--muted-foreground-2)">
                         Slug
                         <input

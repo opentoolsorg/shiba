@@ -64,6 +64,12 @@ describe("handleOrgSandboxSettings", () => {
     expect(Array.isArray(body.providers)).toBe(true);
   });
 
+  it.each([["null", "runnerUrl is required"], ['{"runnerUrl":5}', "must be text"]])("test refuses the body %s", async (body, message) => {
+    const res = await handleOrgSandboxSettings(new Request("https://x/api/org/sandbox/test", { method: "POST", body }), envWithAudit());
+    expect(res?.status).toBe(400);
+    expect(((await res?.json()) as { error: string }).error).toContain(message);
+  });
+
   it("PATCH requires providerId", async () => {
     const res = await handleOrgSandboxSettings(
       new Request("https://x/api/org/sandbox", { method: "PATCH", body: "{}" }),

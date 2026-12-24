@@ -37,6 +37,12 @@ describe("optional employee role provenance", () => {
     expect(decodeUpdateCustomAgent({ config: { ...config, responseStyle: "sarcastic" } })).toBeNull();
   });
 
+  it("accepts as many tools as the tool policy route can save", () => {
+    const toolScopes = Array.from({ length: 50 }, (_, index) => `mcp:shiba:tool_${index}`);
+    expect(decodeUpdateCustomAgent({ config: { ...config, toolScopes } })).toEqual({ config: { ...config, toolScopes } });
+    expect(decodeUpdateCustomAgent({ config: { ...config, toolScopes: [...toolScopes, "mcp:shiba:one_more"] } })).toBeNull();
+  });
+
   it("accepts an employee without a coding harness", () => {
     const { harness: _harness, ...providerless } = config;
     const input = { slug: "assistant", config: providerless };

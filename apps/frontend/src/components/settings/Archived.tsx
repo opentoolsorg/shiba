@@ -1,4 +1,6 @@
 import { type JSX, useCallback, useEffect, useState } from "react";
+import { changeEmployeeLifecycle } from "../../employee-lifecycle";
+import { restoreExtensionSkill } from "../../extension-skills";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
@@ -14,6 +16,7 @@ interface ArchivedItem {
 
 export function ArchivedSettings({ workspaceId }: { workspaceId?: string }): JSX.Element {
   const [items, setItems] = useState<ArchivedItem[]>([]);
+  const [incomplete, setIncomplete] = useState(false);
   const [loading, setLoading] = useState(Boolean(workspaceId));
   const [error, setError] = useState<string | null>(null);
 
@@ -25,9 +28,10 @@ export function ArchivedSettings({ workspaceId }: { workspaceId?: string }): JSX
       const response = await fetch(`/api/governance/${workspaceId}/archived`, {
         headers: teamWorkspaceHeaders(workspaceId),
       });
-      const body = (await response.json()) as { items?: ArchivedItem[]; error?: string };
+      const body = (await response.json()) as { items?: ArchivedItem[]; incomplete?: boolean; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Failed to load archived items.");
       setItems(body.items ?? []);
+      setIncomplete(body.incomplete === true);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -55,9 +59,14 @@ export function ArchivedSettings({ workspaceId }: { workspaceId?: string }): JSX
         <span>Action</span>
       </div>
       <div className="divide-y divide-(--border-1)">
-        {items.length === 0 ? (
+        {incomplete ? (
+          <div className="p-4">
+            <LoadErrorState message="Some archived items could not load, so this list is not complete." onRetry={() => void load()} />
+          </div>
+        ) : null}
+        {items.length === 0 && !incomplete ? (
           <p className="p-4 text-sm text-(--muted-foreground-2)">
-            Nothing archived yet. Archived workspace resources appear here with their type and a restore action.
+            Nothing archived yet. Archived employees, skills and tasks appear here. You can restore the employees and skills that you manage.
           </p>
         ) : null}
         {items.map((item) => (
@@ -108,23 +117,14 @@ function RestoreButton({
 }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const path =
-    item.resourceKind === "skill"
-      ? `/api/v1/extensions/skills/${item.resourceId}/restore`
-      : item.resourceKind === "task"
-        ? `/api/work/tasks/${item.resourceId}/restore`
-        : item.resourceKind === "custom_agent"
-          ? `/api/custom-agents/${item.resourceId}/restore`
-          : null;
-  if (!path) return <span className="text-xs text-(--muted-foreground-2)">—</span>;
   const restore = () => {
     setBusy(true);
     setFailed(false);
-    void fetch(path, { method: "POST", headers: teamWorkspaceHeaders(workspaceId) })
-      .then((response) => {
-        if (!response.ok) throw new Error("Restore failed.");
-        onRestored();
-      })
+    const restored: Promise<unknown> = item.resourceKind === "skill"
+      ? restoreExtensionSkill(item.resourceId, { workspaceId })
+      : changeEmployeeLifecycle(item.resourceId, "restore", workspaceId);
+    void restored
+      .then(onRestored)
       .catch(() => setFailed(true))
       .finally(() => setBusy(false));
   };
