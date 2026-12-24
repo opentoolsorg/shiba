@@ -1,4 +1,4 @@
-import type { CustomAgentConfig, CustomAgentRecord } from "@shiba/shared";
+import type { CustomAgentConfig, CustomAgentRecord, EmployeeVersion } from "@shiba/shared";
 import { sanitizeCustomAgentSlug } from "@shiba/shared";
 import { randomHex } from "./mailbox-store.js";
 import type { AuditEnv } from "./audit.js";
@@ -88,6 +88,32 @@ export async function getCustomAgentVersion(
   } catch {
     return null;
   }
+}
+
+const VERSION_LIST_LIMIT = 30;
+
+/** The words of the newest saved versions, or null when there is no such employee. Settings such as an email address stay out. */
+export async function listCustomAgentVersions(env: AuditEnv, orgId: string, id: string): Promise<EmployeeVersion[] | null> {
+  if (!(await getCustomAgentById(env, orgId, id, { includeArchived: true }))) return null;
+  const { results } = await env.AGENT_AUDIT.prepare(
+    `SELECT version,config_json,saved_at FROM org_custom_agent_versions WHERE org_id=? AND agent_id=? ORDER BY version DESC LIMIT ?`,
+  ).bind(orgId, id, VERSION_LIST_LIMIT).all<{ version: number; config_json: string; saved_at: number }>();
+  return results.flatMap((row): EmployeeVersion[] => {
+    try {
+      const config = JSON.parse(row.config_json) as CustomAgentConfig;
+      return [{
+        version: row.version,
+        savedAt: row.saved_at,
+        name: config.name,
+        title: config.title ?? null,
+        instructions: config.instructions,
+        responseStyle: config.responseStyle ?? null,
+        expectedDeliverables: [...(config.expectedDeliverables ?? [])],
+      }];
+    } catch {
+      return [];
+    }
+  });
 }
 
 export async function getCustomAgentBySlug(

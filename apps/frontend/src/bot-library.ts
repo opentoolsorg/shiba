@@ -1,4 +1,4 @@
-import { botLibraryFileIds, type CustomAgentConfig, type CustomAgentDepartment } from "@shiba/shared";
+import { botLibraryFileIds, type CustomAgentConfig, type CustomAgentDepartment, type ResponseStylePreset } from "@shiba/shared";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
@@ -58,6 +58,22 @@ async function patchBotConfig(agent: CustomAgentWire, config: CustomAgentConfig,
 /** Persists one bot's config edit and returns the stored version. */
 export async function saveBotConfig(agent: CustomAgentWire, edit: BotConfigEdit, workspaceId?: string): Promise<CustomAgentWire> {
   return patchBotConfig(agent, botConfigWithEdit(agent.config, edit), workspaceId);
+}
+
+/** Puts the words of an earlier version back, as a new version. `null` clears a field. Name, apps and access stay. */
+export async function restoreBotWords(
+  agent: CustomAgentWire,
+  words: { title: string | null; instructions: string; responseStyle: ResponseStylePreset | null; expectedDeliverables: readonly string[] },
+  workspaceId?: string,
+): Promise<CustomAgentWire> {
+  const config: CustomAgentConfig = { ...agent.config, instructions: words.instructions };
+  delete config.title;
+  delete config.responseStyle;
+  delete config.expectedDeliverables;
+  if (words.title) config.title = words.title;
+  if (words.responseStyle) config.responseStyle = words.responseStyle;
+  if (words.expectedDeliverables.length) config.expectedDeliverables = [...words.expectedDeliverables];
+  return patchBotConfig(agent, config, workspaceId);
 }
 
 export async function saveBotDeliverables(
