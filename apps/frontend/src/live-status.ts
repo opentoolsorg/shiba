@@ -10,6 +10,7 @@ import { MAX_SPINE_EVENTS } from "@shiba/shared";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
 import { fetchEarly } from "./early-reads";
+import { POLL_REQUEST_TIMEOUT_MS } from "./polling";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 /** Wire shape of `GET /api/setup/status` (backend `setup-status.ts`): presence facts and counts, never secret values. */
@@ -159,6 +160,8 @@ export function fetchSharedGet(path: string, signal?: AbortSignal, options: Shar
     const request = (options.generation === undefined ? fetchEarly : fetch)(path, {
       credentials: "same-origin",
       cache: "no-store",
+      // Without a limit, a request that never answers stays in the map, and every later read joins it.
+      signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS),
       ...(options.headers ? { headers: options.headers } : {}),
     });
     shared = request;

@@ -18,5 +18,8 @@ describe("role capability discovery", () => {
     expect(integrationRecommendedForRole("finance", undefined, item)).toBe(false);
     expect(integrationRecommendedForRole("marketing", undefined, { ...item, providerKey: "unverified-ads", id: "unverified-ads" })).toBe(false);
     expect(integrationRecommendedForRole("all", undefined, item)).toBe(true);
+    const metaAds = { ...item, id: "metaads", providerKey: "metaads", source: "composio" as const };
+    expect(integrationRecommendedForRole("marketing", undefined, metaAds)).toBe(true);
+    expect(integrationRecommendedForRole("finance", undefined, metaAds)).toBe(false);
   });
 });
