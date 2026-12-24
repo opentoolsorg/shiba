@@ -183,6 +183,52 @@ describe("Home", () => {
     expect([isMain(step), isMain(send())]).toEqual([true, false]);
   });
 
+  it("hides the starters under the first question, and keeps one main button in each state of the setup", async () => {
+    const main = () => screen.getAllByRole("button").filter(isMain).map((button) => button.textContent);
+    const jobs = () => screen.queryByRole("region", { name: "Ready-made jobs" });
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    started = { ...START, business: null };
+    show({ workspaceId: WORKSPACE, teamStart: setupSteps });
+    await screen.findByText("What kind of business is it?");
+    expect(jobs()).toBeNull();
+    expect(main()).toEqual(["Continue"]);
+    fireEvent.click(screen.getByRole("radio", { name: /^Clinic/ }));
+    press("Continue");
+    await screen.findByRole("heading", { name: "Check this before you save" });
+    expect(main()).toEqual(["Save and add 3 employees"]);
+    press("Back");
+    press("Not now");
+    expect(jobs()).toBeTruthy();
+    expect(main()).toEqual(["Connect a key"]);
+    press("See an example first");
+    await screen.findByRole("region", { name: "Example" });
+    expect(main()).toEqual(["Connect a key"]);
+    for (const [step, action] of [["Connect one app", "Open apps"], ["Invite your team", "Invite people"]] as const) {
+      press("Show all 6 steps");
+      press(step);
+      expect(main()).toEqual([action]);
+    }
+    // The skipped step leaves, and the key is the next one again.
+    press("Not for me");
+    expect(main()).toEqual(["Connect a key"]);
+    cleanup();
+    localStorage.clear();
+
+    started = { ...START, aiReady: true, business: { type: "restaurants", website: "", firstWork: "chat" } };
+    show({ workspaceId: WORKSPACE, teamStart: setupSteps });
+    await screen.findByRole("button", { name: "Chat with an employee" });
+    expect(main()).toEqual(["Chat with an employee"]);
+    // The answers to the question are quiet, so the message box has the main button.
+    press("Change");
+    expect(isMain(send())).toBe(true);
+    expect(main()).toHaveLength(1);
+    cleanup();
+    show({ workspaceId: WORKSPACE, teamStart: { ...setupSteps, viewerRole: "member" } });
+    await screen.findByRole("heading", { name: "Welcome to Acme" });
+    expect(isMain(send())).toBe(true);
+    expect(main()).toHaveLength(1);
+  });
+
   it("hides the starters while the setup asks for the first job", async () => {
     started = { ...START, aiReady: true };
     show({ workspaceId: WORKSPACE, teamStart: setupSteps });

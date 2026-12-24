@@ -88,7 +88,7 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
     ? "Shiba saves the address with your business."
     : aiReady
       ? "Shiba reads this one page and drafts a text about your company. Your AI provider gets the page's text."
-      : "Shiba reads this one page and copies its title and description. It writes a fuller text when your company's AI key is connected.";
+      : "Shiba reads this one page and copies its title and description.";
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError("");

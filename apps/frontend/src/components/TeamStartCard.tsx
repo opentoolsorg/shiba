@@ -6,6 +6,7 @@
 import { type AgentJobKind, BUSINESS_KITS, type BusinessType, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
 import { Check } from "lucide-react";
 import { type JSX, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { lazyView } from "../lazy-view";
 import { TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
@@ -112,6 +113,7 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
   const hide = () => {
     document.getElementById("dashboard-title")?.focus();
     save({ ...saved, hidden: true, ...(business ? { business } : {}) });
+    toast('You find this again under "Get started" in the account menu.', { duration: 10_000 });
   };
   return props.viewerRole === "member"
     ? <MemberStart {...props} status={status} onHide={hide} />

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { BusinessType, TeamStartStatus } from "@shiba/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Toaster } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { showTeamStart } from "../team-start-saved";
 import { FIRST_WORK } from "./first-work";
@@ -70,6 +71,13 @@ describe("the first steps of a workspace", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     press("See an example first");
     await screen.findByRole("heading", { name: "You write to Customer Reply Writer" });
+  });
+
+  it("says where to find the setup again when a person hides it", async () => {
+    render(<Toaster />);
+    open(EMPTY);
+    fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    await screen.findByText('You find this again under "Get started" in the account menu.');
   });
 
   it("comes back with its choices when a person asks for the setup again", async () => {
@@ -188,6 +196,8 @@ describe("the first steps of a workspace", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue" }).disabled).toBe(true);
     expect(screen.queryByRole("radio", { name: /^Local business/ })).toBeNull();
     choose(/^Agency/);
+    // Nothing writes a second text after the key, so the page does not promise one.
+    screen.getByText("Shiba reads this one page and copies its title and description.");
     fireEvent.change(screen.getByLabelText("Your website (optional)"), { target: { value: "harbour.example" } });
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ draft: { about: "Runs campaigns.", voice: "Warm.", note: null } }));
     press("Continue");
