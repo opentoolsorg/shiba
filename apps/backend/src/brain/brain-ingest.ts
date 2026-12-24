@@ -40,6 +40,8 @@ const BRAIN_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
  * call per part and several D1 queries per claim, and an invocation has a limit for both.
  */
 export const BRAIN_MAX_DOCUMENT_PARTS = 10;
+/** Each writer request has its own D1 query budget, including linked entities and auto-accepts. */
+export const BRAIN_MAX_CLAIMS_PER_WRITE = 100;
 
 /**
  * Source text in parts for extraction, one model call each. Redaction runs on the whole text
@@ -245,10 +247,26 @@ const sourceText = (env: Env, message: BrainExtractMessage) =>
 const sourceTextHash = (source: SourceText) =>
   claimTextHash(`${source.label}\u0000${source.text}`);
 
+function extractedClaimValue(claim: BrainExtractedClaim): string {
+  return (
+    claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
+      ? `${claim.value} (${claim.object})`
+      : claim.value
+  ).slice(0, 400);
+}
+
+export function extractedClaimFingerprint(workspaceId: string, claim: BrainExtractedClaim): Promise<string> {
+  return claimFingerprint(workspaceId, claim.subject, claim.predicate, extractedClaimValue(claim));
+}
+
 /** What the model found in one source. The hash covers the label and the text that it read. */
 export interface BrainSourceRead {
   textHash: string;
   claims: BrainExtractedClaim[];
+  /** A multi-batch extraction retires old pending claims only after every batch succeeds. */
+  deferRetire?: true;
+  /** The final writer request reconciles the source against the complete set of extracted facts. */
+  finalizeFingerprints?: string[];
 }
 
 /**
@@ -287,23 +305,21 @@ export async function writeBrainClaims(
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
   if (read?.textHash !== (await sourceTextHash(source)))
     throw new Error("Brain source changed while it was read; retry the job.");
-  if (message.sourceKind !== "room")
+  if (read.claims.length > BRAIN_MAX_CLAIMS_PER_WRITE)
+    throw new Error("Brain extraction exceeds one writer request's claim budget.");
+  if (read.finalizeFingerprints) {
+    if (message.sourceKind !== "room")
+      await store.retireSource(message.sourceKind, message.sourceId, message.version, read.finalizeFingerprints);
+    return empty;
+  }
+  if (message.sourceKind !== "room" && !read.deferRetire)
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
   const result: BrainExtractionResult = { ...empty };
   /** New claims with a record; a trusted source accepts them after the fence below. */
   const matched: string[] = [];
   for (const claim of read.claims) {
-    const value = (
-      claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
-        ? `${claim.value} (${claim.object})`
-        : claim.value
-    ).slice(0, 400);
-    const fingerprint = await claimFingerprint(
-      message.workspaceId,
-      claim.subject,
-      claim.predicate,
-      value,
-    );
+    const value = extractedClaimValue(claim);
+    const fingerprint = await extractedClaimFingerprint(message.workspaceId, claim);
     if (
       await store.knownFingerprint(message.workspaceId, fingerprint, {
         kind: message.sourceKind,
