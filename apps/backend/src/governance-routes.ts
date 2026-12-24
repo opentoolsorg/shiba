@@ -21,7 +21,7 @@ import {
   updateWorkspaceSharingPolicy,
   upsertResourceGrant,
 } from "./governance/governance-store.js";
-import { inviteWorkspaceGuest } from "./governance/guests-store.js";
+import { inviteWorkspaceGuest, listWorkspaceGuests, removeWorkspaceGuest } from "./governance/guests-store.js";
 import { revokeShareLink } from "./governance/share-links-store.js";
 import {
   isAuthorizedRequest,
@@ -30,7 +30,8 @@ import {
   resolveUserId,
 } from "./request-auth.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
-import { getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
+import { sendGuestInvitationEmail } from "./native-enrollment-email.js";
+import { getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail, TeamWorkspaceError } from "./team-workspaces-store.js";
 
 const PREFIX = "/api/governance";
 const json = (value: unknown, status = 200) =>
@@ -140,7 +141,7 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
       if (contentError) return contentError;
       const body = await readBody(request);
       const { principalKind } = body;
-      if (principalKind !== "group" && principalKind !== "guest" && principalKind !== "user")
+      if (principalKind !== "group" && principalKind !== "user")
         throw new GovernanceError("principalKind required.");
       return json(
         await upsertResourceGrant(env, workspaceId, user, {
@@ -189,20 +190,26 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
         canManage: true,
       });
     }
+    if (rest === "guests" && request.method === "GET") {
+      return json({ guests: await listWorkspaceGuests(env, workspaceId, user) });
+    }
     if (rest === "guests" && request.method === "POST") {
       const contentError = requireJsonContentType(request);
       if (contentError) return contentError;
       const body = await readBody(request);
-      return json(
-        await inviteWorkspaceGuest(env, workspaceId, user, {
-          email: body.email,
-          resourceKind: body.resourceKind,
-          resourceId: body.resourceId,
-          access: body.access,
-          ttlMs: typeof body.ttlMs === "number" ? body.ttlMs : undefined,
-        }),
-        201,
-      );
+      const { guestId, token, email, itemName } = await inviteWorkspaceGuest(env, workspaceId, user, {
+        email: body.email,
+        resourceKind: body.resourceKind,
+        resourceId: body.resourceId,
+      });
+      // Waited for: the page tells the inviter to send the link when no email went out.
+      const emailed = await sendGuestInvitationEmail(env, { email, token, inviter: user, itemName }).catch(() => false);
+      return json({ guestId, token, emailed }, 201);
+    }
+    const guestRemove = /^guests\/([^/]+)$/.exec(rest);
+    if (guestRemove && request.method === "DELETE") {
+      await removeWorkspaceGuest(env, workspaceId, user, guestRemove[1]!);
+      return json({ removed: true });
     }
     if (rest === "archived" && request.method === "GET") {
       return json({ items: await listArchivedCenter(env, workspaceId, user) });
@@ -221,7 +228,7 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
     }
     return json({ error: "Not found." }, 404);
   } catch (error) {
-    if (error instanceof GovernanceError) return json({ error: error.message }, error.status);
+    if (error instanceof GovernanceError || error instanceof TeamWorkspaceError) return json({ error: error.message }, error.status);
     throw error;
   }
 }

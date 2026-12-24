@@ -4,9 +4,10 @@ import { tidyCampaignLinks } from "../../campaign-links";
 import { startAdReport } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
 import { Section } from "../ui/Section";
+import { CopyButton } from "../ui/CopyButton";
 import { EXAMPLE_ADS } from "./examples";
 import { FilePicker } from "./FilePicker";
-import { CopyButton, DataGrid, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
+import { DataGrid, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
   workspaceId: string | null;
