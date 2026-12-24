@@ -77,7 +77,7 @@ export async function startSlackImport(
   const inserted = await env.AGENT_AUDIT.prepare(
     `INSERT INTO slack_import_jobs (job_id,tenant_id,workspace_id,room_id,slack_team_id,slack_channel_id,requested_by_user_id,status,created_at,updated_at)
      SELECT ?1,?2,?3,?4,?5,?6,?7,'running',?8,?8 WHERE NOT EXISTS
-       (SELECT 1 FROM slack_import_jobs WHERE tenant_id=?2 AND workspace_id=?3 AND room_id=?4 AND slack_channel_id=?6 AND status='running')`,
+       (SELECT 1 FROM slack_import_jobs WHERE tenant_id=?2 AND workspace_id=?3 AND room_id=?4 AND slack_channel_id=?6 AND status='running' AND cursor_ts IS NULL)`,
   )
     .bind(key.jobId, key.tenantId, key.workspaceId, input.roomId, input.slackTeamId, input.slackChannelId, input.userId, input.now)
     .run();

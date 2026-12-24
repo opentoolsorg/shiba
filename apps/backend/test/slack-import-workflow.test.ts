@@ -343,6 +343,13 @@ describe("Slack import routes", () => {
     ]);
   });
 
+  it("starts a copy although an unfinished one of the older version is there", async () => {
+    const f = await fixture();
+    f.sqlite.prepare(`INSERT INTO slack_import_jobs (job_id,tenant_id,workspace_id,room_id,slack_team_id,slack_channel_id,requested_by_user_id,status,cursor_ts,created_at,updated_at)
+      VALUES ('old',?,?,'room1','T123','C1',?,'running','1700000000.000200',1,1)`).run(COLLAB_TENANT_ID, f.workspaceId, OWNER);
+    expect((await f.call("/imports", { roomId: "room1", channelId: "C1" })).status).toBe(201);
+  });
+
   it("is only for owners and admins, for a channel and for a room that they are in", async () => {
     const f = await fixture();
     expect(await f.call("/imports", { roomId: "room_other", channelId: "C1" })).toMatchObject({ status: 404, value: { error: "slack_sync_room_unavailable" } });
