@@ -67,6 +67,7 @@ import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
 import type { MailboxCounts, MailboxPanelItem } from "./components/MailboxPanel";
 import type { MemoryCounts } from "./components/MemoryPanel";
+import { type TeamSetup, TeamSetupProvider } from "./components/NextSetupStep";
 import type { SessionItem } from "./components/SessionsSidebar";
 import { ShibaFigure } from "./components/ShibaMark";
 import { isTeamScopeSection, settingsLinksForScope, settingsSectionFromSearch } from "./components/settings-section-labels";
@@ -7897,5 +7898,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       </div>
     </AppShell>
   );
-  return <ComposerModelGateProvider value={composerModelGate}>{shell}</ComposerModelGateProvider>;
+  const teamSetup: TeamSetup | null = teamWorkspace && orchestratorName && teamWorkspace.membership.role !== "member"
+    ? { workspaceId: teamWorkspace.workspaceId, actorId: orchestratorName.trim().toLowerCase(), onOpenHome: () => openView("home") }
+    : null;
+  return (
+    <TeamSetupProvider value={teamSetup}>
+      <ComposerModelGateProvider value={composerModelGate}>{shell}</ComposerModelGateProvider>
+    </TeamSetupProvider>
+  );
 }
