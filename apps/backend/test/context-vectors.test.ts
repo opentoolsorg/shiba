@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { stateBrainFact } from "../src/brain/brain-confirm.js";
 import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { BrainStore, brainVectorId } from "../src/brain/brain-store.js";
+import { pruneBrainVectors } from "../src/brain/brain-vectors.js";
 import type { Env } from "../src/env.js";
 import { fillContextVectors } from "../src/knowledge/context-vector-fill.js";
 import {
@@ -298,5 +299,42 @@ describe("context vectors", () => {
     });
     expect(await fillContextVectors(f.env)).toEqual({ chunks: 0, facts: 1 });
     expect(f.context.rows.has(await brainVectorId("ws_a", hash))).toBe(true);
+  });
+
+  it("keeps the new vector of a fact from before the context index that became live during a cleanup", async () => {
+    const f = fixture();
+    await setCompanyBrainEnabled(f.env, "ws_a", true, ADA);
+    const id = await brainVectorId("ws_a", (await f.state("On track")).text_hash);
+    await f.state("Delayed");
+    // The first text as migration 0121 leaves it: no mark, and its vector is in the old index.
+    f.sqlite.exec("UPDATE brain_vectors SET vector_state=NULL");
+    f.context.rows.clear();
+    f.memory.rows.set(id, { id });
+    let accepted: Promise<unknown> | undefined;
+    let mark = () => {};
+    // The fact is stated again while the cleanup deletes. Its vector is stored, and its mark comes last.
+    const race = async () => {
+      if (accepted) return;
+      const stored = new Promise<void>((resolve) => {
+        f.context.upsert.mockImplementationOnce(async (items) => {
+          for (const item of items) f.context.rows.set(item.id, item);
+          resolve();
+          await new Promise<void>((go) => (mark = go));
+        });
+      });
+      accepted = f.state("On track");
+      await stored;
+    };
+    for (const index of [f.context, f.memory])
+      index.deleteByIds.mockImplementationOnce(async (ids) => {
+        await race();
+        for (const item of ids) index.rows.delete(item);
+      });
+    await pruneBrainVectors(f.env);
+    mark();
+    await accepted;
+    await fillContextVectors(f.env);
+    expect(f.context.rows.has(id)).toBe(true);
+    expect(f.memory.rows.has(id)).toBe(false);
   });
 });
