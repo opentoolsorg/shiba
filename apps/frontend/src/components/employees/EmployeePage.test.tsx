@@ -307,9 +307,14 @@ describe("EmployeePage", () => {
       expect(onOpenAiSettings).toHaveBeenCalledOnce();
     });
 
-    it.each([[[owner], "Ask Sam Chen to connect an AI key."], [[], "Ask a workspace owner to connect an AI key."]])("tells a member who to ask, with no button", async (workspaceMembers, sentence) => {
-      team({ settings: noKey });
-      chat({ workspaceMembers, onOpenAiSettings: vi.fn() });
+    it.each([
+      [["owner@example.test"], "Ask Sam Chen to connect an AI key."],
+      [["new@example.test"], "Ask new@example.test to connect an AI key."],
+      [undefined, "Ask an owner or admin of your workspace to connect an AI key."],
+    ])("tells a member to ask the person that the server names, with no button", async (managers, sentence) => {
+      team({ settings: { ...noKey, managers } });
+      const first = { ...owner, userId: "first@example.test", joinedAt: 0, displayName: "Fran" };
+      chat({ workspaceMembers: [first, owner], onOpenAiSettings: vi.fn() });
       expect(await screen.findByText(sentence)).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Connect an AI key" })).toBeNull();
     });

@@ -1,4 +1,4 @@
-import { ORG_MODEL_PROVIDER_LABELS, type WorkspaceAiStatus } from "@shiba/shared";
+import { ORG_MODEL_PROVIDER_LABELS, type OrgModelProvider, WORKSPACE_AI_DEFAULT_MODELS, type WorkspaceAiStatus } from "@shiba/shared";
 import { teamWorkspaceFromOrgId } from "./billing-subject.js";
 import type { Env } from "./env.js";
 import { probeOrgModelKey } from "./org-model-key-probe.js";
@@ -11,6 +11,7 @@ import {
   setOrgModelKey,
 } from "./org-model-keys-store.js";
 import { type ResolvedOrgAuth, resolveOrgForApiRequest } from "./org-request-auth.js";
+import { managersToAsk } from "./team-start.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 import {
   countWorkspaceAiReplies,
@@ -22,25 +23,47 @@ import {
 
 /** Printable, one line, no spaces: anything else is a paste mistake, not a key. */
 const API_KEY = /^[\x21-\x7e]{1,512}$/;
-const KEY_FORMAT_ERROR = "That does not look like an API key. Copy it again, without spaces.";
+const KEY_FORMAT_ERROR = "That does not look like an AI key. Copy it again, without spaces.";
 const STORAGE_ERROR =
   "The key could not be read or saved. Ask the person who runs this Shiba to check its key storage.";
 
-/** What the settings screen shows. A member gets the choices and the count, never key details. */
+const typed = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+interface ChosenModels {
+  model?: string | null;
+  backgroundModel?: string | null;
+}
+
+/** The models in a request body. Null when a name is not safe in a URL. */
+function chosenModels(body: Record<string, unknown>): ChosenModels | null {
+  const chosen = { model: typed(body.model), backgroundModel: typed(body.backgroundModel) };
+  return Object.values(chosen).every((name) => !name || isSafeModelId(name)) ? chosen : null;
+}
+
+/** The models that replies would use with a new key. Only a team replies on its own key. */
+async function replyModels(env: Env, orgId: string, provider: OrgModelProvider): Promise<ChosenModels> {
+  if (teamWorkspaceFromOrgId(orgId) === null) return {};
+  const settings = await getWorkspaceAiSettings(env, orgId);
+  return settings.provider === provider && settings.model ? settings : (WORKSPACE_AI_DEFAULT_MODELS[provider] ?? {});
+}
+
+/** What the settings screen shows. A member gets the choices, the count and who to ask, never key details. */
 async function workspaceAiStatus(
   env: Env,
   orgId: string,
-  showKeys: boolean,
+  member: { workspaceId: string; userId: string } | null,
 ): Promise<WorkspaceAiStatus> {
-  const [settings, repliesToday, keys] = await Promise.all([
+  const [settings, repliesToday, keys, managers] = await Promise.all([
     getWorkspaceAiSettings(env, orgId),
     countWorkspaceAiReplies(env, orgId, Date.now()),
-    showKeys ? listOrgModelKeyStatuses(env, orgId) : null,
+    member ? null : listOrgModelKeyStatuses(env, orgId),
+    member ? managersToAsk(env, member.workspaceId, member.userId) : null,
   ]);
   return {
     ...settings,
     configured: settings.provider !== null,
     repliesToday,
+    ...(managers ? { managers } : {}),
     ...(keys
       ? {
           keys: keys.map(({ provider, configured, last4 }) => ({
@@ -60,7 +83,7 @@ async function handleSettings(request: Request, env: Env, auth: ResolvedOrgAuth)
       { status: 400 },
     );
   }
-  const manages = auth.workspace?.role !== "member";
+  const member = auth.workspace?.role === "member" ? auth.workspace : null;
   if (request.method === "PUT") {
     const body: unknown = await request.json().catch(() => null);
     const parsed = parseWorkspaceAiSettings(body);
@@ -84,7 +107,7 @@ async function handleSettings(request: Request, env: Env, auth: ResolvedOrgAuth)
     return Response.json({ error: "Method not allowed." }, { status: 405 });
   }
   return Response.json(
-    { ok: true, settings: await workspaceAiStatus(env, auth.orgId, manages) },
+    { ok: true, settings: await workspaceAiStatus(env, auth.orgId, member) },
     { headers: { "cache-control": "no-store" } },
   );
 }
@@ -125,7 +148,6 @@ export async function handleOrgModelKeys(request: Request, env: Env): Promise<Re
     if (body === null || typeof body !== "object") {
       return Response.json({ ok: false, error: "invalid_json" }, { status: 400 });
     }
-    const typed = (value: unknown) => (typeof value === "string" ? value.trim() : "");
     const provider = typed(body.provider).toLowerCase();
     if (!provider || !isSupportedModelProvider(provider)) {
       return Response.json(
@@ -133,8 +155,8 @@ export async function handleOrgModelKeys(request: Request, env: Env): Promise<Re
         { status: 400 },
       );
     }
-    const models = [typed(body.model), typed(body.backgroundModel)].filter(Boolean);
-    if (!models.every(isSafeModelId)) {
+    const models = chosenModels(body);
+    if (!models) {
       return Response.json({ ok: false, error: "Check the model names." }, { status: 400 });
     }
     let apiKey: string | null = typed(body.apiKey);
@@ -146,7 +168,7 @@ export async function handleOrgModelKeys(request: Request, env: Env): Promise<Re
       }
     }
     if (!apiKey) {
-      return Response.json({ ok: false, error: "API key is required to test." }, { status: 400 });
+      return Response.json({ ok: false, error: "An AI key is required to test." }, { status: 400 });
     }
     if (!API_KEY.test(apiKey)) {
       return Response.json({ ok: false, error: KEY_FORMAT_ERROR }, { status: 400 });
@@ -166,7 +188,7 @@ export async function handleOrgModelKeys(request: Request, env: Env): Promise<Re
     }
 
     if (request.method === "PUT") {
-      let body: { apiKey?: unknown };
+      let body: Record<string, unknown>;
       try {
         body = (await request.json()) as typeof body;
       } catch {
@@ -179,9 +201,22 @@ export async function handleOrgModelKeys(request: Request, env: Env): Promise<Re
       if (!API_KEY.test(apiKey)) {
         return Response.json({ ok: false, error: KEY_FORMAT_ERROR }, { status: 400 });
       }
+      const models = chosenModels(body);
+      if (!models) {
+        return Response.json({ ok: false, error: "Check the model names." }, { status: 400 });
+      }
+      const check = await probeOrgModelKey(
+        provider,
+        apiKey,
+        models.model ? models : await replyModels(env, auth.orgId, provider),
+      );
+      // Nothing is stored here, so an older key that works stays in use. A busy provider proves nothing, so that key is stored.
+      if (!check.ok && !check.open) {
+        return Response.json({ ok: false, error: `${check.message} This key is not saved.` }, { status: 400 });
+      }
       try {
         const saved = await setOrgModelKey(env, auth.orgId, provider, apiKey);
-        return Response.json({ ok: true, key: saved });
+        return Response.json({ ok: true, key: saved, check });
       } catch {
         return Response.json({ ok: false, error: STORAGE_ERROR }, { status: 503 });
       }

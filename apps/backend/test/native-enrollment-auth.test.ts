@@ -376,7 +376,13 @@ describe("invitation-only verified native enrollment", () => {
     const env = { ...f.env, MODEL_CREDENTIAL_KEY: "ab".repeat(32) } as Env;
     const save = (headers: Record<string, string>) => handleOrgModelKeys(request("/api/org/model-keys/openai", "PUT", { apiKey: "sk-company-key" }, { cookie, ...headers }), env);
     expect((await save({}))?.status).toBe(403);
-    expect((await save({ "X-Shiba-Workspace": workspaceId }))?.status).toBe(200);
+    // A save asks the provider for one short answer first. No test may reach a real provider.
+    vi.stubGlobal("fetch", async () => Response.json({ output: [] }));
+    try {
+      expect((await save({ "X-Shiba-Workspace": workspaceId }))?.status).toBe(200);
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(f.sqlite.prepare("SELECT org_id FROM org_secrets").all()).toEqual([{ org_id: `team:${workspaceId}` }]);
   });
 
