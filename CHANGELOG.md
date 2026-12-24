@@ -180,6 +180,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
+- In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain finds many more facts. Before, it lost most facts about who owns what, who works on what and who reports to whom. In the last test with the real AI model, it found 185 of 192 facts in 54 texts.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WorkspaceEvent, WorkspaceTaskPatch } from "@shiba/shared";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "./polling";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import type { TeamWorkItem, TeamWorkReviewerCandidate } from "./team-work-items";
 import { isTemporaryFailure, teamWorkspaceHeaders, teamWorkspaceRequest, TeamWorkspaceRequestError } from "./team-workspaces-client";
@@ -81,21 +82,21 @@ export function useTeamWorkItems(
     if (!key) return;
     const controller = new AbortController();
     let denied = false;
-    let timer: ReturnType<typeof setTimeout>;
     let generation = 0;
     let lastLoadAt = 0;
+    let openReads = 0;
     const load = async () => {
       if (denied || current.current !== key || controller.signal.aborted) return;
-      clearTimeout(timer);
       const requestGeneration = ++generation;
       lastLoadAt = Date.now();
+      openReads += 1;
       try {
         const body = await teamWorkspaceRequest<{
           workspaceId: string; tasks: TeamWorkItem[]; truncated: boolean;
           reviewerCandidates?: TeamWorkReviewerCandidate[]; viewerIsAdmin?: boolean;
         }>(
           `/api/workspaces/${encodeURIComponent(workspaceId)}/work`,
-          { signal: controller.signal, headers: teamWorkspaceHeaders(workspaceId) },
+          { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS)]), headers: teamWorkspaceHeaders(workspaceId) },
         );
         if (body.workspaceId !== workspaceId || !Array.isArray(body.tasks)) throw new Error("Invalid shared work response.");
         if (current.current === key && !controller.signal.aborted && requestGeneration === generation) {
@@ -109,27 +110,29 @@ export function useTeamWorkItems(
         }
       } catch (error) {
         if (requestGeneration === generation && error instanceof TeamWorkspaceRequestError && [401, 403, 404].includes(error.status)) {
-          denied = true; accessDenied.current = true;
+          denied = true; accessDenied.current = true; poll.stop();
         }
         if (current.current === key && !controller.signal.aborted && requestGeneration === generation) {
           setState((state) => {
             if (state.key === key && !state.error && isTemporaryFailure(error)) return { ...state, stale: true };
-            return { ...EMPTY, key, readRevision: state.readRevision, error: error instanceof Error ? error.message : "Shared work is unavailable." };
+            return { ...EMPTY, key, readRevision: state.readRevision, error: readErrorText(error, "Shared work is unavailable.") };
           });
         }
       } finally {
-        if (!denied && current.current === key && !controller.signal.aborted && requestGeneration === generation) {
-          timer = setTimeout(poll, 5000);
-        }
+        openReads -= 1;
       }
     };
-    const poll = () => {
-      if (live.current && Date.now() - lastLoadAt < 120_000) timer = setTimeout(poll, 5000);
-      else void load();
-    };
+    // A live socket sends the changes itself. Without one, a read waits until the last one, also a manual one, is 5 seconds old
+    // and has its answer: a newer read would drop that answer.
+    const poll = createCompletionDrivenPoll({
+      intervalMs: 5000,
+      pause: documentVisibilityPause(),
+      load: () => { if (!openReads && Date.now() - lastLoadAt >= (live.current ? 120_000 : 5000)) return load(); },
+    });
     loadRef.current = load;
-    void load();
-    return () => { controller.abort(); clearTimeout(timer); loadRef.current = async () => {}; };
+    // The first read also runs in a hidden tab, so the work is there when the person returns.
+    poll.refresh();
+    return () => { controller.abort(); poll.stop(); loadRef.current = async () => {}; };
   }, [key, workspaceId]);
   const reload = useCallback(() => loadRef.current(), []);
   return {
