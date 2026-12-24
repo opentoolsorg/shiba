@@ -201,4 +201,29 @@ describe("CommandPalette", () => {
     fireEvent.click(screen.getByText("launch-plan.md"));
     expect(onOpenKnowledge).toHaveBeenCalledWith(expect.objectContaining({ sourceId: "file_1" }));
   });
+
+  it("shows the employees of the open team only, also when the answer for the last team comes later", async () => {
+    let answerFirst = (_response: Response) => {};
+    const answerNow = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo, init?: RequestInit) => {
+      if (!String(input).includes("/api/palette/bots")) return answerNow(input, init);
+      if (new Headers(init?.headers).get("X-Shiba-Workspace") === "ws_first") return new Promise<Response>((resolve) => { answerFirst = resolve; });
+      return Promise.resolve(Response.json({ bots: [{ ...bots[0], agentId: "second", name: "Noor" }] }));
+    });
+    const palette = (id: string) => (
+      <CommandPalette
+        open workspaceId={id} roomThreadOpen={false} settings={settings}
+        onClose={() => {}} onNewTask={() => {}} onOpenBot={() => {}}
+        onOpenChat={() => {}} onOpenTask={() => {}} onOpenSettings={() => {}} onOpenNeedsYou={() => {}}
+        onToggleTheme={() => {}} onOpenShortcuts={() => {}} onInsertAgentMention={() => {}}
+        onSearchAll={() => {}} onMessageAbout={() => {}}
+      />
+    );
+    const view = render(palette("ws_first"));
+    view.rerender(palette("ws_second"));
+    expect(await screen.findByRole("option", { name: /^Noor/ })).toBeTruthy();
+    await act(async () => answerFirst(Response.json({ bots })));
+    expect(screen.getByRole("option", { name: /^Noor/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /^Talia/ })).toBeNull();
+  });
 });

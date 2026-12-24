@@ -174,6 +174,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- **Projects** and **Pages** show only the item that you chose, also on a slow network. Before, a late answer could put another item on screen, and **Rename**, **Delete** or an approval then changed that one. After you delete a page, the next one opens.
+- **Mailbox** shows only the mail of the mailbox that you chose. A reply that you type stays when the reply before it saves.
+- After you change the workspace, the Slack, Teams, import and check-in cards in **Settings** and the employees in the search start again. Before, they could show data of the last workspace.
 - A self-hosted installation no longer sends invitation, email check and password emails with Shiba's own address, which Cloudflare refuses there. Set `BETTER_AUTH_VERIFICATION_FROM` in `.env`; setup now asks for it. While it is empty, these emails stay off and no address is blocked.
 - A person whose first invitation ended before they confirmed their email can sign up with a new invitation. The old account, its password and its sessions are removed.
 - An invitation or confirmation link that does not work says why in the app, and offers **Ask for a new link**.
