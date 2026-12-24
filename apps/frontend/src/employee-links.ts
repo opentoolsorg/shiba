@@ -11,10 +11,12 @@ export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
 
 /** The workspace that is open in this browser. The Worker writes it for an address without a workspace. */
 const OPEN_WORKSPACE = "current";
+/** The personal workspace, which has no id. An employee sends it when a person must open its page. */
+const PERSONAL_WORKSPACE = "personal";
 
 export interface EmployeeLink {
   employeeId: string;
-  /** Null names no workspace: the one that is open. The personal workspace has no id, so its links are null too. `current` lasts until the open workspace is known. */
+  /** Null names no workspace: the one that is open. The dashboard's own links to a personal employee are null too. `personal` and `current` last until that workspace is open. */
   workspaceId: string | null;
   /** Absent means the chat. An unknown or repeated value is read as absent, never as a refusal. */
   section?: EmployeeSection;
@@ -36,7 +38,7 @@ export function readEmployeeLink(search: string): EmployeeLinkIntent {
   const workspaces = params.getAll("workspace");
   if (ids.length !== 1 || !isEmployeeId(ids[0]) || workspaces.length > 1) return "invalid";
   const workspaceId = workspaces[0] ?? null;
-  if (workspaceId !== null && workspaceId !== OPEN_WORKSPACE && !isTeamWorkspaceId(workspaceId)) return "invalid";
+  if (workspaceId !== null && workspaceId !== OPEN_WORKSPACE && workspaceId !== PERSONAL_WORKSPACE && !isTeamWorkspaceId(workspaceId)) return "invalid";
   const sections = params.getAll("section");
   const section = sections.length === 1 && isEmployeeSection(sections[0]) ? sections[0] : undefined;
   return { employeeId: ids[0], workspaceId, ...(section ? { section } : {}) };
@@ -86,14 +88,21 @@ export interface EmployeeLinkContext {
  * answer, so the page never says which of them it was.
  */
 export function resolveEmployeeLink(link: EmployeeLinkIntent, context: EmployeeLinkContext): EmployeeLinkTarget {
+  const target = resolveListedEmployee(link, context);
+  if (!context.directory.loading || link === null || link === "invalid") return target;
+  // The directory is read again every 30 seconds and on focus. An employee that the last
+  // verified answer opened stays, so its page keeps typed text. Every other answer waits.
+  return target.kind === "found" && context.directory.verified ? target : { kind: "loading" };
+}
+
+function resolveListedEmployee(link: EmployeeLinkIntent, context: EmployeeLinkContext): EmployeeLinkTarget {
   if (link === null) return { kind: "none" };
   if (link === "invalid") return { kind: "unavailable" };
   const { directory, agents } = context;
-  if (directory.loading) return { kind: "loading" };
   // The route below puts the open workspace here. A reader without an account has only the personal one.
   if (link.workspaceId === OPEN_WORKSPACE && context.actorId && !directory.error) return { kind: "loading" };
   // An older link names no workspace. It opens from the list of the open one, and says no more than "unavailable" about any other.
-  const target = link.workspaceId === OPEN_WORKSPACE ? "" : link.workspaceId ?? directory.selectedWorkspaceId;
+  const target = link.workspaceId === OPEN_WORKSPACE ? "" : linkedWorkspace(link, directory.selectedWorkspaceId);
   if (target && link.workspaceId === null && directory.error) return { kind: "unavailable" };
   if (target ? !isMember(directory, context.actorId, target) : !context.personalAllowed) return { kind: "unavailable" };
   if (directory.selectedWorkspaceId !== target) return directory.error ? { kind: "unavailable" } : { kind: "loading" };
@@ -104,6 +113,9 @@ export function resolveEmployeeLink(link: EmployeeLinkIntent, context: EmployeeL
   return { kind: agents.error ? "failed" : "unavailable" };
 }
 
+/** The workspace that a link asks for, where empty means the personal one. */
+const linkedWorkspace = (link: EmployeeLink, selected: string) =>
+  link.workspaceId === PERSONAL_WORKSPACE ? "" : link.workspaceId ?? selected;
 const linkKey = (link: EmployeeLink) => `${link.employeeId}|${link.workspaceId ?? ""}`;
 
 const EDIT_ENTRY = "shibaEmployeeEdit";
@@ -214,19 +226,19 @@ export function useEmployeeLinkRoute(
   /** Call before a person-initiated workspace switch; the employee never outlives it. */
   const clearForWorkspaceSelection = useCallback((workspaceId: string) => {
     if (!link) return;
-    if (link === "invalid" || (link.workspaceId ?? directory.selectedWorkspaceId) !== workspaceId) close("replace");
+    if (link === "invalid" || linkedWorkspace(link, directory.selectedWorkspaceId) !== workspaceId) close("replace");
   }, [link, directory.selectedWorkspaceId, close]);
 
   useEffect(() => {
     if (!link || link === "invalid" || directory.loading || directory.error || !directory.verified) return;
-    if (link.workspaceId === OPEN_WORKSPACE) {
-      const next = { ...link, workspaceId: directory.selectedWorkspaceId || null };
+    const selected = directory.selectedWorkspaceId;
+    if (link.workspaceId === OPEN_WORKSPACE || (link.workspaceId === PERSONAL_WORKSPACE && !selected)) {
+      const next = { ...link, workspaceId: selected || null };
       reset(next);
       writeLocation(employeeLinkHref(next) ?? pathForView("custom-agents"), "replace");
       return;
     }
-    const selected = directory.selectedWorkspaceId;
-    const target = link.workspaceId ?? selected;
+    const target = linkedWorkspace(link, selected);
     if (target ? !isMember(directory, actorId, target) : !personalAllowed) return;
     const key = linkKey({ ...link, workspaceId: target });
     if (link.workspaceId === null) {
