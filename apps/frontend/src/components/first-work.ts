@@ -11,6 +11,16 @@ export const FIRST_WORK: Record<FirstWorkId, { choice: string; starter: string; 
   chat: { choice: "Ask an AI employee", starter: "Ask an AI employee", result: "Open a chat and pick the example, or write your own message. You get a draft to check." },
 };
 
+/** The steps of the setup on Home. The line under a result names the next one with the same words. */
+export const SETUP_STEPS = {
+  business: "Tell Shiba about your business",
+  ai: "Connect your company's AI key",
+  result: "Get your first result",
+  app: "Connect one app",
+  test: "Test an AI employee",
+  invite: "Invite your team",
+} as const;
+
 type StarterJob = Exclude<FirstWorkId, "chat">;
 const STARTERS: readonly StarterJob[] = ["call_followup", "data_question", "content_draft", "ad_report"];
 

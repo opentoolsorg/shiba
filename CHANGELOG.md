@@ -15,6 +15,9 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Home** shows an example before the AI key is connected. **See an example first** opens a message and a finished answer for your type of business. The label says that it was written in advance.
+- **Settings → AI and spending** shows three steps to get an AI key from each provider, with links. **Copy a message for that person** gives the same steps to somebody else who manages the AI account. The message has no key in it.
+- After the first answer of an AI employee and under a finished job, an owner or admin sees the next step of the setup, with a button to **Home**.
 - Routines for the AI employees of a team. In **Tasks**, an owner or admin writes what the employee must do and chooses the days and the time. The employee then starts by itself. Its result shows there and on **Home** under **From routines**. **Run now** starts a routine at once. A routine has no apps, no web access and no files. Only the AI provider that the company chose reads its words. Each run counts as one AI reply of the company. An employee can have 5 routines and a workspace 20. This needs the database step `0120_team_routines.sql`.
 - Shiba is ready for 14 types of small business, such as home services, restaurants, clinics, real estate, accounting and law offices. **Home** asks one question about the type. Then it adds AI employees that fit, shows up to three facts to fill in, and adds careful rules for that type to the workspace instructions. A clinic, a law office, an accountant and a school also see what they must not paste. Each new employee has an example message in its chat, so a person gets a first draft without any data of their own. Teams that chose "Local business" keep it. No database step.
 - **Hire employee** starts with ready employees for the type of business. Open one, read it, test it and save it. Only the test needs an AI key. **Suggest jobs for my business** gives four ideas that fit the text about your company. There are 16 new templates, such as **Estimate Writer**, **Payment Reminder Writer**, **Listing Writer** and **Job Ad Writer**.
@@ -169,6 +172,10 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A person whose first invitation ended before they confirmed their email can sign up with a new invitation. The old account, its password and its sessions are removed.
+- An invitation or confirmation link that does not work says why in the app, and offers **Ask for a new link**.
+- After a refused AI key or an account without credit, the message goes back into the box, and an owner or admin gets **Open AI settings**. A failed message no longer counts as the first result.
+- Without an AI key, a member reads the name of the person who invited them, and not of the first owner.
 - On a phone, the page stays when the menu does not load. The menu's place shows what happened and a **Reload** button. Before, an error page replaced the whole dashboard.
 - Small faults on the dashboard. **Ask** shows at once on a new task of an AI employee, and the Tasks tab of an employee shows the full task names. An old link to an employee opens in the team that is open and never changes the workspace. **Account** starts from your saved name, not your email. An employee has the same face on every page. **Create employee** says what is missing. **Files** lists **Pages** only when the deployment has them.
 - A task that a person gets from **Assign a task** in a chat is a normal task in **Work**. Its owner can change its status, comment on it and finish it. A message in the chat names the task and opens it. Work that was handed over in a chat before, and work for an AI employee, opens read-only in Work with **Open chat**. A rejected request is no longer under Done. A direct message shows the other person's name.
@@ -202,6 +209,11 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- Shiba tests a new AI key with one very short answer before it saves the key. A refused key or an account without credit is not saved, and an older key that works stays in use.
+- **Get started** in a team always opens the setup on **Home**, also after **Hide**. The older setup form for a team task is gone.
+- **Not for me** skips **Connect one app** and **Invite your team**, so a business with one person can finish the setup. A reload keeps the answers of the setup.
+- A new member gets a first job that fits the type of business. For a clinic and other businesses with private data, **Home** and **Jobs** say what must not be pasted.
+- Emails from Shiba have a clear layout with the logo, a title, one button and a dark version, and the sender shows as **Shiba**. The invitation says who invites you, what Shiba is, what happens next and how long the link lives. The confirmation email names the workspace and the person who invited you.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
 - The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.

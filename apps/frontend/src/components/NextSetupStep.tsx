@@ -5,7 +5,8 @@
 import type { TeamStartStatus } from "@shiba/shared";
 import { createContext, type JSX, useContext, useEffect, useState } from "react";
 import { teamStartKey } from "../team-start-saved";
-import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
+import { readTeamStart } from "../team-workspaces-client";
+import { SETUP_STEPS } from "./first-work";
 
 /** The setup that the viewer may do. Null for a member and in a personal workspace. */
 export interface TeamSetup {
@@ -31,15 +32,15 @@ function readChoices(workspaceId: string, actorId: string): SavedChoices {
 export function nextSetupStep(status: TeamStartStatus, { first, later, skipped = [] }: SavedChoices): string | undefined {
   const chatFirst = (first ?? status.business?.firstWork) === "chat";
   const steps: [title: string, done: boolean][] = [
-    ["Connect your company's AI key", status.aiReady],
-    ["Get your first result", status.firstResult || (chatFirst && status.employeeAnswered)],
-    ["Connect one app", status.appConnected || skipped.includes("app")],
-    ["Test an AI employee", chatFirst || (status.hasEmployee && status.employeeAnswered)],
-    ["Invite your team", status.invited || skipped.includes("invite")],
+    [SETUP_STEPS.ai, status.aiReady],
+    [SETUP_STEPS.result, status.firstResult || (chatFirst && status.employeeAnswered)],
+    [SETUP_STEPS.app, status.appConnected || skipped.includes("app")],
+    [SETUP_STEPS.test, chatFirst || (status.hasEmployee && status.employeeAnswered)],
+    [SETUP_STEPS.invite, status.invited || skipped.includes("invite")],
   ];
   const next = steps.find(([, done]) => !done)?.[0];
   // The question about the business comes first, but alone it does not keep the card open.
-  return next && status.business === null && !later ? "Tell Shiba about your business" : next;
+  return next && status.business === null && !later ? SETUP_STEPS.business : next;
 }
 
 /** One quiet line below a result. It asks the server once, when it appears. */
@@ -52,10 +53,7 @@ export function NextSetupStep(): JSX.Element | null {
     const choices = readChoices(workspaceId, actorId);
     if (choices.hidden) return;
     const abort = new AbortController();
-    void teamWorkspaceRequest<{ start: TeamStartStatus }>(`/api/workspaces/${workspaceId}/start`, {
-      signal: abort.signal,
-      headers: teamWorkspaceHeaders(workspaceId),
-    }).then(({ start }) => {
+    void readTeamStart(workspaceId, abort.signal).then((start) => {
       if (!abort.signal.aborted) setStep(nextSetupStep(start, choices));
     }).catch(() => {
       // The result is complete without this line, so a failed read shows nothing.

@@ -2176,8 +2176,7 @@ describe("app Work and Threads routing", () => {
         fireEvent.click(await screen.findByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
         fireEvent.click(screen.getByRole("menuitem", { name: entry }));
       } else {
-        const rail = await screen.findByRole("complementary", { name: "Primary Left Rail" });
-        fireEvent.click(within(rail).getByRole("button", { name: "Search" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Search" }));
         fireEvent.click(await screen.findByRole("option", { name: entry }));
       }
       await screen.findByRole("region", { name: role === "owner" ? "Set up Design team" : "Welcome to Design team" });
@@ -3490,7 +3489,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Join your team" });
     expect(window.location.hash).toBe("");
     // The form asks for a token only when the link brought none.
-    expect(screen.queryByLabelText("Invitation token")).toBeNull();
+    expect(screen.queryByLabelText(/^Invitation link/)).toBeNull();
     for (const [url, options] of vi.mocked(fetch).mock.calls) {
       expect(String(url)).not.toContain(token);
       expect(options?.method ?? "GET").toBe("GET");
@@ -3531,7 +3530,7 @@ describe("app Work and Threads routing", () => {
     expect(window.location.hash).toContain(token);
     await act(async () => { mocks.suspension = null; resume(); });
     await screen.findByRole("heading", { name: "Join your team" });
-    expect(screen.queryByLabelText("Invitation token")).toBeNull();
+    expect(screen.queryByLabelText(/^Invitation link/)).toBeNull();
     expect(window.location.hash).toBe("");
     expect(screen.getByText("Email transport is unavailable.")).toBeTruthy();
   });

@@ -23,7 +23,7 @@ function aiGate(status: WorkspaceAiStatus | null, members: readonly TeamWorkspac
     return { blocked: true, notice, action: "Connect an AI key", onConnect };
   }
   if (status.repliesToday >= status.dailyReplyLimit) {
-    return { blocked: true, notice: "Your company reached its daily limit of AI replies. An owner or admin can change it.", action: "Change the limit", onConnect };
+    return { blocked: true, dailyLimit: true, notice: "Your company reached its daily limit of AI replies. An owner or admin can change it.", action: "Change the limit", onConnect };
   }
   return OPEN;
 }

@@ -61,6 +61,12 @@ describe("JobsView", () => {
     expect(headers).toMatchObject({ "X-Shiba-Workspace": "ws_team" });
   });
 
+  it("tells a clinic what must not be pasted", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/start") ? { start: { business: { type: "health-practices" } } } : { jobs: [] })));
+    render(<JobsView workspaceId="ws_team" />);
+    expect((await screen.findByRole("note")).textContent).toMatch(/^Do not paste names, health details/);
+  });
+
   it("asks for the AI key before a person starts a job, and fills in an example", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/settings")
       ? Response.json({ settings: noKey })

@@ -11,7 +11,7 @@ import { lazyView } from "../lazy-view";
 import { isTeamStartAsked, TEAM_START_SHOWN, teamStartKey } from "../team-start-saved";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { BusinessSetup } from "./BusinessSetup";
-import { FIRST_WORK, fitsBusiness } from "./first-work";
+import { FIRST_WORK, fitsBusiness, SETUP_STEPS } from "./first-work";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 /** The steps that do not fit every business. */
@@ -196,18 +196,18 @@ function ManagerStart({ status, saved, asked, onSave, onStatus, onHide, quiet = 
   const result = !first || !status.aiReady ? undefined
     : first === "chat" ? employee : { label: "Start the job", run: () => props.onOpenJob(first) };
   const all: Step[] = [
-    ...(business === undefined ? [] : [{ id: "business", title: "Tell Shiba about your business", detail: "Get AI employees and rules for your type of business.", done: business !== null,
+    ...(business === undefined ? [] : [{ id: "business", title: SETUP_STEPS.business, detail: "Get AI employees and rules for your type of business.", done: business !== null,
       action: { label: "Start", run: () => showSetup(true) } }]),
-    { id: "ai", title: "Connect your company's AI key", detail: "The key lets AI employees answer. It comes from your company's account at Anthropic, OpenAI or another AI provider.", done: status.aiReady,
+    { id: "ai", title: SETUP_STEPS.ai, detail: "The key lets AI employees answer. It comes from your company's account at Anthropic, OpenAI or another AI provider.", done: status.aiReady,
       action: { label: "Connect a key", run: props.onOpenAiSettings } },
-    { id: "result", title: "Get your first result", detail: first ? `${FIRST_WORK[first].result}${status.aiReady ? "" : " Connect the AI key first."}` : "What should Shiba do first?",
+    { id: "result", title: SETUP_STEPS.result, detail: first ? `${FIRST_WORK[first].result}${status.aiReady ? "" : " Connect the AI key first."}` : "What should Shiba do first?",
       done: status.firstResult || (first === "chat" && status.employeeAnswered), ...(result ? { action: result } : {}) },
-    { id: "app", title: "Connect one app", detail: `Start with ${pack?.firstApp ?? "the app that holds the work"}.`, done: status.appConnected,
+    { id: "app", title: SETUP_STEPS.app, detail: `Start with ${pack?.firstApp ?? "the app that holds the work"}.`, done: status.appConnected,
       action: { label: "Open apps", run: props.onOpenApps } },
     // The first result already comes from a chat, so the same step does not show twice.
-    ...(first === "chat" ? [] : [{ id: "test", title: "Test an AI employee", detail: "Give it one small task, and check the answer yourself.", done: status.hasEmployee && status.employeeAnswered,
+    ...(first === "chat" ? [] : [{ id: "test", title: SETUP_STEPS.test, detail: "Give it one small task, and check the answer yourself.", done: status.hasEmployee && status.employeeAnswered,
       action: employee }]),
-    { id: "invite", title: "Invite your team", detail: "Each person gets their own private chat with every employee.", done: status.invited,
+    { id: "invite", title: SETUP_STEPS.invite, detail: "Each person gets their own private chat with every employee.", done: status.invited,
       action: { label: "Invite people", run: props.onOpenInvitations } },
   ];
   // A record on the server wins over "Not for me".

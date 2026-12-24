@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isTeamWorkspaceId, type TeamWorkspaceDetail, type TeamWorkspaceMember, type TeamWorkspaceSummary } from "@shiba/shared";
+import { isTeamWorkspaceId, type TeamStartStatus, type TeamWorkspaceDetail, type TeamWorkspaceMember, type TeamWorkspaceSummary } from "@shiba/shared";
 import { fetchEarly } from "./early-reads";
 
 /** An explicit selector, never an authority claim. Every route rechecks membership. */
@@ -37,6 +37,11 @@ export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = 
 }
 
 /** Tokens stay in the fragment so neither the request URL nor its referrer contains them. */
+/** The state of the setup of a workspace. Every member may read it. */
+export async function readTeamStart(workspaceId: string, signal: AbortSignal): Promise<TeamStartStatus> {
+  return (await teamWorkspaceRequest<{ start: TeamStartStatus }>(`/api/workspaces/${workspaceId}/start`, { signal, headers: teamWorkspaceHeaders(workspaceId) })).start;
+}
+
 export function teamWorkspaceInvitationUrl(token: string, origin: string): string {
   const url = new URL("/app/?view=team&invite=1", origin);
   url.hash = `invite=${encodeURIComponent(token)}`;
