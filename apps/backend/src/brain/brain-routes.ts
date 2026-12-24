@@ -36,6 +36,7 @@ import {
   stateBrainFact,
   undoAutoAcceptedBrainClaim,
 } from "./brain-confirm.js";
+import { canEndOwnership } from "./brain-handover.js";
 import {
   companyBrainEnabled,
   companyBrainOnFor,
@@ -193,6 +194,19 @@ export async function applyCorrection(
         // check that races an edit or a dismissal changes nothing.
         if (claim.status !== "current" || !(await store.verifyClaim(workspaceId, claim.id)))
           return json({ error: "This fact changed. Reload and try again." }, 409);
+        break;
+      }
+      case "end_ownership": {
+        const [older, newer] = await Promise.all([
+          visibleClaim(correction.claimId),
+          visibleClaim(correction.newerClaimId),
+        ]);
+        if (!older || !newer) return json({ error: "Fact not found." }, 404);
+        if (
+          !canEndOwnership({ older, newer }) ||
+          !(await store.endOwnership(workspaceId, older.id, newer.id))
+        )
+          return json({ error: "The newer fact cannot end this one. Reload and try again." }, 409);
         break;
       }
       case "undo_auto_accept": {

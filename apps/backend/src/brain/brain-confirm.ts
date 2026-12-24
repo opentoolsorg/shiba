@@ -15,11 +15,12 @@ import {
 } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { resolveEntity } from "./brain-entities.js";
-import { brainAudience, isSingleValuePredicate, reconcileByAudience } from "./brain-freshness.js";
+import { isSingleValuePredicate, reconcileByAudience } from "./brain-freshness.js";
 import {
   type BrainClaimEdit,
   type BrainClaimRow,
   type BrainStore,
+  claimAudience,
   claimFingerprint,
   claimSearchText,
   claimTextHash,
@@ -70,12 +71,7 @@ function groupClaim(row: BrainClaimRow): GroupClaim {
     sourceId: row.source_id,
     status: row.status,
     invalidAt: row.invalid_at,
-    audience: brainAudience({
-      sourceKind: row.source_kind,
-      sourceId: row.source_id,
-      sourceScope: row.source_scope,
-      sourceCreatedBy: row.source_created_by,
-    }),
+    audience: claimAudience(row),
   };
 }
 
@@ -317,12 +313,11 @@ export async function undoAutoAcceptedBrainClaim(
     const live = (await store.liveClaims(workspaceId, entityId, claim.predicate))
       .filter((row) => row.id !== claim.id)
       .map(groupClaim);
-    const retired = await store.historyClaimsRetiredAt(
-      workspaceId,
-      entityId,
-      claim.predicate,
-      claim.stated_at,
-    );
+    // An accept retires facts of single-value predicates only. An `owns` fact in history was
+    // ended by a person, so an undo never brings it back.
+    const retired = isSingleValuePredicate(claim.predicate)
+      ? await store.historyClaimsRetiredAt(workspaceId, entityId, claim.predicate, claim.stated_at)
+      : [];
     // Retired facts join as if live; the recompute decides what they become.
     const revived = retired.map((row) => ({
       ...groupClaim(row),

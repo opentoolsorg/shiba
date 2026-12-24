@@ -81,6 +81,24 @@ it.each(["queued", "claimed"])("preserves legacy %s operation dispatch during re
   } finally { sqlite.close(); }
 });
 
+it("keeps every logged correction when the company brain log takes any action", () => {
+  const { sqlite } = customAgentD1({ bare: true });
+  try {
+    applyAllMigrations(sqlite, 121);
+    const add = `INSERT INTO brain_corrections (id,workspace_id,actor_user_id,action,payload_json,created_at) VALUES (?,?,?,?,?,?)`;
+    const actions = ["accept_claim", "dismiss_claim", "merge", "resolve_claim", "edit_claim", "add_alias", "state_fact", "verify_claim", "undo_auto_accept"];
+    for (const [index, action] of actions.entries())
+      sqlite.prepare(add).run(`k${index}`, "ws", "ada", action, `{"action":"${action}"}`, index);
+    const log = () => sqlite.prepare("SELECT * FROM brain_corrections ORDER BY created_at").all();
+    const before = log();
+    expect(before).toHaveLength(actions.length);
+    applyAllMigrations(sqlite);
+    expect(log()).toEqual(before);
+    sqlite.prepare(add).run("k9", "ws", "ada", "an_action_of_a_later_version", "{}", 9);
+    expect(log()).toHaveLength(actions.length + 1);
+  } finally { sqlite.close(); }
+});
+
 it("keeps taught names and dismissed facts when the company brain gets its review columns", () => {
   const { sqlite } = customAgentD1({ bare: true });
   try {

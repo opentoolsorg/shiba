@@ -6,8 +6,10 @@ import {
   type FreshnessClaim,
   reconcileSingleValue,
 } from "../src/brain/brain-freshness.js";
+import { canEndOwnership, openHandovers } from "../src/brain/brain-handover.js";
 import { decideMatch, decideSameEntity, partialNameMatch } from "../src/brain/brain-match.js";
 import { roomWindowSize } from "../src/brain/brain-rooms.js";
+import type { BrainClaimRow } from "../src/brain/brain-store.js";
 import { brainAliasOf, brainNameKey, splitBrainText } from "../src/brain/brain-text.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -101,6 +103,70 @@ describe("brain freshness rules", () => {
         [live({ predicate: "works_on", value: "Atlas" })],
       ),
     ).toEqual({ status: "current", invalidAt: null, supersedes: null, updates: [] });
+  });
+});
+
+describe("brain changed owner", () => {
+  /** An accepted fact that the whole workspace reads: this person owns Billing. */
+  const owns = (person: string, statedAt: number, change: Partial<BrainClaimRow> = {}): BrainClaimRow => ({
+    id: person,
+    workspace_id: "ws",
+    entity_id: person,
+    subject: person,
+    predicate: "owns",
+    value: "Billing",
+    object_entity_id: "billing",
+    source_kind: "file",
+    source_id: `file of ${person}`,
+    source_version: 1,
+    source_scope: "workspace",
+    source_created_by: "ada",
+    stated_at: statedAt,
+    invalid_at: null,
+    status: "current",
+    supersedes: null,
+    fingerprint: person,
+    text_hash: person,
+    confirmed_by: "ada",
+    confirmed_at: 100,
+    created_at: statedAt,
+    verified_at: 100,
+    ...change,
+  });
+  const asked = (claims: BrainClaimRow[]) =>
+    openHandovers(claims).map(({ older, newer }) => [older.id, newer.id]);
+
+  it.each<[string, Partial<BrainClaimRow>]>([
+    ["is about another thing", { object_entity_id: "payments" }],
+    ["names the same owner", { entity_id: "mei" }],
+    ["has the same date", { stated_at: 10 }],
+    ["is no longer current", { status: "history" }],
+    ["is not about an owner", { predicate: "works_on" }],
+    ["comes from a source that fewer people read", { source_kind: "room", source_id: "r1" }],
+  ])("keeps the older owner when the newer fact %s", (_reason, change) => {
+    const older = owns("mei", 10);
+    expect(canEndOwnership({ older, newer: owns("omar", 20) })).toBe(true);
+    expect(canEndOwnership({ older, newer: owns("omar", 20, change) })).toBe(false);
+    expect(asked([older, owns("omar", 20, change)])).toEqual([]);
+  });
+
+  it("never compares facts that link to no record", () => {
+    const unlinked = { object_entity_id: null };
+    expect(asked([owns("mei", 10, unlinked), owns("omar", 20, unlinked)])).toEqual([]);
+  });
+
+  it("asks about each older owner once, next to the newest later owner, until a person says both own it", () => {
+    const [mei, omar, sana] = [owns("mei", 10), owns("omar", 20), owns("sana", 30)];
+    const payments = { object_entity_id: "payments" };
+    const other = [owns("ada", 40, payments), owns("ben", 50, payments)];
+    expect(asked([mei, omar, sana, ...other])).toEqual([["ada", "ben"], ["omar", "sana"], ["mei", "sana"]]);
+    // Mei was checked after every other fact was accepted, and before Kim's was.
+    const checked = { ...mei, verified_at: 200 };
+    expect(asked([checked, omar])).toEqual([]);
+    expect(asked([checked, omar, owns("kim", 15, { confirmed_at: 300 })])).toEqual([
+      ["kim", "omar"],
+      ["mei", "kim"],
+    ]);
   });
 });
 

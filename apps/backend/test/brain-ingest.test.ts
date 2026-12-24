@@ -18,6 +18,7 @@ import {
   BrainWriter,
   type BrainWriteOp,
   runBrainExtractionWrite,
+  runBrainWrite,
 } from "../src/brain/brain-writer.js";
 import { sourceTextParts } from "../src/brain/brain-extract.js";
 import type { Env } from "../src/env.js";
@@ -812,6 +813,61 @@ describe("company brain extraction and reads", () => {
       status: "pending",
       confirmed_by: null,
     });
+  });
+
+  it("keeps an owner a person ended in history when another fact of the same file is undone", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const owns = (person: string, thing: string, statedOn?: string): Claim => ({
+      subject: person,
+      subjectKind: "person",
+      predicate: "owns",
+      value: thing,
+      object: thing,
+      objectKind: "project",
+      ...(statedOn ? { statedOn } : {}),
+    });
+    await f.ingest("workspace", [owns("Mei Chen", "Billing", "2026-01-01")]);
+    await f.acceptAll();
+    // One trusted file with no date in its text, so both its facts get one date.
+    const file = await f.ingest("workspace", []);
+    await store.setTrustedSource(f.workspaceId, "file", file.id, true, ADA);
+    f.replies.push([owns("Omar Haddad", "Billing"), owns("Mei Chen", "Payments")]);
+    await runBrainExtractionWrite(f.env, {
+      type: "brain-extract",
+      workspaceId: f.workspaceId,
+      sourceKind: "file",
+      sourceId: file.id,
+      version: 1,
+    });
+    const facts = () =>
+      Object.fromEntries(
+        (
+          f.sqlite.prepare("SELECT id, subject, value, status FROM brain_claims").all() as Array<
+            Record<"id" | "subject" | "value" | "status", string>
+          >
+        ).map((row) => [`${row.subject}: ${row.value}`, row]),
+      );
+    const correct = async (correction: Extract<BrainWriteOp, { kind: "correction" }>["correction"]) =>
+      (await runBrainWrite(f.env, f.workspaceId, { kind: "correction", actor: ADA, correction })).status;
+    const [question] = (await new BrainReader(f.env, ADA, f.workspaceId).openItems()).handovers;
+    expect([question?.older.entityName, question?.newer.entityName]).toEqual(["Mei Chen", "Omar Haddad"]);
+    expect(
+      await correct({
+        action: "end_ownership",
+        claimId: question!.older.id,
+        newerClaimId: question!.newer.id,
+      }),
+    ).toBe(200);
+    expect(facts()["Mei Chen: Billing"]?.status).toBe("history");
+
+    const payments = facts()["Mei Chen: Payments"]!;
+    expect(await correct({ action: "undo_auto_accept", claimId: payments.id })).toBe(200);
+    expect(Object.values(facts()).map((row) => [row.subject, row.value, row.status]).sort()).toEqual([
+      ["Mei Chen", "Billing", "history"],
+      ["Mei Chen", "Payments", "pending"],
+      ["Omar Haddad", "Billing", "current"],
+    ]);
   });
 
   it("room work and room context stay empty without synced rooms or when off", async () => {

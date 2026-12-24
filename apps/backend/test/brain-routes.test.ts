@@ -4,7 +4,9 @@ import {
   acceptBrainClaim,
   autoAcceptBrainClaim,
   reconcileBrainGroup,
+  stateBrainFact,
 } from "../src/brain/brain-confirm.js";
+import { BrainAccess } from "../src/brain/brain-access.js";
 import { brainCompanyCardBlock, brainThreadContextBlock } from "../src/brain/brain-context.js";
 import { resolveEntity } from "../src/brain/brain-entities.js";
 import { BrainReader } from "../src/brain/brain-read.js";
@@ -24,6 +26,7 @@ import {
 import type { Env } from "../src/env.js";
 import { insertFileRecord } from "../src/files/files-store.js";
 import { meetingKey } from "../src/meeting-capture.js";
+import { archiveNote, createNote, updateNoteMarkdown } from "../src/notes/notes-store.js";
 import {
   acceptTeamWorkspaceInvitation,
   createTeamWorkspace,
@@ -171,6 +174,72 @@ async function syncedRoom(f: Fixture) {
       .filter((text) => text.includes("messages"));
   return { roomId, say, prompts };
 }
+
+/** The same database behind a count of its calls. A read of SQL that matches `fails` throws. */
+function watchedD1(env: Env, fails?: RegExp) {
+  const seen = { calls: 0 };
+  const wrap = (statement: D1PreparedStatement, sql: string): D1PreparedStatement =>
+    new Proxy(statement, {
+      get(target, key) {
+        const value = Reflect.get(target, key);
+        if (key === "bind") return (...args: unknown[]) => wrap(target.bind(...args), sql);
+        if (key !== "first" && key !== "all" && key !== "run") return value;
+        return async () => {
+          seen.calls += 1;
+          if (fails?.test(sql)) throw new Error("D1 is not available");
+          return value();
+        };
+      },
+    });
+  const real = env.AGENT_AUDIT;
+  const database = {
+    prepare: (sql: string) => wrap(real.prepare(sql), sql),
+    batch: (statements: D1PreparedStatement[]) => {
+      seen.calls += 1;
+      return real.batch(statements);
+    },
+  };
+  return { env: { ...env, AGENT_AUDIT: database } as unknown as Env, seen };
+}
+
+/** Saves one workspace fact from a file, a note, a room or a person, already accepted unless `confirmed` is false. */
+async function factFrom(
+  f: Fixture,
+  sourceKind: "file" | "note" | "room" | "person",
+  sourceId: string,
+  fact: { value: string; scope?: "personal" | "workspace"; author?: string; confirmed?: boolean },
+) {
+  const store = new BrainStore(f.env.AGENT_AUDIT);
+  const [falcon] = await store.entitiesByName(f.workspaceId, "Falcon");
+  const confirmed = fact.confirmed ?? true;
+  const id = await store.insertClaim({
+    workspaceId: f.workspaceId,
+    entityId: falcon?.id ?? (await store.createEntity(f.workspaceId, "project", "Falcon")),
+    subject: "Falcon",
+    predicate: "note",
+    value: fact.value,
+    objectEntityId: null,
+    sourceKind,
+    sourceId,
+    sourceVersion: 1,
+    sourceScope: fact.scope ?? "workspace",
+    sourceCreatedBy: fact.author ?? ADA,
+    statedAt: 1,
+    invalidAt: null,
+    status: confirmed ? "current" : "pending",
+    supersedes: null,
+    fingerprint: `fp-${fact.value}`,
+    textHash: `th-${fact.value}`,
+    confirmedBy: confirmed ? ADA : null,
+    confirmedAt: confirmed ? 1 : null,
+  });
+  return (await store.claim(f.workspaceId, id))!;
+}
+
+const savedFile = (f: Fixture, name: string, scope: "personal" | "workspace", workspaceId = f.workspaceId) =>
+  insertFileRecord(f.env, {
+    workspaceId, scope, name, mime: "text/plain", size: 1, r2Key: name, sha256: "a".repeat(64), createdBy: ADA,
+  });
 
 /** Two pending status claims for one project, from two people, an hour apart. */
 async function twoPendingStatuses(f: Fixture) {
@@ -1303,6 +1372,126 @@ describe("company brain routes", () => {
     };
   }
 
+  it("asks about an older owner, and the answer ends that fact or keeps both", async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const billing = await store.createEntity(f.workspaceId, "project", "Billing");
+    const insert = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,object_entity_id,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,verified_at,created_at)
+       VALUES (?,?,?,?,'owns','Billing',?,'person',?,1,?,?,?,'current',?,?,?,?,?,?)`,
+    );
+    const now = Date.now();
+    const own = async (id: string, person: string, at: number, accepted: number, scope = "workspace", author = ADA) => {
+      const entity = await store.createEntity(f.workspaceId, "person", person);
+      insert.run(id, f.workspaceId, entity, person, billing, author, scope, author, at, `fp-${id}`, `th-${id}`, author, accepted, accepted, at);
+    };
+    // The older fact was accepted last. That is not an answer to the question.
+    await own("c_mei", "Mei Chen", now - 10 * DAY_MS, now - 1000);
+    await own("c_omar", "Omar Haddad", now - DAY_MS, now - 2000);
+    // A newer owner that only Ada can read must not end a fact the workspace reads.
+    await own("c_secret", "Sana Iqbal", now, now - 3000, "personal");
+    const asked = async (user: string) =>
+      (await f.call("/api/brain/open-items", "GET", undefined, user)).body.handovers.map(
+        (item: { objectName: string; older: { id: string }; newer: { id: string; entityName: string } }) =>
+          [item.objectName, item.older.id, item.newer.id, item.newer.entityName],
+      );
+    const question = ["Billing", "c_mei", "c_omar", "Omar Haddad"];
+    expect(await asked(BEN)).toEqual([question]);
+    expect(await asked(ADA)).toEqual([question]);
+    const answer = (body: unknown, user = ADA) => f.call("/api/brain/corrections", "POST", body, user);
+    const end = (claimId: string, newerClaimId: string) => ({ action: "end_ownership", claimId, newerClaimId });
+    expect((await answer(end("c_mei", "c_secret"))).status).toBe(409);
+    expect((await answer(end("c_mei", "c_secret"), BEN)).status).toBe(404);
+    expect((await answer(end("c_omar", "c_mei"))).status).toBe(409);
+
+    expect((await answer({ action: "verify_claim", claimId: "c_mei" }, BEN)).status).toBe(200);
+    expect(await asked(BEN)).toEqual([]);
+
+    expect((await answer(end("c_mei", "c_omar"), BEN)).status).toBe(200);
+    expect(f.sqlite.prepare("SELECT status, invalid_at FROM brain_claims WHERE id='c_mei'").get()).toEqual({
+      status: "history",
+      invalid_at: now - DAY_MS,
+    });
+    expect((await answer(end("c_mei", "c_omar"), BEN)).status).toBe(409);
+    expect(
+      f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_corrections WHERE action='end_ownership'").get(),
+    ).toEqual({ n: 1 });
+  });
+
+  /** Saves and accepts "person owns thing" facts through the store. Each name is one record. */
+  function ownerships(f: Fixture) {
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const records = new Map<string, string>();
+    const record = async (kind: "person" | "project", name: string) => {
+      const id = records.get(name) ?? (await store.createEntity(f.workspaceId, kind, name));
+      records.set(name, id);
+      return id;
+    };
+    const own = async (person: string, thing: string, statedAt: number, scope: "personal" | "workspace" = "workspace") => {
+      const id = await store.insertClaim({
+        workspaceId: f.workspaceId, entityId: await record("person", person), subject: person, predicate: "owns",
+        value: thing, objectEntityId: await record("project", thing), sourceKind: "person", sourceId: ADA,
+        sourceVersion: 1, sourceScope: scope, sourceCreatedBy: ADA, statedAt, invalidAt: null, status: "pending",
+        supersedes: null, fingerprint: `fp-${person}-${thing}-${statedAt}`, textHash: `th-${person}-${thing}`,
+        confirmedBy: null, confirmedAt: null,
+      });
+      await acceptBrainClaim(f.env, store, f.workspaceId, id, ADA);
+      return id;
+    };
+    return { store, records, own };
+  }
+
+  it("never ends an ownership with a fact of the same owner, or for a fact the person cannot see", async () => {
+    const f = await fixture();
+    const { store, records, own } = ownerships(f);
+    const first = await own("Mei Chen", "Billing", 10);
+    const again = await own("Mei Chen", "Billing", 20);
+    const end = (claimId: string, newerClaimId: string, user = ADA) =>
+      f.call("/api/brain/corrections", "POST", { action: "end_ownership", claimId, newerClaimId }, user);
+    expect((await f.call("/api/brain/open-items")).body.handovers).toEqual([]);
+    expect((await end(first, again)).status).toBe(409);
+    // Ada's private fact answers Ben the same as a fact that does not exist.
+    const secret = await own("Sana Iqbal", "Billing", 40, "personal");
+    expect(await end(first, secret, BEN)).toEqual(await end(first, "bclm_unknown", BEN));
+
+    // A merge after the check makes both facts name one owner, so the write changes nothing.
+    const omar = await own("Omar Haddad", "Billing", 30);
+    await store.mergeEntities(f.workspaceId, records.get("Omar Haddad")!, records.get("Mei Chen")!);
+    expect(await store.endOwnership(f.workspaceId, first, omar)).toBe(false);
+    expect((await store.claim(f.workspaceId, first))?.status).toBe("current");
+  });
+
+  it("asks about a readable owner behind a page of owners the reader cannot see", async () => {
+    const f = await fixture();
+    const { own } = ownerships(f);
+    const billing = [await own("Omar Haddad", "Billing", 20), await own("Mei Chen", "Billing", 10)];
+    // 99 private facts come first, so the two facts about Billing are on two pages.
+    await own("Third owner", "Secret 0", 98, "personal");
+    for (let index = 0; index < 49; index += 1)
+      for (const [person, at] of [["New owner", 100], ["Old owner", 99]] as const)
+        await own(person, `Secret ${index}`, at, "personal");
+    const watched = watchedD1(f.env);
+    const { handovers } = await new BrainReader(watched.env, BEN, f.workspaceId).openItems();
+    expect(handovers.map((item) => [item.newer.id, item.older.id])).toEqual([billing]);
+    expect(watched.seen.calls).toBeLessThan(50);
+  });
+
+  it("finds a readable fact behind more than a page of better matches the reader cannot see", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    for (let index = 0; index < 120; index += 1)
+      await stateBrainFact(f.env, store, f.workspaceId, ADA, {
+        subject: "Falcon", subjectKind: "project", predicate: "note", value: `falcon ${index}`, scope: "personal",
+      });
+    await stateBrainFact(f.env, store, f.workspaceId, ADA, {
+      subject: "Falcon", subjectKind: "project", predicate: "note", scope: "workspace",
+      value: "The office move is planned for the second week of June, and the whole team helps with the boxes",
+    });
+    const found = await new BrainReader(f.env, BEN, f.workspaceId).search("falcon", undefined, 5);
+    expect(found.map((hit) => hit.claim.value)).toEqual([expect.stringContaining("office move")]);
+  });
+
   it("shows a reader their open items behind more than a page of facts they cannot see", async () => {
     const f = await fixture();
     const add = statedFacts(f);
@@ -1621,6 +1810,76 @@ describe("company brain routes", () => {
     expect(
       f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_corrections WHERE action='undo_auto_accept'").get(),
     ).toEqual({ n: 1 });
+  });
+});
+
+describe("access of a page of brain facts", () => {
+  it("decides each fact by the rule of its own source", async () => {
+    const f = await fixture();
+    const other = await createTeamWorkspace(f.env, ADA, { name: "Other" }, 4);
+    const { roomId } = await syncedRoom(f);
+    const note = (title: string, scope: "personal" | "workspace") =>
+      createNote(f.env, { workspaceId: f.workspaceId, scope, title, markdown: title, createdBy: ADA });
+    const archived = await note("Archived", "workspace");
+    await archiveNote(f.env, archived.id);
+    const edited = await note("Edited", "workspace");
+    await updateNoteMarkdown(f.env, edited.id, { markdown: "New text", expectedVersion: 1 });
+    const facts = [
+      await factFrom(f, "file", (await savedFile(f, "shared.txt", "workspace")).id, { value: "shared file" }),
+      await factFrom(f, "file", (await savedFile(f, "mine.txt", "personal")).id, { value: "personal file", scope: "personal" }),
+      await factFrom(f, "file", "file_deleted", { value: "deleted file" }),
+      await factFrom(f, "file", (await savedFile(f, "other.txt", "workspace", other.workspaceId)).id, { value: "file of another workspace" }),
+      await factFrom(f, "note", (await note("Shared", "workspace")).id, { value: "shared note" }),
+      await factFrom(f, "note", (await note("Mine", "personal")).id, { value: "personal note", scope: "personal" }),
+      await factFrom(f, "note", archived.id, { value: "archived note" }),
+      await factFrom(f, "note", edited.id, { value: "accepted before an edit" }),
+      await factFrom(f, "note", edited.id, { value: "not accepted before an edit", confirmed: false }),
+      await factFrom(f, "room", roomId, { value: "private room" }),
+      await factFrom(f, "person", BEN, { value: "stated to all", author: BEN }),
+      await factFrom(f, "person", BEN, { value: "stated to Ben only", author: BEN, scope: "personal" }),
+    ];
+    const seenBy = async (user: string) => {
+      const page = (await new BrainAccess(f.env, user).filter(facts)).map((claim) => claim.value);
+      // One fact alone gets the same answer as in a page.
+      const alone = await Promise.all(facts.map((claim) => new BrainAccess(f.env, user).canSee(claim)));
+      expect(page).toEqual(facts.filter((_, index) => alone[index]).map((claim) => claim.value));
+      return page;
+    };
+    const everyone = ["shared file", "shared note", "accepted before an edit", "stated to all"];
+    expect(new Set(await seenBy(ADA))).toEqual(
+      new Set([...everyone, "personal file", "personal note", "private room"]),
+    );
+    expect(new Set(await seenBy(BEN))).toEqual(new Set([...everyone, "stated to Ben only"]));
+    // Eve is not a member of the workspace.
+    expect(await seenBy(EVE)).toEqual([]);
+  });
+
+  it("hides the facts of files when the files cannot be read, and only those", async () => {
+    const f = await fixture();
+    const { id: noteId } = await createNote(f.env, {
+      workspaceId: f.workspaceId, scope: "workspace", title: "Plan", markdown: "Plan", createdBy: ADA,
+    });
+    const facts = [
+      await factFrom(f, "file", (await savedFile(f, "a.txt", "workspace")).id, { value: "file a" }),
+      await factFrom(f, "file", (await savedFile(f, "b.txt", "workspace")).id, { value: "file b" }),
+      await factFrom(f, "note", noteId, { value: "note" }),
+    ];
+    const access = new BrainAccess(watchedD1(f.env, /FROM files/).env, ADA);
+    expect((await access.filter(facts)).map((claim) => claim.value)).toEqual(["note"]);
+    expect(await access.source(facts[0]!)).toEqual({ visible: false, name: null });
+  });
+
+  it("does not read the database once for each hidden source of a page", async () => {
+    const f = await fixture();
+    for (let index = 0; index < 120; index += 1)
+      await factFrom(f, "file", (await savedFile(f, `${index}.txt`, "personal")).id, { value: `falcon ${index}`, scope: "personal" });
+    await factFrom(f, "file", (await savedFile(f, "shared.txt", "workspace")).id, {
+      value: "The office move is planned for the second week of June, and the whole team helps with the boxes",
+    });
+    const watched = watchedD1(f.env);
+    const found = await new BrainReader(watched.env, BEN, f.workspaceId).search("falcon", undefined, 5);
+    expect(found.map((hit) => hit.claim.sourceName)).toEqual(["shared.txt"]);
+    expect(watched.seen.calls).toBeLessThan(50);
   });
 });
 

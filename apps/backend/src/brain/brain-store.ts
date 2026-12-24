@@ -7,6 +7,7 @@
 import {
   BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
   type BrainClaimStatus,
+  type BrainCorrection,
   type BrainEntityKind,
   type BrainPredicate,
   type BrainSourceKind,
@@ -15,6 +16,7 @@ import {
 } from "@shiba/shared";
 import type { MatchEntity } from "./brain-match.js";
 import { type BrainAliasKind, brainId, brainNameKey } from "./brain-text.js";
+import { brainAudience } from "./brain-freshness.js";
 
 /**
  * Rows per page for reads that must see every row before access is checked. A reader pages on
@@ -144,6 +146,18 @@ export function claimFingerprint(
 /** True when the fact was accepted automatically and no person has edited it since. */
 export function isAutoAcceptedClaim(claim: Pick<BrainClaimRow, "confirmed_by">): boolean {
   return Boolean(claim.confirmed_by?.startsWith(BRAIN_AUTO_ACCEPT_ACTOR_PREFIX));
+}
+
+/** Who can read this claim's source, for the audience rules in `brain-freshness.ts`. */
+export function claimAudience(
+  row: Pick<BrainClaimRow, "source_kind" | "source_id" | "source_scope" | "source_created_by">,
+): string {
+  return brainAudience({
+    sourceKind: row.source_kind,
+    sourceId: row.source_id,
+    sourceScope: row.source_scope,
+    sourceCreatedBy: row.source_created_by,
+  });
 }
 
 export function claimTextHash(text: string): Promise<string> {
@@ -880,7 +894,12 @@ export class BrainStore {
     return rows.results;
   }
 
-  async searchClaims(workspaceId: string, match: string, limit: number): Promise<BrainClaimRow[]> {
+  async searchClaims(
+    workspaceId: string,
+    match: string,
+    limit: number,
+    offset = 0,
+  ): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
         `SELECT ${CLAIM_COLUMNS.split(",")
@@ -888,9 +907,9 @@ export class BrainStore {
           .join(",")}
        FROM brain_claims_fts f JOIN brain_claims c ON c.id = f.claim_id
        WHERE brain_claims_fts MATCH ? AND f.workspace_id = ? AND c.workspace_id = ? AND c.status IN ('current','conflict')
-       ORDER BY bm25(brain_claims_fts) LIMIT ?`,
+       ORDER BY bm25(brain_claims_fts), c.id LIMIT ? OFFSET ?`,
       )
-      .bind(match, workspaceId, workspaceId, limit)
+      .bind(match, workspaceId, workspaceId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }
@@ -927,6 +946,50 @@ export class BrainStore {
       .bind(JSON.stringify(cutoffs), workspaceId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
+  }
+
+  /**
+   * Current `owns` facts about things with more than one owner. The thing with the newest fact
+   * comes first. Its facts stay together, newest first, so an older owner never comes before a
+   * newer one. The caller must check access: these are facts of every reader.
+   */
+  async sharedOwnerships(workspaceId: string, page: BrainPage): Promise<BrainClaimRow[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT ${CLAIM_COLUMNS.split(",")
+          .map((column) => `c.${column}`)
+          .join(",")}
+       FROM (SELECT object_entity_id, MAX(stated_at) AS newest FROM brain_claims
+             WHERE workspace_id=? AND status='current' AND predicate='owns' AND object_entity_id IS NOT NULL
+             GROUP BY object_entity_id HAVING COUNT(DISTINCT entity_id)>1) t
+       JOIN brain_claims c ON c.workspace_id=? AND c.object_entity_id=t.object_entity_id
+         AND c.status='current' AND c.predicate='owns'
+       ORDER BY t.newest DESC, t.object_entity_id, c.stated_at DESC, c.id LIMIT ? OFFSET ?`,
+      )
+      .bind(workspaceId, workspaceId, page.limit, page.offset)
+      .all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /**
+   * End a current `owns` fact on the date a newer owner was stated. Several owners can be
+   * current, so no other fact of the group changes and no group lock is needed. The caller
+   * checks `canEndOwnership` first. An edit, a merge or another answer can land between that
+   * check and this write, so the guards repeat what can change. Returns false then.
+   */
+  async endOwnership(workspaceId: string, claimId: string, newerId: string): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        `UPDATE brain_claims SET status='history', invalid_at=n.stated_at
+         FROM (SELECT entity_id, object_entity_id, stated_at FROM brain_claims
+               WHERE workspace_id=? AND id=? AND predicate='owns' AND status='current') AS n
+         WHERE brain_claims.workspace_id=? AND brain_claims.id=? AND brain_claims.predicate='owns'
+           AND brain_claims.status='current' AND brain_claims.stated_at<n.stated_at
+           AND brain_claims.object_entity_id=n.object_entity_id AND brain_claims.entity_id<>n.entity_id`,
+      )
+      .bind(workspaceId, newerId, workspaceId, claimId)
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
   }
 
   /**
@@ -1129,7 +1192,7 @@ export class BrainStore {
   async recordCorrection(
     workspaceId: string,
     actorUserId: string,
-    action: string,
+    action: BrainCorrection["action"],
     payload: unknown,
   ): Promise<void> {
     await this.db
