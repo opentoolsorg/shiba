@@ -35,16 +35,16 @@ export function NoteDocument({ editor, notes, title, loading, saveStatus, readOn
       <span className="truncate text-sm">{title || "Untitled"}</span>
       <span className="flex items-center gap-2">
         <span role="status" className="text-xs text-(--knowledge-muted)">{saveStatus}</span>
-        {onToggleChat ? <button type="button" aria-label="Toggle note chat" aria-pressed={chatOpen} title="Toggle note chat" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)" onClick={onToggleChat}><MessageSquare size={14} /></button> : null}
+        {onToggleChat ? <button type="button" aria-label="Toggle note chat" aria-pressed={chatOpen} title="Toggle note chat" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:size-11" onClick={onToggleChat}><MessageSquare size={14} /></button> : null}
       </span>
     </header>
     <div className="absolute bottom-5 right-5 z-30 flex max-w-[calc(100%-2.5rem)] items-center gap-1 overflow-x-auto rounded-xl border border-(--border-1) bg-(--card) p-1.5 shadow-overlay">
-      <button type="button" aria-label={formatOpen ? "Close formatting toolbar" : "Open formatting toolbar"} aria-expanded={formatOpen} title={formatOpen ? "Close formatting toolbar" : "Formatting"} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-(--muted-foreground-2) transition-colors hover:bg-(--surface-subtle) hover:text-(--fg)" onClick={() => setFormatOpen((open) => !open)}>
+      <button type="button" aria-label={formatOpen ? "Close formatting toolbar" : "Open formatting toolbar"} aria-expanded={formatOpen} title={formatOpen ? "Close formatting toolbar" : "Formatting"} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-(--muted-foreground-2) transition-colors hover:bg-(--surface-subtle) hover:text-(--fg) touch:size-11" onClick={() => setFormatOpen((open) => !open)}>
         {formatOpen ? <ChevronRight size={16} /> : <Pencil size={16} />}
       </button>
       {formatOpen ? <ToolbarRoot aria-label="Note formatting" className="gap-0.5">
         {actions.map(({ label, icon: Icon, active, run }) => <ToolbarControlButton key={label} title={label} aria-label={label} aria-pressed={active} disabled={loading || readOnly}
-          className={`grid size-8 min-h-8 min-w-8 place-items-center rounded-md hover:bg-(--surface-subtle) disabled:opacity-40 ${active ? "bg-(--surface-subtle)" : ""}`}
+          className={`grid size-8 min-h-8 min-w-8 place-items-center rounded-md hover:bg-(--surface-subtle) disabled:opacity-40 touch:min-h-11 touch:min-w-11 ${active ? "bg-(--surface-subtle)" : ""}`}
           onMouseDown={(event) => event.preventDefault()} onClick={run}><Icon size={15} /></ToolbarControlButton>)}
       </ToolbarRoot> : null}
     </div>

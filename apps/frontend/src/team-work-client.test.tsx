@@ -65,6 +65,21 @@ it("clears retained data and stops polling after access is revoked", async () =>
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
+it("keeps the tasks when one read fails on the server, and says that they are old until the next answer", async () => {
+  vi.useFakeTimers();
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ workspaceId: a, tasks: [task(a)] }))
+    .mockResolvedValueOnce(Response.json({}, { status: 502 }))
+    .mockResolvedValue(Response.json({ workspaceId: a, tasks: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  const hook = renderHook(() => useTeamWorkItems("owner@example.com", a, true));
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(hook.result.current).toMatchObject({ stale: true, error: null });
+  expect(hook.result.current.tasks).toHaveLength(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(hook.result.current).toMatchObject({ stale: false, tasks: [] });
+});
+
 it("does not fetch private runs when no team workspace is selected", () => {
   const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
   const hook = renderHook(() => useTeamWorkItems("owner@example.com", "", true));

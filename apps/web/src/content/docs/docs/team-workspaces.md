@@ -23,13 +23,14 @@ If something seems to be missing, check the workspace name first.
 
 A team workspace opens on **Home**. While the workspace is new, Home shows its first steps.
 
-An owner or admin first says what Shiba should do first, such as follow up after calls. Home then lists five steps:
+An owner or admin first says what kind of business it is, or chooses **Not now**. Home then shows the next step, and **Show all steps** lists the others:
 
-1. Connect the company's AI key.
-2. Get a first result from the job you chose.
-3. Connect one app.
-4. Test an AI employee.
-5. Invite the team.
+1. Tell Shiba about your business.
+2. Connect the company's AI key.
+3. Get your first result.
+4. Connect one app.
+5. Test an AI employee. This step does not show when the first result comes from a chat.
+6. Invite the team.
 
 Shiba marks a step as done when the work exists. A member sees a shorter list: chat with an employee, try a job, and open group chats. **Hide** removes the list for you in this browser.
 

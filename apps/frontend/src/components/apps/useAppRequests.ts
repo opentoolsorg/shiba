@@ -7,8 +7,9 @@ import {
   withdrawWorkspaceAppRequest,
   WorkspaceAppRequestError,
 } from "../../workspace-app-requests-client";
+import { NATIVE_SESSION_REQUIRED } from "../../workspace-integration-error";
 
-/** `off` means there is nothing to show: personal scope, or a backend without this feature. */
+/** `off` means there is nothing to show: personal scope, a backend without this feature, or no verified email, which the list of apps explains. */
 type RequestsState = { kind: "off" | "loading" | "error" } | { kind: "ready"; canManage: boolean; requests: WorkspaceAppRequest[] };
 
 /** Team app requests for one workspace. The caller remounts this hook when the actor or workspace changes. */
@@ -38,7 +39,7 @@ export function useAppRequests({ workspaceId, actorId, revision, onAlreadyConnec
       listed.current = true;
       setState({ kind: "ready", canManage: body.canManage, requests: body.requests });
     }, (cause: unknown) => {
-      if (!abort.signal.aborted) setState({ kind: cause instanceof WorkspaceAppRequestError && cause.status === 404 ? "off" : "error" });
+      if (!abort.signal.aborted) setState({ kind: cause instanceof WorkspaceAppRequestError && (cause.status === 404 || cause.code === NATIVE_SESSION_REQUIRED) ? "off" : "error" });
     });
     return () => abort.abort();
   }, [scope, revision, attempt]);

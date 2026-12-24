@@ -59,7 +59,7 @@ Shiba checks these points at each sign-in:
 - **The provider confirms the email.** It must return a signed ID token with `email` and `email_verified: true`.
 - **The Shiba account exists and its email is verified.** The email must be the same in both places.
 
-The first owner account can sign in from any domain. Create it with the normal setup first, then verify its email address. To do that, open a team room, select **Work**, then **Check my account verification**.
+The first owner account can sign in from any domain. Create it with the normal setup first, then verify its email address. To do that, open **Apps** in a team workspace and choose **Send verification email**. You can also open a team room, select **Work**, then **Check my account verification**.
 
 Everyone else needs an invitation first:
 

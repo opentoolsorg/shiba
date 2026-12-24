@@ -541,7 +541,7 @@ export function WorkQuickAdd({
             type="submit"
             disabled={disabled || !draft.text.trim()}
             aria-label="Add task"
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-(--primary) text-(--primary-text) transition hover:opacity-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) disabled:cursor-not-allowed disabled:opacity-35"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-(--primary) text-(--primary-text) transition hover:opacity-90 lg:size-8 touch:size-11 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) disabled:cursor-not-allowed disabled:opacity-35"
           >
             <ArrowUp className="size-4" aria-hidden />
           </button>

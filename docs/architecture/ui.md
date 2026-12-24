@@ -164,6 +164,12 @@ Custom APIs or **Add it as a custom app**, also as a team owner: the server keep
 runs the deployment. The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
 keep their own views and addresses, but only these two lists link to them.
 
+When the apps cannot load, `useAppsData` returns one `problem`. `failed` is about one search or category and
+shows **Try again**. `email` means that the server found no verified email for this sign-in
+(`workspace_native_session_required`). The page then shows the email check in place of the list, and loads the apps
+after the check. A sign-in that Shiba cannot check here sees who can help. The list of app requests stays hidden,
+because the same check refuses it.
+
 Library (`LibraryView`, `GET /api/library`) is the one place for what a person or a team saved: files, media,
 notes, pages, finished jobs and the output of runs. Each source keeps the rule of its own page, so a private
 note or a job shows only to its owner. A file downloads from there. A note, a page or a job has `open` in the
@@ -201,7 +207,8 @@ not show:
 1. Needs you: the newest three entries of the Needs you list, then "N more in Needs you". Home and the
    page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
-2. Setup (`TeamStartCard`) while a team is new. Only the next step shows, with the count of done
+2. Setup (`TeamStartCard`) while a team is new. The blocks below wait for it, for two seconds at most, so the card
+   does not push them down ([Dashboard loading](dashboard-loading.md)). Only the next step shows, with the count of done
    steps. **Show all steps** lists the others, and a press on one opens that step. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
    15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. The second
    screen shows the text from the website, up to three facts to fill in, the employees, and the rules that Shiba adds
@@ -426,6 +433,17 @@ runs, deliverables, integrations, receipts, and audit events. Cache it in the
 client runtime, invalidate it from realtime events, and keep one owner per
 collection.
 
+These rules hold for every read and change:
+
+- **A failed refresh.** `isTemporaryFailure` (`team-workspaces-client.ts`) is true for a network or server
+  error. Then keep the last answer on screen. Clear it on 401, 403 or 404, and when the answer has an unknown
+  form. The workspace check, the employee list and the team task list do this. A failed first read has nothing
+  to keep, so it shows the error.
+- **A late answer.** An answer belongs to the workspace that its request started in. Check that before you
+  store it (`put` in `work-mutations.ts`).
+- **Unsaved text.** A page that saves after a pause also saves when it closes (`saveOnLeave` in
+  `NotesEditor.tsx`). A card with two forms updates only the form that the person saved.
+
 The selected conversation can change before its socket identifies itself. Live
 tool runs may open review only when the socket confirms that conversation;
 changing socket identity discards buffered events from the previous one.
@@ -509,7 +527,20 @@ fetches, mutates, routes, formats, and renders five objects is not.
 Do not redesign visual styling at the same time as this structural migration.
 First make the product objects legible. Then polish the interface.
 
-## 11. Accessibility and touch on the employee surfaces
+## 11. Accessibility and touch
+
+These rules are for every page:
+
+- `src/app.tsx` has the only `<main>` of the dashboard. A view uses `<div>`, or `<section>` with a label.
+- A page has one `<h1>`, and each lower level follows the one above it. A page without a title on screen has an
+  `sr-only` one. A section that shows on two pages takes its level as a prop (`headingLevel` in `settings-sections.tsx`).
+- Each field has a label that is linked to it (`htmlFor` and `id`).
+- On a small screen, controls are 44 px high. Set the phone size first, then the desktop size from `sm:` or `lg:`, and
+  `touch:` for a large touch screen: `h-11 sm:h-7 touch:h-11`.
+
+A few older parts do not follow these rules yet. For example, Automations and most tabs of Memory have no `<h1>`, the
+employee form and its **Setup** tab skip a heading level, and the MCP servers list and the note chat have small buttons
+on a phone.
 
 The Employees list, the employee page and its sections are usable by keyboard
 and by touch alone.

@@ -210,4 +210,43 @@ describe("team workspace client", () => {
     expect(hook.result.current.workspaces).toEqual([]);
     expect(hook.result.current.error).toBeNull();
   });
+
+  it("keeps the open workspace after a network or server error, and closes it after a refusal", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ workspaces: [workspace()] }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ error: "Not a member" }, { status: 403 }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetcher);
+    const hook = renderHook(() => useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true }));
+    await waitFor(() => expect(hook.result.current.selectedWorkspaceId).toBe(id));
+    for (let failed = 0; failed < 2; failed++) {
+      await act(async () => hook.result.current.refresh());
+      expect(hook.result.current).toMatchObject({ verified: true, loading: false, error: null, selectedWorkspaceId: id });
+      expect(hook.result.current.workspaces).toHaveLength(1);
+    }
+    await act(async () => hook.result.current.refresh());
+    expect(hook.result.current).toMatchObject({ verified: false, error: "Not a member", workspaces: [] });
+    // Nothing confirms the access any more, so a network error does not open the page again.
+    await act(async () => hook.result.current.refresh());
+    expect(hook.result.current).toMatchObject({ verified: false, workspaces: [] });
+  });
+
+  it("opens another workspace while the background check runs", async () => {
+    const otherId = `ws_${"b".repeat(24)}`;
+    const other = { ...workspace(), workspaceId: otherId, membership: { ...workspace().membership, workspaceId: otherId } };
+    let finish!: (response: Response) => void;
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ workspaces: [workspace(), other] }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    vi.stubGlobal("fetch", fetcher);
+    const hook = renderHook(() => useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true }));
+    await waitFor(() => expect(hook.result.current.workspaces).toHaveLength(2));
+    act(() => hook.result.current.selectWorkspace(id));
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(hook.result.current.loading).toBe(true);
+    act(() => hook.result.current.selectWorkspace(otherId));
+    expect(hook.result.current.selectedWorkspaceId).toBe(otherId);
+    await act(async () => { finish(Response.json({ workspaces: [workspace(), other] })); });
+    expect(hook.result.current).toMatchObject({ verified: true, loading: false, selectedWorkspaceId: otherId });
+  });
 });

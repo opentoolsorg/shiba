@@ -17,7 +17,7 @@ import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings
 
 const ENDPOINT = "/api/workspace-behaviour";
 const memoryKeyOf = (workspaceId: string | undefined) => `settings-behaviour:${workspaceId ?? "personal"}`;
-const fieldClass = "w-full rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-sm text-(--fg) disabled:opacity-70";
+const fieldClass = "min-h-11 w-full rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-sm text-(--fg) disabled:opacity-70 sm:min-h-0 touch:min-h-11";
 const labelClass = "text-[12px] font-medium text-(--fg)";
 const hintClass = "text-[12px] text-(--muted-foreground-2)";
 
@@ -79,7 +79,7 @@ function ColorField({ label, value, disabled, onChange }: { label: string; value
       <label htmlFor={id} className={labelClass}>{label}</label>
       <div className="flex items-center gap-2">
         <input type="color" aria-hidden="true" tabIndex={-1} disabled={disabled} value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#000000"}
-          onChange={(event) => onChange(event.target.value)} className="h-9 w-11 shrink-0 cursor-pointer rounded-md border border-(--border-2) bg-(--input) p-1 disabled:cursor-default" />
+          onChange={(event) => onChange(event.target.value)} className="h-11 w-11 shrink-0 cursor-pointer rounded-md border border-(--border-2) bg-(--input) p-1 disabled:cursor-default sm:h-9 touch:h-11" />
         <input id={id} value={value} disabled={disabled} placeholder="#1f6feb" maxLength={7} spellCheck={false}
           onChange={(event) => onChange(event.target.value.trim())} className={`${fieldClass} font-mono`} />
       </div>
@@ -249,7 +249,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
 export function WorkspaceBehaviourSettings({ workspaceId }: { workspaceId?: string }): JSX.Element {
   const { state, reload } = useSettingsRead((signal) => readBehaviour(workspaceId, signal), `behaviour:${workspaceId ?? "personal"}`, memoryKeyOf(workspaceId));
   return (
-    <ReadBoundary state={state} onRetry={reload} what="Workspace behaviour">
+    <ReadBoundary state={state} onRetry={reload} what="Workspace behaviour" loadingClass="min-h-dvh">
       {(data) => <BehaviourForm key={workspaceId ?? "personal"} workspaceId={workspaceId} initial={data.settings} canEdit={data.canEdit} />}
     </ReadBoundary>
   );

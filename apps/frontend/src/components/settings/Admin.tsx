@@ -85,7 +85,7 @@ function AdminTable({
 }): JSX.Element {
   return (
     <div>
-      <h4 className="mb-2 text-xs font-bold text-(--muted-foreground-2)">{title}</h4>
+      <h2 className="mb-2 text-xs font-bold text-(--muted-foreground-2)">{title}</h2>
       <Card>
         <div className="flex justify-between border-b border-(--border-1) px-4 py-2 text-[12px] font-semibold text-(--muted-foreground-2)">
           <span>{columns[0]}</span>

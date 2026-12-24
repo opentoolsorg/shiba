@@ -143,7 +143,7 @@ function AssigneeSlot({
   const avatar = <OwnerAvatar owner={owner} agents={agents} forceAgent={task.assigneeKind === "agent"} />;
   if (!editable || !onChange) return avatar;
   return (
-    <span className="relative z-10 grid size-7 place-items-center">
+    <span className="relative z-10 flex size-7 shrink-0 items-center justify-center *:shrink-0">
       <WorkOwnerMenuPicker
         value={id}
         owners={owners}
@@ -345,7 +345,7 @@ export function WorkListView({
                             setEditingTitle(task.title);
                           }
                         }}
-                        className={`flex h-10 cursor-pointer items-center gap-3 px-6 transition-colors hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) ${selected ? "bg-(--panel)" : ""}`}
+                        className={`flex h-11 cursor-pointer items-center gap-3 px-6 sm:h-10 touch:h-11 transition-colors hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) ${selected ? "bg-(--panel)" : ""}`}
                       >
                         {inRoom ? (
                           <span className="grid size-6 shrink-0 place-items-center"><WorkStatusIcon group={group.id} className="size-4" /></span>
@@ -393,7 +393,7 @@ export function WorkListView({
                           ) : (
                             <button
                               type="button"
-                              className={`min-w-0 flex-1 truncate rounded-sm text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) ${done ? "text-(--muted-foreground-1) line-through decoration-(--muted-foreground-3)" : "text-(--fg)"}`}
+                              className={`min-h-11 min-w-0 flex-1 truncate rounded-sm text-left text-sm sm:min-h-0 touch:min-h-11 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) ${done ? "text-(--muted-foreground-1) line-through decoration-(--muted-foreground-3)" : "text-(--fg)"}`}
                               onClick={(event) => {
                                 event.stopPropagation();
                                 onOpen(task.id);

@@ -540,9 +540,9 @@ function TeamWorkspaceSurface({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold text-(--fg) truncate">
+                <h1 className="text-lg font-semibold text-(--fg) truncate">
                   {workspace?.name ?? "Your team workspace"}
-                </h2>
+                </h1>
                 {workspace?.membership.role ? (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium bg-(--panel) text-(--fg) capitalize border border-(--border-1)">
                     {workspace.membership.role}
@@ -624,7 +624,7 @@ function TeamWorkspaceSurface({
 
         {invitationToken && acceptedToken !== invitationToken ? (
           <div className={PANEL}>
-            <h3 className="text-sm font-semibold text-(--fg)">Join a workspace</h3>
+            <h2 className="text-sm font-semibold text-(--fg)">Join a workspace</h2>
             <p className="mt-1 text-xs text-(--muted-foreground-1)">
               This invitation is bound to one exact email address. Acceptance uses your current
               verified account{actorId ? ` (${actorId})` : ""}. Expired, revoked, mismatched or
@@ -654,7 +654,7 @@ function TeamWorkspaceSurface({
           </div>
         ) : !workspaceId ? (
           <form className={PANEL} onSubmit={createWorkspace}>
-            <h3 className="text-sm font-semibold text-(--fg)">Create a team workspace</h3>
+            <h2 className="text-sm font-semibold text-(--fg)">Create a team workspace</h2>
             <p className="mt-1 text-xs text-(--muted-foreground-1)">
               Your personal workspace remains separate. A new workspace starts with you as its owner
               and no shared private memory or app credentials.
@@ -686,7 +686,7 @@ function TeamWorkspaceSurface({
           </div>
         ) : !workspace && loadFailed ? (
           <div className={PANEL}>
-            <h3 className="text-sm font-semibold text-(--fg)">Couldn't load this workspace</h3>
+            <h2 className="text-sm font-semibold text-(--fg)">Couldn't load this workspace</h2>
             <p className="mt-1 text-xs text-(--muted-foreground-1)">
               The server did not respond. This is usually temporary. Try again, or return to your
               personal workspace.
@@ -710,7 +710,7 @@ function TeamWorkspaceSurface({
           </div>
         ) : !workspace ? (
           <div className={PANEL}>
-            <h3 className="text-sm font-semibold text-(--fg)">Workspace unavailable</h3>
+            <h2 className="text-sm font-semibold text-(--fg)">Workspace unavailable</h2>
             <p className="mt-1 text-xs text-(--muted-foreground-1)">
               Your access may have changed. Choose another workspace or return to your personal
               workspace.
@@ -728,24 +728,24 @@ function TeamWorkspaceSurface({
         ) : (
           <>
             {membersOnly ? null : <section aria-label="Team coworker launchpad" className="rounded-xl border border-(--border-1) bg-(--card) p-4 text-(--fg) shadow-plate">
-              <h3 className="text-sm font-semibold">Workspace quick actions</h3>
+              <h2 className="text-sm font-semibold">Workspace quick actions</h2>
               <p className="mt-1 text-xs text-(--ink-2)">
                 Bring people, shared context, and Slack together. Your personal chats and credentials stay separate.
               </p>
               <ol className="mt-3 grid min-w-0 gap-3 md:grid-cols-3">
                 <li className="min-w-0">
-                  <h4 className="text-sm font-semibold">1. Bring your team</h4>
+                  <h3 className="text-sm font-semibold">1. Bring your team</h3>
                   <p className="mt-1 text-xs text-(--ink-2)">Workspace membership does not automatically grant access to every room.</p>
                   {manager ? <button type="button" className="mt-2 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={() => setActiveTab("invitations")}>Invite teammates</button>
                     : <p className="mt-2 text-xs text-(--ink-2)">Ask a workspace owner or admin to invite teammates.</p>}
                 </li>
                 <li className="min-w-0">
-                  <h4 className="text-sm font-semibold">2. Collaborate in a room</h4>
+                  <h3 className="text-sm font-semibold">2. Collaborate in a room</h3>
                   <p className="mt-1 text-xs text-(--ink-2)">Choose room members, chat live, and select shared notes for employee work. Execution still needs human approval.</p>
                   {onOpenChat && <button type="button" className="mt-2 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenChat}>Open shared rooms</button>}
                 </li>
                 <li className="min-w-0">
-                  <h4 className="text-sm font-semibold">3. Connect Slack deliberately</h4>
+                  <h3 className="text-sm font-semibold">3. Connect Slack deliberately</h3>
                   <p className="mt-1 text-xs text-(--ink-2)">An owner manages the installation in Apps. Each member links their own identity and reviews exact-thread intake. Room sharing and outbound messages require separate review.</p>
                   {onOpenApps && <button type="button" className="mt-2 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenApps}>Open Slack setup</button>}
                 </li>
@@ -756,7 +756,7 @@ function TeamWorkspaceSurface({
             {membersOnly ? null : <div className={`${PANEL} ${activeTab === "settings" ? "block" : "hidden"}`}>
               <div className="flex flex-wrap justify-between gap-2 border-b border-(--border-1) pb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-(--fg)">Workspace details</h3>
+                  <h2 className="text-sm font-semibold text-(--fg)">Workspace details</h2>
                   <p className="text-xs text-(--muted-foreground-1) mt-0.5">
                     Workspace identification and settings
                   </p>
@@ -814,7 +814,7 @@ function TeamWorkspaceSurface({
             <div className={`${PANEL} ${activeTab === "people" ? "block" : "hidden"}`}>
               <div className="flex items-center justify-between border-b border-(--border-1) pb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-(--fg)">People</h3>
+                  <h2 className="text-sm font-semibold text-(--fg)">People</h2>
                   <p className="text-xs text-(--muted-foreground-1) mt-0.5">
                     Team members with access to this workspace
                   </p>
@@ -910,14 +910,14 @@ function TeamWorkspaceSurface({
             {manager ? (
               <div className={`${PANEL} ${activeTab === "invitations" ? "block" : "hidden"}`}>
                 <div className="border-b border-(--border-1) pb-3">
-                  <h3 className="text-sm font-semibold text-(--fg)">Invite a teammate</h3>
+                  <h2 className="text-sm font-semibold text-(--fg)">Invite a teammate</h2>
                   <p className="text-xs text-(--muted-foreground-1) mt-0.5">
                     Each invitation is for one exact email address and works for 24 hours. Shiba emails
                     it when mail is set up, and always shows you a link to share.
                   </p>
                 </div>
                 <div className="mt-4">
-                  <h4 className="text-xs font-medium text-(--fg)">What happens after you invite someone?</h4>
+                  <h3 className="text-xs font-medium text-(--fg)">What happens after you invite someone?</h3>
                   <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-xs text-(--muted-foreground-1)">
                     <li>They open the invitation from the email or from the link you share.</li>
                     <li>They sign in, or create an account and confirm that email address.</li>
@@ -1014,7 +1014,7 @@ function TeamWorkspaceSurface({
                 ) : null}
 
                 <div className="mt-5 pt-4 border-t border-(--border-1)">
-                  <h4 className="text-xs font-medium text-(--fg) mb-2">Invitation activity</h4>
+                  <h3 className="text-xs font-medium text-(--fg) mb-2">Invitation activity</h3>
                   <ActionError error={invitationOrphanError} className="mb-2" />
                   {workspace.invitations && workspace.invitations.length > 0 ? (
                     <ul className="divide-y divide-(--border-1) border border-(--border-1) rounded-lg overflow-hidden">
@@ -1061,7 +1061,7 @@ function TeamWorkspaceSurface({
             {/* Roles & Permissions Tab */}
             <div className={`${PANEL} ${activeTab === "roles" ? "block" : "hidden"}`}>
               <div className="border-b border-(--border-1) pb-3">
-                <h3 className="text-sm font-semibold text-(--fg)">Roles & permissions</h3>
+                <h2 className="text-sm font-semibold text-(--fg)">Roles & permissions</h2>
                 <p className="text-xs text-(--muted-foreground-1) mt-0.5">
                   Built-in roles and access levels in Shiba workspaces
                 </p>
@@ -1101,7 +1101,7 @@ function TeamWorkspaceSurface({
                   </p>
                 </div>
                 <div className="rounded-lg border border-(--border-1) p-3.5 bg-(--card)">
-                  <h4 className="text-xs font-medium text-(--fg)">Tool access is a separate decision</h4>
+                  <h3 className="text-xs font-medium text-(--fg)">Tool access is a separate decision</h3>
                   <p className="text-xs text-(--muted-foreground-1) mt-1">
                     Employee tool grants and exact-payload approvals are not inherited from a teammate’s role. Review each agent’s bounded capabilities explicitly.
                   </p>
