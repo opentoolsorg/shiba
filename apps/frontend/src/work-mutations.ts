@@ -103,13 +103,15 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
   const inFlight = useRef(new Map<string, number>());
   const seq = useRef(0);
 
+  /** `owner` is the scope that the change started in. An answer that comes after a switch never lands in the next workspace. */
   const put = useCallback(
-    (task: TeamWorkItem | null, id: string) =>
+    (task: TeamWorkItem | null, id: string, owner: string) =>
       setOptimistic((prev) => {
-        const next = { ...(prev.scope === scopeRef.current ? prev.items : {}) };
+        if (prev.scope !== owner && scopeRef.current !== owner) return prev;
+        const next = { ...(prev.scope === owner ? prev.items : {}) };
         if (task) next[id] = task;
         else delete next[id];
-        return { scope: scopeRef.current, items: next };
+        return { scope: owner, items: next };
       }),
     [],
   );
@@ -153,16 +155,16 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
         else inFlight.current.delete(id);
       };
       setRefusal(null);
-      if (typeof optimistic !== "function") put(optimistic, id);
-      else if (current) put(optimistic(current), id);
+      if (typeof optimistic !== "function") put(optimistic, id, myScope);
+      else if (current) put(optimistic(current), id, myScope);
       track(1);
       try {
         const task = await call();
-        if (scopeRef.current === myScope) put(task, id);
+        put(task, id, myScope);
         return task;
       } catch (error) {
+        put(before ?? null, id, myScope);
         if (scopeRef.current === myScope) {
-          put(before ?? null, id);
           setRefusal({ scope: myScope, readRevision: readRevision.current, message: error instanceof Error ? error.message : "Could not save the change." });
         }
         return null;
@@ -176,6 +178,7 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
   const create = useCallback(
     async (title: string, patch: WorkTaskPatch = {}) => {
       const id = `pending-${++seq.current}`;
+      const owner = scopeRef.current;
       const draft = applyTaskPatch({
         id,
         workspaceId,
@@ -190,8 +193,8 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
       }, patch);
       const task = await run(id, draft, () => createTaskRequest(workspaceId, title, patch));
       if (task) {
-        put(null, id);
-        put(task, task.id);
+        put(null, id, owner);
+        put(task, task.id, owner);
       }
       return task;
     },

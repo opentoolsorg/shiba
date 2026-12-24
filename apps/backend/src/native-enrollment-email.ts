@@ -1,5 +1,6 @@
 import type { Env } from "./env.js";
 import { enqueueTransactionalEmail } from "./email/outbox.js";
+import { readInvitationSource, validatePendingTeamInvitation } from "./team-workspaces-store.js";
 
 /** With a mail queue the row is still pending here. The queue owns the send and its retries. */
 async function requireAccepted(env: Env, outboxId: string | null): Promise<void> {
@@ -23,7 +24,7 @@ export function nativeEnrollmentEmailConfiguration(env: Env): { from: string; or
   } catch { return null; }
 }
 
-export async function sendNativeEnrollmentVerification(env: Env, input: { email: string; url: string }): Promise<void> {
+export async function sendNativeEnrollmentVerification(env: Env, input: { email: string; url: string; invitationId: string | null }): Promise<void> {
   const config = nativeEnrollmentEmailConfiguration(env);
   if (!config) throw new Error("Invitation enrollment requires a verified sender, SEND_EMAIL, and an HTTPS BETTER_AUTH_URL.");
   const url = new URL(input.url);
@@ -33,7 +34,7 @@ export async function sendNativeEnrollmentVerification(env: Env, input: { email:
   await enqueueTransactionalEmail(env, {
     kind: "verification",
     to: input.email,
-    meta: { url: url.href },
+    meta: { url: url.href, ...(input.invitationId ? await readInvitationSource(env, input.invitationId) : {}) },
   });
 }
 
@@ -76,10 +77,11 @@ export async function sendWorkspaceInvitationEmail(
   // The team view shows the Join button, also to a person who is already signed in.
   const url = new URL("/app/?view=team&invite=1", config.origin);
   url.hash = `invite=${input.token}`;
+  const inviter = (await validatePendingTeamInvitation(env, input.token, input.email))?.issuerUserId;
   const outboxId = await enqueueTransactionalEmail(env, {
     kind: "workspace_invitation",
     to: input.email,
-    meta: { url: url.href, workspaceName: input.workspaceName },
+    meta: { url: url.href, workspaceName: input.workspaceName, ...(inviter ? { inviter } : {}) },
   });
   await requireAccepted(env, outboxId);
   return true;

@@ -11,7 +11,6 @@ import {
   onboardingTaskText,
   type ReasoningEffort,
   type RunAttachment,
-  type TeamOnboardingTask,
 } from "@shiba/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
@@ -68,12 +67,9 @@ import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { useCustomAgentOptions } from "./custom-agent-options";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
-import type {
-  FirstRunProgressSnapshot,
-  FirstRunStepId,
-} from "./components/FirstRunWizard";
 import type { MailboxCounts, MailboxPanelItem } from "./components/MailboxPanel";
 import type { MemoryCounts } from "./components/MemoryPanel";
+import { type TeamSetup, TeamSetupProvider } from "./components/NextSetupStep";
 import type { SessionItem } from "./components/SessionsSidebar";
 import { ShibaFigure } from "./components/ShibaMark";
 import { isTeamScopeSection, settingsLinksForScope, settingsSectionFromSearch } from "./components/settings-section-labels";
@@ -128,6 +124,7 @@ import { deriveFirstRunStep, employeeChosenPatch, firstTaskSentPatch, inviteCard
 import { opensFirstRunHere, shouldOpenJourney } from "./onboarding-journey";
 import { enableChecklist, markChecklistDone, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import {
+  type FirstRunProgressSnapshot,
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
 } from "./onboarding-progress-client";
@@ -185,6 +182,7 @@ import type { NeedsYouActions } from "./components/NeedsYouEntry";
 import { buildNeedsYouItems, countOpen, useNeedsYouSources } from "./state/needs-you";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
+import { showTeamStart } from "./team-start-saved";
 import {
   rememberLastTeamWorkspace,
   teamWorkspaceHeaders,
@@ -267,7 +265,6 @@ const CommandPalette = lazyView(() => import("./components/palette/CommandPalett
 const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
 const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ default: m.InboxTab })));
 const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
-const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDraft").then((m) => ({ default: m.TeamOnboardingDraft })));
 const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
 const SettingsPage = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const SettingsPanel = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPanel })));
@@ -678,7 +675,9 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     return view ?? DEFAULT_VIEW;
   });
   const firstView = useRef(mainView);
-  useEffect(() => void preloadViews(VIEW_CODE[firstView.current] ?? []), []);
+  // The code of every other page waits for this one, or on a slow network it delays what the person opened.
+  const [firstViewLoaded, setFirstViewLoaded] = useState(false);
+  useEffect(() => void preloadViews(VIEW_CODE[firstView.current] ?? []).then(() => setFirstViewLoaded(true)), []);
   const currentNavigation = useRef({ view: mainView });
   if (currentNavigation.current.view !== mainView) currentNavigation.current = { view: mainView };
   const { draft: workDraft, update: updateWorkDraft, reset: resetWorkDraft } = useComposerDraft();
@@ -938,6 +937,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const employeesLandingRef = useRef<() => void>(() => {});
   const employeesLandingPending = useRef<boolean | null>(null);
   if (employeesLandingPending.current === null) employeesLandingPending.current = landing === "conversation";
+  /** A sign-in at the bare address shows the roster until the workspace is known. A team then starts on Home. */
+  const signInLandingPending = useRef(landing === "roster");
   // The newest thread is only adopted if the thread list arrives within this window; after it the
   // empty conversation stays, so the page never jumps late.
   const [employeesLandingWaitOver, setEmployeesLandingWaitOver] = useState(false);
@@ -1274,8 +1275,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     },
   );
   useEffect(() => {
-    if (hasTeamWorkspaces) void CollaborationView.preload();
-  }, [hasTeamWorkspaces]);
+    if (hasTeamWorkspaces && firstViewLoaded) void CollaborationView.preload();
+  }, [hasTeamWorkspaces, firstViewLoaded]);
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
   }, [roomRoute.clearIntent]);
@@ -1546,11 +1547,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     !restrictedTeamMember;
   // A team member opens most of the same pieces, so both scopes wait only for verified access.
   const accessVerified = signedIn && workspaceAuthorityReady;
+  const preloadReady = accessVerified && firstViewLoaded;
   useEffect(() => {
-    if (accessVerified) return whenIdle(() => void preloadAppViews());
-  }, [accessVerified]);
+    if (preloadReady) return whenIdle(() => void preloadAppViews());
+  }, [preloadReady]);
   // Someone with neither a team nor private data has nothing to read yet.
-  const readAheadFor = accessVerified && (teamWorkspaceId || privateDataEnabled) ? orchestratorName?.trim().toLowerCase() : undefined;
+  const readAheadFor = preloadReady && (teamWorkspaceId || privateDataEnabled) ? orchestratorName?.trim().toLowerCase() : undefined;
   useEffect(() => {
     if (!readAheadFor) return;
     const controller = new AbortController();
@@ -1616,34 +1618,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     setIncomingSlackTask(null);
     setSharedRoomId(roomId);
     setSharedHandoffId(handoffId);
-    setSharedEmployeeId(undefined);
-    setShowFirstRun(false);
-    setMainView("threads");
-    setConversationMode("work");
-  };
-  const stageTeamSetupTask = (draft: TeamOnboardingTask) => {
-    if (
-      activeSurfaceScopeRef.current !== slackTaskSurface ||
-      !signedIn ||
-      !teamWorkspaceId ||
-      !orchestratorName ||
-      draft.workspaceId !== teamWorkspaceId ||
-      draft.actorId !== orchestratorName.trim().toLowerCase() ||
-      draft.expiresAt <= Date.now()
-    )
-      return;
-    setIncomingSlackTask({
-      id: crypto.randomUUID(),
-      workspaceId: draft.workspaceId,
-      actorId: draft.actorId,
-      text: draft.text,
-      source: "team-onboarding",
-      draftTaskId: draft.draftTaskId,
-      draftTaskVersion: draft.draftTaskVersion,
-      progressRevision: draft.progressRevision,
-      expiresAt: draft.expiresAt,
-    });
-    setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
     setShowFirstRun(false);
     setMainView("threads");
@@ -2178,14 +2152,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       Promise.reject(new Error("Onboarding progress client is unavailable."))
     );
   }, []);
-  const resumeFirstRunProgress = useCallback(
-    () => updateFirstRunProgress({ action: "resume" }),
-    [updateFirstRunProgress],
-  );
-  const saveFirstRunStep = useCallback(
-    (currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "step", currentStep }),
-    [updateFirstRunProgress],
-  );
   const checklistScope = teamWorkspaceId || orchestratorName;
   const checklistScopes = useMemo(
     // Keep both the exact personal checklist key and the canonical actor id: Access can
@@ -2196,14 +2162,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   // First-task completion means a prepared task: saving any answer already assigns a draft ID,
   // so the draft's ID alone must never count as a started task.
   const draftTaskPrepared = firstRunProgress?.draftTask?.preparedAt != null;
-  const dismissFirstRunProgress = useCallback(
-    (currentStep: FirstRunStepId) => {
-      // Skipping the advanced setup guide earns the checklist just like skipping the setup conversation.
-      if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
-      return updateFirstRunProgress({ action: "dismiss", currentStep });
-    },
-    [checklistScope, draftTaskPrepared, updateFirstRunProgress],
-  );
   const dismissOutcomeSetup = useCallback(
     () => {
       if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
@@ -2211,19 +2169,13 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     },
     [checklistScope, draftTaskPrepared, updateFirstRunProgress],
   );
-  // Closing setup without finishing or skipping is still an abandon for now: the checklist
-  // carries the remaining steps, so closing must unlock it too.
-  const closeFirstRunSetup = useCallback(() => {
-    if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
-    setShowFirstRun(false);
-  }, [checklistScope, draftTaskPrepared]);
   // Finishing setup (a prepared first task) or skipping it both earn the checklist.
   const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
   const setupDismissedAt = firstRunProgress?.dismissedAt ?? null;
   useEffect(() => {
     // Only credit progress owned by the current orchestrator; a stale snapshot from the previous
     // workspace must not enable or complete the new workspace's checklist. Personal progress never
-    // credits a team workspace: team completion comes from staging a verified team task.
+    // credits a team workspace.
     if (!checklistScope || teamWorkspaceId || firstRunProgressOwner !== orchestratorName) return;
     if (draftPreparedAt !== null) enableChecklist(checklistScope, true);
     // A saved dismissal from before the checklist existed still counts as skipping setup.
@@ -2232,17 +2184,18 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
-    if (authMode === "better-auth") {
+    if (teamWorkspaceId) {
+      // A team has one setup: the card on Home. A person who hid it gets it back.
+      if (orchestratorName) showTeamStart(teamWorkspaceId, orchestratorName.trim().toLowerCase());
+      openView("home");
+    } else if (authMode === "better-auth") {
       setMainView("threads");
       setShowFirstRun(true);
-    } else if (teamWorkspaceId) {
-      // Access users cannot use the native saved team setup draft; their finishable path is the real Work board.
-      openView("work");
     } else {
       setMainView("threads");
       setShowLegacyFirstRun(true);
     }
-  }, [authMode, openView, refreshProviderReadiness, teamWorkspaceId]);
+  }, [authMode, openView, orchestratorName, refreshProviderReadiness, teamWorkspaceId]);
   const canonicalOnboardingDraft = firstRunProgress?.draftTask;
   const preparedOnboardingSelection: SelectedOnboardingDraft | null =
     firstRunProgress?.draftTaskId && canonicalOnboardingDraft?.preparedAt
@@ -4717,6 +4670,11 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     if (openedEmployee && orchestratorName && teamWorkspaceId) rememberLastEmployee(orchestratorName, teamWorkspaceId, openedEmployee);
   }, [openedEmployee, orchestratorName, teamWorkspaceId]);
   useEffect(() => {
+    if (!signInLandingPending.current || !accessVerified) return;
+    signInLandingPending.current = false;
+    if (teamWorkspaceId && mainView === "custom-agents") openView("home");
+  }, [accessVerified, mainView, openView, teamWorkspaceId]);
+  useEffect(() => {
     if (!employeesLandingPending.current) return;
     if (mainView !== "threads" || botPage === "chat") {
       employeesLandingPending.current = false;
@@ -4724,6 +4682,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
     }
     if (teamWorkspaceId || identityIssue !== null) {
       employeesLandingPending.current = false;
+      signInLandingPending.current = !teamWorkspaceId;
       openView(teamWorkspaceId ? "home" : "custom-agents");
       return;
     }
@@ -5301,7 +5260,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   /** Needs you and Home show the same entries with the same actions. */
   const needsYouFailed = [
     ...(!teamWorkspaceId && storedApprovalsError !== null ? ["approvals"] : []),
-    ...(teamWorkspaceId && sharedWork.error ? ["approvals", "tasks"] : []),
+    ...(teamWorkspaceId && (sharedWork.error || sharedWork.stale) ? ["approvals", "tasks"] : []),
     ...needsYouSources.failed,
   ];
   const needsYouActions: NeedsYouActions = {
@@ -5772,7 +5731,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
           </div>
         ) : null}
 
-        <div className="shiba-app-content flex-1 flex min-w-0 min-h-0">
+        <main className="shiba-app-content flex-1 flex min-w-0 min-h-0">
           {phoneListShown ? <div className="shiba-phone-list flex min-h-0 min-w-0 flex-1 lg:hidden">{destinationPanel}</div> : null}
           <MainCard className={`rounded-none! border-0! bg-transparent! shadow-none! ${phoneListShown ? "max-lg:hidden" : ""}`}>
             {AREA_HEADER_VIEWS.includes(mainView) ? (
@@ -5819,29 +5778,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 }}
               />
             ) : null}
-            {showFirstRun && teamWorkspaceId && workspaceAuthorityReady ? (
-              <TeamOnboardingDraft
-                key={`${orchestratorName}:${teamWorkspaceId}`}
-                workspaceId={teamWorkspaceId}
-                workspaceName={teamWorkspace?.name}
-                actorId={orchestratorName?.trim().toLowerCase()}
-                onStageTask={stageTeamSetupTask}
-                onConfigureEmployee={
-                  teamWorkspace && ["owner", "admin"].includes(teamWorkspace.membership.role)
-                    ? (templateId) => {
-                        setInitialEmployeeTemplateId(templateId);
-                        setShowFirstRun(false);
-                        openView("custom-agents");
-                      }
-                    : undefined
-                }
-                onClose={closeFirstRunSetup}
-                onOpenRooms={() => {
-                  closeFirstRunSetup();
-                  openView("threads");
-                }}
-              />
-            ) : firstRunTakeover && (firstRunStep === "employee" || firstRunStep === "model") ? (
+            {firstRunTakeover && (firstRunStep === "employee" || firstRunStep === "model") ? (
               <FirstRunSetup
                 key={orchestratorName ?? "pending"}
                 step={firstRunStep}
@@ -6034,8 +5971,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     onViewChange={setWorkViewMode}
                     focusNewTask={focusNewTask}
                     onNewTaskFocused={newTaskFocused}
-                    // The guided setup keeps its draft with an email sign-in.
-                    onSetUpTeamTask={teamWorkspaceId && authMode === "better-auth" ? () => setShowFirstRun(true) : undefined}
                     employees={workEmployees}
                     // Browsing the org chart must not rewrite the composer's bot or model settings.
                     onOpenEmployee={openEmployeePage}
@@ -6063,6 +5998,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                     sharedTasks={sharedWork.tasks}
                     sharedTasksLoading={sharedWork.loading}
                     sharedTasksError={sharedWork.error ?? undefined}
+                    sharedTasksStale={sharedWork.stale}
                     sharedTaskMutationError={sharedWork.mutationError ?? undefined}
                     onDismissTaskMutationError={sharedWork.dismissError}
                     onRetrySharedTasks={sharedWork.reload}
@@ -6314,7 +6250,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 onNavigate={openView}
                 employees={workEmployees}
                 employeesLoading={customAgentsLoading}
-                employeesError={customAgentsError}
+                employeesError={customAgentRecords.length ? null : customAgentsError}
                 onRetryEmployees={refreshCustomAgents}
                 employeeStatusFor={employeeStatusFor}
                 latestWorkFor={latestWorkFor}
@@ -6422,7 +6358,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 ) : null}
 
                 {/* CENTER: conversation timeline + composer */}
-                <main
+                <div
                   className={`group/thread flex min-h-full min-w-0 shrink-0 flex-col bg-(--bg) xl:min-h-0 ${conversationMode === "chat" ? "flex-[1_0_auto] xl:flex-1 xl:overflow-y-auto" : "flex-1 overflow-hidden"}`}
                   aria-busy={busy}
                 >
@@ -7121,7 +7057,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                       </div>
                     </>
                   )}
-                </main>
+                </div>
                 {agentDetailsOpen ? (
                   <AgentDetailsPanel
                     key={customAgentId || "shiba"}
@@ -7686,7 +7622,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               <ChiefOfStaffView
                 employees={workEmployees}
                 loading={customAgentsLoading}
-                error={customAgentsError}
+                error={customAgentRecords.length ? null : customAgentsError}
                 onRetry={refreshCustomAgents}
                 onOpenChief={
                   teamWorkspaceId
@@ -7834,11 +7770,6 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
             <FirstRunWizard
               open
               onClose={() => setShowLegacyFirstRun(false)}
-              progress={authMode === "better-auth" ? firstRunProgress : null}
-              onRefresh={authMode === "better-auth" ? refreshFirstRunProgress : undefined}
-              onResume={authMode === "better-auth" ? resumeFirstRunProgress : undefined}
-              onStepChange={authMode === "better-auth" ? saveFirstRunStep : undefined}
-              onDismiss={authMode === "better-auth" ? dismissFirstRunProgress : undefined}
               onNavigate={openView}
               onStartEmployeeSetup={(template) => {
                 setInitialEmployeeTemplateId(template.id);
@@ -7960,7 +7891,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               }}
             />
           ) : null}
-        </div>
+        </main>
         <PhoneTabBar
           activeView={mainView}
           teamSelected={Boolean(teamWorkspaceId)}
@@ -7973,5 +7904,12 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       </div>
     </AppShell>
   );
-  return <ComposerModelGateProvider value={composerModelGate}>{shell}</ComposerModelGateProvider>;
+  const teamSetup: TeamSetup | null = teamWorkspace && orchestratorName && teamWorkspace.membership.role !== "member"
+    ? { workspaceId: teamWorkspace.workspaceId, actorId: orchestratorName.trim().toLowerCase(), onOpenHome: () => openView("home") }
+    : null;
+  return (
+    <TeamSetupProvider value={teamSetup}>
+      <ComposerModelGateProvider value={composerModelGate}>{shell}</ComposerModelGateProvider>
+    </TeamSetupProvider>
+  );
 }

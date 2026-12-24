@@ -11,9 +11,9 @@
  * BOTH schedules want another step, waiting the maximum delay, which is
  * `delaySchedule`'s since `recurs` emits none.
  *
- * Jitter draws are `Math.random` — the same mockable RNG `backoffDelayMs`
- * (the closed form of the same law) uses, so tests pin both surfaces with
- * one `vi.spyOn(Math, "random")`.
+ * This is the one retry law of the worker: `src/http-retry.ts` runs on it too.
+ * Jitter draws are `Math.random`, so tests pin the waits with one
+ * `vi.spyOn(Math, "random")`.
  *
  * The caller's signal bridges to a real fiber interrupt (`runFork` +
  * `Fiber.interrupt` from an abort listener — the same seam as
@@ -80,7 +80,7 @@ export const HARNESS_RETRY: RetryPolicy = {
 };
 
 /**
- * Exponential backoff with cap and full jitter folded into `modifyDelay`:
+ * Exponential backoff with cap and full jitter (AWS-style) folded into `modifyDelay`:
  * the nth wait is uniform in [0, min(base * 2^(n-1), maxDelayMs)], exactly
  * the previous plain-TS law. Capping before jitter keeps `maxDelayMs` a
  * hard bound. `Schedule.jittered` is not used — it only offers a fixed
@@ -103,22 +103,6 @@ const delaySchedule = (policy: RetryPolicy): Schedule.Schedule<Duration.Duration
  */
 export const retrySchedule = (policy: RetryPolicy): Schedule.Schedule<Duration.Duration> =>
   Schedule.max([delaySchedule(policy), Schedule.recurs(Math.max(0, policy.maxAttempts - 1))]);
-
-/**
- * Full jitter (AWS-style): each wait is uniform in [0, capped], where the cap
- * is this attempt's exponential delay. Jitter can only shorten a wait, so
- * maxDelayMs stays a hard bound and the test ceiling is deterministic.
- *
- * This is the closed form of the law `delaySchedule` encodes as
- * exponential → cap → jitter(0..1) — one mockable `Math.random` RNG drives
- * both. The `retrySchedule` metadata test steps the schedule itself and
- * pins the same values, which keeps this formula and the schedule from
- * drifting apart.
- */
-export function backoffDelayMs(policy: RetryPolicy, attempt: number): number {
-  const exponential = policy.baseDelayMs * 2 ** (attempt - 1);
-  return Math.random() * Math.min(exponential, policy.maxDelayMs);
-}
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";

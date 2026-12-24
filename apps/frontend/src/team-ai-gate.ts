@@ -14,14 +14,16 @@ function aiGate(status: WorkspaceAiStatus | null, members: readonly TeamWorkspac
   const manager = status.keys !== undefined;
   const onConnect = manager ? onOpenAiSettings : undefined;
   if (!status.provider || !status.model) {
-    const person = members.find((member) => member.role === "owner") ?? members.find((member) => member.role === "admin");
+    // The server knows who invited this person, so the chat and Home name the same one.
+    const asked = status.managers?.[0];
+    const name = members.find((member) => member.userId === asked)?.displayName ?? asked;
     const notice = manager
       ? `Connect an AI key to ${purpose}.`
-      : `Ask ${person ? (person.displayName ?? person.userId) : "a workspace owner"} to connect an AI key.`;
+      : `Ask ${name ?? "an owner or admin of your workspace"} to connect an AI key.`;
     return { blocked: true, notice, action: "Connect an AI key", onConnect };
   }
   if (status.repliesToday >= status.dailyReplyLimit) {
-    return { blocked: true, notice: "Your company reached its daily limit of AI replies. An owner or admin can change it.", action: "Change the limit", onConnect };
+    return { blocked: true, dailyLimit: true, notice: "Your company reached its daily limit of AI replies. An owner or admin can change it.", action: "Change the limit", onConnect };
   }
   return OPEN;
 }

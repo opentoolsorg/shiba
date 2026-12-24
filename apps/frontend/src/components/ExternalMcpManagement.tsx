@@ -283,7 +283,7 @@ export function ExternalMcpManagement({ workspaceId }: { workspaceId?: string } 
   return (
     <section className="space-y-4 border border-(--border-1) bg-(--card) p-5 rounded-button">
       <div>
-        <h3 className="text-sm font-semibold text-(--fg)">External MCP servers</h3>
+        <h2 className="text-sm font-semibold text-(--fg)">External MCP servers</h2>
         <p className="mt-1 max-w-3xl text-xs text-(--muted-foreground-2)">
           Register HTTPS Streamable HTTP servers you own or trust. Only exact public hostnames
           configured by the deployment operator or the curated presets can be contacted.
@@ -374,7 +374,7 @@ export function ExternalMcpManagement({ workspaceId }: { workspaceId?: string } 
         <article key={server.id} className="space-y-3 border border-(--border-1) p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h4 className="text-xs font-semibold text-(--fg)">{server.name}</h4>
+              <h3 className="text-xs font-semibold text-(--fg)">{server.name}</h3>
               {server.catalogId ? (
                 <p className="font-mono text-[12px] text-(--muted-foreground-2)">
                   {server.catalogId}

@@ -53,4 +53,16 @@ describe("PagesView", () => {
     const decision = calls.find((call) => call.url.endsWith(`/publish-requests/${request.requestId}`));
     expect(JSON.parse(String(decision?.body))).toEqual({ approved: true, reviewed: true, expectedManifestSha256: DIGEST });
   });
+
+  it("has one page title while it loads, and in each state after that", async () => {
+    const title = () => screen.getByRole("heading", { level: 1 }).textContent;
+    let answer = (_response: Response) => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; })));
+    render(<PagesView />);
+    expect(screen.getByText("Loading pages…")).toBeTruthy();
+    expect(title()).toBe("Pages");
+    answer(Response.json({ pages: [], canApprove: false, publicLinksAllowed: false }));
+    await waitFor(() => expect(screen.queryByText("Loading pages…")).toBeNull());
+    expect(title()).toBe("Pages");
+  });
 });

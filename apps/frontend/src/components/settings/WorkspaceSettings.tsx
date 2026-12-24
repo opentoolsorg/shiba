@@ -76,7 +76,7 @@ function TeamWorkspaceFacts({ workspaceId, onOpenTeam, onChanged }: { workspaceI
   const { state, reload } = useWorkspaceDetail(workspaceId);
   const [saved, setSaved] = useState(false);
   return (
-    <ReadBoundary state={state} onRetry={reload} what="Workspace">
+    <ReadBoundary state={state} onRetry={reload} what="Workspace" loadingClass="min-h-[31rem] sm:min-h-96">
       {(workspace) => {
         const pending = workspace.invitations?.filter((invitation) => invitation.status === "pending").length;
         return (

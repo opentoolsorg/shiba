@@ -13,6 +13,7 @@ import { appButtonClass, appQuietButtonClass, canSignInAgain, isInterrupted, nam
 import { useAppRequests } from "./apps/useAppRequests";
 import { useAppLookup, useAppsData } from "./apps/useAppsData";
 import { useKeepFocus } from "./apps/useKeepFocus";
+import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
 import { EmptyState } from "./ui/EmptyState";
 
 export interface MarketplaceAppsProps {
@@ -68,7 +69,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
 
   const refresh = () => setRevision((value) => value + 1);
   const data = useAppsData({ actorId, workspaceId, query, category, revision });
-  const { list, known } = data;
+  const { list, known, problem } = data;
   const requests = useAppRequests({ workspaceId, actorId, revision, onAlreadyConnected: refresh });
   const allRequests = useMemo(() => requests.state.kind === "ready" ? requests.state.requests : [], [requests.state]);
   const openRequests = useMemo(() => allRequests.filter((request) => request.status === "open"), [allRequests]);
@@ -212,7 +213,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
 
         {showTeamRequests ? (
           <TeamAppRequests requests={openRequests} known={known} connections={connectionsByKey} actions={actions} busyId={savingId}
-            lookup={(key) => data.configured === false ? "absent" : data.configured === null && !data.error ? "looking" : findApp(key)}
+            lookup={(key) => data.configured === false ? "absent" : data.configured === null && !problem ? "looking" : findApp(key)}
             onFind={(name) => { setCategory(null); setSearch(name); searchBox.current?.focus(); }}
             onMarkAdded={(request) => { void save(request, () => requests.decide(request, "added")); }} onNotNow={setNotNow} />
         ) : null}
@@ -231,8 +232,18 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
         <section aria-label="All apps" className="flex flex-col gap-4">
           {browsing && yourApps.length > 0 ? <h2 className="text-base font-semibold text-(--fg)">Apps to add</h2> : null}
           <AppCategoryChips categories={data.categories} value={category} onChange={setCategory} />
-          {data.error ? (
-            <EmptyState framed title="We could not load your apps" description={data.error} action={<button type="button" onClick={data.retry} className={appButtonClass}>Try again</button>} />
+          {problem?.kind === "email" ? (
+            // An article, so `keepFocus` catches the focus when the apps replace the check.
+            <article className="flex flex-col gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-(--fg)">Team apps need a verified email</h2>
+                <p className="mt-1 text-sm text-(--muted-foreground-1)">Your team shares its apps, so Shiba must confirm who you are.</p>
+              </div>
+              <BootstrapVerificationPanel identityKey={actorId ?? ""} onVerified={refresh}
+                otherSignIn={<EmptyState framed title="This sign-in cannot use team apps" description="Sign in with a Shiba account that has a verified email. If you do not have one, ask the person who runs your Shiba." />} />
+            </article>
+          ) : problem ? (
+            <EmptyState framed title="We could not load your apps" description={problem.message} action={<button type="button" onClick={data.retry} className={appButtonClass}>Try again</button>} />
           ) : !list ? <AppGridSkeleton /> : (
             <>
               <p role="status" className="sr-only">{gridItems.length === 0 ? "No apps found" : `${gridItems.length} ${gridItems.length === 1 ? "app" : "apps"} shown`}</p>

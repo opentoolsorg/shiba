@@ -193,7 +193,7 @@ describe("dashboard components SSR (T14 sweep)", () => {
     // Conversations are on their own page.
     expect(html).not.toContain("New thread");
     // The drawer lists every area that opens for a person, in menu order.
-    const areaLabels = ["Agents", "Library", "Apps", "Automations", "All tasks", "Memory", "Skills", "Activity", "Settings"];
+    const areaLabels = ["Agents", "Library", "Apps", "Automations", "Skills", "All tasks", "Memory", "Activity", "Settings"];
     // Area buttons are named by their visible label (no aria-label), so the pending count joins the name.
     const areaButton = (label: string, current = false) =>
       new RegExp(`<button type="button"${current ? '(?=[^>]*aria-current="page")' : ""}[^>]*class="shiba-area-heading"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);

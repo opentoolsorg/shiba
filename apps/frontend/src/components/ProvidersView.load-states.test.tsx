@@ -68,4 +68,15 @@ describe("ProvidersView load states", () => {
     await screen.findByTestId("provider-card-codex");
     expect(screen.queryByTestId("providers-org-default")).toBeNull();
   });
+
+  it("has one page title on its own page, and none inside another page", async () => {
+    serve({ org: "self-hosted", defaultProviderId: null, providers: [card(null)] });
+    const page = render(<ProvidersView />);
+    await screen.findByTestId("provider-card-codex");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Providers");
+    page.unmount();
+    render(<ProvidersView embedded />);
+    await screen.findByTestId("provider-card-codex");
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
 });

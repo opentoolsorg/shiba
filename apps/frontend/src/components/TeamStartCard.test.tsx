@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
-import type { TeamStartStatus } from "@shiba/shared";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { BusinessType, TeamStartStatus } from "@shiba/shared";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Toaster } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { showTeamStart } from "../team-start-saved";
+import { FIRST_WORK } from "./first-work";
 import { TeamStartCard, type TeamStartCardProps } from "./TeamStartCard";
 
 const EMPTY: TeamStartStatus = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: ["ana@example.com"], guidance: { instructions: false, voice: false }, starterEmployees: {} };
@@ -16,7 +19,7 @@ function open(start: TeamStartStatus | null, props: Partial<TeamStartCardProps> 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 /** The other steps are folded away until a person asks for them. */
 const openStep = (name: string) => { fireEvent.click(screen.getByRole("button", { name: /^Show all \d steps$/ })); press(name); };
-afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.unstubAllGlobals(); });
 
 describe("the first steps of a workspace", () => {
   it("opens one step at a time: the key, then the question, then the chosen job", async () => {
@@ -48,6 +51,109 @@ describe("the first steps of a workspace", () => {
     expect(ready.onOpenJob).toHaveBeenCalledWith("content_draft");
     press("Change");
     screen.getByText("What should Shiba do first?");
+  });
+
+  it("shows a finished example before the key, for the type of business or the general type", async () => {
+    open({ ...EMPTY, business: { type: "home-services", website: "", firstWork: "chat" } });
+    const button = await screen.findByRole("button", { name: "See an example first" });
+    expect(screen.queryByRole("region", { name: "Example" })).toBeNull();
+    fireEvent.click(button);
+    await screen.findByRole("heading", { name: "You write to Estimate Writer" });
+    screen.getByText(/^Estimate for Ms\. Lopez/);
+    // The key is still the next thing to do.
+    screen.getByRole("button", { name: "Connect a key" });
+    press("Close the example");
+    expect(screen.queryByRole("region", { name: "Example" })).toBeNull();
+    openStep("Invite your team");
+    expect(screen.queryByRole("button", { name: "See an example first" })).toBeNull();
+    cleanup();
+    open({ ...EMPTY, business: null }, {});
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    press("See an example first");
+    await screen.findByRole("heading", { name: "You write to Customer Reply Writer" });
+  });
+
+  it("says where to find the setup again when a person hides it", async () => {
+    render(<Toaster />);
+    open(EMPTY);
+    fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    await screen.findByText('You find this again under "Get started" in the account menu.');
+  });
+
+  it("comes back with its choices when a person asks for the setup again", async () => {
+    // The page remembers who asked, so each of these tests has its own person.
+    const props = { actorId: "dora@example.com" };
+    open({ ...EMPTY, aiReady: true }, props);
+    await screen.findByText("1 of 5 steps done");
+    press("Write posts and newsletters");
+    press("Hide");
+    expect(screen.queryByRole("heading", { name: "Set up Acme" })).toBeNull();
+    act(() => showTeamStart(`ws_${"a".repeat(24)}`, props.actorId));
+    await screen.findByText(/^First job: Write posts and newsletters/);
+    // The next visit shows it too.
+    cleanup();
+    open({ ...EMPTY, aiReady: true }, props);
+    await screen.findByText(/^First job: Write posts and newsletters/);
+  });
+
+  it("lets a person skip the app and the team, and shows a skipped step as skipped", async () => {
+    const start = { ...DONE, appConnected: false, firstResult: false, employeeAnswered: false, invited: false };
+    const actions = open(start);
+    await screen.findByText("1 of 5 steps done");
+    openStep("Connect one app");
+    press("Not for me");
+    screen.getByText("1 of 5 steps done, 1 skipped");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Set up Acme" }));
+    // The next step is open, and no other step can be skipped.
+    screen.getByText("What should Shiba do first?");
+    expect(screen.queryByRole("button", { name: "Not for me" })).toBeNull();
+    // A person can still open the step again.
+    openStep("Connect one app Skipped");
+    press("Open apps");
+    expect(actions.onOpenApps).toHaveBeenCalledOnce();
+    cleanup();
+
+    // The next visit remembers it, and the card goes away with the last open step.
+    open({ ...start, firstResult: true, employeeAnswered: true });
+    await screen.findByText("3 of 5 steps done, 1 skipped");
+    screen.getByRole("button", { name: "Invite people" });
+    press("Not for me");
+    expect(screen.queryByRole("heading")).toBeNull();
+    cleanup();
+
+    // A connected app is done, whatever a person pressed before.
+    open({ ...start, appConnected: true });
+    await screen.findByText("2 of 5 steps done, 1 skipped");
+  });
+
+  it("shows a finished setup only when a person asks for it, also before Home opens", async () => {
+    const props = { actorId: "cleo@example.com" };
+    const ask = () => showTeamStart(`ws_${"a".repeat(24)}`, props.actorId);
+    open(DONE, props);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByRole("heading")).toBeNull();
+    act(ask);
+    await screen.findByText("All steps are done.");
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
+    press("Hide");
+    expect(screen.queryByRole("heading")).toBeNull();
+    cleanup();
+
+    // "Get started" on another page comes first, and then Home opens.
+    ask();
+    open({ ...DONE, appConnected: false, invited: false }, props);
+    await screen.findByText("3 of 5 steps done");
+    press("Not for me");
+    press("Not for me");
+    screen.getByText("3 of 5 steps done, 2 skipped");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Set up Acme" }));
+    // A skipped step opens from the list, and the list comes back after it.
+    press("Invite your team Skipped");
+    screen.getByRole("button", { name: "Invite people" });
+    press("Not for me");
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
   });
 
   it("offers a new employee when the workspace has none", async () => {
@@ -85,6 +191,32 @@ describe("the first steps of a workspace", () => {
     expect(actions.onOpenGroupChats).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["the first job of the type", { type: "restaurants", website: "", firstWork: "chat" }, "content_draft", null],
+    ["a note about what stays out", { type: "health-practices", website: "", firstWork: "chat" }, "content_draft", /^Do not paste names, health details/],
+    ["the job that the workspace chose", { type: "agencies", website: "", firstWork: "ad_report" }, "ad_report", null],
+    ["a call while the type is not known", null, "call_followup", null],
+  ] as const)("gives a member %s", async (_name, business, job, note) => {
+    const actions = open({ ...EMPTY, aiReady: true, business }, { viewerRole: "member" });
+    await screen.findByRole("heading", { name: "Welcome to Acme" });
+    screen.getByText(FIRST_WORK[job].result);
+    press("Open jobs");
+    expect(actions.onOpenJob).toHaveBeenCalledWith(job);
+    if (note) expect(screen.getByRole("note").textContent).toMatch(note);
+    else expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("offers the call job to a business with private data only when its pack names it", async () => {
+    const choices = async (type: BusinessType) => {
+      open({ ...EMPTY, aiReady: true, business: { type, website: "", firstWork: "chat" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+      const shown = Boolean(screen.queryByRole("button", { name: "Follow up after calls" }));
+      cleanup();
+      return shown;
+    };
+    expect([await choices("health-practices"), await choices("law-offices"), await choices("restaurants")]).toEqual([false, true, true]);
+  });
+
   const NEW: TeamStartStatus = { ...EMPTY, business: null };
   const AGENCY: TeamStartStatus = { ...EMPTY, aiReady: true, hasEmployee: true, business: { type: "agencies", website: "https://harbour.example/", firstWork: "ad_report" } };
   const choose = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
@@ -96,6 +228,8 @@ describe("the first steps of a workspace", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue" }).disabled).toBe(true);
     expect(screen.queryByRole("radio", { name: /^Local business/ })).toBeNull();
     choose(/^Agency/);
+    // Nothing writes a second text after the key, so the page does not promise one.
+    screen.getByText("Shiba reads this one page and copies its title and description.");
     fireEvent.change(screen.getByLabelText("Your website (optional)"), { target: { value: "harbour.example" } });
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ draft: { about: "Runs campaigns.", voice: "Warm.", note: null } }));
     press("Continue");
@@ -147,6 +281,55 @@ describe("the first steps of a workspace", () => {
     expect(calls()).toHaveLength(1);
   });
 
+  it("shows only the chosen type after a press, and the whole list again on request", async () => {
+    open(NEW);
+    await screen.findByText("What kind of business is it?");
+    // The arrow keys click a radio with a detail of 0. The list stays, so a person can go on.
+    choose(/^Agency/);
+    expect(screen.getAllByRole("radio")).toHaveLength(15);
+    fireEvent.click(screen.getByText("Clinic or health practice"), { detail: 1 });
+    const chosen = screen.getByRole<HTMLInputElement>("radio");
+    expect([chosen.value, chosen.checked]).toEqual(["health-practices", true]);
+    screen.getByLabelText("Your website (optional)");
+    press("Show all types");
+    expect(screen.getAllByRole("radio")).toHaveLength(15);
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: /^Clinic/ }));
+    // A press on the same type folds the list again.
+    fireEvent.click(chosen, { detail: 1 });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+  });
+
+  it("keeps the answers of this tab through a reload and Not now, until they are saved", async () => {
+    open(NEW);
+    fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
+    fireEvent.change(screen.getByLabelText("Your website (optional)"), { target: { value: "harbour.example" } });
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ draft: { about: "Runs campaigns.", voice: "Warm.", note: null } }));
+    press("Continue");
+    fireEvent.change(await screen.findByLabelText("Report rhythm"), { target: { value: "By the 5th" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Notes to Tasks Writer/ }));
+    // Another person on this computer does not see them.
+    cleanup();
+    open(NEW, { actorId: "ben@example.com" });
+    expect((await screen.findByRole<HTMLInputElement>("radio", { name: /^Agency/ })).checked).toBe(false);
+    cleanup();
+
+    open(NEW);
+    expect((await screen.findByRole<HTMLInputElement>("radio", { name: /^Agency/ })).checked).toBe(true);
+    press("Not now");
+    openStep("Tell Shiba about your business");
+    press("Start");
+    press("Continue");
+    await screen.findByRole("heading", { name: "Check this before you save" });
+    // The page was read before, so it is not read again.
+    expect(calls()).toEqual([]);
+    expect(screen.getByLabelText<HTMLTextAreaElement>("About your company").value).toBe("Runs campaigns.");
+    expect(screen.getByLabelText<HTMLInputElement>("Report rhythm").value).toBe("By the 5th");
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ created: [], start: AGENCY }));
+    press("Save and add 2 employees");
+    await screen.findByText("2 of 6 steps done");
+    expect(sessionStorage).toHaveLength(0);
+  });
+
   it("keeps the open form when the tab gets focus and the other steps are done", async () => {
     open(NEW);
     fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
@@ -155,6 +338,17 @@ describe("the first steps of a workspace", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     await Promise.resolve();
     expect(screen.getByRole<HTMLInputElement>("radio", { name: /^Agency/ }).checked).toBe(true);
+  });
+
+  it.each([
+    [false, false, /copies its title and description/],
+    [false, true, /drafts a text about your company/],
+    [true, true, /drafts how your company writes/],
+    [true, false, /saves the address/],
+  ])("promises only what it fills in from the website (instructions: %s, key: %s)", async (instructions, aiReady, hint) => {
+    open({ ...NEW, aiReady, guidance: { instructions, voice: false } });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
+    screen.getByText(hint);
   });
 
   it("keeps what a person typed when saving fails, and does not ask for text that Settings has", async () => {

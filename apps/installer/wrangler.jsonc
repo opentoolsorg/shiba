@@ -4,6 +4,14 @@
   "main": "src/index.ts",
   // public/app.js is generated from browser/app.ts (types stripped).
   "build": { "command": "node scripts/build-public.ts" },
+  // Share links carry bearer credentials in URL paths. Keep custom logs, but not full invocation logs.
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    }
+  },
   "compatibility_date": "2026-06-01",
   "assets": {
     "binding": "ASSETS",

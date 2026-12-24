@@ -55,4 +55,22 @@ describe("optional onboarding setup paths", () => {
     expect(screen.getByRole("dialog", { name: "Quick Setup & Onboarding" })).toBeTruthy();
     expect(screen.queryByText("Setup options reviewed")).toBeNull();
   });
+
+  it("names each connection field by its visible label, and leaves no label without a field", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, settings: { runnerTokenMeta: { configured: true, last4: "wxyz" } } })));
+    const view = render(<OnboardingModal isOpen onClose={() => {}} initialExpandedStep="connect-model" />);
+    expect(screen.getByLabelText("Provider:").tagName).toBe("SELECT");
+    expect(screen.getByLabelText("API Key:")).toBe(screen.getByLabelText("Model API key"));
+    view.unmount();
+
+    render(<OnboardingModal isOpen onClose={() => {}} initialExpandedStep="connect-sandbox" />);
+    expect(screen.getByLabelText("Backend:").tagName).toBe("SELECT");
+    fireEvent.change(screen.getByLabelText(/Runner URL/), { target: { value: "https://runner.example.com" } });
+    fireEvent.change(screen.getByLabelText("Bearer Token:"), { target: { value: "fixture-token" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test Runner" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Save Runner" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Save Runner" }));
+    expect(await screen.findByText("Configured (ends with …wxyz)")).toBeTruthy();
+    expect(screen.getByText("Bearer Token:").tagName).toBe("SPAN");
+  });
 });

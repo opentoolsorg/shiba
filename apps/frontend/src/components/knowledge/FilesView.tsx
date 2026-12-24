@@ -764,7 +764,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       return <button type="button" aria-label={`Restore ${file.name}`} title="Restore file" disabled={busy} onClick={(event) => {
         event.stopPropagation();
         void restoreFileEntry(file);
-      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-(--border-1) px-2 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
+      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-(--border-1) px-2 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11">
         Restore
       </button>;
     }
@@ -823,7 +823,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   function moveControls(file: KnowledgeFile) {
     return <RowMenu trigger={{
       "aria-label": `Move ${file.name}`, title: "Move file", disabled: busy, onClick: (event) => event.stopPropagation(),
-      className: "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50",
+      className: "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:size-11",
       children: <FolderInput size={13} />,
     }}>
       {() => (
@@ -857,7 +857,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
         description: "This moves the file to Archived, where you can restore it.",
         confirmLabel: "Delete",
       })) await mutateFile(file, "DELETE");
-    }} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-[color-mix(in_oklch,var(--danger)_10%,transparent)] hover:text-(--danger-fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 sm:size-7">
+    }} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-[color-mix(in_oklch,var(--danger)_10%,transparent)] hover:text-(--danger-fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 sm:size-7 touch:size-11">
       <Trash2 size={13} />
     </button>;
   }
@@ -908,11 +908,11 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <button
             type="button"
             onClick={closeFile}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"
           >
             <ArrowLeft size={14} /> All files
           </button>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:basis-full">
             {iconFor(file)}
             <input
               key={file.id}
@@ -931,7 +931,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 if (name && name !== file.name) void mutateFile(file, "PATCH", { name });
                 else event.currentTarget.value = file.name;
               }}
-              className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm font-medium outline-hidden transition-colors hover:border-(--border-1) focus:border-(--border-3) focus:bg-(--card)"
+              className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-base font-medium outline-hidden transition-colors hover:border-(--border-1) focus:border-(--border-3) focus:bg-(--card) sm:text-sm touch:h-11"
             />
           </div>
           {editable && rendersFirst ? (
@@ -939,7 +939,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
               type="button"
               disabled={!ready || contentSaving}
               onClick={() => setSourceOpenFor(editing ? null : file.id)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11"
             >
               {editing ? <Eye size={13} /> : <Pencil size={13} />}
               {editing ? "Preview" : "Edit"}
@@ -951,7 +951,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 type="button"
                 disabled={contentSaving}
                 onClick={() => void saveFileContent(file)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50 touch:min-h-11"
               >
                 <Check size={13} /> {contentSaving ? "Saving…" : "Save"}
               </button>
@@ -959,7 +959,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 type="button"
                 disabled={contentSaving}
                 onClick={() => discardFileContentDraft(file)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:min-h-11"
               >
                 <X size={13} /> Discard
               </button>
@@ -968,7 +968,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <a
             href={downloadUrl}
             download={file.name}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"
           >
             <Download size={13} /> Download
           </a>
@@ -998,7 +998,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
             <a
               href={downloadUrl}
               download={file.name}
-              className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs"
+              className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs touch:min-h-11"
             >
               Download file
             </a>
@@ -1031,7 +1031,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                     setContentError(null);
                   }}
                   placeholder="Start typing…"
-                  className="min-h-[calc(100dvh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-(--fg) outline-hidden placeholder:text-(--muted-light) disabled:opacity-70"
+                  className="min-h-[calc(100dvh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-base leading-6 text-(--fg) outline-hidden placeholder:text-(--muted-light) disabled:opacity-70 sm:text-sm"
                 />
                 <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-(--border-1) px-3 py-2 text-[12px] text-(--muted-light)">
                   <span>{dirty ? "Unsaved changes" : "Text editing"}</span>
@@ -1106,7 +1106,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 <a
                   href={downloadUrl}
                   download={file.name}
-                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs"
+                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs touch:min-h-11"
                 >
                   <Download size={13} /> Download
                 </a>
@@ -1127,7 +1127,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <span className="text-xs leading-5 text-(--muted-light)">/</span>
           <label className="flex items-center text-xs leading-5 text-(--muted-light)">
             <span className="sr-only">Scope</span>
-            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); setFoldersRead(false); exitSelectMode(); closeFile(); }}>
+            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg) touch:min-h-11" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); setFoldersRead(false); exitSelectMode(); closeFile(); }}>
               <option value="personal">Personal</option>
               <option value="workspace">Workspace</option>
             </select>
@@ -1135,106 +1135,108 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <span className="text-xs leading-5 text-(--muted-light)">/</span>
           <label className="flex items-center text-xs leading-5 text-(--muted-light)">
             <span className="sr-only">Folder</span>
-            <select aria-label="Folder" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={folderId} disabled={busy} onChange={(e) => { setFolderId(e.target.value); exitSelectMode(); closeFile(); }}>
+            <select aria-label="Folder" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg) touch:min-h-11" value={folderId} disabled={busy} onChange={(e) => { setFolderId(e.target.value); exitSelectMode(); closeFile(); }}>
               <option value="">All files</option>
               {folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPathLabel(folder, folders)}</option>)}
             </select>
           </label>
           {onNavigate && memoryAvailable ? (
-            <button type="button" className="whitespace-nowrap text-xs leading-5 text-(--muted-foreground-2) underline-offset-2 transition-colors hover:text-(--fg) hover:underline" onClick={() => onNavigate("memory")}>Review memory sources</button>
+            <button type="button" className="whitespace-nowrap text-xs leading-5 text-(--muted-foreground-2) underline-offset-2 transition-colors hover:text-(--fg) hover:underline touch:min-h-11" onClick={() => onNavigate("memory")}>Review memory sources</button>
           ) : null}
         </div>
 
         <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 overflow-x-auto scrollbar-none max-sm:order-2 max-sm:w-full max-sm:overflow-visible sm:ml-auto sm:w-auto sm:overflow-visible [&::-webkit-scrollbar]:hidden">
-          {searchOpen ? <form role="search" aria-label="Search knowledge" aria-busy={searching} className="relative block w-52 max-w-[45vw]" onSubmit={(e) => {
+          {searchOpen ? <form role="search" aria-label="Search knowledge" aria-busy={searching} className="relative block w-52 max-sm:grow" onSubmit={(e) => {
             e.preventDefault();
             void runSearch().catch((err: unknown) => setError(err instanceof Error ? err.message : "Search failed."));
           }}>
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-(--muted-foreground-2)" />
-            <input ref={searchInputRef} type="search" aria-label="Search files and notes" className="h-8 w-full rounded-md border border-(--border-1) bg-(--card) pl-8 pr-3 text-xs outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3)" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }} placeholder="Search files…" />
+            <input ref={searchInputRef} type="search" aria-label="Search files and notes" className="h-8 w-full rounded-md border border-(--border-1) bg-(--card) pl-8 pr-3 text-base outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3) sm:text-xs touch:h-11" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }} placeholder="Search files…" />
           </form> : null}
           <button type="button" aria-pressed={showArchived} onClick={() => {
             setShowArchived((current) => !current);
             exitSelectMode();
             closeFile();
-          }} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${showArchived ? "border-(--border-3) bg-(--panel-2) text-(--fg)" : "border-(--border-1) bg-(--card) text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg)"}`}>
+          }} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors touch:min-h-11 ${showArchived ? "border-(--border-3) bg-(--panel-2) text-(--fg)" : "border-(--border-1) bg-(--card) text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg)"}`}>
             <FileArchive size={13} />Archived
           </button>
-          <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)">
+          <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:size-11">
             <Search size={15} />
           </button>
-          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
+          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:size-11">
             <SquareMousePointer size={15} />
           </button> : <>
-            <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)"><X size={13} />Cancel</button>
-            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs leading-none text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
+            <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11"><X size={13} />Cancel</button>
+            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs leading-none text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40 touch:min-h-11"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
           </>}
-          <div className="flex h-8 items-center rounded-md border border-(--border-1) bg-(--panel) p-0.5">
-            <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "list" ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-light) hover:text-(--fg)"}`}><List size={14} /></button>
-            <button type="button" title="Cards" aria-label="Cards layout" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "cards" ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-light) hover:text-(--fg)"}`}><LayoutGrid size={14} /></button>
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 items-center rounded-md border border-(--border-1) bg-(--panel) p-0.5 touch:h-auto touch:p-0">
+              <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center justify-center rounded px-2 transition-colors touch:size-11 ${layout === "list" ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-light) hover:text-(--fg)"}`}><List size={14} /></button>
+              <button type="button" title="Cards" aria-label="Cards layout" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")} className={`inline-flex h-7 items-center justify-center rounded px-2 transition-colors touch:size-11 ${layout === "cards" ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-light) hover:text-(--fg)"}`}><LayoutGrid size={14} /></button>
+            </div>
+            <Menu>
+              <MenuTrigger ref={setCreateAnchor} title="Create" aria-label="Create folder" disabled={showArchived} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:size-11">
+                <Plus size={15} />
+              </MenuTrigger>
+              <MenuContent align="end" finalFocus={() => fileFormOpen || folderFormOpen ? null : createAnchor} className="w-40 text-xs">
+                <MenuItem value="note" className="gap-2" onSelect={() => {
+                  if (onNavigate) queueNewNoteIntent(scope);
+                  onNavigate?.("notes");
+                }}>
+                  <BookOpen size={13} /> New Note
+                </MenuItem>
+                <MenuItem value="file" className="gap-2" onSelect={() => setFileFormOpen(true)}>
+                  <FileText size={13} /> New File
+                </MenuItem>
+                <MenuItem value="folder" className="gap-2" onSelect={() => setFolderFormOpen(true)}>
+                  <FolderPlus size={13} /> New Folder
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+            <Popover open={fileFormOpen || folderFormOpen} onOpenChange={(open) => { if (!open) { setFileFormOpen(false); setFolderFormOpen(false); } }}>
+              <PopoverContent anchor={createAnchor} align="end" sideOffset={8} initialFocus="[data-autofocus]" className="z-50 w-52 rounded-xl border border-(--border-1) bg-(--popover) p-2 text-xs text-(--fg) shadow-overlay">
+                <PopoverTitle className="sr-only">{fileFormOpen ? "New file" : "New folder"}</PopoverTitle>
+                {fileFormOpen ? <form className="flex items-center gap-1" onSubmit={(e) => {
+                  e.preventDefault();
+                  void createTextFile();
+                }}>
+                  <input data-autofocus aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--panel) px-2 text-base outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3) sm:text-xs touch:h-11" value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="filename.md" />
+                  <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:size-11" disabled={busy}>
+                    <FileText size={13} />
+                  </button>
+                </form> : <form className="flex items-center gap-1" onSubmit={(e) => {
+                  e.preventDefault();
+                  void createFolder();
+                }}>
+                  <input data-autofocus aria-label="New folder name" className="h-7 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--panel) px-2 text-base outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3) sm:text-xs touch:h-11" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Folder name" />
+                  <button type="submit" aria-label="Create named folder" title="Create folder" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:size-11" disabled={busy}>
+                    <FolderPlus size={13} />
+                  </button>
+                </form>}
+              </PopoverContent>
+            </Popover>
+            <input ref={inputRef} type="file" multiple hidden aria-label="Upload files" disabled={busy} onChange={(e) => {
+              if (e.currentTarget.files) void uploadFiles(e.currentTarget.files);
+              e.currentTarget.value = "";
+            }} />
+            <input ref={folderUploadRef} type="file" multiple hidden aria-label="Upload folder" disabled={busy} {...({ webkitdirectory: "" } as Record<string, string>)} onChange={(e) => {
+              if (e.currentTarget.files) void uploadFiles(e.currentTarget.files);
+              e.currentTarget.value = "";
+            }} />
+            <Menu>
+              <MenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50 touch:size-11" aria-label="Upload" title="Upload" disabled={busy || showArchived}>
+                <Upload size={15} />
+              </MenuTrigger>
+              <MenuContent align="end" className="w-44 text-xs">
+                <MenuItem value="file" className="gap-2" onSelect={() => inputRef.current?.click()}>
+                  <FileText size={13} /> Upload File
+                </MenuItem>
+                <MenuItem value="folder" className="gap-2" onSelect={() => folderUploadRef.current?.click()}>
+                  <FolderPlus size={13} /> Upload Folder
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </div>
-          <Menu>
-            <MenuTrigger ref={setCreateAnchor} title="Create" aria-label="Create folder" disabled={showArchived} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
-              <Plus size={15} />
-            </MenuTrigger>
-            <MenuContent align="end" finalFocus={() => fileFormOpen || folderFormOpen ? null : createAnchor} className="w-40 text-xs">
-              <MenuItem value="note" className="gap-2" onSelect={() => {
-                if (onNavigate) queueNewNoteIntent(scope);
-                onNavigate?.("notes");
-              }}>
-                <BookOpen size={13} /> New Note
-              </MenuItem>
-              <MenuItem value="file" className="gap-2" onSelect={() => setFileFormOpen(true)}>
-                <FileText size={13} /> New File
-              </MenuItem>
-              <MenuItem value="folder" className="gap-2" onSelect={() => setFolderFormOpen(true)}>
-                <FolderPlus size={13} /> New Folder
-              </MenuItem>
-            </MenuContent>
-          </Menu>
-          <Popover open={fileFormOpen || folderFormOpen} onOpenChange={(open) => { if (!open) { setFileFormOpen(false); setFolderFormOpen(false); } }}>
-            <PopoverContent anchor={createAnchor} align="end" sideOffset={8} initialFocus="[data-autofocus]" className="z-50 w-52 rounded-xl border border-(--border-1) bg-(--popover) p-2 text-xs text-(--fg) shadow-overlay">
-              <PopoverTitle className="sr-only">{fileFormOpen ? "New file" : "New folder"}</PopoverTitle>
-              {fileFormOpen ? <form className="flex items-center gap-1" onSubmit={(e) => {
-                e.preventDefault();
-                void createTextFile();
-              }}>
-                <input data-autofocus aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--panel) px-2 text-xs outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3)" value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="filename.md" />
-                <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50" disabled={busy}>
-                  <FileText size={13} />
-                </button>
-              </form> : <form className="flex items-center gap-1" onSubmit={(e) => {
-                e.preventDefault();
-                void createFolder();
-              }}>
-                <input data-autofocus aria-label="New folder name" className="h-7 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--panel) px-2 text-xs outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3)" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Folder name" />
-                <button type="submit" aria-label="Create named folder" title="Create folder" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50" disabled={busy}>
-                  <FolderPlus size={13} />
-                </button>
-              </form>}
-            </PopoverContent>
-          </Popover>
-          <input ref={inputRef} type="file" multiple hidden aria-label="Upload files" disabled={busy} onChange={(e) => {
-            if (e.currentTarget.files) void uploadFiles(e.currentTarget.files);
-            e.currentTarget.value = "";
-          }} />
-          <input ref={folderUploadRef} type="file" multiple hidden aria-label="Upload folder" disabled={busy} {...({ webkitdirectory: "" } as Record<string, string>)} onChange={(e) => {
-            if (e.currentTarget.files) void uploadFiles(e.currentTarget.files);
-            e.currentTarget.value = "";
-          }} />
-          <Menu>
-            <MenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50" aria-label="Upload" title="Upload" disabled={busy || showArchived}>
-              <Upload size={15} />
-            </MenuTrigger>
-            <MenuContent align="end" className="w-44 text-xs">
-              <MenuItem value="file" className="gap-2" onSelect={() => inputRef.current?.click()}>
-                <FileText size={13} /> Upload File
-              </MenuItem>
-              <MenuItem value="folder" className="gap-2" onSelect={() => folderUploadRef.current?.click()}>
-                <FolderPlus size={13} /> Upload Folder
-              </MenuItem>
-            </MenuContent>
-          </Menu>
         </div>
       </header>
 
@@ -1283,12 +1285,12 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
             <p className="sr-only">Drop files here to upload{folderId ? " into the selected folder" : ""}.</p>
             <nav aria-label="Folder breadcrumb" className="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs text-(--muted-foreground-2)">
               {folderTrail.length ? <>
-                <button type="button" onClick={() => openFolder("")} className="rounded px-1 py-0.5 transition-colors hover:bg-(--card-hover) hover:text-(--fg)">All files</button>
+                <button type="button" onClick={() => openFolder("")} className="rounded px-1 py-0.5 transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11">All files</button>
                 {folderTrail.map((folder, index) => {
                   const current = index === folderTrail.length - 1;
                   return <span key={folder.id} className="flex min-w-0 items-center gap-1">
                     <span aria-hidden="true" className="text-(--muted-light)">/</span>
-                    {current ? <span aria-current="page" className="truncate px-1 py-0.5 font-medium text-(--fg)">{folder.name}</span> : <button type="button" onClick={() => openFolder(folder.id)} className="max-w-40 truncate rounded px-1 py-0.5 transition-colors hover:bg-(--card-hover) hover:text-(--fg)">{folder.name}</button>}
+                    {current ? <span aria-current="page" className="truncate px-1 py-0.5 font-medium text-(--fg)">{folder.name}</span> : <button type="button" onClick={() => openFolder(folder.id)} className="max-w-40 truncate rounded px-1 py-0.5 transition-colors hover:bg-(--card-hover) hover:text-(--fg) touch:min-h-11 touch:min-w-11">{folder.name}</button>}
                   </span>;
                 })}
               </> : <span aria-current="page" className="px-1 py-0.5 font-medium text-(--fg)">All files</span>}
@@ -1305,7 +1307,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
               <ul className="space-y-0.5 text-sm">
                 {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel)">
                   <Folder size={15} className="shrink-0 text-amber-700 dark:text-amber-300" />
-                  <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed">
+                  <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed touch:-my-2.5 touch:min-h-11">
                     <span className="block truncate">{folder.name}</span>
                   </button>
                   <span className="shrink-0 text-xs text-(--muted-light)">Folder</span>
@@ -1315,12 +1317,12 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
-                  return <li key={file.id} className={canPreview ? "group rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel)" : "group relative flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel)"}>
-                    {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 shrink-0 accent-(--accent)" /> : iconFor(file)}
-                    <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed disabled:cursor-not-allowed disabled:opacity-60">
+                  return <li key={file.id} className={canPreview ? "group rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel)" : "group relative flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel) touch:max-lg:flex-wrap"}>
+                    {selectMode ? <label className="inline-flex shrink-0 items-center justify-center touch:-my-2.5 touch:-ml-3.5 touch:-mr-3 touch:size-11"><input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 accent-(--accent)" /></label> : iconFor(file)}
+                    <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed disabled:cursor-not-allowed disabled:opacity-60 touch:-my-2.5 touch:min-h-11">
                       <span className="block truncate">{file.name}</span>
                     </button>
-                    <div className={`flex shrink-0 items-center gap-3 ${REVEAL_ON_HOVER} ${canPreview ? "" : ROW_DETAILS_OVERLAY}`}>
+                    <div className={`flex shrink-0 items-center gap-3 ${selectMode ? "" : "touch:max-lg:w-full touch:max-lg:justify-end"} ${REVEAL_ON_HOVER} ${canPreview ? "" : ROW_DETAILS_OVERLAY}`}>
                       {!selectMode ? <div className="flex shrink-0 items-center gap-0.5">{fileActions(file)}</div> : null}
                       <span className="hidden shrink-0 text-xs text-(--muted-light) lg:inline">{file.mime ?? "file"}</span>
                       <span className="hidden shrink-0 text-xs text-(--muted-light) sm:inline">{new Date(file.updatedAt).toLocaleDateString()}</span>
@@ -1351,11 +1353,11 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
                   return <li key={file.id} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-(--border-1) bg-(--card) shadow-card transition-shadow hover:shadow-overlay">
                     <div className="relative flex h-28 items-center justify-center bg-(--panel)">
-                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-(--accent)" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[color-mix(in_oklch,var(--card)_90%,transparent)] p-0.5 shadow-card ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
+                      {selectMode ? <label className="absolute left-2.5 top-2.5 z-10 inline-flex items-center justify-center touch:left-0 touch:top-0 touch:size-11"><input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 accent-(--accent)" /></label> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[color-mix(in_oklch,var(--card)_90%,transparent)] p-0.5 shadow-card touch:right-1 touch:top-1 touch:gap-0 touch:p-0 ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
                       <span className={`inline-flex size-16 items-center justify-center rounded-lg shadow-card ${iconFrameFor(file)}`}>{iconFor(file, 36)}</span>
                     </div>
                     <div className="px-3 py-2">
-                      <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60">
+                      <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60 touch:-mb-1 touch:-mt-2 touch:min-h-11">
                         <span className="line-clamp-2 text-xs font-medium">{file.name}</span>
                       </button>
                       <p className="mt-1 line-clamp-2 text-[12px] text-(--muted-foreground-2)">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
@@ -1366,7 +1368,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
                 })}
               </ul>
             )}
-            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-(--muted-light)"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{!nameNeedle && !showArchived && !folderId ? <><span className="max-w-xs text-center">Keep the files and notes here that you and your AI employees work with.</span><button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={viewButtonClass}>Upload a file</button></> : null}{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-(--border-1) bg-(--card) px-2.5 py-1 text-xs text-(--fg) transition-colors hover:bg-(--card-hover)">Clear search</button> : null}</div> : null}
+            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-(--muted-light)"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{!nameNeedle && !showArchived && !folderId ? <><span className="max-w-xs text-center">Keep the files and notes here that you and your AI employees work with.</span><button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={viewButtonClass}>Upload a file</button></> : null}{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-(--border-1) bg-(--card) px-2.5 py-1 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) touch:min-h-11">Clear search</button> : null}</div> : null}
             {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-(--border-1) px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>

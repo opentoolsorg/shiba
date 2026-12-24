@@ -135,6 +135,7 @@ describe("resolving an employee link", () => {
 
   it("reports a failed roster load separately from an unavailable employee", () => {
     expect(resolveEmployeeLink(link, context({ agents: { enabled: true, loading: false, error: "unavailable", records: [] } }))).toEqual({ kind: "failed" });
+    expect(resolveEmployeeLink(link, context({ agents: { enabled: true, loading: false, error: "unavailable", records: [employee] } }))).toEqual({ kind: "found", employee });
     const broken = { ...context(), directory: { ...directory(workspaceId), error: "down" } };
     expect(resolveEmployeeLink(link, broken)).toEqual({ kind: "unavailable" });
   });

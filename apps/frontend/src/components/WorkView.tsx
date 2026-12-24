@@ -94,6 +94,7 @@ export interface WorkViewProps {
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
   sharedTasksError?: string;
+  sharedTasksStale?: boolean;
   sharedTaskMutationError?: string;
   onDismissTaskMutationError?: () => void;
   workspaceHumanReviewers?: readonly TeamWorkReviewerCandidate[];
@@ -108,8 +109,6 @@ export interface WorkViewProps {
   /** Puts the cursor in "Describe a task" once, for a New task from another page. */
   focusNewTask?: boolean;
   onNewTaskFocused?: () => void;
-  /** Opens the guided setup of a team task. */
-  onSetUpTeamTask?: () => void;
   employees?: OrganizationEmployee[];
   onOpenEmployee?: (id: string) => void;
   onOpenApprovals?: () => void;
@@ -760,6 +759,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     sharedTasks = [],
     sharedTasksLoading = false,
     sharedTasksError,
+    sharedTasksStale = false,
     sharedTaskMutationError,
     onDismissTaskMutationError,
     workspaceHumanReviewers = [],
@@ -896,13 +896,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
         onViewChange={onViewChange}
       />
       {view !== "organization" ? (
-        <WorkFilters filter={filter} onFilterChange={setFilter} assigned={select("assigned").filter(isOpen).length} needsYou={select("needs-you").length} problems={props.problems}>
-          {props.onSetUpTeamTask ? (
-            <button type="button" onClick={props.onSetUpTeamTask} className="min-h-11 rounded-md px-3 text-[13px] text-(--muted-foreground-2) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring) lg:min-h-8 touch:min-h-11">
-              Set up a team task
-            </button>
-          ) : null}
-        </WorkFilters>
+        <WorkFilters filter={filter} onFilterChange={setFilter} assigned={select("assigned").filter(isOpen).length} needsYou={select("needs-you").length} problems={props.problems} />
       ) : null}
       {searchOpen ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-(--border-1) bg-zinc-50/50 px-4 py-2 dark:bg-zinc-800/40">
@@ -933,6 +927,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
       {/* The list view renders its own loading and error states. */}
       {selected ? null : mutationNotice}
       {sharedTasksError && view !== "list" ? <p role="alert" className="px-4 pt-3 text-sm text-(--destructive-fg)">{sharedTasksError}</p> : null}
+      {sharedTasksStale ? <p role="status" className="px-4 pt-3 text-sm text-(--muted-foreground-2)">Shiba could not refresh the tasks. It tries again.</p> : null}
       {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-(--muted-foreground-2)">Loading work…</p> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!sharedTasksLoading && !sharedTasksError && view !== "organization" && tasks.length === 0 ? (

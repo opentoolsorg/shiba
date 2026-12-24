@@ -1,6 +1,9 @@
 import { Check, Copy } from "lucide-react";
 import { type JSX, type ReactNode, useEffect, useId, useState } from "react";
-import { viewButtonClass } from "../ui/button-classes";
+import { JobRequestError } from "../../jobs-client";
+import { AiSettingsButton } from "../AiSettingsButton";
+import { useComposerModelGate } from "../ComposerModelGate";
+import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
 
 export const fieldClass =
   "w-full rounded-md border border-(--input-border) bg-(--card) px-3 py-2 text-sm text-(--fg) placeholder:text-(--muted-foreground-3) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:opacity-60";
@@ -20,6 +23,30 @@ export function Field({ label, hint, children }: {
       <label htmlFor={id} className="text-[13px] font-medium text-(--fg)">{label}</label>
       {children({ id, ...(hint ? { "aria-describedby": hintId } : {}) })}
       {hint ? <p id={hintId} className="text-[13px] text-(--muted-foreground-2)">{hint}</p> : null}
+    </div>
+  );
+}
+
+/** Starts a job that needs AI. Without an AI key it waits, and says why beside it. */
+export function StartAiJobButton({ disabled, children }: { disabled: boolean; children: ReactNode }): JSX.Element {
+  const { blocked } = useComposerModelGate();
+  const reasonId = useId();
+  return (
+    <>
+      <button type="submit" className={primaryButtonClass} disabled={disabled || blocked} aria-describedby={blocked ? reasonId : undefined}>{children}</button>
+      {blocked ? <span id={reasonId} className="text-[13px] text-(--muted-foreground-2)">This job needs an AI key.</span> : null}
+    </>
+  );
+}
+
+/** Why a job did not start: words, or what the request threw. */
+export function JobError({ error }: { error: unknown }): JSX.Element | null {
+  const { onConnect } = useComposerModelGate();
+  if (!error) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p role="alert" className="text-sm text-(--destructive)">{typeof error === "string" ? error : error instanceof Error ? error.message : "The job could not start."}</p>
+      <AiSettingsButton code={error instanceof JobRequestError ? error.code : undefined} onOpen={onConnect} />
     </div>
   );
 }

@@ -152,7 +152,8 @@ export async function runScheduledJobs(scheduledAt: number, env: Env): Promise<v
 async function claimJobSlot(env: Env, job: ScheduledJobMessage["job"], slot: number): Promise<boolean> {
   const db = env.AGENT_AUDIT;
   if (!db) return true;
-  await db.prepare(`DELETE FROM scheduled_job_slots WHERE slot < ?`).bind(slot - 2016).run();
+  // Each job removes its own old rows. The primary key starts with job_name, so this does not read the whole table.
+  await db.prepare(`DELETE FROM scheduled_job_slots WHERE job_name = ? AND slot < ?`).bind(job, slot - 2016).run();
   const result = await db.prepare(`INSERT OR IGNORE INTO scheduled_job_slots (job_name, slot, state, started_at)
     VALUES (?, ?, 'running', ?)`).bind(job, slot, Date.now()).run();
   if (result.meta.changes === 1) return true;

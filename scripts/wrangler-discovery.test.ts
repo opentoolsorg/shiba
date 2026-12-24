@@ -19,3 +19,16 @@ test("assemble-public writes root wrangler discovery to the backend config", () 
   assert.match(source, /config\.json/);
   assert.match(source, /apps\/backend\/wrangler\.jsonc/);
 });
+
+// Share credentials occur in URL paths, where provider redaction is heuristic.
+test("every Wrangler config keeps application logs without automatic invocation logs", () => {
+  for (const path of [
+    "apps/backend/wrangler.jsonc",
+    "apps/backend/wrangler.dogfood.jsonc",
+    "apps/backend/wrangler.noroutes.tmp.jsonc",
+    "apps/installer/wrangler.jsonc",
+  ]) {
+    const source = readFileSync(path, "utf8");
+    assert.match(source, /"observability"\s*:\s*\{\s*"redact_query_string"\s*:\s*true\s*,\s*"logs"\s*:\s*\{\s*"enabled"\s*:\s*true\s*,\s*"invocation_logs"\s*:\s*false\s*\}/, path);
+  }
+});
