@@ -1,4 +1,4 @@
-import { AtSign, Bot, CircleCheck, FileText, MessagesSquare, UserPlus, Users, X } from "lucide-react";
+import { AtSign, Bot, MessagesSquare, UserPlus, Users, X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
@@ -9,10 +9,7 @@ import {
   Fragment,
   type FormEvent,
   type JSX,
-  memo,
-  type MouseEvent,
   type ReactNode,
-  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -21,33 +18,55 @@ import {
   useRef,
   useState,
 } from "react";
-import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type AgentAvatarChoice, type AgentMascotLook, type CollabRoomKind, type CollaborationHandoffBudgetState, type CustomAgentMascotPreset, type CustomAgentRoleTemplateId, type TeamWorkspaceDetail, ROOM_EMPLOYEE_WORKING_TEXT } from "@shiba/shared";
+import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type CollabRoomKind, type TeamWorkspaceDetail } from "@shiba/shared";
+import {
+  type Room,
+  type SavedMessageRef,
+  type Member,
+  type Message,
+  type RoomDetail,
+  type CollaborationExecutionHandoff,
+  loadRoomsForTab,
+  reachServer,
+  collaborationApi,
+  CollaborationApiError,
+  isMembershipLost,
+  request,
+} from "../collaboration-client";
 import { useCollaborationRoomRealtime, type CollaborationRoomViewer } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
-import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
-import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCard";
-import { MessageCards, isCardMessage } from "./collab/MessageCards";
-import { decodeMentions, encodeMentions, type MentionDirectory, mentionDirectory, mentionsAsText, mentionTarget } from "./collab/mention-text";
-import { MessageBody } from "./collab/MessageBody";
-import { DayDivider, MessageList, NewMessagesDivider } from "./collab/MessageList";
+import { chainSummary, describeHandoffChain, handoffsLeftLabel } from "./collab/handoff-chain";
+import { isCardMessage } from "./collab/MessageCards";
+import { decodeMentions, encodeMentions, type MentionDirectory, mentionDirectory, mentionTarget } from "./collab/mention-text";
+import { DayDivider, EarlierMessages, MessageList, NewMessagesDivider } from "./collab/MessageList";
 import { addRoomMessages, compareRoomOrder, foldRoomHistory, replaceRoomHistory } from "./collab/room-history";
 import { readRoomDrafts, writeRoomDrafts } from "./collab/room-drafts";
-import { MessageRow } from "./collab/MessageRow";
-import { AgentAvatar } from "./AgentAvatar";
-import { MessageActions } from "./collab/MessageActions";
-import { MessageReactions, type MessageReaction } from "./collab/MessageReactions";
 import { continuesGroup, firstUnreadId, messageDayKey, type UnreadMark } from "./collab/message-groups";
 import { AiEmployeeMark, PersonAvatar } from "./collab/PersonAvatar";
 import { RoomComposer } from "./collab/RoomComposer";
 import { AllConversationsButton, RoomHeader } from "./collab/RoomHeader";
-import { WorkCard } from "./collab/WorkCard";
 import { OwnerChip } from "./collab/OwnerChip";
-import { PresenceChip, type PresenceState } from "./collab/PresenceChip";
+import { PresenceChip } from "./collab/PresenceChip";
 import { PresenceStack, typingSummary, presenceChipsFor } from "./collab/PresenceStack";
 import { RoomRail } from "./collab/RoomRail";
 import { CoordinationAuditPanel } from "./collab/CoordinationAuditPanel";
 import { ThreadPane } from "./collab/ThreadPane";
-import { readWorkTaskLink, workTaskUrl } from "./collab/work-task-link";
+import { workTaskUrl } from "./collab/work-task-link";
+import { isDirectMessage, directMessagePeer, memberLabel, messageSender } from "./collab/room-people";
+import { taskNameFrom, plural, handoffSelectionSummary } from "./collab/room-text";
+import { messagePayload, messageHandoffId, cardThreadId, handoffCardStatus } from "./collab/room-handoffs";
+import { handoffElementId, messageElementId } from "./collab/element-ids";
+import { EmployeeAvatar } from "./collab/EmployeeAvatar";
+import { RoomMessage, ThreadMessage, useLatestHandlers } from "./collab/RoomMessage";
+import { useMemberLastSeen, useRoomPresence } from "./collab/useRoomPresence";
+import { useWorkspaceDirectory } from "./collab/useWorkspaceDirectory";
+import { useInvitedTools } from "./collab/useInvitedTools";
+import { SlackThreadsPanel } from "./collab/SlackThreadsPanel";
+import { RoomNoteList, RoomNoteForm } from "./collab/RoomNotes";
+import { RoomHandoffList } from "./collab/RoomHandoffList";
+import { SharedExecutionPanel } from "./collab/SharedExecutionPanel";
+import { RoomInviteForm } from "./collab/RoomInviteForm";
+import { RoomCursors } from "./collab/RoomCursors";
 import { confirmAction } from "./ui/ConfirmDialog";
 import { EmptyState } from "./ui/EmptyState";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
@@ -56,285 +75,12 @@ import { PersonalExecutionSetup } from "./PersonalExecutionSetup";
 import { TeamModelSessions } from "./TeamModelSessions";
 import { SharedComputerSessions } from "./SharedComputerSessions";
 import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
-import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
-import { memberIdentityLabel } from "../team-workspaces-client";
 import { employeeRole } from "../employee-roles";
 import { INVITED_RUN_NOTICE } from "../run-access";
-import { SharedComputerClient } from "../shared-computer-client";
-import { TeamModelClient } from "../team-model-client";
 import { createTaskRequest } from "../work-mutations";
 
-interface Room {
-  roomId: string;
-  title: string;
-  visibility: "private" | "shared";
-  memberCount?: number;
-  kind?: CollabRoomKind;
-  unreadCount?: number;
-  lastMessageSeq?: number;
-  archivedAt?: number | null;
-}
-
 type RoomListTab = CollabRoomKind | "saved";
-
-interface SavedMessageRef {
-  roomId: string;
-  messageId: string;
-  savedAt: number;
-}
-
-async function loadRoomsForTab<T extends { rooms: Room[] }>(
-  api: <R>(path: string, init?: RequestInit) => Promise<R>,
-  tab: CollabRoomKind,
-): Promise<Room[]> {
-  try {
-    const listed = await api<T>(`/api/collaboration/rooms?kind=${encodeURIComponent(tab)}&includeArchived=1`);
-    if (Array.isArray(listed.rooms)) return listed.rooms;
-  } catch {
-    // Older deployments and test mocks may omit the kind query route.
-  }
-  const listed = await api<T>("/api/collaboration/rooms");
-  return (listed.rooms ?? []).filter((room) => (room.kind ?? "room") === tab);
-}
-
-interface Member {
-  roomId: string;
-  userId: string;
-  displayName: string;
-  actorId: string;
-  actorKind: "human" | "agent";
-  role: "owner" | "member" | "agent";
-  status: "active" | "removed";
-}
-
-function isDirectMessage(room: Pick<Room, "roomId" | "kind">): boolean {
-  return room.kind === "dm" || room.roomId.startsWith("dm_");
-}
-
-/** The other person of a direct message. The stored title, "DM: a, b", is the same for both people. */
-function directMessagePeer(room: Room, selfUserId: string, members: readonly Member[] = []): string | undefined {
-  if (!selfUserId || !isDirectMessage(room)) return undefined;
-  const people = [...members.filter((member) => member.actorKind === "human").map((member) => member.userId), ...(/^DM: (\S+), (\S+)$/.exec(room.title)?.slice(1) ?? [])];
-  return people.find((userId) => userId.toLowerCase() !== selfUserId.toLowerCase());
-}
-
-/** The name that a room task shows in lists: the first line of its text. */
-function taskNameFrom(task: string): string {
-  return (task.trim().split("\n")[0] ?? "").slice(0, 120).trim();
-}
-
-function memberLabel(member: Member | undefined, fallback: string): string {
-  if (!member) return fallback;
-  return member.actorKind === "human" ? memberIdentityLabel(member.displayName, member.userId) : member.displayName;
-}
-
-function messageSender(message: Message, members: readonly Member[]): Member | undefined {
-  return message.senderKind === "agent"
-    ? members.find((member) => member.actorId === message.senderActorId)
-    : members.find((member) => member.userId === message.senderUserId && member.actorKind === "human");
-}
-
-function messageSenderLabel(message: Message, sender: Member | undefined): string {
-  if (message.sourceSlackUserId) return `Slack user ${message.sourceSlackUserId}`;
-  if (message.senderKind === "agent") return sender?.displayName ?? "Employee";
-  return memberLabel(sender, message.senderUserId);
-}
-
-const messageTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
-/** The chosen name leads; the verified email stays beside it, because anyone can choose any name. */
-function MessageSenderName({ message, sender }: { message: Message; sender: Member | undefined }): JSX.Element {
-  const name = message.senderKind === "human" && !message.sourceSlackUserId ? sender?.displayName.trim() : "";
-  const id = name && name.toLowerCase() !== message.senderUserId.trim().toLowerCase() ? message.senderUserId : "";
-  return (
-    <>
-      <span className="min-w-0 max-w-full truncate text-sm font-semibold text-(--fg)">{id ? name : messageSenderLabel(message, sender)}</span>
-      {id ? <span title={id} className="min-w-0 max-w-full truncate">{id}</span> : null}
-    </>
-  );
-}
-
-function MessageSenderAvatar({ message, label, profile }: { message: Message; label: string; profile?: EmployeeProfile }): JSX.Element {
-  return message.senderKind === "agent" ? <EmployeeAvatar actorId={message.senderActorId} label={label} profile={profile} size={32} /> : <PersonAvatar label={label} />;
-}
-
-function EmployeeAvatar({ actorId, label, profile, size }: { actorId: string; label: string; profile?: EmployeeProfile; size: number }): JSX.Element {
-  const employeeId = actorId.startsWith("agent:") ? actorId.slice("agent:".length) : actorId;
-  return <AgentAvatar id={employeeId} name={label} size={size} live={false} decorative role={profile ? employeeRole(profile.slug, profile.config.roleTemplateId) : undefined} mascotPreset={profile?.config.mascotPreset} look={profile?.config.look} avatar={profile?.config.avatar} />;
-}
-
-/** When an employee started on an answer that is not here yet. Its answer later replaces this text. */
-function workingSince(message: Message): number | undefined {
-  return message.senderKind === "agent" && (!message.messageKind || message.messageKind === "text") &&
-    message.body.trim() === ROOM_EMPLOYEE_WORKING_TEXT ? message.createdAt : undefined;
-}
-
-/** Words of an AI employee from this chat. A run result or a mirrored message has its own text form. */
-function isEmployeeAnswer(message: Message): boolean {
-  return message.senderKind === "agent" && !message.sourceRunId && !message.sourceSlackEventId && !message.mirroredFrom;
-}
-
-function ThreadMessage({ id, message, sender, mentions, selfUserId }: { id?: string; message: Message; sender: Member | undefined; mentions: MentionDirectory; selfUserId: string }): JSX.Element {
-  return (
-    <div>
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] leading-5 text-(--muted-foreground-2)">
-        <MessageSenderName message={message} sender={sender} />
-        {message.senderKind === "agent" ? <AiEmployeeMark /> : null}
-        <time dateTime={new Date(message.createdAt).toISOString()} className="shrink-0 tabular-nums">{messageTimeFormatter.format(new Date(message.createdAt))}</time>
-      </div>
-      <MessageBody id={id} tabIndex={id ? -1 : undefined} body={message.body} editedAt={message.editedAt} deletedAt={message.deletedAt} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(message)} markdown={isEmployeeAnswer(message)} />
-    </div>
-  );
-}
-
-interface Message {
-  messageId: string;
-  senderUserId: string;
-  senderActorId: string;
-  senderKind: "human" | "agent";
-  body: string;
-  createdAt: number;
-  threadRootId?: string | null;
-  messageKind?: string;
-  payloadJson?: string | null;
-  editedAt?: number;
-  deletedAt?: number;
-  reactions?: MessageReaction[];
-  mirroredFrom?: "slack" | "teams";
-  sourceRunId?: string;
-  sourceHandoffId?: string;
-  sourceArtifactRefs?: Array<{
-    index: number;
-    path: string;
-    bytes?: number;
-    artifactId?: string;
-    version?: number;
-    sha256?: string;
-  }>;
-  sourceSlackEventId?: string;
-  sourceSlackTeamId?: string;
-  sourceSlackChannelId?: string;
-  sourceSlackThreadTs?: string;
-  sourceSlackUserId?: string;
-  attachments?: Array<{
-    attachmentId: string;
-    direction: "inbound" | "outbound";
-    fileName: string;
-    mime: string;
-    sizeBytes: number;
-    status: string;
-    error?: string | null;
-    downloadUrl?: string | null;
-  }>;
-}
-
-interface SlackSource {
-  teamId: string;
-  channelId: string;
-  threadTs: string;
-  lastSeenAt: number;
-  lastUserId: string;
-  mappedRoomId?: string;
-}
-
-interface SlackLink {
-  linkId: string;
-  roomId: string;
-  teamId: string;
-  channelId: string;
-  threadTs: string;
-  status: "active" | "revoked";
-  outboundConfigured?: boolean;
-}
-
-interface SlackDeliveryIntent {
-  intentId: string;
-  messageId: string;
-  channelId: string;
-  threadTs: string;
-  content: string;
-  status: "pending" | "blocked";
-  deliveryStatus:
-    | "awaiting_approval"
-    | "approved"
-    | "sending"
-    | "sent"
-    | "blocked"
-    | "failed"
-    | "unknown";
-  approvedByUserId?: string | null;
-  receiptTs?: string | null;
-  outcomeDetail?: string | null;
-}
-
-interface Handoff extends CollaborationHandoffBudgetState {
-  handoffId: string;
-  taskId: string;
-  senderActorId: string;
-  senderUserId: string;
-  recipientActorId: string;
-  parentHandoffId: string | null;
-  depth: number;
-  status: "active" | "cancelled";
-  grantedCapabilities: string[];
-  createdAt: number;
-  approvalId?: string;
-  runId?: string;
-  humanRequest?: { instructions: string; task: string; digest: string; requestedByUserId: string; messageCount: number; noteCount: number };
-  execution?: {
-    approvalStatus?: string;
-    runStatus?: string;
-    summary?: string;
-    error?: string;
-    pullUrl?: string;
-    unavailable?: boolean;
-  };
-}
-
-interface EmployeeProfile {
-  id: string;
-  version: number;
-  slug: string;
-  access?: "none" | "view" | "chat" | "manage";
-  config: { name: string; emoji?: string; defaultRepoUrl?: string; roleTemplateId?: CustomAgentRoleTemplateId; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice | null };
-}
-
-interface CollaborationMemoryNote {
-  id: string;
-  version: 1;
-  sha256: string;
-  title: string;
-  content: string;
-  createdByUserId: string;
-  createdAt: number;
-  revokedAt: number | null;
-}
-
-interface RoomDetail {
-  room: Room;
-  currentUserId: string;
-  members: Member[];
-  messages: Message[];
-  olderCursor?: string | null;
-  /** The newest message number this read covers. The list can already know a newer one. */
-  lastMessageSeq?: number;
-  /** False for most people. An admin also manages a room that lost its last owner. */
-  canManageMembers?: boolean;
-  handoffs: Handoff[];
-  slackLinks?: SlackLink[];
-  slackSources?: SlackSource[];
-  slackDeliveryIntents?: SlackDeliveryIntent[];
-  canApproveSlackOutbox?: boolean;
-  slackOutboxEnabled?: boolean;
-  memory?: CollaborationMemoryNote[];
-}
-
-interface PairedComputer {
-  machineId: string;
-  hostname: string;
-  status: string;
-}
 
 const OLDER_MESSAGES_PAGE = 50;
 /** A live change reads the earlier pages again, at most this many of the largest size. */
@@ -346,92 +92,6 @@ const OLDER_MESSAGES_SCROLL_EDGE = 80;
 /** This close to the end counts as reading the latest message. */
 const LATEST_SCROLL_EDGE = 80;
 
-/** A browser's own network error ("Failed to fetch") does not tell a person what to do. */
-async function reachServer(path: string, init: RequestInit): Promise<Response> {
-  try {
-    return await fetch(path, init);
-  } catch (cause) {
-    throw new Error("Could not reach Shiba. Check your connection and try again.", { cause });
-  }
-}
-
-async function collaborationApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await reachServer(path, {
-    ...init,
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  const payload = (await response.json().catch(() => ({}))) as T & { error?: string; code?: string };
-  if (!response.ok)
-    throw new CollaborationApiError(
-      response.status,
-      payload.error ?? `Request failed (${response.status})`,
-      payload.code,
-    );
-  return payload;
-}
-
-class CollaborationApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly code?: string,
-  ) {
-    super(message);
-    this.name = "CollaborationApiError";
-  }
-}
-
-function isMembershipLost(error: unknown): boolean {
-  return error instanceof CollaborationApiError && [401, 403, 404].includes(error.status);
-}
-
-function hasApprovedRoomRun(handoff: Handoff): boolean {
-  return Boolean(handoff.runId && handoff.execution?.approvalStatus === "approved" &&
-    handoff.execution.runStatus && handoff.execution.runStatus !== "unknown" &&
-    !handoff.execution.unavailable);
-}
-
-function request(method: string, body?: unknown): RequestInit {
-  return { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
-}
-
-function messagePayload(raw: string | null | undefined): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(raw ?? "null");
-    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-  } catch {
-    return {};
-  }
-}
-
-function messageHandoffId(raw: string | null | undefined): string | undefined {
-  const value = messagePayload(raw).handoffId;
-  return typeof value === "string" ? value : undefined;
-}
-
-function cardThreadId(item: Message, detail: RoomDetail): string | undefined {
-  const payload = messagePayload(item.payloadJson);
-  const childId = payload.childThreadRootId;
-  if (typeof childId === "string" && detail.messages.some((message) =>
-    message.messageId === childId || message.threadRootId === childId)) return childId;
-  const result = detail.messages.find((message) => message.messageId === payload.resultMessageId);
-  return result?.threadRootId || item.threadRootId || undefined;
-}
-
-function handoffCardStatus(item: Message, detail: RoomDetail): HandoffCardStatus {
-  const handoffId = messageHandoffId(item.payloadJson);
-  const handoff = handoffId ? detail.handoffs.find((row) => row.handoffId === handoffId) : undefined;
-  const reported = Boolean(handoffId && detail.messages.some((message) =>
-    message.sourceHandoffId === handoffId || (message.messageKind === "handoff_report" && messageHandoffId(message.payloadJson) === handoffId)));
-  return resolveHandoffStatus({
-    handoffStatus: handoff?.status,
-    reported,
-    runStarted: Boolean(handoff && hasApprovedRoomRun(handoff)),
-  });
-}
-
-export type CollaborationExecutionHandoff = Handoff & { roomId: string };
 export type IncomingTaskDraft = { id: string; workspaceId: string; actorId: string; text: string; source?: "slack" | "team-onboarding"; draftTaskId?: string; draftTaskVersion?: number; progressRevision?: number; expiresAt?: number };
 
 export interface CollaborationViewProps {
@@ -469,408 +129,6 @@ const DETAIL_TABS: Array<{ id: DetailTab; label: string }> = [
   { id: "slack", label: "Slack" },
   { id: "execution", label: "Execution" },
 ];
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
-/** The handoff line counts what is selected for the next task, not what the room holds. */
-function handoffSelectionSummary(messageCount: number, noteCount: number): string {
-  if (messageCount === 0 && noteCount === 0) return "Nothing selected for the next approved task";
-  return `${plural(messageCount, "message", "messages")} and ${plural(noteCount, "note", "notes")} selected for the next approved task`;
-}
-
-interface ArtifactReviewState {
-  status: string;
-  revision: number;
-  note?: string;
-}
-
-function isArtifactReviewState(review: unknown): review is ArtifactReviewState {
-  return !!review && typeof review === "object" &&
-    "status" in review && typeof review.status === "string" &&
-    "revision" in review && typeof review.revision === "number" &&
-    Number.isSafeInteger(review.revision) && review.revision >= 0 &&
-    (!("note" in review) || typeof review.note === "string");
-}
-
-function ArtifactReviewControls({ artifactUrl, workspaceId }: { artifactUrl: string; workspaceId?: string }) {
-  const reviewUrl = `${artifactUrl}/review`;
-  const [review, setReview] = useState<ArtifactReviewState | null>(null);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(true);
-  const [reviewCurrent, setReviewCurrent] = useState(false);
-  const [error, setError] = useState("");
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const res = await fetch(reviewUrl, {
-      credentials: "same-origin",
-      headers: workspaceId ? { "X-Shiba-Workspace": workspaceId } : undefined,
-      signal,
-    });
-    if (!res.ok) throw new Error("Could not load the latest review.");
-    const data = (await res.json()) as { review?: ArtifactReviewState } | null;
-    if (!isArtifactReviewState(data?.review)) throw new Error("Could not load the latest review.");
-    return data.review;
-  }, [reviewUrl, workspaceId]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal).then((latest) => {
-      if (controller.signal.aborted) return;
-      setReview(latest);
-      setReviewCurrent(true);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError("Could not load the latest review.");
-    }).finally(() => {
-      if (!controller.signal.aborted) setBusy(false);
-    });
-    return () => controller.abort();
-  }, [load]);
-  const refresh = async (message = "") => {
-    setReviewCurrent(false);
-    setError(message);
-    try {
-      const latest = await load();
-      if (review && latest.revision < review.revision) throw new Error("Review revision moved backwards.");
-      setReview(latest);
-      setReviewCurrent(true);
-    } catch {
-      setError(message ? `${message} Could not refresh the latest review.` : "Could not refresh the latest review.");
-    }
-  };
-  const decide = async (status: "approved" | "changes_requested") => {
-    if (busy || !reviewCurrent || !review) return;
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch(reviewUrl, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", ...(workspaceId ? { "X-Shiba-Workspace": workspaceId } : {}) },
-        body: JSON.stringify({
-          status,
-          expectedRevision: review.revision,
-          ...(status === "changes_requested" ? { note } : {}),
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        error?: string;
-        deliverable?: { review?: ArtifactReviewState };
-      } | null;
-      if (!res.ok) {
-        await refresh(data?.error ?? "Review could not be saved.");
-        return;
-      }
-      const saved = data?.deliverable?.review;
-      if (!isArtifactReviewState(saved) || saved.revision <= review.revision) throw new Error("Missing saved review revision.");
-      setReview(saved);
-      if (status === "changes_requested") setNote("");
-    } catch {
-      await refresh("The review may have been saved. Check the latest review before trying again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <span className="inline-flex flex-wrap items-center gap-1 align-middle">
-      {review && reviewCurrent && (
-        <span>
-          review: {review.status.replace(/_/g, " ")}
-          {review.note ? ` — ${review.note}` : ""}
-        </span>
-      )}
-      <button
-        type="button"
-        disabled={busy || !reviewCurrent}
-        onClick={() => void decide("approved")}
-        className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline disabled:opacity-50"
-      >
-        Approve revision
-      </button>
-      <input
-        aria-label="Requested change note"
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        placeholder="change note"
-        className="min-h-[44px] w-28 rounded-md border border-(--border-1) bg-(--card) px-1"
-      />
-      <button
-        type="button"
-        disabled={busy || !reviewCurrent || !note.trim()}
-        onClick={() => void decide("changes_requested")}
-        className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline disabled:opacity-50"
-      >
-        Request change
-      </button>
-      {!reviewCurrent && !busy && (
-        <button
-          type="button"
-          className="min-h-[44px] rounded-md border border-(--border-1) bg-(--card) px-1 underline"
-          onClick={() => {
-            setBusy(true);
-            void refresh().finally(() => setBusy(false));
-          }}
-        >
-          Refresh review
-        </button>
-      )}
-      {error && <span role="status">{error}</span>}
-    </span>
-  );
-}
-
-function handoffElementId(workspaceId: string | undefined, roomId: string, handoffId: string): string {
-  return `collaboration-handoff-${encodeURIComponent(workspaceId ?? "personal")}-${encodeURIComponent(roomId)}-${encodeURIComponent(handoffId)}`;
-}
-
-function messageElementId(workspaceId: string | undefined, roomId: string, messageId: string, reply = false): string {
-  return `collaboration-${reply ? "reply" : "message"}-${encodeURIComponent(workspaceId ?? "personal")}-${encodeURIComponent(roomId)}-${encodeURIComponent(messageId)}`;
-}
-
-interface MessageHandlers {
-  react: (messageId: string) => void;
-  pin: (messageId: string) => void;
-  save: (messageId: string) => void;
-  follow: (messageId: string) => void;
-  openThread: (messageId: string) => void;
-  menu: (messageId: string, open: boolean) => void;
-  select: (messageId: string, selected: boolean) => void;
-  edit: (item: Message) => void;
-  draft: (text: string) => void;
-  saveEdit: (messageId: string) => void;
-  cancelEdit: () => void;
-  remove: (messageId: string) => void;
-  review: (item: Message) => void;
-  reassign: (actorId: string, item: Message) => void;
-  slackDelivery: (messageId: string, linkId: string) => void;
-  openTask: (event: MouseEvent<HTMLAnchorElement>, taskId: string) => void;
-}
-
-/** One object for the life of the view whose calls reach the handlers of the latest render. */
-function useLatestHandlers(handlers: MessageHandlers): MessageHandlers {
-  const latest = useRef(handlers);
-  latest.current = handlers;
-  const [stable] = useState(() => Object.fromEntries(Object.keys(handlers).map((key) => [
-    key, (...args: never[]) => (latest.current[key as keyof MessageHandlers] as (...args: never[]) => void)(...args),
-  ])) as unknown as MessageHandlers);
-  return stable;
-}
-
-/** Memoized, so typing in the composer does not draw every message of the room again. */
-const RoomMessage = memo(function RoomMessage({ item, roomId, workspaceId, sender: senderMember, profile, own, grouped, pending, editing, editDraft, editBox, menuOpen, busy, selected, selectionFull, replies, threadId, toLabel, handoffStatus, routerCandidates, reviewLabel, canReassign, canEdit, canDelete, slackLinks, mentions, selfUserId, on }: {
-  item: Message;
-  roomId: string;
-  workspaceId?: string;
-  sender?: Member;
-  profile?: EmployeeProfile;
-  own: boolean;
-  grouped: boolean;
-  pending: boolean;
-  editing: boolean;
-  editDraft: string;
-  editBox: RefObject<HTMLTextAreaElement | null>;
-  menuOpen: boolean;
-  busy: boolean;
-  selected: boolean;
-  selectionFull: boolean;
-  replies: number;
-  threadId?: string;
-  toLabel?: string;
-  handoffStatus?: HandoffCardStatus;
-  routerCandidates: Array<{ actorId: string; name: string }>;
-  reviewLabel?: string;
-  canReassign: boolean;
-  canEdit: boolean;
-  canDelete: boolean;
-  slackLinks: SlackLink[];
-  mentions: MentionDirectory;
-  selfUserId: string;
-  on: MessageHandlers;
-}): JSX.Element {
-  const senderLabel = messageSenderLabel(item, senderMember);
-  const agent = item.senderKind === "agent";
-  const time = messageTimeFormatter.format(new Date(item.createdAt));
-  const card = isCardMessage(item.messageKind) && !item.deletedAt;
-  const workTask = workspaceId && !agent && !item.deletedAt ? readWorkTaskLink(item.body, workspaceId, window.location.origin) : null;
-  return (
-    <MessageRow
-      id={messageElementId(workspaceId, roomId, item.messageId)}
-      label={`${own ? "You" : senderLabel}, ${time}`}
-      agent={agent}
-      own={own}
-      grouped={grouped}
-      avatar={<MessageSenderAvatar message={item} label={!agent && senderMember?.displayName.trim() ? senderMember.displayName : senderLabel} profile={profile} />}
-      onLongPress={item.deletedAt || pending ? undefined : () => on.menu(item.messageId, true)}
-      actions={item.deletedAt || pending || editing ? undefined : (
-        <MessageActions
-          own={own}
-          time={grouped ? time : undefined}
-          menuOpen={menuOpen}
-          onMenuOpenChange={(open) => on.menu(item.messageId, open)}
-          disabled={busy}
-          body={mentionsAsText(item.body, mentions)}
-          selected={selected}
-          selectDisabled={busy || (!selected && selectionFull)}
-          onSelectedChange={(next) => on.select(item.messageId, next)}
-          onReact={() => on.react(item.messageId)}
-          onOpenThread={() => on.openThread(item.threadRootId || item.messageId)}
-          onPin={() => on.pin(item.messageId)}
-          onSave={() => on.save(item.messageId)}
-          onFollow={() => on.follow(item.messageId)}
-          onEdit={canEdit ? () => on.edit(item) : undefined}
-          onDelete={canDelete ? () => on.remove(item.messageId) : undefined}
-        />
-      )}
-    >
-      {grouped ? null : (
-        <div className={`mb-0.5 flex min-w-0 max-w-full flex-wrap items-baseline gap-x-2 text-[12px] leading-5 text-(--muted-foreground-2) ${own ? "justify-end" : ""}`}>
-          {own ? <span className="font-medium">You</span> : <MessageSenderName message={item} sender={senderMember} />}
-          {agent ? <AiEmployeeMark /> : null}
-          <time dateTime={new Date(item.createdAt).toISOString()} className="shrink-0 tabular-nums">{time}</time>
-          {item.sourceSlackUserId ? <span>via Slack</span> : null}
-        </div>
-      )}
-      {item.threadRootId && !grouped ? (
-        <button type="button" onClick={() => on.openThread(item.threadRootId ?? "")} className="mb-0.5 inline-flex min-h-6 items-center rounded text-[12px] text-(--muted-foreground-2) underline-offset-2 hover:text-(--fg) hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:min-h-11">
-          Replied in a thread
-        </button>
-      ) : null}
-      {editing ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            on.saveEdit(item.messageId);
-          }}
-          className="w-full space-y-2"
-        >
-          <textarea
-            aria-label="Edit message text"
-            ref={editBox}
-            value={editDraft}
-            maxLength={5000}
-            rows={3}
-            onChange={(event) => on.draft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") on.cancelEdit();
-            }}
-            className="w-full min-w-0 resize-y rounded-xl border border-(--input-border) bg-(--input) px-3 py-2 text-base leading-6 text-(--fg) sm:text-sm"
-          />
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={on.cancelEdit} className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
-              Cancel edit
-            </button>
-            <button type="submit" disabled={busy || !editDraft.trim() || editDraft.trim() === decodeMentions(item.body, mentions)} className={`${viewButtonClass} disabled:opacity-50`}>
-              Save edit
-            </button>
-          </div>
-        </form>
-      ) : card ? null : (
-        <MessageBody body={workTask?.text ?? item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} bubble={own} mentions={mentions} selfUserId={selfUserId} workingSince={workingSince(item)} markdown={isEmployeeAnswer(item)} />
-      )}
-      {workTask && !editing ? <a href={workTask.href} onClick={(event) => on.openTask(event, workTask.taskId)} className={`${viewButtonClass} mt-1 w-fit`}>Open in Work</a> : null}
-      {pending ? <span role="status" className="mt-0.5 text-[12px] text-(--muted-foreground-2)">Sending…</span> : null}
-      {(item.attachments ?? []).length > 0 ? (
-        <ul aria-label="Attachments" className={`mt-1 flex w-full flex-wrap gap-1.5 ${own ? "justify-end" : ""}`}>
-          {(item.attachments ?? []).map((attachment) => (
-            <li key={attachment.attachmentId} className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 rounded-lg border border-(--border-1) bg-(--card) px-3 py-1.5 text-[12px] text-(--muted-foreground-2)">
-              <FileText aria-hidden="true" className="size-4 shrink-0" />
-              <span className="min-w-0 wrap-anywhere font-medium text-(--fg)">{attachment.fileName}</span>
-              <span>{Math.ceil(attachment.sizeBytes / 1024)} KiB{attachment.status === "mirrored" ? "" : ` · ${attachment.status}`}</span>
-              {attachment.downloadUrl ? <a className="inline-flex min-h-6 items-center font-medium text-(--text-link) hover:underline touch:min-h-11" href={attachment.downloadUrl}>Download</a> : null}
-              {attachment.error ? <span className="text-(--danger-fg)">{attachment.error}</span> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {item.deletedAt ? null : (
-        <MessageCards
-          message={{
-            messageKind: item.messageKind,
-            body: mentionsAsText(item.body, mentions),
-            fromLabel: agent ? (senderMember?.displayName ?? "Fixer") : senderLabel,
-            toLabel,
-            handoffStatus,
-            routerCandidates,
-          }}
-          onOpenThread={threadId ? () => on.openThread(threadId) : undefined}
-          review={reviewLabel ? { label: reviewLabel, onOpen: () => on.review(item) } : undefined}
-          reassignDisabled={busy}
-          onReassign={canReassign ? (actorId) => on.reassign(actorId, item) : undefined}
-        />
-      )}
-      {item.mirroredFrom && !item.deletedAt ? (
-        <p className="mt-0.5 text-[12px] text-(--muted-foreground-2)">
-          Mirrored from {item.mirroredFrom === "teams" ? "Teams" : "Slack"}. Edit or delete it there; it can't be changed here.
-        </p>
-      ) : null}
-      {item.sourceRunId && (
-        <WorkCard icon={CircleCheck} label="Result" status={{ tone: "ok", label: "Done" }} meta={`Completed run: ${item.sourceRunId}`}>
-          {(item.sourceArtifactRefs ?? []).length > 0 ? (
-            <ul aria-label="Result files" className="mt-2 flex flex-col gap-2">
-              {item.sourceArtifactRefs?.map((artifact) => (
-                <li key={`${item.messageId}-${artifact.index}`} className="flex min-w-0 flex-col items-start gap-1 text-[13px]">
-                  {item.sourceHandoffId ? (
-                    <>
-                      <a
-                        href={`/api/collaboration/rooms/${encodeURIComponent(roomId)}/handoffs/${encodeURIComponent(item.sourceHandoffId)}/artifacts/${artifact.index}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`}
-                        className="inline-flex min-h-6 max-w-full items-center wrap-anywhere font-medium text-(--text-link) hover:underline touch:min-h-11"
-                      >
-                        {artifact.path}
-                      </a>
-                      {artifact.artifactId && artifact.version && artifact.sha256 && (
-                        <ArtifactReviewControls
-                          key={JSON.stringify([workspaceId, roomId, item.sourceHandoffId, artifact.artifactId, artifact.version, artifact.sha256])}
-                          artifactUrl={`/api/collaboration/rooms/${encodeURIComponent(roomId)}/handoffs/${encodeURIComponent(item.sourceHandoffId)}/artifacts/${artifact.index}`}
-                          workspaceId={workspaceId}
-                        />
-                      )}
-                    </>
-                  ) : <span className="wrap-anywhere">{artifact.path}</span>}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </WorkCard>
-      )}
-      {item.messageKind === "shared_deliverable" && item.sourceArtifactRefs?.[0] && (
-        <div className="mt-1 w-full max-w-lg">
-          <DeliverablePreview
-            src={`/api/collaboration/rooms/${encodeURIComponent(roomId)}/shared-deliverables/${encodeURIComponent(item.messageId)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`}
-            path={item.sourceArtifactRefs[0].path}
-            bytes={item.sourceArtifactRefs[0].bytes}
-            downloadHref={`/api/collaboration/rooms/${encodeURIComponent(roomId)}/shared-deliverables/${encodeURIComponent(item.messageId)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`}
-          />
-        </div>
-      )}
-      {item.sourceSlackEventId && (
-        <details className="mt-0.5 max-w-full text-[12px] text-(--muted-foreground-2)">
-          <summary className="min-h-6 cursor-pointer touch:min-h-11">Slack source</summary>
-          <p className="wrap-anywhere">
-            Workspace {item.sourceSlackTeamId} · channel {item.sourceSlackChannelId} · thread {item.sourceSlackThreadTs} · event {item.sourceSlackEventId}
-          </p>
-        </details>
-      )}
-      <MessageReactions reactions={item.reactions} />
-      {replies > 0 ? (
-        <button type="button" onClick={() => on.openThread(item.messageId)} className="mt-0.5 inline-flex min-h-7 items-center rounded text-[12px] font-medium text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:min-h-11">
-          {plural(replies, "reply", "replies")}
-        </button>
-      ) : null}
-      {selected ? <p className="mt-0.5 text-[12px] font-medium text-(--text-link)">In the next task request</p> : null}
-      {own && !item.deletedAt && !item.sourceSlackEventId && !item.sourceRunId &&
-        slackLinks.map((link) => (
-            <button
-              key={`${item.messageId}-${link.linkId}`}
-              type="button"
-              disabled={busy || !link.outboundConfigured}
-              onClick={() => on.slackDelivery(item.messageId, link.linkId)}
-              className="mt-0.5 inline-flex min-h-6 items-center rounded text-right text-[12px] text-(--muted-foreground-2) underline-offset-2 hover:text-(--fg) hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:min-h-11"
-            >
-              {link.outboundConfigured
-                ? `Create Slack delivery intent for #${link.channelId} (not sent)`
-                : `Slack delivery disabled for #${link.channelId}`}
-            </button>
-          ))}
-    </MessageRow>
-  );
-});
 
 /** A workspace switch remounts all drafts, reads, and sockets before old content can paint. */
 export function CollaborationView(props: CollaborationViewProps = {}): JSX.Element {
@@ -989,8 +247,6 @@ function ScopedCollaborationView({
     for (const [messageId, { at }] of [...patches]) if (at <= startedAt) patches.delete(messageId);
     return { ...loaded, messages: addRoomMessages(loaded.messages, [...patches.values()].map(({ message }) => message)) };
   }, []);
-  const [presence, setPresence] = useState<Array<{ actorId: string; label: string; state: PresenceState }>>([]);
-  const [roomOwner, setRoomOwner] = useState("");
   const [openThreadId, setOpenThreadId] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -1060,16 +316,12 @@ function ScopedCollaborationView({
   const [deliverablePath, setDeliverablePath] = useState("reports/employee-summary.md");
   const [recipientActorId, setRecipientActorId] = useState("");
   const [parentHandoffId, setParentHandoffId] = useState("");
-  const [profiles, setProfiles] = useState<EmployeeProfile[]>([]);
-  const [computers, setComputers] = useState<PairedComputer[]>([]);
   const [workspaceRoster, setWorkspaceRoster] = useState<TeamWorkspaceDetail["members"] | null>(null);
   const [workspaceRosterUnavailable, setWorkspaceRosterUnavailable] = useState(false);
   const [executionTarget, setExecutionTarget] = useState("sandbox");
   const [personalExecutionMode, setPersonalExecutionMode] = useState(false);
   const [showTeamModels, setShowTeamModels] = useState(false);
   const [showSharedComputer, setShowSharedComputer] = useState(false);
-  /** The room that these answers are for, and what an invited person can use there. */
-  const [invitedTools, setInvitedTools] = useState({ roomId: "", textSessions: false, sharedComputer: false });
   const [showBootstrapVerification, setShowBootstrapVerification] = useState(false);
   const [personalGrant, setPersonalGrant] = useState<PersonalExecutionGrant | null>(null);
   const personalGrantIntent = useRef("");
@@ -1219,22 +471,7 @@ function ScopedCollaborationView({
     },
   });
 
-  const presenceScope = JSON.stringify([workspaceId ?? "default", activeRoomId]);
-  const [memberLastSeen, setMemberLastSeen] = useState<{ scope: string; seen: Record<string, number> }>({ scope: "", seen: {} });
-  useEffect(() => {
-    setMemberLastSeen((current) => {
-      const seen = current.scope === presenceScope ? { ...current.seen } : {};
-      let changed = current.scope !== presenceScope;
-      for (const viewer of realtime.viewers) {
-        if (viewer.actorKind !== "human") continue;
-        if (viewer.lastSeenAt > (seen[viewer.label] ?? 0)) {
-          seen[viewer.label] = viewer.lastSeenAt;
-          changed = true;
-        }
-      }
-      return changed ? { scope: presenceScope, seen } : current;
-    });
-  }, [presenceScope, realtime.viewers]);
+  const { presenceScope, memberLastSeen } = useMemberLastSeen({ workspaceId, activeRoomId, realtime });
 
   useLayoutEffect(() => {
     clearRoomDrafts();
@@ -1474,32 +711,7 @@ function ScopedCollaborationView({
     };
   }, [activeRoomId, api, isCurrentRoomRead, loseRoomAccess, roomListTab, workspaceId, workspaceLive, mergeRoomList, mergeRoomDetail]);
 
-  useEffect(() => {
-    if (!activeRoomId) return;
-    let cancelled = false;
-    const loadPresence = () => {
-      void api<{ presence?: Array<{ actorId: string; label: string; state: PresenceState }> }>(
-        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/presence`,
-      )
-        .then((body) => {
-          if (!cancelled && Array.isArray(body.presence)) setPresence(body.presence);
-        })
-        .catch(() => {});
-      void api<{ tasks?: Array<{ ownerActorId?: string; status?: string }> }>(
-        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/tasks`,
-      )
-        .then((body) => {
-          if (cancelled || !Array.isArray(body.tasks)) return;
-          const open = body.tasks.find((task) => task.status !== "done" && task.ownerActorId);
-          setRoomOwner(open?.ownerActorId ?? "");
-        })
-        .catch(() => {});
-    };
-    loadPresence();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeRoomId, api]);
+  const { presence, roomOwner } = useRoomPresence(api, activeRoomId);
 
   useEffect(() => { void refreshUnread(); }, [refreshUnread]);
   // Opening a room, returning to the page, or a poll can put unread messages on screen
@@ -1513,40 +725,7 @@ function ScopedCollaborationView({
   useEffect(() => { enteringRoom.current = openedRoomId && chatOnScreen && openRoomIsUnread.current ? openedRoomId : ""; }, [openedRoomId, chatOnScreen]);
   useEffect(() => { if (openRoomUnread) void refreshUnread(); }, [refreshUnread, openRoomUnread]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void api<{ agents: EmployeeProfile[] }>("/api/custom-agents")
-      .then((result) => {
-        if (!cancelled) setProfiles(result.agents);
-      })
-      .catch(() => {
-        // Profile listing is ancillary: room reading remains available.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [api]);
-
-  // The server lists computers only for the people who run this installation.
-  useEffect(() => {
-    if (!canStartRuns) return;
-    let cancelled = false;
-    void api<{ computers?: PairedComputer[] }>("/api/computers")
-      .then((result) => {
-        if (!cancelled)
-          setComputers(
-            (result.computers ?? []).filter(
-              (item) => typeof item.machineId === "string" && typeof item.hostname === "string",
-            ),
-          );
-      })
-      .catch(() => {
-        if (!cancelled) setComputers([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [api, canStartRuns]);
+  const { profiles, computers } = useWorkspaceDirectory(api, canStartRuns);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -1881,26 +1060,8 @@ function ScopedCollaborationView({
     (member) => member.role === "owner" && member.userId === detail?.currentUserId,
   );
   const canManageMembers = detail?.canManageMembers ?? ownsRoom;
-  // Funded sessions and the shared computer are for invited people too, but only when somebody set them up.
   const workTabOpen = detailsOpen && detailTab === "work";
-  useEffect(() => {
-    if (canStartRuns || !workspaceId || !workTabOpen || !activeRoomId.startsWith("room_") || !currentUserId) return;
-    const controller = new AbortController();
-    const usable = (read: () => Promise<boolean>) => Promise.resolve().then(read).catch(() => false);
-    void Promise.all([
-      usable(async () => (await new TeamModelClient(workspaceId, activeRoomId, currentUserId).state(controller.signal)).grants.length > 0),
-      usable(async () => {
-        const state = await new SharedComputerClient({ workspaceId, roomId: activeRoomId, actorId: currentUserId }).state(controller.signal);
-        return state.available || state.sessions.length > 0;
-      }),
-    ]).then(([textSessions, sharedComputer]) => {
-      if (!controller.signal.aborted) setInvitedTools({ roomId: activeRoomId, textSessions, sharedComputer });
-    });
-    return () => controller.abort();
-  }, [canStartRuns, workspaceId, workTabOpen, activeRoomId, currentUserId]);
-  const invitedHere = invitedTools.roomId === activeRoomId ? invitedTools : null;
-  const canUseTextSessions = canStartRuns || Boolean(invitedHere?.textSessions);
-  const canUseSharedComputer = canStartRuns || Boolean(invitedHere?.sharedComputer);
+  const { canUseTextSessions, canUseSharedComputer } = useInvitedTools({ canStartRuns, workspaceId, workTabOpen, activeRoomId, currentUserId });
   /** The whole team, so that two people with one name also show their address. */
   const roster = useMemo(() => mentionDirectory((workspaceRoster ?? []).map(({ userId, displayName }) => ({ actorId: `human:${userId}`, actorKind: "human", displayName: displayName ?? "", userId }))), [workspaceRoster]);
   const peerName = (userId: string) => mentionTarget(roster, `@user:${userId}`)?.label ?? personName(userId);
@@ -2048,19 +1209,6 @@ function ScopedCollaborationView({
     });
   };
 
-  const linkSlackSource = () => {
-    if (!activeRoomId || !selectedSlackSource) return;
-    const [teamId, channelId, threadTs] = selectedSlackSource.split("|");
-    if (!teamId || !channelId || !threadTs) return;
-    void mutate(async () => {
-      await api(
-        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/slack-links`,
-        request("POST", { teamId, channelId, threadTs }),
-      );
-      setSelectedSlackSource("");
-    });
-  };
-
   const queueSlackDeliveryIntent = (messageId: string, linkId: string) => {
     if (!activeRoomId) return;
     void mutate(async () => {
@@ -2069,16 +1217,6 @@ function ScopedCollaborationView({
         request("POST", { linkId }),
       );
     });
-  };
-
-  const approveSlackDeliveryIntent = (intentId: string) => {
-    if (!activeRoomId) return;
-    void mutate(() =>
-      api(
-        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/slack-delivery/${encodeURIComponent(intentId)}/approve`,
-        request("POST", {}),
-      ),
-    );
   };
 
   const reactToMessage = (messageId: string) => {
@@ -2621,15 +1759,7 @@ function ScopedCollaborationView({
                   onPointerLeave={() => realtime.publishCursor(null)}
                   onPointerCancel={() => realtime.publishCursor(null)}
                 >
-                  {showCursors ? (
-                    <div aria-hidden="true" data-testid="collaboration-cursors" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-                      {realtime.viewers.map((viewer) => {
-                        const cursor = viewer.cursor;
-                        if (!cursor || viewer.viewerId === realtime.viewerId || viewer.label === detail.currentUserId) return null;
-                        return <div key={viewer.viewerId} data-room-cursor-viewer={viewer.viewerId} className="absolute text-(--accent)" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}><svg aria-hidden="true" width="16" height="19" viewBox="0 0 16 19" className="block"><path d="M1 1V14L5 10L8 17L11 15L7 9H14Z" fill="currentColor" stroke="var(--card)" strokeWidth="1" /></svg><span className="ml-3 block max-w-40 truncate rounded-md border border-(--border-1) bg-(--popover) px-1.5 py-0.5 text-[12px] text-(--fg)">{personName(viewer.label)}</span></div>;
-                      })}
-                    </div>
-                  ) : null}
+                  {showCursors ? <RoomCursors realtime={realtime} currentUserId={detail.currentUserId} personName={personName} /> : null}
                   {messageSource?.roomId === detail.room.roomId && !linkedMessage ? (
                     <p role="status" className="shrink-0 px-4 py-2 text-sm text-(--muted-foreground-1)">This message isn't in the available conversation history.</p>
                   ) : null}
@@ -2655,23 +1785,7 @@ function ScopedCollaborationView({
                         if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0 && olderLoad !== "failed") void loadOlderMessages();
                       }}
                     >
-                      {conversation.length > 0 && (olderCursor ? (
-                        <div className="flex flex-col items-center gap-1">
-                          <button
-                            type="button"
-                            className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:text-(--muted-foreground-2)"
-                            disabled={olderLoad === "loading"}
-                            onClick={() => void loadOlderMessages()}
-                          >
-                            {olderLoad === "loading" ? "Loading earlier messages…" : olderLoad === "failed" ? "Try loading earlier messages again" : "Load earlier messages"}
-                          </button>
-                          {olderLoad === "failed" ? <p role="alert" className="text-xs text-(--danger-fg)">Earlier messages couldn't be loaded.</p> : null}
-                        </div>
-                      ) : (
-                        <p data-testid="conversation-start" className="text-center text-xs text-(--muted-foreground-3)">
-                          Beginning of conversation
-                        </p>
-                      ))}
+                      {conversation.length > 0 && <EarlierMessages olderCursor={olderCursor} olderLoad={olderLoad} loadOlderMessages={loadOlderMessages} />}
                       {timeline.map((item, index) => {
                         const previous = timeline[index - 1];
                         const startsDay = !previous || messageDayKey(previous.createdAt) !== messageDayKey(item.createdAt);
@@ -2863,60 +1977,17 @@ function ScopedCollaborationView({
                         </ul>
                       ) : null}
                       {canManageMembers && (
-                        <form onSubmit={inviteMember} className="mt-3 flex gap-2">
-                          {workspaceId ? (
-                            <select
-                              ref={inviteField}
-                              aria-label="Workspace member"
-                              value={inviteUserId}
-                              onChange={(event) => setInviteUserId(event.target.value)}
-                              disabled={!workspaceRoster || busy}
-                              className="min-h-11 min-w-0 flex-1 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
-                            >
-                              <option value="">
-                                {workspaceRosterUnavailable
-                                  ? "Member list unavailable"
-                                  : !workspaceRoster
-                                    ? "Loading workspace members…"
-                                    : "Choose a workspace member"}
-                              </option>
-                              {(workspaceRoster ?? [])
-                                .filter(
-                                  (candidate) =>
-                                    !members.some(
-                                      (member) =>
-                                        member.actorKind === "human" &&
-                                        member.userId === candidate.userId,
-                                    ),
-                                )
-                                .map((candidate) => (
-                                  <option key={candidate.userId} value={candidate.userId}>
-                                    {memberIdentityLabel(candidate.displayName, candidate.userId)} · {candidate.role}
-                                  </option>
-                                ))}
-                            </select>
-                          ) : (
-                            <input
-                              ref={inviteField}
-                              aria-label="Member user ID or email"
-                              value={inviteUserId}
-                              onChange={(event) => setInviteUserId(event.target.value)}
-                              placeholder="User ID or email"
-                              className="min-h-11 min-w-0 flex-1 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
-                            />
-                          )}
-                          <button
-                            type="submit"
-                            disabled={
-                              busy ||
-                              !inviteUserId.trim() ||
-                              Boolean(workspaceId && !workspaceRoster)
-                            }
-                            className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
-                          >
-                            Invite
-                          </button>
-                        </form>
+                        <RoomInviteForm
+                          workspaceId={workspaceId}
+                          members={members}
+                          workspaceRoster={workspaceRoster}
+                          workspaceRosterUnavailable={workspaceRosterUnavailable}
+                          inviteField={inviteField}
+                          inviteUserId={inviteUserId}
+                          setInviteUserId={setInviteUserId}
+                          inviteMember={inviteMember}
+                          busy={busy}
+                        />
                       )}
                       {workspaceId && workspaceRosterUnavailable && (
                         <p className="mt-2 text-xs text-(--muted-foreground-2)">
@@ -2969,112 +2040,28 @@ function ScopedCollaborationView({
                     </TabsPanel>
 
                     <TabsPanel value="context" id="collaboration-panel-context" keepMounted className="p-3">
-                      <h3 className="mb-2 text-xs font-semibold">Shared room notes</h3>
-                      <p className="mb-2 text-[12px] text-(--muted-foreground-2)">
-                        Notes are visible to this room’s members. Select up to eight for the next
-                        handoff; their exact versions are included in human approval.
-                      </p>
-                      <ul aria-label="Shared room notes" className="flex flex-col gap-2">
-                        {(detail.memory ?? [])
-                          .filter((note) => note.revokedAt === null)
-                          .map((note) => (
-                            <li
-                              key={note.id}
-                              className="rounded-lg border border-(--border-1) p-3 text-[12px]"
-                            >
-                              <label className="flex items-start gap-2">
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Use shared note ${note.title} in next handoff`}
-                                  checked={selectedMemoryIds.includes(note.id)}
-                                  disabled={
-                                    busy ||
-                                    (!selectedMemoryIds.includes(note.id) &&
-                                      selectedMemoryIds.length >= 8)
-                                  }
-                                  onChange={(event) => {
-                                    setSelectedMemoryIds((current) =>
-                                      event.target.checked
-                                        ? [...current, note.id]
-                                        : current.filter((id) => id !== note.id),
-                                    );
-                                    setHandoffRequestId("");
-                                  }}
-                                />
-                                <span className="min-w-0 wrap-break-word font-semibold">
-                                  {note.title} · v{note.version}
-                                </span>
-                              </label>
-                              <p className="mt-1 whitespace-pre-wrap wrap-break-word">{note.content}</p>
-                              <p className="mt-1 text-(--muted-foreground-2)">
-                                Shared by {personLabel(note.createdByUserId)}
-                              </p>
-                              {(ownsRoom ||
-                                note.createdByUserId === detail.currentUserId) && (
-                                <button
-                                  type="button"
-                                  aria-label={`Revoke shared note ${note.title}`}
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void mutate(() =>
-                                      api(
-                                        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/memory/${encodeURIComponent(note.id)}`,
-                                        request("DELETE", { version: note.version }),
-                                      ),
-                                    )
-                                  }
-                                  className="mt-1 min-h-11 px-2 text-(--danger-fg) disabled:opacity-50"
-                                >
-                                  Revoke
-                                </button>
-                              )}
-                            </li>
-                          ))}
-                      </ul>
-                      <form
-                        className="mt-2 flex flex-col gap-2"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          if (!memoryTitle.trim() || !memoryContent.trim()) return;
-                          void mutate(async () => {
-                            await api(
-                              `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/memory`,
-                              request("POST", {
-                                id: `ctx_${crypto.randomUUID()}`,
-                                title: memoryTitle.trim(),
-                                content: memoryContent.trim(),
-                              }),
-                            );
-                            setMemoryTitle("");
-                            setMemoryContent("");
-                          });
-                        }}
-                      >
-                        <input
-                          aria-label="Shared note title"
-                          value={memoryTitle}
-                          onChange={(event) => setMemoryTitle(event.target.value)}
-                          maxLength={120}
-                          placeholder="Shared note title"
-                          className="min-h-11 min-w-0 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
-                        />
-                        <textarea
-                          aria-label="Shared note content"
-                          value={memoryContent}
-                          onChange={(event) => setMemoryContent(event.target.value)}
-                          maxLength={4000}
-                          rows={3}
-                          placeholder="Context to share with this room"
-                          className="min-h-11 min-w-0 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
-                        />
-                        <button
-                          type="submit"
-                          disabled={busy || !memoryTitle.trim() || !memoryContent.trim()}
-                          className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
-                        >
-                          Share note with room
-                        </button>
-                      </form>
+                      <RoomNoteList
+                        detail={detail}
+                        activeRoomId={activeRoomId}
+                        ownsRoom={ownsRoom}
+                        busy={busy}
+                        personLabel={personLabel}
+                        selectedMemoryIds={selectedMemoryIds}
+                        setSelectedMemoryIds={setSelectedMemoryIds}
+                        setHandoffRequestId={setHandoffRequestId}
+                        api={api}
+                        mutate={mutate}
+                      />
+                      <RoomNoteForm
+                        activeRoomId={activeRoomId}
+                        busy={busy}
+                        memoryTitle={memoryTitle}
+                        setMemoryTitle={setMemoryTitle}
+                        memoryContent={memoryContent}
+                        setMemoryContent={setMemoryContent}
+                        api={api}
+                        mutate={mutate}
+                      />
                     </TabsPanel>
 
                     <TabsPanel value="coordination" id="collaboration-panel-coordination" className="p-3">
@@ -3088,115 +2075,16 @@ function ScopedCollaborationView({
                     </TabsPanel>
 
                     <TabsPanel value="slack" id="collaboration-panel-slack" keepMounted className="p-3">
-                      <h3 className="mb-2 text-xs font-semibold">Slack thread continuity</h3>
-                      <p className="mb-2 text-[12px] text-(--muted-foreground-2)">
-                        Only Slack threads allowed by the configured owner and audience policy
-                        appear here. Linking shares that exact thread with authorized room members.
-                        Sending a room message to Slack requires separate approval.
-                      </p>
-                      {ownsRoom && (
-                        <div className="flex gap-2">
-                          <select
-                            aria-label="Verified Slack thread"
-                            value={selectedSlackSource}
-                            onChange={(event) => setSelectedSlackSource(event.target.value)}
-                            className="min-h-11 min-w-0 flex-1 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
-                          >
-                            <option value="">Select observed thread</option>
-                            {(detail.slackSources ?? [])
-                              .filter((source) => !source.mappedRoomId)
-                              .map((source) => (
-                                <option
-                                  key={`${source.teamId}|${source.channelId}|${source.threadTs}`}
-                                  value={`${source.teamId}|${source.channelId}|${source.threadTs}`}
-                                >
-                                  {source.teamId} / {source.channelId} / {source.threadTs}
-                                </option>
-                              ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={busy || !selectedSlackSource}
-                            onClick={linkSlackSource}
-                            className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
-                          >
-                            Link
-                          </button>
-                        </div>
-                      )}
-                      <ul className="mt-2 flex flex-col gap-1 text-[12px]">
-                        {(detail.slackLinks ?? []).map((link) => (
-                          <li key={link.linkId} className="rounded-lg border border-(--border-1) p-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="break-all">
-                                {link.status}: {link.teamId}/{link.channelId}/{link.threadTs}
-                              </span>
-                              {ownsRoom && link.status === "active" && (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void mutate(() =>
-                                      api(
-                                        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/slack-links/${encodeURIComponent(link.linkId)}`,
-                                        { method: "DELETE" },
-                                      ),
-                                    )
-                                  }
-                                  className="min-h-11 shrink-0 px-2 text-(--danger-fg)"
-                                >
-                                  Revoke
-                                </button>
-                              )}
-                            </div>
-                            {link.status === "active" && (
-                              <p className="mt-1 text-(--muted-foreground-2)">
-                                {link.outboundConfigured
-                                  ? "Room messages can create delivery intents; no Slack message is sent."
-                                  : "Outbound delivery is disabled; configure the existing Slack approvals channel to create an intent."}
-                              </p>
-                            )}
-                          </li>
-                        ))}
-                        {(detail.slackLinks ?? []).length === 0 && (
-                          <li className="text-(--muted-foreground-2)">No Slack threads linked.</li>
-                        )}
-                      </ul>
-                      {(detail.slackDeliveryIntents ?? []).length > 0 && (
-                        <ul
-                          aria-label="Slack delivery intents"
-                          className="mt-2 flex flex-col gap-1 text-[12px]"
-                        >
-                          {detail.slackDeliveryIntents?.map((intent) => (
-                            <li key={intent.intentId}>
-                              <p className="whitespace-pre-wrap wrap-break-word">
-                                Approved content: {intent.content}
-                              </p>
-                              <span>
-                                Delivery {intent.deliveryStatus} · #{intent.channelId}
-                                {intent.receiptTs ? ` · Slack receipt ${intent.receiptTs}` : ""}
-                                {intent.deliveryStatus === "unknown"
-                                  ? " · outcome unknown; not retried"
-                                  : ""}
-                              </span>
-                              {detail.canApproveSlackOutbox &&
-                                detail.slackOutboxEnabled &&
-                                intent.status === "pending" &&
-                                intent.deliveryStatus === "awaiting_approval" && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => approveSlackDeliveryIntent(intent.intentId)}
-                                    className="ml-2 min-h-11 px-2 underline disabled:opacity-50"
-                                  >
-                                    Approve and send
-                                  </button>
-                                )}
-                              {intent.outcomeDetail && <p>{intent.outcomeDetail}</p>}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      <SlackThreadsPanel
+                        detail={detail}
+                        activeRoomId={activeRoomId}
+                        ownsRoom={ownsRoom}
+                        busy={busy}
+                        selectedSlackSource={selectedSlackSource}
+                        setSelectedSlackSource={setSelectedSlackSource}
+                        api={api}
+                        mutate={mutate}
+                      />
                     </TabsPanel>
 
                     <TabsPanel value="work" id="collaboration-panel-work" keepMounted className="p-3">
@@ -3389,138 +2277,27 @@ function ScopedCollaborationView({
                         </button>
                         {!task.trim() || !recipientActorId ? <p className="text-[12px] text-(--muted-foreground-2)">Write the task and choose who gets it.</p> : null}
                       </form>
-                      <ul className="mt-3 flex flex-col gap-2">
-                        {detail.handoffs.map((handoff) => (
-                          <li
-                            key={handoff.handoffId}
-                            id={handoffElementId(workspaceId, activeRoomId, handoff.handoffId)}
-                            tabIndex={-1}
-                            className="rounded-lg border border-(--border-1) p-3 text-[12px] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <strong className="truncate">{handoff.taskId}</strong>
-                              <span>{handoff.status}</span>
-                            </div>
-                            <p className="mt-1 wrap-break-word text-(--muted-foreground-2)">
-                              {memberLabel(members.find((member) => member.actorId === handoff.senderActorId), "Former member")}
-                              {" handed to @"}{memberLabel(members.find((member) => member.actorId === handoff.recipientActorId), "Former member")}
-                            </p>
-                            {handoff.humanRequest && (
-                              <div className="my-2 border-t border-(--border-1) pt-2">
-                                <p className="font-semibold">Human assignment</p>
-                                <p className="mt-1 wrap-break-word">Assigned to {memberLabel(members.find((member) => member.actorId === handoff.recipientActorId), "Former member")}</p>
-                                <section aria-label="Assignment instructions"><p className="mt-1 whitespace-pre-wrap wrap-break-word">{handoff.humanRequest.instructions}</p></section>
-                                <p className="mt-1 wrap-break-word text-(--muted-foreground-2)">Requested by {personLabel(handoff.humanRequest.requestedByUserId)} · {handoff.humanRequest.messageCount} messages · {handoff.humanRequest.noteCount} notes</p>
-                                {handoff.humanRequest.messageCount + handoff.humanRequest.noteCount > 0 && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2">Frozen assignment context</summary><p className="whitespace-pre-wrap wrap-break-word">{handoff.humanRequest.task}</p></details>}
-                                <p className="mt-1 break-all font-mono text-[12px] text-(--muted-foreground-2)">SHA-256 {handoff.humanRequest.digest}</p>
-                              </div>
-                            )}
-                            {handoff.execution?.unavailable && !handoff.approvalId && <p className="my-2 text-(--muted-foreground-2)">Assignment context is unavailable. A source or membership changed.</p>}
-                            {(() => {
-                              const chain = describeHandoffChain(detail.handoffs, handoff.handoffId, members);
-                              return (
-                                <div className="mt-1 text-(--muted-foreground-2)">
-                                  <ol aria-label="Handoff chain" className="flex flex-col gap-0.5">
-                                    {chain.earlierHopsHidden && <li className="text-(--muted-foreground-2)">Earlier handoffs are not shown</li>}
-                                    {chain.hops.map((hop, index) => (
-                                      <li key={hop.handoffId} className="wrap-break-word">
-                                        {index + 1}. {hopParticipantLabel(hop.from)} → {hopParticipantLabel(hop.to)} · {hop.status}
-                                      </li>
-                                    ))}
-                                  </ol>
-                                  <p className="mt-0.5">{handoffsLeftLabel(chain.left)} · a person sends each handoff</p>
-                                </div>
-                              );
-                            })()}
-                            {handoff.approvalId && (
-                              <div className="mt-1 border-t border-(--border-1) pt-1">
-                                <p>Approval: {handoff.execution?.approvalStatus ?? "unknown"}</p>
-                                {handoff.execution?.runStatus && (
-                                  <p>Run: {handoff.execution.runStatus}</p>
-                                )}
-                                {handoff.execution?.error && (
-                                  <p className="min-h-11 px-2 text-(--danger-fg)">
-                                    {handoff.execution.error}
-                                  </p>
-                                )}
-                                {handoff.execution?.summary && (
-                                  <p className="whitespace-pre-wrap">{handoff.execution.summary}</p>
-                                )}
-                                {handoff.execution?.pullUrl && (
-                                  <a
-                                    href={handoff.execution.pullUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="underline"
-                                  >
-                                    View pull request
-                                  </a>
-                                )}
-                                {handoff.execution?.unavailable && (
-                                  <p>Run status is temporarily unavailable.</p>
-                                )}
-                              </div>
-                            )}
-                            {handoff.status === "active" && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  void mutate(() =>
-                                    api(
-                                      `/api/collaboration/handoffs/${encodeURIComponent(handoff.handoffId)}/cancel`,
-                                      request("POST", {}),
-                                    ),
-                                  )
-                                }
-                                className="mt-1 min-h-11 px-2 text-(--danger-fg)"
-                              >
-                                Take it back
-                              </button>
-                            )}
-                            {handoff.status === "active" && handoff.approvalId && handoff.execution?.approvalStatus === "pending" && renderApproval?.({ ...handoff, roomId: activeRoomId }, () => void refresh(activeRoomId))}
-                          </li>
-                        ))}
-                        {detail.handoffs.length === 0 && (
-                          <li className="text-[12px] text-(--muted-foreground-2)">No handoffs yet.</li>
-                        )}
-                      </ul>
+                      <RoomHandoffList
+                        detail={detail}
+                        workspaceId={workspaceId}
+                        activeRoomId={activeRoomId}
+                        members={members}
+                        personLabel={personLabel}
+                        busy={busy}
+                        renderApproval={renderApproval}
+                        refresh={refresh}
+                        api={api}
+                        mutate={mutate}
+                      />
                     </TabsPanel>
                     <TabsPanel value="execution" id="collaboration-panel-execution" keepMounted className="p-3">
-                      <h3 className="mb-2 text-xs font-semibold">Shared execution</h3>
-                      <p className="mb-3 text-xs text-(--muted-foreground-2)">
-                        Read-only activity from approved room tasks. Computer control and private
-                        employee sessions are not shared here.
-                      </p>
-                      {detailTab === "execution" &&
-                        detail.handoffs.map((handoff) => (
-                          <div
-                            key={handoff.handoffId}
-                            className="mb-3 min-w-0 rounded-md border border-(--border-1) p-3"
-                          >
-                            <h4 className="mb-2 wrap-break-word text-xs font-semibold">
-                              {handoff.taskId}
-                            </h4>
-                            {hasApprovedRoomRun(handoff) && renderExecution ? (
-                              renderExecution({ ...handoff, roomId: activeRoomId })
-                            ) : (
-                              <p className="text-xs text-(--muted-foreground-2)">
-                                {handoff.execution?.unavailable
-                                  ? "Run activity is unavailable for this room."
-                                  : hasApprovedRoomRun(handoff)
-                                    ? "Live execution view is not available in this surface."
-                                    : handoff.execution?.approvalStatus === "approved"
-                                      ? "Run activity has not been verified."
-                                      : "Waiting for a human-approved run."}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      {detail.handoffs.length === 0 && (
-                        <p className="text-xs text-(--muted-foreground-2)">
-                          {canStartRuns ? "Request employee work to create an approval and share its results here." : "Results of approved employee work in this chat show here."}
-                        </p>
-                      )}
+                      <SharedExecutionPanel
+                        detail={detail}
+                        activeRoomId={activeRoomId}
+                        shown={detailTab === "execution"}
+                        canStartRuns={canStartRuns}
+                        renderExecution={renderExecution}
+                      />
                     </TabsPanel>
                   </div>
                 </Tabs>
