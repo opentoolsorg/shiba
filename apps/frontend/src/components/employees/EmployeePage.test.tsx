@@ -329,7 +329,7 @@ describe("EmployeePage", () => {
       const line = "Next step: Connect one app";
       const start = { aiReady: true, firstResult: true, appConnected: false, hasEmployee: true, employeeAnswered: true, invited: false, managers: [], guidance: { instructions: false, voice: false }, starterEmployees: {} };
       /** `answers` says for each message whether the AI answers it. The chat already has an older answer. */
-      function openChat(answers: boolean[], manages = true) {
+      function openChat(answers: boolean[], manages = true, code = "busy") {
         const messages = [{ id: "m1", conversationId: "default", role: "user", content: "Earlier", createdAt: 1 }, { id: "m2", conversationId: "default", role: "assistant", content: "Earlier answer", createdAt: 2 }];
         const execution = { id: "run_1", conversationId: "default", mode: "chat", status: "completed", checkpoint: "terminal", createdAt: 1, updatedAt: 1 };
         const starts: string[] = [];
@@ -340,14 +340,14 @@ describe("EmployeePage", () => {
           if (path.includes("/runtime/state")) return Response.json({ conversationId: "default", messages, memories: [], executions: [execution] });
           if (path === "/api/employee-tools/approvals") return Response.json({ approvals: [] });
           if (path.endsWith("/start")) { starts.push(path); return Response.json({ start }); }
-          if (!answers.shift()) return Response.json({ error: "The AI provider is busy.", code: "busy" }, { status: 503 });
+          if (!answers.shift()) return Response.json({ error: "The AI provider is busy.", code }, { status: 503 });
           const content = (JSON.parse(String(init?.body)) as { message: string }).message;
           const answer = { id: `a${messages.length}`, conversationId: "default", role: "assistant", content: `Answer to ${content}`, createdAt: 4 };
           messages.push({ id: `u${messages.length}`, conversationId: "default", role: "user", content, createdAt: 3 }, answer);
           return new Response(`data: ${JSON.stringify({ type: "done", execution, message: answer, answer: answer.content })}\n\n`, { headers: { "content-type": "text/event-stream" } });
         }));
         const setup = manages ? { workspaceId: teamWorkspace, actorId: "owner@example.test", onOpenHome: vi.fn() } : null;
-        render(<TeamSetupProvider value={setup}><Page employee={linked} workspaceId={teamWorkspace} workspaceMembers={[owner]} section="chat" onChat={vi.fn()} /></TeamSetupProvider>);
+        render(<TeamSetupProvider value={setup}><Page employee={linked} workspaceId={teamWorkspace} workspaceMembers={[owner]} section="chat" onChat={vi.fn()} onOpenAiSettings={vi.fn()} /></TeamSetupProvider>);
         return starts;
       }
 
@@ -372,6 +372,13 @@ describe("EmployeePage", () => {
         expect(starts).toEqual([]);
         await type("Two");
         expect(await screen.findByText(line)).toBeTruthy();
+      });
+
+      it.each([["an owner or admin", true, 1], ["a member", false, 0]] as const)("leads %s to the AI settings after a refused key", async (_name, manages, buttons) => {
+        openChat([false], manages, "bad_key");
+        await type("One");
+        await screen.findByRole("alert");
+        expect(screen.queryAllByRole("button", { name: "Open AI settings" })).toHaveLength(buttons);
       });
 
       it("never shows to a member", async () => {

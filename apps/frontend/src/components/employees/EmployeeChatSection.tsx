@@ -53,6 +53,7 @@ export function EmployeeChatSection({ employee, employees = [], workspaceId, wor
           onSent={(text) => { asked.current = text; }}
           beforeComposer={answered ? <NextSetupStep /> : undefined}
           onTurnEnd={() => void endTurn()}
+          onOpenAiSettings={setup ? onOpenAiSettings : undefined}
         />
       </div>
     </ComposerModelGateProvider>
