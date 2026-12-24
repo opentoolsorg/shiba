@@ -1,7 +1,8 @@
 ---
-import { File02Icon, Note01Icon, SquareLock02Icon, UserGroupIcon } from '@hugeicons/core-free-icons';
-import Crew from '../components/crew/Crew.astro';
+import { SquareLock02Icon } from '@hugeicons/core-free-icons';
 import Film from '../components/film/Film.astro';
+import BrainBeforeAfter from '../components/marketing/BrainBeforeAfter.astro';
+import BrainMap from '../components/marketing/BrainMap.astro';
 import EngineerPanel from '../components/marketing/EngineerPanel.astro';
 import SalesPage from '../components/marketing/SalesPage.astro';
 import { BRAIN_FILM } from '../data/films';
@@ -15,14 +16,7 @@ const steps = [
 	{ title: 'You accept it', text: 'Each fact that it finds waits for you. Accept it, correct it, or dismiss it.' },
 	{ title: 'Employees look it up', text: 'An AI employee can read the record, with the source and the date of each fact.' },
 ];
-const sources = [
-	{ name: 'Workspace files', icon: File02Icon },
-	{ name: 'Notes', icon: Note01Icon },
-	{ name: 'Slack channels', logo: 'slack-icon.svg' },
-	{ name: 'Teams channels', logo: 'microsoft-teams.svg' },
-	{ name: 'Meeting summaries that you keep', icon: UserGroupIcon },
-];
-// Made-up records. The kinds and the fact names are the ones in packages/shared/src/brain.ts.
+// Made-up records, the same ones as on the map. `to` marks a fact that points to another record.
 const records = [
 	{ kind: 'Project', name: 'Autumn launch', tint: 'marketing', facts: [
 		{ label: 'Deadline', value: '14 November', from: 'Launch meeting notes · 28 October' },
@@ -30,37 +24,33 @@ const records = [
 	] },
 	{ kind: 'Person', name: 'Ben', tint: 'engineering', facts: [
 		{ label: 'Role', value: 'Operations lead', from: 'Team plan · 2 October' },
-		{ label: 'Owns', value: 'Autumn launch', from: 'Team plan · 2 October' },
+		{ label: 'Owns', value: 'Autumn launch', from: 'Team plan · 2 October', to: true },
 	] },
 	{ kind: 'Customer', name: 'Linden Studio', tint: 'support', facts: [
 		{ label: 'Contact', value: 'Ada, for orders', from: 'Call summary · 21 October' },
-		{ label: 'Decision', value: 'One invoice a month', from: 'Call summary · 21 October' },
+		{ label: 'Customer of', value: 'Store team', from: 'Store channel in Teams · 12 October', to: true },
 	] },
-	{ kind: 'Team', name: 'Store team', tint: 'research', facts: [
-		{ label: 'Decision', value: 'Answer returns in two days', from: '#store in Slack · 12 October' },
-		{ label: 'Status', value: 'Hiring one person', from: 'Team plan · 2 October' },
+	{ kind: 'Person', name: 'Mina', tint: 'engineering', facts: [
+		{ label: 'Reports to', value: 'Ben', from: 'Team plan · 2 October', to: true },
+		{ label: 'Works on', value: 'Linden Studio', from: '#clients in Slack · 12 October', to: true },
 	] },
 ];
-const asks = [
-	{ q: 'When is the autumn launch?', a: '14 November.', from: 'Launch meeting notes', coat: 'marketing' },
-	{ q: 'Who do I ask about an order from Linden Studio?', a: 'Ada.', from: 'Call summary', coat: 'support' },
-	{ q: 'Who owns the autumn launch?', a: 'Ben, the operations lead.', from: 'Team plan', coat: 'operations' },
-	{ q: 'What did we decide about returns?', a: 'Answer them in two days.', from: '#store in Slack', coat: 'research' },
-] as const;
 // Keep this list true to the code: docs/architecture/company-brain.md in the repository.
 const limits = [
 	'It is off by default. The person who runs your Shiba turns it on.',
 	'Finding facts uses the Workers AI of your installation. It cannot use your own model key yet.',
 	'It can miss a fact or get one wrong. We have not measured how often, so check each one.',
 	'It reads files, notes, meeting summaries and linked chat channels. It does not read your other apps yet.',
-	'People who join a team workspace can review facts, but they cannot chat with an AI employee there yet.',
+	'A private chat with one AI employee cannot read it yet. The main Shiba chat can.',
+	'It reads a file or note that you save after you turn it on. Save an older one again.',
 	'A fact is only information. It never starts a job, and it never approves one.',
 ];
 const questions = [
 	{ q: 'What is a company brain?', a: 'It is one place for the facts about your people, projects, customers and teams. Each fact has a source and a date, so you can check it.' },
-	{ q: 'How is it different from a wiki?', a: 'Nobody has to write the pages first. Shiba finds facts in the files, notes and chats that you already have. You accept them, and a newer fact moves the old one to the past.' },
+	{ q: 'How is it different from a wiki?', a: 'Nobody has to write the pages first. Shiba finds facts in your files, notes and chats. You accept them, and a newer fact moves the old one to the past.' },
 	{ q: 'Do I have to accept every fact?', a: 'At the start, yes. An owner or admin can then trust a shared file, note or channel, and new facts from it can skip the review. A fact that does not agree with an accepted one still waits for a person.' },
 	{ q: 'Who can see a fact?', a: 'Only people who can open its source. A fact from a private note stays private.' },
+	{ q: 'Can other AI tools read it?', a: 'Yes. Claude Code and other tools that use MCP can look up facts with an access token. They cannot add, change or accept a fact.' },
 	{ q: 'Can I use it today?', a: 'It is in early access and off by default. If you run Shiba yourself, you can turn it on now. If you do not, join the early access list.' },
 ];
 const schema = [
@@ -84,31 +74,30 @@ const schema = [
 >
 	<div class="wrap">
 		<p class="stage-note"><span class="tag">Early access</span> Off by default. Not live for customers yet.</p>
-		<Film class="bigfilm" spec={BRAIN_FILM} tint="var(--tint-research)" />
-		<p class="fine filmnote">The names and dates on this page are made up. The screens are simplified.</p>
+		<BrainMap />
+		<p class="fine filmnote">The names and dates on this page are made up. Shiba keeps these links as facts on each page. It does not draw this map yet.</p>
 	</div>
 
-	<section aria-label="The three steps">
-		<div class="wrap split3">{steps.map((step) => <div><h2>{step.title}</h2><p>{step.text}</p></div>)}</div>
+	<BrainBeforeAfter />
+
+	<section class="tight" aria-labelledby="steps-title">
+		<div class="wrap">
+			<div class="top"><h2 id="steps-title">From your notes to a fact you trust.</h2><p class="lead">At the start, each fact waits for a person to say yes. Then every answer can use it.</p></div>
+			<Film class="bigfilm" spec={BRAIN_FILM} tint="var(--tint-research)" />
+			<ol class="steps">{steps.map((step) => <li><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
+		</div>
 	</section>
 
 	<section class="tight" aria-labelledby="records-title">
 		<div class="wrap">
-			<div class="top"><h2 id="records-title">It keeps one page for each name.</h2><p class="lead">Shiba reads what your workspace already has. It puts each fact under the right person, project, customer or team.</p></div>
-			<div class="flow">
-				<div class="sources">
-					<h3>It reads</h3>
-					<ul>{sources.map((source) => <li><span class="tile">{source.icon ? <Fragment set:html={renderIconSvg(source.icon)} /> : <img src={`/integration-logos/${source.logo}`} alt="" width="20" height="20" loading="lazy" decoding="async" />}</span>{source.name}</li>)}</ul>
-					<div class="reader"><Crew state="thinking" /></div>
-				</div>
-				<div class="records">
-					{records.map((record) => (
-						<article style={`--tone:var(--tint-${record.tint})`}>
-							<small>{record.kind}</small><h3>{record.name}</h3>
-							{record.facts.map((fact) => <p class="fact"><b>{fact.label}:</b> {fact.value}<small>{fact.from}</small></p>)}
-						</article>
-					))}
-				</div>
+			<div class="top"><h2 id="records-title">It keeps one page for each name.</h2><p class="lead">People, projects, customers and teams each get a page. A fact can point to another page, and that is the connection.</p></div>
+			<div class="records">
+				{records.map((record) => (
+					<article style={`--tone:var(--tint-${record.tint})`}>
+						<small>{record.kind}</small><h3>{record.name}</h3>
+						<div>{record.facts.map((fact) => <p class="fact"><b>{fact.label}:</b> {fact.to ? <span class="to">{fact.value}</span> : fact.value}<small>{fact.from}</small></p>)}</div>
+					</article>
+				))}
 			</div>
 		</div>
 	</section>
@@ -151,13 +140,6 @@ const schema = [
 		</div>
 	</section>
 
-	<section class="tight" aria-labelledby="ask-title">
-		<div class="wrap">
-			<div class="top"><h2 id="ask-title">Ask, and get the source too.</h2><p class="lead">Your employees read the same records. They can show you where a fact came from.</p></div>
-			<div class="firsts">{asks.map((ask) => <article style={`--tone:var(--tint-${ask.coat})`}><h3>{ask.q}</h3><p><b>{ask.a}</b> From: {ask.from}</p><div class="fc"><Crew coat={ask.coat} head /></div></article>)}</div>
-		</div>
-	</section>
-
 	<section class="tight" aria-labelledby="limits-title">
 		<div class="wrap honest">
 			<div><h2 id="limits-title">What it cannot do yet.</h2><p class="lead">We are still building it. These are the limits today.</p><p class="after"><a href="/docs/product-status/">See the status of every part</a></p></div>
@@ -181,19 +163,21 @@ const schema = [
 
 	.tile { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--card); }
 	.tile :global(svg) { width: 21px; height: 21px; }
-	/* Some marks are black, so their tile stays white in both themes. */
-	.tile:has(img) { background: white; }
-	.tile img { width: 20px; height: 20px; object-fit: contain; }
 
-	.flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 16px; }
-	.sources { display: flex; flex-direction: column; padding: clamp(18px, 2.4vw, 30px); border-radius: 28px; background: var(--panel); }
-	.sources ul { display: grid; gap: .9rem; margin: 1.3rem 0 0; padding: 0; list-style: none; }
-	.sources li { display: flex; align-items: center; gap: .8rem; line-height: 1.3; }
-	.reader { width: min(170px, 60%); margin: auto 0 -12px auto; padding-top: 1rem; }
+	.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.4rem, 3.4vw, 3.4rem); margin: 2rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+	.steps li { counter-increment: step; }
+	.steps li::before { content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: .8rem; border-radius: 99px; background: var(--ink); color: var(--page); font-weight: 560; }
+	.steps h3 { font-size: 1.45rem; letter-spacing: -.03em; }
+	.steps p { margin-top: .4rem; color: var(--muted); }
+
 	.records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 	.records article { padding: clamp(18px, 2.2vw, 28px); border-radius: 28px; background: var(--tone); }
 	.records article > small { color: var(--tint-ink); font-size: .92rem; }
 	.records h3 { margin-bottom: 1rem; font-size: 1.6rem; letter-spacing: -.035em; line-height: 1.15; }
+	.records div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+	.records div .fact { margin: 0; }
+	.to { color: var(--link); font-weight: 560; }
+	.to::before { content: '→ '; content: '→ ' / ''; }
 
 	.bsmall article { min-height: 300px; }
 	.fact { padding: .7rem .95rem; border-radius: 14px; background: var(--card); line-height: 1.4; }
@@ -211,17 +195,16 @@ const schema = [
 	.pick2 { display: flex; flex-wrap: wrap; gap: 6px; }
 	.pick2 span { padding: .45rem .95rem; border-radius: 99px; background: var(--card); font-size: .95rem; }
 	.pick2 .on { background: var(--ink); color: var(--page); }
-	.firsts p b { display: block; color: var(--ink); font-weight: 560; }
 
-	@media (max-width: 980px) {
-		.flow { grid-template-columns: minmax(0, 1fr); }
-		.sources ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		.reader { display: none; }
+	@media (max-width: 1100px) {
+		.records div { grid-template-columns: minmax(0, 1fr); }
 	}
 	@media (max-width: 640px) {
-		.records, .sources ul { grid-template-columns: minmax(0, 1fr); }
+		.records, .steps { grid-template-columns: minmax(0, 1fr); }
 		.records { gap: 12px; }
-		.flow { gap: 12px; }
+		.steps { gap: 1.4rem; }
+		.steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: .9rem; }
+		.steps li::before { grid-row: span 2; margin: 0; }
 		.bsmall article { min-height: 270px; }
 	}
 </style>

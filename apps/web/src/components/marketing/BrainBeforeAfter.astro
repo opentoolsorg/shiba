@@ -1,0 +1,104 @@
+---
+import { File02Icon, UserGroupIcon } from '@hugeicons/core-free-icons';
+import { renderIconSvg } from '../../lib/icon-svg';
+
+/** The same question without and with the company brain. The names are the made-up ones of the map above it. */
+const scattered = [
+	{ from: '#clients in Slack', logo: 'slack-icon.svg', text: 'Who is our contact at Linden Studio? Mina, do you know?' },
+	{ from: 'Call summary', icon: UserGroupIcon, text: 'Ada handles the orders. We agreed on one invoice a month.' },
+	{ from: 'Store channel in Teams', logo: 'microsoft-teams.svg', text: 'Linden Studio buys from the Store team now.' },
+	{ from: 'Team plan', icon: File02Icon, text: 'Mina: Linden Studio. Reports to Ben.' },
+];
+const page = [
+	{ label: 'Contact', value: 'Ada, for orders', from: 'Call summary · 21 October' },
+	{ label: 'Decision', value: 'One invoice a month', from: 'Call summary · 21 October' },
+	{ label: 'Customer of', value: 'Store team', from: 'Store channel in Teams · 12 October' },
+];
+// Keep the "after" side true to docs/architecture/company-brain.md in the repository.
+const days = [
+	{ title: 'Somebody is away', before: 'Their work waits, because nobody knows who can help.', after: 'Their page shows what they work on and who they report to.' },
+	{ title: 'A new person starts', before: 'They ask around to learn who owns what.', after: 'They open the page of a person and see what that person owns.' },
+	{ title: 'You ask Shiba for help', before: 'You explain the background again in each chat.', after: 'Shiba looks up the facts and names the source.' },
+];
+---
+
+<section aria-labelledby="change-title">
+	<div class="wrap">
+		<div class="top"><h2 id="change-title">Before, you search. After, you ask.</h2><p class="lead">One question on both sides: what do we know about Linden Studio?</p></div>
+		<div class="sides">
+			<article class="loose">
+				<h3><span class="when">Before</span> Four places to search.</h3>
+				<ul>{scattered.map((item) => (
+					<li>
+						<small><i>{item.icon ? <Fragment set:html={renderIconSvg(item.icon)} /> : <img src={`/integration-logos/${item.logo}`} alt="" width="16" height="16" loading="lazy" decoding="async" />}</i>{item.from}</small>
+						<p>{item.text}</p>
+					</li>
+				))}</ul>
+				<p class="sum">You must know where to look, and who to ask.</p>
+			</article>
+			<article class="joined">
+				<h3><span class="when">After</span> One page to read.</h3>
+				<div class="page">
+					<small>Customer</small>
+					<h4>Linden Studio</h4>
+					<ul>{page.map((fact) => <li><b>{fact.label}:</b> {fact.value}<small>{fact.from}</small></li>)}</ul>
+				</div>
+				<p class="sum">Each fact names its source and its date.</p>
+			</article>
+		</div>
+		<ul class="days">{days.map((day) => (
+			<li>
+				<h3>{day.title}</h3>
+				<p><b>Before</b>{day.before}</p>
+				<p class="now"><b>After</b>{day.after}</p>
+			</li>
+		))}</ul>
+	</div>
+</section>
+
+<style>
+	ul { margin: 0; padding: 0; list-style: none; }
+	.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+	.sides article { display: flex; flex-direction: column; padding: clamp(18px, 2.4vw, 32px); border-radius: 28px; }
+	.loose { background: var(--panel); }
+	.joined { background: var(--tint-support); }
+	.sides h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; font-size: 1.45rem; letter-spacing: -.03em; }
+	.when { padding: .2rem .8rem; border-radius: 99px; background: var(--line); color: var(--ink); font-size: .95rem; font-weight: 560; letter-spacing: 0; }
+	.joined .when { background: var(--accent); color: var(--on); }
+	.sum { margin-top: auto; padding-top: 1.4rem; color: var(--muted); }
+	.joined .sum { color: var(--tint-ink); }
+
+	/* Loose notes: each one leans its own way and has its own edge. */
+	.loose ul { display: grid; gap: 14px; margin-top: 1.6rem; }
+	.loose li { width: 84%; padding: .8rem 1rem .9rem; border: 1px dashed var(--line2); border-radius: 16px; background: var(--card); line-height: 1.4; }
+	.loose li:nth-child(1) { rotate: -1.6deg; }
+	.loose li:nth-child(2) { justify-self: end; rotate: 1.3deg; }
+	.loose li:nth-child(3) { margin-left: 5%; rotate: -.8deg; }
+	.loose li:nth-child(4) { justify-self: end; width: 72%; rotate: 2deg; }
+	.loose small { display: flex; align-items: center; gap: .45rem; margin-bottom: .25rem; color: var(--muted); font-size: .88rem; }
+	.loose i { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; }
+	.loose i:has(img) { background: white; }
+	.loose i :global(svg) { width: 18px; height: 18px; }
+
+	.page { margin-top: 1.6rem; padding: clamp(18px, 2vw, 26px); border-radius: 22px; background: var(--card); }
+	.page > small { color: var(--muted); font-size: .92rem; }
+	.page h4 { margin: 0; color: var(--ink); font-size: 1.7rem; font-weight: 560; letter-spacing: -.035em; line-height: 1.2; }
+	.page ul { margin-top: 1rem; }
+	.page li { padding: .8rem 0; border-top: 1px solid var(--line); line-height: 1.4; }
+	.page li:last-child { padding-bottom: 0; }
+	.page li b { font-weight: 560; }
+	.page li small { display: block; color: var(--muted); font-size: .88rem; }
+
+	.days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.4rem, 3.4vw, 3.4rem); margin-top: clamp(1.8rem, 3vw, 2.8rem); }
+	.days li { padding-top: 1.1rem; border-top: 1px solid var(--line2); }
+	.days p { margin-top: .7rem; color: var(--muted); }
+	.days p b { display: block; font-size: .9rem; font-weight: 560; }
+	.days .now { color: var(--ink); }
+	.days .now b { color: var(--link); }
+
+	@media (max-width: 860px) {
+		.sides, .days { grid-template-columns: minmax(0, 1fr); }
+		.sides { gap: 12px; }
+		.loose li, .loose li:nth-child(4) { width: 92%; }
+	}
+</style>

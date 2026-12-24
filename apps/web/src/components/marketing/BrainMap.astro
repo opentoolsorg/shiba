@@ -1,0 +1,218 @@
+---
+import { File02Icon, Note01Icon, UserGroupIcon } from '@hugeicons/core-free-icons';
+import { renderIconSvg } from '../../lib/icon-svg';
+
+/**
+ * How the company brain connects a company: sources, linked records, and an answer with its facts.
+ * The names are made up. The four links are the ones in packages/shared/src/brain.ts.
+ * Each place has two positions in percent: on a wide map (x, y) and on a phone (sx, sy).
+ */
+type Place = { name: string; note: string; x: number; y: number; sx: number; sy: number };
+const sources: Record<string, Place & { icon?: typeof File02Icon; logo?: string }> = {
+	files: { name: 'Files', note: 'Team plan', icon: File02Icon, x: 11, y: 12, sx: 10, sy: 9 },
+	notes: { name: 'Notes', note: 'Launch meeting', icon: Note01Icon, x: 11, y: 31, sx: 30, sy: 9 },
+	slack: { name: 'Slack', note: '#clients', logo: 'slack-icon.svg', x: 11, y: 50, sx: 50, sy: 9 },
+	meetings: { name: 'Meetings', note: 'Call summary', icon: UserGroupIcon, x: 11, y: 69, sx: 70, sy: 9 },
+	teams: { name: 'Teams', note: 'Store channel', logo: 'microsoft-teams.svg', x: 11, y: 88, sx: 90, sy: 9 },
+};
+const records: Record<string, Place & { tint: string }> = {
+	ben: { name: 'Ben', note: 'Person', tint: 'engineering', x: 43, y: 14, sx: 13, sy: 50 },
+	mina: { name: 'Mina', note: 'Person', tint: 'engineering', x: 43, y: 50, sx: 47, sy: 50 },
+	store: { name: 'Store team', note: 'Team', tint: 'research', x: 43, y: 86, sx: 81, sy: 50 },
+	launch: { name: 'Autumn launch', note: 'Project', tint: 'marketing', x: 81, y: 31, sx: 25, sy: 91 },
+	linden: { name: 'Linden Studio', note: 'Customer', tint: 'support', x: 81, y: 69, sx: 75, sy: 91 },
+};
+const reads = [['files', 'ben'], ['notes', 'launch'], ['slack', 'mina'], ['meetings', 'linden'], ['teams', 'store']] as const;
+// turn: where the arrow of the label points, in degrees. The last three numbers are for a phone.
+const links = [
+	{ from: 'ben', to: 'launch', label: 'Owns', x: 62, y: 22.5, turn: 30, sx: 17, sy: 70, sturn: 90 },
+	{ from: 'mina', to: 'launch', label: 'Works on', x: 62, y: 40.5, turn: -30, sx: 37, sy: 65, sturn: 135 },
+	{ from: 'mina', to: 'ben', label: 'Reports to', x: 43, y: 32, turn: -90, sx: 30, sy: 37.5, sturn: 180 },
+	{ from: 'mina', to: 'linden', label: 'Works on', x: 62, y: 59.5, turn: 30, sx: 60, sy: 76, sturn: 45 },
+	{ from: 'linden', to: 'store', label: 'Customer of', x: 62, y: 77.5, turn: 150, sx: 79, sy: 67, sturn: -90 },
+];
+// `path` names the places that the answer uses, and `end` is the record beside the answer.
+const asks = [
+	{ q: 'When is the autumn launch, and who owns it?', a: '14 November. Ben owns it.', path: ['notes', 'launch', 'files', 'ben'], end: 'launch', facts: [
+		{ of: 'Autumn launch', fact: 'Deadline: 14 November', from: 'Launch meeting notes · 28 October' },
+		{ of: 'Ben', fact: 'Owns: Autumn launch', from: 'Team plan · 2 October' },
+	] },
+	{ q: 'Mina is away. Who can help with Linden Studio?', a: 'Ask Ben. Mina works on Linden Studio and reports to Ben.', path: ['slack', 'mina', 'linden', 'files', 'ben'], end: 'linden', facts: [
+		{ of: 'Mina', fact: 'Works on: Linden Studio', from: '#clients in Slack · 12 October' },
+		{ of: 'Mina', fact: 'Reports to: Ben', from: 'Team plan · 2 October' },
+	] },
+	{ q: 'The Store team is closed on Friday. Who must know?', a: 'Linden Studio. Ada is the contact there.', path: ['teams', 'store', 'linden', 'meetings'], end: 'linden', facts: [
+		{ of: 'Linden Studio', fact: 'Customer of: Store team', from: 'Store channel in Teams · 12 October' },
+		{ of: 'Linden Studio', fact: 'Contact: Ada, for orders', from: 'Call summary · 21 October' },
+	] },
+];
+
+const places: Record<string, Place> = { ...sources, ...records };
+const edges = [...reads.map(([from, to]) => ({ from, to })), ...links];
+const wide = (from: string, to: string) => {
+	const a = places[from], b = places[to], half = (a.x + b.x) / 2;
+	return `M${a.x} ${a.y}C${half} ${a.y} ${half} ${b.y} ${b.x} ${b.y}`;
+};
+const slim = (from: string, to: string) => {
+	const a = places[from], b = places[to], half = a.sy === b.sy ? a.sy - 17 : (a.sy + b.sy) / 2;
+	return `M${a.sx} ${a.sy}C${a.sx} ${half} ${b.sx} ${half} ${b.sx} ${b.sy}`;
+};
+const toAnswer = (end: string) => `M${records[end].x} ${records[end].y}C95 ${records[end].y} 90 50 100 50`;
+const uses = (path: string[], ...names: string[]) => names.every((name) => path.includes(name));
+const on = (...names: string[]) => asks.flatMap((ask, i) => (uses(ask.path, ...names) ? [i] : [])).join(' ');
+const spot = (p: Omit<Place, 'name' | 'note'>) => `--x:${p.x}%;--y:${p.y}%;--sx:${p.sx}%;--sy:${p.sy}%`;
+const story = 'Files, notes, Slack, Teams and meeting summaries feed five linked records. Ben owns the autumn launch. Mina works on the autumn launch and on Linden Studio, and reports to Ben. Linden Studio is a customer of the Store team.';
+---
+
+<div class="brainmap" data-brain-map data-ask="0">
+	<div class="ask">
+		<h2>Ask, and see how it knows.</h2>
+		<div class="qs" role="tablist" aria-label="Example questions" aria-orientation="vertical">
+			{asks.map((ask, i) => <button type="button" role="tab" id={`brain-q-${i}`} aria-controls={`brain-a-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{ask.q}</button>)}
+		</div>
+		{asks.map((ask, i) => (
+			<div class="answer" role="tabpanel" id={`brain-a-${i}`} aria-labelledby={`brain-q-${i}`} hidden={i > 0}>
+				<p class="asked">{ask.q}</p>
+				<p class="said">{ask.a}</p>
+				<ul>{ask.facts.map((item) => <li><b>{item.of}</b> · {item.fact}<small>{item.from}</small></li>)}</ul>
+			</div>
+		))}
+	</div>
+
+	<div class="map" role="img" aria-label={story}>
+		{[{ size: 'wide', draw: wide }, { size: 'slim', draw: slim }].map(({ size, draw }) => (
+			<Fragment>
+				<svg class={size} viewBox="0 0 100 100" preserveAspectRatio="none">
+					{edges.map((edge) => <path d={draw(edge.from, edge.to)} />)}
+				</svg>
+				{asks.map((ask, i) => (
+					<svg class:list={[size, 'lit']} data-on={i} viewBox="0 0 100 100" preserveAspectRatio="none">
+						{edges.filter((edge) => uses(ask.path, edge.from, edge.to)).map((edge) => <path d={draw(edge.from, edge.to)} />)}
+						{size === 'wide' && <path d={toAnswer(ask.end)} />}
+					</svg>
+				))}
+			</Fragment>
+		))}
+		{Object.entries(sources).map(([id, source]) => (
+			<span class="place source" data-on={on(id)} style={spot(source)}>
+				<i>{source.icon ? <Fragment set:html={renderIconSvg(source.icon)} /> : <img src={`/integration-logos/${source.logo}`} alt="" width="20" height="20" />}</i>
+				<span><b>{source.name}</b><small>{source.note}</small></span>
+			</span>
+		))}
+		{links.map((link) => (
+			<span class="place link" data-on={on(link.from, link.to)} style={`${spot(link)};--turn:${link.turn}deg;--sturn:${link.sturn}deg`}>
+				{link.label}<svg viewBox="0 0 12 12"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" /></svg>
+			</span>
+		))}
+		{Object.entries(records).map(([id, record]) => (
+			<span class="place record" data-on={on(id)} style={`${spot(record)};--tone:var(--tint-${record.tint})`}><small>{record.note}</small><b>{record.name}</b></span>
+		))}
+	</div>
+</div>
+
+<script>
+	import { initTabs } from '../../lib/tabs';
+
+	for (const box of document.querySelectorAll<HTMLElement>('[data-brain-map]')) {
+		const panels = [...box.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+		initTabs(box, (panel) => { box.dataset.ask = String(panels.indexOf(panel)); });
+		// The first path draws itself when the map comes into view.
+		const map = box.querySelector<HTMLElement>('.map')!;
+		if (map.getBoundingClientRect().top < innerHeight * .7) continue;
+		box.classList.add('wait');
+		new IntersectionObserver(([entry], seen) => {
+			if (!entry.isIntersecting) return;
+			box.classList.remove('wait');
+			seen.disconnect();
+		}, { threshold: .35 }).observe(map);
+	}
+</script>
+
+<style>
+	.brainmap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 27%); align-items: center; border-radius: 32px; padding: clamp(14px, 2vw, 26px); background: var(--panel); }
+	.map { position: relative; grid-row: 1; height: 600px; }
+	.map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+	.map path { fill: none; stroke: var(--line2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+	.map .lit path { stroke: var(--accent); stroke-width: 2.5; }
+	.map .lit, .map .slim { display: none; }
+	.map { --wide: block; --slim: none; }
+	.wide { --mine: var(--wide); }
+	.slim { --mine: var(--slim); }
+
+	.place { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; white-space: nowrap; }
+	.place b { display: block; font-weight: 560; line-height: 1.25; }
+	.place small { display: block; color: var(--muted); font-size: .84rem; line-height: 1.3; }
+	.source { left: 0; translate: 0 -50%; display: flex; align-items: center; gap: .7rem; width: 168px; padding: .55rem .7rem; border-radius: 18px; background: var(--card); }
+	/* Some marks are black, so a logo stays on white in both themes. */
+	.source i { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--panel); }
+	.source i:has(img) { background: white; }
+	.source i :global(svg) { width: 21px; height: 21px; }
+	.record { padding: .7rem 1.1rem .8rem; border-radius: 20px; background: var(--tone); box-shadow: 0 0 0 5px var(--panel); }
+	.record b { font-size: 1.12rem; letter-spacing: -.02em; }
+	.record small { color: var(--tint-ink); }
+	.link { display: flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 99px; background: var(--card); color: var(--muted); font-size: .84rem; }
+	.link svg { width: 12px; height: 12px; rotate: var(--turn); }
+	.link path { stroke: currentColor; }
+
+	/* The chosen question lights its own path. */
+	[data-ask='0'] [data-on~='0'].lit, [data-ask='1'] [data-on~='1'].lit, [data-ask='2'] [data-on~='2'].lit { display: var(--mine); animation: brain-draw .9s cubic-bezier(.4, 0, .2, 1) both; }
+	:is([data-ask='0'] [data-on~='0'], [data-ask='1'] [data-on~='1'], [data-ask='2'] [data-on~='2']):is(.source, .record) { outline: 2px solid var(--accent); }
+	:is([data-ask='0'] [data-on~='0'], [data-ask='1'] [data-on~='1'], [data-ask='2'] [data-on~='2']).link { background: var(--soft); color: var(--link); font-weight: 560; }
+	.wait .map .lit { display: none !important; }
+	.source, .record { outline: 2px solid transparent; transition: outline-color .35s; }
+	@keyframes brain-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+	.ask { padding: clamp(18px, 1.8vw, 26px); border-radius: 26px; background: var(--card); }
+	.ask h2 { font-size: 1.55rem; letter-spacing: -.035em; line-height: 1.15; }
+	.qs { display: grid; gap: 6px; margin-top: 1rem; }
+	.qs button { min-height: 48px; padding: .6rem .9rem; border: 0; border-radius: 16px; background: var(--panel); color: var(--muted); font-size: .98rem; line-height: 1.35; text-align: left; transition: background .15s, color .15s; }
+	.qs [aria-selected='true'] { background: var(--ink); color: var(--page); }
+	@media (hover: hover) { .qs button:not([aria-selected='true']):hover { color: var(--ink); } }
+	.answer { margin-top: 1.1rem; }
+	.asked { display: none; color: var(--muted); }
+	.said { font-size: 1.2rem; font-weight: 560; letter-spacing: -.02em; line-height: 1.3; }
+	.answer ul { margin: .8rem 0 0; padding: 0; list-style: none; }
+	.answer li { padding: .6rem 0; border-top: 1px solid var(--line); font-size: .95rem; line-height: 1.4; }
+	.answer li:last-child { padding-bottom: 0; }
+	.answer li b { font-weight: 560; }
+	.answer small { display: block; color: var(--muted); font-size: .86rem; }
+
+	@media (min-width: 1081px) {
+		/* All answers take the same place, so the card does not jump. */
+		.answer { min-height: 218px; }
+	}
+	@media (max-width: 1080px) {
+		.brainmap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+		.map { grid-row: auto; height: 560px; }
+	}
+	@media (max-width: 700px) {
+		.brainmap { border-radius: 26px; padding: 12px; }
+		.map { height: 430px; }
+		.map { --wide: none; --slim: block; }
+		.map > svg:not(.lit) { display: var(--mine); }
+		.place { left: var(--sx); top: var(--sy); translate: -50% -50%; }
+		.source { flex-direction: column; gap: .3rem; width: calc(20% - 6px); padding: .4rem 0 .35rem; border-radius: 14px; text-align: center; }
+		.source i { width: 32px; height: 32px; }
+		.source b { font-size: .75rem; letter-spacing: -.02em; }
+		.source small { display: none; }
+		.record { padding: .5rem .65rem .6rem; border-radius: 16px; }
+		.record b { font-size: .95rem; }
+		.record small, .link { font-size: .75rem; }
+		.link { padding: .05rem .5rem; }
+		.link svg { rotate: var(--sturn); }
+		@keyframes brain-draw { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+	}
+	@media (max-width: 360px) {
+		.source b { letter-spacing: -.055em; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.map .lit { animation: none !important; }
+		.source, .record { transition: none; }
+	}
+	@media (scripting: none) {
+		.qs { display: none; }
+		.asked { display: block; }
+		/* The base layer hides these with !important, and only an earlier layer can win. */
+		@layer theme { .ask [hidden] { display: block !important; } }
+	}
+</style>
