@@ -15,7 +15,12 @@ import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { handleBrain } from "../src/brain/brain-routes.js";
 import { BrainStore } from "../src/brain/brain-store.js";
 import { BRAIN_LOOKUP_DESCRIPTION, runBrainTool } from "../src/brain/brain-tool.js";
-import { BrainWriter, type BrainWriteOp, runBrainRemember } from "../src/brain/brain-writer.js";
+import {
+  BrainWriter,
+  type BrainWriteOp,
+  runBrainExtractionWrite,
+  runBrainRemember,
+} from "../src/brain/brain-writer.js";
 import {
   addCollaborationMember,
   type CollaborationScope,
@@ -780,6 +785,36 @@ describe("company brain routes", () => {
     expect(f.sqlite.prepare("SELECT COUNT(*) AS total FROM brain_room_reads").get()).toEqual({ total: 0 });
     expect(await tickBrainRooms(f.env, now)).toBe(1);
     expect(await tickBrainRooms(f.env, now)).toBe(0);
+  });
+
+  it("queues a room window once while its job waits, and again only after the job had its time", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    const minute = 60_000;
+    room.say("m1", "Falcon is paused.", now - 5 * minute);
+    const jobs: Array<{ messageIds: string[] }> = [];
+    let queueDown = true;
+    f.env.INGEST_QUEUE = {
+      send: async (job: { body: (typeof jobs)[number] }) => {
+        if (queueDown) throw new Error("queue down");
+        jobs.push(job.body);
+      },
+    } as unknown as Env["INGEST_QUEUE"];
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+    queueDown = false;
+    // A job that was never sent holds nothing back.
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    room.say("m2", "Globex renewed.", now + minute);
+    for (const later of [5, 10, 55]) expect(await tickBrainRooms(f.env, now + later * minute)).toBe(0);
+    // The job failed each time, so its messages are still unread.
+    expect(await tickBrainRooms(f.env, now + 61 * minute)).toBe(1);
+    expect(jobs.map((job) => job.messageIds)).toEqual([["m1"], ["m1", "m2"]]);
+    // A job that ends well frees the room at once.
+    await runBrainExtractionWrite(f.env, jobs[1] as never);
+    room.say("m3", "Falcon is live.", now + 2 * minute);
+    expect(await tickBrainRooms(f.env, now + 66 * minute)).toBe(1);
+    expect(jobs.at(-1)?.messageIds).toEqual(["m3"]);
   });
 
   it("reads a room message that arrives late with an older time", async () => {

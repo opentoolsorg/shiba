@@ -11,6 +11,7 @@ import {
   BRAIN_LINK_PREDICATES,
   BRAIN_MAX_CLAIMS_PER_ANSWER,
   BRAIN_MAX_NAME_CHARS,
+  BRAIN_MAX_VALUE_CHARS,
   type BrainExtractedClaim,
   type BrainExtractMessage,
   type BrainPredicate,
@@ -38,8 +39,9 @@ const READING_TIME_MS = 8 * 60_000;
 /** Most parts of one file or note that are read, about 240,000 characters. */
 export const BRAIN_MAX_DOCUMENT_PARTS = 40;
 /**
- * Claims kept from one source. Each one costs about 12 D1 queries when it is written, and 22 when
- * its source is trusted. One invocation has a limit of 10,000.
+ * Claims kept from one file or note, for a person to review. The writer takes them in batches of
+ * `BRAIN_MAX_CLAIMS_PER_WRITE`, so this is no database limit. A room window has no such limit: its
+ * size bounds it, and a window that failed for its many facts would fail each time.
  */
 export const BRAIN_MAX_CLAIMS_PER_SOURCE = 400;
 
@@ -110,8 +112,9 @@ function completeClaim(raw: unknown): unknown {
     claim.object ??= claim.value;
   // A link needs the kind of the other record. Without it the fact stays, as text with that name.
   if (!brainEntityKindSchema.safeParse(claim.objectKind).success) {
-    if (links && claim.object && !String(claim.value).includes(String(claim.object)))
-      claim.value = claim.object;
+    const { value, object } = claim;
+    if (links && typeof object === "string" && !String(value).toLowerCase().includes(object.toLowerCase()))
+      claim.value = `${value} (${object})`.slice(0, BRAIN_MAX_VALUE_CHARS);
     delete claim.object;
     delete claim.objectKind;
   }
@@ -138,8 +141,9 @@ const AFTER_STRING = /\s*(?:[,:}\]]|$)/y;
  */
 function readAnswer(text: string): { claims: BrainExtractedClaim[]; whole: boolean } {
   if (!text.trim()) return { claims: [], whole: false };
-  // Some models write their thinking first, and it can hold a draft of the list.
-  text = text.trimStart().replace(/^(?:<think>[\s\S]*?<\/think>\s*)+/i, "");
+  // Some models write their thinking first, and it can hold a draft of the list. A tag with no list
+  // after it is part of a fact.
+  text = text.trimStart().replace(/^[\s\S]*<\/think>(?=[\s\S]*"claims"\s*:\s*\[)/i, "");
   if (text.startsWith("<think>")) return { claims: [], whole: false };
   const list = /"claims"\s*:\s*\[/.exec(text);
   if (!list) throw new Error("Brain extraction returned no list of claims.");
@@ -164,12 +168,10 @@ function readAnswer(text: string): { claims: BrainExtractedClaim[]; whole: boole
     } else if (char === "}" || char === "]") {
       // Any other bracket here means that a claim had one too many or too few.
       if (depth === 0) {
-        const claims = validClaims(items);
-        // Only an actually empty list means "no facts". A nonempty list with no valid
-        // claims must retry rather than deleting its source's earlier unreviewed claims.
-        if (!claims.length && text.slice(listStart, i).trim())
-          return { claims, whole: false };
-        return { claims, whole: char === "]" };
+        // A list with text but no readable item is a broken answer, not "no facts". Readable items
+        // that the brain does not record are "no facts": the model would give them again.
+        const broken = !items.length && text.slice(listStart, i).trim() !== "";
+        return { claims: validClaims(items), whole: char === "]" && !broken };
       }
       depth--;
       if (depth > 0) continue;
@@ -215,20 +217,21 @@ export async function extractSourceClaims(
   const parts = sourceTextParts(kind, text);
   const claims: BrainExtractedClaim[] = [];
   const stopAt = Date.now() + READING_TIME_MS;
+  const most = kind === "room" ? Number.POSITIVE_INFINITY : BRAIN_MAX_CLAIMS_PER_SOURCE;
   let next = 0;
-  while (next < parts.length && claims.length < BRAIN_MAX_CLAIMS_PER_SOURCE && Date.now() < stopAt) {
+  while (next < parts.length && claims.length < most && Date.now() < stopAt) {
     const batch = parts.slice(next, next + PARTS_AT_ONCE);
     const read = batch.map((part) => extractBrainClaims(env, sourceLabel, part, stopAt, kind === "room"));
     claims.push(...(await Promise.all(read)).flat());
     next += batch.length;
   }
-  if (next < parts.length || claims.length > BRAIN_MAX_CLAIMS_PER_SOURCE) {
+  if (next < parts.length || claims.length > most) {
     if (kind === "room") throw new Error("Brain room extraction did not read the whole window.");
     console.warn(
-      `brain extraction keeps ${Math.min(claims.length, BRAIN_MAX_CLAIMS_PER_SOURCE)} claims, from ${next} of ${parts.length} parts`,
+      `brain extraction keeps ${Math.min(claims.length, most)} claims, from ${next} of ${parts.length} parts`,
     );
   }
-  return claims.slice(0, BRAIN_MAX_CLAIMS_PER_SOURCE);
+  return claims.slice(0, most);
 }
 
 async function extractBrainClaims(
@@ -245,7 +248,8 @@ async function extractBrainClaims(
 /**
  * One answer can lack room for every fact: it is cut off, thinking used all of it, or its list is
  * full. Then each half of the text is asked about. Text too short to halve is asked about once
- * more without thinking, and gives what that answer holds. After `stopAt` nothing is halved.
+ * more without thinking, and gives what that answer holds. After `stopAt` nothing is halved, and
+ * no next half is read. A `complete` read then fails, because its source must not lose a part.
  */
 async function askForClaims(
   env: Pick<Env, "AI" | "ORCHESTRATOR_MODEL">,
@@ -261,8 +265,14 @@ async function askForClaims(
   if (input.length >= (complete ? 256 : MIN_SPLIT_CHARS) && Date.now() < stopAt) {
     const found: BrainExtractedClaim[] = [];
     // One after the other: halves read side by side would go over PARTS_AT_ONCE.
-    for (const half of splitBrainText(input, Math.ceil(input.length / 2)))
+    for (const [index, half] of splitBrainText(input, Math.ceil(input.length / 2)).entries()) {
+      if (index > 0 && Date.now() >= stopAt) {
+        if (complete) throw new Error("Brain room extraction did not read the whole window.");
+        console.warn("brain extraction ran out of time inside one part");
+        break;
+      }
       found.push(...(await askForClaims(env, sourceLabel, half, stopAt, true, complete)));
+    }
     return found;
   }
   if (think && (Date.now() < stopAt || !claims.length))
