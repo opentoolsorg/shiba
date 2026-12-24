@@ -187,6 +187,7 @@ async function createLogin(env: Env) {
 function rendering(initialUrl = site) {
   let address = initialUrl;
   let echoed = "";
+  let focused = "";
   let capturedLabel = "Password";
   const cookies: Array<Record<string, unknown>> = [];
   const secretFills: string[] = [];
@@ -412,6 +413,8 @@ function rendering(initialUrl = site) {
     goto: vi.fn(async () => {}),
     setViewport: vi.fn(async () => {}),
     title: () => echoed || "Vendor login",
+    frames: () => [],
+    mainFrame: () => null,
     evaluate: vi.fn(async (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => {
       const source = fn.toString();
       if (source.includes("browserPageMetadataInPage")) {
@@ -426,7 +429,10 @@ function rendering(initialUrl = site) {
                 tag: "input",
                 role: "textbox",
                 sensitive: true,
+                credential: true,
                 submitLike: false,
+                submits: false,
+                focused: true,
                 disabled: false,
                 labelTooLong: false,
               }
@@ -437,7 +443,10 @@ function rendering(initialUrl = site) {
                 tag: "button",
                 role: "button",
                 sensitive: false,
+                credential: false,
                 submitLike: false,
+                submits: false,
+                focused: true,
                 disabled: false,
                 labelTooLong: false,
               };
@@ -446,6 +455,7 @@ function rendering(initialUrl = site) {
           return {
             title: echoed || "Vendor login",
             text: echoed || "Vendor sign in",
+            person: { title: "Vendor login", text: "Vendor sign in", challenge: false, signIn: true },
             elements: [
               {
                 ref: "e1",
@@ -492,10 +502,23 @@ function rendering(initialUrl = site) {
     on: vi.fn(),
     off: vi.fn(),
     waitForNavigation: async () => ({ ok: () => true }),
-    click: vi.fn(async () => {}),
-    type: vi.fn(async () => {}),
+    // `click` and `type` record what reached an element, whichever way the session found it.
+    click: vi.fn(async (_selector: string) => {}),
+    type: vi.fn(async (_selector: string, _text: string) => {}),
+    emulateFocusedPage: async () => {},
+    $: async (selector: string) => ({
+      click: () => page.click(selector),
+      focus: async () => {
+        focused = selector;
+      },
+      dispose: async () => {},
+    }),
     mouse: { click: vi.fn(), move: vi.fn(), wheel: vi.fn() },
-    keyboard: { press: vi.fn(), sendCharacter: vi.fn() },
+    keyboard: {
+      press: vi.fn(),
+      sendCharacter: vi.fn(),
+      type: (text: string) => page.type(focused, text),
+    },
   };
   const asTarget = (tab: typeof page) => ({
     ...tab.target(),
@@ -749,6 +772,82 @@ describe("dashboard browser access", () => {
     await f.command({ kind: "end" });
     expect(await f.command({ kind: "frame", actor: owner })).toEqual({ state: "closed" });
     expect(browser.close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the panel in control on a page that did not load, and never shows a private address", async () => {
+    const f = fixture();
+    const { page } = rendering();
+    const frame = () => f.command<Record<string, unknown>>({ kind: "frame", actor: owner });
+    const control = (action: "takeover" | "handback") =>
+      f.command({ kind: "control", actor: owner, runId: owner, control: { action } });
+    await f.command({ kind: "open", runId: owner, url: site });
+    await control("takeover");
+    page.setUrl("chrome-error://chromewebdata/");
+    expect(await frame()).toEqual({
+      state: "paused", controlling: true, url: "", image: "ZmFrZS1wbmc=", width: 800, height: 600,
+    });
+    page.screenshot.mockClear();
+    page.setUrl("http://10.0.0.5/admin");
+    expect(await frame()).toEqual({ state: "paused", controlling: true, url: "", width: 800, height: 600 });
+    expect(page.screenshot).not.toHaveBeenCalled();
+    expect(await control("handback")).toEqual({ state: "live" });
+  });
+
+  it("stops at once while a command is stuck, and the stuck command does not bring the browser back", async () => {
+    const f = fixture();
+    const { page, browser } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    let fail!: (error: Error) => void;
+    const reached = new Promise<void>((started) => {
+      page.click.mockImplementationOnce(() => {
+        started();
+        return new Promise((_resolve, reject) => { fail = reject; });
+      });
+    });
+    const stuck = f.command({ kind: "click", selector: "button" });
+    await reached;
+    connect.mockRejectedValue(new Error("The session is in use"));
+    expect(
+      await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "stop" } }),
+    ).toMatchObject({ state: "closed" });
+    expect(browser.close).toHaveBeenCalledOnce();
+    fail(new Error("Target closed"));
+    await expect(stuck).rejects.toThrow();
+    expect(await f.command({ kind: "frame", actor: owner })).toEqual({ state: "closed" });
+  });
+
+  it("does not save a session again when its command ends after Stop", async () => {
+    const f = fixture();
+    const { page } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    let finish!: () => void;
+    const reached = new Promise<void>((started) => {
+      page.click.mockImplementationOnce(() => {
+        started();
+        return new Promise<void>((resolve) => { finish = resolve; });
+      });
+    });
+    const late = f.command({ kind: "click", selector: "button" });
+    await reached;
+    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "stop" } });
+    finish();
+    await expect(late).rejects.toThrow(/was stopped/);
+    expect(f.table.has("session")).toBe(false);
+  });
+
+  it("says so when a page does not answer", async () => {
+    const f = fixture();
+    const { original } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    vi.useFakeTimers();
+    try {
+      original.page.mockReturnValue(new Promise(() => {}));
+      const read = expect(f.command({ kind: "read" })).rejects.toThrow(/does not answer/);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await read;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("expires idle browsers even if a dashboard keeps polling", async () => {
@@ -1048,7 +1147,7 @@ describe("saved browser logins", () => {
       abort: vi.fn(async () => {}),
     };
     const otherOrigin = { ...sameOrigin, url: () => "https://accounts.example.test:444/session" };
-    const handle = page.on.mock.calls[0]?.[1];
+    const handle = page.on.mock.calls.find(([event]) => event === "request")?.[1];
     handle(sameOrigin);
     handle(otherOrigin);
     expect(sameOrigin.continue).toHaveBeenCalledOnce();
@@ -1723,6 +1822,14 @@ describe("browser snapshot safety contracts", () => {
         .takeoverRecommended,
     ).toBe(true);
     expect(classifyBotCheck("Vendor console", "Dashboard ready").suspected).toBe(false);
+    expect(classifyBotCheck("Just a moment...", "").takeoverRecommended).toBe(true);
+    expect(classifyBotCheck("Shop", "Ready", true).takeoverRecommended).toBe(true);
+    for (const text of [
+      "Sign in\nThis site is protected by reCAPTCHA and the Google Privacy Policy applies.",
+      "What is a CAPTCHA?\nA site can ask you to solve a CAPTCHA to prove that you are human.",
+      `Verify you are human\n${"A long page about human checks. ".repeat(60)}`,
+    ])
+      expect(classifyBotCheck("Vendor console", text).suspected, text).toBe(false);
     expect(
       browserStepsSchema.safeParse([{ kind: "click", ref: "r1.e1", extra: true }]).success,
     ).toBe(false);

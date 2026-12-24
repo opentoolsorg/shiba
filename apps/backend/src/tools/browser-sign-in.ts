@@ -176,12 +176,15 @@ export async function submitBrowserLogin(
         ? await submit({ origin, username: null, password: null, code })
         : null;
     if (last && !last.ok) return false;
+    // After a wrong password, some sites go back to the page that asks for the username alone.
+    const usernameFields = ['[autocomplete~="username" i]', '[name="username" i]', '[name="user" i]', '[name="login" i]', '[name="identifier" i]']
+      .map((field) => `input${field}:not([readonly], :disabled)`);
     return await page.evaluate(
       (selector) =>
         !Array.from(document.querySelectorAll(selector)).some(
           (field) => field.getClientRects().length,
         ),
-      last ? 'input[type="password"], input[autocomplete~="one-time-code"]' : 'input[type="password"]',
+      ['input[type="password"]', ...usernameFields, ...(last ? ['input[autocomplete~="one-time-code"]'] : [])].join(", "),
     );
   } finally {
     try {
