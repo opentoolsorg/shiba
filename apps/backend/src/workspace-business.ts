@@ -108,7 +108,11 @@ export async function draftBusiness(
   if (page.words < FEW_WORDS)
     return { about: ownWords(page), voice: "", note: "This page has little text that Shiba can read. Add the rest yourself." };
   try {
-    const model = await getModel();
+    const model = await getModel().catch((error: unknown) => {
+      // Only an owner or admin gets a draft, and the key is the next step of their setup. A refused key fails later, with its own reason.
+      if (error instanceof JobError && error.status === 409) throw new JobError("You connect your company's AI key in the next step.", 409);
+      throw error;
+    });
     const text = [page.title, page.description, page.text.slice(0, MAX_PAGE_CHARS)].filter(Boolean).join("\n");
     const answer = parseAnswer(
       await model({ system: INSTRUCTIONS, user: `The page:\n${JSON.stringify(text)}`, maxOutputTokens: MAX_OUTPUT_TOKENS }),

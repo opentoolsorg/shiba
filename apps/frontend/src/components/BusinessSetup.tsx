@@ -16,24 +16,29 @@ import {
   WORKSPACE_BRAND_VOICE_MAX_LENGTH,
 } from "@shiba/shared";
 import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { teamStartKey } from "../team-start-saved";
 import { teamWorkspaceRequest } from "../team-workspaces-client";
 import { Field, fieldClass } from "./jobs/job-ui";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
-function Choices<T extends string>({ legend, name, value, items, disabled, onChange }: {
+function Choices<T extends string>({ legend, name, value, items, disabled, onChange, onPress }: {
   legend: string;
   name: string;
   value: T | undefined;
   items: { id: T; label: string; detail: string }[];
   disabled: boolean;
   onChange: (id: T) => void;
+  /** A press with a mouse or a finger. The arrow keys also click, with a detail of 0, and only move through the list. */
+  onPress: (id: T) => void;
 }): JSX.Element {
   return (
     <fieldset disabled={disabled}>
       <legend className="mb-2 text-sm font-medium text-(--fg)">{legend}</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {items.map((item) => (
-          <label key={item.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-(--radius-card) border border-(--border-1) px-3 py-2.5 hover:bg-(--secondary) has-checked:border-(--primary) has-checked:bg-(--secondary) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ring)">
+          // biome-ignore lint/a11y/useKeyWithClickEvents: the radio inside has the keyboard, and it must not fold the list.
+          <label key={item.id} onClick={(event) => { if (event.detail > 0 && !disabled) onPress(item.id); }} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-(--radius-card) border border-(--border-1) px-3 py-2.5 hover:bg-(--secondary) has-checked:border-(--primary) has-checked:bg-(--secondary) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ring)">
             <input type="radio" name={name} value={item.id} checked={value === item.id} onChange={() => onChange(item.id)} className="mt-1 size-4 shrink-0 accent-(--primary) outline-hidden" />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-(--fg)">{item.label}</span>
@@ -49,8 +54,20 @@ function Choices<T extends string>({ legend, name, value, items, disabled, onCha
 const template = (id: string) => AGENT_TEMPLATES.find((item) => item.id === id);
 const EMPTY: BusinessDraft = { about: "", voice: "", note: null };
 
-export function BusinessSetup({ workspaceId, status, primaryClass = primaryButtonClass, onSaved, onLater }: {
+interface Answers { type: BusinessType; facts: Record<string, string>; website: string; draft: BusinessDraft; draftedFrom: string; edited: boolean; skipped: readonly string[] }
+/** What a person answered in this tab before a reload or "Not now". The type comes first, so without it there is nothing to keep. */
+function keptAnswers(key: string): Partial<Answers> {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as Answers | null;
+    return kept && Object.hasOwn(STARTER_PACKS, kept.type) ? kept : {};
+  } catch {
+    return {};
+  }
+}
+
+export function BusinessSetup({ workspaceId, actorId, status, primaryClass = primaryButtonClass, onSaved, onLater }: {
   workspaceId: string;
+  actorId: string;
   status: TeamStartStatus;
   /** Home makes the button quiet while a person writes a message there. */
   primaryClass?: string;
@@ -59,16 +76,28 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
 }): JSX.Element {
   // Home reads its status again when the tab gets focus. A form that is open keeps its fields.
   const [{ guidance, business, starterEmployees, aiReady }] = useState(status);
-  const [type, setType] = useState<BusinessType | undefined>(business?.type);
-  const [facts, setFacts] = useState<Record<string, string>>({});
-  const [website, setWebsite] = useState(business?.website ?? "");
-  const [draft, setDraft] = useState<BusinessDraft>(EMPTY);
-  const [draftedFrom, setDraftedFrom] = useState("");
-  const [edited, setEdited] = useState(false);
+  const key = teamStartKey(workspaceId, actorId);
+  const [kept] = useState(() => keptAnswers(key));
+  const [type, setType] = useState(kept.type ?? business?.type);
+  const [facts, setFacts] = useState(kept.facts ?? {});
+  const [website, setWebsite] = useState(kept.website ?? business?.website ?? "");
+  const [draft, setDraft] = useState(kept.draft ?? EMPTY);
+  const [draftedFrom, setDraftedFrom] = useState(kept.draftedFrom ?? "");
+  const [edited, setEdited] = useState(kept.edited ?? false);
   const [checking, setChecking] = useState(false);
-  const [skipped, setSkipped] = useState<readonly string[]>([]);
+  const [skipped, setSkipped] = useState(kept.skipped ?? []);
+  // After a press only the chosen type shows, so the next field and the button are in view.
+  const [folded, setFolded] = useState(Boolean(kept.type));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Only a change is kept, so a form that somebody just opens does not hide a newer answer from the server.
+  const answers = JSON.stringify({ type, facts, website, draft, draftedFrom, edited, skipped });
+  const written = useRef(answers);
+  useEffect(() => {
+    if (written.current === answers) return;
+    written.current = answers;
+    try { sessionStorage.setItem(key, answers); } catch { /* Storage is optional. */ }
+  }, [key, answers]);
   const rulesId = useId();
   const checkHeading = useRef<HTMLHeadingElement>(null);
   const askForm = useRef<HTMLFormElement>(null);
@@ -88,7 +117,7 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
     ? "Shiba saves the address with your business."
     : aiReady
       ? "Shiba reads this one page and drafts a text about your company. Your AI provider gets the page's text."
-      : "Shiba reads this one page and copies its title and description. It writes a fuller text when your company's AI key is connected.";
+      : "Shiba reads this one page and copies its title and description.";
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -136,6 +165,7 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
           employees,
         }),
       });
+      try { sessionStorage.removeItem(key); } catch { /* Storage is optional. */ }
       onSaved(start, created.length > 0);
     });
 
@@ -213,19 +243,42 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
       </form>
     );
 
+  const choose = (next: BusinessType) => {
+    if (next === type) return;
+    setType(next);
+    setSkipped([]);
+  };
+  const types = (business?.type === "local-business" ? [...OFFERED_BUSINESS_TYPES, "local-business" as const] : OFFERED_BUSINESS_TYPES).filter((id) => !folded || id === type);
   return (
     <form ref={askForm} className="flex flex-col gap-5 border-t border-(--border-1) px-4 py-4 sm:px-5" onSubmit={(event) => { event.preventDefault(); void showDraft(); }}>
-      <Choices
-        legend="What kind of business is it?"
-        name="business-type"
-        value={type}
-        disabled={busy}
-        items={(business?.type === "local-business" ? [...OFFERED_BUSINESS_TYPES, "local-business" as const] : OFFERED_BUSINESS_TYPES).map((id) => ({ id, label: STARTER_PACKS[id].name, detail: STARTER_PACKS[id].example }))}
-        onChange={(next) => {
-          setType(next);
-          setSkipped([]);
-        }}
-      />
+      <div>
+        <Choices
+          legend="What kind of business is it?"
+          name="business-type"
+          value={type}
+          disabled={busy}
+          items={types.map((id) => ({ id, label: STARTER_PACKS[id].name, detail: STARTER_PACKS[id].example }))}
+          onChange={choose}
+          onPress={(next) => {
+            flushSync(() => {
+              choose(next);
+              setFolded(true);
+            });
+            // The choices above this one are gone, so the page can be too far down.
+            askForm.current?.scrollIntoView({ block: "nearest" });
+          }}
+        />
+        {folded ? (
+          <button type="button" disabled={busy} className="mt-1 min-h-11 text-[13px] font-medium text-(--text-link) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring)"
+            onClick={() => {
+              // This button goes away. The chosen type stays, so the keyboard goes on from there.
+              askForm.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+              setFolded(false);
+            }}>
+            Show all types
+          </button>
+        ) : null}
+      </div>
       {pack ? (
           <Field
             label="Your website (optional)"

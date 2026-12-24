@@ -200,12 +200,17 @@ not show:
    page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
    team approval starts closed: **Review** opens the exact content, and Approve is only there.
 2. Setup (`TeamStartCard`) while a team is new. Only the next step shows, with the count of done
-   steps. **Show all steps** lists the others, and a press on one opens that step. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
-   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. The second
+   steps. **Show all steps** lists the others, and a press on one opens that step. The steps for an app and for the
+   team have **Not for me**: this browser keeps that, the list says "Skipped", and the card goes away when the rest is done. **Hide** says that **Get started** in the
+   account menu brings the card back. That entry shows also a finished card, with the list of its steps. A new team first says what kind of business it is (`BusinessSetup.tsx`). There are
+   15 types in `business-setup.ts` in the shared package, and "Local business" stays only for teams that chose it before. A press on a
+   type folds the others away, so the website and **Continue** are in view. The arrow keys do not fold the list. The second
    screen shows the text from the website, up to three facts to fill in, the employees, and the rules that Shiba adds
    (`business-kits.ts`). The server puts the rules at the end of the workspace instructions, and another type replaces
-   them. The first result then comes from a chat with one of these employees, which offers an example message
-   (`starterMessages` in the employee's settings). **Change** on that step offers the ready-made jobs instead. A team has no other checklist: the ring
+   them. The answers stay in `sessionStorage` until they are saved, so a reload or **Not now** keeps them. The first result then comes from a chat with one of these employees, which offers an example message
+   (`starterMessages` in the employee's settings). Before that, the step for the AI key offers **See an example first**:
+   the message of the type's first employee, and an answer written in advance (`example-answers.ts`). It loads only when
+   a person opens it. **Change** on the step for the first result offers the ready-made jobs instead. A team has no other checklist: the ring
    at the bottom of the menu (`OnboardingChecklist`) is only for the personal workspace. Its hint opens beside the menu, never over it.
 3. The message box (`AskEmployee.tsx`). In a team it sends: the text waits in `runtime-drafts.ts`, and the
    employee's chat sends it once, when the chat has loaded and the server has said that the AI answers.
@@ -214,7 +219,7 @@ not show:
    the last one for each workspace. Without an employee, one line says how to hire or who to ask. That line
    hides while the setup asks its questions, because the answer adds the first employees.
 4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
-   of its starter pack first. They hide while the setup asks its questions. Each job page says when the
+   of its starter pack first. A type with a note about private data (`keepOut`) gets the call job only when its pack names it. They hide while the setup asks its questions. Each job page says when the
    team has no AI key (`team-ai-gate.ts`, shared with the chat). Every job but SEO can fill in an example
    (`jobs/examples.ts`), so a person without a file or a call still gets a first result.
 5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A

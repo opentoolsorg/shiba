@@ -142,7 +142,7 @@ export function DashboardView({
             </div>
           )}
 
-          {setup.jobs ? null : (
+          {setup.jobs || setup.hires ? null : (
             <section aria-label="Ready-made jobs">
               <ul className="flex flex-wrap gap-2">
                 {starterJobs(business).map((kind) => (
