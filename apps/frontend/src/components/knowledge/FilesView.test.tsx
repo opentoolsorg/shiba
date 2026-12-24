@@ -673,6 +673,24 @@ describe("FilesView", () => {
     expect(new URL(window.location.href).searchParams.get("file")).toBeNull();
   });
 
+  it("opens the workspace file that the address names, and drops both from the address on close", async () => {
+    window.history.replaceState(null, "", "/memory/?tab=files&file=file-1&scope=workspace");
+    const record = { id: "file-1", name: "team.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: url.searchParams.get("scope") === "workspace" ? [record] : [] });
+      if (url.pathname === "/api/files/file-1/download") return new Response("# Team plan", { status: 200 });
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    }));
+    render(<FilesView />);
+    await screen.findByRole("region", { name: "team.md viewer" });
+    expect(window.location.search).toBe("?tab=files&file=file-1&scope=workspace");
+    fireEvent.click(screen.getByRole("button", { name: /All files/ }));
+    await screen.findByRole("region", { name: "File list" });
+    expect(window.location.search).toBe("?tab=files");
+  });
+
   it("edits markdown source, saves it with the current version, and returns to preview", async () => {
     const record = {
       id: "file-1",

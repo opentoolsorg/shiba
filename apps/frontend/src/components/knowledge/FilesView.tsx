@@ -224,9 +224,11 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   authMode?: FilesAuthMode | null;
   onSignIn?: () => void;
 } = {}): JSX.Element {
-  const [scope, setScope] = useState<KnowledgeScope>("personal");
+  const [scope, setScope] = useState<KnowledgeScope>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("scope") === "workspace" ? "workspace" : "personal",
+  );
   const memoryKey = memoryKeyOf(workspaceId);
-  const [kept] = useState(() => recallAnswer<KeptFiles>(memoryKey));
+  const [kept] = useState(() => (scope === "personal" ? recallAnswer<KeptFiles>(memoryKey) : undefined));
   const [files, setFiles] = useState<KnowledgeFile[]>(kept?.files ?? []);
   const filesRef = useRef<KnowledgeFile[]>([]);
   const [filePage, setFilePage] = useState<FilePage>(kept?.filePage ?? { hasMore: false, nextCursor: null });
@@ -302,6 +304,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     const url = new URL(window.location.href);
     if (fileId) url.searchParams.set("file", fileId);
     else url.searchParams.delete("file");
+    if (fileId && scope === "workspace") url.searchParams.set("scope", scope);
+    else url.searchParams.delete("scope");
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
