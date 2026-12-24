@@ -34,7 +34,11 @@ export async function teamWorkspaceRequest<T>(path: string, init: RequestInit = 
     cache: "no-store",
     headers,
   });
-  const body = (await response.json().catch(() => ({}))) as T & { error?: unknown };
+  const body = (await response.json().catch(() => {
+    // A body that stops halfway is no answer. A refusal counts without its body.
+    if (response.ok) init.signal?.throwIfAborted();
+    return {};
+  })) as T & { error?: unknown };
   if (!response.ok)
     throw new TeamWorkspaceRequestError(
       typeof body.error === "string"

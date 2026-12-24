@@ -84,10 +84,12 @@ export function useTeamWorkItems(
     let denied = false;
     let generation = 0;
     let lastLoadAt = 0;
+    let openReads = 0;
     const load = async () => {
       if (denied || current.current !== key || controller.signal.aborted) return;
       const requestGeneration = ++generation;
       lastLoadAt = Date.now();
+      openReads += 1;
       try {
         const body = await teamWorkspaceRequest<{
           workspaceId: string; tasks: TeamWorkItem[]; truncated: boolean;
@@ -116,13 +118,16 @@ export function useTeamWorkItems(
             return { ...EMPTY, key, readRevision: state.readRevision, error: readErrorText(error, "Shared work is unavailable.") };
           });
         }
+      } finally {
+        openReads -= 1;
       }
     };
-    // A live socket sends the changes itself. Without one, a read waits until the last one, also a manual one, is 5 seconds old.
+    // A live socket sends the changes itself. Without one, a read waits until the last one, also a manual one, is 5 seconds old
+    // and has its answer: a newer read would drop that answer.
     const poll = createCompletionDrivenPoll({
       intervalMs: 5000,
       pause: documentVisibilityPause(),
-      load: () => { if (Date.now() - lastLoadAt >= (live.current ? 120_000 : 5000)) return load(); },
+      load: () => { if (!openReads && Date.now() - lastLoadAt >= (live.current ? 120_000 : 5000)) return load(); },
     });
     loadRef.current = load;
     // The first read also runs in a hidden tab, so the work is there when the person returns.
