@@ -1224,9 +1224,20 @@ export class BrainStore {
     return row?.last_message_at ?? 0;
   }
 
+  /** Sets when `brain.rooms` may visit this room again. The room with the earliest time goes first. */
+  async setNextRoomVisit(workspaceId: string, roomId: string, at: number): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO brain_source_cursors (workspace_id,room_id,last_message_at,updated_at) VALUES (?,?,0,?)
+         ON CONFLICT(workspace_id,room_id) DO UPDATE SET updated_at=excluded.updated_at`,
+      )
+      .bind(workspaceId, roomId, at)
+      .run();
+  }
+
   /**
-   * Note a room visit. With messages, record their ids as read and move the cursor to the
-   * newest message time; ids older than the look-back go, since no window reads that far back.
+   * Record these message ids as read, move the cursor to the newest message time, and let the next
+   * visit come. Ids older than the look-back go, since no window reads that far back.
    */
   async markRoomRead(
     workspaceId: string,

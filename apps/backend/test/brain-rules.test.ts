@@ -208,7 +208,7 @@ describe("brain extraction parsing", () => {
         subject: "Ada Lovelace",
         subjectKind: "person",
         predicate: "works_on",
-        value: "Falcon",
+        value: "Leads it (Falcon)",
       },
     ]);
     await expect(claimsOf("no json here")).rejects.toThrow(/no list of claims/);
@@ -491,21 +491,28 @@ describe("brain extraction model output", () => {
         claims: [
           { subject: "Ada", subjectKind: "person", predicate: "role", value: "Lead", statedOn: "2026-03", aliases: "ada@example.test" },
           { subject: "Ada", subjectKind: "person", predicate: "reports_to", value: "manager", object: "Omar Haddad" },
-          { subject: "Ada", subjectKind: "person", predicate: "works_on", value: "the Atlas backend", object: "Atlas", objectKind: "company" },
+          { subject: "Ada", subjectKind: "person", predicate: "works_on", value: "the atlas backend", object: "Atlas", objectKind: "company" },
+          { subject: "Globex", subjectKind: "customer", predicate: "customer_of", value: "Enterprise plan, renews in March", object: "Shiba" },
+          { subject: "Ada", subjectKind: "person", predicate: "owns", value: "two services", object: ["Atlas", "Falcon"] },
         ],
       }),
     });
     expect(claims.map(({ predicate, value, object }) => [predicate, value, object])).toEqual([
       ["role", "Lead", undefined],
-      ["reports_to", "Omar Haddad", undefined],
-      ["works_on", "the Atlas backend", undefined],
+      ["reports_to", "manager (Omar Haddad)", undefined],
+      ["works_on", "the atlas backend", undefined],
+      ["customer_of", "Enterprise plan, renews in March (Shiba)", undefined],
+      ["owns", "two services", undefined],
     ]);
   });
 
   it("reads the list after the thinking, not a draft inside it", async () => {
     const list = '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"}]}';
-    const claims = await claimsOf({ response: `<think>Maybe {"claims": []}?</think>${list}` });
-    expect(claims.map((item) => item.subject)).toEqual(["Ada"]);
+    // Some models leave out the first tag.
+    for (const tag of ["<think>", ""]) {
+      const claims = await claimsOf({ response: `${tag}Maybe {"claims": []}?</think>${list}` });
+      expect(claims.map((item) => item.subject)).toEqual(["Ada"]);
+    }
   });
 
   it("preserves a literal closing thinking tag inside a claim", async () => {
@@ -521,6 +528,39 @@ describe("brain extraction model output", () => {
   it("does not confuse wholly malformed claims with an empty list", async () => {
     await expect(claimsOf({ response: '{"claims":[{bad}]}' })).rejects.toThrow(/no valid claims/);
     await expect(claimsOf({ response: '{"claims":[]}' })).resolves.toEqual([]);
+    // The model reads this text the same way each time, so an error would never end.
+    const likes = '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"likes","value":"Tea"}]}';
+    await expect(claimsOf({ response: likes })).resolves.toEqual([]);
+  });
+
+  it("reads no second half after the time is over: a file keeps its facts, a room window fails", async () => {
+    const claim = '{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"}';
+    const read = async (kind: "file" | "room") => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // The first answer is cut, so the text is halved. The first half takes the rest of the time.
+      const run = vi
+        .fn()
+        .mockResolvedValueOnce({ response: `{"claims":[${claim},` })
+        .mockImplementationOnce(async () => {
+          vi.setSystemTime(Date.now() + 9 * 60_000);
+          return { response: `{"claims":[${claim}]}` };
+        });
+      const claims = extractSourceClaims({ AI: { run } } as never, kind, "notes", "Ada leads. ".repeat(400));
+      return { claims: await claims.finally(() => vi.useRealTimers()), calls: run.mock.calls.length };
+    };
+    expect(await read("file")).toMatchObject({ claims: [{ subject: "Ada" }], calls: 2 });
+    await expect(read("room")).rejects.toThrow(/whole window/);
+  });
+
+  it("keeps every fact of a room window, also above the limit of one file", async () => {
+    let person = 0;
+    const answer = () => ({
+      claims: Array.from({ length: 55 }, () => ({ subject: `P${person++}`, subjectKind: "person", predicate: "role", value: "Lead" })),
+    });
+    const ai = { run: async () => ({ response: JSON.stringify(answer()) }) };
+    const text = "Ada leads Atlas now.\n".repeat(2_800);
+    expect((await extractSourceClaims({ AI: ai } as never, "room", "#ops", text)).length).toBeGreaterThan(400);
+    expect(await extractSourceClaims({ AI: ai } as never, "file", "notes", text)).toHaveLength(400);
   });
 
   it("never accepts a partial answer as a completed room window", async () => {
