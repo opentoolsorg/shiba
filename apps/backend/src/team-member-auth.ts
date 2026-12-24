@@ -1,5 +1,5 @@
 import { isBetterAuthConfigured, resolveBetterAuthSessionAccount } from "@shiba/auth/better-auth";
-import { isTeamWorkspaceId } from "@shiba/shared";
+import { isTeamWorkspaceId, ORG_MODEL_PROVIDERS } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { getUserId, isAccessConfigured, isLoopbackRequest } from "./request-auth.js";
 import { getTeamWorkspaceMembership } from "./team-workspaces-store.js";
@@ -87,7 +87,7 @@ const workspaceApi = [
   // Each person reads and changes only their own notices; the check-in routes keep their own role checks.
   /^\/api\/workspace-notifications(?:\/|$)/,
   // Company AI and billing: each route below checks membership and role itself.
-  /^\/api\/org\/model-keys(?:\/(?:settings|test|anthropic|openai|google|openrouter|xai))?$/,
+  new RegExp(`^/api/org/model-keys(?:/(?:settings|test|${ORG_MODEL_PROVIDERS.join("|")}))?$`),
   ...namedWorkspaceApi,
   // An invited person gets only the room work they may read; see `handleOperationalInbox`.
   /^\/api\/operational-inbox$/,

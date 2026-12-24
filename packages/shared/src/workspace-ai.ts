@@ -1,5 +1,5 @@
 /** AI providers a team workspace can connect with its own key, in the order Shiba picks one. */
-export const ORG_MODEL_PROVIDERS = ["anthropic", "openai", "google", "openrouter", "xai"] as const;
+export const ORG_MODEL_PROVIDERS = ["anthropic", "openai", "google", "openrouter", "xai", "deepseek", "mistral", "opencode"] as const;
 export type OrgModelProvider = (typeof ORG_MODEL_PROVIDERS)[number];
 
 export const ORG_MODEL_PROVIDER_LABELS: Readonly<Record<OrgModelProvider, string>> = {
@@ -8,6 +8,9 @@ export const ORG_MODEL_PROVIDER_LABELS: Readonly<Record<OrgModelProvider, string
   google: "Google Gemini",
   openrouter: "OpenRouter",
   xai: "xAI",
+  deepseek: "DeepSeek",
+  mistral: "Mistral",
+  opencode: "OpenCode",
 };
 
 /** Reply and background models used until an owner picks others. xAI needs a typed model. */
@@ -19,6 +22,9 @@ export const WORKSPACE_AI_DEFAULT_MODELS: Readonly<
   google: { model: "gemini-3.5-flash", backgroundModel: "gemini-3.1-flash-lite" },
   openrouter: { model: "anthropic/claude-sonnet-5.6", backgroundModel: "anthropic/claude-haiku-5.5" },
   xai: null,
+  deepseek: { model: "deepseek-v4-pro", backgroundModel: "deepseek-flash" },
+  mistral: { model: "mistral-large-latest", backgroundModel: "mistral-small-latest" },
+  opencode: { model: "glm-5.3", backgroundModel: "glm-5.3-flash" },
 };
 
 export const WORKSPACE_AI_DEFAULT_DAILY_REPLIES = 300;

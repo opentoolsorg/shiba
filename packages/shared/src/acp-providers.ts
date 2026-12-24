@@ -60,6 +60,8 @@ export interface AcpProviderCard {
   capabilities: AcpProviderCapabilities;
   credentialEnv: string[];
   connection: AcpProviderConnection;
+  /** The operator turned the plan sign-in of this provider off, so only a key can connect it. */
+  signInOff?: true;
   isDefault: boolean;
 }
 

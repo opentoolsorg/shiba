@@ -721,7 +721,10 @@ export async function readProviderSnapshot(
   // A repaired connection can become the default.
   const defaultId = changed ? await readDefault(env, org) : stored.defaultId;
   const providers = records.map(({ provider, record }) =>
-    toCard(provider, providerLaneAllowed(env, provider.id, record?.authMode ?? "oauth") ? record : null, defaultId, now));
+  ({
+    ...toCard(provider, providerLaneAllowed(env, provider.id, record?.authMode ?? "oauth") ? record : null, defaultId, now),
+    ...(provider.oauth && !providerLaneAllowed(env, provider.id) ? { signInOff: true as const } : {}),
+  }));
   return { org, defaultProviderId: defaultId, providers };
 }
 

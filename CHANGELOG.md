@@ -15,6 +15,9 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only.
+- **Settings → AI and spending → Your subscriptions** lists the plans that can pay for the tasks you start: Codex, Claude, Antigravity, Cursor and Grok. When the operator turned a sign-in off, the row says so.
+- Claude on your own computer works on a Mac too, with the plan you signed in to. Shiba starts the Claude app in place and does not read the login. Each command and file change still asks you first.
 - An owner or admin can show one workspace file or note to a person without an account. **Settings → Sharing → Guests** sends the link by email, or gives it to you to copy. The guest can only read. The link ends after 7 days, or at once when you remove the guest. It does not open while **Guest invites** is off. Shiba also deletes the link of each email from its database after the email is sent. Before, the switch was there but no invitation was sent.
 - An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
 - **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.

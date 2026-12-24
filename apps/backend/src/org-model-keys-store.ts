@@ -13,7 +13,7 @@ export function isSupportedModelProvider(raw: string): raw is OrgModelProvider {
 
 /**
  * Providers whose company key the sandbox egress proxy attaches to a run
- * (egress.ts). A saved OpenRouter key pays for chat only.
+ * (egress.ts). A saved key of any other provider pays for chat only.
  */
 const SANDBOX_KEY_PROVIDERS: readonly OrgModelProvider[] = ["anthropic", "openai", "google", "xai"];
 

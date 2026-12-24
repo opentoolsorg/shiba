@@ -16,6 +16,7 @@ import {
 import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "../last-answers";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
 import { LoadErrorState } from "./LoadErrorState";
+import { ProviderLogo } from "./ProviderLogo";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 import { confirmAction } from "./ui/ConfirmDialog";
 
@@ -30,6 +31,10 @@ const ACCOUNT_PAGES: Record<OrgModelProvider, { site: string; account: string; c
   google: { site: "Google AI Studio", account: "https://aistudio.google.com/", credit: "https://aistudio.google.com/billing", key: "https://aistudio.google.com/api-keys" },
   openrouter: { site: "OpenRouter", account: "https://openrouter.ai/sign-up", credit: "https://openrouter.ai/settings/credits", key: "https://openrouter.ai/keys" },
   xai: { site: "the xAI Console", account: "https://console.x.ai/", credit: "https://console.x.ai/team/default/billing", key: "https://console.x.ai/team/default/api-keys" },
+  deepseek: { site: "the DeepSeek Platform", account: "https://platform.deepseek.com/", credit: "https://platform.deepseek.com/top_up", key: "https://platform.deepseek.com/api_keys" },
+  mistral: { site: "the Mistral Console", account: "https://console.mistral.ai/", credit: "https://admin.mistral.ai/organization/billing", key: "https://console.mistral.ai/api-keys" },
+  // OpenCode has one address for all three. Its own menu leads to the credit and the keys.
+  opencode: { site: "the OpenCode Console", account: "https://opencode.ai/console", credit: "https://opencode.ai/console", key: "https://opencode.ai/console" },
 };
 const HINT = "text-[12px] text-(--muted-foreground-1)";
 const SUMMARY = "flex min-h-11 w-fit cursor-pointer items-center text-[13px] font-medium text-(--text-link) hover:underline";
@@ -111,7 +116,7 @@ function KeySteps({ provider, dailyReplyLimit, saved }: { provider: OrgModelProv
         <p>A ChatGPT or Claude subscription is not an AI key, and it does not pay for one.</p>
         <ol className="grid gap-1">
           {keySteps(provider).map(({ text, link, href }, index) => (
-            <li key={href} className="flex flex-wrap items-center gap-x-3">
+            <li key={link} className="flex flex-wrap items-center gap-x-3">
               <span className="min-w-56 flex-1">{index + 1}. {text}</span>
               <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-(--text-link) hover:underline">
                 {link}<span className="sr-only"> (opens a new tab)</span>
@@ -313,42 +318,57 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
 
     content = (
       <form onSubmit={save} className="grid gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={LABEL}>
-            AI provider
-            <select
-              className={FIELD}
-              value={form.provider}
-              disabled={busy !== null}
-              onChange={(event) => {
-                typed.current = true;
-                setResult(null);
-                setForm({ ...formFor(status, event.target.value as OrgModelProvider), dailyReplyLimit: form.dailyReplyLimit });
-              }}
-            >
-              {ORG_MODEL_PROVIDERS.map((id) => (
-                // Shiba takes the first one itself when nobody chooses, and has models ready for it.
-                <option key={id} value={id}>{ORG_MODEL_PROVIDER_LABELS[id]}{id === ORG_MODEL_PROVIDERS[0] && status.provider === null ? " (a good first choice)" : ""}</option>
-              ))}
-            </select>
-          </label>
-          <label className={LABEL}>
-            AI key
-            <input
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              className={FIELD}
-              value={form.apiKey}
-              disabled={busy !== null}
-              placeholder={stored ? `Saved. Ends in ${stored.last4 ?? "····"}` : `Paste your ${label} key`}
-              onChange={(event) => set({ apiKey: event.target.value })}
-            />
-          </label>
-        </div>
+        <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy !== null}>
+          <legend className="mb-1.5 p-0 text-xs font-medium text-(--fg)">AI provider</legend>
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4">
+            {ORG_MODEL_PROVIDERS.map((id) => {
+              // Shiba takes the first one itself when nobody chooses, and has models ready for it.
+              const note = status.provider === id ? "In use"
+                : status.keys?.some((key) => key.provider === id && key.configured) ? "Key saved"
+                : id === ORG_MODEL_PROVIDERS[0] && status.provider === null ? "A good first choice" : null;
+              return (
+                <label key={id} className="flex min-h-14 min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border border-(--border-1) px-2.5 py-2 hover:bg-(--surface-subtle) has-checked:border-(--ring) has-checked:bg-(--primary-soft) has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ring)">
+                  <input
+                    type="radio"
+                    name={`${titleId}-provider`}
+                    value={id}
+                    checked={form.provider === id}
+                    className="sr-only"
+                    onChange={() => {
+                      typed.current = true;
+                      setResult(null);
+                      setForm({ ...formFor(status, id), dailyReplyLimit: form.dailyReplyLimit });
+                    }}
+                  />
+                  <ProviderLogo id={id} label={ORG_MODEL_PROVIDER_LABELS[id]} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-[13px] font-medium text-(--fg)">{ORG_MODEL_PROVIDER_LABELS[id]}</span>
+                    {note ? <span className={HINT}>{note}</span> : null}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <label className={LABEL}>
+          AI key
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            className={FIELD}
+            value={form.apiKey}
+            disabled={busy !== null}
+            placeholder={stored ? `Saved. Ends in ${stored.last4 ?? "····"}` : `Paste your ${label} key`}
+            onChange={(event) => set({ apiKey: event.target.value })}
+          />
+        </label>
         <KeySteps key={form.provider} provider={form.provider} dailyReplyLimit={status.dailyReplyLimit} saved={stored !== undefined} />
         <details open={needsModel || undefined}>
           <summary className={SUMMARY}>Models and daily limit</summary>
+          {form.provider === "opencode" ? (
+            <p className={`${HINT} pt-2`}>Use an OpenCode model that works with “chat/completions”, such as glm-5.3 or kimi-k3.1-pro. Its Claude, GPT and Gemini models do not work here.</p>
+          ) : null}
           <div className="grid gap-4 pt-2 sm:grid-cols-2">
           <label className={LABEL}>
             Model for replies

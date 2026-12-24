@@ -53,6 +53,21 @@ function snapshot(connection?: Partial<AcpProviderCard["connection"]>): AcpProvi
 }
 
 describe("ProvidersView sign-in", () => {
+  it("shows only plans in the subscriptions card, and offers no sign-in that the operator turned off", async () => {
+    const off = { ...card({ phase: "disconnected", authMode: null, message: null, userCode: null, verificationUri: null }), id: "claude", label: "Claude Code", signInOff: true } satisfies AcpProviderCard;
+    const keyOnly = { ...card({ phase: "disconnected" }), id: "groq", label: "Groq", capabilities: { ...card().capabilities, oauth: false } } satisfies AcpProviderCard;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...snapshot({ phase: "connected" }), providers: [card({ phase: "connected" }), off, keyOnly] })));
+    render(<ProvidersView subscriptionsOnly />);
+    expect(await screen.findByRole("heading", { name: "Your subscriptions" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Codex" })).toBeTruthy();
+    expect(screen.queryByText("Groq")).toBeNull();
+    expect(screen.getByTestId("provider-status-claude").textContent).toBe("Sign-in is off");
+    fireEvent.click(screen.getByRole("button", { name: "Options Claude Code" }));
+    expect(screen.getByText(/Anthropic allows a Claude login only in its own app/)).toBeTruthy();
+    expect(screen.queryByTestId("provider-connect-oauth-claude")).toBeNull();
+    expect(screen.queryByTestId("provider-connect-setup-token-claude")).toBeNull();
+  });
+
   it("lets the breadcrumb and connection summary wrap independently", async () => {
     const provider = { ...card({ phase: "connected" }), label: "Gemini (Antigravity)", isDefault: true };
     vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/providers"

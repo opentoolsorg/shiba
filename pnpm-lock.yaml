@@ -316,6 +316,9 @@ importers:
       '@ai-sdk/openai':
         specifier: 4.0.132
         version: 4.0.132(zod@4.6.7)
+      '@ai-sdk/openai-compatible':
+        specifier: 3.0.102
+        version: 3.0.102(zod@4.6.7)
       '@ai-sdk/provider':
         specifier: 4.0.40
         version: 4.0.40
@@ -863,6 +866,12 @@ packages:
 
   '@ai-sdk/mcp@2.0.112':
     resolution: {integrity: sha512-aQC2QghLhrngpxAYaJOf0UWjJwY0FPB62gVYz1lnENTP3TzuBtu+S1KILc2caBCkFBvUt8hHVT1Sek3lcfZUVA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/openai-compatible@3.0.102':
+    resolution: {integrity: sha512-kgofyQEXlth/GIgDKKMRM/zTFllnliVv3aDuj2T6jLyqA4ptUdBoMlNAcv6uxD/91Ed8wObXQg1ey4BnnXOi8g==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -9176,6 +9185,12 @@ snapshots:
       '@ai-sdk/provider-utils': 5.0.90(zod@4.6.7)
       cross-spawn: 7.1.2
       pkce-challenge: 5.0.2
+      zod: 4.6.7
+
+  '@ai-sdk/openai-compatible@3.0.102(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.40
+      '@ai-sdk/provider-utils': 5.0.90(zod@4.6.7)
       zod: 4.6.7
 
   '@ai-sdk/openai@4.0.132(zod@4.6.7)':

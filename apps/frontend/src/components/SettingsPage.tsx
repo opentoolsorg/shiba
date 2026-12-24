@@ -296,6 +296,7 @@ function ScopedSettingsPage({
   section,
   workspaceId,
   actorId,
+  subscriptionsBlocked,
   onOpenTeam,
   onOpenIntegrations,
   onSelectWorkspace,
@@ -307,6 +308,7 @@ function ScopedSettingsPage({
   section: string;
   workspaceId?: string;
   actorId?: string | null;
+  subscriptionsBlocked: boolean;
   onOpenTeam: () => void;
   onOpenIntegrations?: () => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -319,7 +321,7 @@ function ScopedSettingsPage({
     case "workspace":
       return <WorkspaceSettings workspaceId={workspaceId} onOpenTeam={onOpenTeam} onSelectWorkspace={onSelectWorkspace} onChanged={onChanged} />;
     case "ai":
-      return <AiSettings workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} />;
+      return <AiSettings workspaceId={workspaceId} subscriptionsBlocked={subscriptionsBlocked} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} />;
     case "members":
       return <MembersSettings workspaceId={workspaceId} actorId={actorId} onOpenTeam={onOpenTeam} />;
     case "connections":
@@ -451,6 +453,7 @@ export function SettingsPage({
             section={activeSection}
             workspaceId={workspaceId}
             actorId={actorId}
+            subscriptionsBlocked={providersBlocked}
             onOpenTeam={() => handleSectionChange("team")}
             onOpenIntegrations={onNavigate ? () => onNavigate("integrations") : undefined}
             onSelectWorkspace={onSelectWorkspace}
