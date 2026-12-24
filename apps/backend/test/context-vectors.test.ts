@@ -6,10 +6,18 @@ import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { BrainStore, brainVectorId } from "../src/brain/brain-store.js";
 import type { Env } from "../src/env.js";
 import { fillContextVectors } from "../src/knowledge/context-vector-fill.js";
-import { CONTEXT_VECTOR_FILTERS, searchContextVectors } from "../src/platform/context-vectors.js";
+import {
+  CONTEXT_VECTOR_FILTERS,
+  searchContextVectors,
+  storeContextVectors,
+} from "../src/platform/context-vectors.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const ADA = "ada@example.test";
+/** What Workers AI answered on 2026-12-24 for a text over the limit, and for half of an emoji. */
+const TOO_LONG =
+  '8007: {"error":{"message":"This model\'s maximum context length is 8192 tokens.","type":"BadRequestError","param":"input_tokens","code":400}}';
+const BAD_JSON = "8006: Invalid data for body - reason must be valid JSON";
 const databases: DatabaseSync[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
@@ -45,7 +53,8 @@ function fixture() {
   // Like Workers AI, one text the model does not take fails the whole call.
   const run = vi.fn(async (_model: string, input: { input: string[] }) => {
     if (model.down) throw new Error("model down");
-    if (input.input.some((text) => text.includes("REFUSED"))) throw new Error("3006: Request is too large");
+    if (input.input.some((text) => text.includes("REFUSED"))) throw new Error(TOO_LONG);
+    if (input.input.some((text) => /\p{Surrogate}/u.test(text))) throw new Error(BAD_JSON);
     return { data: input.input.map(() => ({ embedding: [0.1, 0.2] })) };
   });
   const env = {
@@ -171,7 +180,15 @@ describe("context vectors", () => {
     expect(f.run).not.toHaveBeenCalled();
   });
 
-  it.each(["rate limit", "timeout", "malformed response"])(
+  it("stores a text that was cut in the middle of an emoji", async () => {
+    const f = fixture();
+    const metadata = { workspace: "ws_a", kind: "knowledge" as const };
+    const refused = await storeContextVectors(f.env, [{ id: "k1", text: "Falcon \ud83d", metadata }]);
+    expect([...refused]).toEqual([]);
+    expect(f.context.rows.has("k1")).toBe(true);
+  });
+
+  it.each(["rate limit", "timeout", "malformed response", "model fault"])(
     "leaves valid text pending after repeated %s even when a probe succeeds",
     async (failure) => {
       const f = fixture();
@@ -181,6 +198,8 @@ describe("context vectors", () => {
       f.run.mockImplementation(async (model, input) => {
         if (input.input.some((text) => text.includes("Falcon"))) {
           if (failure === "malformed response") return { data: [] };
+          if (failure === "model fault")
+            throw new Error('8007: {"error":{"message":"overloaded","type":"InternalServerError","code":500}}');
           if (failure === "rate limit") throw Object.assign(new Error("Capacity exceeded"), { status: 429 });
           throw new Error("3007: Request timeout");
         }

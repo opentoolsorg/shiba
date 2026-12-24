@@ -37,9 +37,11 @@ export function contextVectorsReady(env: Partial<VectorEnv>): boolean {
 }
 
 async function embed(env: VectorEnv, input: string[]): Promise<number[][]> {
+  // A cut can split an emoji in two, and Workers AI refuses a call with half of one.
+  const text = input.map((item) => item.replace(/\p{Surrogate}/gu, "\uFFFD"));
   const result = (await env.AI.run(
     MODEL as Parameters<Ai["run"]>[0],
-    { input } as never,
+    { input: text } as never,
   )) as unknown as { data?: Array<{ embedding?: number[] }> };
   const vectors = (result.data ?? []).map((item) => item.embedding ?? []);
   if (vectors.length !== input.length || vectors.some((values) => !values.length))
@@ -47,20 +49,17 @@ async function embed(env: VectorEnv, input: string[]): Promise<number[][]> {
   return vectors;
 }
 
-/** Recognize input-specific errors, not outages, rate limits or malformed model responses.
- * Workers AI documents codes 3006 (request too large) and 5004 (invalid data).
- * The binding may expose a code only in the Error message.
+/**
+ * True when the model refuses the text itself, so each later try fails too. Workers AI puts its code
+ * only in the message. A text over 8,192 tokens gives 8007 with a `BadRequestError` (measured on
+ * 2026-12-24). 8007 can also carry a fault of the model, so the code alone is not enough. An outage, a
+ * limit or a timeout is no refusal: it leaves the text for a later run.
  */
 function isInputRejection(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const response = error as { status?: unknown; statusCode?: unknown; code?: unknown; message?: unknown };
-  const status = response.status ?? response.statusCode;
-  if (status === 413 || status === 422) return true;
-  // An explicit retryable/unavailable status takes precedence over a message.
-  if (typeof status === "number" && status !== 400) return false;
-  if (response.code === 3006 || response.code === "3006" || response.code === 5004 || response.code === "5004")
-    return true;
-  return typeof response.message === "string" && /^(?:\w+Error:\s*)?\[?(?:3006|5004)\]?(?::|\s)/.test(response.message);
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    /^(?:3006|5004|8006):/.test(message) || /^8007:.*"type":\s*"BadRequestError"/s.test(message)
+  );
 }
 
 /**
