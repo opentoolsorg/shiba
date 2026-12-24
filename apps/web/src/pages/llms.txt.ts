@@ -51,7 +51,8 @@ export async function GET() {
 - Research notes: ${SITE}/research/
 - Security overview: ${SITE}/security/
 - Licensing: ${SITE}/licensing/
-- Pricing (planned Shiba Cloud prices, not on sale yet): ${SITE}/pricing/
+- Pricing (free to self-host; the Shiba Cloud plans from $49 a month are planned, not on sale yet; plans from $199 have help from a forward deployed engineer): ${SITE}/pricing/
+- Book a demo: ${SITE}/demo/
 - About the project: ${SITE}/about/
 - Marketplace (employee templates, plugins, skills, integrations, MCP presets and extensions, each with its status and setup steps): ${SITE}/marketplace/
 - How work moves through Shiba: ${SITE}/network/

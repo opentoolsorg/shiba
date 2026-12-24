@@ -3,6 +3,7 @@ import { getEntry } from 'astro:content';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import MarketplaceCard from '../../components/marketplace/MarketplaceCard.astro';
 import Crew from '../../components/crew/Crew.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
 import MarketplaceIcon from '../../components/marketplace/MarketplaceIcon.astro';
 import StatusBadge from '../../components/marketplace/StatusBadge.astro';
 import CopyCode from '../../components/marketplace/CopyCode.astro';
@@ -292,6 +293,7 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 			)}
 		</div>
 	</div>
+	<PageEnd title="Want to see it at work?" lead="Bring one job, and we do it with you in the demo." />
 </MarketingPage>
 
 <style>

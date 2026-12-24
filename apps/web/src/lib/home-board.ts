@@ -1,4 +1,4 @@
-// The three screens under the hero: a live Shiba room, Slack and Microsoft Teams.
+// The four screens under the hero: a live Shiba room, Slack, Microsoft Teams and Discord.
 import { play, walkIn } from './site-motion.ts';
 import { initTabs } from './tabs.ts';
 
