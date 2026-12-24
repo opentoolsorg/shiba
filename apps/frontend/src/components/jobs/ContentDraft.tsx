@@ -8,10 +8,10 @@ import {
 } from "@shiba/shared";
 import { type JSX, useState } from "react";
 import { saveAsNote, startContentDraft } from "../../jobs-client";
-import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
+import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { EXAMPLE_BRIEF } from "./examples";
-import { CopyButton, Field, fieldClass } from "./job-ui";
+import { CopyButton, Field, fieldClass, StartAiJobButton } from "./job-ui";
 
 const FORMAT_WORDS: Record<ContentFormat, string> = {
   social_post: "Social post",
@@ -76,10 +76,10 @@ export function ContentDraftForm({ workspaceId, onDone }: {
         )}
       </Field>
       {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryButtonClass} disabled={busy || !brief.trim()}>
+      <div className="flex flex-wrap items-center gap-2">
+        <StartAiJobButton disabled={busy || !brief.trim()}>
           {busy ? "Writing the draft" : "Write the draft"}
-        </button>
+        </StartAiJobButton>
         {brief ? null : <button type="button" className={viewButtonClass} onClick={() => setBrief(EXAMPLE_BRIEF)}>Use an example</button>}
       </div>
       {busy ? <p role="status" className="text-[13px] text-(--muted-foreground-2)">Reading the brief. Keep this page open.</p> : null}

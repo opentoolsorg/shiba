@@ -8,6 +8,7 @@ import { formatTimeAgo } from "../../ui-helpers";
 import { takeLibraryTarget } from "../knowledge/library-open-intent";
 import { ComposerModelGateProvider, ComposerModelNotice } from "../ComposerModelGate";
 import { LoadErrorState } from "../LoadErrorState";
+import { NextSetupStep } from "../NextSetupStep";
 import { viewButtonClass } from "../ui/button-classes";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { PageShell } from "../ui/PageShell";
@@ -70,6 +71,8 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
   onOpenAiSettings?: () => void;
 }): JSX.Element {
   const { gate } = useTeamAiGate({ workspaceId, members: workspaceMembers, onOpenAiSettings, purpose: "start a job" });
+  // The daily limit of replies does not count jobs, so only a missing key stops one.
+  const noKey = Boolean(workspaceId) && gate.blocked && gate.action !== "Change the limit";
   const [jobs, setJobs] = useState<AgentJobSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [open, setOpen] = useState<AgentJob | null>(null);
@@ -167,6 +170,7 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
               </div>
             </div>
             {result(open)}
+            {open.status === "ready" ? <NextSetupStep /> : null}
           </div>
         ) : (
           <Tabs
@@ -188,14 +192,16 @@ export function JobsView({ workspaceId, initialKind = "call_followup", workspace
             {workspaceId ? (
               <ComposerModelGateProvider value={gate}><ComposerModelNotice id="jobs-ai-notice" /></ComposerModelGateProvider>
             ) : null}
-            <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
-            <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
-            <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
-            <TabsPanel value="ad_report"><AdReportForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
-            <TabsPanel value="meeting_prep">
-              <MeetingPrepForm workspaceId={workspaceId} calls={(jobs ?? []).filter((job) => job.kind === "call_followup" && job.status === "ready")} onDone={done} />
-            </TabsPanel>
-            <TabsPanel value="seo_brief"><SeoForms workspaceId={workspaceId} url={pageUrl} onUrl={setPageUrl} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+            <ComposerModelGateProvider value={{ blocked: noKey }}>
+              <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
+              <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+              <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
+              <TabsPanel value="ad_report"><AdReportForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+              <TabsPanel value="meeting_prep">
+                <MeetingPrepForm workspaceId={workspaceId} calls={(jobs ?? []).filter((job) => job.kind === "call_followup" && job.status === "ready")} onDone={done} />
+              </TabsPanel>
+              <TabsPanel value="seo_brief"><SeoForms workspaceId={workspaceId} url={pageUrl} onUrl={setPageUrl} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+            </ComposerModelGateProvider>
           </Tabs>
         )}
         {openError ? <p role="alert" className="text-sm text-(--destructive)">{openError}</p> : null}

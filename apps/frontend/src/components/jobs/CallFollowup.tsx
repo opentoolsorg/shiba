@@ -1,10 +1,10 @@
 import type { AgentJob, CallFollowupResult } from "@shiba/shared";
 import { type JSX, useId, useRef, useState } from "react";
 import { startCallFollowup } from "../../jobs-client";
-import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
+import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { EXAMPLE_CALL } from "./examples";
-import { cardClass, CopyButton, Field, fieldClass } from "./job-ui";
+import { cardClass, CopyButton, Field, fieldClass, StartAiJobButton } from "./job-ui";
 
 /** Paste one call, get a draft. The text stays in the form until the draft arrives. */
 export function CallFollowupForm({ workspaceId, onDone }: {
@@ -57,9 +57,9 @@ export function CallFollowupForm({ workspaceId, onDone }: {
       </Field>
       {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className={primaryButtonClass} disabled={busy || !title.trim() || !transcript.trim()}>
+        <StartAiJobButton disabled={busy || !title.trim() || !transcript.trim()}>
           {busy ? "Writing the follow-up" : "Write the follow-up"}
-        </button>
+        </StartAiJobButton>
         <button type="button" className={viewButtonClass} disabled={busy} onClick={() => fileInput.current?.click()}>
           Open a text file
         </button>

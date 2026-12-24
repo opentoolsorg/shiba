@@ -2,11 +2,11 @@ import type { AgentJob, DataQuestionResult } from "@shiba/shared";
 import { type JSX, type ReactNode, useState } from "react";
 import { startDataQuestion } from "../../jobs-client";
 import { formatTimeAgo } from "../../ui-helpers";
-import { primaryButtonClass, viewButtonClass } from "../ui/button-classes";
+import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
 import { EXAMPLE_INVOICES, EXAMPLE_QUESTION } from "./examples";
 import { FilePicker } from "./FilePicker";
-import { CopyButton, DataGrid, Field, fieldClass } from "./job-ui";
+import { CopyButton, DataGrid, Field, fieldClass, StartAiJobButton } from "./job-ui";
 
 /** Choose or upload a CSV export, then ask one question about it. */
 export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
@@ -54,10 +54,10 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
         )}
       </Field>
       {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
-      <div>
-        <button type="submit" className={primaryButtonClass} disabled={busy || uploading || !fileId || !question.trim()}>
+      <div className="flex flex-wrap items-center gap-2">
+        <StartAiJobButton disabled={busy || uploading || !fileId || !question.trim()}>
           {busy ? "Finding the answer" : "Get the answer"}
-        </button>
+        </StartAiJobButton>
       </div>
       {busy ? <p role="status" className="text-[13px] text-(--muted-foreground-2)">Reading the file. Keep this page open.</p> : null}
     </form>
