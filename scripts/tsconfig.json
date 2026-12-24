@@ -29,6 +29,7 @@
     "check-product-contract-links.ts",
     "check-vendor-boundaries.ts",
     "ci-workflow.test.ts",
+    "computesdk-router.ts",
     "deploy-config.test.ts",
     "env-file-lib.ts",
     "env-file.test.ts",
