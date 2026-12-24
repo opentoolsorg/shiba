@@ -1,9 +1,10 @@
 import type { JSX } from "react";
 import { Plus } from "lucide-react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
-import type { AppNavView } from "../app-navigation";
+import type { AppArea, AppNavView } from "../app-navigation";
 import { useShellWorkspaceMenu } from "../layouts/AppShell";
 import type { MenuTriggerParts } from "../lazy-menu";
+import { AREA_ICONS } from "./NavItem";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
 interface WorkspaceMenuListProps {
@@ -25,10 +26,41 @@ export function WorkspaceHeaderMenu({ trigger, triggerRef, ...list }: WorkspaceM
   );
 }
 
+/** The pages behind More, beside the bar. */
+export function MoreMenu({ trigger, triggerRef, areas, activeView, onNavigate }: MenuTriggerParts & {
+  areas: readonly { id: AppArea; pages: readonly { view: AppNavView; label: string }[] }[];
+  activeView: AppNavView;
+  onNavigate: (view: AppNavView) => void;
+}): JSX.Element {
+  return (
+    <Menu>
+      <MenuTrigger {...trigger} ref={triggerRef} />
+      <MenuContent side="right" align="start" className="w-56">
+        {areas.flatMap(({ id, pages }) => {
+          const Icon = AREA_ICONS[id];
+          return pages.map(({ view, label }) => (
+            <MenuItem
+              key={view}
+              value={view}
+              aria-current={view === activeView ? "page" : undefined}
+              className="text-[13px] aria-[current]:bg-(--secondary-hover) aria-[current]:font-medium"
+              onSelect={() => onNavigate(view)}
+            >
+              <Icon className="size-4 shrink-0 text-(--muted-foreground-2)" strokeWidth={1.75} aria-hidden="true" />
+              {label}
+            </MenuItem>
+          ));
+        })}
+      </MenuContent>
+    </Menu>
+  );
+}
+
 export function AccountMenu({
-  trigger, triggerRef, identity, connectionTone, connectionLabel, activeSandboxCount, workspaces, selectedWorkspaceId,
+  trigger, triggerRef, side, identity, connectionTone, connectionLabel, activeSandboxCount, workspaces, selectedWorkspaceId,
   onSelectWorkspace, onCreateWorkspace, remoteLabel, onOpenSetup, onNavigate, onSignOut, onDone,
 }: MenuTriggerParts & {
+  side: "top" | "right";
   identity: { name: string; detail: string };
   connectionTone: "ok" | "pending" | "error";
   connectionLabel: string;
@@ -47,7 +79,7 @@ export function AccountMenu({
   return (
     <Menu>
       <MenuTrigger {...trigger} ref={triggerRef} />
-      <MenuContent flush side="top" align="end" className="w-60">
+      <MenuContent flush side={side} align="end" className="w-60">
         <div className="border-b border-(--border-1) px-3 py-2 text-xs">
           <p className="truncate font-medium">{identity.name}</p>
           <p className="truncate text-(--muted-foreground-2)">{identity.detail}</p>

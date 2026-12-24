@@ -18,7 +18,7 @@ See [Give your first task](/docs/getting-started/).
 
 ## Where are my AI employees?
 
-Open **Employees**. Then check that the right personal or team workspace is selected. An archived employee is under the **Archived** tab.
+Open **Agents → All agents**. Then check that the right personal or team workspace is selected. An archived employee is under the **Archived** tab.
 
 ## I cannot find Turn into task
 

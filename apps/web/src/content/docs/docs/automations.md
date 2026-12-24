@@ -11,7 +11,7 @@ Open automations from your personal workspace. The app does not show them while 
 
 A recipe is a ready-made task with a schedule or an event. All recipes work on a GitHub repository. For a report without a repository, create a [routine](/docs/routines-and-reminders/) instead.
 
-1. Open **More → Automations**, then choose **Recipes**.
+1. Open **Automations**, then choose **Recipes**.
 2. Enter the repository URL, for example `https://github.com/owner/repo`.
 3. Optional: choose an employee. The automation then uses that employee's instructions.
 4. Choose **Use recipe** and read the task, the trigger and the repository.

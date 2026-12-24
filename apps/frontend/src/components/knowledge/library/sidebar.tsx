@@ -4,7 +4,7 @@ import type { LibraryResponse } from "@shiba/shared";
 import { AgentAvatar } from "../../AgentAvatar";
 import { sectionKey, type Section } from "./model";
 
-type Props = { data: LibraryResponse | null; section: Section; onSection: (section: Section) => void; query: string; onQuery: (query: string) => void };
+type Props = { data: LibraryResponse | null; section: Section; onSection: (section: Section) => void; query: string; onQuery: (query: string) => void; /** Links to the other Library pages, at the end of the list. */ pages?: ReactNode };
 export type AgentLook = Pick<ComponentProps<typeof AgentAvatar>, "mascotPreset" | "avatar" | "look" | "role">;
 type AgentProps = { agentLooks?: Record<string, AgentLook>; pinned?: string[]; onTogglePin?: (agentId: string) => void; onNewThread?: (agentId: string) => void; newThreadDisabledReason?: string };
 
@@ -48,7 +48,7 @@ function AgentRows({ data, section, onSection, agentLooks = {}, pinned = [], onT
   </div>;
 }
 
-export function LibrarySidebar({ data, section, onSection, query, onQuery, ...agentProps }: Props & AgentProps): JSX.Element {
+export function LibrarySidebar({ data, section, onSection, query, onQuery, pages, ...agentProps }: Props & AgentProps): JSX.Element {
   const is = (kind: Section["kind"], id?: string) => section.kind === kind && (!("id" in section) || section.id === id);
   return <aside aria-label="Library sections" className="hidden w-[280px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-(--border-1) p-2 md:flex">
     <SearchInput query={query} onQuery={onQuery} />
@@ -69,6 +69,7 @@ export function LibrarySidebar({ data, section, onSection, query, onQuery, ...ag
         {data.counts.deleted > 0 ? <Row active={is("deleted")} icon={<Archive aria-hidden="true" size={16} />} label="Deleted files" count={data.counts.deleted} onClick={() => onSection({ kind: "deleted" })} /> : null}
       </div>
     </>}
+    {pages}
   </aside>;
 }
 

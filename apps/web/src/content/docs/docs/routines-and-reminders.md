@@ -11,7 +11,7 @@ Open routines from your personal workspace. The app does not show them while a t
 
 ## Create a report routine
 
-1. Open **Work** and choose **Routines**.
+1. Open **More → All tasks** and choose **Routines**.
 2. Choose **New report routine**.
 3. Enter a name and describe what the report must cover.
 4. Choose a **Cadence**: **Daily**, **Weekdays**, **Weekly**, **Monthly** or **Custom cron**.
@@ -82,7 +82,7 @@ The employee sets the reminder in that conversation. A reminder is only a messag
 - Shiba posts a reminder within about five minutes of its time.
 - With "only if nobody has answered", Shiba posts only when nobody wrote after you set the reminder. If Shiba cannot tell, it does not post.
 
-To cancel one, open **Work → Routines** and choose **Cancel** under **Upcoming reminders**. You can also ask the employee to cancel it.
+To cancel one, open **All tasks → Routines** and choose **Cancel** under **Upcoming reminders**. You can also ask the employee to cancel it.
 
 If an employee cannot set a reminder, ask your administrator to turn reminders on.
 

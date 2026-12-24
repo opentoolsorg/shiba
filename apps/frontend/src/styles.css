@@ -1252,10 +1252,9 @@ select:focus-visible,
 .shiba-command-trigger { min-width: 44px; }
 .shiba-app-rail-badge { flex-shrink: 0; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--warning-subtle); color: var(--warning-fg); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 1px solid var(--border-1); border-radius: 0; }
-.shiba-app-rail { --shiba-menu-w: 224px; width: var(--shiba-menu-w); background: transparent; }
-@media (max-width: 1279px) { .shiba-app-rail { --shiba-menu-w: 200px; } }
+.shiba-app-rail { --shiba-menu-w: 80px; width: var(--shiba-menu-w); background: transparent; }
 .shiba-content-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.shiba-app-shell { --shiba-context-w: 232px; --shiba-shell-gap: 8px; }
+.shiba-app-shell { --shiba-context-w: 288px; --shiba-shell-gap: 8px; }
 .shiba-app-shell .shiba-context-panel { background: var(--sidebar-surface); box-shadow: none; }
 .shiba-app-shell .shiba-nav-item { min-height: 40px; }
 .shiba-app-shell .shiba-context-panel > div:first-child { min-height: 32px; }
@@ -1278,10 +1277,11 @@ select:focus-visible,
   .shiba-dashboard-body { gap: 24px; padding: 24px 16px; }
   .shiba-overview-link { min-height: 44px; }
 }
-/* The one menu. The desktop menu and the phone drawer share these rows. */
+/* The rows of the phone drawer. */
 /* --secondary equals --sidebar-surface, so the selected item takes the stronger step and hover the lighter one. */
 .shiba-area-heading[aria-current="page"], .shiba-area-link[aria-current="page"] { background: var(--secondary-hover); color: var(--fg); }
 .shiba-area-link[aria-current="page"] { font-weight: 500; }
+.shiba-shell-icon:disabled { opacity: 0.4; }
 .shiba-shell-icon { display: inline-flex; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; flex-shrink: 0; color: var(--muted-foreground-2); }
 .shiba-area-link { display: flex; width: 100%; min-height: 32px; align-items: center; gap: 9px; padding: 0 10px; border-radius: var(--radius-md); text-align: left; font-size: 13px; color: var(--muted-foreground-2); }
 .shiba-area-heading { display: flex; width: 100%; min-width: 0; min-height: 34px; align-items: center; gap: 10px; padding: 0 8px; border-radius: var(--radius-md); text-align: left; font-size: 13px; font-weight: 500; color: var(--muted-foreground-1); }
@@ -1293,18 +1293,18 @@ select:focus-visible,
 .shiba-account-menu-sheet { left: auto; right: 0; bottom: 100%; margin: 0 0 8px; }
 :is(.shiba-area-heading, .shiba-area-link, .shiba-shell-icon):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 @media (hover: hover) {
-  :is(.shiba-area-heading, .shiba-area-link, .shiba-shell-icon):not([aria-current="page"]):hover { background: var(--shiba-hover); color: var(--fg); }
+  :is(.shiba-area-heading, .shiba-area-link, .shiba-shell-icon):not([aria-current="page"], :disabled):hover { background: var(--shiba-hover); color: var(--fg); }
 }
 
 .shiba-navigation-sheet :is(.shiba-area-link, .shiba-area-heading, .shiba-shell-icon) { min-height: 44px; }
 .shiba-navigation-sheet .shiba-shell-icon { min-width: 44px; }
 
-.shiba-app-rail .shiba-shell-icon { min-width: 32px; min-height: 32px; border-radius: var(--radius-md); }
+:is(.shiba-app-rail, .shiba-app-strip) .shiba-shell-icon { min-width: 32px; min-height: 32px; border-radius: var(--radius-md); }
 @media (pointer: coarse) {
-  .shiba-app-rail :is(.shiba-area-heading, .shiba-area-link) { min-height: 44px; }
-  .shiba-app-rail .shiba-rail-footer { flex-wrap: wrap; justify-content: flex-start; }
-  .shiba-app-rail .shiba-shell-icon { min-width: 44px; min-height: 44px; }
+  :is(.shiba-app-rail, .shiba-app-strip) .shiba-shell-icon { min-width: 44px; min-height: 44px; }
 }
+/* The list takes the whole page on a phone. */
+.shiba-phone-list > .shiba-destination-panel { width: 100%; min-width: 0; border-right: 0; }
 
 .note-page {
   --note-size: 16px;
@@ -1370,9 +1370,13 @@ select:focus-visible,
 .note-writing-surface pre { background: var(--panel); border-radius: var(--radius-lg); padding: 1em; overflow-x: auto; }
 .note-writing-surface .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-light); }
 
-/* App frame: grey chrome, 8px gutter, rounded outlined side and main panels. */
+/* App frame: the bar, a strip above the list and the page, then the list and the page as rounded outlined panels. */
 @media (min-width: 1024px) {
-  .shiba-app-shell { gap: 8px; padding: 8px 8px 8px 0; }
+  .shiba-app-shell { display: grid; grid-template: 44px minmax(0, 1fr) / auto auto minmax(0, 1fr); padding: 0 8px 8px 0; }
+  .shiba-app-rail { grid-area: 1 / 1 / 3; }
+  .shiba-app-strip { grid-area: 1 / 2 / 2 / 4; }
+  #app-context-panel, .shiba-app-shell > .shiba-destination-panel { grid-area: 2 / 2; margin-right: 8px; }
+  .shiba-shell-main { grid-area: 2 / 3; }
   .shiba-app-shell .shiba-destination-panel,
   .shiba-app-shell .shiba-context-panel { border: 1px solid var(--border-1); border-radius: var(--radius-lg); background: var(--sidebar-surface); box-shadow: none; }
   .shiba-shell-main[data-frame="panel"] { overflow: hidden; border: 1px solid var(--border-1); border-radius: var(--radius-lg); background: var(--card); }

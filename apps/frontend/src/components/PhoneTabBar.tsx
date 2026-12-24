@@ -1,21 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type JSX, type Ref } from "react";
-import { Bell, Home, ListChecks, MessageSquare, MoreHorizontal } from "lucide-react";
-import { APP_AREAS, areaEntryView, areaForView, areaViewsForScope, type AppArea, type AppNavView } from "../app-navigation";
-
-const TAB_ICONS: Partial<Record<AppArea, typeof Bell>> = {
-  home: Home,
-  "needs-you": Bell,
-  chat: MessageSquare,
-  work: ListChecks,
-};
-/** A person has no Home: their chat is the first page, so it is the first tab. */
-const TEAM_TABS: readonly AppArea[] = ["home", "needs-you", "chat", "work"];
-const PERSONAL_TABS: readonly AppArea[] = ["chat", "needs-you", "work"];
-
-const TAB_CLASS =
-  "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-(--muted-foreground-2) hover:text-(--fg) aria-[current]:text-(--fg) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)";
-const ICON_CLASS =
-  "relative grid h-7 w-12 place-items-center rounded-full in-[[aria-current]]:bg-(--secondary-hover)";
+import { MoreHorizontal } from "lucide-react";
+import { areaEntryView, areaForView, areasForScope, MORE_MENU_AREAS, type AppNavView } from "../app-navigation";
+import { AREA_ICONS, NAV_ITEM_CLASS, NavItemFace } from "./NavItem";
 
 /** Below `lg`, where the computer menu is hidden. */
 const PHONE_WIDTH = "(max-width: 1023px)";
@@ -58,7 +44,7 @@ function useKeyboardOpen(): boolean {
   return open;
 }
 
-/** The phone's menu: the first pages, and More for the same list that the computer shows. */
+/** The phone's menu: the main areas, and More for every page. */
 export function PhoneTabBar({ activeView, teamSelected, needsYouCount, moreOpen, moreRef, onNavigate, onOpenMore }: {
   activeView: AppNavView;
   teamSelected: boolean;
@@ -73,50 +59,36 @@ export function PhoneTabBar({ activeView, teamSelected, needsYouCount, moreOpen,
   // Not drawn at all beside the computer menu, so each page has one button there.
   if (!phoneWidth || keyboardOpen) return null;
   const activeArea = areaForView(activeView).id;
-  const tabs = teamSelected ? TEAM_TABS : PERSONAL_TABS;
+  const tabs = areasForScope({ team: teamSelected }).filter((area) => area.id !== "settings" && !MORE_MENU_AREAS.includes(area.id));
   return (
     <nav
       aria-label="Main pages"
       className="flex shrink-0 border-t border-(--border-1) bg-(--card) pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {tabs.map((id) => {
-        const area = APP_AREAS.find((item) => item.id === id);
-        const Icon = TAB_ICONS[id];
-        if (!area || !Icon || areaViewsForScope(area, teamSelected).length === 0) return null;
+      {tabs.map((area) => {
         const entry = areaEntryView(area, teamSelected);
-        const waiting = id === "needs-you" ? needsYouCount : 0;
         return (
           <button
-            key={id}
+            key={area.id}
             type="button"
-            className={TAB_CLASS}
-            aria-current={activeArea === id ? (activeView === entry ? "page" : "true") : undefined}
+            className={`${NAV_ITEM_CLASS} flex-1`}
+            aria-current={activeArea === area.id ? (activeView === entry ? "page" : "true") : undefined}
             onClick={() => onNavigate(entry)}
           >
-            <span className={ICON_CLASS}>
-              <Icon className="size-5" strokeWidth={1.8} aria-hidden="true" />
-              {waiting > 0 ? (
-                <span className="shiba-app-rail-badge absolute -top-1 left-7" aria-hidden="true">{waiting > 99 ? "99+" : waiting}</span>
-              ) : null}
-            </span>
-            <span>{area.label}</span>
-            {waiting > 0 ? <span className="sr-only">, {waiting} waiting</span> : null}
+            <NavItemFace icon={AREA_ICONS[area.id]} label={area.label} waiting={area.id === "agents" ? needsYouCount : 0} />
           </button>
         );
       })}
       <button
         ref={moreRef}
         type="button"
-        className={TAB_CLASS}
+        className={`${NAV_ITEM_CLASS} flex-1`}
         aria-haspopup="dialog"
         aria-expanded={moreOpen}
-        aria-current={tabs.includes(activeArea) ? undefined : "true"}
+        aria-current={tabs.some((area) => area.id === activeArea) ? undefined : "true"}
         onClick={onOpenMore}
       >
-        <span className={ICON_CLASS}>
-          <MoreHorizontal className="size-5" strokeWidth={1.8} aria-hidden="true" />
-        </span>
-        <span>More</span>
+        <NavItemFace icon={MoreHorizontal} label="More" />
       </button>
     </nav>
   );

@@ -12,7 +12,7 @@ test('employee introduction offers repository-free work and real navigation labe
   assert.match(overview, /artifact workspace/i);
   assert.match(start, /\*\*Artifact workspace\*\*/);
   assert.match(start, /GitHub repository/);
-  assert.match(employees, /\*\*Employees\*\*/);
+  assert.match(employees, /\*\*Agents → All agents\*\*/);
   assert.match(employees, /\*\*Chat\*\*/);
   assert.match(employees, /\*\*Goals\*\* section/);
   for (const name of ['overview.mdx', 'getting-started.md', 'employees.md', 'dashboard.md', 'product-status.md']) {

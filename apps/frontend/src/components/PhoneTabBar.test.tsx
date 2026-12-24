@@ -21,24 +21,24 @@ function show(activeView: AppNavView, teamSelected = true) {
 }
 const current = (tabs: HTMLElement[]) => tabs.filter((tab) => tab.hasAttribute("aria-current")).map((tab) => tab.lastElementChild?.textContent);
 
-it("holds the first pages for a team, reads the count and opens More", () => {
-  const { tabs, onNavigate, onOpenMore } = show("home");
-  expect(tabs.map((tab) => tab.textContent)).toEqual(["Home", "3Needs you, 3 waiting", "Chats", "Work", "More"]);
-  expect(current(tabs)).toEqual(["Home"]);
-  fireEvent.click(screen.getByRole("button", { name: /^Needs you ?, 3 waiting$/ }));
-  expect(onNavigate).toHaveBeenCalledWith("operations");
+it("holds the main areas for a team, reads the count and opens More", () => {
+  const { tabs, onNavigate, onOpenMore } = show("library");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["3Agents, 3 waiting", "Library", "Apps", "More"]);
+  expect(current(tabs)).toEqual(["Library"]);
+  fireEvent.click(screen.getByRole("button", { name: /^Agents ?, 3 waiting$/ }));
+  expect(onNavigate).toHaveBeenCalledWith("custom-agents");
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   expect(onOpenMore).toHaveBeenCalledOnce();
 });
 
-it("starts with Chats for a person, who has no Home", () => {
+it("has Automations for a person, and marks Agents on a chat", () => {
   const { tabs } = show("threads", false);
-  expect(tabs.map((tab) => tab.lastElementChild?.textContent)).toEqual(["Chats", ", 3 waiting", "Work", "More"]);
-  expect(current(tabs)).toEqual(["Chats"]);
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["3Agents, 3 waiting", "Library", "Apps", "Automations", "More"]);
+  expect(tabs.map((tab) => tab.getAttribute("aria-current"))).toEqual(["true", null, null, null, null]);
 });
 
 it("marks More on a page that is not in the bar", () => {
-  expect(current(show("skills").tabs)).toEqual(["More"]);
+  expect(current(show("work").tabs)).toEqual(["More"]);
 });
 
 it("is not drawn beside the computer menu", () => {

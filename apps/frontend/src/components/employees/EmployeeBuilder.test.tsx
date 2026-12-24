@@ -169,7 +169,7 @@ describe("the agent builder", () => {
   it("drops a draft for a form that the person left", async () => {
     let answer = (_: unknown) => {};
     await openDraft({ "builder/draft": [new Promise((resolve) => { answer = resolve; })] });
-    fireEvent.click(button("Back to Employees"));
+    fireEvent.click(button("Back to Agents"));
     await waitFor(() => expect(screen.queryByLabelText("What takes your time every week?")).toBeNull());
     await act(async () => { answer({ draft: drafted }); });
     expect(screen.queryByRole("heading", { name: "Check the draft" })).toBeNull();
@@ -198,10 +198,10 @@ describe("the agent builder", () => {
   it("asks before it leaves a draft", async () => {
     await openDraft({});
     await screen.findByRole("heading", { name: "Check the draft" });
-    fireEvent.click(button("Back to Employees"));
+    fireEvent.click(button("Back to Agents"));
     fireEvent.click(await screen.findByRole("button", { name: "Stay here" }));
     expect(screen.getByRole("heading", { name: "Check the draft" })).toBeTruthy();
-    fireEvent.click(button("Back to Employees"));
+    fireEvent.click(button("Back to Agents"));
     fireEvent.click(await screen.findByRole("button", { name: "Discard the draft" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Check the draft" })).toBeNull());
   });
