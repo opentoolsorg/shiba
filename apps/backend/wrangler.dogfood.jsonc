@@ -3,6 +3,14 @@
   "name": "shiba-ai-coworker-dogfood",
   "main": "src/index.ts",
   "placement": { "mode": "smart" },
+  // Sign-in codes and search text are in query strings, so the logs leave query strings out.
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
   "compatibility_date": "2026-06-01",
   "compatibility_flags": [
     "nodejs_compat",

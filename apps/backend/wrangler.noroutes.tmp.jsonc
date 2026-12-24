@@ -2,6 +2,14 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/configuration-schema.json",
   "name": "shiba-ai-coworker",
   "main": "src/index.ts",
+  // Sign-in codes and search text are in query strings, so the logs leave query strings out.
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat", "legacy_module_registry"],
   "assets": {

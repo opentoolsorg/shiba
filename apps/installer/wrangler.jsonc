@@ -4,6 +4,14 @@
   "main": "src/index.ts",
   // public/app.js is generated from browser/app.ts (types stripped).
   "build": { "command": "node scripts/build-public.ts" },
+  // Sign-in codes and search text are in query strings, so the logs leave query strings out.
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
   "compatibility_date": "2026-06-01",
   "assets": {
     "binding": "ASSETS",
