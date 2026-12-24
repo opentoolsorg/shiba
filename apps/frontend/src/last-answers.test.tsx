@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { JSX } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CollaborationView } from "./components/CollaborationView";
@@ -329,6 +329,47 @@ it("does not keep refused files while a retry waits", async () => {
   cleanup();
   render(pages[1]![1]());
   expect(screen.queryByText("Plan.md")).toBeNull();
+});
+
+it("shows an error when the early answer holds no room", async () => {
+  // Vitest fails the run when the early read leaves an error that nothing handles.
+  forgetSignedInAccount();
+  serve({ "/api/collaboration/rooms/room-1": () => ({ ok: true }) });
+  render(pages[7]![1]());
+  expect(await screen.findByText("Conversation could not load.")).toBeTruthy();
+});
+
+it("does not keep files before their folders are read", async () => {
+  forgetSignedInAccount();
+  serve({ "/api/files/folders": () => new Promise(() => {}) });
+  render(pages[1]![1]());
+  await screen.findAllByText("Plan.md");
+  cleanup();
+  silent();
+  render(pages[1]![1]());
+  expect(screen.queryByText("Plan.md")).toBeNull();
+});
+
+it("keeps more files when both reads end before the page draws", async () => {
+  const list = (name: string, nextCursor: string | null) => ({ files: [{ ...file, id: name, name }], nextCursor, hasMore: nextCursor !== null });
+  serve({ "/api/files": () => list("Plan.md", "next") });
+  render(pages[1]![1]());
+  await screen.findByRole("button", { name: /Load more files/ });
+  cleanup();
+  const answer: Array<(body: unknown) => void> = [];
+  const waiting = () => new Promise((resolve) => { answer.push(resolve); });
+  const read = vi.fn().mockImplementationOnce(waiting).mockImplementationOnce(waiting).mockImplementation(() => list("Notes.md", null));
+  serve({ "/api/files": read });
+  render(pages[1]![1]());
+  fireEvent.click(screen.getByRole("button", { name: /Load more files/ }));
+  await waitFor(() => expect(answer).toHaveLength(2));
+  await act(async () => {
+    answer[1]!(list("Notes.md", null));
+    answer[0]!(list("Plan.md", "next"));
+    await new Promise((done) => setTimeout(done, 20));
+  });
+  expect(screen.getAllByText("Plan.md").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Notes.md").length).toBeGreaterThan(0);
 });
 
 it("drops an answer read ahead when the page was refused meanwhile", async () => {
