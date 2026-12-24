@@ -2,6 +2,7 @@ import {
   REPORT_SLACK_DISCLOSURE_SCOPE, REPORT_SLACK_MAX_BYTES, REPORT_SLACK_TTL_MS, founderSkillIdSchema, reportSlackDestinationSchema, reportSlackDisclosureSchema,
   type ReportSlackDecision, type ReportSlackDisclosure, type ReportSlackDestination, type ReportSlackIntent, type ReportSlackPrepare, type ReportSlackState,
 } from "@shiba/shared";
+import { sha256Hex } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import type { WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { membershipSql, assertWorkspaceMemberCurrent, insertGuarded, WorkspaceIntegrationError } from "./workspace-integrations-store.js";
@@ -129,15 +130,12 @@ export function neutralizeReportSlackText(markdown: string): string {
   if (new TextEncoder().encode(rendered).length > REPORT_SLACK_MAX_BYTES) fail("report_slack_content_too_large", 413);
   return rendered;
 }
-async function textHash(value: string): Promise<string> {
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 async function boundReport(env: Env, row: Row): Promise<FounderEvidenceAuthority> {
   if (row.disclosure_scope !== REPORT_SLACK_DISCLOSURE_SCOPE) fail("report_slack_disclosure_scope_changed", 403);
   const loaded = await loadFounderEvidenceReport(env, ownerOf(row), row.library_id, row.report_id, { requireExportOwnership: true });
   const authority = loaded.authority;
   if (authority.reportHash !== row.report_hash || authority.authorityJson !== row.source_json || await hashToolArgs(authority.authorityJson) !== row.source_hash ||
-    await textHash(row.content) !== row.content_hash || neutralizeReportSlackText(authority.markdown) !== row.content || row.expires_at > authority.expiresAt) fail("report_slack_report_changed", 403);
+    await sha256Hex(row.content) !== row.content_hash || neutralizeReportSlackText(authority.markdown) !== row.content || row.expires_at > authority.expiresAt) fail("report_slack_report_changed", 403);
   return authority;
 }
 function finalGuard(env: Env, row: Row, authority: FounderEvidenceAuthority, reader?: WorkspaceNativeMember) {
@@ -175,7 +173,7 @@ export async function prepareReportSlack(env: Env, member: WorkspaceNativeMember
   if (!destination) fail("report_slack_destination_unavailable", 403);
   if (await env.AGENT_AUDIT.prepare("SELECT 1 AS busy FROM report_slack_deliveries WHERE workspace_id=? AND link_id=? AND state IN ('sending','unknown')")
     .bind(member.workspaceId, input.linkId).first()) fail("report_slack_delivery_requires_inspection");
-  const content = neutralizeReportSlackText(a.markdown), contentHash = await textHash(content), sourceHash = await hashToolArgs(a.authorityJson), createdAt = Date.now();
+  const content = neutralizeReportSlackText(a.markdown), contentHash = await sha256Hex(content), sourceHash = await hashToolArgs(a.authorityJson), createdAt = Date.now();
   const immutable = { reportId, libraryId, reportHash: a.reportHash, sourceHash, disclosureScope: REPORT_SLACK_DISCLOSURE_SCOPE, creator: member, destination: destination.destination,
     audienceJson: destination.audienceJson, policyJson: destination.policyJson, content, contentHash, expiresAt: input.expiresAt, requestId: input.requestId };
   const row: Row = { id: `rsd_${crypto.randomUUID().replaceAll("-", "")}`, workspace_id: member.workspaceId, library_id: libraryId, report_id: reportId,

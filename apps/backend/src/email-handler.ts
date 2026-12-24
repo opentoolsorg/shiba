@@ -1,5 +1,5 @@
 /**
- * Inbound email handler (megaplan task 3): the worker's `email()` export
+ * Inbound email handler: the worker's `email()` export
  * calls {@link handleInboundEmail} once per delivery.
  *
  * Pipeline: envelope recipient → registered-mailbox check via the Mailbox
@@ -13,7 +13,7 @@
  * with a manifest row per landed part (bodies first, so a committed
  * `r2_key` always resolves to a real object).
  *
- * Registered-only rule (megaplan constraint): a recipient with no registry
+ * Registered-only rule: a recipient with no registry
  * row is rejected with `message.setReject("Unknown address")` and counted —
  * no store call is made. A directory lookup that *fails* (rather than
  * answering "not registered") is not a verdict on the address: throwing
@@ -420,7 +420,6 @@ export async function handleInboundEmail(
       to,
       error: error instanceof Error ? error.message : String(error),
     });
-    parsed = null;
   }
 
   if (parsed !== null) {

@@ -126,18 +126,9 @@ export async function summarizeMeetingTranscript(
     max_tokens: 1800,
   });
   const response = result as unknown;
+  const fields = (response ?? {}) as { response?: unknown; text?: unknown };
   const text =
-    typeof response === "string"
-      ? response
-      : typeof response === "object" &&
-          response !== null &&
-          typeof (response as { response?: unknown }).response === "string"
-        ? (response as { response: string }).response
-        : typeof response === "object" &&
-            response !== null &&
-            typeof (response as { text?: unknown }).text === "string"
-          ? (response as { text: string }).text
-          : "";
+    [response, fields.response, fields.text].find((value) => typeof value === "string") ?? "";
   if (!text.trim()) throw new Error("Meeting summary model returned no text.");
   return { summary: parseMeetingSummaryModelOutput(text), model };
 }

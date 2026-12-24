@@ -47,10 +47,6 @@ function metadataPrefix(userId: string): string {
   return `${METADATA_PREFIX}${encodeURIComponent(userId)}:`;
 }
 
-// ---------------------------------------------------------------------------
-// baseURL validation — the connect-time SSRF guard
-// ---------------------------------------------------------------------------
-
 function parseIPv4(host: string): number[] | null {
   const parts = host.split(".");
   if (parts.length !== 4) return null;
@@ -255,10 +251,6 @@ export function validateCustomEndpointBaseURL(raw: string): ValidatedEndpointBas
   const baseURL = `https://${hostPart}${portPart}${path}`;
   return { baseURL, host: url.hostname.toLowerCase(), port: url.port, pathPrefix: path };
 }
-
-// ---------------------------------------------------------------------------
-// Connection CRUD — metadata in KV, key in the encrypted vault lane
-// ---------------------------------------------------------------------------
 
 function mintConnectionId(): string {
   const bytes = new Uint8Array(8);

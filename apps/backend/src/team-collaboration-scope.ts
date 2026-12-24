@@ -5,7 +5,6 @@ import {
   type CollaborationScope,
 } from "./collaboration-store.js";
 import type { Env } from "./env.js";
-import { canAccess } from "./governance/resource-access.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { isTeamWorkspaceMember } from "./team-workspaces-store.js";
 
@@ -32,22 +31,4 @@ export async function resolveTeamCollaborationScope(
   )
     return null;
   return { tenantId: COLLAB_TENANT_ID, workspaceId, userId };
-}
-
-/** Published hook for WS05/WS07/WS08 resource gates. */
-export async function workspaceResourceCanAccess(
-  env: Env,
-  workspaceId: string,
-  userId: string,
-  resourceKind: "room" | "file" | "note" | "task" | "chat",
-  resourceId: string,
-  access: "view" | "comment" | "edit" | "manage",
-): Promise<boolean> {
-  const result = await canAccess(env, {
-    actor: { workspaceId, userId },
-    resourceKind,
-    resourceId,
-    access,
-  });
-  return result.allowed;
 }

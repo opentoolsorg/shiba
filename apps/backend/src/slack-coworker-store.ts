@@ -157,10 +157,6 @@ export interface SlackCoworkerExecutionSelection {
   personalExecution: { grantId: string; expectedVersion: number };
   reviewed: true;
 }
-interface SlackExecutionReceipt {
-  handoff_id: string; draft_id: string; workspace_id: string; account_id: string;
-  member_json: string; selection_json: string; state: string;
-}
 /** One draft has one submission attempt; an uncertain queue result is never automatically replayed. */
 export async function claimSlackCoworkerExecution(env: SlackInstallationEnv, member: WorkspaceNativeMember, selection: SlackCoworkerExecutionSelection) {
   const guard = slackCoworkerDraftGuard(member);

@@ -41,7 +41,7 @@ export async function listNotes(env: Env, workspaceId: string, scope: KnowledgeS
     `SELECT * FROM notes WHERE workspace_id=? AND scope=? AND archived_at IS NULL
      AND (scope='workspace' OR created_by=?) ORDER BY updated_at DESC LIMIT 200`,
   ).bind(workspaceId, scope, viewer).all();
-  return rows.results.map((row) => noteDto(row as Record<string, unknown>));
+  return rows.results.map((row) => noteDto(row));
 }
 
 export async function listArchivedNotes(env: Env, workspaceId: string, scope: KnowledgeScope, viewer: string): Promise<KnowledgeNote[]> {
@@ -49,7 +49,7 @@ export async function listArchivedNotes(env: Env, workspaceId: string, scope: Kn
     `SELECT * FROM notes WHERE workspace_id=? AND scope=? AND archived_at IS NOT NULL
      AND (scope='workspace' OR created_by=?) ORDER BY archived_at DESC LIMIT 200`,
   ).bind(workspaceId, scope, viewer).all();
-  return rows.results.map((row) => noteDto(row as Record<string, unknown>));
+  return rows.results.map((row) => noteDto(row));
 }
 
 /** `scope: "any"` keeps the project page's union of shared and the viewer's own personal notes. */
@@ -60,7 +60,7 @@ export async function listProjectNotes(env: Env, workspaceId: string, viewer: st
        AND (scope='workspace' OR created_by=?)
      ORDER BY updated_at DESC`,
   ).bind(workspaceId, projectId, scope, scope, viewer).all();
-  return rows.results.map((row) => noteDto(row as Record<string, unknown>));
+  return rows.results.map((row) => noteDto(row));
 }
 
 export async function countProjectNotes(env: Env, workspaceId: string, viewer: string): Promise<Map<string, number>> {
@@ -76,7 +76,7 @@ export async function countProjectNotes(env: Env, workspaceId: string, viewer: s
 export async function getNote(env: Env, noteId: string): Promise<(KnowledgeNote & { r2Key: string }) | null> {
   const row = await env.AGENT_AUDIT.prepare(`SELECT * FROM notes WHERE id=?`).bind(noteId).first();
   if (!row) return null;
-  return { ...noteDto(row as Record<string, unknown>), r2Key: String((row as { r2_key: string }).r2_key) };
+  return { ...noteDto(row), r2Key: String(row.r2_key) };
 }
 
 export async function createNote(

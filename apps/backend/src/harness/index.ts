@@ -1,4 +1,4 @@
-/** Harness registry (PLAN.md T22). Selection is by name, default OpenCode. */
+/** Harness registry. Selection is by name, default OpenCode. */
 
 import { customEndpointWireModel } from "@shiba/shared";
 import { flag } from "../config/flags.js";
@@ -35,7 +35,7 @@ import {
 } from "./types.js";
 
 /**
- * ACP registry agents (PLAN-V2-NEXT): every ACP-capable CLI the image ships
+ * ACP registry agents: every ACP-capable CLI the image ships
  * is selectable as a harness, defined ONCE here — the registry entry, the
  * default model, and the model env var below all derive from this table, so
  * a new lane is one entry (plus its Dockerfile install and catalog.ts row).
@@ -221,7 +221,7 @@ export function resolveHarness(name: string | undefined, env?: HarnessGateEnv): 
   // Registered is not runnable: cursor/antigravity have no CLI in the sandbox
   // image (their auth can't hold the dummy-key invariant), so refuse them at
   // selection — before the approval card — rather than failing in-container.
-  // T43: the gate reads the harness's declared supportedRuntimes, not a name list.
+  // The gate reads the harness's declared supportedRuntimes, not a name list.
   if (!harnessRunsOn(harness, "sandbox")) {
     throw new Error(
       `Agent harness ${JSON.stringify(harness.name)} is not runnable in a sandbox: expected one of ${SANDBOX_HARNESS_NAMES.join(", ")}.`,
@@ -230,14 +230,14 @@ export function resolveHarness(name: string | undefined, env?: HarnessGateEnv): 
   return harness;
 }
 
-/** T43: a harness runs under a runtime when it declares it. */
+/** A harness runs under a runtime when it declares it. */
 export function harnessRunsOn(harness: AgentHarness, runtime: RuntimeName): boolean {
   return harness.capabilities().supportedRuntimes.includes(runtime);
 }
 
 /**
  * Harnesses the sandbox image can actually drive — derived from declared
- * capabilities (T43), not a parallel name list. Cursor and Antigravity stay
+ * capabilities, not a parallel name list. Cursor and Antigravity stay
  * registered for catalog/type surfaces but declare no runtimes.
  */
 export const SANDBOX_HARNESS_NAMES: readonly AgentHarnessName[] = Object.values(HARNESSES)
@@ -302,7 +302,7 @@ export const HARNESS_NAMES = Object.keys(REGISTRY) as readonly AgentHarnessName[
  * Per-harness default coding model. The checked-in ids are defaults, not
  * availability guarantees — model ids retire (see configuration.md).
  * Overridable per deploy via CODING_MODEL / CLAUDE_CODE_MODEL / CODEX_MODEL /
- * DEVIN_MODEL / GROK_MODEL / PI_MODEL and the per-harness *_SUBSCRIPTION_MODEL
+ * GROK_MODEL / PI_MODEL and the per-harness *_SUBSCRIPTION_MODEL
  * vars, and per run via the delegate tool's codingModel input.
  */
 const CORE_DEFAULT_MODELS = {
@@ -340,12 +340,6 @@ export const HARNESS_DEFAULT_MODELS: Record<string, string> = {
   ...deriveAcpRows((_name, lane) => CORE_DEFAULT_MODELS[lane.mirrorOf]),
 };
 
-/**
- * Harness → the env var that overrides its default model at the deployment
- * level. ACP lanes share their provider harness's var rather than growing
- * five new vars; a per-run `codingModel` still beats both. `keyof Env` keeps
- * a rename compile-time loud.
- */
 /** Keys of Env whose values are strings — the only vars a model id can live in. */
 type StringEnvKey = { [K in keyof Env]: Env[K] extends string | undefined ? K : never }[keyof Env];
 
@@ -369,9 +363,13 @@ const CORE_MODEL_ENV = {
   builtin: "BUILTIN_MODEL",
 } satisfies Record<NonAcpHarnessName, StringEnvKey | undefined>;
 
+/**
+ * Harness → the env var that overrides its default model at the deployment
+ * level; a per-run `codingModel` still beats both. `keyof Env` keeps a rename
+ * compile-time loud. ACP lanes share their provider harness's var, derived
+ * from the same mirrorOf as the default model above.
+ */
 export const HARNESS_MODEL_ENV: Record<AgentHarnessName, StringEnvKey | undefined> = {
   ...CORE_MODEL_ENV,
-  // ACP lanes share their provider harness's var rather than growing five
-  // new vars — derived from the same mirrorOf as the default model above.
   ...deriveAcpRows((_name, lane) => CORE_MODEL_ENV[lane.mirrorOf]),
 };

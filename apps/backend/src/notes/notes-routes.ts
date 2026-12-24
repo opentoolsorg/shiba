@@ -6,7 +6,7 @@ import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import { assertCopyToWorkspace, assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
 import { enqueueIngestion, enqueueOrMarkFailed } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
-import { archiveNote, copyNoteToWorkspace, createNote, getNote, listArchivedNotes, listNotes, NotesConflictError, NotesStoreError, restoreNote, updateNoteMarkdown } from "./notes-store.js";
+import { archiveNote, copyNoteToWorkspace, createNote, getNote, listArchivedNotes, listNotes, NotesStoreError, restoreNote, updateNoteMarkdown } from "./notes-store.js";
 import { handleNoteChat } from "./note-chat.js";
 import { canMutateProject } from "../knowledge/knowledge-projects-routes.js";
 import { getProject } from "../knowledge/knowledge-projects.js";
@@ -77,8 +77,7 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
     const blocked = requireSameOriginBrowserMutation(request);
     if (blocked) return blocked;
-    const noteId = restoreMatch[1];
-    if (!noteId) return json({ error: "Archived note not found." }, 404);
+    const noteId = restoreMatch[1]!;
     const note = await getNote(env, noteId);
     if (!note?.archivedAt || note.workspaceId !== workspaceId) return json({ error: "Archived note not found." }, 404);
     try {
@@ -99,8 +98,7 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
       await publishNote(env, "note.updated", restored);
       return json({ note: restored, ...(jobId ? { jobId } : {}) });
     } catch (error) {
-      if (error instanceof KnowledgeAccessError) return json({ error: error.message }, error.status);
-      if (error instanceof NotesStoreError) return json({ error: error.message }, error.status);
+      if (error instanceof KnowledgeAccessError || error instanceof NotesStoreError) return json({ error: error.message }, error.status);
       throw error;
     }
   }
@@ -188,7 +186,6 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
       await publishNote(env, "note.updated", updated);
       return json({ note: updated, jobId });
     } catch (error) {
-      if (error instanceof NotesConflictError) return json({ error: error.message }, 409);
       if (error instanceof NotesStoreError) return json({ error: error.message }, error.status);
       throw error;
     }
@@ -209,8 +206,7 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
       await publishNote(env, "note.deleted", archived);
       return json({ note: archived });
     } catch (error) {
-      if (error instanceof KnowledgeAccessError) return json({ error: error.message }, error.status);
-      if (error instanceof NotesStoreError) return json({ error: error.message }, error.status);
+      if (error instanceof KnowledgeAccessError || error instanceof NotesStoreError) return json({ error: error.message }, error.status);
       throw error;
     }
   }

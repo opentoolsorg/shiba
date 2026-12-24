@@ -99,7 +99,7 @@ export async function handleAcpProviders(
     inspectOauth:
       deps.inspectOauth ??
       ((e, provider, org) => inspectProviderSignIn(e, provider, org, lanes)),
-    ...(deps.now !== undefined ? { now: deps.now } : {}),
+    now: deps.now,
   };
   try {
     const org = await orgFor(request, env);

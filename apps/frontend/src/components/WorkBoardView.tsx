@@ -66,7 +66,7 @@ export type KanbanColumnId =
   | "pr_open"
   | "done";
 
-/** Run-oriented grouping kept for WorkView's status normalisation. */
+/** Run-oriented grouping. The board's own columns come from `boardColumn`. */
 export function deriveKanbanColumn(status: string): KanbanColumnId {
   switch (status.toLowerCase().trim()) {
     case "pending_approval":
@@ -526,7 +526,7 @@ export function WorkBoardView({
                         canComplete={canComplete}
                         readyForReview={toWireStatus(column.id) === "in-review" && Boolean(viewerActorId && teamWorkReviewerActor(task) === viewerActorId)}
                         onOpen={onOpen}
-                        onMove={(id, nextColumn) => move(id, nextColumn)}
+                        onMove={move}
                         onDragStart={(event) => {
                           if (event.dataTransfer) {
                             event.dataTransfer.effectAllowed = "move";
@@ -541,7 +541,7 @@ export function WorkBoardView({
                         onKeyMove={(event) => moveWithKeys(event, task.id)}
                         execution={execution}
                       />
-                      {deriveKanbanColumn(task.status) === "needs_approval" && task.status !== "needs-provider" && onReview ? (
+                      {deriveKanbanColumn(task.status) === "needs_approval" && onReview ? (
                         <button
                           type="button"
                           onClick={() => onReview(task.id)}

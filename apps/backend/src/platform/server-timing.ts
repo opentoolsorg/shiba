@@ -1,4 +1,4 @@
-/** Lightweight Server-Timing helper for boot-sensitive routes (WS01). */
+/** Lightweight Server-Timing helper for boot-sensitive routes. */
 
 export type ServerTimingMarks = {
   start: number;

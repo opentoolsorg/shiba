@@ -2,7 +2,7 @@ import { z } from "zod";
 import { chartDataWorkbook, chartSpecSchema, chartXml } from "./office-chart.js";
 import {
   CONTENT_TYPE, EMU_PER_INCH, OFFICE_MIME, REL, XML_DECLARATION, appPropertiesXml, contentTypesXml, corePropertiesXml,
-  fitImage, relationshipsXml, rootRelationshipsXml, xmlText, zipPackage, type OfficeImage, type Relationship,
+  fitImage, oneLine, relationshipsXml, rootRelationshipsXml, xmlText, zipPackage, type OfficeImage, type Relationship,
 } from "./office-xml.js";
 import { fileIdSchema } from "./office-pptx.js";
 
@@ -10,7 +10,6 @@ import { fileIdSchema } from "./office-pptx.js";
 
 export const MAX_DOCUMENT_BLOCKS = 400;
 const noControl = (value: string) => ![...value].some((char) => { const code = char.charCodeAt(0); return (code < 32 && code !== 9 && code !== 10) || code === 127; });
-const oneLine = (value: string) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 const prose = z.string().max(8000).refine(noControl, "Text cannot contain control characters.");
 const line = (max: number) => z.string().trim().min(1).max(max).refine(oneLine, "Use one line here.");
 const cellText = z.union([z.string().max(500).refine(noControl, "Table cells cannot contain control characters."), z.number().finite()]);

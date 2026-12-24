@@ -188,9 +188,6 @@ export function useSavedSkills(actorId?: string | null): SavedSkillsSnapshot {
   return snapshot;
 }
 
-export function getSavedSkillsError(): string | null { return getSavedSkillsSnapshot().error; }
-export function savedSkillsHaveMore(): boolean { return getSavedSkillsSnapshot().hasMore; }
-
 export async function reloadSavedSkills(): Promise<void> {
   if (libraryActor === null) return;
   if (skillsLoadPromise) return skillsLoadPromise;
@@ -274,14 +271,14 @@ export function removeRepo(url: string, actorId?: string | null): void {
   writeList(key, reposCache);
 }
 
-async function skillRequest(path: string, method: string, body?: unknown): Promise<SavedSkill> {
+async function skillRequest(path: string, method: string, body: unknown): Promise<SavedSkill> {
   const scope = requestScope();
   const response = await fetch(path, {
     method,
     credentials: "same-origin",
     signal: scope.signal,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
   });
   const payload = await response.json().catch(() => null) as { skill?: unknown; error?: unknown } | null;
   assertScope(scope);
@@ -321,7 +318,7 @@ export async function importLegacySkills(): Promise<number> {
       ? `${notes}${notes ? "\n\n" : ""}Legacy source: ${originalSource}`
       : notes;
     const name = legacy.name.trim().slice(0, 100) || "Imported legacy skill";
-    await saveSkill({ name, instructions, ...(sourceUrl ? { sourceUrl } : {}) });
+    await saveSkill({ name, instructions, sourceUrl });
     assertScope(scope);
     imported.add(legacy.id);
     writeList(markerKey, [...imported]);
@@ -447,10 +444,7 @@ export function writeDraft(scope: string, text: string, onboardingDraft?: Onboar
   const key = privateKey(DRAFTS_KEY, actorId);
   if (key === null) return false;
   // Composer scopes contain their verified owner; stale callbacks cannot save it for a new actor.
-  if (libraryActor !== undefined) {
-    try { const ownerScope: unknown = JSON.parse(scope); if (Array.isArray(ownerScope) && ownerScope[0] !== libraryActor) return false; }
-    catch { /* Onboarding uses an opaque, actor-namespaced scope. */ }
-  }
+  if (!scopeOwnedByLibraryActor(scope)) return false;
   try {
     const drafts = readDrafts(actorId);
     // Stored oldest-first and re-inserted on write, so the stable sort breaks same-ms ties by recency.

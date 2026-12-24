@@ -1,4 +1,5 @@
 /** Gmail's isolated read-only credential store. No generic auth accounts or mailbox DOs. */
+import { bytesToBase64Url } from "./agent-host-crypto.js";
 import { requireScope, sha256Hex, verifyToken, type TokenRecord } from "./agent-tokens.js";
 import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import { decideConnectionDispatch, type CapabilityAction, type ConnectionDispatchContext } from "./connection-policy.js";
@@ -68,14 +69,11 @@ export function gmailConfig(env: Env) {
     redirectUri: env.GMAIL_REDIRECT_URI, tokenKey: { ...env, MODEL_CREDENTIAL_KEY: env.GMAIL_TOKEN_KEY! } };
 }
 
-function base64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 }
 function random(bytes = 32): string {
-  return base64url(crypto.getRandomValues(new Uint8Array(bytes)));
+  return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 function aad(owner: string, connectionId: string): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(JSON.stringify(["gmail-refresh-v1", owner, connectionId]));
@@ -329,7 +327,7 @@ export async function beginGmailConnect(env: Env, owner: string, now = Date.now(
       .bind(await sha256Hex(state), owner, verifier, expiresAt),
   ]);
   if (inserted[1]?.meta.changes !== 1) throw new GmailError("Gmail authorization already pending; disconnect to cancel or wait ten minutes.", 409);
-  const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  const challenge = bytesToBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: config.redirectUri,
     response_type: "code", scope: GMAIL_SCOPE, access_type: "offline", prompt: "consent",

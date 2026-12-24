@@ -3,7 +3,7 @@
  * closed RunErrorCode vocabulary, status mapping, and wire projection
  * live in @shiba/shared (re-exported below for existing imports).
  *
- * Effect bridge (spec B3): a single `RunError` Schema.TaggedError carrying
+ * Effect bridge: a single `RunError` Schema.TaggedError carrying
  * `code` — chosen over one tagged class per code as the smallest bridge
  * that lets Effect code `catchTag("RunError")` while keeping
  * `RunErrorCode` the only vocabulary. The code field is validated against

@@ -199,8 +199,8 @@ async function handleDelegationExchange(
     delegation: {
       id: delegation.id, status: delegation.status, hop: delegation.lineage.hop, maxHops: EMPLOYEE_DELEGATION_MAX_HOPS,
       task: delegation.task, permissionCeiling: delegation.permissionCeiling,
-      ...(delegation.result !== undefined ? { result: delegation.result } : {}),
-      ...(delegation.cancellationReason !== undefined ? { cancellationReason: delegation.cancellationReason } : {}),
+      result: delegation.result,
+      cancellationReason: delegation.cancellationReason,
       createdAt: delegation.createdAt, updatedAt: delegation.updatedAt,
       asker: { employeeId: parent.id, name: parent.config.name },
       target: { employeeId: target.id, name: target.config.name, archived: Boolean(target.archivedAt) },

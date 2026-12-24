@@ -17,7 +17,6 @@ import {
   type ReasoningEffort,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
-import { HARNESS_NAMES } from "./harness/index.js";
 import { modelConfigStub } from "./model-config-do.js";
 import {
   type ApprovedRoute,
@@ -269,7 +268,3 @@ export function resolvePurposeModel(
     policy.models[purpose] ?? env[envKey] ?? env.ORCHESTRATOR_MODEL ?? DEFAULT_ORCHESTRATOR_MODEL
   );
 }
-
-/** Harness names the catalog may reference — re-exported for route modules. */
-/** @public */
-export const CODING_HARNESSES: readonly string[] = HARNESS_NAMES;

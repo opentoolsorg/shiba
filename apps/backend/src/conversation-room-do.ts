@@ -5,7 +5,7 @@ import type { CollaborationAgentPresenceStatus, CollaborationHumanPresenceStatus
 import type { Env } from "./env.js";
 import { isRunRoomEvent, MAX_RUN_ROOM_EVENTS, MAX_RUN_JOURNAL_FRAMES, MAX_RUN_JOURNAL_EVENTS, MAX_RUN_JOURNAL_CHARS, MAX_RUN_JOURNAL_BATCH_EVENTS, MAX_RUN_JOURNAL_BATCH_CHARS, type RunJournalIdentity, type RunJournalBatch, type RunRoomEvent, type RunRoomFrame, type RunRoomIdentity } from "./run-room-events.js";
 import { isValidSessionId } from "./web-sessions.js";
-import { timingSafeEqualString } from "./security.js";
+import { isRecord, timingSafeEqualString } from "./security.js";
 import { canReadCollaborationRoom, isCollaborationRoomIdentity, type CollaborationRoomIdentity } from "./collaboration-room-access.js";
 import { RunOutputArchiveStore } from "./run-output-archive-store.js";
 import { verifyArchiveAuthorization, verifyArchiveSource, observeArchiveSource, type ArchiveSourceProof } from "./run-output-archive.js";
@@ -114,10 +114,6 @@ export interface RunRoomReplay {
   hasMore: boolean;
   gap: boolean;
   frames: RunRoomFrame[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isCursor(value: unknown): value is RoomCursor {

@@ -48,10 +48,6 @@ interface ExtractedToolCall {
   inputPresent: boolean;
 }
 
-function blankParameter(name: string, description: string, sensitive: boolean, actionIndex: number): RecordedSkillParameter {
-  return { name, description, sensitive, actions: [actionIndex] };
-}
-
 function uniqueName(base: string, used: Set<string>): string {
   const clean = base.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "input";
   let name = clean;
@@ -74,24 +70,20 @@ function parameterFor(context: CompileContext, key: string, sensitive: boolean, 
     ? `fresh_${key.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "credential"}`
     : key.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "input";
   const name = uniqueName(base, context.parameterNames);
-  context.parameters.push(blankParameter(
+  context.parameters.push({
     name,
-    sensitive
+    description: sensitive
       ? "A sensitive value was removed from the recording. Supply a fresh value at replay; never reuse the recorded credential."
       : "A user-specific recorded value. Replace it for the new run before replay.",
     sensitive,
-    context.actionIndex,
-  ));
+    actions: [context.actionIndex],
+  });
   if (value !== undefined) context.parameterByValue.set(`${sensitive ? "sensitive" : "input"}:${key}:${value}`, name);
   return `{{${name}}}`;
 }
 
 function looksUserSpecific(value: string): boolean {
   return EMAIL.test(value) || UUID.test(value) || RUN_OR_SESSION_ID.test(value) || ISO_TIME.test(value) || value.length > 80;
-}
-
-function isTypedBrowserInput(key: string): boolean {
-  return INPUTISH_KEY.test(key);
 }
 
 function sanitizeScalar(value: unknown, key: string, context: CompileContext): unknown {
@@ -106,7 +98,7 @@ function sanitizeScalar(value: unknown, key: string, context: CompileContext): u
     context.redactedCount += 1;
     return existingParameterFor(context, key, original, true) ?? parameterFor(context, key, true, original);
   }
-  if (isTypedBrowserInput(key) || looksUserSpecific(redacted)) {
+  if (INPUTISH_KEY.test(key) || looksUserSpecific(redacted)) {
     return existingParameterFor(context, key, redacted, false) ?? parameterFor(context, key, false, redacted);
   }
   return redacted.slice(0, 500);
@@ -396,7 +388,6 @@ export function compileRecordedSkillDraft(input: {
       summary: summarize(call.tool, cleanInput, call.inputPresent),
     });
   }
-  if (calls.length > actions.length) truncated = true;
   if (context.inputTruncated) truncated = true;
   if (input.logIncomplete) warnings.push("The retained event window no longer starts at the beginning of the run.");
   if (!actions.length) {

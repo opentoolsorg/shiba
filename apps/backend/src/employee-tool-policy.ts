@@ -14,7 +14,6 @@ import {
   decideConnectionDispatch,
   type ActionApproval,
   type CapabilityPolicy,
-  type CapabilityRef,
   type ConnectionGrant,
   type DispatchPrincipal,
 } from "./connection-policy.js";
@@ -228,7 +227,7 @@ export function isEmployeeToolName(name: string): boolean {
 
 export type AgentMediaToolRisk = "read" | "mutate" | "approval_required";
 
-/** Default policy posture for WS10 agent media tools (search/read open; submit gated). */
+/** Default policy posture for agent media tools (search/read open; submit gated). */
 export const AGENT_MEDIA_TOOL_DEFAULTS: Record<string, { risk: AgentMediaToolRisk; description: string }> = {
   web_search: { risk: "read", description: "Public web search" },
   browser_open: { risk: "read", description: "Open a browser session" },

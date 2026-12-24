@@ -230,8 +230,3 @@ export async function testGitHubCredential(env: Env, fetchImpl: typeof fetch = f
   }
   return passed(`GitHub accepted the deployment's ${subject} just now. Repository access is still limited to each approved run.`);
 }
-
-/** Synchronous token when only a PAT is configured (App mode must use async resolver). */
-export function githubPatOrNull(env: Env): string | null {
-  return env.GITHUB_TOKEN?.trim() ?? null;
-}

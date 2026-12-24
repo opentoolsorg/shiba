@@ -21,6 +21,7 @@ import { executeApprovedExternalMcpAction } from "../external-mcp.js";
 import { membersCanShareInWorkspace } from "../governance/governance-store.js";
 import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
 import { resolveOrgForApiRequest } from "../org-request-auth.js";
+import { isRecord } from "../security.js";
 
 const BUILTIN_ID = "shiba";
 const response = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
@@ -40,7 +41,6 @@ async function mayShareWithWorkspace(ctx: V1Context): Promise<boolean> {
   return membersCanShareInWorkspace(ctx.env, workspaceId);
 }
 const sharingRestricted = () => response({ ok: false, error: "workspace_sharing_restricted" }, 403);
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 async function body(ctx: V1Context): Promise<Record<string, unknown> | null> {
   const length = ctx.request.headers.get("content-length");
@@ -163,10 +163,7 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
   if (!part) {
     if (ctx.request.method === "GET") {
       const servers = (await listExternalMcpServers(ctx.env, ctx.principal.orgId, ctx.principal.principal))
-        .map((server) => publicExternalMcpServer({
-          ...server,
-          tools: server.tools.map((tool) => ({ ...tool })),
-        }, server.ownerId === ctx.principal.principal));
+        .map((server) => publicExternalMcpServer(server, server.ownerId === ctx.principal.principal));
       return response({
         ok: true,
         servers,

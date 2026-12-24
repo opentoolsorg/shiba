@@ -31,7 +31,7 @@ import { memoryScopeForConversation } from "./memory-scope.js";
 import { registerChannelFactsTools } from "./channel-facts-tools.js";
 import { workspaceFactsThread } from "./workspace-channel-facts.js";
 
-export { ORCHESTRATOR_PRINCIPAL, ORCHESTRATOR_SCOPES } from "./codemode-principal.js";
+export { ORCHESTRATOR_PRINCIPAL } from "./codemode-principal.js";
 
 function resultText(result: CallToolResult): string {
   return result.content

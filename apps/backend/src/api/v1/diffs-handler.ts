@@ -28,7 +28,7 @@ export function parseUnifiedDiff(diff: string) {
   });
 }
 
-// T44 checkpoint refs are only durable as `checkpoint.captured` signals; the id is the ref's seq tail.
+// Checkpoint refs are only durable as `checkpoint.captured` signals; the id is the ref's seq tail.
 function runCheckpoints(run: DelegatedRun) {
   return (run.signals ?? []).filter((signal) => signal.kind === "checkpoint.captured" && typeof signal.detail === "string")
     .map((signal, index) => ({ id: signal.detail!.split("/").at(-1)!, ref: signal.detail!, threadId: run.runId, runId: run.runId,
@@ -45,7 +45,7 @@ export const DiffsGroupLive = HttpApiBuilder.group(ShibaApiV1, "diffs", (handler
       const run = yield* readRun(params.threadId);
       if (isResponse(run)) return run;
       const files = parseUnifiedDiff(run.diff ?? "");
-      // The only persisted diff is baseline -> settle (T44), i.e. against the clone base.
+      // The only persisted diff is baseline -> settle, i.e. against the clone base.
       const exported = run.signals?.some((signal) => signal.kind === "diff.exported") ?? false;
       return { ok: true as const, diff: { threadId: params.threadId, mode, files,
         stats: { files: files.length, additions: files.reduce((n, f) => n + f.additions, 0), deletions: files.reduce((n, f) => n + f.deletions, 0) },

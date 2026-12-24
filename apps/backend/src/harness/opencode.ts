@@ -1,11 +1,6 @@
 /**
- * OpenCode harness (PLAN.md T21).
- *
- * The pre-refactor OpenCode logic moved verbatim behind the AgentHarness
- * interface: config, argv, and event parsing. No behavior change — the
- * runtime adapter owns clone, collect, diff, publish, progress fractions,
- * and the container env. A second harness (T22) implements AgentHarness
- * beside this one; nothing here is OpenCode-specific by accident.
+ * OpenCode harness: config, argv, and event parsing. The runtime adapter
+ * owns clone, collect, diff, publish, and progress fractions.
  */
 
 import { customEndpointWireModel, parseCustomEndpointModel, type RunUsage } from "@shiba/shared";
@@ -303,7 +298,7 @@ export class OpenCodeHarness implements AgentHarness {
   egressOverrides(input: CodingTaskInput) {
     return customEndpointEgressOverrides(input);
   }
-  /** T43 declared capabilities — the gates read this, not the name. */
+
   capabilities(_model?: string): HarnessCapabilities {
     return {
       streamsText: true,
@@ -324,7 +319,6 @@ export class OpenCodeHarness implements AgentHarness {
     };
   }
 
-  /** Deterministic outcome check — gates the completed claim (T43/T46 feed). */
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }

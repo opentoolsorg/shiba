@@ -1,5 +1,5 @@
 /**
- * T44 — git checkpointing via hidden refs (PLAN.md §18.5), the t3code
+ * Git checkpointing via hidden refs, the t3code
  * CheckpointStore pattern scoped to shiba's destroyed-on-settle sandbox.
  *
  * `refs/shiba/checkpoints/<runId>/<seq>` commits capture the whole worktree

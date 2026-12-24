@@ -24,9 +24,7 @@ export interface ConnectorConnection {
   identityLabel?: string | null;
 }
 
-// ---------------------------------------------------------------------------
 // Client fixtures, enabled explicitly by tests or local review.
-// ---------------------------------------------------------------------------
 
 const CONNECTORS_STORAGE_KEY = "shiba-extensions-connectors-v1";
 
@@ -83,9 +81,7 @@ function saveConnectorsStore(items: WorkspaceConnector[]): void {
   writeStorage(CONNECTORS_STORAGE_KEY, items);
 }
 
-// ---------------------------------------------------------------------------
 // HTTP helpers; fixture responses require explicit opt-in.
-// ---------------------------------------------------------------------------
 
 async function requestJson<T>(
   path: string,

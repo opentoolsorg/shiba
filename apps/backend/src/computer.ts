@@ -6,7 +6,6 @@ import {
   type ScreenActionResult,
 } from "./screen-control.js";
 
-export type { ComputerPlacement } from "@shiba/shared";
 import type { ComputerPlacement } from "@shiba/shared";
 
 /** Who is driving the computer. `view` may only capture frames. */

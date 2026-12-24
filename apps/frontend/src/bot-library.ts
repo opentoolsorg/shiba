@@ -92,9 +92,9 @@ export async function saveBotDeliverables(
 }
 
 /**
- * A linked file this panel could not resolve: the link survived, the file did
- * not, or this viewer may no longer read it. `removed` tells the two apart so a
- * broken link can be cleared instead of pretending the library is empty.
+ * One linked file. `missing` means that the file was removed or this viewer may
+ * not read it, so a broken link can be cleared instead of pretending the
+ * library is empty.
  */
 export interface BotLibraryLink {
   fileId: string;

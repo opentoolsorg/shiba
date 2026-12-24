@@ -17,7 +17,7 @@ export interface AgentCliCredential {
    * ai-gateway-byok = AI Gateway holds the provider key;
    * worker-secret = a Wrangler secret on this deployment;
    * oauth-signin = no Worker credential — the in-container agent process
-   * owns an OAuth sign-in (T50 antigravity-subscription).
+   * owns an OAuth sign-in (antigravity-subscription).
    */
   kind: "ai-gateway-byok" | "worker-secret" | "oauth-signin";
   /** Human-readable credential label, e.g. "AI Gateway BYOK (anthropic)". */

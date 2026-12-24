@@ -227,9 +227,7 @@ async function listFilePage(
   )
     .bind(...values)
     .all();
-  const pageRows = rows.results
-    .slice(0, limit)
-    .map((row) => fileDto(row as Record<string, unknown>));
+  const pageRows = rows.results.slice(0, limit).map((row) => fileDto(row));
   const hasMore = rows.results.length > limit;
   const last = pageRows.at(-1);
   const cursorTimestamp = input.archived ? last?.archivedAt : last?.updatedAt;
@@ -294,7 +292,7 @@ export async function listProjectFiles(
   )
     .bind(workspaceId, projectId, viewer)
     .all();
-  return rows.results.map((row) => fileDto(row as Record<string, unknown>));
+  return rows.results.map((row) => fileDto(row));
 }
 
 export async function countProjectFiles(
@@ -315,7 +313,7 @@ export async function countProjectFiles(
 
 export async function getFile(env: Env, fileId: string): Promise<KnowledgeFile | null> {
   const row = await env.AGENT_AUDIT.prepare(`SELECT * FROM files WHERE id=?`).bind(fileId).first();
-  return row ? fileDto(row as Record<string, unknown>) : null;
+  return row ? fileDto(row) : null;
 }
 
 export async function insertFileRecord(

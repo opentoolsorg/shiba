@@ -1,5 +1,5 @@
 /**
- * T50 — `antigravity-subscription` harness (PLAN.md §18.12): Google's
+ * `antigravity-subscription` harness (docs/plans/plan.md §18.12): Google's
  * Antigravity ACP agent driven by the operator's own Google sign-in on a
  * self-hosted, single-tenant, opted-in deployment. A separate harness —
  * the credential path (OAuth → file storage inside the container profile)
@@ -10,12 +10,13 @@
  *
  * 1. The ACP process owns token exchange — the Worker never sees an OAuth
  *    code, only delivers the operator's pasted `http://127.0.0.1/` URL to
- *    the container listener after validating it against the T47 pending
+ *    the container listener after validating it against the pending auth
  *    record (single expected state; delivery is not authentication —
  *    only `verify()`'s probe sets `succeeded`).
- * 2. Opted in — the harness registers only under
- *    `SHIBA_ANTIGRAVITY_SUBSCRIPTION=1`; absent the var it is unlisted,
- *    uncataloged, and unselectable. Plain `antigravity` stays excluded
+ * 2. Gated (HARNESS_GATES in harness/index.ts) — the harness is selectable
+ *    when per-user OAuth storage is ready or the operator sets
+ *    `SHIBA_ANTIGRAVITY_SUBSCRIPTION=1`; `0` disables it. Otherwise it is
+ *    unlisted and unselectable. Plain `antigravity` stays excluded
  *    (supportedRuntimes [] by default).
  * 3. Profile isolation — every ACP process runs with `GEMINI_HOME` at a
  *    per-account profile, `AGY_ACP_FORCE_FILE_STORAGE=1` (never the OS
@@ -41,6 +42,7 @@ import {
   type HarnessCapabilities,
   type HarnessConfigFile,
   type HarnessEvent,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -68,7 +70,7 @@ export const ANTIGRAVITY_SUBSCRIPTION_HOSTS = [
 ] as const;
 
 
-/** The T47 instanceId for an account — stable, never the credential. */
+/** The auth instanceId for an account — stable, never the credential. */
 export function antigravitySubscriptionInstanceId(input: { authAccount?: string }): string {
   const account = (input.authAccount ?? "default").toLowerCase().replace(/[^a-z0-9-]/g, "-");
   return `agy-sub:${account}`;
@@ -90,7 +92,7 @@ export class AntigravitySubscriptionHarness implements AgentHarness {
   readonly name = "antigravity-subscription" as const;
   readonly supportedProviders = ANTIGRAVITY_SUBSCRIPTION_PROVIDERS;
 
-  /** The run requires a succeeded T47 flow for this instance (§18.12). */
+  /** The run requires a succeeded auth flow for this instance (§18.12). */
   readonly auth = { instanceId: antigravitySubscriptionInstanceId };
 
   egressHosts(model: string): string[] {
@@ -190,12 +192,6 @@ export class AntigravitySubscriptionHarness implements AgentHarness {
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-}
-
-/** The CLI takes a bare model id; the `provider/` prefix is ours. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 export const antigravitySubscriptionHarness = new AntigravitySubscriptionHarness();

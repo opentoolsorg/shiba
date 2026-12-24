@@ -3,7 +3,7 @@
  * invalid token is a plain 401 JSON, never an MCP protocol error — the
  * request never reaches the transport. On success the verified principal
  * rides into the stateless MCP handler as the `x-shiba-principal` header,
- * which the tool registry reads per call. Extracted from index.ts.
+ * which the tool registry reads per call.
  */
 import { verifyToken } from "./agent-tokens.js";
 import { activeMcpGrantForClient, touchMcpGrantUsage } from "./mcp-grants.js";
@@ -24,13 +24,6 @@ function bearerToken(request: Request): string | null {
   return rest.join(" ");
 }
 
-/**
- * `/mcp` (and `/mcp/*`) → bearer auth before any MCP handling: a missing
- * or invalid token is a plain 401 JSON, never an MCP protocol error — the
- * request never reaches the transport. On success the verified principal
- * rides into the stateless MCP handler as the `x-shiba-principal` header,
- * which the tool registry reads per call.
- */
 export async function handleMcp(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response | null> {
   const url = new URL(request.url);
   if (!isMcpPath(url.pathname)) {

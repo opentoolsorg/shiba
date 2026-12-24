@@ -21,8 +21,8 @@ function selectionForOrg(orgId: string, url: URL): SandboxSelectionContext {
   const customAgentProviderId = url.searchParams.get("customAgentProvider")?.trim() || undefined;
   return {
     orgId,
-    ...(taskProviderId ? { taskProviderId } : {}),
-    ...(customAgentProviderId ? { customAgentProviderId } : {}),
+    taskProviderId,
+    customAgentProviderId,
   };
 }
 
@@ -196,12 +196,11 @@ export async function handleSandboxRoutes(request: Request, env: Env): Promise<R
         return Response.json({ error: "Path parameter is required." }, { status: 400 });
       }
       try {
-        const result = await instance.readFile(targetPath);
-        const content = result.kind === "utf8" ? result.content : result.content;
+        const { content } = await instance.readFile(targetPath);
         return Response.json({
           sandboxId,
           path: targetPath,
-          content: typeof content === "string" ? content : String(content),
+          content,
         });
       } catch (error) {
         return Response.json(

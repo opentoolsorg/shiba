@@ -63,7 +63,7 @@ import {
 } from "./harness/opencode.js";
 import { PiErrorEvent, PiEventError } from "./harness/pi.js";
 import { HARNESS_RETRY, withRetry } from "./harness/retry.js";
-import { type AgentHarness, harnessWorkdir } from "./harness/types.js";
+import { type AgentHarness, harnessWorkdir, stripProvider } from "./harness/types.js";
 import type { CodingTaskInput, CodingTaskResult } from "./opencode-input.js";
 import type { RunTracer } from "./observability.js";
 import { runTraceSpanId } from "./run-trace.js";
@@ -79,12 +79,6 @@ function sessionProvider(name: string): "codex" | "claude" | null {
   return null;
 }
 
-/** `provider/model` → the bare id the CLI accepts. */
-function bareModelId(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
-}
-
 export const MAX_DIFF_CHARS = 120_000;
 export const MAX_STDERR_TAIL_CHARS = 8_000;
 export const MAX_STDOUT_TAIL_CHARS = 30_000;
@@ -94,7 +88,7 @@ export const MAX_TOTAL_FILE_CHARS = 500_000;
 export const OPENCODE_TIMEOUT_MS = 15 * 60 * 1000;
 export const GIT_TIMEOUT_MS = 5 * 60 * 1000;
 export const TEST_COMMAND_TIMEOUT_MS = 5 * 60 * 1000;
-// T46: the test tail quoted into the PR body is bounded — enough for a
+// The test tail quoted into the PR body is bounded — enough for a
 // reviewer to see the verdict lines, never a whole log.
 export const TEST_EVIDENCE_TAIL_CHARS = 4000;
 export const MAX_PROGRESS_EVENTS = 256;
@@ -137,7 +131,7 @@ export interface SandboxOps {
   pinEgress?(): Promise<void>;
   gitCheckout(repoUrl: string, opts: { branch: string; targetDir: string }): Promise<void>;
   writeFile(path: string, content: string): Promise<void>;
-  /** T69: only providers that can stream bytes in take attachments. */
+  /** Only providers that can stream bytes in take attachments. */
   writeFileStream?(path: string, body: ReadableStream<Uint8Array>): Promise<void>;
   exec(
     command: string,
@@ -148,7 +142,7 @@ export interface SandboxOps {
       signal?: AbortSignal;
       onOutput?: (stream: "stdout" | "stderr", data: string) => void;
       /**
-       * Per-stream output cap override — T45 enforced either way; raise it
+       * Per-stream output cap override. A cap applies either way; raise it
        * for commands whose full output is the payload (e.g. diff export).
        */
       maxOutputChars?: number;
@@ -180,21 +174,21 @@ export interface RuntimeAdapter {
     emit: ProgressEmitter,
     opts?: {
       signal?: AbortSignal;
-      /** T68: approved per-run env, already opened. Harness env wins on any shared key. */
+      /** Approved per-run env, already opened. Harness env wins on any shared key. */
       env?: Record<string, string>;
-      /** T68: applied to sandbox output before truncation, so a cut can't leave part of a value behind. */
+      /** Applied to sandbox output before truncation, so a cut can't leave part of a value behind. */
       scrub?: (text: string) => string;
-      /** T69: opens one approved attachment's stored bytes. */
+      /** Opens one approved attachment's stored bytes. */
       openAttachment?: (attachment: RunAttachment) => Promise<ReadableStream<Uint8Array>>;
       /**
-       * T42 run-signal collector: the adapter appends each milestone it
+       * Run-signal collector: the adapter appends each milestone it
        * crosses, in order, and the result envelope carries the same list
        * back to the orchestrator. Callers that pass no collector still get
        * `result.signals`.
        */
       signals?: RunSignal[];
       /**
-       * T44: durable export for an oversize diff (Worker-side R2 hook).
+       * Durable export for an oversize diff (Worker-side R2 hook).
        * Called with the full diff before boundTail caps it; the returned
        * storage key is receipted as `diff.exported`.
        */
@@ -217,12 +211,11 @@ export interface RuntimeAdapter {
 }
 
 /**
- * T49: setupCommands run through their own argv-prefix allowlist — home
- * layout materialization needs mkdir/symlink and nothing else. Disjoint
- * from the harness/test-command allowlist on purpose.
+ * setupCommands run through their own argv-prefix allowlist, disjoint from
+ * the harness/test-command allowlist on purpose. They are harness-declared,
+ * never model-controlled: mkdir/symlink for the home layout, and `chmod`
+ * because credential profile dirs must be 0700.
  */
-// Harness-declared setup ops only — never model-controlled. `chmod` is
-// for credential-dir modes (T50 profile dirs must be 0700).
 const SETUP_COMMAND_ALLOWLIST: readonly (readonly string[])[] = [["mkdir"], ["ln"], ["chmod"]];
 
 /**
@@ -341,7 +334,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     };
     const scrub = opts?.scrub ?? ((text: string) => text);
 
-    // T45: every exec this run sends to the sandbox goes through the scoped
+    // Every exec this run sends to the sandbox goes through the scoped
     // executor — argv-prefix allowlist (adapter-internal git + the harness's
     // own argv prefix + its declared execAllowlist), timeout, output cap, receipts.
     const capabilities = this.harness.capabilities(input.codingModel);
@@ -398,7 +391,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       const job = {
         provider: sessionKind,
         cwd: workdir,
-        model: bareModelId(input.codingModel),
+        model: stripProvider(input.codingModel),
         ...(input.route?.reasoningEffort ? { reasoningEffort: input.route.reasoningEffort } : {}),
         prompt: harnessInput.task,
         permissionMode: "accept-edits",
@@ -464,8 +457,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
             });
             if (directories.exitCode !== 0) throw new Error("Could not initialize workspace directories.");
             await ops.writeFile(`${workdir}/.shiba/context.json`, `${JSON.stringify({
-              workspaceId: input.executionTarget.kind === "artifact-workspace" ? input.executionTarget.workspaceId : undefined,
-              template: input.executionTarget.kind === "artifact-workspace" ? input.executionTarget.template : undefined,
+              workspaceId: input.executionTarget.workspaceId,
+              template: input.executionTarget.template,
               outputDirectory: "/workspace/out",
             })}\n`);
           }
@@ -520,7 +513,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         }
       }
 
-      // T72: only when the human opted in; before the baseline so installs and generated files aren't part of the change.
+      // Only when the human opted in; before the baseline so installs and generated files aren't part of the change.
       if (input.runSetup === true) {
         const setup = await runRepoSetup(ops, workdir, {
           ...(opts?.env !== undefined ? { env: opts.env } : {}),
@@ -533,7 +526,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         setupCommit = setup.commit;
       }
 
-      // T44: baseline checkpoint — the whole worktree at post-clone, before
+      // Baseline checkpoint — the whole worktree at post-clone, before
       // any harness mutation, under a hidden ref that dies with the sandbox.
       try {
         baselineCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 0, opts?.signal);
@@ -550,10 +543,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       });
       throwIfAborted(opts?.signal);
       try {
-        // T49: directory-shaped harnesses materialize their home layout first
-        // (mkdir/symlink ops only — a dedicated allowlist disjoint from the
-        // harness's test-command one; these commands are harness-declared,
-        // never model-controlled).
+        // Directory-shaped harnesses materialize their home layout first.
         for (const argv of setupCommands) {
           const result = await scopedExec(ops, shellJoin(argv), {
             allowlist: SETUP_COMMAND_ALLOWLIST,
@@ -655,7 +645,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
       // Persist this fence before any checkpoint, collection or test mutation.
       await opts?.onSettlementStarted?.();
       throwIfAborted(opts?.signal);
-      // T44: settle checkpoint — captures the harness's mutations (incl.
+      // Settle checkpoint — captures the harness's mutations (incl.
       // untracked files) so the turn diff is baseline→settle commit-diff.
       settledCommit = await captureCheckpoint(scoped, workdir, input.sandboxId, 1, opts?.signal);
       if (!isGitObjectId(settledCommit)) {
@@ -786,8 +776,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
         // Only what the harness stream actually reported — never estimated.
         ...(output.usage !== undefined ? { usage: output.usage } : {}),
       };
-      // T45: a declared test command runs scoped after collection — the
-      // exec.settled receipt is what T43's verify reads. A refusal is caught
+      // A declared test command runs scoped after collection — the
+      // exec.settled receipt is what verify() reads. A refusal is caught
       // here and left for verify to reject; a thrown container error is real.
       if (input.testCommand !== undefined && input.testCommand.length > 0) {
         try {
@@ -803,7 +793,7 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
             timeoutMs: TEST_COMMAND_TIMEOUT_MS,
             signal: opts?.signal,
           });
-          // T46: the PR body quotes this tail — the reviewer sees the real
+          // The PR body quotes this tail — the reviewer sees the real
           // test output, not the model's claim about it.
           completed.testEvidence = {
             command: shellJoin(input.testCommand),
@@ -839,9 +829,9 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
           });
         }
       }
-      // T43 verify gate — load-bearing: an exit-0 run with an empty diff is NOT
+      // Verify gate — load-bearing: an exit-0 run with an empty diff is NOT
       // completed, and a declared test command needs a clean exec.settled
-      // receipt. Deterministic evidence only; this feeds T46's proof gate.
+      // receipt. Deterministic evidence only; this feeds the proof gate.
       await verifyExpectedDeliverables(input.expectedDeliverables, completed.files, { verifierKind: input.verifierKind });
       const verification = await this.harness.verify(input, completed);
       if (!verification.ok) {
@@ -955,7 +945,7 @@ export class ComputerPreviewAdapter implements RuntimeAdapter {
 }
 
 /**
- * T51: the LocalDispatch mailbox as the adapter sees it. The production
+ * The LocalDispatch mailbox as the adapter sees it. The production
  * client wraps the DO stub; tests inject an in-memory one.
  */
 export interface LocalDispatchClient {
@@ -984,11 +974,11 @@ export const LOCAL_POLL_INTERVAL_MS = 2_500;
 export const LOCAL_MAILBOX_TIMEOUT_MS = OPENCODE_TIMEOUT_MS + 2 * GIT_TIMEOUT_MS;
 
 /**
- * T51 local runtime: the Worker never touches the operator's machine — it
+ * Local runtime: the Worker never touches the operator's machine — it
  * publishes a fully-computed run envelope (argv, config files, env minus
  * dummy keys) to LocalDispatch and waits. The operator's daemon executes
  * it and posts back the same result shape a sandbox run produces, which
- * then passes the same T43 verify gate before it can claim completed.
+ * then passes the same verify gate before it can claim completed.
  */
 export class LocalRuntimeAdapter implements RuntimeAdapter {
   readonly name = "local" as const;
@@ -1108,7 +1098,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
         ? {
             session: {
               provider: sessionKindLocal,
-              model: bareModelId(input.codingModel),
+              model: stripProvider(input.codingModel),
               ...(input.route?.reasoningEffort ? { reasoningEffort: input.route.reasoningEffort } : {}),
               permissionMode: "approval-required" as const,
             },
@@ -1229,7 +1219,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
           message: `Done: ${result.changedFiles.length} changed files.`,
           fraction: 1,
         });
-        // T43 verify gate — identical to the sandbox path: the daemon's
+        // Verify gate — identical to the sandbox path: the daemon's
         // report is evidence, not truth.
         const verification = await this.harness.verify(input, completed);
         if (!verification.ok) {
@@ -1311,7 +1301,6 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
   }
 }
 
-/** Thrown when a streamed OpenCode event line is malformed. */
 export { buildOpencodeArgv, buildOpencodeConfig } from "./harness/opencode.js";
 
 interface OutputStream {

@@ -6,6 +6,7 @@
  * or plugin code; executable/stdio features are reported as unsupported.
  */
 import { validateEmployeeBundle, type AgentPackageSourceFormat, type AgentPackageTranslation } from "@shiba/shared";
+import { isRecord } from "./security.js";
 
 export class AgentPackageImportError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
@@ -21,10 +22,6 @@ const KNOWN_MANIFEST_PATHS = new Set([
   ".cursor-plugin/plugin.json",
   ".grok-plugin/plugin.json",
 ]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function text(value: unknown, max = MAX_TEXT): string | null {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;

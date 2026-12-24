@@ -400,21 +400,3 @@ export async function runSetupDoctor(
   const ok = !findings.some((f) => f.severity === "error") && roles.every((r) => r.ok);
   return { ok, checkedAt, findings: attachDoctorFixes(findings), roles };
 }
-
-/** Human-readable lines for the CLI — no JSON secrets. */
-export function formatDoctorReport(report: SetupDoctorReport): string {
-  const lines: string[] = [];
-  lines.push(report.ok ? "setup doctor: ok" : "setup doctor: problems found");
-  for (const finding of report.findings) {
-    const tag = finding.severity === "ok" ? "✓" : finding.severity === "warn" ? "!" : "✗";
-    lines.push(`${tag} ${finding.id}: ${finding.message}`);
-    if (finding.fix) lines.push(`    fix: ${finding.fix}`);
-    if (finding.fixAction) lines.push(`    action: ${finding.fixAction.id} — ${finding.fixAction.label}`);
-  }
-  for (const row of report.roles) {
-    const route = `${row.role} → ${row.harness} / ${row.model}` + (row.connectionId ? ` (${row.connectionId})` : "");
-    lines.push(row.ok ? `✓ ${route}` : `✗ ${route}: ${row.message ?? "blocked"}`);
-    if (!row.ok && row.fix) lines.push(`    fix: ${row.fix}`);
-  }
-  return lines.join("\n");
-}

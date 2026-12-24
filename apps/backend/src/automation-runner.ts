@@ -1,7 +1,7 @@
 /**
- * Production fire path for automations (PLAN T18–T20).
+ * Production fire path for automations.
  *
- * Match → optional TypeSafe/Workers AI `run_when` → T20 safety → queue a
+ * Match → optional TypeSafe/Workers AI `run_when` → safety checks → queue a
  * pending human approval. Skips are
  * recorded; nothing fires silently.
  */
@@ -104,7 +104,7 @@ export interface QueueAutomationRunInput {
   task: string;
   publishPullRequest: boolean;
   threadKey: string;
-  /** T41: deterministic per-(automation, event) id — a retried queue dedupes on it. */
+  /** Deterministic per-(automation, event) id — a retried queue dedupes on it. */
   commandId?: string;
   customAgentId?: string;
   expectedCustomAgentVersion?: number;
@@ -130,7 +130,6 @@ export interface FireAutomationDeps {
     approved: boolean;
     decidedBy: string;
   }) => Promise<void>;
-
 }
 
 export interface FireAutomationResult {
@@ -288,7 +287,7 @@ type FirePredicate =
   | { status: "proceed"; matched: MatchedTrigger };
 
 /**
- * The burst-window suppression (PLAN T13): a matched Slack event inside the
+ * The burst-window suppression: a matched Slack event inside the
  * trigger's burst window of the previous firing is suppressed. Pure read,
  * safe to run before any model call and again before side effects.
  */
@@ -330,7 +329,7 @@ async function evaluateFirePredicate(
     const skipped = recordSkip(automation, burst, nowMs);
     return {
       status: "skip",
-      result: { fired: false, automation: skipped, reason: skipped.lastSkip?.reason ?? "burst" },
+      result: { fired: false, automation: skipped, reason: burst },
     };
   }
 
@@ -362,7 +361,7 @@ async function evaluateFirePredicate(
 
 /**
  * Phase 2, the ordered commit. Rechecks the match/burst ordering gates
- * against the freshest automation state, then the T20 authorization, before
+ * against the freshest automation state, then the authorization, before
  * any side effect (queueing a human approval). Called
  * sequentially so mutating calls never overlap.
  */
@@ -388,7 +387,7 @@ async function commitAutomationFire(
   const burst = burstWindowReason(automation, recheck.trigger, nowMs);
   if (burst !== null) {
     const skipped = recordSkip(automation, burst, nowMs);
-    return { fired: false, automation: skipped, reason: skipped.lastSkip?.reason ?? "burst" };
+    return { fired: false, automation: skipped, reason: burst };
   }
 
   // No GITHUB_TOKEN: degrade to a no-PR run (the orchestrator 400s a PR
@@ -463,7 +462,7 @@ async function commitAutomationFire(
       task,
       publishPullRequest,
       threadKey,
-      ...(commandId !== undefined ? { commandId } : {}),
+      commandId,
       ...(automation.customAgentId ? { customAgentId: automation.customAgentId } : {}),
       ...(automation.customAgentPin ? {
         expectedCustomAgentVersion: automation.customAgentPin.version,
@@ -506,11 +505,11 @@ async function commitAutomationFire(
       approvalId: resolvedQueued.approvalId,
     };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    const skipped = recordSkip(automation, `Queue failed: ${detail}`, nowMs);
+    const failure = `Queue failed: ${error instanceof Error ? error.message : String(error)}`;
+    const skipped = recordSkip(automation, failure, nowMs);
     const unknown = queueOutcomeUnknown(error);
     const failed = occurrence(unknown ? "queue-unknown" : "rejected", unknown ? "queue-outcome-unknown" : "not-queued", nowMs);
-    return { fired: false, automation: failed ? withOccurrence(skipped, failed) : skipped, reason: skipped.lastSkip?.reason ?? detail };
+    return { fired: false, automation: failed ? withOccurrence(skipped, failed) : skipped, reason: failure };
   }
 }
 
@@ -570,15 +569,10 @@ export async function fireMatchingAutomations(
       try {
         return await evaluateFirePredicate(automation, event, deps, nowMs);
       } catch (error) {
-        const detail = error instanceof Error ? error.message : String(error);
-        const skipped = recordSkip(automation, "run_when gate failed closed: " + detail, nowMs);
+        const reason = `run_when gate failed closed: ${error instanceof Error ? error.message : String(error)}`;
         return {
           status: "skip" as const,
-          result: {
-            fired: false,
-            automation: skipped,
-            reason: skipped.lastSkip?.reason ?? detail,
-          },
+          result: { fired: false, automation: recordSkip(automation, reason, nowMs), reason },
         };
       }
     },
@@ -587,9 +581,9 @@ export async function fireMatchingAutomations(
   // queue, so mutating calls stay sequential.
   const next = new Map(automations.map((item) => [item.id, item]));
   const results: FireAutomationResult[] = [];
-  for (let index = 0; index < automations.length; index++) {
+  for (const [index, automation] of automations.entries()) {
     const predicate = predicates[index];
-    const current = next.get((automations[index] as Automation).id) ?? (automations[index] as Automation);
+    const current = next.get(automation.id) ?? automation;
     let result: FireAutomationResult;
     if (predicate === undefined) {
       result = { fired: false, automation: current, reason: "No matching trigger." };

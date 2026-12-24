@@ -1,5 +1,5 @@
 /**
- * T-activity: fold retained run records into the workspace activity report
+ * Fold retained run records into the workspace activity report
  * for `GET /api/activity`. Pure math over `DelegatedRun[]` — the route
  * handler fetches the records from the orchestrator DO and passes them here.
  *

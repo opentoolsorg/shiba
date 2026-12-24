@@ -1,5 +1,5 @@
 /**
- * T52 Worker-boundary validation for the daemon fleet wire shapes. Effect
+ * Worker-boundary validation for the daemon fleet wire shapes. Effect
  * Schema, not zod: the shared module stays plain interfaces (see
  * packages/shared/src/local-fleet.ts) and the asserts below pin the two together.
  */

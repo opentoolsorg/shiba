@@ -2,7 +2,7 @@
  * Model connections and purpose-based routing (spec/MODEL-CONNECTIONS-ARCHITECTURE.md).
  *
  * A *connection* is a named provider/service credential path owned by the
- * deployment — Phase 1 stores only metadata: the credential itself stays in
+ * deployment. It stores only metadata: the credential itself stays in
  * AI Gateway BYOK (injected at egress) or in a Worker secret (service APIs).
  * A *purpose policy* names the Workers AI model a non-coding purpose uses.
  *
@@ -21,10 +21,6 @@
 import { AGENT_ROLES, type AgentRole } from "@shiba/shared";
 import { HARNESS_NAMES, HARNESSES } from "./harness/index.js";
 import { PROVIDER_HOSTS } from "./harness/types.js";
-
-// ---------------------------------------------------------------------------
-// Connections
-// ---------------------------------------------------------------------------
 
 export const CONNECTION_SERVICES = [
   "anthropic",
@@ -90,7 +86,7 @@ export const SERVICE_SECRET_ENV: Partial<Record<ConnectionService, string>> = {
 export interface Connection {
   /** Server-minted opaque id (`conn_*`). Never derived from user input. */
   id: string;
-  /** Phase 1 is deployment-owned only; personal scope is a separate design. */
+  /** Deployment-owned only; personal scope is a separate design. */
   owner: "deployment";
   service: ConnectionService;
   authMode: ConnectionAuthMode;
@@ -112,10 +108,6 @@ export interface Connection {
 export function publicConnection(connection: Connection): Connection {
   return { ...connection };
 }
-
-// ---------------------------------------------------------------------------
-// Purposes and the purpose policy
-// ---------------------------------------------------------------------------
 
 export const PURPOSES = [
   "orchestrator",
@@ -245,10 +237,6 @@ export function validatePolicyModels(input: unknown): { models: PurposePolicy["m
   return { models };
 }
 
-// ---------------------------------------------------------------------------
-// Model options and compatibility
-// ---------------------------------------------------------------------------
-
 export interface ModelOption {
   connectionId: string;
   /** Vendor/model id in provider/model form, e.g. anthropic/claude-sonnet-4-6. */
@@ -364,10 +352,6 @@ export function modelOptionsForPurpose(
   }
   return options;
 }
-
-// ---------------------------------------------------------------------------
-// Approved routes
-// ---------------------------------------------------------------------------
 
 // The frozen route record is a wire type — it lives in @shiba/shared and
 // is re-exported here for existing imports.

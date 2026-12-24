@@ -1,11 +1,11 @@
 import { readUserProviderSecret } from "../user-provider-keys.js";
 /**
- * T47/T48 — worker-side auth registry: instanceId → provider controller.
+ * Worker-side auth registry: instanceId → provider controller.
  * This file is Worker wiring, not a service: it maps backend harness
  * types to @shiba/auth implementations, so it stays in apps/backend while
  * the services themselves live in packages/auth. The admission gate is
- * provider-agnostic; adding a subscription harness (T49 codex, T50
- * antigravity) means a module under packages/auth plus one line here.
+ * provider-agnostic; adding a subscription harness means a module under
+ * packages/auth plus one line here.
  */
 import type { ProviderAuthController } from "@shiba/shared";
 import { claudeSubscriptionAuth, codexSubscriptionAuth, antigravitySubscriptionAuth, cursorSubscriptionAuth } from "@shiba/auth";
@@ -25,7 +25,7 @@ interface AuthRegistryEnv {
   Sandbox?: unknown;
 }
 
-/** Map a harness + run input to its T47 controller, or null when the harness carries no auth requirement. */
+/** Map a harness + run input to its auth controller, or null when the harness carries no auth requirement. */
 export function authControllerFor<Env extends AuthRegistryEnv>(
   env: Env,
   harness: AgentHarness,
@@ -60,15 +60,15 @@ export function authControllerFor<Env extends AuthRegistryEnv>(
  * while its auth flow reads `succeeded`. Called after resolveHarness,
  * before a container spins up — a signed-out or never-authed account
  * refuses here, and clear() makes the harness unselectable without
- * touching selection code (T47 rule 3: admission closes first).
+ * touching selection code (admission closes first).
  */
 export async function assertHarnessAuthorized<Env extends AuthRegistryEnv>(
   env: Env,
   harness: AgentHarness,
   input: CodingTaskInput,
 ): Promise<void> {
+  const workerEnv = env as unknown as WorkerEnv;
   if (harness.name === "codex-subscription" && input.initiatorUserId) {
-    const workerEnv = env as unknown as WorkerEnv;
     if (codexDeviceAuthDeploymentEnabled(workerEnv)) {
       const mode = await readUserOpenAiAuthMode(workerEnv, input.initiatorUserId);
       if (mode === "device-auth") return;
@@ -87,8 +87,7 @@ export async function assertHarnessAuthorized<Env extends AuthRegistryEnv>(
     }
   }
   const userId = input.initiatorUserId?.trim() ?? "";
-  if (userId !== "" && userProviderOAuthReady(env as unknown as WorkerEnv)) {
-    const workerEnv = env as unknown as WorkerEnv;
+  if (userId !== "" && userProviderOAuthReady(workerEnv)) {
     if (harness.name === "cursor-subscription") {
       const status = await userOAuthStatus(workerEnv, userId, "cursor");
       if (status.connected) return;
@@ -99,7 +98,7 @@ export async function assertHarnessAuthorized<Env extends AuthRegistryEnv>(
     }
   }
   if (userId !== "" && harness.name === "claude-subscription" &&
-    await readUserProviderSecret(env as unknown as WorkerEnv, userId, "claude-setup")) return;
+    await readUserProviderSecret(workerEnv, userId, "claude-setup")) return;
   if (userId !== "" && ["codex-subscription", "claude-subscription", "antigravity-subscription", "cursor-subscription"].includes(harness.name)) {
     throw new Error(`Connect this provider in Settings → Providers before using ${harness.name}.`);
   }

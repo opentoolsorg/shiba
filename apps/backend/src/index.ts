@@ -6,10 +6,8 @@
 import { createRequestContext } from "./routes/context.js";
 import { dispatchRoutes } from "./routes/table.js";
 import { timeAuth, withRequestTiming, withTimingDatabase } from "./platform/request-timing.js";
-import { getAgentByName } from "agents/routing";
 import { consumeScheduledJobs, runScheduledJobs } from "./scheduled-jobs.js";
 import { Automations } from "./automations-do.js";
-import { automationsStub } from "./automations-stub.js";
 import { ensureLiveCodingModel } from "./coding-model.js";
 import type { Env } from "./env.js";
 import { reportError } from "./observability.js";
@@ -30,7 +28,6 @@ import { redactSecrets } from "./security.js";
 import { isBetterAuthConfigured } from "./better-auth.js";
 import { stripDeviceIdentityHeaders } from "./device-identity.js";
 import { isAccessConfigured, isAuthorizedRequest } from "./request-auth.js";
-import { ORCHESTRATOR_NAME } from "./slack-routes.js";
 import { isOrgApiPath, isPublicRequest } from "./public-routes.js";
 import { Waitlist } from "./waitlist-do.js";
 import { ModelConfig } from "./model-config-do.js";
