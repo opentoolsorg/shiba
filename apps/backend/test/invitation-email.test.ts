@@ -39,6 +39,7 @@ describe("workspace invitation email", () => {
     const mail = { email: invite.invitation.email, token: invite.token, workspaceName: workspace.name };
     expect(await sendWorkspaceInvitationEmail(f.env, mail)).toBe(true);
     expect(f.send).toHaveBeenCalledTimes(1);
+    expect(f.send.mock.calls[0]?.[0]).toMatchObject({ from: { email: "auth@example.test", name: "Shiba" } });
     expect(f.send.mock.calls[0]?.[0]).toMatchObject({ html: expect.stringContaining("owner@example.test invited you to join Core on Shiba."), text: expect.stringContaining(`https://team.example.test/app/?view=team&invite=1#invite=${invite.token}`) });
     const row = f.sqlite.prepare("SELECT template_kind, to_address FROM email_outbox LIMIT 1").get() as { template_kind: string; to_address: string };
     expect(row.template_kind).toBe("workspace_invitation");
@@ -50,8 +51,8 @@ describe("workspace invitation email", () => {
   });
 
   it.each<[EmailTemplateKind, string[]]>([
-    ["workspace_invitation", ["ana@acme.test invited you to join Acme on Shiba.", "Shiba gives a company AI employees.", "confirm your email address", "The link works for 24 hours, and only for the email address that got this email."]],
-    ["verification", ["Then sign in, and your workspace opens.", "The link works for one hour."]],
+    ["workspace_invitation", ["ana@acme.test invited you to join Acme on Shiba.", "Shiba gives a company AI employees.", "Confirm your email address with the email that comes next.", "The link works for 24 hours, and only for the email address that got this email."]],
+    ["verification", ["You made a Shiba account with the invitation of ana@acme.test to join Acme.", "Then sign in, and your workspace opens.", "The link works for one hour."]],
     ["password_reset", ["The link works for one hour.", "Your password stays the same."]],
     ["bootstrap_verification", ["choose Confirm email", "The link works for one hour."]],
   ])("says the same in both parts of the %s email", (kind, facts) => {
@@ -65,6 +66,8 @@ describe("workspace invitation email", () => {
   it("escapes what people typed", () => {
     const { html } = renderEmailTemplate("workspace_invitation", { url: "https://team.example.test/", workspaceName: `<img src=x> & "Co"`, inviter: "<b>@acme.test" });
     expect(html).toContain("&lt;b&gt;@acme.test invited you to join &lt;img src=x&gt; &amp; &quot;Co&quot; on Shiba.");
-    expect(html).not.toMatch(/<img|<b>/);
+    expect(html).not.toContain("<b>");
+    // The logo is the only picture.
+    expect(html.match(/<img[^>]*>/g)).toEqual([expect.stringContaining('src="https://team.example.test/app/icon-192.png"')]);
   });
 });

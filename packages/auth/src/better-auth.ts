@@ -36,7 +36,7 @@ export interface BetterAuthEnrollmentAdapter {
   unavailableReason?: string;
   validateInvitation(input: { token: string; email: string }): Promise<{ invitationId: string; workspaceId: string } | null>;
   isEnrollmentCurrent(input: { invitationId: string; workspaceId: string; email: string }): Promise<boolean>;
-  sendVerificationEmail(input: { email: string; url: string; request?: Request }): Promise<void>;
+  sendVerificationEmail(input: { email: string; url: string; invitationId: string | null; request?: Request }): Promise<void>;
   sendPasswordResetEmail(input: { email: string; url: string; request?: Request }): Promise<void>;
 }
 export const BETTER_AUTH_INVITATION_HEADER = "x-shiba-workspace-invitation";
@@ -419,7 +419,7 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
             return;
           }
           if (!policy || !enrollment || !await isInvitationOpen(enrollment, policy)) throw new Error("Verification unavailable.");
-          await enrollment.sendVerificationEmail({ email: policy.email, url, request });
+          await enrollment.sendVerificationEmail({ email: policy.email, url, invitationId: policy.invitationId, request });
         } catch {
           // BetterAuth 1.7.7 swallows send callback exceptions. Record the
           // request outcome explicitly so the handler cannot report delivery.
