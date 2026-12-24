@@ -86,6 +86,23 @@ describe("PagesView", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Revenue/ }));
     expect(screen.getByText("Loading page…")).toBeTruthy();
     await act(async () => answerFirst(Response.json({ page: detail })));
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Upload new version" }).disabled).toBe(true);
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Upload new version" })).disabled).toBe(true);
+  });
+
+  it("asks for a new review when another request comes while the person looks at the page", async () => {
+    let current = detail;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/pages"
+      ? { pages: [page], canApprove: true, publicLinksAllowed: true }
+      : { page: current })));
+    render(<PagesView />);
+    fireEvent.click(await screen.findByRole("checkbox"));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve public link" }).disabled).toBe(false);
+
+    const newer = { ...request, requestId: "pgreq_newer", requestedBy: "other@example.test" };
+    current = { ...detail, pendingRequest: newer, requests: [newer] };
+    // The person returns to the browser tab.
+    act(() => { window.dispatchEvent(new Event("visibilitychange")); });
+    expect(await screen.findByText(/Requested by other@example.test/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve public link" }).disabled).toBe(true);
   });
 });
