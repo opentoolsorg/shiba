@@ -54,7 +54,7 @@ PY
 | Durable Object bindings | 16 |
 | Largest backend file | `apps/backend/src/agents/orchestrator.ts`, 8,057 lines |
 | Other large files | `runtime.ts` 1,741 · `collaboration-routes.ts` 1,669 · `collaboration-store.ts` 1,641 · `memory-do.ts` 1,469 · `mailbox-store.ts` 1,449 |
-| Deploy paths | `alchemy.run.ts` primary, `apps/backend/wrangler.jsonc` rollback |
+| Deploy paths | `scripts/deploy.ts` with Wrangler; self-host and preview configs are generated from `apps/backend/wrangler.jsonc` |
 
 These numbers supersede the older 21k-line/eight-Durable-Object snapshot.
 

@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { handleIntegrationProviderRoutes } from "../src/integrations-provider-routes.js";
-import { handleMeta } from "../src/meta-routes.js";
-import type { SetupStatus } from "../src/setup-status.js";
 
 vi.mock("../src/gmail-routes.js", () => ({ gmailOwner: async () => "alice" }));
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
@@ -11,11 +9,6 @@ vi.mock("../src/request-auth.js", async (importOriginal) => ({
 }));
 
 const origin = "https://shiba.example.test";
-const connectorTokens = {
-  OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin",
-  OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime",
-};
-
 function setupEnv(overrides: Partial<Env>) {
   return { GATEWAY_ID: "default", ORCHESTRATOR_MODEL: "", CODING_MODEL: "", ...overrides } as Env;
 }
@@ -28,20 +21,13 @@ describe("connector setup across dashboard routes", () => {
   });
 
   it.each([
-    { reason: "disabled", overrides: { ...connectorTokens, CONNECTOR_PROVIDER: "none" } },
-    { reason: "missing runtime token", overrides: { OPEN_CONNECTOR_ADMIN_TOKEN: connectorTokens.OPEN_CONNECTOR_ADMIN_TOKEN } },
-  ])("reports setup required when $reason, even with a service binding", async ({ reason, overrides }) => {
-    const fetch = vi.fn(() => { throw new Error("Unexpected OpenConnector call"); });
-    const env = setupEnv({ OPEN_CONNECTOR: { fetch } as unknown as Fetcher, ...overrides });
-    const status = await handleMeta(new Request(`${origin}/api/setup/status`), env);
-    if (!status) throw new Error("Missing setup status response");
-    expect(status.status).toBe(200);
-    const body = await status.json() as SetupStatus;
-    expect(body.deployment).toMatchObject({ openConnectorBound: true, openConnectorEnabled: false });
-    const connectorSecrets = body.missingSecrets.filter((row) => row.secretName.startsWith("OPEN_CONNECTOR_"));
-    if (reason === "disabled") expect(connectorSecrets).toEqual([]);
-    else expect(connectorSecrets).toContainEqual(expect.objectContaining({ secretName: "OPEN_CONNECTOR_RUNTIME_TOKEN", present: false }));
-
+    { reason: "connectors are off", overrides: { COMPOSIO_API_KEY: "fixture-composio", CONNECTOR_PROVIDER: "none" } },
+    { reason: "an old OpenConnector setting is left", overrides: { COMPOSIO_API_KEY: "fixture-composio", CONNECTOR_PROVIDER: "openconnector" } },
+    { reason: "the Composio key is missing", overrides: { CONNECTOR_PROVIDER: "composio" } },
+  ])("reports setup required when $reason, and calls nothing", async ({ overrides }) => {
+    const fetch = vi.fn(() => { throw new Error("Unexpected connector call"); });
+    vi.stubGlobal("fetch", fetch);
+    const env = setupEnv(overrides);
     for (const endpoint of ["catalog", "connections"]) {
       const response = await handleIntegrationProviderRoutes(new Request(`${origin}/api/integrations/provider/${endpoint}`), env);
       expect(response?.status).toBe(200);
@@ -55,12 +41,6 @@ describe("connector setup across dashboard routes", () => {
     expect(connect?.status).toBe(409);
     expect(await connect?.json()).toMatchObject({ configured: false, code: "setup_required" });
     expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("reports a configured default adapter", async () => {
-    const status = await handleMeta(new Request(`${origin}/api/setup/status`), setupEnv({
-      ...connectorTokens, OPEN_CONNECTOR_URL: "https://connector.example.test",
-    }));
-    expect(await status?.json()).toMatchObject({ deployment: { openConnectorBound: true, openConnectorEnabled: true } });
+    vi.unstubAllGlobals();
   });
 });

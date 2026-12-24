@@ -3,7 +3,7 @@
   // Packages without a script for a task no longer pull in that task's dependencies.
   "futureFlags": { "strictTaskEntrypointSelection": true },
   "globalDependencies": ["tsconfig.json"],
-  "globalPassThroughEnv": ["SHIBA_DESKTOP_URL", "SHIBA_DESKTOP_SETUP", "SHIBA_ACCEPTANCE_PORT", "OPEN_CONNECTOR_*", "OOMOL_CONNECT_ORIGIN"],
+  "globalPassThroughEnv": ["SHIBA_DESKTOP_URL", "SHIBA_DESKTOP_SETUP", "SHIBA_ACCEPTANCE_PORT"],
   "tasks": {
     "build": {
       "dependsOn": [

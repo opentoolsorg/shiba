@@ -504,7 +504,7 @@ function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string |
 		primary: open,
 		secondary: { label: 'Integration setup guide', href: '/docs/integrations-setup/' },
 		steps: [
-			'The person who runs Shiba sets up the OpenConnector service and this app.',
+			'The person who runs Shiba sets up Composio and this app.',
 			`In your Shiba dashboard, open **Integrations**, and find **${entry.name}**. Read its setup status.`,
 			'Complete the supported sign-in flow for the account you intend to use.',
 			'Review the employee’s tool permissions and the resources it may access.',

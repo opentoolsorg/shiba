@@ -104,7 +104,7 @@ function bindingNames(cfg: DeploymentConfig) {
 }
 
 /**
- * The dogfood Worker was deployed by the declarative `exports` flow (alchemy),
+ * The dogfood Worker was deployed by the declarative `exports` flow,
  * and Cloudflare refuses to revert a Worker to `migrations` (code 100403), so
  * this config must keep declaring its Durable Object classes in `exports` and
  * must never carry a `migrations` array again.

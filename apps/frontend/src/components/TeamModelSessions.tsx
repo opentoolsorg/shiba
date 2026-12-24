@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { TEAM_MODEL_TEXT_MODEL, TEAM_MODEL_LLAMA_MODEL, isTeamModelMoneyContract, type TeamModelFunding, type TeamModelFundingInput, type TeamModelStateResponse, type TeamModelTurn } from "@shiba/shared";
 import { TeamModelClient, teamModelAccessLost } from "../team-model-client";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { TeamModelFundingForm } from "./TeamModelFundingForm";
 import { TeamModelMoneyDetails, TeamModelTurnMoney } from "./TeamModelMoneyDetails";
 
@@ -50,22 +51,22 @@ function ScopedTeamModelSessions({ workspaceId, roomId, actorId, messages, notes
   }, [active, clear]);
   const reload = useCallback(async () => {
     if (!active()) return;
-    const generation = ++epoch.current, controller = abort.current;
+    const generation = ++epoch.current, controller = abort.current, timeout = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
     try {
-      const next = await client.state(controller.signal);
+      const next = await client.state(AbortSignal.any([controller.signal, timeout]));
       if (!active() || generation !== epoch.current || controller !== abort.current) return;
       adopt(next); setError(""); setLoading(false);
     } catch (cause) {
-      if (active() && generation === epoch.current && controller === abort.current) { clear(); failure(cause); setLoading(false); }
+      // No answer is not a refusal: it must not clear the selected grant and the typed prompt.
+      if (!timeout.aborted && active() && generation === epoch.current && controller === abort.current) { clear(); failure(cause); setLoading(false); }
     }
   }, [active, adopt, clear, client, failure]);
   useEffect(() => {
     live.current = true; const controller = new AbortController(); abort.current = controller; const stopController = new AbortController(); stopAbort.current = stopController;
-    void reload();
-    const refresh = () => { if (!operating.current) void reload(); };
-    const timer = window.setInterval(() => { setNow(Date.now()); refresh(); }, 10_000);
-    window.addEventListener("focus", refresh);
-    return () => { live.current = false; epoch.current++; controller.abort(); stopController.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+    const load = () => { setNow(Date.now()); if (!operating.current) return reload(); };
+    const poll = createCompletionDrivenPoll({ intervalMs: 10_000, load, pause: documentVisibilityPause() });
+    window.addEventListener("focus", poll.refresh);
+    return () => { live.current = false; epoch.current++; controller.abort(); stopController.abort(); poll.stop(); window.removeEventListener("focus", poll.refresh); };
   }, [reload]);
   useEffect(() => {
     const at = Date.now();

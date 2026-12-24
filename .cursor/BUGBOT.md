@@ -4,7 +4,7 @@ Cursor Bugbot and automated reviewers: treat this as binding for PRs on `cursor/
 
 ## Hard rules
 
-1. **No deploys** — CI, agents, and Bugbot must not run production deploys (`wrangler deploy`, Alchemy apply, container publish). Allowed: documented dry-run checks only (e.g. `check:deploy`, wrangler `--dry-run` where the repo already gates it).
+1. **No deploys** — CI, agents, and Bugbot must not run production deploys (`wrangler deploy`, `scripts/deploy.ts`, container publish). Allowed: documented dry-run checks only (e.g. `check:deploy`, wrangler `--dry-run` where the repo already gates it).
 2. **No secrets in logs or git** — Never commit, print, or comment tokens, API keys, `.env` values, or webhook signing material. Scrubbers and redaction paths must stay on for outbound GitHub/MCP traffic.
 3. **Sandbox boundary** — No direct Cloudflare Sandbox/container SDK calls outside `packages/sandbox`’s **cloudflare adapter** (and the backend’s thin `SandboxOps` wrapper). Worker code routes all exec/preview/session through that adapter.
 4. **Typed boundaries** — HTTP handlers, webhooks, and DO RPC must validate input/output with the project’s typed schemas (Zod/contract types in `packages/shared`, route modules). Reject unknown fields where the contract says so; do not pass `unknown` into persistence.
@@ -19,7 +19,7 @@ Cursor Bugbot and automated reviewers: treat this as binding for PRs on `cursor/
 - DO concurrency: review lifecycle, PR owner index, subagent tree
 - D1 migration order and rollback story
 - Sandbox SDK 1.0 / adapter one-way doors
-- `wrangler.jsonc` vs `alchemy.run.ts` drift (`check:deploy`)
+- `wrangler.jsonc` vs `wrangler.dogfood.jsonc` drift (`check:deploy`)
 
 ## Required gates (must stay green before merge)
 

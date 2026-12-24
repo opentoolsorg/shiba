@@ -22,7 +22,7 @@ If you do not set `PAIRING_SECRET`, Shiba signs with `LOCAL_ADAPTER_TOKEN` inste
 
 The program on your computer, the daemon, cannot complete an interactive Access sign-in. It needs a path that Access does not block.
 
-- **Alchemy with Access managed by the deploy:** nothing to do. The deploy creates a second Access application, `MachineBypass`, for the machine paths.
+- **Bootstrap with Access managed by the deploy:** nothing to do. The deploy creates a second Access application, `shiba-ai-coworker-machine-callers`, for the machine paths.
 - **Wrangler, or your own Access setup:** create an Access application for `<worker-host>/api/local/*` with a `bypass` policy for `everyone`. If you use Agent Host, add `/api/agent-host/*` too.
 
 Without the bypass, the daemon gets the Access sign-in page instead of the API, and pairing fails.

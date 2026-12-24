@@ -1,7 +1,7 @@
 /**
- * pnpm run bootstrap — one-command self-hosted deploy with Alchemy.
- * Collects config into .env (gitignored), connects Alchemy to Cloudflare
- * once (browser OAuth), then builds and runs `alchemy deploy`. Re-run anytime; answers persist.
+ * pnpm run bootstrap — one-command self-hosted deploy with Wrangler.
+ * Collects config into .env (gitignored), signs in to Cloudflare, then builds
+ * and runs `scripts/deploy.ts`. Re-run anytime; answers persist.
  * Node stdlib only.
  */
 import { spawnSync } from "node:child_process";
@@ -9,6 +9,8 @@ import { createInterface } from "node:readline/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, selectWorkerHost, writeEnvFileAtomic } from "./env-file-lib.ts";
 import { pendingLockFirstWork, readLockFirstState } from "./lock-first-lib.ts";
+import { cloudflareApi } from "./deploy.ts";
+import { liveSecretNames } from "./provision.ts";
 
 const ENV_FILE = ".env";
 const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -21,7 +23,7 @@ const env = existsSync(ENV_FILE) ? parseDeploymentEnvText(readFileSync(ENV_FILE,
 const dryRun = process.argv.includes("--dry-run");
 if (dryRun) {
   const dockerAvailable = capture("docker", ["info"]).status === 0;
-  const required = ["CLOUDFLARE_ACCOUNT_ID", "WORKERS_SUBDOMAIN", "WORKER_HOSTNAME", "ACCESS_EMAILS"];
+  const required = ["CLOUDFLARE_ACCOUNT_ID", "WORKERS_SUBDOMAIN", "WORKER_HOSTNAME"];
   const present = (name) => Boolean(process.env[name]?.trim() || env[name]?.trim());
   const missing = required.filter((name) => !present(name));
   console.log("\n== shiba-ai-coworker bootstrap dry run ==\n");
@@ -53,6 +55,7 @@ const save = () => {
 
 // Self-host installs must not depend on hand-minted operational secrets. Empty
 // means missing here; existing non-empty values are never regenerated or shown.
+const minted: string[] = [];
 for (const [name, bytes] of [
   ["INTERNAL_SIGNING_KEY", 32],
   ["ARTIFACT_SIGNING_KEY", 32],
@@ -60,17 +63,19 @@ for (const [name, bytes] of [
   ["TRIGGER_TOKEN", 32],
   ["BETTER_AUTH_SECRET", 48],
   ["BETTER_AUTH_BOOTSTRAP_TOKEN", 32],
-]) {
-  if (!env[name]?.trim()) env[name] = mintOperationalSecret(name, bytes);
+  ["MODEL_CREDENTIAL_KEY", 32],
+] as const) {
+  if (env[name]?.trim()) continue;
+  env[name] = mintOperationalSecret(name, bytes);
+  minted.push(name);
 }
-if (!env.MODEL_CREDENTIAL_KEY?.trim()) env.MODEL_CREDENTIAL_KEY = mintOperationalSecret("MODEL_CREDENTIAL_KEY");
 const ask = async (name, hint, fallback = env[name] ?? "") => {
   const shown = fallback && isSensitiveEnvName(name) ? "<kept>" : fallback;
   const answer = (await rl.question(`${name} — ${hint}${shown ? ` [${shown}]` : ""}: `)).trim();
   env[name] = answer || fallback;
 };
 
-console.log("\n== shiba-ai-coworker bootstrap (Alchemy) ==\n");
+console.log("\n== shiba-ai-coworker bootstrap ==\n");
 
 // 1. Preflight: container images build locally.
 const dockerAvailable = capture("docker", ["info"]).status === 0;
@@ -80,18 +85,22 @@ if (!dockerAvailable && !process.env.SANDBOX_IMAGE && !env.SANDBOX_IMAGE) {
 }
 ok(dockerAvailable ? "docker running" : "using pre-pushed SANDBOX_IMAGE without Docker");
 
-// 2. Cloudflare credentials for Alchemy: browser OAuth (includes Access scopes), stored in ~/.alchemy.
-const who = capture("npx", ["wrangler", "whoami"]);
-const accountEmail = (/associated with the email (\S+?)\.?\s/.exec(`${who.stdout}${who.stderr}`) ?? [])[1] ?? "";
-const profile = capture("npx", ["alchemy", "profile", "show", "--no-input"]);
-if (!process.env.CLOUDFLARE_API_TOKEN && !env.CLOUDFLARE_API_TOKEN && !/cloudflare/i.test(`${profile.stdout}`)) {
-  console.log("Connecting Alchemy to Cloudflare (a browser window opens — approve it)…");
-  if (run("npx", ["alchemy", "profile", "edit", "--add", "Cloudflare", "--method", "oauth"]).status !== 0) {
-    console.log("Login failed — or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID in .env, then re-run.");
+// 2. Cloudflare credentials: an API token, or the browser sign-in of Wrangler.
+const apiToken = process.env.CLOUDFLARE_API_TOKEN || env.CLOUDFLARE_API_TOKEN;
+const hasApiToken = Boolean(apiToken);
+const hasWranglerToken = () => {
+  try { return Boolean(JSON.parse(capture("npx", ["wrangler", "auth", "token", "--json"]).stdout).token); } catch { return false; }
+};
+if (!hasApiToken && !hasWranglerToken()) {
+  console.log("Signing in to Cloudflare (a browser window opens — approve it)…");
+  if (run("npx", ["wrangler", "login"]).status !== 0) {
+    console.log("Login failed — or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID in .env, then re-run. A global API key (CLOUDFLARE_API_KEY) does not work here.");
     process.exit(1);
   }
 }
-ok("alchemy connected to Cloudflare");
+const who = capture("npx", ["wrangler", "whoami"]);
+const accountEmail = (/associated with the email (\S+?)\.?\s/.exec(`${who.stdout}${who.stderr}`) ?? [])[1] ?? "";
+ok(hasApiToken ? "using CLOUDFLARE_API_TOKEN" : "signed in to Cloudflare");
 
 // 3. Config. Access gates the dashboard; the workers.dev subdomain names its hostname.
 console.log("\n== Cloudflare target ==");
@@ -102,9 +111,32 @@ if (!env.WORKER_HOSTNAME && env.WORKERS_SUBDOMAIN) {
 }
 await ask("WORKER_HOSTNAME", "public dashboard hostname", env.WORKER_HOSTNAME);
 env.SHIBA_SELF_HOST = "1";
+if (!/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID)) {
+  console.log("CLOUDFLARE_ACCOUNT_ID must be 32 lowercase hexadecimal characters. Nothing was saved.");
+  process.exit(1);
+}
+// A new key would sign everybody out and make saved provider keys unreadable, so a key that the Worker has always wins.
+// The setup token is different: it guards only the first sign-up, and nobody can read the old one, so the new one wins.
+const kept = minted.length
+  ? (await liveSecretNames(cloudflareApi(apiToken), env.CLOUDFLARE_ACCOUNT_ID, "shiba-ai-coworker")).filter((name) => minted.includes(name) && name !== "BETTER_AUTH_BOOTSTRAP_TOKEN")
+  : [];
+for (const name of kept) delete env[name];
+if (kept.length) ok(`the Worker keeps its own ${kept.join(", ")}; .env has no copy`);
 
 console.log("\n== Access (dashboard login for web + iPhone) ==");
-await ask("ACCESS_EMAILS", "emails allowed to sign in, comma-separated", env.ACCESS_EMAILS ?? accountEmail);
+if (!hasApiToken) {
+  console.log("Cloudflare Access needs CLOUDFLARE_API_TOKEN with the deploy permissions and `Access: Apps and Policies Edit`.");
+  console.log(env.ACCESS_EMAILS
+    ? "Add the token to .env. To use the built-in sign-in instead, clear ACCESS_EMAILS in .env."
+    : "Leave this blank to use the built-in sign-in instead. The first sign-up then needs BETTER_AUTH_BOOTSTRAP_TOKEN from .env.");
+  console.log("Did this install use Cloudflare Access before? Then the built-in sign-in also needs you to delete the Access applications\nshiba-ai-coworker and shiba-ai-coworker-machine-callers in Cloudflare One. They guard the hostname until you do.");
+}
+await ask("ACCESS_EMAILS", "emails allowed to sign in, comma-separated", env.ACCESS_EMAILS ?? (hasApiToken ? accountEmail : ""));
+if (env.ACCESS_EMAILS && !hasApiToken) {
+  save();
+  console.log("Answers saved. Add CLOUDFLARE_API_TOKEN to .env, or clear ACCESS_EMAILS there, then re-run `pnpm run bootstrap`.");
+  process.exit(1);
+}
 
 console.log("\n== Optional monitoring (non-secret choices only) ==");
 for (const [name, hint, fallback] of [
@@ -138,14 +170,17 @@ for (const [name, hint] of [
   await ask(name, hint);
 }
 
+console.log("\n== Account emails (invitations, email checks and password resets) ==");
+await ask("BETTER_AUTH_VERIFICATION_FROM", "sender address that you verified in Cloudflare Email Sending (blank = these emails stay off)");
+
 console.log("\n== Agent mailbox (inbound email identity for runs) ==");
 await ask("AGENT_MAILBOX", "address the agent uses to sign up/receive OTPs", "dev@tryshiba.dev");
 save();
-ok(".env written (mode 600, gitignored) — alchemy.run.ts binds every secret present there");
+ok(".env written (mode 600, gitignored) — the deploy uploads every Worker secret present there");
 console.log("Secret values are never typed into this terminal. Edit .env directly for optional tokens/keys/DSNs, then re-run `pnpm run bootstrap`.");
 const deploymentEnv = effectiveDeploymentEnv(parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")), process.env);
 
-// 4. Build + deploy. Alchemy replaces all secrets on each deploy, so .env is the source of truth.
+// 4. Build + deploy. Settings come only from .env. A secret removed from .env stays on the Worker until `wrangler secret delete`.
 // A matching incomplete install always resumes lock-first. Without state, ask before
 // locking the hostname: bootstrap is also the upgrade path for pre-lock-first installs.
 const host = selectWorkerHost(deploymentEnv);
@@ -154,8 +189,10 @@ if (host !== "<worker-host>") {
   const state = readLockFirstState(process.cwd());
   const sameInstall = state?.stage === "live" && state.host === host;
   const pending = pendingLockFirstWork(state, { stage: "live", host });
-  let lockFirst = sameInstall && (pending.deployPhases.length > 0 || pending.wake);
-  if (!sameInstall) {
+  // Lock-first waits for Cloudflare Access, so it applies only to an install that uses it.
+  const usesAccess = Boolean(deploymentEnv.ACCESS_EMAILS?.trim());
+  let lockFirst = usesAccess && sameInstall && (pending.deployPhases.length > 0 || pending.wake);
+  if (!sameInstall && usesAccess) {
     const answer = (await rl.question(`Type ${host} to use lock-first deployment, or press Enter for a normal deploy: `)).trim();
     lockFirst = answer === host;
   }
@@ -169,7 +206,7 @@ if (run("node", deployArgs, { env: deploymentEnv }).status !== 0) {
 
 console.log(`
 == Deployed ==
-Bootstrap is safe to re-run: Alchemy reconciles existing resources and lock-first state resumes only incomplete steps.
+Bootstrap is safe to re-run: the deploy finds existing resources by name and lock-first state resumes only incomplete steps.
 Dashboard (web + iPhone: open in Safari → Share → Add to Home Screen):
   https://${host}/app/
 Custom domain (optional): CF dashboard → Workers → shiba-ai-coworker →

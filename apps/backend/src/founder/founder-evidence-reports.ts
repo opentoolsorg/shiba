@@ -55,36 +55,38 @@ async function source(row: ReceiptRow): Promise<Source> {
     decisionId: row.decision_id, decisionAccountId: row.decision_account_id, decisionRole: row.decision_role, decisionVersion: row.decision_version,
     founderRecipeSha256: binding.founderContext ? await founderConnectorRecipeHash(binding.founderContext.libraryId) : null };
 }
-/** One bounded authentication-metadata request; no catalog, action, or business endpoints. */
-async function connectionAuth(env: Env, member: WorkspaceNativeMember, sources: Source[]) {
-  if (!sources.length) return;
+/** Bounded account-list reads only; no catalog, action, or business endpoints. The limits cover all pages together. */
+async function authorizedSources(env: Env, member: WorkspaceNativeMember, sources: Source[]): Promise<Source[]> {
+  if (!sources.length) return [];
   let metadataFailure: WorkspaceIntegrationError | undefined;
   const fail = (code: string): never => { metadataFailure = new WorkspaceIntegrationError(code,503); throw metadataFailure; };
+  let used = 0, listed = 0;
   const transport: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
-    if (url.pathname !== "/api/connections" || (init?.method ?? "GET") !== "GET") throw new WorkspaceIntegrationError("report_metadata_route_denied", 503);
-    const response = await (env.OPEN_CONNECTOR ? env.OPEN_CONNECTOR.fetch(String(input), init) : fetch(input, init));
+    if (!url.pathname.endsWith("/connected_accounts") || (init?.method ?? "GET") !== "GET") throw new WorkspaceIntegrationError("report_metadata_route_denied", 503);
+    const response = await fetch(input, init);
     if (!response.ok) return response;
     const reader = response.body?.getReader();
     if (!reader) return fail("report_connection_metadata_unavailable");
-    const chunks: Uint8Array[] = []; let used = 0;
+    const chunks: Uint8Array[] = [];
     try {
       for (;;) { const item = await reader.read(); if (item.done) break; used += item.value.length;
         if (used > 524_288) fail("report_connection_metadata_limit"); chunks.push(item.value); }
     } finally { await reader.cancel().catch(() => {}); }
-    const body = new Uint8Array(used); let at = 0; for (const chunk of chunks) { body.set(chunk, at); at += chunk.length; }
-    let rows: unknown; try { rows = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)); } catch { fail("report_connection_metadata_unavailable"); }
-    if (!Array.isArray(rows) || rows.length > 200) fail("report_connection_metadata_limit");
+    const body = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0)); let at = 0; for (const chunk of chunks) { body.set(chunk, at); at += chunk.length; }
+    let page: { items?: unknown } | undefined;
+    try { page = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)) as { items?: unknown }; } catch { fail("report_connection_metadata_unavailable"); }
+    if (!Array.isArray(page?.items) || (listed += page.items.length) > 200) fail("report_connection_metadata_limit");
     return new Response(body, { status: response.status, headers: { "content-type": "application/json" } });
   };
-  const boundedEnv = Object.create(env) as Env;
-  if (env.OPEN_CONNECTOR) Object.defineProperty(boundedEnv, "OPEN_CONNECTOR", { value: { fetch: transport } });
-  const provider = createConnectorProvider(boundedEnv, { fetchImpl: transport });
+  const provider = createConnectorProvider(env, { fetchImpl: transport });
   let accounts: Awaited<ReturnType<typeof provider.listConnections>>;
   try { accounts = await provider.listConnections({ userId: member.userId, workspaceId: member.workspaceId }); }
   catch { throw metadataFailure ?? new WorkspaceIntegrationError("report_connection_metadata_unavailable",503); }
-  for (const item of sources) if (accounts.filter((account) => account.id === item.binding.providerConnectionId && account.providerKey === item.binding.providerKey && account.authorizationFingerprint === item.binding.fingerprint && account.executionReady === true).length !== 1)
-    throw new WorkspaceIntegrationError("report_connection_authorization_changed", 409);
+  return sources.filter((item) => accounts.filter((account) => account.id === item.binding.providerConnectionId && account.providerKey === item.binding.providerKey && account.authorizationFingerprint === item.binding.fingerprint && account.executionReady === true).length === 1);
+}
+async function connectionAuth(env: Env, member: WorkspaceNativeMember, sources: Source[]) {
+  if ((await authorizedSources(env, member, sources)).length !== sources.length) throw new WorkspaceIntegrationError("report_connection_authorization_changed", 409);
 }
 
 /** Fixed SQL over trusted snapshots. Suitable for a caller's final combined send fence. */
@@ -260,8 +262,8 @@ export async function founderEvidenceOptions(env: Env, member: WorkspaceNativeMe
   const skill = install ? await getSkill(env, `team:${member.workspaceId}`, member.userId, install.skillId) : null;
   const employees = await listCustomAgents(env, `team:${member.workspaceId}`);
   const reviewed = skill && skill.status === "active" && skill.activeVersion === skill.version && skill.reviewedVersion === skill.version && skill.reviewedInstructions === skill.content.instructions;
-  const selected = employeeId && employeeVersion ? await sources(env, member, libraryId, employeeId, employeeVersion) : [];
-  await connectionAuth(env, member, selected);
+  // An old receipt can name an account that is gone. Offer the others; preview, create and read stay strict.
+  const selected = employeeId && employeeVersion ? await authorizedSources(env, member, await sources(env, member, libraryId, employeeId, employeeVersion)) : [];
   const employee = employees.find((item) => item.id === employeeId && item.version === employeeVersion);
   const actor = membershipSql(member, true), recipe = await founderConnectorRecipeHash(libraryId);
   const pins: Pins | null = reviewed && employee && recipe ? { member, libraryId, recipeSha256: recipe, employeeId: employee.id, employeeVersion: employee.version, employeeConfig: JSON.stringify(employee.config),

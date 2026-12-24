@@ -35,7 +35,7 @@ Set these on the live Worker. Wrangler names:
 
 Set `BETTER_AUTH_BOOTSTRAP_TOKEN` before anyone can claim the public dashboard. Set `BETTER_AUTH_OWNER_EMAIL` to further restrict signup to the owner. Loopback `wrangler dev` can still create the first account without them. `https://app.tryshiba.dev` cannot.
 
-Leave every other existing secret in place. An Alchemy deploy (`pnpm run deploy:alchemy`) **deletes Worker secrets that are missing from the root `.env`**. If you use Alchemy, copy every name in `apps/backend/worker-secrets.json` into `.env` first, including `MODEL_CREDENTIAL_KEY`. `wrangler secret put` does not delete the others.
+Leave every other existing secret in place. `wrangler secret put` does not delete the others.
 
 Claude pairing on a local computer is optional. Set `SHIBA_LOCAL_RUNTIME=1` and either `PAIRING_SECRET` or `LOCAL_ADAPTER_TOKEN` when you want the card to show a pair command. Without those, Connect with sign-in asks for a `claude setup-token` paste. Do not set `SHIBA_CLAUDE_SUBSCRIPTION` for the dashboard card.
 
@@ -67,12 +67,6 @@ From the repo root, on this branch (or after it merges):
 pnpm install
 pnpm build
 npx wrangler deploy --config apps/backend/wrangler.jsonc
-```
-
-Alchemy alternative, only when `.env` contains every secret name:
-
-```bash
-pnpm run deploy:alchemy
 ```
 
 Pass looks like: deploy exits 0 and `https://app.tryshiba.dev/api/whoami` still returns 401 with `"code":"better_auth"`.

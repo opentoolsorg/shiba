@@ -53,7 +53,7 @@ Repeat steps 5 to 7 for each employee and each member who needs the account. Nob
 
 The person who runs your Shiba must set up the service behind app sign-ins. Send them to [Set up integrations](/docs/integrations-setup/). Never paste an API key, a password or a token into a task instead.
 
-New installations use Composio for app sign-ins. Older ones can still use OpenConnector. Both connect apps that offer OAuth sign-in. API-key/custom-account execution is off in both. In OpenConnector, review-only enrollment records an account for review. It does not let an employee use that account.
+Shiba uses Composio for app sign-ins. Most apps open a sign-in page. For an app with an API key, you enter the key on Composio's page.
 
 Some services offer only an API key. An owner or admin can add one as a [custom API](/docs/custom-apis/).
 

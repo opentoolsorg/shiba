@@ -144,8 +144,7 @@ The personal workspace still uses the older interval schedules inside `EmployeeR
 
 When you add a stateful service, update all of these in the same change:
 
-- the Durable Object binding and migration tag in `apps/backend/wrangler.jsonc`;
-- the matching binding in `alchemy.run.ts`;
+- the Durable Object binding and its `exports` entry in `apps/backend/wrangler.jsonc`;
 - D1 migration and ownership code when the service has durable shared records;
 - boundary types in `packages/shared` when another app or lane consumes it;
 - this state map;

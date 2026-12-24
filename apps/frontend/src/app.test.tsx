@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { StrictMode, Suspense, type ComponentProps } from "react";
 import { Toaster } from "sonner";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { App, preloadAppViews } from "./app";
+import { App } from "./app";
+import { preloadAppViews } from "./app-views";
 import { fetchSharedGet } from "./live-status";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./onboarding-progress-client";

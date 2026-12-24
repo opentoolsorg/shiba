@@ -15,6 +15,11 @@ export interface PollPauseSource {
 /** A request that never answers would stop its poll, so a polled read gives up after this time. */
 export const POLL_REQUEST_TIMEOUT_MS = 20_000;
 
+/** The text to show for a failed read. The browser's own text for the time limit, "signal timed out", helps nobody. */
+export function readErrorText(cause: unknown, fallback: string): string {
+  return cause instanceof Error && cause.name !== "TimeoutError" ? cause.message : fallback;
+}
+
 export interface CompletionDrivenPollOptions {
   /** Delay between one load settling and the next load starting. */
   intervalMs: number;
@@ -25,9 +30,16 @@ export interface CompletionDrivenPollOptions {
    */
   load: () => Promise<unknown> | void;
   pause?: PollPauseSource;
+  /** For a caller that has just read: the first load waits one interval. */
+  waitFirst?: boolean;
 }
 
 export interface CompletionDrivenPoll {
+  /**
+   * Loads now, also in a hidden tab. While a load is open it does nothing, so a
+   * return to the tab, which also focuses the window, makes one request.
+   */
+  refresh(): void;
   stop(): void;
 }
 
@@ -47,7 +59,7 @@ export function documentVisibilityPause(): PollPauseSource {
 export function createCompletionDrivenPoll(
   options: CompletionDrivenPollOptions,
 ): CompletionDrivenPoll {
-  const { intervalMs, load, pause } = options;
+  const { intervalMs, load, pause, waitFirst } = options;
   let stopped = false;
   let inFlight = false;
   // Set while the only thing between us and the next load is a visible tab.
@@ -110,11 +122,17 @@ export function createCompletionDrivenPoll(
   const unsubscribe = pause?.subscribe(onPauseChange) ?? (() => {});
   if (pause?.isPaused()) {
     waitingOnResume = true;
+  } else if (waitFirst) {
+    scheduleNext();
   } else {
     run();
   }
 
   return {
+    refresh() {
+      clearTimer();
+      run();
+    },
     stop() {
       stopped = true;
       clearTimer();

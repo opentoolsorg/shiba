@@ -26,7 +26,7 @@ You need a clone of the repository and access to the Cloudflare account that own
 
 3. Copy the `shb_…` token. The script shows it once and Shiba stores only its hash. If you lose it, create a new one.
 
-`<agentTokensNamespace>` is the id that `pnpm run deploy:alchemy` prints. To find it later, run `npx wrangler kv namespace list` and look for `shiba-agent-tokens`. If your Worker uses the namespace id in `apps/backend/wrangler.jsonc`, leave out `--namespace-id`.
+`<agentTokensNamespace>` is the id that `pnpm run deploy:worker` prints. To find it later, run `npx wrangler kv namespace list` and look for `shiba-agent-tokens`. If your Worker uses the namespace id in `apps/backend/wrangler.jsonc`, leave out `--namespace-id`.
 
 | Flag | Meaning |
 | --- | --- |
@@ -285,7 +285,7 @@ Shiba does not register a client for you. A preset is not proof that a vendor ac
    - **Custom OAuth public client**: see [Custom OAuth](#custom-oauth).
 4. Choose who can see it, then choose **Save draft**.
 
-With Alchemy, `MCP_TRUSTED_HOSTS` and `MCP_CREDENTIAL_…` names in `.env` have no effect. Add them in `alchemy.run.ts`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
+With bootstrap, `MCP_TRUSTED_HOSTS` and `MCP_CREDENTIAL_…` names in `.env` have no effect. Set the first in `apps/backend/wrangler.jsonc`, and add the second with `wrangler secret put`. See [Where to put a setting](/docs/configuration/#where-to-put-a-setting).
 
 Trust in a host does not connect an account, turn on a tool or grant access.
 
@@ -376,7 +376,7 @@ OAuth clients also call these addresses. They cannot complete an Access login, s
 - `/oauth/token`
 - `/oauth/revoke`
 
-Do not bypass `/oauth/authorize`. A person signs in and gives consent there. The Alchemy deploy does not add these five bypasses. Add them yourself in Cloudflare One, for both deploy paths.
+Do not bypass `/oauth/authorize`. A person signs in and gives consent there. The bootstrap deploy does not add these five bypasses. Add them yourself in Cloudflare One, for both deploy paths.
 
 ## MCP Registry search and publisher verification
 

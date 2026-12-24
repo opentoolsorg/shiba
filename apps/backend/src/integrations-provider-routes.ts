@@ -24,9 +24,7 @@ import { admitConnectionTest, connectionTestResponse, testConnectorAccount } fro
 function connectorSetupMessage(provider: ConnectorProvider): string {
   return provider.adapterId === "composio"
     ? "Integrations need setup. Add COMPOSIO_API_KEY first."
-    : provider.adapterId === "none"
-      ? "Connector integrations are disabled on this deployment."
-      : "Integrations need setup. Connect an OpenConnector worker first.";
+    : "Connector integrations are disabled on this deployment.";
 }
 
 export function connectorProviderGate(provider: ConnectorProvider): Response | null {
@@ -36,7 +34,7 @@ export function connectorProviderGate(provider: ConnectorProvider): Response | n
 
 /** True when a provider failure means the connector adapter is missing configuration, not that it is down. */
 export function isConnectorSetupError(error: unknown): boolean {
-  return error instanceof ConnectorProviderError && (error.code === "not_configured" || /^(?:Set OPEN_CONNECTOR(?:_| or )|OPEN_CONNECTOR_URL (?:is invalid|must be))/.test(error.message));
+  return error instanceof ConnectorProviderError && error.code === "not_configured";
 }
 
 /** 200 body for catalog reads while the connector provider is not set up. */
@@ -203,7 +201,7 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
         try {
           await syncPersonalConnectorsFromProvider(env, registryWorkspaceId, owner, teamWorkspaceId);
         } catch {
-          /* Registry sync is best-effort when OpenConnector is partially available. */
+          /* Registry sync is best-effort when the connector service is partially available. */
         }
       }
       return json({ ok: true, provider: selectedId, configured: true, connections });
@@ -277,9 +275,6 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
       callbackOrigin: url.origin,
       ...(body?.replaceUnavailable === true ? { replaceUnavailable: true } : {}),
     });
-    if (!result.ok && isConnectorSetupError(new ConnectorProviderError(result.error ?? ""))) {
-      return json({ ok: false, configured: false, code: "setup_required", error: connectorSetupMessage(provider) }, 409);
-    }
     return json(result, result.ok ? 200 : 503);
   }
 

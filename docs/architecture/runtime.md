@@ -324,7 +324,7 @@ not a workspace admin.
 | Shared wire contracts | `packages/shared` |
 | Generated visual tokens | `packages/theme` (generated from `design.md`; do not hand-edit) |
 | Local daemon | `apps/local-daemon` and related scripts |
-| Deployment | `alchemy.run.ts`, `apps/backend/wrangler*.jsonc` |
+| Deployment | `scripts/deploy.ts`, `scripts/stage-config.ts`, `scripts/provision.ts`, `apps/backend/wrangler*.jsonc` |
 
 Boundary types that cross Worker, dashboard, sandbox, MCP, or daemon belong in
 `packages/shared`. Keep that package free of Worker bindings, provider clients,
@@ -352,9 +352,8 @@ the packaged app under xvfb on the desktop lane and fails when no window opens.
    receipt gates exist.
 4. Runtime and harness capabilities must remain explicit. A harness that works
    in a sandbox does not automatically work locally or for artifact output.
-5. Deployment drift between `alchemy.run.ts` and `wrangler.jsonc` remains a
-   release risk. Bindings, secrets, vars, migrations, queues, workflows, and
-   container settings need parity checks.
+5. The dogfood config is a second hand-written copy of `wrangler.jsonc`. Its
+   bindings, vars and queues need the parity checks in `pnpm check:deploy`.
 
 ## 13. What to improve first
 

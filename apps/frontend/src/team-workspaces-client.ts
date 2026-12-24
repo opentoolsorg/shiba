@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTeamWorkspaceId, type TeamStartStatus, type TeamWorkspaceDetail, type TeamWorkspaceMember, type TeamWorkspaceSummary } from "@shiba/shared";
 import { fetchEarly } from "./early-reads";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "./polling";
 
 /** An explicit selector, never an authority claim. Every route rechecks membership. */
 export function teamWorkspaceHeaders(workspaceId?: string): Record<string, string> {
@@ -209,6 +210,7 @@ export function useTeamWorkspaceDirectory({
     if (!scope || current.current !== scope) return;
     controller.current?.abort();
     const request = new AbortController();
+    const timeout = AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS);
     controller.current = request;
     const requestEpoch = ++epoch.current;
     const active = () =>
@@ -228,7 +230,7 @@ export function useTeamWorkspaceDirectory({
     try {
       const body = await teamWorkspaceRequest<{ workspaces: TeamWorkspaceSummary[] }>(
         "/api/workspaces",
-        { signal: request.signal },
+        { signal: AbortSignal.any([request.signal, timeout]) },
       );
       if (!active()) return;
       if (!Array.isArray(body.workspaces)) throw new Error("Invalid workspace directory response.");
@@ -260,29 +262,32 @@ export function useTeamWorkspaceDirectory({
           error: unavailable || revoked ? TEAM_WORKSPACE_REVOKED_ERROR : null };
       });
     } catch (cause) {
+      // No answer is not a refusal: an open workspace stays, and the next read decides.
+      const noAnswer = timeout.aborted && !(cause instanceof TeamWorkspaceRequestError);
       if (active())
-        setState((previous) => previous.scope === scope && previous.checked && isTemporaryFailure(cause) ? { ...previous, loading: false } : ({
+        setState((previous) => previous.scope === scope && (noAnswer ? previous.verified : previous.checked && isTemporaryFailure(cause)) ? { ...previous, loading: false } : ({
           verified: false,
           scope,
           workspaces: [],
           selectedWorkspaceId: previous.scope === scope ? previous.selectedWorkspaceId : remembered(scope),
           loading: false,
           checked: false,
-          error: cause instanceof Error ? cause.message : "Workspace directory unavailable.",
+          error: !noAnswer && cause instanceof Error ? cause.message : "Workspace directory unavailable.",
         }));
     }
   }, [scope, personalAllowed]);
 
   useEffect(() => {
-    if (scope) void refresh();
-    const onFocus = () => { if (scope) void refresh(); };
-    window.addEventListener("focus", onFocus);
-    const timer = scope ? window.setInterval(onFocus, 30_000) : undefined;
+    if (!scope) return;
+    const poll = createCompletionDrivenPoll({ intervalMs: 30_000, load: refresh, pause: documentVisibilityPause() });
+    // The whole dashboard waits for the first read, so a hidden tab makes it too.
+    poll.refresh();
+    window.addEventListener("focus", poll.refresh);
     return () => {
+      poll.stop();
       controller.current?.abort();
       epoch.current++;
-      window.removeEventListener("focus", onFocus);
-      window.clearInterval(timer);
+      window.removeEventListener("focus", poll.refresh);
     };
   }, [scope, refresh]);
 

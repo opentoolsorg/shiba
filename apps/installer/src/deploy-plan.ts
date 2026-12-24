@@ -3,8 +3,8 @@ import { InstallerError } from "./errors.ts";
 import type { InstallerConfig } from "./model.ts";
 
 // Machine callers authenticate inside the Worker and cannot complete a Cloudflare
-// Access interactive login. This path list mirrors the repository's alchemy
-// deployment contract; it is data, not code, from that complementary installer.
+// Access interactive login. This list mirrors ACCESS_BYPASS_PATHS in
+// scripts/stage-config.ts; bypass-parity.test.ts compares the two.
 export const MACHINE_BYPASS_PATHS = Object.freeze([
   "/api/slack/events",
   "/api/slack/sync/events",

@@ -2,10 +2,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPUTER_FIXTURE_SCOPE, sharedComputerFixture } from "../shared-computer-fixtures";
+import { POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { SharedComputerSessions } from "./SharedComputerSessions";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -398,7 +400,6 @@ describe("explicit offline shared computer UI", () => {
       base = f.fetcher.getMockImplementation();
     if (!base) throw new Error("Missing fixture implementation");
     let resolve!: (response: Response) => void,
-      poll: (() => void) | undefined,
       reads = 0;
     f.fetcher.mockImplementation((path, init) => {
       if (String(path).includes("/state?") && ++reads > 1)
@@ -407,22 +408,47 @@ describe("explicit offline shared computer UI", () => {
         });
       return base(path, init);
     });
-    const interval = globalThis.setInterval;
-    vi.spyOn(globalThis, "setInterval").mockImplementation(((callback: () => void, ms: number) => {
-      if (ms === 5000) poll = callback;
-      return interval(callback, ms);
-    }) as typeof setInterval);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<SharedComputerSessions {...f.props} />);
     await selectSession(f.session.id);
     await act(async () => {
-      poll?.();
-      poll?.();
-      poll?.();
+      await vi.advanceTimersByTimeAsync(15_000);
     });
     expect(reads).toBe(2);
     expect(f.fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
     await act(async () => {
       resolve(Response.json(f.state));
     });
+  });
+  it("reads metadata again after a request that never answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // The real timeout signal runs on a clock that fake timers do not move.
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), ms);
+      return controller.signal;
+    });
+    const f = fixture("running"),
+      base = f.fetcher.getMockImplementation()!;
+    let reads = 0;
+    f.fetcher.mockImplementation((path, init) => {
+      if (String(path).includes("/state?") && ++reads === 2)
+        return new Promise((_done, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        });
+      return base(path, init);
+    });
+    render(<SharedComputerSessions {...f.props} />);
+    await selectSession(f.session.id);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000 + POLL_REQUEST_TIMEOUT_MS);
+    });
+    expect(reads).toBe(2);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(reads).toBe(3);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

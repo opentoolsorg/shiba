@@ -4,7 +4,7 @@ import type { Env } from "../src/env.js";
 import { handleWorkspaceIntegrations } from "../src/workspace-integrations-routes.js";
 import { createTeamWorkspace, createTeamWorkspaceInvitation, acceptTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
-import { openConnectorConnectionName, openConnectorWorkspaceConnectionName } from "../src/integrations/openconnector-provider.js";
+import { COMPOSIO_FIXTURE_ENV, composioFixture, composioFixtureAccount, composioFixtureUser } from "./fixtures/composio.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const actor = vi.hoisted(() => ({ email: "owner@example.test", native: true, accounts: {} as Record<string, string>, nativeReads: 0, afterNativeRead: undefined as (() => void) | undefined }));
@@ -20,8 +20,7 @@ vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeo
 }));
 const OWNER = "owner@example.test", MEMBER = "member@example.test", ADMIN = "admin@example.test";
 beforeEach(() => { actor.email = OWNER; actor.native = true; actor.accounts = {}; actor.nativeReads = 0; actor.afterNativeRead = undefined; });
-afterEach(() => { vi.restoreAllMocks(); });
-type Account = { id: string; service: string; connectionName: string; configured: boolean; virtual: boolean; oauthAuthorizationId: string; profile: { displayName: string } };
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 async function fixture() {
   const db = customAgentD1();
   for (const email of [OWNER, MEMBER, ADMIN, "other-owner@example.test"]) {
@@ -29,49 +28,11 @@ async function fixture() {
     db.sqlite.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Fixture',1,1)`).run(accountId, email);
     db.sqlite.prepare("INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id) VALUES(?,?,'invited','fixture-invite','fixture-workspace')").run(accountId, email);
   }
-  const accounts: Account[] = [{ id: "private-owned-row", service: "github", connectionName: await openConnectorConnectionName(OWNER), configured: true, virtual: false,
-    oauthAuthorizationId: "private-consent", profile: { displayName: "Private account must stay private" } }];
-  let pending: { state: string; service: string; connectionName: string } | undefined;
-  let afterAccountRead: (() => void) | undefined;
-  let rejectAction = false;
-  let holdAction: ((response: Response) => void) | undefined;
-  let pendingAction: Promise<Response> | undefined;
-  let actionArrived: (() => void) | undefined;
-  const effects: unknown[] = [];
-  /** Fixture sibling HTTP only. No OAuth server, vendor account or action is contacted. */
-  const transport = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(String(input));
-    if (url.pathname === "/api/connections" && init?.method !== "DELETE") {
-      const snapshot = structuredClone(accounts); afterAccountRead?.(); afterAccountRead = undefined;
-      return Response.json(snapshot);
-    }
-    if (url.pathname === "/v1/providers/github/setup") return Response.json({ success: true, data: { service: "github", oauthClient: { configured: true, missingFields: [] } } });
-    if (url.pathname === "/api/providers") return Response.json([{ service: "github", displayName: "GitHub", authTypes: ["oauth2"] }]);
-    if (url.pathname === "/api/oauth/authorizations") {
-      const body = JSON.parse(String(init?.body)) as { service: string; connectionName: string };
-      pending = { ...body, state: crypto.randomUUID() };
-      expect(body.connectionName.startsWith("w_")).toBe(true);
-      return Response.json({ state: pending.state, authorizationUrl: `https://oauth.vendor.example/authorize?state=${pending.state}` });
-    }
-    if (url.pathname === "/api/connections/github" && init?.method === "DELETE") {
-      const body = JSON.parse(String(init.body)) as { connectionName: string };
-      for (let index = accounts.length - 1; index >= 0; index -= 1) if (accounts[index]?.connectionName === body.connectionName) accounts.splice(index, 1);
-      return Response.json({ ok: true });
-    }
-    const action = { id: "github.create_issue", service: "github", name: "Create issue", description: "Fixture write", inputSchema: { type: "object", properties: { title: { type: "string" } } } };
-    if (url.pathname === "/v1/actions/search") return Response.json({ success: true, data: [action] });
-    if (url.pathname === "/v1/actions/github.create_issue") {
-      if (init?.method !== "POST") return Response.json({ success: true, data: action });
-      expect(new Headers(init.headers).get("x-oo-connector-alias")).toMatch(/^w_/);
-      effects.push(JSON.parse(String(init.body)));
-      actionArrived?.();
-      if (rejectAction) throw new Error("Unknown action transport fixture");
-      if (pendingAction) return pendingAction;
-      return Response.json({ success: true, data: { id: "shared-result", title: "Created with exact consent" } });
-    }
-    throw new Error(`Unexpected fixture URL ${url.pathname}`);
-  });
-  const env = { AGENT_AUDIT: db.database, OPEN_CONNECTOR: { fetch: transport }, OPEN_CONNECTOR_ADMIN_TOKEN: "fixture-admin", OPEN_CONNECTOR_RUNTIME_TOKEN: "fixture-runtime" } as unknown as Env;
+  const composio = composioFixture(), { accounts, effects, transport } = composio;
+  accounts.push(composioFixtureAccount(composioFixtureUser("user", OWNER), "github", "private-owned-row", "Private account must stay private"));
+  let releaseAction: ((response: Response) => void) | undefined;
+  vi.stubGlobal("fetch", transport);
+  const env = { AGENT_AUDIT: db.database, ...COMPOSIO_FIXTURE_ENV } as unknown as Env;
   const workspace = await createTeamWorkspace(env, OWNER, { name: "Workspace A" });
   const other = await createTeamWorkspace(env, "other-owner@example.test", { name: "Workspace B" });
   for (const [email, role] of [[MEMBER, "member"], [ADMIN, "admin"]] as const) {
@@ -91,8 +52,7 @@ async function fixture() {
     const created = await call("/connect", "POST", { providerKey: "github", audienceConsent: "workspace-members" });
     expect(created.response.status, JSON.stringify(created.body)).toBe(201);
     const connection = created.body.connection as { id: string; version: number };
-    const consent = pending!;
-    accounts.push({ id: "workspace-upstream-row", service: consent.service, connectionName: consent.connectionName, configured: true, virtual: false, oauthAuthorizationId: consent.state, profile: { displayName: "Explicit workspace-shared account" } });
+    composio.signIn();
     const input = { expectedVersion: connection.version, pendingId: created.body.pendingId, authorizationFingerprint: created.body.authorizationFingerprint };
     const linked = await call(`/connections/${connection.id}/reconcile`, "POST", input);
     expect(linked.response.status, JSON.stringify(linked.body)).toBe(200);
@@ -111,9 +71,10 @@ async function fixture() {
       actionId: "github.create_issue", arguments: { title: "Exact human approved title" }, requestId: crypto.randomUUID() });
   };
   return { ...db, env, workspace, other, employee, request, call, connect, grant, actionRequest, effects, transport, accounts,
-    afterAccountRead(fn: () => void) { afterAccountRead = fn; }, unknownAction() { rejectAction = true; },
-    holdAction() { pendingAction = new Promise<Response>((resolve) => { holdAction = resolve; }); return new Promise<void>((resolve) => { actionArrived = resolve; }); },
-    releaseAction() { holdAction!(Response.json({ success: true, data: { id: "held-result" } })); } };
+    sharedAccount: () => accounts.find((account) => account.user_id === composioFixtureUser("workspace", workspace.workspaceId)),
+    afterAccountRead(fn: () => void) { composio.hooks.afterAccountRead = fn; }, unknownAction() { composio.hooks.action = () => { throw new Error("Unknown action transport fixture"); }; },
+    holdAction() { return new Promise<void>((arrived) => { composio.hooks.action = () => new Promise<Response>((resolve) => { releaseAction = resolve; arrived(); }); }); },
+    releaseAction() { releaseAction!(Response.json({ successful: true, data: { id: "held-result" }, error: null })); } };
 }
 import { handleFounderConnectorJobs } from "../src/founder-connector-routes.js";
 import { tickFounderConnectorJobs } from "../src/founder-connector-jobs.js";
@@ -180,7 +141,7 @@ async function approve(f: Awaited<ReturnType<typeof founderFixture>>, state: Fou
 }
 afterEach(()=>vi.useRealTimers());
 
-describe("founder connector occurrence workflow with real SQLite and fixture sibling HTTP",()=>{
+describe("founder connector occurrence workflow with real SQLite and fixture Composio HTTP",()=>{
   it("emits inert due work, then requires explicit request, human manager review and original requester execution",async()=>{
     const f=await founderFixture();
     const state=await f.prepare();

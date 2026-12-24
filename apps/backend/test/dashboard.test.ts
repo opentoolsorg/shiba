@@ -53,7 +53,8 @@ vi.mock("ai", () => ({
     typeof part.type === "string" && part.type.startsWith("tool-"),
 }));
 
-import { App, preloadAppViews } from "../../frontend/src/app";
+import { App } from "../../frontend/src/app";
+import { preloadAppViews } from "../../frontend/src/app-views";
 import { AnalyticsView } from "../../frontend/src/components/AnalyticsView";
 import { AutomationsView } from "../../frontend/src/components/AutomationsView";
 import { DashboardView } from "../../frontend/src/components/DashboardView";

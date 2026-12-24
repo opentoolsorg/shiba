@@ -83,7 +83,6 @@ const FEATURE_RULES = [
   [/^LINEAR_/, "Linear agent sessions and webhooks"],
   [/^BETTER_AUTH_/, "Built-in dashboard email/social sign-in"],
   [/^MCP_OAUTH_/, "Vendor MCP OAuth client registration"],
-  [/^OPEN_CONNECTOR_/, "OpenConnector integrations and read gateway"],
   [/^FOUNDER_/, "Native founder reads (Stripe, Meta, HubSpot)"],
   [/^GMAIL_/, "Gmail read-only connection"],
   [/^GOOGLE_ANTIGRAVITY_/, "Antigravity / Gemini Providers card"],
