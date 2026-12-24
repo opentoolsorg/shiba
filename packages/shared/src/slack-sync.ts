@@ -119,12 +119,25 @@ export const slackSyncOutboundSchema = z.object({
 });
 export type SlackSyncOutbound = z.infer<typeof slackSyncOutboundSchema>;
 
+/** One copy of a Slack channel's history into a room. */
+export const slackImportJobSchema = z.object({
+  jobId: z.string(),
+  roomId: z.string(),
+  slackChannelId: z.string(),
+  status: z.enum(["running", "completed", "cancelled", "failed"]),
+  importedCount: z.number().int().nonnegative(),
+  error: z.string().nullable(),
+  createdAt: z.number().int(),
+});
+export type SlackImportJob = z.infer<typeof slackImportJobSchema>;
+
 export const slackSyncStateSchema = z.object({
   workspaceId: z.string(),
   actorId: z.string().email(),
   canManage: z.boolean(),
   connection: slackSyncConnectionSchema.nullable(),
   links: z.array(slackSyncChannelLinkSchema),
+  imports: z.array(slackImportJobSchema).optional(),
   memberAccount: slackSyncMemberAccountSchema.nullable(),
   outbound: z.array(slackSyncOutboundSchema),
   dmLinks: z.array(slackSyncDmLinkSchema).optional(),
@@ -141,6 +154,11 @@ export const slackSyncLinkCreateSchema = z.object({
   channelId: z.string().min(1).max(128),
   channelName: z.string().min(1).max(160).optional(),
   history: z.boolean().optional(),
+});
+export const slackSyncImportCreateSchema = z.object({
+  roomId: z.string().min(1).max(128),
+  /** A public or private channel. The ID of a direct message starts with D. */
+  channelId: z.string().regex(/^[CG][A-Z0-9]{1,30}$/),
 });
 export const teamsSyncLinkCreateSchema = slackSyncLinkCreateSchema.extend({
   teamId: z.string().min(1).max(128),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
-import type { SlackSyncState } from "@shiba/shared";
+import type { SlackImportJob, SlackSyncState } from "@shiba/shared";
 import { Card } from "../settings-ui";
 import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS, readErrorText } from "../../polling";
 
@@ -17,6 +17,19 @@ function outboundGuidance(status: string): string {
   return "Waiting for sync.";
 }
 
+const IMPORT_STATUS: Record<SlackImportJob["status"], string> = { running: "Copying", completed: "Copied", cancelled: "Stopped", failed: "Not finished" };
+const ERROR_TEXT: Record<string, string> = {
+  slack_import_channel_linked: "This channel is already linked to this room, and the link copies its history.",
+  slack_import_running: "Shiba is copying this channel into this room now.",
+  slack_import_not_running: "This copy already ended.",
+  slack_import_unavailable: "This server cannot copy channels, because its import workflow is not set up.",
+  slack_sync_installation_required: "An owner must first install the Shiba app in Slack, on this page.",
+  slack_sync_unavailable: "Shiba could not do this now. Try again.",
+  slack_sync_connection_disconnected: "Slack is no longer connected. Connect it again.",
+  slack_sync_request_invalid: "Check the channel ID. It starts with C or G, such as C0123456789.",
+  slack_sync_room_unavailable: "You are not in this room any more. Choose another room.",
+};
+
 export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.Element {
   const [state, setState] = useState<SlackSyncState | null>(null);
   const [rooms, setRooms] = useState<Array<{ roomId: string; title: string }>>([]);
@@ -24,14 +37,15 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
   const [channelId, setChannelId] = useState("");
   const [channelName, setChannelName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
       const response = await request(workspaceId, "/api/slack/sync", { signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS) });
       const body = await response.json() as SlackSyncState & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Slack sync unavailable.");
-      setState(body); setError(null);
-    } catch (cause) { setError(readErrorText(cause, "Slack sync unavailable.")); }
+      setState(body); setLoadError(null);
+    } catch (cause) { setLoadError(readErrorText(cause, "Slack sync unavailable.")); }
   }, [workspaceId]);
   useEffect(() => {
     const poll = createCompletionDrivenPoll({ intervalMs: 5_000, load, pause: documentVisibilityPause() });
@@ -49,19 +63,22 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
     try {
       const response = await request(workspaceId, path, { method: "POST", body: JSON.stringify(body) });
       const payload = await response.json().catch(() => ({})) as { error?: string; authorizationUrl?: string };
-      if (!response.ok) throw new Error(payload.error ?? `Request failed (${response.status}).`);
+      if (!response.ok) throw new Error(ERROR_TEXT[payload.error ?? ""] ?? payload.error ?? `Request failed (${response.status}).`);
       if (payload.authorizationUrl) window.location.assign(payload.authorizationUrl); else await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } finally { setBusy(false); }
+      return true;
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); void load(); return false; } finally { setBusy(false); }
   };
-  const link = async (event: FormEvent) => { event.preventDefault(); await post("/api/slack/sync/links", { roomId, channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true }); setChannelId(""); setChannelName(""); };
-  const connection = state?.connection ?? null;
+  const clearChannel = () => { setChannelId(""); setChannelName(""); };
+  const link = async (event: FormEvent) => { event.preventDefault(); if (await post("/api/slack/sync/links", { roomId, channelId: channelId.trim(), ...(channelName.trim() ? { channelName: channelName.trim() } : {}), history: true })) clearChannel(); };
+  const copyOnce = async () => { if (await post("/api/slack/sync/imports", { roomId, channelId: channelId.trim() })) clearChannel(); };
+  const connection = state?.connection ?? null, imports = state?.imports ?? [], shownError = error ?? loadError;
   return <Card>
     <div className="border-b border-(--border-1) px-5 py-4">
       <h3 className="text-sm font-semibold text-(--fg)">Slack channel sync</h3>
       <p className="mt-1 text-xs text-(--muted-foreground-2)">Keep one Slack channel and one Shiba room synchronized. Tokens remain encrypted in the Worker and are never shown here.</p>
     </div>
     <div className="space-y-4 px-5 py-4">
-      {error ? <div className="rounded-lg border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[color-mix(in_oklch,var(--destructive)_8%,transparent)] px-3 py-2 text-xs text-(--destructive)">{error}</div> : null}
+      {shownError ? <div role="alert" className="rounded-lg border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[color-mix(in_oklch,var(--destructive)_8%,transparent)] px-3 py-2 text-xs text-(--destructive)">{shownError}</div> : null}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--border-1) bg-(--input) px-3 py-3">
         <div><div className="text-xs font-medium text-(--fg)">Workspace connection</div><div className="text-xs text-(--muted-foreground-2)">{connection ? `${connection.externalWorkspaceId} · ${connection.status}` : "Not connected"}</div></div>
         {state?.canManage ? <div className="flex gap-2">
@@ -69,12 +86,21 @@ export function SlackSyncSection({ workspaceId }: { workspaceId: string }): JSX.
         </div> : null}
       </div>
       {connection?.status === "connected" ? <>
-        {state?.canManage ? <form onSubmit={(event) => void link(event)} className="grid gap-2 rounded-lg border border-(--border-1) p-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+        {state?.canManage ? <form onSubmit={(event) => void link(event)} onChange={() => setError(null)} className="grid gap-2 rounded-lg border border-(--border-1) p-3 md:grid-cols-[1fr_1fr_1fr_auto_auto]">
           <select aria-label="Shiba room" value={roomId} onChange={(event) => setRoomId(event.target.value)} className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)">{rooms.map((room) => <option key={room.roomId} value={room.roomId}>{room.title}</option>)}</select>
           <input aria-label="Slack channel ID" value={channelId} onChange={(event) => setChannelId(event.target.value)} placeholder="C0123456789" className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)" />
-          <input aria-label="Slack channel name" value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="#general (optional)" className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)" />
+          <input aria-label="Slack channel name" maxLength={160} value={channelName} onChange={(event) => setChannelName(event.target.value)} placeholder="#general (optional)" className="rounded-md border border-(--border-2) bg-(--input) px-3 py-2 text-xs text-(--fg)" />
           <button type="submit" disabled={busy || !roomId || !channelId.trim()} className="rounded-full bg-(--primary) px-3 py-2 text-xs font-medium text-(--primary-text) disabled:opacity-50">Link channel</button>
+          <button type="button" disabled={busy || !roomId || !channelId.trim()} onClick={() => void copyOnce()} className="rounded-full border border-(--border-2) px-3 py-2 text-xs text-(--fg) disabled:opacity-50">Copy history once</button>
+          <p className="text-[12px] text-(--muted-foreground-2) md:col-span-full"><strong>Link channel</strong> copies the history and then keeps both sides in sync. <strong>Copy history once</strong> copies the messages that are in Slack now, and nothing after that. Everyone in the room can read them.</p>
         </form> : null}
+        {imports.length > 0 ? <section className="space-y-2" aria-label="Copied Slack channels">
+          <div className="text-xs font-medium text-(--fg)">Copied channels</div>
+          {imports.map((item) => <div key={item.jobId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--border-1) px-3 py-2">
+            <div className="min-w-0"><div className="text-xs font-medium text-(--fg)">{item.slackChannelId} to {rooms.find((room) => room.roomId === item.roomId)?.title ?? "a room"}</div><div role="status" className="text-[12px] text-(--muted-foreground-2)">{IMPORT_STATUS[item.status]} · {item.importedCount} {item.importedCount === 1 ? "message" : "messages"}{item.error ? ` · ${item.error}` : ""}</div></div>
+            {item.status === "running" ? <button type="button" aria-label={`Stop the copy of ${item.slackChannelId}`} disabled={busy} onClick={() => void post(`/api/slack/sync/imports/${encodeURIComponent(item.jobId)}/cancel`)} className="rounded-full border border-(--border-2) px-2 py-1.5 text-[12px] text-(--fg)">Stop</button> : null}
+          </div>)}
+        </section> : null}
         <div className="space-y-2">{(state?.links ?? []).map((item) => <div key={item.linkId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--border-1) px-3 py-2">
           <div className="min-w-0"><div className="text-xs font-medium text-(--fg)">{item.externalChannelName ?? item.externalChannelId}</div><div className="text-[12px] text-(--muted-foreground-2)">{item.state} · history {item.historyPercent}%{item.retryAfterAt && item.retryAfterAt > Date.now() ? " · rate limited" : ""}{item.lastError ? ` · ${item.lastError}` : ""}</div></div>
           {state?.canManage && item.state !== "unlinked" ? <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void post(`/api/slack/sync/links/${encodeURIComponent(item.linkId)}/backfill`, { resume: true })} className="rounded-full border border-(--border-2) px-2 py-1.5 text-[12px] text-(--fg)">Resume history</button><button type="button" disabled={busy} onClick={() => void post(`/api/slack/sync/links/${encodeURIComponent(item.linkId)}/unlink`)} className="rounded-full border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1.5 text-[12px] text-(--destructive)">Unlink</button></div> : null}

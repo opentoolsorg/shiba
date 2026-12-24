@@ -43,6 +43,12 @@ describe("slack sync mrkdwn", () => {
     expect(slackMrkdwnToCollaboration("<@U1> and <@U2|Bo> use <#C1|general> &amp; <https://x.test|docs> <!channel>", identities))
       .toBe("@user:ana@example.com and @Bo use #general & docs (https://x.test) @channel");
   });
+
+  it("keeps what a person typed between < and >, and makes no mention from it", () => {
+    const identities = new Map([["U1", { shibaUserId: "ana@example.com", displayName: "Ana" }]]);
+    expect(slackMrkdwnToCollaboration("Array&lt;string&gt; in &lt;div&gt;, &lt;@U1&gt; &lt;!channel&gt; &amp;lt; <https://x.test/?a=1&amp;b=2|a &lt;b&gt;>", identities))
+      .toBe("Array<string> in <div>, <@U1> <!channel> &lt; a <b> (https://x.test/?a=1&b=2)");
+  });
 });
 
 describe("slack sync events ingress", () => {
