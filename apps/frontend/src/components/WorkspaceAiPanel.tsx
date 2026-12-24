@@ -77,6 +77,8 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   const [form, setForm] = useState<Form | null>(() => status && formFor(status, status.provider ?? ORG_MODEL_PROVIDERS[0]));
   /** The person typed in the form, so an answer that was still on its way must not replace their text. */
   const typed = useRef(false);
+  /** Counts the saves and removals. A read that started before one of them is older, so its answer is dropped. */
+  const changes = useRef(0);
   const [busy, setBusy] = useState<"test" | "save" | "remove" | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -94,13 +96,17 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   }, [workspaceId]);
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      const started = changes.current;
       try {
         const settings = await readStatus(workspaceId, signal);
-        if (signal?.aborted) return;
-        if (typed.current) setStatus(settings);
-        else show(settings);
+        if (signal?.aborted || started !== changes.current) return;
+        if (typed.current) {
+          keepAnswer(memoryKeyOf(workspaceId), settings);
+          setStatus(settings);
+          setLoadError(null);
+        } else show(settings);
       } catch (cause) {
-        if (signal?.aborted) return;
+        if (signal?.aborted || started !== changes.current) return;
         forgetAnswers(memoryKeyOf(workspaceId));
         setLoadError(cause instanceof Error ? cause.message : "The AI settings are unavailable.");
       }
@@ -114,6 +120,7 @@ export function WorkspaceAiPanel({ workspaceId, canManage, managers, onChatWithE
   }, [load]);
 
   const act = async (action: "test" | "save" | "remove", work: () => Promise<ActionResult>) => {
+    if (action !== "test") changes.current++;
     setBusy(action);
     setResult(null);
     try {

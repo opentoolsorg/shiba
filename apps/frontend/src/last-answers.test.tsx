@@ -8,11 +8,13 @@ import { FilesView } from "./components/knowledge/FilesView";
 import { LibraryView } from "./components/knowledge/LibraryView";
 import { MarketplaceApps } from "./components/MarketplaceApps";
 import { MembersSettings } from "./components/settings/MembersSettings";
+import { WorkspaceSettings } from "./components/settings/WorkspaceSettings";
+import { SettingsPage } from "./components/SettingsPage";
 import { SkillsView } from "./components/SkillsView";
 import { TeamWorkspaceView } from "./components/TeamWorkspaceView";
 import { WorkspaceAiPanel } from "./components/WorkspaceAiPanel";
 import { confirmEarlyReads, forgetSignedInAccount } from "./early-reads";
-import { keepAnswer, recallAnswer } from "./last-answers";
+import { forgetAnswers, keepAnswer, readAhead, recallAnswer } from "./last-answers";
 import { readPagesAhead } from "./read-ahead";
 
 const me = "owner@example.com";
@@ -198,7 +200,144 @@ it("does not replace what a person types in the AI settings with an answer that 
 it("opens a chat without waiting for the list of chats", async () => {
   serve({ "/api/collaboration/rooms": () => new Promise(() => {}) });
   render(pages[7]![1]());
-  await waitFor(() => expect(asked).toHaveBeenCalledWith("/api/collaboration/rooms/room-1", "GET"));
+  await screen.findByText("text a");
+});
+
+it("takes a refused chat away when the list of chats fails too", async () => {
+  serve();
+  render(pages[7]![1]());
+  await screen.findByText("text a");
+  cleanup();
+  serve({
+    "/api/collaboration/rooms": () => new Response("{}", { status: 500 }),
+    "/api/collaboration/rooms/room-1": () => Response.json({ error: "Not found.", code: "room_not_found" }, { status: 404 }),
+  });
+  render(pages[7]![1]());
+  await waitFor(() => expect(screen.queryByText("text a")).toBeNull());
+});
+
+it("keeps a saved AI setting when an older read answers after the save", async () => {
+  serve();
+  render(pages[4]![1]());
+  await screen.findByText(/7 used today/);
+  cleanup();
+  const saved = { ...aiSettings, provider: "openai", model: "gpt-x", backgroundModel: "gpt-x", dailyReplyLimit: 50, keys: [{ provider: "openai", configured: true, last4: "1234" }] };
+  keepAnswer(`workspace-ai:${team}`, saved);
+  let answer = (_body: unknown) => {};
+  const settings = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; })).mockImplementation(() => ({ settings: { ...saved, dailyReplyLimit: 60 } }));
+  serve({ "/api/org/model-keys/settings": settings });
+  render(pages[4]![1]());
+  const limit = () => screen.getByLabelText<HTMLInputElement>("AI replies allowed each day");
+  fireEvent.change(limit(), { target: { value: "60" } });
+  fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+  await screen.findByText(/^Saved/);
+  answer({ settings: { ...saved, dailyReplyLimit: 300 } });
+  await new Promise((done) => setTimeout(done, 0));
+  expect(limit().value).toBe("60");
+  expect(recallAnswer<{ dailyReplyLimit: number }>(`workspace-ai:${team}`)?.dailyReplyLimit).toBe(60);
+});
+
+it("shows the AI form again after a retry, with the typed text", async () => {
+  serve();
+  render(pages[4]![1]());
+  await screen.findByText(/7 used today/);
+  cleanup();
+  let refuse = (_body: unknown) => {};
+  serve({ "/api/org/model-keys/settings": () => new Promise((resolve) => { refuse = resolve; }) });
+  render(pages[4]![1]());
+  fireEvent.change(screen.getByPlaceholderText(/^Paste your/), { target: { value: "typed-by-hand" } });
+  refuse(new Response("{}", { status: 500 }));
+  const retry = await screen.findByRole("button", { name: /retry|try again/i });
+  serve({ "/api/org/model-keys/settings": () => ({ settings: { ...aiSettings, repliesToday: 9 } }) });
+  fireEvent.click(retry);
+  expect((await screen.findByPlaceholderText<HTMLInputElement>(/^Paste your/)).value).toBe("typed-by-hand");
+  cleanup();
+  silent();
+  render(pages[4]![1]());
+  expect(screen.getByText(/9 used today/)).toBeTruthy();
+});
+
+describe("the workspace name", () => {
+  const other = `ws_${"b".repeat(24)}`;
+  const named = (workspaceId: string, name: string, version = 1) => ({ workspace: { ...workspace, workspaceId, name, version, membership: { ...membership, workspaceId }, members: workspace.members.map((member) => ({ ...member, workspaceId })) } });
+  const field = () => screen.getByLabelText<HTMLInputElement>("Workspace name");
+
+  it("belongs to the workspace that is open", async () => {
+    serve({ [`/api/workspaces/${team}`]: () => named(team, "Acme"), [`/api/workspaces/${other}`]: () => named(other, "Beta") });
+    const page = (workspaceId: string) => <SettingsPage section="workspace" workspaceId={workspaceId} actorId={me} />;
+    const { rerender } = render(page(other));
+    await waitFor(() => expect(field().value).toBe("Beta"));
+    rerender(page(team));
+    await waitFor(() => expect(field().value).toBe("Acme"));
+    rerender(page(other));
+    expect(field().value).toBe("Beta");
+  });
+
+  it("keeps typed text when a newer answer comes, and saves it with the version that the person saw", async () => {
+    serve();
+    render(<WorkspaceSettings workspaceId={team} onOpenTeam={() => {}} />);
+    await waitFor(() => expect(field().value).toBe("Acme"));
+    cleanup();
+    let answer = (_body: unknown) => {};
+    serve({ [`/api/workspaces/${team}`]: () => new Promise((resolve) => { answer = resolve; }) });
+    render(<WorkspaceSettings workspaceId={team} onOpenTeam={() => {}} />);
+    fireEvent.change(field(), { target: { value: "Acme Labs" } });
+    answer(named(team, "Renamed", 2));
+    await screen.findByText("Renamed");
+    expect(field().value).toBe("Acme Labs");
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => { sent.push(JSON.parse(String(init?.body))); return Response.json({ error: "The workspace changed." }, { status: 409 }); }));
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await screen.findByRole("alert");
+    expect(sent).toEqual([{ name: "Acme Labs", expectedVersion: 1 }]);
+  });
+});
+
+it.each([
+  ["Apps", pages[0]![1], /Load more apps/, "/api/workspace-integrations/catalog", "Slack", "Linear",
+    (names: string[], nextCursor: string | null) => ({ items: names.map(app), nextCursor, hasMore: nextCursor !== null, total: 2 })],
+  ["files", pages[1]![1], /Load more files/, "/api/files", "Plan.md", "Notes.md",
+    (names: string[], nextCursor: string | null) => ({ files: names.map((name) => ({ ...file, id: name, name })), nextCursor, hasMore: nextCursor !== null })],
+])("keeps more %s that a person loads during the first read", async (_name, page, more, path, first, second, body) => {
+  serve({ [path]: () => body([first], "next") });
+  render(page());
+  await screen.findAllByText(first);
+  await screen.findByRole("button", { name: more });
+  cleanup();
+  let answer = (_body: unknown) => {};
+  const list = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; })).mockImplementation(() => body([second], null));
+  serve({ [path]: list });
+  render(page());
+  fireEvent.click(screen.getByRole("button", { name: more }));
+  await screen.findAllByText(second);
+  answer(body([first], "next"));
+  await new Promise((done) => setTimeout(done, 20));
+  expect(screen.getAllByText(first).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(second).length).toBeGreaterThan(0);
+});
+
+it("does not keep refused files while a retry waits", async () => {
+  serve();
+  render(pages[1]![1]());
+  await screen.findAllByText("Plan.md");
+  cleanup();
+  serve({ "/api/files": () => Response.json({ error: "Not found." }, { status: 404 }) });
+  render(pages[1]![1]());
+  const retry = await screen.findByRole("button", { name: /retry|try again/i });
+  silent();
+  fireEvent.click(retry);
+  cleanup();
+  render(pages[1]![1]());
+  expect(screen.queryByText("Plan.md")).toBeNull();
+});
+
+it("drops an answer read ahead when the page was refused meanwhile", async () => {
+  let answer = (_value: string) => {};
+  const reading = readAhead("page", new AbortController().signal, () => new Promise<string>((resolve) => { answer = resolve; }));
+  forgetAnswers("page");
+  answer("old");
+  await reading;
+  expect(recallAnswer("page")).toBeUndefined();
 });
 
 it("forgets every page when another account signs in, and at the sign-in screen", () => {

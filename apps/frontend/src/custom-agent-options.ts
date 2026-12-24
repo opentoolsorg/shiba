@@ -72,9 +72,10 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
   const applyAgent = useCallback((agent: CustomAgentWire, add = false) => {
     setState((previous) => previous.scope !== scope || previous.generation !== generation
       ? previous
-      : { ...previous, agents: add && !previous.agents.some((item) => item.id === agent.id)
-        ? [...previous.agents, agent]
-        : previous.agents.map((item) => item.id === agent.id ? agent : item) });
+      : add
+        // A record that is in the list already can be newer than this one, so it stays.
+        ? previous.agents.some((item) => item.id === agent.id) ? previous : { ...previous, agents: [...previous.agents, agent] }
+        : { ...previous, agents: previous.agents.map((item) => item.id === agent.id ? agent : item) });
   }, [scope, generation]);
 
   const visible = enabled && state.scope === scope && state.generation === generation;

@@ -341,6 +341,9 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   const reportFoldersLoadError = useCallback((err: unknown) => setFoldersLoadError(toListLoadError(err, "Folders failed to load.")), []);
 
   function retryListLoad() {
+    // The refused rows are not an answer to keep, so the list starts empty.
+    setLoadedListKey(null);
+    setFolders([]);
     setFilesLoadError(null);
     setFoldersLoadError(null);
     void load().catch(reportFilesLoadError);
@@ -369,7 +372,8 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     let hasMore = first.hasMore === true;
     let nextCursor = first.nextCursor ?? null;
     const seen = new Set(filesAcrossLoadedPages.map((file) => file.id));
-    while (hasMore && nextCursor && filesAcrossLoadedPages.length < previousCount) {
+    // A person can load one more page during this read, so the count is read each time.
+    while (hasMore && nextCursor && filesAcrossLoadedPages.length < Math.max(previousCount, filesRef.current.length)) {
       const page = await fetchPage(nextCursor);
       for (const file of page.files!) {
         if (!seen.has(file.id)) {

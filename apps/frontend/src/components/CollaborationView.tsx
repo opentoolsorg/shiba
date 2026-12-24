@@ -1456,10 +1456,16 @@ function ScopedCollaborationView({
           if (!cancelled) setSavedItems(saved.saved ?? []);
           return;
         }
-        // A room that is not on screen yet does not wait for the list. Its error is handled where its answer is used.
+        // A room that is not on screen yet does not wait for the list, and a refusal takes its last contents away at once.
+        // Another error is handled after the list, where the room is used.
         const shown = shownDetail.current;
         const early = selected && (shown?.room.roomId !== selected || shown.fromLastVisit) ? { roomId: selected, read: readRoom(selected) } : null;
-        early?.read.catch(() => {});
+        early?.read.then((loaded) => {
+          if (cancelled || !isCurrentRoomRead(epoch, early.roomId)) return;
+          setDetail(mergeRoomDetail(loaded, startedAt));
+        }, (cause) => {
+          if (!cancelled && isCurrentRoomRead(epoch, early.roomId) && isMembershipLost(cause)) loseRoomAccess(early.roomId);
+        });
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
         if (cancelled || roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));

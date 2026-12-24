@@ -42,13 +42,14 @@ On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a
 - **Memory only.** The answers live in the open tab. A reload starts empty.
 - **Same account.** The session check names the account. Another account, or the sign-in screen, removes all answers. Each key also names the workspace.
 - **The server decides.** The new answer always replaces the last one. A refused or failed read removes it, except a failed app list, which stays when the accounts still load.
+- **Typed text stays.** A form that opens on the last answer keeps what a person typed when a newer answer comes. A read that started before a save never replaces the saved values. Another workspace opens a new Settings page.
 - **Chats count as read later.** A chat from the last visit has `fromLastVisit`. Unread marks and read marks wait until the server shows the chat again.
 
 The app keeps at most 40 answers and drops the oldest first.
 
 ## Read ahead
 
-`src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, the Library, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens.
+`src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, the Library, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens. When a page is refused meanwhile, the answer read ahead is dropped too.
 
 This costs about 11 small requests for each full load of a team dashboard. Add a page only when people open it often from the menu.
 

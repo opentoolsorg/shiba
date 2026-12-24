@@ -359,7 +359,8 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     const category = query.category && CATEGORY.test(query.category) ? query.category : undefined;
     const services = query.services && [...new Set(query.services.map(canonicalToolkitSlug))];
     // The three reads do not need each other, so the page waits for the slowest one and not for their sum.
-    const [accounts, page, configs] = await Promise.all([
+    const configs = this.reuse("auth_configs", AUTH_CONFIGS_TTL_MS, () => this.authConfigs()).catch(() => null);
+    const [accounts, page] = await Promise.all([
       this.listConnections({ userId: query.userId, ...(query.workspaceId !== undefined ? { workspaceId: query.workspaceId } : {}) }),
       services
         ? Promise.all(services.map((service) => this.toolkit(service).catch(() => null))).then((found) => {
@@ -367,7 +368,6 @@ export class ComposioConnectorProvider implements ConnectorProvider {
           return { items, next_cursor: null, total_items: items.length };
         })
         : this.toolkitPage(query, limit, category),
-      this.reuse("auth_configs", AUTH_CONFIGS_TTL_MS, () => this.authConfigs()).catch(() => null),
     ]);
     const connections = new Map(accounts.map((row) => [row.providerKey, row]));
     const nextCursor = page.next_cursor ?? null, total = page.total_items;
@@ -375,7 +375,8 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     const search = query.query?.trim().toLowerCase() ?? "";
     if (services && search) rows = rows.filter((row) => `${row.slug} ${row.name} ${row.meta?.description ?? ""}`.toLowerCase().includes(search));
     if (services && category) rows = rows.filter((row) => row.meta?.categories?.some((item) => item.id === category));
-    const setups = await this.setupFor(rows, configs);
+    // A search that finds nothing does not wait for the setup state.
+    const setups = await this.setupFor(rows, rows.length ? await configs : null);
     const setupOf = (row: ToolkitRow): ToolkitSetup => setups.get(row.slug) ?? { state: "unverified" };
     const readinessFiltered = query.readiness ? rows.filter((row) => setupOf(row).state === query.readiness) : rows;
     const items = readinessFiltered.slice(0, limit).map((row) => this.mapCatalogItem(row, connections, setupOf(row)));
