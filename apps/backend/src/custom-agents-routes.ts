@@ -549,12 +549,13 @@ export async function handleCustomAgents(
       const agent = await getCustomAgentById(env, auth.orgId, agentId, { includeArchived: true });
       if (!agent) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
       await retireDeletedEmployeeEmail(env, agent, async () => {
+        // First, because nobody can reach the routines of a deleted employee. When this fails, the person can delete again.
+        await deleteRoutinesOfEmployee(env, auth.orgId, agentId);
         await deleteCustomAgent(env, auth.orgId, agentId);
         await revokeBrowserProfileStates(env, { orgId: auth.orgId, employeeId: agentId }).catch(
           () => 0,
         );
         await revokeSlackConnectionsForEmployee(env, auth.orgId, agentId).catch(() => undefined);
-        await deleteRoutinesOfEmployee(env, auth.orgId, agentId).catch(() => undefined);
       });
       return Response.json({ ok: true });
     } catch {

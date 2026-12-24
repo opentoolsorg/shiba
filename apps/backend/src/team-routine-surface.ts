@@ -3,7 +3,8 @@
  *
  * It checks the routine, the employee and the responsible person again just
  * before the work, and saves the answer as the result of the run. The run has no
- * tool actor, so the employee gets no apps, and nothing leaves Shiba.
+ * tool actor, so the employee gets no apps. Only the AI provider that the
+ * company chose reads its words.
  */
 import { z } from "zod";
 import { getCustomAgentById } from "./custom-agents-store.js";
@@ -61,10 +62,7 @@ export const routineSurface: EmployeeSurface<TeamRoutineMessage> = {
       history: [],
       message: `Scheduled routine "${routine.name}". Today is ${today} (${routine.timezone}).\n\n${routine.prompt}`,
       surfaceNote: NOTE,
-      async begin() {
-        await markRunStarted(env, runId);
-        return runId;
-      },
+      begin: async () => await markRunStarted(env, runId) ? runId : null,
       finish: (_sign, answer, { ok, cut }) => finishRun(env, runId, ok ? { result: `${redactSecrets(answer)}${cut ? "\n\n(The answer was too long, so it stops here.)" : ""}` } : { error: redactSecrets(answer) }),
       giveUp: (_sign, reason) => finishRun(env, runId, { error: reason }),
     };

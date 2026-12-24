@@ -93,7 +93,7 @@ function RunRow({ run, open }: { run: TeamRoutineRun; open: boolean }): JSX.Elem
 
 export function TeamRoutines({ employeeId, employeeName, workspaceId }: { employeeId: string; employeeName: string; workspaceId: string }): JSX.Element | null {
   const [waiting, setWaiting] = useState(false);
-  const { data, failed, refresh } = useTeamRoutines(employeeId, workspaceId, waiting);
+  const { data, failed, gone, refresh } = useTeamRoutines(employeeId, workspaceId, waiting);
   /** The routine as it was when the form opened, so a change by another person is not overwritten. */
   const [editing, setEditing] = useState<TeamRoutine | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -103,7 +103,8 @@ export function TeamRoutines({ employeeId, employeeName, workspaceId }: { employ
   const open = routines.some(({ runs }) => runs.some(isOpen));
   useEffect(() => setWaiting(open), [open]);
   // Without a routine, only a person who can add one sees this part.
-  if (!data?.canChange && !routines.length) return null;
+  if (!data?.canChange && !routines.length)
+    return failed && !gone && !data ? <p role="status" className="text-xs text-(--warning-fg)">The routines could not be loaded. Shiba tries again by itself.</p> : null;
 
   const act = async (routine: TeamRoutine, work: () => Promise<unknown>) => {
     if (busy) return;

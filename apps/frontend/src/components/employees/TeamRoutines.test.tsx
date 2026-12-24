@@ -107,6 +107,12 @@ describe("the routines of an employee", () => {
     expect(screen.queryByRole("heading", { name: "Routines" })).toBeNull();
   });
 
+  it("says when the first read fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "busy" }, { status: 500 })));
+    render(<TeamRoutines employeeId="cag-1" employeeName="Mia" workspaceId={workspaceId} />);
+    expect((await screen.findByRole("status")).textContent).toContain("The routines could not be loaded.");
+  });
+
   it("names the time zone only when it is not the reader's", () => {
     expect(scheduleText({ ...routine(), mode: "weekly", weekday: 0, timezone: "Asia/Tokyo" }, "Asia/Tokyo")).toMatch(/^Every Sunday at 0?9:00/);
     expect(scheduleText({ ...routine(), mode: "daily", timezone: "Asia/Tokyo" }, "UTC")).toMatch(/^Every day at .*\(Asia\/Tokyo\)$/);

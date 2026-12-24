@@ -43,8 +43,8 @@ export interface SurfaceTurn {
   message: string;
   surfaceNote: string;
   toolActorId?: string;
-  /** Shows people that the employee works, and returns the ID of that sign. */
-  begin(): Promise<string>;
+  /** Shows people that the employee works, and returns the ID of that sign. `null` stops the turn before the model: nobody waits for it any more. */
+  begin(): Promise<string | null>;
   /** Shows the answer. `sign` is what `begin` returned, or null when it failed. */
   finish(sign: string | null, answer: string, how: SurfaceAnswer): Promise<void>;
   /** Turns the sign into a plain reason why no answer comes. */
@@ -95,7 +95,7 @@ export interface SurfaceInboxHost {
   forgetConversation(conversationId: string): void;
   /** Erases the words of a conversation and keeps the count of its turns. */
   eraseConversationWords(conversationId: string): void;
-  /** Runs one turn and returns the text to post. `started` is called when the employee begins. */
+  /** Runs one turn and returns the text to post. `started` is called when the employee begins, and an error from it ends the turn before the model. */
   answer(turn: SurfaceTurn, started: () => Promise<void>): Promise<SurfaceAnswer>;
   background(run: () => Promise<void>): void;
 }
@@ -252,11 +252,13 @@ export class EmployeeSurfaceInbox {
       keepSign(SIGN_UNKNOWN);
       try {
         sign = await turn.begin();
-        keepSign(sign);
       } catch (error) {
         // The answer is still tried below, and its failure is recorded.
         log.warn("Employee surface sign failed", { error: redactSecrets(String(error)) });
+        return;
       }
+      if (sign === null) throw new Error("Nobody waits for this answer any more.");
+      keepSign(sign);
     };
     const answer = await this.host.answer(turn, started).catch((error: unknown) => {
       log.error("Employee surface turn failed", redactSecrets(String(error)));

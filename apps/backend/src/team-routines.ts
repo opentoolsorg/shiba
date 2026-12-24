@@ -21,7 +21,7 @@ import type { ResolvedOrgAuth } from "./org-request-auth.js";
 import { redactSecrets } from "./security.js";
 import {
   claimDueRun, createTeamRoutine, deleteTeamRoutine, dueRoutines, getTeamRoutine, listTeamRoutines, publicRun,
-  recentResults, type RunToStart, settleOpenRuns, startRunNow, TeamRoutineError, updateTeamRoutine,
+  recentResults, type RunToStart, settleOpenRuns, startRunNow, tablesMissing, TeamRoutineError, updateTeamRoutine,
 } from "./team-routines-store.js";
 
 export const TEAM_ROUTINES_ROUTE = /^\/api\/custom-agents\/([^/]+)\/team-routines(?:\/(rtn_[a-f0-9]{24})(?:\/(run))?)?\/?$/;
@@ -36,8 +36,6 @@ const RESEND_AFTER_MS = 4 * 60 * 1000;
 const NOT_READY = "Routines are not set up on this installation yet.";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "private, no-store" } });
-/** The tables come with a database step that a person applies by hand, so they can be missing for a while. */
-const tablesMissing = (error: unknown) => /no such table: team_routine/.test(String(error));
 
 /** The object of the employee drops a copy of the same attempt. */
 const ATTEMPT_MS = 30 * 60 * 1000;

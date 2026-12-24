@@ -183,6 +183,16 @@ describe("a due routine", () => {
     expect(f.sqlite.prepare("SELECT (SELECT COUNT(*) FROM team_routines)+(SELECT COUNT(*) FROM team_routine_runs) AS n").get()).toEqual({ n: 0 });
   });
 
+  it("keeps the employee when its routines cannot be deleted, so the person can try again", async () => {
+    const f = await fixture();
+    await f.create();
+    f.sqlite.exec("CREATE TRIGGER busy BEFORE DELETE ON team_routines BEGIN SELECT RAISE(ABORT, 'busy'); END");
+    expect((await f.send(ASHA, "DELETE", f.mia)).status).not.toBe(200);
+    f.sqlite.exec("DROP TRIGGER busy");
+    expect(await f.routines()).toHaveLength(1);
+    expect((await f.send(ASHA, "DELETE", f.mia)).status).toBe(200);
+  });
+
   it("sends a run again when the employee did not get it, and closes a run that nobody finished", async () => {
     const f = await fixture();
     await f.create();
@@ -196,6 +206,31 @@ describe("a due routine", () => {
     f.sqlite.exec("UPDATE team_routine_runs SET status='running', result=NULL");
     await f.tick(NINE + 2 * 3_600_000);
     expect((await f.routines())[0]!.runs).toMatchObject([{ status: "failed", error: expect.stringContaining("stopped before it finished") }]);
+  });
+
+  it("closes a run that never reached the employee, and still keeps the 30 newest", async () => {
+    const f = await fixture();
+    const { id } = await f.create();
+    for (let count = 0; count < 30; count++) f.sqlite.prepare("INSERT INTO team_routine_runs VALUES(?,?,?,?,?,'ready','Old',NULL,?,?)").run(`old_${count}`, id, f.orgId, f.mia, count, count, count);
+    f.env.EmployeeRuntime = { idFromName: (name: string) => name, get: () => ({ fetch: async () => { throw new Error("offline"); } }) } as never;
+    await tickTeamRoutines(f.env, NINE);
+    await tickTeamRoutines(f.env, NINE + 2 * 3_600_000 + 1);
+    expect((await f.routines())[0]!.runs[0]).toMatchObject({ status: "failed", error: "This run could not start. Press Run now to start it again." });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM team_routine_runs").get()).toEqual({ n: 30, oldest: 1 });
+  });
+
+  it("asks no model when a person deletes the routine just before the start", async () => {
+    const f = await fixture();
+    await f.create();
+    const database = f.env.AGENT_AUDIT;
+    f.env.AGENT_AUDIT = new Proxy(database, { get: (target, name) => {
+      if (name === "prepare") return (sql: string) => { if (/SET status='running'/.test(sql)) f.sqlite.exec("DELETE FROM team_routine_runs; DELETE FROM team_routines"); return target.prepare(sql); };
+      const value: unknown = Reflect.get(target, name);
+      return typeof value === "function" ? value.bind(target) : value;
+    } });
+    await f.tick(NINE);
+    expect(f.asked).toEqual([]);
+    expect(f.runtime().db.prepare("SELECT status FROM employee_runtime_executions").all()).toEqual([{ status: "failed" }]);
   });
 
   it("tries again later when the storage failed at the start", async () => {
@@ -294,6 +329,24 @@ describe("the routes", () => {
     release("Done.");
     await f.quiet();
     expect(await f.routines()).toMatchObject([{ enabled: false, nextRunAt: null, runs: [{ status: "ready", result: "Done." }] }]);
+  });
+
+  it("starts a due run after the one that a person started", async () => {
+    let release = (_: string) => {};
+    const f = await fixture({ answer: () => new Promise<string>((resolve) => { release = resolve; }) });
+    const { id } = await f.create();
+    vi.setSystemTime(NINE - 60_000);
+    await f.send(ASHA, "POST", `${f.mia}/team-routines/${id}/run`, {});
+    await vi.waitFor(() => expect(f.asked).toHaveLength(1));
+    await tickTeamRoutines(f.env, NINE);
+    expect(await f.routines()).toMatchObject([{ nextRunAt: NINE, runs: [{ status: "running" }] }]);
+    release("First.");
+    await f.quiet();
+    await tickTeamRoutines(f.env, NINE + 5 * 60_000);
+    await vi.waitFor(() => expect(f.asked).toHaveLength(2));
+    release("Second.");
+    await f.quiet();
+    expect(await f.routines()).toMatchObject([{ nextRunAt: NINE + DAY, runs: [{ scheduledFor: NINE, result: "Second." }, { result: "First." }] }]);
   });
 
   it("refuses a wrong routine, an old version, and more than the limit", async () => {

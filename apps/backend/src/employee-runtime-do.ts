@@ -744,8 +744,10 @@ ${input.prompt}`, mode: "chat" };
       const refusal = await turn.json<{ error?: string; code?: string }>();
       return { text: refusal.error ?? employeeRuntimeErrorSentence("failed", body.profile.orgId), ok: false };
     }
-    await started();
-    const settled = await this.runTurn(turn, () => this.answer(body, turn.controller.signal, turn.execution.id));
+    const settled = await this.runTurn(turn, async () => {
+      await started();
+      return this.answer(body, turn.controller.signal, turn.execution.id);
+    });
     // A conversation that is erased after this answer needs no summary.
     if (!body.history) void this.consolidateAfterTurn(body, settled, turn.controller.signal);
     const text = settled.message?.content;

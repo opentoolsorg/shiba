@@ -18,6 +18,9 @@ export const ROUTINE_RESULT_MAX_CHARS = 20_000;
 const QUEUED_LIMIT_MS = 2 * 60 * 60 * 1000;
 const RUNNING_LIMIT_MS = 60 * 60 * 1000;
 const STOPPED = "This run stopped before it finished. Press Run now to start it again.";
+const NOT_STARTED = "This run could not start. Press Run now to start it again.";
+/** Work that has no end yet. */
+const OPEN = "status IN ('queued','running')";
 
 export class TeamRoutineError extends Error {
   constructor(message: string, readonly status: number) {
@@ -163,9 +166,16 @@ export async function deleteTeamRoutine(env: AuditEnv, row: TeamRoutineRow): Pro
   ]);
 }
 
+/** The tables come with a database step that a person applies by hand, so they can be missing for a while. */
+export const tablesMissing = (error: unknown) => /no such table: team_routine/.test(String(error));
+
 export async function deleteRoutinesOfEmployee(env: AuditEnv, orgId: string, employeeId: string): Promise<void> {
-  await env.AGENT_AUDIT.batch(["team_routine_runs", "team_routines"].map((table) =>
-    env.AGENT_AUDIT.prepare(`DELETE FROM ${table} WHERE org_id=? AND employee_id=?`).bind(orgId, employeeId)));
+  try {
+    await env.AGENT_AUDIT.batch(["team_routine_runs", "team_routines"].map((table) =>
+      env.AGENT_AUDIT.prepare(`DELETE FROM ${table} WHERE org_id=? AND employee_id=?`).bind(orgId, employeeId)));
+  } catch (error) {
+    if (!tablesMissing(error)) throw error;
+  }
 }
 
 /** Turns off the version that was checked. A version that a person saved in the meantime stays on. */
@@ -175,16 +185,23 @@ export async function pauseTeamRoutine(env: AuditEnv, row: TeamRoutineRow, reaso
 
 export interface RunToStart { id: string; routineId: string; orgId: string; employeeId: string }
 
-/** Takes a due routine: one run for the planned time, and the next planned time. Returns null when another scheduler was first. */
+/**
+ * Takes a due routine: one run for the planned time, and the next planned time. Returns null when another scheduler
+ * was first, or when a person pressed Run now a moment ago. That start stays due until the open run has an end.
+ */
 export async function claimDueRun(env: AuditEnv, row: TeamRoutineRow, now: number): Promise<RunToStart | null> {
   const id = `rrn_${randomHex(12)}`;
   const next = nextRoutineRun(row, now);
   const [inserted] = await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare(
       `INSERT OR IGNORE INTO team_routine_runs (id,routine_id,org_id,employee_id,scheduled_for,status,created_at,updated_at)
-       SELECT ?,id,org_id,employee_id,next_run_at,'queued',?,? FROM team_routines WHERE id=? AND enabled=1 AND next_run_at=? AND version=?`,
+       SELECT ?,id,org_id,employee_id,next_run_at,'queued',?,? FROM team_routines t WHERE id=? AND enabled=1 AND next_run_at=? AND version=?
+         AND NOT EXISTS (SELECT 1 FROM team_routine_runs WHERE routine_id=t.id AND ${OPEN})`,
     ).bind(id, now, now, row.id, row.next_run_at, row.version),
-    env.AGENT_AUDIT.prepare("UPDATE team_routines SET next_run_at=? WHERE id=? AND enabled=1 AND next_run_at=? AND version=?").bind(next, row.id, row.next_run_at, row.version),
+    env.AGENT_AUDIT.prepare(
+      `UPDATE team_routines SET next_run_at=? WHERE id=? AND enabled=1 AND next_run_at=? AND version=?
+         AND EXISTS (SELECT 1 FROM team_routine_runs WHERE routine_id=team_routines.id AND scheduled_for=team_routines.next_run_at)`,
+    ).bind(next, row.id, row.next_run_at, row.version),
   ]);
   return inserted?.meta.changes === 1 ? { id, routineId: row.id, orgId: row.org_id, employeeId: row.employee_id } : null;
 }
@@ -195,7 +212,7 @@ export async function startRunNow(env: AuditEnv, row: TeamRoutineRow, now = Date
   const saved = await env.AGENT_AUDIT.prepare(
     `INSERT OR IGNORE INTO team_routine_runs (id,routine_id,org_id,employee_id,scheduled_for,status,created_at,updated_at)
      SELECT ?,id,org_id,employee_id,?,'queued',?,? FROM team_routines t WHERE id=? AND org_id=?
-       AND NOT EXISTS (SELECT 1 FROM team_routine_runs WHERE routine_id=t.id AND status IN ('queued','running'))`,
+       AND NOT EXISTS (SELECT 1 FROM team_routine_runs WHERE routine_id=t.id AND ${OPEN})`,
   ).bind(id, now, now, now, row.id, row.org_id).run();
   if (saved.meta.changes !== 1) throw new TeamRoutineError("This routine is running now. Wait for its result.", 409);
   return { id, routineId: row.id, orgId: row.org_id, employeeId: row.employee_id };
@@ -206,12 +223,17 @@ export async function dueRoutines(env: AuditEnv, now: number): Promise<TeamRouti
   return rows.results ?? [];
 }
 
-/** Closes runs that have no live work, and returns the ones that still wait for their employee. */
+/**
+ * Closes runs that have no live work, and returns the ones that still wait for their employee.
+ * An employee has at most five open runs and works at most 14 minutes on each, so a run that
+ * waits for its turn starts long before the limit.
+ */
 export async function settleOpenRuns(env: AuditEnv, now: number, resendAfterMs: number): Promise<RunToStart[]> {
-  const [, waiting] = await env.AGENT_AUDIT.batch([
+  const [, , waiting] = await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare(
-      "UPDATE team_routine_runs SET status='failed',error=?,updated_at=? WHERE (status='queued' AND updated_at<?) OR (status='running' AND updated_at<?)",
-    ).bind(STOPPED, now, now - QUEUED_LIMIT_MS, now - RUNNING_LIMIT_MS),
+      "UPDATE team_routine_runs SET status='failed',error=CASE status WHEN 'queued' THEN ? ELSE ? END,updated_at=? WHERE (status='queued' AND updated_at<?) OR (status='running' AND updated_at<?)",
+    ).bind(NOT_STARTED, STOPPED, now, now - QUEUED_LIMIT_MS, now - RUNNING_LIMIT_MS),
+    dropOldRuns(env, "routine_id IN (SELECT routine_id FROM team_routine_runs WHERE status='failed' AND updated_at=?)", now),
     env.AGENT_AUDIT.prepare(
       "SELECT id,routine_id AS routineId,org_id AS orgId,employee_id AS employeeId FROM team_routine_runs WHERE status='queued' AND updated_at<=? ORDER BY updated_at LIMIT 100",
     ).bind(now - resendAfterMs),
@@ -226,21 +248,26 @@ export async function readQueuedRun(env: AuditEnv, runId: string): Promise<{ run
   return run && routine ? { run, routine } : null;
 }
 
-export async function markRunStarted(env: AuditEnv, runId: string, now = Date.now()): Promise<void> {
-  await env.AGENT_AUDIT.prepare("UPDATE team_routine_runs SET status='running',updated_at=? WHERE id=? AND status='queued'").bind(now, runId).run();
+/** False when the run is gone, because a person deleted the routine a moment ago. */
+export async function markRunStarted(env: AuditEnv, runId: string, now = Date.now()): Promise<boolean> {
+  const saved = await env.AGENT_AUDIT.prepare("UPDATE team_routine_runs SET status='running',updated_at=? WHERE id=? AND status='queued'").bind(now, runId).run();
+  return saved.meta.changes === 1;
 }
+
+/** Keeps the newest runs of each routine that `which` names. */
+const dropOldRuns = (env: AuditEnv, which: string, value: string | number) => env.AGENT_AUDIT.prepare(
+  `DELETE FROM team_routine_runs WHERE status IN ('ready','failed') AND id IN (
+     SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY routine_id ORDER BY created_at DESC) AS place FROM team_routine_runs WHERE ${which}) WHERE place>?)`,
+).bind(value, KEEP_RUNS);
 
 /** Saves the end of a run once. A run that has an end keeps it. */
 export async function finishRun(env: AuditEnv, runId: string, end: { result: string } | { error: string }, now = Date.now()): Promise<void> {
   const text = "result" in end ? end.result : end.error;
   const kept = text.length > ROUTINE_RESULT_MAX_CHARS ? `${text.slice(0, ROUTINE_RESULT_MAX_CHARS)}\n\n(The answer was longer. This is its first part.)` : text;
   await env.AGENT_AUDIT.batch([
-    env.AGENT_AUDIT.prepare(`UPDATE team_routine_runs SET status=?,${"result" in end ? "result" : "error"}=?,updated_at=? WHERE id=? AND status IN ('queued','running')`)
+    env.AGENT_AUDIT.prepare(`UPDATE team_routine_runs SET status=?,${"result" in end ? "result" : "error"}=?,updated_at=? WHERE id=? AND ${OPEN}`)
       .bind("result" in end ? "ready" : "failed", kept, now, runId),
-    env.AGENT_AUDIT.prepare(
-      `DELETE FROM team_routine_runs WHERE status IN ('ready','failed') AND routine_id=(SELECT routine_id FROM team_routine_runs WHERE id=?)
-       AND id NOT IN (SELECT id FROM team_routine_runs WHERE routine_id=(SELECT routine_id FROM team_routine_runs WHERE id=?) ORDER BY created_at DESC LIMIT ?)`,
-    ).bind(runId, runId, KEEP_RUNS),
+    dropOldRuns(env, "routine_id=(SELECT routine_id FROM team_routine_runs WHERE id=?)", runId),
   ]);
 }
 
