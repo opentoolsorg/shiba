@@ -631,7 +631,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     await waitFor(() => expect(document.querySelector('aside[aria-label="Chats"]')).not.toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Show Finance Auditor threads" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(screen.getByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
