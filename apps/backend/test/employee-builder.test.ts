@@ -1,14 +1,15 @@
-import { EMPLOYEE_GENERAL_RULES, type HireDraft } from "@shiba/shared";
+import { EMPLOYEE_GENERAL_RULES, type HireDraft, withBusinessRules } from "@shiba/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCustomAgent, setCustomAgentArchived, updateCustomAgent } from "../src/custom-agents-store.js";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
-import { changeEmployeeInstructions, draftEmployee, tryEmployee } from "../src/employee-builder.js";
+import { changeEmployeeInstructions, draftEmployee, suggestEmployeeWork, tryEmployee } from "../src/employee-builder.js";
 import { handleEmployeeBuilder } from "../src/employee-builder-routes.js";
 import type { Env } from "../src/env.js";
 import { enforceEmployeeRouteAccess } from "../src/governance/employee-route-auth.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
 import type { JobPrompt } from "../src/jobs/job-model.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
+import { getWorkspaceBehaviour, saveWorkspaceBehaviour } from "../src/workspace-behaviour-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const state = vi.hoisted(() => ({ userId: "alice@example.test", answer: "", prompts: [] as unknown[], keyMissing: false }));
@@ -127,7 +128,7 @@ describe("the builder routes of a team", () => {
     const { env, workspaceId, orgId, send } = await setup();
     const employee = await createCustomAgent(env, orgId, "mina", { name: "Mina", instructions: "Answer." });
     state.userId = bob;
-    for (const [path, body] of [["draft", { description: "Anything" }], ["change", { instructions: "a", change: "b", employeeId: employee.id }], ["try", trial({ employeeId: employee.id })], ["try", trial()]] as const)
+    for (const [path, body] of [["draft", { description: "Anything" }], ["ideas", { business: "Anything" }], ["change", { instructions: "a", change: "b", employeeId: employee.id }], ["try", trial({ employeeId: employee.id })], ["try", trial()]] as const)
       expect((await send(`builder/${path}`, body)).status).toBe(403);
     expect(state.prompts).toEqual([]);
     await setEmployeeAccess(env, workspaceId, employee.id, alice, { principalKind: "user", principalId: bob, level: "manage" });
@@ -137,6 +138,18 @@ describe("the builder routes of a team", () => {
     // The access rule stays after the employee is archived, and gives nothing then.
     await setCustomAgentArchived(env, orgId, employee.id, true);
     expect((await send("builder/try", trial({ employeeId: employee.id }))).status).toBe(403);
+  });
+
+  it("suggests work from what Settings says about the business, and asks for it when nothing does", async () => {
+    const { env, orgId, send } = await setup();
+    state.answer = JSON.stringify({ ideas: [{ title: "Answer rental questions", work: "I answer the same questions every day." }] });
+    const save = async (instructions: string) => saveWorkspaceBehaviour(env, orgId, { expectedVersion: (await getWorkspaceBehaviour(env, orgId)).version, instructions, responseStyle: "balanced", brand: { primaryColor: "", accentColor: "", fontFamily: "", voice: "" } }, alice);
+    await save(withBusinessRules("", "other"));
+    expect(await send("builder/ideas", {})).toMatchObject({ status: 400, error: expect.stringContaining("what your business does") });
+    expect(state.prompts).toEqual([]);
+    await save(withBusinessRules("About the company:\nWe rent bikes.", "other"));
+    expect(await send("builder/ideas", { business: "Tours too." })).toMatchObject({ status: 200, ideas: [{ title: "Answer rental questions" }] });
+    expect(state.prompts).toEqual([expect.objectContaining({ user: `The business:\n${JSON.stringify("About the company:\nWe rent bikes.\nTours too.")}` })]);
   });
 
   it("counts each call, stops at the daily limit, and counts nothing without an AI key", async () => {
@@ -185,6 +198,16 @@ describe("the versions of an employee", () => {
     state.userId = bob;
     expect((await send(first.id)).status).toBe(200);
     expect((await send(`${first.id}/versions`)).status).toBe(403);
+  });
+});
+
+describe("ideas for work", () => {
+  it("leaves out an idea that cannot be read and one that comes twice", async () => {
+    const idea = { title: "Answer rental questions", work: "I answer the same questions every day." };
+    expect(await suggestEmployeeWork("We rent bikes.", answerOf({ ideas: [idea, { title: "" }, idea, { title: "Plan tours", work: "I plan the tours of the week." }] }))).toEqual([
+      idea, { title: "Plan tours", work: "I plan the tours of the week." },
+    ]);
+    await expect(suggestEmployeeWork("We rent bikes.", answerOf({ ideas: [{ title: "" }] }))).rejects.toThrow("could not be read");
   });
 });
 

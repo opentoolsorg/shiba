@@ -5,12 +5,17 @@
  */
 import {
   BUSINESS_ABOUT_MAX_CHARS,
+  BUSINESS_KITS,
   type BusinessDraft,
   type BusinessSetupInput,
   FIRST_WORK_IDS,
+  hasBusinessRules,
   STARTER_PACKS,
+  withBusinessRules,
+  withoutBusinessRules,
   WORKSPACE_BRAND_VOICE_MAX_LENGTH,
   type WorkspaceBusiness,
+  WORKSPACE_INSTRUCTIONS_MAX_LENGTH,
   workspaceBehaviourUpdateSchema,
 } from "@shiba/shared";
 import { z } from "zod";
@@ -137,7 +142,8 @@ export async function saveWorkspaceBusiness(
   input: BusinessSetupInput,
   now = Date.now(),
 ): Promise<string[]> {
-  if ((await readWorkspaceBusiness(env, workspaceId)) === undefined) throw new TeamWorkspaceError(NOT_READY, 503);
+  const saved = await readWorkspaceBusiness(env, workspaceId);
+  if (saved === undefined) throw new TeamWorkspaceError(NOT_READY, 503);
   const pack = STARTER_PACKS[input.type];
   const unknown = input.employees.find((id) => !pack.employees.includes(id));
   if (unknown) throw new TeamWorkspaceError("Choose employees from the list for this type of business.");
@@ -152,14 +158,22 @@ export async function saveWorkspaceBusiness(
   const orgId = `team:${workspaceId}`;
   const current = await getWorkspaceBehaviour(env, orgId);
   const { logo: _logo, ...brand } = current.brand;
-  const about = input.about && `About the company:\n${input.about}`;
+  const facts = input.facts.map(({ label, value }) => `${label}: ${value}`).join("\n");
+  const about = [input.about, facts].some(Boolean) ? ["About the company:", input.about, facts].filter(Boolean).join("\n") : "";
+  const own = withoutBusinessRules(current.instructions);
   // The page asks for a text only while Settings has none. So a difference here means that somebody
   // wrote one in the meantime, and this person has to see that before anything is lost.
-  if ((about && current.instructions.trim() && current.instructions !== about) || (input.voice && brand.voice?.trim() && brand.voice !== input.voice))
+  if ((about && own && own !== about) || (input.voice && brand.voice?.trim() && brand.voice !== input.voice))
     throw new TeamWorkspaceError("Somebody added this text in Settings a moment ago. Copy your words, then reload the page.", 409);
+  // Another type brings its own rules. While the type stays, the rules stay too, because a person can have changed them.
+  const keepRules = saved?.type === input.type && hasBusinessRules(current.instructions);
+  const instructions = !keepRules ? withBusinessRules(about || own, input.type)
+    : about && !own ? `${about}\n\n${current.instructions.trim()}` : current.instructions;
+  if (instructions.length > WORKSPACE_INSTRUCTIONS_MAX_LENGTH)
+    throw new TeamWorkspaceError("Your workspace instructions have no room for the rules of this type of business. Make them shorter in Settings, then try again.");
   const update = workspaceBehaviourUpdateSchema.safeParse({
     expectedVersion: current.version,
-    instructions: about || current.instructions,
+    instructions,
     responseStyle: current.responseStyle,
     brand: {
       primaryColor: brand.primaryColor ?? "",
@@ -173,7 +187,7 @@ export async function saveWorkspaceBusiness(
   // Employees first: a retry adds only the missing ones, and the text is still the person's to change.
   // Lists show the newest first, and the first employee of a pack is the one to begin with. So it is made last.
   const wanted = pack.employees.filter((id) => input.employees.includes(id)).reverse();
-  const created = await addStarterEmployees(env, orgId, userId, wanted.map(employeeFromTemplate));
+  const created = await addStarterEmployees(env, orgId, userId, wanted.map((id) => employeeFromTemplate(id, BUSINESS_KITS[input.type].samples[id])));
   if (update.data.instructions !== current.instructions || update.data.brand.voice !== (brand.voice ?? ""))
     await saveWorkspaceBehaviour(env, orgId, update.data, userId, now);
   // Last, because this row says that the setup is done.

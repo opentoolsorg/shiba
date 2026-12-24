@@ -1,0 +1,16 @@
+{
+  "id": "job-ad-writer",
+  "name": "Job Ad Writer",
+  "roleTemplateId": "hr",
+  "description": "Write a clear job ad and fair interview questions.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "🧑‍🍳",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

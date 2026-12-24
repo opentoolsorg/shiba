@@ -53,7 +53,7 @@ export function walkIn(holder: HTMLElement, from: string, delay = 0): void {
 
 const RISE: [selector: string, far: number][] = [
 	['.top h2, .top .lead, .faq h2, details', 34],
-	['.facts > div, .prices article, .plans4 article, .bento article, .jobs button, .perm > div, .split3 > div, .cards3 article, .firsts article, .rows a, .roster article, .others a, .apps a, .stepsline div, .tile', 56],
+	['.facts > div, .prices article, .tier, .bento article, .jobs button, .perm > div, .split3 > div, .cards3 article, .firsts article, .rows a, .roster article, .others a, .apps a, .stepsline div, .tile', 56],
 	['.endcrew > *, .team > *', 130],
 ];
 

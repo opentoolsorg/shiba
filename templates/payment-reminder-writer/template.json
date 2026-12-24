@@ -1,0 +1,16 @@
+{
+  "id": "payment-reminder-writer",
+  "name": "Payment Reminder Writer",
+  "roleTemplateId": "finance",
+  "description": "Sort unpaid invoices by age and draft a polite reminder for each customer.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "💶",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

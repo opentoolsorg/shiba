@@ -1,0 +1,17 @@
+{
+  "id": "listing-writer",
+  "name": "Listing Writer",
+  "roleTemplateId": "marketing",
+  "description": "Write a property listing and short posts from the facts you give.",
+  "categories": [
+    "ops",
+    "marketing"
+  ],
+  "appearance": "🏡",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

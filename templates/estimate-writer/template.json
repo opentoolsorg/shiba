@@ -1,0 +1,17 @@
+{
+  "id": "estimate-writer",
+  "name": "Estimate Writer",
+  "roleTemplateId": "finance",
+  "description": "Turn job notes and your price list into a clear estimate.",
+  "categories": [
+    "ops",
+    "sales"
+  ],
+  "appearance": "🧮",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

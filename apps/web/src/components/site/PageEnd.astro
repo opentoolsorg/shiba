@@ -7,15 +7,17 @@ import { crew } from '../../lib/crew';
 interface Props {
 	title: string;
 	lead: string;
+	/** The main button. Early access by default. */
+	action?: { label: string; href: string };
 }
-const { title, lead } = Astro.props;
+const { title, lead, action = { label: 'Get early access', href: EARLY_ACCESS } } = Astro.props;
 const team = [['operations', 'done'], ['main', 'asking'], ['marketing', 'idle']] as const;
 ---
 
 <section class="pend">
 	<div class="wrap">
 		<div class="endcard">
-			<div><h2>{title}</h2><p class="lead">{lead}</p><div class="row"><a class="btn" href={EARLY_ACCESS}>Get early access</a><a class="btn quiet" href="/docs/getting-started/">Read the first steps</a></div></div>
+			<div><h2>{title}</h2><p class="lead">{lead}</p><div class="row"><a class="btn" href={action.href}>{action.label}</a><a class="btn quiet" href="/docs/getting-started/">Read the first steps</a></div></div>
 			<div class="endcrew">{team.map(([coat, state]) => <button type="button" class="pet" aria-label="Pet a Shiba" set:html={crew({ coat, state })} />)}</div>
 		</div>
 	</div>

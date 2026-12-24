@@ -134,7 +134,7 @@ export function DashboardView({
 
           {chatable.length || (employeesLoading && !employees.length) ? (
             <AskEmployee workspaceId={workspaceId} employees={chatable} quiet={setupIsMain} onAsk={onAskEmployee} onDraft={setDrafting} />
-          ) : employeesError || (setup.jobs && !employees.length) ? null : (
+          ) : employeesError || ((setup.jobs || setup.hires) && !employees.length) ? null : (
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-(--fg)">
               {employees.length ? <p>You can see the AI employees here, but not chat with them. Ask an owner or admin for access.</p>
                 : onHireEmployee ? <><p>Hire your first AI employee. Then tell it here what you need done.</p><button type="button" onClick={onHireEmployee} className={setupIsMain ? viewButtonClass : primaryButtonClass}>Hire an employee</button></>

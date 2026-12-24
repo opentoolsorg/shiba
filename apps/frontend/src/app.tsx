@@ -6705,6 +6705,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                               ...chatAgent,
                               slug: runtimeMainEmployee.slug,
                               roleTemplateId: runtimeMainEmployee.config.roleTemplateId,
+                              starterMessages: runtimeMainEmployee.config.starterMessages,
                             }}
                             starters={firstRunThreadStep === "task" ? [] : undefined}
                             beforeComposer={renderFirstRunGuide()}

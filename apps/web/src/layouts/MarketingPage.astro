@@ -114,7 +114,7 @@ const finalSchemas = schema
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     <meta name="author" content="Prince Pal" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#14100e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#101113" media="(prefers-color-scheme: dark)" />
 
     <!-- Open Graph -->
     <meta property="og:type" content={type} />
@@ -178,16 +178,14 @@ const finalSchemas = schema
             : (stored === 'dark' ? 'dark' : 'light');
           root.dataset.theme = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
-            meta.setAttribute('content', theme === 'dark' ? '#14100e' : '#ffffff');
+            meta.setAttribute('content', theme === 'dark' ? '#101113' : '#ffffff');
           });
           document.querySelectorAll('source[data-theme-source]').forEach(function(source) {
             source.media = theme === 'dark' ? 'all' : 'not all';
           });
           var btn = document.getElementById('theme-toggle-btn');
           if (btn) {
-            var preference = stored === 'system' ? 'system' : theme;
-            var next = preference === 'system' ? 'light' : preference === 'light' ? 'dark' : 'system';
-            var label = 'Theme: ' + preference + '. Switch to ' + next + ' theme';
+            var label = 'Switch to ' + (theme === 'dark' ? 'light' : 'dark') + ' theme';
             btn.setAttribute('aria-label', label);
             btn.setAttribute('title', label);
             btn.hidden = false;
@@ -198,8 +196,8 @@ const finalSchemas = schema
           applyTheme();
           var btn = document.getElementById('theme-toggle-btn');
           if (btn) btn.addEventListener('click', function() {
-            var preference = stored === 'system' ? 'system' : stored === 'dark' ? 'dark' : 'light';
-            stored = preference === 'system' ? 'light' : preference === 'light' ? 'dark' : 'system';
+            // Two choices here. The app can still store 'system', and the page follows it until the first press.
+            stored = root.dataset.theme === 'dark' ? 'light' : 'dark';
             root.dataset.themePreference = stored === 'system' ? 'system' : 'manual';
             try { localStorage.setItem('shiba-theme', stored); } catch (_) {}
             writeSharedPreference(stored);
@@ -242,9 +240,6 @@ const finalSchemas = schema
 
   /* theme toggle icon swap. Keyed on data-theme only: with no stored preference
      the page is light, even when the OS is dark. */
-  .icon-system { display: none; }
-  html[data-theme-preference='system'] #theme-toggle-btn :is(.icon-sun, .icon-moon) { display: none; }
-  html[data-theme-preference='system'] #theme-toggle-btn .icon-system { display: block; }
   .icon-sun { display: none; }
   .icon-moon { display: block; }
   html[data-theme='dark'] .icon-sun { display: block; }

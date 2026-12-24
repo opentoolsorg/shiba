@@ -16,6 +16,8 @@ How to use this file:
 
 ### Added
 - Routines for the AI employees of a team. In **Tasks**, an owner or admin writes what the employee must do and chooses the days and the time. The employee then starts by itself. Its result shows there and on **Home** under **From routines**. **Run now** starts a routine at once. A routine has no apps, no web access and no files, and nothing leaves Shiba. Each run counts as one AI reply of the company. An employee can have 5 routines and a workspace 20. This needs the database step `0120_team_routines.sql`.
+- Shiba is ready for 14 types of small business, such as home services, restaurants, clinics, real estate, accounting and law offices. **Home** asks one question about the type. Then it adds AI employees that fit, shows up to three facts to fill in, and adds careful rules for that type to the workspace instructions. A clinic, a law office, an accountant and a school also see what they must not paste. Each new employee has an example message in its chat, so a person gets a first draft without any data of their own. Teams that chose "Local business" keep it. No database step.
+- **Hire employee** starts with ready employees for the type of business. Open one, read it, test it and save it. Only the test needs an AI key. **Suggest jobs for my business** gives four ideas that fit the text about your company. There are 16 new templates, such as **Estimate Writer**, **Payment Reminder Writer**, **Listing Writer** and **Job Ad Writer**.
 - **Hire employee → Draft with Shiba** writes an AI employee from your description of the work. It writes a name, a job title and instructions, asks at most two questions, and names the apps that the work uses. You can correct each part before you save. It marks each number, link or quote that you did not write.
 - You can test an AI employee before you save it. A test has no apps, files or memory, and it saves nothing. When you edit an employee, one test shows the answer of your draft beside the answer of the saved version. **Ask for a change** shows each changed line, and you accept it or keep the old text. Drafts, changes and tests count toward the 100 jobs a day of a workspace, and the company's own AI key pays.
 - **Setup → Instructions → Earlier versions** lists the saved texts of an AI employee, for each person who manages it. **Use this version again** saves the old job title, instructions, response style and required files as a new version. The name, the apps and the access do not change.
@@ -32,7 +34,13 @@ How to use this file:
 - `COMMERCIAL_LICENSE.md` describes a paid license as a second option beside AGPL-3.0-only. Shiba stays open source, and use under the AGPL stays free at any company size. `NOTICE.md` lists the notices for code from other projects, and `CONTRIBUTING.md` has new terms for contributions.
 - The website has a Connectors page at `/connectors/` with search, filters and a page for each app. Each app shows its real state: built in, short setup, or ask for it. A form opens an app request on GitHub.
 - The website has a page for each of 13 jobs at `/use-cases/`. Each page shows what you give, what you get, what Shiba asks before, and what it cannot do yet. All of them are early access.
-- The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, and lists what the feature cannot do yet. It is marked early access.
+- The website has a Custom agents page at `/custom-agents/`. It shows two ways to start: a small team takes a plan, and a big team works with a Shiba engineer. The home and Prices pages link to it.
+- The website header has five entries: Product, Employees, Use cases, Prices and Resources. Each menu has named groups with a picture for each part, and the header is centred. **Connectors** and **Custom agents** are in the Product menu.
+- The Prices page has more detail: a slider for your team size, what each plan includes, the three costs, a table of all parts, and what is not ready yet. The prices did not change.
+- The early access page asks what you want: try Shiba, a plan for your team, or help build it. It also shows three ways to start without the list.
+- The dark theme of the website and docs has new neutral colours, with a clear step between the page and its cards. The theme button changes between light and dark only.
+- The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, with example records and answers. It lists what the feature cannot do yet. It is marked early access.
+- The top of the home page shows Shiba at work in three places: a live Shiba room, Slack and Microsoft Teams. Each one is a short example with people, employees and an approval. It replaces the example task board.
 - The home page shows team rooms: two people and Shiba work on one job, on two screens.
 - The API reference has a summary, a description and examples for all 82 operations. The words live in `apps/backend/src/v1/openapi-words.json`, and `pnpm openapi:generate` adds them.
 - Docs have a home page at `/docs/`, with the first steps, guides, connections, self-hosting and API reference in one place.
@@ -194,6 +202,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
+- An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
 - The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.
 - An invitation asks only for a name, an email address and a password. After sign-up, one screen says which inbox to check, and the email link opens a sign-in form with the address in it.
 - The first AI employee of a new team is the one that fits its type of business best, such as **Client Report Writer** for an agency. **Home** offers one thing at a time while the setup asks its questions. The jobs of a team use the full page.

@@ -16,18 +16,20 @@ interface Props {
 	coat?: Coat;
 	state?: CrewState;
 	more?: { label: string; href: string };
+	/** The main button at the top and the end. Early access by default. */
+	action?: { label: string; href: string };
 	end: { title: string; lead: string };
 	schema?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
-const { title, description, path, crumb, heading, lead, coat, state, more, end, schema } = Astro.props;
+const { title, description, path, crumb, heading, lead, coat, state, more, action, end, schema } = Astro.props;
 ---
 
 <MarketingPage fresh title={title} description={description} path={path} schema={schema} breadcrumbs={[{ name: 'Home', path: '/' }, { name: crumb, path }]}>
 	<div class="sales">
-		<PageTop title={heading} lead={lead} coat={coat} state={state} more={more} />
+		<PageTop title={heading} lead={lead} coat={coat} state={state} more={more} action={action} />
 		<slot />
-		<PageEnd title={end.title} lead={end.lead} />
+		<PageEnd title={end.title} lead={end.lead} action={action} />
 	</div>
 </MarketingPage>
 

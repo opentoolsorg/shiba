@@ -5,18 +5,18 @@
 import {
   AGENT_TEMPLATES,
   BUSINESS_ABOUT_MAX_CHARS,
-  BUSINESS_TYPES,
+  BUSINESS_FACT_MAX_CHARS,
+  BUSINESS_KITS,
   BUSINESS_WEBSITE_MAX_CHARS,
   type BusinessDraft,
   type BusinessType,
-  type FirstWorkId,
+  OFFERED_BUSINESS_TYPES,
   STARTER_PACKS,
   type TeamStartStatus,
   WORKSPACE_BRAND_VOICE_MAX_LENGTH,
 } from "@shiba/shared";
-import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
+import { type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { teamWorkspaceRequest } from "../team-workspaces-client";
-import { FIRST_WORK } from "./first-work";
 import { Field, fieldClass } from "./jobs/job-ui";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
@@ -60,7 +60,7 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
   // Home reads its status again when the tab gets focus. A form that is open keeps its fields.
   const [{ guidance, business, starterEmployees, aiReady }] = useState(status);
   const [type, setType] = useState<BusinessType | undefined>(business?.type);
-  const [firstWork, setFirstWork] = useState<FirstWorkId | undefined>(business?.firstWork);
+  const [facts, setFacts] = useState<Record<string, string>>({});
   const [website, setWebsite] = useState(business?.website ?? "");
   const [draft, setDraft] = useState<BusinessDraft>(EMPTY);
   const [draftedFrom, setDraftedFrom] = useState("");
@@ -69,6 +69,7 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
   const [skipped, setSkipped] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const rulesId = useId();
   const checkHeading = useRef<HTMLHeadingElement>(null);
   const askForm = useRef<HTMLFormElement>(null);
   const wasChecking = useRef(false);
@@ -80,6 +81,7 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
   }, [checking]);
 
   const pack = type && STARTER_PACKS[type];
+  const kit = type && BUSINESS_KITS[type];
   const base = `/api/workspaces/${workspaceId}/business`;
   const needsText = !guidance.instructions || !guidance.voice;
   const websiteHint = !needsText
@@ -118,17 +120,27 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
     setDraft({ ...draft, ...change });
     setEdited(true);
   };
+  const answered = guidance.instructions ? [] : (kit?.questions ?? []).flatMap(({ label }) => (facts[label]?.trim() ? [{ label, value: facts[label].trim() }] : []));
   const save = () =>
     run(async () => {
       const { start, created } = await teamWorkspaceRequest<{ start: TeamStartStatus; created: string[] }>(base, {
         method: "POST",
-        body: JSON.stringify({ type, website, firstWork, about: guidance.instructions ? "" : draft.about, voice: guidance.voice ? "" : draft.voice, employees }),
+        body: JSON.stringify({
+          type,
+          website,
+          // The first result comes from a chat with one of these employees. Home offers the ready-made jobs beside it.
+          firstWork: business?.type === type ? business?.firstWork : "chat",
+          about: guidance.instructions ? "" : draft.about,
+          ...(answered.length ? { facts: answered } : {}),
+          voice: guidance.voice ? "" : draft.voice,
+          employees,
+        }),
       });
       onSaved(start, created.length > 0);
     });
 
   const problem: ReactNode = error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null;
-  if (checking && pack)
+  if (checking && pack && kit)
     return (
       <form className="flex flex-col gap-5 border-t border-(--border-1) px-4 py-4 sm:px-5" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div>
@@ -145,6 +157,19 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
                 onChange={(event) => edit({ about: event.target.value })} />
             )}
           </Field>
+        )}
+        {guidance.instructions ? null : (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-[13px] font-medium text-(--fg)">Facts that your AI employees need (optional)</legend>
+            {kit.questions.map(({ label, example }) => (
+              <Field key={label} label={label}>
+                {(control) => (
+                  <input {...control} className={`${fieldClass} min-h-11`} value={facts[label] ?? ""} maxLength={BUSINESS_FACT_MAX_CHARS} disabled={busy}
+                    placeholder={`For example: ${example}`} onChange={(event) => setFacts({ ...facts, [label]: event.target.value })} />
+                )}
+              </Field>
+            ))}
+          </fieldset>
         )}
         {guidance.voice ? null : (
           <Field label="How you write (optional)" hint="For example: short sentences, friendly, no slang.">
@@ -172,6 +197,12 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
             ))}
           </ul>
         </fieldset>
+        <section aria-labelledby={rulesId}>
+          <h4 id={rulesId} className="text-[13px] font-medium text-(--fg)">Rules that Shiba adds</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] text-(--muted-foreground-1)">{kit.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          <p className="mt-1 text-[13px] text-(--muted-foreground-2)">Every AI employee reads them. You can change them in Settings, and your changes stay until you choose another type. They are not legal advice.</p>
+        </section>
+        {kit.keepOut ? <p role="note" className="rounded-md bg-(--secondary) px-3 py-2 text-[13px] text-(--fg)">{kit.keepOut}</p> : null}
         {problem}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryClass} disabled={busy}>
@@ -189,23 +220,13 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
         name="business-type"
         value={type}
         disabled={busy}
-        items={BUSINESS_TYPES.map((id) => ({ id, label: STARTER_PACKS[id].name, detail: STARTER_PACKS[id].example }))}
+        items={(business?.type === "local-business" ? [...OFFERED_BUSINESS_TYPES, "local-business" as const] : OFFERED_BUSINESS_TYPES).map((id) => ({ id, label: STARTER_PACKS[id].name, detail: STARTER_PACKS[id].example }))}
         onChange={(next) => {
           setType(next);
           setSkipped([]);
-          if (firstWork && firstWork !== "chat" && !STARTER_PACKS[next].jobs.includes(firstWork)) setFirstWork(undefined);
         }}
       />
       {pack ? (
-        <>
-          <Choices
-            legend="What should Shiba do first?"
-            name="first-work"
-            value={firstWork}
-            disabled={busy}
-            items={[...pack.jobs, "chat" as const].map((id) => ({ id, label: FIRST_WORK[id].choice, detail: FIRST_WORK[id].result }))}
-            onChange={setFirstWork}
-          />
           <Field
             label="Your website (optional)"
             hint={websiteHint}
@@ -215,11 +236,10 @@ export function BusinessSetup({ workspaceId, status, primaryClass = primaryButto
                 placeholder="https://example.com" onChange={(event) => setWebsite(event.target.value)} />
             )}
           </Field>
-        </>
       ) : null}
       {problem}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryClass} disabled={busy || !type || !firstWork}>{busy ? "Reading your website" : "Continue"}</button>
+        <button type="submit" className={primaryClass} disabled={busy || !type}>{busy ? "Reading your website" : "Continue"}</button>
         <button type="button" className={viewButtonClass} disabled={busy} onClick={onLater}>Not now</button>
       </div>
     </form>

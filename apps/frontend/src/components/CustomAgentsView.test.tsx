@@ -876,7 +876,7 @@ describe("the short hire form", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("What takes your time every week?"));
     // Only the question and the name are there until the answer points to a role.
     expect(screen.getAllByRole("textbox")).toHaveLength(2);
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByLabelText("Role")).toBeNull();
     const create = screen.getByRole("button", { name: "Create employee" }) as HTMLButtonElement;
     answer("I follow up with leads after each demo.");
     expect(role()).toBe("sales");

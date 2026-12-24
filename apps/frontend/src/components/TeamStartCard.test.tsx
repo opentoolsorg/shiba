@@ -93,41 +93,42 @@ describe("the first steps of a workspace", () => {
   it("asks about the business, shows a draft to correct, then saves it with the chosen employees", async () => {
     const actions = open(NEW);
     await screen.findByText("What kind of business is it?");
-    // The jobs depend on the first answer.
-    expect(screen.queryByText("What should Shiba do first?")).toBeNull();
-    choose(/^Online shop/);
-    choose(/^Write posts/);
-    choose(/^Agency/);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue" }).disabled).toBe(true);
-    choose(/^Read ad results/);
+    expect(screen.queryByRole("radio", { name: /^Local business/ })).toBeNull();
+    choose(/^Agency/);
     fireEvent.change(screen.getByLabelText("Your website (optional)"), { target: { value: "harbour.example" } });
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ draft: { about: "Runs campaigns.", voice: "Warm.", note: null } }));
     press("Continue");
     const heading = await screen.findByRole("heading", { name: "Check this before you save" });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     fireEvent.change(screen.getByLabelText("About your company"), { target: { value: "Runs campaigns for cafes." } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Slack Digester/ }));
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ created: ["client-report-writer"], start: AGENCY }));
+    fireEvent.change(screen.getByLabelText("Report rhythm"), { target: { value: " By the 5th " } });
+    screen.getByText(/^Keep each client's work apart/);
+    expect(screen.queryByRole("note")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Notes to Tasks Writer/ }));
+    const saved: TeamStartStatus = { ...AGENCY, business: { type: "agencies", website: "https://harbour.example/", firstWork: "chat" } };
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ created: ["client-report-writer"], start: saved }));
     press("Save and add 2 employees");
-    await screen.findByText("2 of 6 steps done");
+    // The first result comes from a chat, so there is no second step to test an employee.
+    await screen.findByText("2 of 5 steps done");
     expect(calls()).toEqual([
       [expect.stringMatching(/\/business\/draft$/), { website: "harbour.example" }],
       [expect.stringMatching(/\/business$/), {
-        type: "agencies", website: "harbour.example", firstWork: "ad_report", about: "Runs campaigns for cafes.", voice: "Warm.",
+        type: "agencies", website: "harbour.example", firstWork: "chat", about: "Runs campaigns for cafes.", voice: "Warm.",
+        facts: [{ label: "Report rhythm", value: "By the 5th" }],
         employees: ["client-report-writer", "proposal-writer"],
       }],
     ]);
     expect(actions.onEmployeesAdded).toHaveBeenCalledOnce();
-    press("Start the job");
-    expect(actions.onOpenJob).toHaveBeenCalledWith("ad_report");
+    press("Chat with an employee");
+    expect(actions.onChatWithEmployee).toHaveBeenCalledOnce();
     openStep("Connect one app");
     screen.getByText("Start with Slack or Google Drive.");
   });
 
   it("keeps the text of a person through Back, a corrected address and a page that cannot be read", async () => {
-    open({ ...NEW, starterEmployees: { "proposal-writer": "removed", "slack-digester": "active" } });
+    open({ ...NEW, starterEmployees: { "proposal-writer": "removed", "notes-to-tasks-writer": "active" } });
     fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
-    choose(/^Read ad results/);
     const website = () => screen.getByLabelText("Your website (optional)");
     fireEvent.change(website(), { target: { value: "localhost" } });
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "Used all its jobs for today." }, { status: 429 }));
@@ -158,17 +159,18 @@ describe("the first steps of a workspace", () => {
 
   it("keeps what a person typed when saving fails, and does not ask for text that Settings has", async () => {
     open({ ...NEW, guidance: { instructions: true, voice: true } });
-    fireEvent.click(await screen.findByRole("radio", { name: /^Local business/ }));
-    choose(/^Something else.*own words/);
+    fireEvent.click(await screen.findByRole("radio", { name: /^Clinic/ }));
     press("Continue");
     await screen.findByText("Your workspace already has instructions, so Shiba keeps them.");
     expect(screen.queryByRole("textbox")).toBeNull();
+    // A business that holds the secrets of others says what stays out.
+    expect(screen.getByRole("note").textContent).toMatch(/^Do not paste names, health details/);
     expect(calls()).toEqual([]);
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "Not now." }, { status: 503 }));
-    press("Save and add 2 employees");
+    press("Save and add 3 employees");
     expect((await screen.findByRole("alert")).textContent).toBe("Not now.");
     press("Back");
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: /^Local business/ }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /^Clinic/ }).checked).toBe(true);
   });
 
   it("asks later as a step, and does not come back for a workspace that finished the rest", async () => {

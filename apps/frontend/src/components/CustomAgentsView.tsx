@@ -28,10 +28,11 @@ import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
 import { hireConfig, hireEmployee, type NewHire } from "../employee-hire";
 import { ChangeInstructions } from "./employees/ChangeInstructions";
-import { type BuilderDraft, EmployeeBuilder, startBuilder } from "./employees/EmployeeBuilder";
+import { type BuilderDraft, EmployeeBuilder, startBuilder, startReady } from "./employees/EmployeeBuilder";
 import { TryEmployee, type TrialProfile } from "./employees/TryEmployee";
-import { draftHire } from "../employee-builder-client";
+import { draftHire, suggestWork } from "../employee-builder-client";
 import { HireForm, HireNotAllowed } from "./employees/HireForm";
+import { ReadyEmployees } from "./employees/ReadyEmployees";
 import { EmployeeDepartments, EmployeeRowText } from "./employees/EmployeeDepartments";
 import { SlackBadge } from "./employees/SlackBadge";
 import { useEmployeeSurfaces } from "../employee-surfaces";
@@ -908,7 +909,11 @@ function ScopedCustomAgentsView({
             <h1 className="font-(family-name:--font-display) text-xl font-semibold tracking-tight text-(--fg)">New employee</h1>
             {noticeLine}
             {canHire && built ? <EmployeeBuilder value={built} onChange={(change) => setBuilt((current) => current && change(current))} busy={busy} workspaceId={workspaceId} onCreate={(config) => void createEmployee(config)} />
-              : canHire ? <HireForm busy={busy} hasSavedDraft={hasDraft(form)} onHire={(hire) => void createEmployee(hireConfig(hire))} onDraft={draftFromAnswer} onMoreOptions={openFullForm} /> : <HireNotAllowed members={workspaceMembers} />}
+              : canHire ? <>
+                <ReadyEmployees workspaceId={workspaceId} disabled={busy} onPick={(template, sample) => { formNumber.current += 1; setNotice(null); setBuilt(startReady(template, sample)); toTop(); }} />
+                <h2 className="text-sm font-semibold text-(--fg)">Or describe your own</h2>
+                <HireForm busy={busy} hasSavedDraft={hasDraft(form)} onHire={(hire) => void createEmployee(hireConfig(hire))} onDraft={draftFromAnswer} onIdeas={(business) => suggestWork(business, workspaceId)} onMoreOptions={openFullForm} />
+              </> : <HireNotAllowed members={workspaceMembers} />}
           </> : screen === "form" ? (
             <>
               {backButton(pageEditor ? "employee profile" : "Employees", () => void cancelForm())}

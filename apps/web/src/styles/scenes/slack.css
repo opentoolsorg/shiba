@@ -1,0 +1,180 @@
+/* Slack: one request, one approval card, one result. Every rule starts with .film-slack. */
+.film-slack.film .fstage{color:#1d1c1d;font-family:Lato,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:15px;line-height:22px;letter-spacing:0}
+.film-slack.film .fstage b{font-weight:700}
+.film-slack .fstage :is(i,em){font-style:normal}
+.film-slack .fstage u{flex:none;width:1px;height:18px;background:#dddddd}
+.film-slack .sk{position:absolute;inset:0;overflow:hidden;border-radius:14px;background:#3f0e40;box-shadow:0 0 0 1px #1d1c1d26,0 30px 70px -34px #1d1c1d73}
+.film-slack .sk-ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.film-slack .fstage :is(.sk-pback,.sk-pact,.sk-pmic){display:none}
+
+/* The window bar, the rail and the sidebar */
+.film-slack .sk-bar{position:absolute;inset:0 0 auto;height:40px;color:#d9c6da}
+.film-slack .sk-bar>*{position:absolute;top:11px}
+.film-slack .sk-lights{left:16px;display:flex;gap:8px;padding-top:3px}
+.film-slack .sk-lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}
+.film-slack .sk-lights i:nth-child(2){background:#febc2e}
+.film-slack .sk-lights i:nth-child(3){background:#28c840}
+.film-slack .sk-nav{left:200px;display:flex;gap:14px}
+.film-slack .sk-bar .sk-search{left:300px;top:7px;width:520px;height:26px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:7px;background:#694a6b;color:#f3eaf3;font-size:13px}
+.film-slack .sk-bar>.sk-ic:last-child{right:16px}
+.film-slack .sk-rail{position:absolute;left:0;top:40px;bottom:0;width:70px;display:flex;flex-direction:column;align-items:center;gap:9px;padding:4px 0 14px;color:#e9dcea}
+.film-slack .sk-ws{display:grid;place-items:center;width:36px;height:36px;margin-bottom:5px;border-radius:9px;background:#f4ead7;color:#3f0e40;font-size:18px}
+.film-slack .sk-tab{display:grid;justify-items:center;gap:2px;font-size:11px;line-height:14px;font-weight:700}
+.film-slack .sk-tab i{display:grid;place-items:center;width:36px;height:34px;border-radius:9px}
+.film-slack .sk-tab.sk-on{color:#fff}
+.film-slack .sk-tab.sk-on i{background:#6d4a6f}
+.film-slack :is(.sk-i-more,.sk-i-kebab){stroke-width:2.8}
+.film-slack .sk-new{display:grid;place-items:center;width:36px;height:36px;margin-top:auto;border-radius:50%;background:#6d4a6f}
+.film-slack .sk-mine{position:relative;margin-top:3px}
+.film-slack .sk-mine::after{content:"";position:absolute;right:-4px;bottom:-4px;width:9px;height:9px;border:2.500px solid #3f0e40;border-radius:50%;background:#2bac76;box-sizing:content-box}
+.film-slack .sk-panel{position:absolute;left:70px;top:40px;right:5px;bottom:5px;overflow:hidden;border-radius:8px;background:#fff}
+.film-slack .sk-side{position:absolute;inset:0 auto 0 0;width:184px;padding:0 8px;background:#532753;color:#dccbdd}
+.film-slack .sk-team{display:flex;align-items:center;gap:4px;height:49px;padding:0 4px 0 8px;color:#fff}
+.film-slack .sk-team b{flex:none;font-size:16px;white-space:nowrap}
+.film-slack .sk-team span{flex:1}
+.film-slack .sk-team .sk-ic:last-child{margin-left:6px}
+.film-slack .sk-item{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap}
+.film-slack .sk-item>.sk-hash{width:16px;text-align:center}
+.film-slack .sk-item small{font-size:13px;opacity:.85}
+.film-slack .sk-item.sk-on{background:#f9edff;color:#39063a}
+.film-slack .sk-item.sk-unread{color:#fff;font-weight:700}
+.film-slack .sk-item em{margin-left:auto;min-width:22px;height:18px;border-radius:9px;background:#f9edff;color:#39063a;font-size:12px;line-height:18px;font-weight:700;text-align:center}
+.film-slack .sk-sec{display:flex;align-items:center;gap:9px;height:28px;margin-top:10px;padding:0 9px;font-size:14px}
+.film-slack .sk-dm .sk-face{position:relative;width:20px;height:20px;margin:0 -2px;border-radius:5px;font-size:11px}
+.film-slack .sk-here .sk-face::after{content:"";position:absolute;right:-4px;bottom:-4px;width:7px;height:7px;border:2px solid #532753;border-radius:50%;background:#2bac76;box-sizing:content-box}
+
+/* People and messages */
+.film-slack .sk-face{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;color:#fff;font-size:16px;line-height:1;font-weight:700}
+.film-slack .sk-asha{background:#b8336a}
+.film-slack .sk-ben{background:#1f7a6d}
+.film-slack .sk-mina{background:#a8500c}
+.film-slack .sk-report{font-size:32px;color:#1d1c1d}
+.film-slack .sk-shiba{background:#ffe9d2;overflow:visible}
+.film-slack .sk-shiba svg{display:block;width:88%}
+.film-slack .sk-msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 8px;padding:7px 20px}
+.film-slack .sk-old{display:none}
+.film-slack .sk-joined{padding-top:4px;padding-bottom:4px}
+.film-slack .sk-body{min-width:0}
+.film-slack .sk-meta{display:flex;align-items:baseline;gap:6px;height:22px;margin-top:-3px;white-space:nowrap}
+.film-slack .sk-badge{align-self:center;padding:0 3px;border-radius:3px;background:#e8e8e8;color:#5e5d60;font-size:11px;line-height:14px;font-weight:700}
+.film-slack .sk-time{color:#616061;font-size:12px}
+.film-slack .sk-text{overflow-wrap:break-word}
+.film-slack .sk-at{padding:0 2px 1px;border-radius:3px;background:#e8f5fa;color:#1264a3}
+.film-slack .sk-at.sk-me{background:#fcf0c9}
+.film-slack .sk-link{color:#1264a3}
+.film-slack .sk-react{padding-top:5px}
+.film-slack .sk-react span{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 7px;border-radius:12px;background:#f0f0f0;font-size:15px;line-height:1}
+.film-slack .sk-react b{font-size:12px;color:#4a494b}
+
+/* The channel */
+.film-slack .sk-main{position:absolute;inset:0 0 0 184px;overflow:hidden;background:#fff}
+.film-slack .sk-head{display:flex;align-items:center;height:49px;padding:0 16px 0 20px}
+.film-slack .sk-title{display:flex;align-items:center;gap:5px}
+.film-slack .sk-title b{font-size:18px;letter-spacing:-.01em}
+.film-slack .sk-main>.sk-head small{display:none}
+.film-slack .sk-tabs{display:flex;align-items:center;gap:16px;height:36px;padding:0 20px;border-bottom:1px solid #dddddd;color:#616061;font-size:13px;font-weight:700}
+.film-slack .sk-tabs span{display:flex;align-items:center;gap:6px;height:36px;border-bottom:2px solid transparent}
+.film-slack .sk-tabs .sk-on{color:#1d1c1d;border-color:#611f69}
+.film-slack .sk-ctl{position:absolute;right:16px;top:10px;height:28px;display:flex;align-items:center;gap:12px;color:#454447}
+.film-slack .sk-members{display:flex;align-items:center;height:28px;padding:0 9px 0 4px;border:1px solid #d6d6d6;border-radius:8px;font-size:13px;font-weight:700}
+.film-slack .sk-members .sk-face{width:20px;height:20px;margin-right:-4px;border-radius:5px;font-size:11px;box-shadow:0 0 0 2px #fff}
+.film-slack .sk-members .sk-mina{margin-right:7px}
+.film-slack .sk-box{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid #d6d6d6;border-radius:8px}
+.film-slack .sk-feed{position:absolute;left:0;right:0;top:85px;bottom:130px;overflow:hidden}
+.film-slack .sk-list{position:absolute;left:0;right:0;bottom:4px}
+.film-slack .sk-day{display:flex;justify-content:center;margin:2px 0;background:linear-gradient(#dddddd,#dddddd) 0 50%/100% 1px no-repeat}
+.film-slack .sk-day span{display:flex;align-items:center;gap:5px;height:28px;padding:0 14px;border:1px solid #d6d6d6;border-radius:14px;background:#fff;font-size:13px;font-weight:700}
+.film-slack .sk-ask .sk-body{position:relative}
+.film-slack .sk-narrow{width:341px}
+.film-slack .sk-wide{position:absolute;left:0;top:19px;white-space:nowrap}
+.film-slack .sk-replies{padding-top:6px;margin-left:-5px}
+.film-slack .sk-open{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 4px;border-radius:8px;white-space:nowrap;font-size:13px}
+.film-slack .sk-open .sk-face{width:24px;height:24px;border-radius:6px}
+.film-slack .sk-open b{color:#1264a3}
+.film-slack .sk-last{color:#616061}
+
+/* The message box */
+.film-slack .sk-comp{position:absolute;left:20px;right:20px;bottom:20px;height:106px;overflow:hidden;border:1px solid #bbbabb;border-radius:9px;background:#fff}
+.film-slack .sk-fmt{display:flex;align-items:center;gap:13px;height:32px;padding:0 10px;background:#f7f7f7;color:#8a898b}
+.film-slack .sk-field{position:relative;height:36px;padding:8px 12px 0;white-space:nowrap}
+.film-slack .sk-hint{position:absolute;color:#75747a}
+.film-slack .sk-typed{display:inline-flex;align-items:center;white-space:pre}
+.film-slack .sk-caret{width:1.500px;height:19px;margin-left:1px;background:#1d1c1d}
+.film-slack .sk-tools{display:flex;align-items:center;gap:12px;height:36px;padding:0 9px;color:#616061}
+.film-slack .sk-tools i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#ececec}
+.film-slack .sk-tools b{font-size:14px;text-decoration:underline;text-underline-offset:2px}
+.film-slack .sk-cap{position:absolute;right:0;bottom:19px;width:68px;height:108px;background:linear-gradient(#fff,#fff) 100% 0/38px 100% no-repeat,linear-gradient(#fff 1px,#f7f7f7 1px 34px,#fff 34px)}
+.film-slack .sk-cap::before{content:"";position:absolute;inset:1px 20px 1px 0;border:1px solid #bbbabb;border-left:0;border-radius:0 9px 9px 0;background:linear-gradient(#f7f7f7 32px,#fff 32px)}
+.film-slack .sk-send{position:absolute;right:28px;bottom:6px;display:grid;place-items:center;width:32px;height:28px;border-radius:6px;color:#a9a8aa}
+.film-slack .sk-send svg{fill:currentColor}
+.film-slack .sk-comp>.sk-send{right:8px;bottom:4px}
+.film-slack .sk-send.sk-ready{background:#007a5a;color:#fff}
+
+/* The thread */
+.film-slack .sk-thread{position:absolute;inset:0 0 0 auto;width:436px;display:flex;flex-direction:column;background:#fff;border-left:1px solid #dddddd}
+.film-slack .sk-thread>.sk-head{flex:none;padding:0 14px 0 16px;border-bottom:1px solid #dddddd}
+.film-slack .sk-thread .sk-title{gap:9px}
+.film-slack .sk-thread .sk-title small{color:#616061;font-size:13px}
+.film-slack .sk-tact{display:flex;gap:16px;margin-left:auto;color:#616061}
+.film-slack .sk-thread .feed{margin-bottom:126px}
+.film-slack.film .sk-thread .flow{display:block;padding:8px 0 0}
+.film-slack .sk-thread .sk-msg{padding-left:16px;padding-right:16px}
+.film-slack .sk-divide{display:flex;align-items:center;gap:12px;height:26px;padding:0 0 0 16px;color:#616061;font-size:13px}
+.film-slack .sk-divide::after{content:"";flex:1;height:1px;background:#dddddd}
+.film-slack .sk-thread .sk-comp{left:16px;right:16px}
+.film-slack .sk-rule{padding:8px 0}
+.film-slack .sk-ctx{padding-top:6px;color:#616061;font-size:12px;line-height:18px}
+.film-slack .sk-ctx code{padding:1px 3px;border:1px solid #dedede;border-radius:3px;background:#f8f8f8;color:#c01343;font:11px/1.300 Monaco,Menlo,Consolas,monospace}
+.film-slack .sk-act{display:grid;padding-top:10px}
+.film-slack .sk-act>*{grid-area:1/1}
+.film-slack .sk-btns{display:flex;gap:8px}
+.film-slack .sk-btn{display:grid;place-items:center;min-width:80px;height:36px;padding:0 12px 1px;border-radius:8px;color:#fff;font-weight:700}
+.film-slack .sk-yes{background:#007a5a}
+.film-slack .sk-no{background:#e01e5a}
+.film-slack .sk-done{padding-top:0}
+.film-slack .k2{margin-top:-14px}
+.film-slack .sk-step i{display:inline-block;width:21px;font-size:17px;line-height:18px;vertical-align:-1px}
+.film-slack .sk-file{margin-top:6px;border:1px solid #d6d6d6;border-radius:12px;overflow:hidden}
+.film-slack .sk-fhead{display:flex;align-items:center;gap:11px;height:52px;padding:0 9px}
+.film-slack .sk-fhead i{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#d5392f;color:#fff}
+.film-slack .sk-fhead .sk-xls{background:#1c7c48}
+.film-slack .sk-fhead div{display:grid;line-height:19px}
+.film-slack .sk-fhead span{color:#616061;font-size:13px}
+.film-slack .sk-sheet{height:132px;padding:10px 26px 0;border-top:1px solid #e4e4e4;background:#f1f1f1;overflow:hidden}
+.film-slack .sk-paper{height:200px;padding:9px 16px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px #00000014,0 3px 10px #0000000f;font-size:12px;line-height:16px}
+.film-slack .sk-paper>b{display:block;font-size:14px;line-height:17px}
+.film-slack .sk-paper>span{display:block;margin-bottom:5px;color:#616061;font-size:11px}
+.film-slack .sk-paper>div{display:grid;grid-template-columns:70px 1fr auto;align-items:center}
+.film-slack .sk-paper>div i{height:8px;border-radius:2px;background:#1f7a6d}
+.film-slack .sk-paper .sk-sum{grid-template-columns:1fr auto;margin-top:3px;border-top:1px solid #d6d6d6}
+.film-slack .cur{z-index:20}
+
+/* The phone app: one screen at a time, and the thread opens over the channel */
+.film-slack.slim .fstage :is(.sk-bar,.sk-rail,.sk-side,.sk-tabs,.sk-cap,.sk-ctl,.sk-fmt,.sk-wide,.sk-tact,.sk-send,.sk-caret,.sk-tools>:not(i:first-child)){display:none}
+.film-slack.slim .sk{background:#fff}
+.film-slack.slim .sk-panel{inset:0;border-radius:0}
+.film-slack.slim .sk-main{inset:0}
+.film-slack.slim .fstage :is(.sk-pback,.sk-pact,.sk-pmic){display:block;color:#1d1c1d}
+.film-slack.slim .sk-head{height:56px;gap:10px;padding:0 16px 0 10px;border-bottom:1px solid #dddddd}
+.film-slack.slim .sk-thread>.sk-head{padding:0 16px 0 10px}
+.film-slack.slim .sk-title,.film-slack.slim .sk-thread .sk-title{display:block;flex:1;line-height:18px}
+.film-slack.slim .sk-title b{font-size:17px}
+.film-slack.slim .sk-title .sk-ic{display:none}
+.film-slack.slim .sk-main .sk-title small{display:block;color:#616061;font-size:12px;line-height:15px}
+.film-slack.slim .sk-feed{top:57px;bottom:74px}
+.film-slack.slim :is(.sk-msg,.sk-thread .sk-msg){padding-left:14px;padding-right:14px;column-gap:10px}
+.film-slack.slim .sk-old{display:grid}
+.film-slack.slim .sk-narrow{width:auto}
+.film-slack.slim .sk-comp,.film-slack.slim .sk-thread .sk-comp{left:12px;right:12px;bottom:16px;height:46px;display:flex;align-items:center;border-radius:23px;border-color:#cfcecf}
+.film-slack.slim .sk-field{flex:1;height:auto;padding:0 0 0 4px;order:1}
+.film-slack.slim .sk-hint{position:static}
+.film-slack.slim .sk-typed{display:none}
+.film-slack.slim .sk-tools{height:auto;padding:0 6px}
+.film-slack.slim .sk-tools i{width:32px;height:32px}
+.film-slack.slim .sk-pmic{order:2;padding-right:14px;color:#616061}
+.film-slack.slim .sk-thread{inset:0;width:auto;border:0}
+.film-slack.slim .sk-thread .feed{margin-bottom:74px}
+.film-slack.slim .sk-divide{padding-left:14px}
+.film-slack.slim .sk-sheet{padding-left:16px;padding-right:16px}
+.film-slack.slim .cur svg{display:none}
+.film-slack.slim .cur::before{content:"";position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;background:#1d1c1d4d;box-shadow:0 0 0 1.500px #ffffffb3}

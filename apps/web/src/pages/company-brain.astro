@@ -1,29 +1,52 @@
 ---
+import { File02Icon, Note01Icon, SquareLock02Icon, UserGroupIcon } from '@hugeicons/core-free-icons';
+import Crew from '../components/crew/Crew.astro';
 import Film from '../components/film/Film.astro';
+import EngineerPanel from '../components/marketing/EngineerPanel.astro';
 import SalesPage from '../components/marketing/SalesPage.astro';
 import { BRAIN_FILM } from '../data/films';
+import { renderIconSvg } from '../lib/icon-svg';
 
 const title = 'Company brain: your company facts, each with its source | Shiba';
 const description = 'Shiba collects facts about your people, projects and customers. You accept each fact, and your AI employees look it up with its source. Early access.';
-const schema = {
-	'@context': 'https://schema.org',
-	'@type': 'WebPage',
-	name: title,
-	description,
-	url: 'https://tryshiba.dev/company-brain/',
-};
 
 const steps = [
 	{ title: 'It finds a fact', text: 'It reads your workspace files, your notes, and linked Slack or Teams channels. A meeting summary goes in when you keep it.' },
 	{ title: 'You accept it', text: 'Each fact that it finds waits for you. Accept it, correct it, or dismiss it.' },
 	{ title: 'Employees look it up', text: 'An AI employee can read the record, with the source and the date of each fact.' },
 ];
-const facts = [
-	{ title: 'One record for each name', text: 'Each person, project, customer and team has its own page. When two names look alike, you choose the right one.' },
-	{ title: 'New facts replace old ones', text: 'When you accept a newer date or status, it becomes the current one. The old one stays on the page, under “No longer true”.' },
-	{ title: 'You see when sources disagree', text: 'When two sources say different things within one day, the page shows both. You decide which one is wrong.' },
-	{ title: 'Access follows the source', text: 'People see a fact only when they can open the file, note or channel that it came from.' },
+const sources = [
+	{ name: 'Workspace files', icon: File02Icon },
+	{ name: 'Notes', icon: Note01Icon },
+	{ name: 'Slack channels', logo: 'slack-icon.svg' },
+	{ name: 'Teams channels', logo: 'microsoft-teams.svg' },
+	{ name: 'Meeting summaries that you keep', icon: UserGroupIcon },
 ];
+// Made-up records. The kinds and the fact names are the ones in packages/shared/src/brain.ts.
+const records = [
+	{ kind: 'Project', name: 'Autumn launch', tint: 'marketing', facts: [
+		{ label: 'Deadline', value: '14 November', from: 'Launch meeting notes · 28 October' },
+		{ label: 'Status', value: 'Photos are late', from: '#launch in Slack · 30 October' },
+	] },
+	{ kind: 'Person', name: 'Ben', tint: 'engineering', facts: [
+		{ label: 'Role', value: 'Operations lead', from: 'Team plan · 2 October' },
+		{ label: 'Owns', value: 'Autumn launch', from: 'Team plan · 2 October' },
+	] },
+	{ kind: 'Customer', name: 'Linden Studio', tint: 'support', facts: [
+		{ label: 'Contact', value: 'Ada, for orders', from: 'Call summary · 21 October' },
+		{ label: 'Decision', value: 'One invoice a month', from: 'Call summary · 21 October' },
+	] },
+	{ kind: 'Team', name: 'Store team', tint: 'research', facts: [
+		{ label: 'Decision', value: 'Answer returns in two days', from: '#store in Slack · 12 October' },
+		{ label: 'Status', value: 'Hiring one person', from: 'Team plan · 2 October' },
+	] },
+];
+const asks = [
+	{ q: 'When is the autumn launch?', a: '14 November.', from: 'Launch meeting notes', coat: 'marketing' },
+	{ q: 'Who do I ask about an order from Linden Studio?', a: 'Ada.', from: 'Call summary', coat: 'support' },
+	{ q: 'Who owns the autumn launch?', a: 'Ben, the operations lead.', from: 'Team plan', coat: 'operations' },
+	{ q: 'What did we decide about returns?', a: 'Answer them in two days.', from: '#store in Slack', coat: 'research' },
+] as const;
 // Keep this list true to the code: docs/architecture/company-brain.md in the repository.
 const limits = [
 	'It is off by default. The person who runs your Shiba turns it on.',
@@ -33,6 +56,17 @@ const limits = [
 	'People who join a team workspace can review facts, but they cannot chat with an AI employee there yet.',
 	'A fact is only information. It never starts a job, and it never approves one.',
 ];
+const questions = [
+	{ q: 'What is a company brain?', a: 'It is one place for the facts about your people, projects, customers and teams. Each fact has a source and a date, so you can check it.' },
+	{ q: 'How is it different from a wiki?', a: 'Nobody has to write the pages first. Shiba finds facts in the files, notes and chats that you already have. You accept them, and a newer fact moves the old one to the past.' },
+	{ q: 'Do I have to accept every fact?', a: 'At the start, yes. An owner or admin can then trust a shared file, note or channel, and new facts from it can skip the review. A fact that does not agree with an accepted one still waits for a person.' },
+	{ q: 'Who can see a fact?', a: 'Only people who can open its source. A fact from a private note stays private.' },
+	{ q: 'Can I use it today?', a: 'It is in early access and off by default. If you run Shiba yourself, you can turn it on now. If you do not, join the early access list.' },
+];
+const schema = [
+	{ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: 'https://tryshiba.dev/company-brain/' },
+	{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: questions.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+];
 ---
 
 <SalesPage
@@ -40,8 +74,8 @@ const limits = [
 	description={description}
 	path="/company-brain/"
 	crumb="Company brain"
-	heading="What your company knows, in one place."
-	lead="Shiba collects the facts. You accept them. Your AI employees look them up, and see where each one came from."
+	heading="One brain for your whole company."
+	lead="Who owns what, what changed, and what you agreed. Shiba collects the facts, you accept them, and your AI employees look them up."
 	coat="main"
 	state="thinking"
 	more={{ label: 'See how it works', href: '/how-it-works/' }}
@@ -58,10 +92,69 @@ const limits = [
 		<div class="wrap split3">{steps.map((step) => <div><h2>{step.title}</h2><p>{step.text}</p></div>)}</div>
 	</section>
 
-	<section class="tight" aria-labelledby="record-title">
+	<section class="tight" aria-labelledby="records-title">
 		<div class="wrap">
-			<div class="top"><h2 id="record-title">Every fact says where it came from.</h2><p class="lead">You can read the page of a record, not only ask about it.</p></div>
-			<div class="recordfacts">{facts.map((fact) => <article class="panel"><h3>{fact.title}</h3><p>{fact.text}</p></article>)}</div>
+			<div class="top"><h2 id="records-title">It keeps one page for each name.</h2><p class="lead">Shiba reads what your workspace already has. It puts each fact under the right person, project, customer or team.</p></div>
+			<div class="flow">
+				<div class="sources">
+					<h3>It reads</h3>
+					<ul>{sources.map((source) => <li><span class="tile">{source.icon ? <Fragment set:html={renderIconSvg(source.icon)} /> : <img src={`/integration-logos/${source.logo}`} alt="" width="20" height="20" loading="lazy" decoding="async" />}</span>{source.name}</li>)}</ul>
+					<div class="reader"><Crew state="thinking" /></div>
+				</div>
+				<div class="records">
+					{records.map((record) => (
+						<article style={`--tone:var(--tint-${record.tint})`}>
+							<small>{record.kind}</small><h3>{record.name}</h3>
+							{record.facts.map((fact) => <p class="fact"><b>{fact.label}:</b> {fact.value}<small>{fact.from}</small></p>)}
+						</article>
+					))}
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="proof-title">
+		<div class="wrap">
+			<div class="top"><h2 id="proof-title">Every fact says where it came from.</h2><p class="lead">You can read the page of a record, not only ask about it.</p></div>
+			<div class="bento">
+				<article class="big">
+					<h3>New facts replace old ones</h3><p>Accept a newer date or status, and it becomes the current one. The old one stays on the page.</p>
+					<div class="demo stack">
+						<p class="fact now"><b>Deadline:</b> 14 November<small>Launch meeting notes · 28 October</small></p>
+						<p class="label">No longer true</p>
+						<p class="fact past"><b>Deadline:</b> 7 November<small>Team plan · until 28 October</small></p>
+					</div>
+				</article>
+				<article class="big">
+					<h3>You see when sources disagree</h3><p>Two sources can say different things within one day. The page shows both, and you decide.</p>
+					<div class="demo stack">
+						<p class="label"><span class="tag w">Two sources disagree</span></p>
+						<p class="fact"><b>Status:</b> Waits for a sample<small>#clients in Slack · 30 October</small></p>
+						<p class="fact"><b>Status:</b> Ready to order<small>Call summary · 30 October</small></p>
+					</div>
+				</article>
+				<div class="bsmall">
+					<article>
+						<h3>It asks when names look alike</h3><p>Two people can share a first name. You choose the right one.</p>
+						<div class="demo stack"><p class="label">Which Ben is this?</p><p class="pick2"><span class="on">Ben, Operations</span><span>Ben, Linden Studio</span></p></div>
+					</article>
+					<article>
+						<h3>Access follows the source</h3><p>People see a fact only when they can open the place it came from.</p>
+						<div class="demo"><p class="fact locked"><span class="tile" set:html={renderIconSvg(SquareLock02Icon)} /><span><b>From a private note</b><small>Only you see this fact</small></span></p></div>
+					</article>
+					<article>
+						<h3>Old facts get a check</h3><p>A deadline is due for a check after 30 days. A role is due after 90.</p>
+						<div class="demo stack"><p class="fact"><b>Deadline:</b> 14 November<small>Due for a check</small></p><p class="pick2"><span class="on">Still true</span><span>Edit</span></p></div>
+					</article>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="ask-title">
+		<div class="wrap">
+			<div class="top"><h2 id="ask-title">Ask, and get the source too.</h2><p class="lead">Your employees read the same records. They can show you where a fact came from.</p></div>
+			<div class="firsts">{asks.map((ask) => <article style={`--tone:var(--tint-${ask.coat})`}><h3>{ask.q}</h3><p><b>{ask.a}</b> From: {ask.from}</p><div class="fc"><Crew coat={ask.coat} head /></div></article>)}</div>
 		</div>
 	</section>
 
@@ -71,12 +164,64 @@ const limits = [
 			<ul>{limits.map((limit) => <li>{limit}</li>)}</ul>
 		</div>
 	</section>
+
+	<EngineerPanel />
+
+	<section class="tight" aria-labelledby="faq-title">
+		<div class="wrap faq">
+			<h2 id="faq-title">Questions about the brain</h2>
+			<div>{questions.map((item, i) => <details open={i === 0}><summary>{item.q}</summary><p>{item.a}</p></details>)}</div>
+		</div>
+	</section>
 </SalesPage>
 
 <style>
 	.stage-note { margin: 0 0 1.6rem; color: var(--muted); text-align: center; }
 	.stage-note .tag { margin-right: .35rem; }
-	.recordfacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-	.recordfacts p { margin-top: .6rem; max-width: 30rem; color: var(--muted); }
-	@media (max-width: 640px) { .recordfacts { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+
+	.tile { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--card); }
+	.tile :global(svg) { width: 21px; height: 21px; }
+	/* Some marks are black, so their tile stays white in both themes. */
+	.tile:has(img) { background: white; }
+	.tile img { width: 20px; height: 20px; object-fit: contain; }
+
+	.flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 16px; }
+	.sources { display: flex; flex-direction: column; padding: clamp(18px, 2.4vw, 30px); border-radius: 28px; background: var(--panel); }
+	.sources ul { display: grid; gap: .9rem; margin: 1.3rem 0 0; padding: 0; list-style: none; }
+	.sources li { display: flex; align-items: center; gap: .8rem; line-height: 1.3; }
+	.reader { width: min(170px, 60%); margin: auto 0 -12px auto; padding-top: 1rem; }
+	.records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+	.records article { padding: clamp(18px, 2.2vw, 28px); border-radius: 28px; background: var(--tone); }
+	.records article > small { color: var(--tint-ink); font-size: .92rem; }
+	.records h3 { margin-bottom: 1rem; font-size: 1.6rem; letter-spacing: -.035em; line-height: 1.15; }
+
+	.bsmall article { min-height: 300px; }
+	.fact { padding: .7rem .95rem; border-radius: 14px; background: var(--card); line-height: 1.4; }
+	.fact + .fact { margin-top: 8px; }
+	.fact b { font-weight: 560; }
+	.fact small { display: block; color: var(--muted); font-size: .86rem; }
+	.stack { display: grid; gap: 8px; }
+	.stack .fact { margin: 0; }
+	.now { outline: 2px solid var(--accent); }
+	.past { background: none; box-shadow: inset 0 0 0 1px var(--line2); color: var(--muted); }
+	.label { color: var(--muted); font-size: .92rem; font-weight: 560; }
+	.now + .label { margin-top: .5rem; }
+	.locked { display: flex; align-items: center; gap: .8rem; }
+	.locked .tile { background: var(--panel); }
+	.pick2 { display: flex; flex-wrap: wrap; gap: 6px; }
+	.pick2 span { padding: .45rem .95rem; border-radius: 99px; background: var(--card); font-size: .95rem; }
+	.pick2 .on { background: var(--ink); color: var(--page); }
+	.firsts p b { display: block; color: var(--ink); font-weight: 560; }
+
+	@media (max-width: 980px) {
+		.flow { grid-template-columns: minmax(0, 1fr); }
+		.sources ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.reader { display: none; }
+	}
+	@media (max-width: 640px) {
+		.records, .sources ul { grid-template-columns: minmax(0, 1fr); }
+		.records { gap: 12px; }
+		.flow { gap: 12px; }
+		.bsmall article { min-height: 270px; }
+	}
 </style>

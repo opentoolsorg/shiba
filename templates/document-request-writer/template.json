@@ -1,0 +1,16 @@
+{
+  "id": "document-request-writer",
+  "name": "Document Request Writer",
+  "roleTemplateId": "operations",
+  "description": "List the papers that are missing and draft a friendly request for them.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "📎",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}
