@@ -1,6 +1,21 @@
-import type { FirstRunProgressSnapshot, FirstRunStepId } from "./components/FirstRunWizard";
-import type { OnboardingDraftPatch } from "./onboarding-draft";
+import type { OnboardingStatus } from "@shiba/shared";
+import type { OnboardingDraft, OnboardingDraftPatch } from "./onboarding-draft";
 
+type FirstRunStepId = "channels" | "agent" | "models" | "employee";
+export interface FirstRunProgressSnapshot {
+  status?: OnboardingStatus;
+  schemaVersion?: 2;
+  draftTaskId?: string | null;
+  draftTask?: OnboardingDraft | null;
+  currentStep: FirstRunStepId;
+  dismissedAt: number | null;
+  connectionVerifiedAt: number | null;
+  firstSuccessfulRunAt: number | null;
+  acceptedArtifactAt: number | null;
+  activatedAt: number | null;
+  revision: number;
+  evidence: { connectedProvider: boolean | null; successfulRun: boolean | null; acceptedDeliverable: boolean | null };
+}
 export type FirstRunProgressAction = "step" | "dismiss" | "resume" | "save-draft" | "prepare-task";
 export interface FirstRunProgressUpdate {
   action: FirstRunProgressAction;

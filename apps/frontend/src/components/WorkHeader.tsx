@@ -1,5 +1,5 @@
 import { AlertTriangle, Plus, Search } from "lucide-react";
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 import type { TeamWorkFilter } from "../team-work-items";
 import { Tooltip } from "./Tooltip";
 import { viewButtonClass } from "./ui/button-classes";
@@ -100,12 +100,10 @@ export interface WorkFiltersProps {
   assigned?: number;
   needsYou: number;
   problems?: WorkProblems;
-  /** Quiet links at the end of the row. */
-  children?: ReactNode;
 }
 
 /** Whose tasks the list, board and timeline show. */
-export function WorkFilters({ filter, onFilterChange, assigned, needsYou, problems, children }: WorkFiltersProps): JSX.Element {
+export function WorkFilters({ filter, onFilterChange, assigned, needsYou, problems }: WorkFiltersProps): JSX.Element {
   const options: { id: TeamWorkFilter; label: string; count: number }[] = [
     { id: "all", label: "All", count: 0 },
     ...(assigned === undefined ? [] : [{ id: "assigned" as const, label: "Assigned to me", count: assigned }]),
@@ -130,7 +128,6 @@ export function WorkFilters({ filter, onFilterChange, assigned, needsYou, proble
             </button>
           ))}
         </fieldset>
-        {children ? <div className="ml-auto flex items-center">{children}</div> : null}
       </div>
       {filter === "needs-you" && problems && problems.count > 0 ? (
         <button type="button" onClick={problems.onOpen} className={`flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-[13px] text-(--fg) hover:bg-(--surface-subtle) lg:min-h-9 touch:min-h-11 ${focusRing}`}>
