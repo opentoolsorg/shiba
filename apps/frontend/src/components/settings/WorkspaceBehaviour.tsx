@@ -109,6 +109,18 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
     setNotice({ tone: "ok", text });
   };
 
+  /** Someone else saved first, so the server refused. Fields that this person changed keep their value, the others take the newer one. */
+  async function takeNewer(): Promise<never> {
+    const newest = await readBehaviour(workspaceId, new AbortController().signal);
+    const opened = draftFrom(settings);
+    const newer = draftFrom(newest.settings);
+    for (const key of Object.keys(opened) as Array<keyof Draft>) if (draft[key] !== opened[key]) Object.assign(newer, { [key]: draft[key] });
+    keepAnswer(memoryKeyOf(workspaceId), newest);
+    setSettings(newest.settings);
+    setDraft(newer);
+    throw new Error("Someone else changed these settings. Your own changes are still here. Check the page, then try again.");
+  }
+
   async function save(): Promise<void> {
     setBusy(true); setNotice(null);
     try {
@@ -120,6 +132,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
           brand: { primaryColor: draft.primaryColor, accentColor: draft.accentColor, fontFamily: draft.fontFamily, voice: draft.voice },
         }),
       });
+      if (response.status === 409) await takeNewer();
       if (!response.ok) throw new Error(await errorText(response));
       apply(((await response.json()) as WorkspaceBehaviourResponse).settings, "Saved. Employees use these settings from their next reply.");
     } catch (error) {
@@ -136,6 +149,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
       const response = await fetch(`${ENDPOINT}/logo?expectedVersion=${settings.version}`, {
         method: "PUT", credentials: "same-origin", headers: { "Content-Type": file.type, ...teamWorkspaceHeaders(workspaceId) }, body: file,
       });
+      if (response.status === 409) await takeNewer();
       if (!response.ok) throw new Error(await errorText(response));
       apply(((await response.json()) as WorkspaceBehaviourResponse).settings, "Logo saved.");
     } catch (error) {
@@ -147,6 +161,7 @@ function BehaviourForm({ workspaceId, initial, canEdit }: { workspaceId?: string
     setBusy(true); setNotice(null);
     try {
       const response = await fetch(`${ENDPOINT}/logo?expectedVersion=${settings.version}`, { method: "DELETE", credentials: "same-origin", headers: teamWorkspaceHeaders(workspaceId) });
+      if (response.status === 409) await takeNewer();
       if (!response.ok) throw new Error(await errorText(response));
       apply(((await response.json()) as WorkspaceBehaviourResponse).settings, "Logo removed.");
     } catch (error) {

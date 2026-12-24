@@ -43,4 +43,34 @@ describe("WorkspaceBehaviourSettings", () => {
     });
     await waitFor(() => expect((screen.getByRole("button", { name: "Save behaviour settings" }) as HTMLButtonElement).disabled).toBe(true));
   });
+
+  it("keeps a person's text when someone else saved first, and the next save works", async () => {
+    let stored = settings({ version: 3, responseStyle: "friendly" });
+    const sent: Array<Record<string, unknown>> = [];
+    let first = true;
+    vi.stubGlobal("fetch", vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        sent.push(body);
+        if (body.expectedVersion !== stored.version) return Response.json({ error: "Workspace settings changed since you opened them. Reload and try again." }, { status: 409 });
+        stored = settings({ ...body, version: 4 });
+      } else if (first) {
+        first = false;
+        return Response.json({ settings: settings(), canEdit: true });
+      }
+      return Response.json({ settings: stored, canEdit: true });
+    }));
+    render(<WorkspaceBehaviourSettings workspaceId={`ws_${"b".repeat(24)}`} />);
+    const instructions = await screen.findByLabelText("Instructions every employee receives") as HTMLTextAreaElement;
+    fireEvent.change(instructions, { target: { value: "My new text." } });
+    const save = screen.getByRole("button", { name: "Save behaviour settings" });
+    fireEvent.click(save);
+    expect((await screen.findByRole("alert")).textContent).toContain("Your own changes are still here");
+    expect(instructions.value).toBe("My new text.");
+    fireEvent.click(save);
+    await screen.findByText(/Employees use these settings from their next reply/);
+    // The second save keeps the style that the other person chose.
+    expect(sent.map(({ expectedVersion, instructions: text, responseStyle }) => [expectedVersion, text, responseStyle]))
+      .toEqual([[2, "My new text.", "balanced"], [3, "My new text.", "friendly"]]);
+  });
 });

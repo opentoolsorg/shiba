@@ -234,6 +234,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   const [folderName, setFolderName] = useState("");
   const [fileName, setFileName] = useState("");
   const [folders, setFolders] = useState<FolderRow[]>(kept?.folders ?? []);
+  const [foldersRead, setFoldersRead] = useState(kept !== undefined);
   const [folderId, setFolderId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const folderUploadRef = useRef<HTMLInputElement>(null);
@@ -341,6 +342,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     // The refused rows are not an answer to keep, so the list starts empty.
     setLoadedListKey(null);
     setFolders([]);
+    setFoldersRead(false);
     setFilesLoadError(null);
     setFoldersLoadError(null);
     void load().catch(reportFilesLoadError);
@@ -399,10 +401,10 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
       if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
       if (request !== fileRequest.current) return;
-      setFiles((current) => {
-        const seen = new Set(current.map((file) => file.id));
-        return [...current, ...body.files!.filter((file) => !seen.has(file.id))];
-      });
+      const seen = new Set(filesRef.current.map((file) => file.id));
+      // A running list read counts these rows at once, before the page draws them.
+      filesRef.current = [...filesRef.current, ...body.files.filter((file) => !seen.has(file.id))];
+      setFiles(filesRef.current);
       setFilePage({ hasMore: body.hasMore === true, nextCursor: body.nextCursor ?? null });
     } catch (error) {
       setError(error instanceof Error ? error.message : "Files failed to load.");
@@ -424,6 +426,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     if (request !== folderRequest.current) return;
     if (!response.ok || !Array.isArray(body.folders)) throw new FilesLoadError(body.error ?? "Folders unavailable.", response.status);
     setFolders(body.folders);
+    setFoldersRead(true);
     setFoldersLoadError(null);
   }, [scope, workspaceHeaders]);
 
@@ -432,11 +435,11 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
     return () => { folderRequest.current++; };
   }, [loadFolders, reportFoldersLoadError]);
 
-  // Every visit opens on the same list, so only that one is kept.
+  // Every visit opens on the same list, so only that one is kept, once its files and folders are both read.
   useEffect(() => {
     if (listError) forgetAnswers(memoryKey);
-    else if (listKey === OPENING_LIST && loadedListKey === listKey) keepAnswer(memoryKey, { files, filePage, folders } satisfies KeptFiles);
-  }, [memoryKey, listError, listKey, loadedListKey, files, filePage, folders]);
+    else if (foldersRead && listKey === OPENING_LIST && loadedListKey === listKey) keepAnswer(memoryKey, { files, filePage, folders } satisfies KeptFiles);
+  }, [memoryKey, listError, foldersRead, listKey, loadedListKey, files, filePage, folders]);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
@@ -1114,7 +1117,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
           <span className="text-xs leading-5 text-(--muted-light)">/</span>
           <label className="flex items-center text-xs leading-5 text-(--muted-light)">
             <span className="sr-only">Scope</span>
-            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); exitSelectMode(); closeFile(); }}>
+            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); setFoldersRead(false); exitSelectMode(); closeFile(); }}>
               <option value="personal">Personal</option>
               <option value="workspace">Workspace</option>
             </select>
