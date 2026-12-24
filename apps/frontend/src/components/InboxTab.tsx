@@ -248,6 +248,10 @@ export function InboxTab({
   const [registerNotice, setRegisterNotice] = useState<string | null>(null);
 
   const detailRequestRef = useRef<string | null>(null);
+  /** The mailbox on screen, its newest load, and the newest request that fills the list of emails: a load or a search. */
+  const openMailbox = useRef(mailbox);
+  const newestLoad = useRef(0);
+  const newestList = useRef(0);
 
   const loadMailboxes = useCallback(async () => {
     try {
@@ -265,7 +269,10 @@ export function InboxTab({
   }, [loadMailboxes]);
 
   const loadMail = useCallback(async () => {
+    const load = ++newestLoad.current;
+    const list = ++newestList.current;
     setLoading(true);
+    setSearching(false);
     setError(null);
     try {
       const mailboxParam = mailbox === "" ? "" : `mailbox=${encodeURIComponent(mailbox)}&`;
@@ -273,9 +280,10 @@ export function InboxTab({
         apiJson<{ emails?: InboxEmail[] }>(`/api/emails?${mailboxParam}limit=50`),
         apiJson<{ drafts?: InboxDraft[] }>(`/api/drafts?${mailboxParam}limit=50`),
       ]);
+      if (load !== newestLoad.current) return;
       const ems = Array.isArray(emailsBody.emails) ? emailsBody.emails : [];
       const drs = Array.isArray(draftsBody.drafts) ? draftsBody.drafts : [];
-      setEmails(ems);
+      if (list === newestList.current) setEmails(ems);
       setDrafts(drs);
 
       onCountsChange?.({
@@ -286,15 +294,16 @@ export function InboxTab({
         queued: drs.filter((d) => d.status === "queued").length,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (load === newestLoad.current) setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (load === newestLoad.current) setLoading(false);
     }
   }, [mailbox, onCountsChange]);
 
   useEffect(() => {
+    openMailbox.current = mailbox;
     void loadMail();
-  }, [loadMail]);
+  }, [mailbox, loadMail]);
 
   const runSearch = useCallback(async () => {
     const q = search.trim();
@@ -302,6 +311,7 @@ export function InboxTab({
       void loadMail();
       return;
     }
+    const list = ++newestList.current;
     setSearching(true);
     setError(null);
     try {
@@ -309,11 +319,11 @@ export function InboxTab({
       const body = await apiJson<{ emails?: InboxEmail[] }>(
         `/api/emails-search?q=${encodeURIComponent(q)}${mailboxParam}&limit=50`,
       );
-      setEmails(Array.isArray(body.emails) ? body.emails : []);
+      if (list === newestList.current) setEmails(Array.isArray(body.emails) ? body.emails : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (list === newestList.current) setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setSearching(false);
+      if (list === newestList.current) setSearching(false);
     }
   }, [search, mailbox, loadMail]);
 
@@ -446,9 +456,12 @@ export function InboxTab({
         }),
       });
       setNotice("Reply saved to drafts. It will require approval before sending.");
-      setReplyOpen(false);
-      setReplyBody("");
-      await loadMail();
+      // The person may have opened another email, or another mailbox, before this answer.
+      if (detailRequestRef.current === detail.email.id) {
+        setReplyOpen(false);
+        setReplyBody("");
+      }
+      if (openMailbox.current === mailbox) await loadMail();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

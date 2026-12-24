@@ -22,11 +22,11 @@ describe("knowledge ingest queue", () => {
         async put(key: string, value: Uint8Array) { objects.set(key, value); return { key }; },
       },
       AI: {
-        run: vi.fn(async (_model: string, input: { text?: string[] }) => ({
-          data: (input.text ?? []).map((text) => text.split("").map((c) => c.charCodeAt(0) % 7)),
+        run: vi.fn(async (_model: string, input: { input?: string[] }) => ({
+          data: (input.input ?? []).map((text) => ({ embedding: text.split("").map((c) => c.charCodeAt(0) % 7) })),
         })),
       },
-      MEMORY_VECTORS: { upsert: vi.fn(async () => {}), query: vi.fn(async () => ({ matches: [] })) },
+      CONTEXT_VECTORS: { upsert: vi.fn(async () => {}), query: vi.fn(async () => ({ matches: [] })) },
     } as unknown as Env & { FILES: R2Bucket };
     const bytes = new TextEncoder().encode("queued body");
     await env.FILES.put("files/ws_q/workspace/queued.md", bytes);

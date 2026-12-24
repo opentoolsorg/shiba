@@ -109,7 +109,7 @@ import {
   type RunAgentToolResult,
 } from "agents/agent-tools";
 import { getAgentByName } from "agents/routing";
-import { type ToolSet, tool } from "ai";
+import { isToolUIPart, type ToolSet, tool, type UIMessage } from "ai";
 import { Effect } from "effect";
 import { z } from "zod";
 import { connectedDefaultForUser } from "../acp-providers.js";
@@ -2171,6 +2171,12 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
     ) {
       this.holdOpen(closeBrowserSession(this.env, this.name).catch(() => undefined));
     }
+    if (result.status !== "completed")
+      this.holdOpen(
+        this.closeReplayedApprovals(result.message.id).catch((error) =>
+          console.error("Stopped approval was not closed", redactSecrets(String(error))),
+        ),
+      );
     this.queuePlanContinuation(result);
     if (this.sessionDeleted || !parseSlackThreadName(this.name)) return;
     const text = redactSecrets(messageText(result.message)).trim();
@@ -2215,6 +2221,31 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         blocks: buildApprovalBlocks(card),
       });
     }
+  }
+
+  /**
+   * The turn that runs an approved tool streams its approval again, and Think saves that copy as
+   * an open card. A result closes it. When the turn stops first, close it here: another click
+   * would run the same approved, maybe paid, tool a second time.
+   */
+  private async closeReplayedApprovals(messageId: string): Promise<void> {
+    const message = this.messages.find((item) => item.id === messageId);
+    if (this.sessionDeleted || !message) return;
+    const answered = new Set(
+      this.messages
+        .filter((item) => item !== message)
+        .flatMap((item) => item.parts)
+        .filter(isToolUIPart)
+        .filter((part) => part.state === "approval-responded")
+        .map((part) => part.toolCallId),
+    );
+    const isReplay = (part: UIMessage["parts"][number]) =>
+      isToolUIPart(part) && part.state === "approval-requested" && answered.has(part.toolCallId);
+    if (!message.parts.some(isReplay)) return;
+    const parts = message.parts.map((part) =>
+      isReplay(part) ? (this.repairInterruptedToolPart(part) as typeof part) : part,
+    );
+    await this.addMessages([{ ...message, parts }], { mode: "upsert" });
   }
 
   private currentContinuation(): ContinuationState | undefined {

@@ -93,6 +93,7 @@ test("a first deploy creates every resource, and the next one changes nothing", 
   assert.deepEqual([...state.r2.keys()].sort(), ["shiba-artifacts", "shiba-attachments", "shiba-files"]);
   assert.deepEqual(state.r2.get("shiba-artifacts")!.rules.map((rule) => [rule.id, rule.conditions.prefix]), [["expire-run-archives", "run-archives/"]]);
   assert.deepEqual(state.vectorize.get("shiba-memory"), [{ propertyName: "agent", indexType: "string" }]);
+  assert.deepEqual(state.vectorize.get("shiba-context"), [{ propertyName: "workspace", indexType: "string" }, { propertyName: "kind", indexType: "string" }]);
   assert.equal(state.queues.length, 8);
 
   state.writes.length = 0;

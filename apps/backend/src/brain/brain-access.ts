@@ -27,9 +27,23 @@ export interface SourceInfo {
   name: string | null;
 }
 
+/** A file or note as it is now. */
+interface CurrentDocument {
+  id: string;
+  workspace_id: string;
+  name: string;
+  version: number;
+  scope: string;
+  created_by: string;
+}
+
+const documentKey = (kind: string, workspaceId: string, id: string) =>
+  [kind, workspaceId, id].join("\u0000");
+
 /** Per-request cache: one access decision per source, not per claim. */
 export class BrainAccess {
   private readonly cache = new Map<string, Promise<SourceInfo>>();
+  private readonly documents = new Map<string, Promise<CurrentDocument | undefined>>();
 
   constructor(
     private readonly env: Env,
@@ -73,9 +87,39 @@ export class BrainAccess {
   }
 
   async filter<T extends Parameters<BrainAccess["source"]>[0]>(claims: T[]): Promise<T[]> {
-    const visible: T[] = [];
-    for (const claim of claims) if (await this.canSee(claim)) visible.push(claim);
-    return visible;
+    this.readDocuments("file", claims);
+    this.readDocuments("note", claims);
+    const seen = await Promise.all(claims.map((claim) => this.canSee(claim)));
+    return claims.filter((_, index) => seen[index]);
+  }
+
+  /**
+   * Reads the files or notes behind these claims in one query, not in one for each source.
+   * A read that fails hides all of them.
+   */
+  private readDocuments(
+    kind: "file" | "note",
+    claims: Array<Parameters<BrainAccess["source"]>[0]>,
+  ): void {
+    const unread = new Map<string, string>();
+    for (const claim of claims) {
+      const key = documentKey(kind, claim.workspace_id, claim.source_id);
+      if (claim.source_kind === kind && !this.documents.has(key)) unread.set(key, claim.source_id);
+    }
+    if (!unread.size) return;
+    const [table, name] = kind === "file" ? ["files", "name"] : ["notes", "title"];
+    const found = this.env.AGENT_AUDIT.prepare(
+      `SELECT id, workspace_id, ${name} AS name, version, scope, created_by FROM ${table}
+       WHERE id IN (SELECT value FROM json_each(?)) AND archived_at IS NULL`,
+    )
+      .bind(JSON.stringify([...unread.values()]))
+      .all<CurrentDocument>()
+      .then(
+        ({ results }) =>
+          new Map(results.map((row) => [documentKey(kind, row.workspace_id, row.id), row])),
+      );
+    for (const key of unread.keys())
+      this.documents.set(key, found.then((documents) => documents.get(key)));
   }
 
   private async check(claim: Parameters<BrainAccess["source"]>[0]): Promise<SourceInfo> {
@@ -110,13 +154,10 @@ export class BrainAccess {
         .catch(() => null);
       return { visible: true, name: room?.name ?? null };
     }
-    const table = claim.source_kind === "file" ? "files" : "notes";
-    const nameColumn = claim.source_kind === "file" ? "name" : "title";
-    const current = await this.env.AGENT_AUDIT.prepare(
-      `SELECT ${nameColumn} AS name, version, scope, created_by FROM ${table} WHERE id=? AND workspace_id=? AND archived_at IS NULL`,
-    )
-      .bind(claim.source_id, claim.workspace_id)
-      .first<{ name: string; version: number; scope: string; created_by: string }>();
+    this.readDocuments(claim.source_kind, [claim]);
+    const current = await this.documents.get(
+      documentKey(claim.source_kind, claim.workspace_id, claim.source_id),
+    );
     if (!current) return { visible: false, name: null };
     // An edit to the document hides what the old version said until it is reviewed again,
     // but a fact a person confirmed stands until a newer fact replaces it.

@@ -5,7 +5,7 @@ import {
   type HostedPageSummary,
   type HostedPageVersion,
 } from "@shiba/shared";
-import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { confirmAction } from "../ui/ConfirmDialog";
@@ -85,9 +85,14 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
   const jsonHeaders = useMemo(() => ({ ...headers, "Content-Type": "application/json" }), [headers]);
   const [list, setList] = useState<ListState>({ kind: "loading" });
   const [selectedId, setSelectedId] = useState<string | null>(() => takeLibraryTarget("pages")?.id ?? null);
-  const [detail, setDetail] = useState<HostedPageDetail | null>(null);
+  const [loadedDetail, setDetail] = useState<HostedPageDetail | null>(null);
+  // Approve and Delete act on what is on screen, so only the selected page may show.
+  const detail = loadedDetail?.pageId === selectedId ? loadedDetail : null;
+  /** The selected page, for an answer that comes after the person chose another one. */
+  const openId = useRef(selectedId);
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<File[]>([]);
+  const [versionFiles, setVersionFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reviewed, setReviewed] = useState(false);
@@ -114,6 +119,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
     async (pageId: string) => {
       const response = await fetch(`/api/pages/${encodeURIComponent(pageId)}`, { credentials: "same-origin", cache: "no-store", headers });
       const body = await readJson<{ page: HostedPageDetail }>(response, "Page unavailable.");
+      if (openId.current !== pageId) return;
       setDetail(body.page);
       setReviewed(false);
     },
@@ -124,11 +130,13 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
     void load();
   }, [load]);
   useEffect(() => {
-    if (!selectedId) {
-      setDetail(null);
-      return;
-    }
-    loadDetail(selectedId).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "Page unavailable."));
+    openId.current = selectedId;
+    setVersionFiles([]);
+    setError(null);
+    if (!selectedId) return;
+    loadDetail(selectedId).catch((failure: unknown) => {
+      if (openId.current === selectedId) setError(failure instanceof Error ? failure.message : "Page unavailable.");
+    });
   }, [selectedId, loadDetail]);
 
   /** Runs one change, then reloads the list and the open page so both show the server's state. */
@@ -139,7 +147,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
       try {
         const body = await readJson<{ page?: HostedPageDetail }>(await run(), fallback);
         await load();
-        if (body.page) {
+        if (body.page && body.page.pageId === openId.current) {
           setDetail(body.page);
           setReviewed(false);
         }
@@ -155,8 +163,9 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
   );
 
   const upload = async (pageId: string | null) => {
-    if (picked.length === 0) return;
-    const files = await readPageUpload(picked);
+    const chosen = pageId ? versionFiles : picked;
+    if (chosen.length === 0) return;
+    const files = await readPageUpload(chosen);
     const body = pageId
       ? await act(() => fetch(`/api/pages/${encodeURIComponent(pageId)}/versions`, {
           method: "POST", credentials: "same-origin", headers: jsonHeaders, body: JSON.stringify({ files }),
@@ -164,7 +173,9 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
       : await act(() => fetch("/api/pages", {
           method: "POST", credentials: "same-origin", headers: jsonHeaders, body: JSON.stringify({ title: title.trim() || "Untitled page", files }),
         }), "Couldn’t create the page.");
-    if (body?.page) {
+    if (body?.page && pageId) {
+      if (openId.current === pageId) setVersionFiles([]);
+    } else if (body?.page) {
       setPicked([]);
       setTitle("");
       setSelectedId(body.page.pageId);
@@ -242,10 +253,9 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
               <button type="button" className={buttonClass} disabled={busy}
                 onClick={async () => {
                   if (!(await confirmAction({ title: `Delete ${detail.title}?`, description: "Every version and any public link are removed.", confirmLabel: "Delete page" }))) return;
-                  const body = await act(() => fetch(`/api/pages/${encodeURIComponent(detail.pageId)}`, {
+                  await act(() => fetch(`/api/pages/${encodeURIComponent(detail.pageId)}`, {
                     method: "DELETE", credentials: "same-origin", headers,
                   }), "Couldn’t delete the page.");
-                  if (body) setSelectedId(null);
                 }}>Delete</button>
             ) : null}
           </header>
@@ -307,8 +317,8 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
             {detail.canManage ? (
               <div className="flex flex-wrap items-center gap-2">
                 <input aria-label="New version files" type="file" multiple className="text-xs"
-                  onChange={(event) => setPicked(Array.from(event.target.files ?? []))} />
-                <button type="button" className={buttonClass} disabled={busy || picked.length === 0} onClick={() => void upload(detail.pageId)}>Upload new version</button>
+                  onChange={(event) => setVersionFiles(Array.from(event.target.files ?? []))} />
+                <button type="button" className={buttonClass} disabled={busy || versionFiles.length === 0} onClick={() => void upload(detail.pageId)}>Upload new version</button>
               </div>
             ) : null}
             <ul className="flex flex-col divide-y divide-(--border-1) rounded-md border border-(--border-1)">
@@ -341,7 +351,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
           </section>
         </section>
       ) : (
-        <p className="flex-1 p-6 text-sm text-(--muted-foreground)">{error ?? "Choose a page, or create one from files."}</p>
+        <p className="flex-1 p-6 text-sm text-(--muted-foreground)">{error ?? (selectedId ? "Loading page…" : "Choose a page, or create one from files.")}</p>
       )}
     </div>
   );

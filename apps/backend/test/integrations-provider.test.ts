@@ -20,6 +20,7 @@ function env(partial: Partial<Env> = {}): Env {
     Memory: {} as Env["Memory"],
     Waitlist: {} as Env["Waitlist"],
     MEMORY_VECTORS: {} as Env["MEMORY_VECTORS"],
+    CONTEXT_VECTORS: {} as Env["CONTEXT_VECTORS"],
     ATTACHMENTS: {} as Env["ATTACHMENTS"],
     AGENT_TOKENS: {} as Env["AGENT_TOKENS"],
     AGENT_AUDIT: {} as Env["AGENT_AUDIT"],

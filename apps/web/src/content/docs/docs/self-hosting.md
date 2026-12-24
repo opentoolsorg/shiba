@@ -119,6 +119,9 @@ npx wrangler d1 create shiba-audit
 
 npx wrangler vectorize create shiba-memory --dimensions=768 --metric=cosine
 npx wrangler vectorize create-metadata-index shiba-memory --property-name=agent --type=string
+npx wrangler vectorize create shiba-context --dimensions=768 --metric=cosine
+npx wrangler vectorize create-metadata-index shiba-context --property-name=workspace --type=string
+npx wrangler vectorize create-metadata-index shiba-context --property-name=kind --type=string
 
 npx wrangler queues create shiba-ingest
 npx wrangler queues create shiba-ingest-dlq

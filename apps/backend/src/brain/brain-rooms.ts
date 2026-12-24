@@ -2,32 +2,34 @@
  * `brain.rooms` scheduled job: for each synced Slack or Teams room, queue one brain extraction
  * job for human messages the brain has not read yet. Reads go by message id, not by time:
  * a Slack retry can store an older message after newer ones, so each visit looks back a day
- * from the newest message read and skips only the ids already queued (`brain_room_reads`).
- * The ids are recorded only after the job is queued or has run.
+ * from the newest message read and skips only the ids already read (`brain_room_reads`).
+ * The ids are recorded only after the extraction write succeeds, so a failed job loses nothing.
  */
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import type { Env } from "../env.js";
 import { enqueue } from "../platform/queues.js";
 import { brainWorkspaceForCollaboration } from "./brain-access.js";
-import { BRAIN_EXTRACT_MAX_INPUT_CHARS } from "./brain-extract.js";
-import { BRAIN_ROOM_BATCH_MESSAGES, companyBrainEnabled } from "./brain-ingest.js";
-import { BrainStore } from "./brain-store.js";
+import { BRAIN_ROOM_BATCH_MESSAGES, BRAIN_ROOM_LATE_MS, companyBrainEnabled } from "./brain-ingest.js";
+import { BrainSourceReads } from "./brain-source-reads.js";
 
 export const BRAIN_ROOMS_PER_TICK = 25;
+/** Message text that one room job takes, about four model calls. */
+const ROOM_WINDOW_CHARS = 24_000;
 /** Leave the newest minute alone, so a message edited right after it was sent is read once. */
 export const BRAIN_ROOM_SETTLE_MS = 60_000;
 /**
- * How far back each visit looks for messages that arrived late. Slack retries a failed event
- * for about an hour; a message that arrives more than a day after its own time is not read.
+ * How long a queued window keeps its room out of the next visits, so no second job reads the same
+ * messages. A job that finishes ends this at once. The tries of a job that fails normally end
+ * within this time. Then the room is read again.
  */
-export const BRAIN_ROOM_LATE_MS = 24 * 60 * 60 * 1000;
+export const BRAIN_ROOM_JOB_MS = 60 * 60 * 1000;
 /** Room for the date and author name the extraction text puts before each message. */
 const LINE_OVERHEAD_CHARS = 80;
 
 /**
- * How many of these messages (oldest first) one job takes: as many as fit the extraction
- * budget, and always the first one. A first message longer than the budget goes alone, and the
- * job reads it in parts, so no text is cut.
+ * How many of these messages (oldest first) one job takes: as many as fit `budgetChars`, and
+ * always the first one. A first message longer than the budget goes alone, and the job reads it
+ * in parts, so no text is cut.
  */
 export function roomWindowSize(
   rows: Array<{ chars: number }>,
@@ -47,7 +49,7 @@ export function roomWindowSize(
 
 export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number> {
   if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return 0;
-  const store = new BrainStore(env.AGENT_AUDIT, () => now);
+  const reads = new BrainSourceReads(env.AGENT_AUDIT, () => now);
   // Only rooms whose backfill is done: backfill brings in a room's whole history, older than the
   // look-back, so a room that finishes backfill starts from its first message. The least
   // recently visited rooms go first, so quiet rooms cannot fill every tick. Only workspaces that
@@ -59,16 +61,16 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
      JOIN brain_workspace_settings s ON s.enabled = 1
        AND s.workspace_id = CASE WHEN substr(l.workspace_id, 1, 3) = 'ws_' THEN l.workspace_id ELSE 'self-hosted' END
      LEFT JOIN brain_source_cursors c ON c.room_id = l.room_id
-     WHERE l.active=1 AND l.state='syncing'
+     WHERE l.active=1 AND l.state='syncing' AND COALESCE(c.updated_at, 0) <= ?
      GROUP BY l.workspace_id, l.room_id
      ORDER BY MIN(COALESCE(c.updated_at, 0)), l.room_id LIMIT ?`,
   )
-    .bind(BRAIN_ROOMS_PER_TICK)
+    .bind(now, BRAIN_ROOMS_PER_TICK)
     .all<{ workspace_id: string; room_id: string }>();
   let queued = 0;
   for (const link of links.results) {
     const workspaceId = brainWorkspaceForCollaboration(link.workspace_id);
-    const newestRead = await store.roomCursor(workspaceId, link.room_id);
+    const newestRead = await reads.roomCursor(workspaceId, link.room_id);
     const unread = await env.AGENT_AUDIT.prepare(
       `SELECT m.message_id, m.created_at, length(m.body) AS chars FROM collaboration_messages m
        WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=? AND m.deleted_at IS NULL AND m.sender_kind='human'
@@ -88,13 +90,10 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
         BRAIN_ROOM_BATCH_MESSAGES,
       )
       .all<{ message_id: string; created_at: number; chars: number }>();
-    const window = unread.results.slice(
-      0,
-      roomWindowSize(unread.results, BRAIN_EXTRACT_MAX_INPUT_CHARS),
-    );
+    const window = unread.results.slice(0, roomWindowSize(unread.results, ROOM_WINDOW_CHARS));
     if (!window.length) {
       // Nothing new: note the visit so this room goes to the back of the queue.
-      await store.markRoomRead(workspaceId, link.room_id, [], BRAIN_ROOM_LATE_MS);
+      await reads.setNextRoomVisit(workspaceId, link.room_id, now);
       continue;
     }
     const message = {
@@ -106,17 +105,23 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
       messageIds: window.map((row) => row.message_id),
     };
     try {
-      if (env.INGEST_QUEUE) await enqueue("INGEST_QUEUE", message, env);
-      // With no queue the job runs now, still through the workspace's writer.
-      else await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
+      if (env.INGEST_QUEUE) {
+        // Before the job is sent: a fast job can finish before the next line runs.
+        await reads.setNextRoomVisit(workspaceId, link.room_id, now + BRAIN_ROOM_JOB_MS);
+        await enqueue("INGEST_QUEUE", message, env);
+      } else {
+        // With no queue the job runs now, still through the workspace's writer.
+        await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
+        await reads.setNextRoomVisit(workspaceId, link.room_id, now);
+      }
     } catch (error) {
       console.error(
         "brain room extraction could not be queued",
         error instanceof Error ? error.message : String(error),
       );
+      await reads.setNextRoomVisit(workspaceId, link.room_id, now);
       continue;
     }
-    await store.markRoomRead(workspaceId, link.room_id, window, BRAIN_ROOM_LATE_MS);
     queued += 1;
   }
   return queued;

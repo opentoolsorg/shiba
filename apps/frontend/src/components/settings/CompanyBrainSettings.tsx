@@ -140,7 +140,7 @@ function CompanyBrainForm({ workspaceId, initial }: { workspaceId?: string; init
         </label>
         <p id={hintId} className={hintClass}>
           People review every fact before it is used, unless it comes from a trusted source. It is off until a workspace owner or admin turns it on.
-          It reads files and notes saved after it is on, and synced chats from their start.
+          It also reads the files and notes you already have, and synced chats from their start.
           {initial.canEdit ? "" : " Only workspace owners and admins can change this."}
         </p>
         {enabled ? <TrustedSources workspaceId={workspaceId} /> : null}
