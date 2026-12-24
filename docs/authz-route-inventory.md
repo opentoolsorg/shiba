@@ -129,6 +129,7 @@ or `authorizeV1Request` directly. Unauthenticated → **401**
 | `POST /api/access-requests` | `access-requests-routes.ts` | none — same origin or the website origin + JSON + `AUTH_RATE_LIMIT` for each IP + 200 new requests a day. It stores the request only, and every address gets the same answer. Reading, inviting and deleting need the browser session of the first account (`bootstrap` policy) |
 | `POST /api/sentry/webhook` | (see §2) | exempt here *and* signature-verified inside |
 | `GET /share/[cf]/{token}`, `GET /api/share/file/{token}` | `share-routes.ts` | none — share-link token is the credential; unknown token → 404 |
+| `POST /api/guest/open`, `POST /api/guest/file` | `governance/guest-link-routes.ts` | none — the guest token in the body is the credential; same origin + JSON + `AUTH_RATE_LIMIT` for each IP. Each call checks again that the guest is not removed or ended, that the inviter is an owner or admin, that the workspace allows guest invites, and that the item is still shared in it. Everything else → 404 |
 
 ### 4c. Session-gated `/api/*` handlers (post-gate, index.ts order)
 
