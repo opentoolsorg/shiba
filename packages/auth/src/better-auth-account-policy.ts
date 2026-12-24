@@ -52,3 +52,21 @@ export async function recordBetterAuthAccountPolicy(db: D1Database, policy: Bett
   await db.prepare(`INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id)
     VALUES(?,?,?,?,?)`).bind(policy.accountId, policy.email, policy.kind, policy.invitationId, policy.workspaceId).run();
 }
+
+/**
+ * Removes an invited account that never confirmed its address, with its password and sessions. Its reset and
+ * confirmation links name the account id, so they stop too. False when the account is confirmed, is not an invited
+ * one, or another request removed it first: only one of two requests goes on.
+ */
+export async function removeUnconfirmedAccount(db: D1Database, accountId: string): Promise<boolean> {
+  const unconfirmed = `(SELECT u.id FROM "user" u JOIN shiba_auth_account_policy p ON p.account_id=u.id
+    WHERE u.id=? AND u.emailVerified=0 AND p.kind='invited')`;
+  const results = await db.batch([
+    db.prepare(`DELETE FROM "session" WHERE userId IN ${unconfirmed}`).bind(accountId),
+    db.prepare(`DELETE FROM "account" WHERE userId IN ${unconfirmed}`).bind(accountId),
+    db.prepare(`DELETE FROM "user" WHERE id IN ${unconfirmed}`).bind(accountId),
+    db.prepare(`DELETE FROM shiba_auth_account_policy WHERE account_id=? AND kind='invited'
+      AND NOT EXISTS(SELECT 1 FROM "user" WHERE id=?)`).bind(accountId, accountId),
+  ]);
+  return results[2]?.meta.changes === 1;
+}
