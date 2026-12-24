@@ -1,10 +1,18 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import type { WorkspaceTaskPatch } from "@shiba/shared";
+import type { UseWorkspaceEventsOptions } from "./state/workspace-events";
+import type { TeamWorkActivity, TeamWorkItem } from "./team-work-items";
 import { useWorkTasks } from "./work-mutations";
 
+const live = vi.hoisted(() => ({ options: null as UseWorkspaceEventsOptions | null }));
+vi.mock("./state/workspace-events", () => ({ useWorkspaceEvents: (options: UseWorkspaceEventsOptions) => {
+  live.options = options; return true;
+} }));
+
 const ws = `ws_${"a".repeat(24)}`;
-const row = (over = {}) => ({
+const row = (over: Partial<TeamWorkItem> = {}) => ({
   workspaceId: ws,
   id: "t1",
   roomId: "r",
@@ -155,4 +163,53 @@ it("keeps a new task in its own workspace when the person switches before the an
   rerender({ id: ws });
   await act(async () => {});
   expect(result.current.tasks.map((task) => task.id)).toEqual(["t1"]);
+});
+
+/** What the server publishes after a change: the board fields, without the details of the task. */
+const publish = (fields: Partial<WorkspaceTaskPatch>) => act(() => {
+  const task: WorkspaceTaskPatch = {
+    id: "t1", workspaceId: ws, title: "One", status: "todo", priority: "none", ownerId: null, reviewerId: null,
+    startDate: null, endDate: null, parentId: null, blocked: false, archived: false, updatedAt: 1, version: 1, ...fields,
+  };
+  live.options?.onEvent({ id: `event_${task.version}`, workspaceId: ws, entityId: "t1", at: task.updatedAt, kind: "task.updated", payload: { task } });
+});
+
+it("keeps a saved comment and other details after the live event, until a read has them", async () => {
+  const created: TeamWorkActivity = { id: "act_1", at: 1, kind: "created", text: "Created the task" };
+  const comment: TeamWorkActivity = { id: "act_2", at: 5, kind: "comment", text: "on it" };
+  let stored = row({ status: "todo", version: 1, activity: [created], context: [] });
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === "POST") stored = { ...stored, updatedAt: 5, version: 2, activity: [created, comment] };
+    if (init?.method === "PATCH") stored = { ...stored, updatedAt: 6, version: 3, context: ["The brief"] };
+    return init?.method === "POST" || init?.method === "PATCH" ? ok({ task: stored }) : ok({ workspaceId: ws, tasks: [stored] });
+  }));
+  const { result } = renderHook(() => useWorkTasks("a@x.co", ws, true));
+  await waitFor(() => expect(result.current.tasks).toHaveLength(1));
+  await act(async () => { await result.current.comment("t1", "on it"); });
+  publish({ updatedAt: 5, version: 2 });
+  expect(result.current.tasks[0]?.activity).toEqual([created, comment]);
+  await act(async () => { await result.current.update("t1", { context: ["The brief"] }); });
+  publish({ updatedAt: 6, version: 3 });
+  expect(result.current.tasks[0]).toMatchObject({ activity: [created, comment], context: ["The brief"] });
+
+  // Another person moves the task: the new status shows, and the comment stays.
+  stored = { ...stored, status: "in-progress", updatedAt: 9, version: 4, activity: [created, comment, { id: "act_3", at: 9, kind: "change", text: "Changed status to in-progress" }] };
+  publish({ status: "in-progress", updatedAt: 9, version: 4 });
+  expect(result.current.tasks[0]).toMatchObject({ status: "in-progress", activity: [created, comment] });
+
+  await act(async () => { await result.current.reload(); });
+  expect(result.current.tasks).toHaveLength(1);
+  expect(result.current.tasks[0]).toEqual(stored);
+});
+
+it("removes a task that another person archives after your comment", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => init?.method === "POST"
+    ? ok({ task: row({ status: "todo", updatedAt: 5, version: 2 }) })
+    : ok({ workspaceId: ws, tasks: [row({ status: "todo", version: 1 })] })));
+  const { result } = renderHook(() => useWorkTasks("a@x.co", ws, true));
+  await waitFor(() => expect(result.current.tasks).toHaveLength(1));
+  await act(async () => { await result.current.comment("t1", "on it"); });
+  publish({ updatedAt: 5, version: 2 });
+  publish({ archived: true, updatedAt: 6, version: 3 });
+  expect(result.current.tasks).toEqual([]);
 });
