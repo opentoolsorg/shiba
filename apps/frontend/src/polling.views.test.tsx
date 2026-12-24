@@ -11,7 +11,6 @@ import { NotificationsPanel } from "./components/notifications/NotificationsPane
 import { RemoteAccessView } from "./components/RemoteAccessView";
 import { RoomApprovalReview } from "./components/RoomApprovalReview";
 import { useRoutines } from "./components/RoutinesView";
-import { SlackImportSection } from "./components/settings/SlackImportSection";
 import { SlackSyncSection } from "./components/settings/SlackSyncSection";
 import { TeamsSyncSection } from "./components/settings/TeamsSyncSection";
 import { TeamModelSessions } from "./components/TeamModelSessions";
@@ -187,21 +186,4 @@ it("reads the notes again one at a time, and not in a hidden tab", async () => {
   document.dispatchEvent(new Event("visibilitychange"));
   await act(async () => { await vi.advanceTimersByTimeAsync(POLL_REQUEST_TIMEOUT_MS + 60_000); });
   expect(reads()).toBe(3);
-});
-
-it("follows a Slack import with one read at a time", async () => {
-  const job = { jobId: "job-1", status: "running", importedCount: 0 };
-  const reads = stubUnansweredReads("/api/slack-import/job-1", {
-    "/api/collaboration/rooms": { rooms: [{ roomId, title: "Launch" }] },
-    "/api/slack-import": { job },
-  });
-  render(<SlackImportSection workspaceId={workspaceId} />);
-  await act(async () => {});
-  fireEvent.change(screen.getByLabelText("Slack team ID"), { target: { value: "T1" } });
-  fireEvent.change(screen.getByLabelText("Slack channel ID"), { target: { value: "C1" } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start Slack import" })); });
-  await act(async () => { await vi.advanceTimersByTimeAsync(3_000 + POLL_REQUEST_TIMEOUT_MS - 1); });
-  expect(reads()).toBe(1);
-  await act(async () => { await vi.advanceTimersByTimeAsync(3_001); });
-  expect(reads()).toBe(2);
 });

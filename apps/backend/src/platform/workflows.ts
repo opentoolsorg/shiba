@@ -8,8 +8,8 @@ import { queueMeetingPublicationApproval } from "../meeting-publication.js";
 import { generateSlackMedia, postSlackMediaResult, type SlackMediaResult, type SlackMediaWorkflowInput } from "../slack-media-output.js";
 import {
   getSlackImportJob,
-  mockSlackHistoryPager,
   processSlackImportPage,
+  slackHistoryPager,
   type SlackImportJobRow,
 } from "../slack-import/store.js";
 
@@ -25,14 +25,15 @@ export class SlackImportWorkflow extends WorkflowEntrypoint<Env, SlackImportWork
   async run(event: WorkflowEvent<SlackImportWorkflowParams>, step: WorkflowStep): Promise<void> {
     const { jobId, tenantId, workspaceId } = event.payload;
     let job: SlackImportJobRow | null = await getSlackImportJob(this.env, tenantId, workspaceId, jobId);
-    if (!job) return;
+    const pager = slackHistoryPager;
+    if (!job || !pager) return;
     for (let guard = 0; guard < 64; guard += 1) {
       const current: SlackImportJobRow = job;
       job = await step.do(`page-${guard}`, async (): Promise<SlackImportJobRow> =>
         processSlackImportPage(
           this.env,
           current,
-          mockSlackHistoryPager,
+          pager,
           Date.now(),
           async (message) => `slack_import_${message.ts.replace(/\./g, "_")}`,
         ),

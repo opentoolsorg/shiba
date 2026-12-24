@@ -24,7 +24,6 @@ import { RadioControl, RadioDot, RadioGroupRoot } from "./ui/Controls";
 import { useSavedRepos, saveRepo, removeRepo } from "../saved";
 import { NotificationPrefsSection } from "./settings/NotificationPrefsSection";
 import { CheckinsSection } from "./settings/CheckinsSection";
-import { SlackImportSection } from "./settings/SlackImportSection";
 import { SlackSyncSection } from "./settings/SlackSyncSection";
 import { TeamsSyncSection } from "./settings/TeamsSyncSection";
 import { SlackInstallationsPanel } from "./SlackInstallationsPanel";
@@ -542,13 +541,11 @@ function EnvironmentsSection({
 function SlackSection({
   status,
   onNavigate,
-  onSelectSection,
   onOpenChannels,
 }: {
   status: SetupStatus;
   onOpenChannels?: () => void;
   onNavigate?: (view: AppNavView) => void;
-  onSelectSection?: (section: string) => void;
 }): JSX.Element {
   return (
     <>
@@ -571,7 +568,6 @@ function SlackSection({
         <ViewLink view="approvals" label="Review approvals" onNavigate={onNavigate} />
         <ViewLink view="inbox" label="Open Mailbox" onNavigate={onNavigate} />
         {onOpenChannels ? <SectionLink label="Set up Teams, Discord and other channels" onClick={onOpenChannels} /> : null}
-        {onSelectSection ? <SectionLink label="Import a Slack channel" onClick={() => onSelectSection("slack-import")} /> : null}
       </LinkRow>
     </>
   );
@@ -932,7 +928,7 @@ function LiveSettingsSectionBody({
       <LoadErrorState message={setup.state.message} onRetry={setup.reload} />
     ) : status ? (
       section === "slack" ? (
-        <SlackSection status={status} onNavigate={onNavigate} onSelectSection={onSelectSection} onOpenChannels={onOpenChannels} />
+        <SlackSection status={status} onNavigate={onNavigate} onOpenChannels={onOpenChannels} />
       ) : section === "automations" ? (
         <Card>
           <AutomationsRows status={status} />
@@ -1113,7 +1109,7 @@ export function SettingsSectionBody({
   // A team has one page for its chat channels. The personal Slack page below shows the deployment's own app.
   if (section === "slack-import" || (section === "slack" && slackSyncWorkspaceId)) {
     return (
-      <SectionShell title="Slack and Teams" description="Link Slack or Teams channels to a room, or copy the history of a Slack channel into one. Thread replies stay in the same thread.">
+      <SectionShell title="Slack and Teams" description="Link Slack or Teams channels to a room. Thread replies stay in the same thread.">
         <SlackMemberReturn />
         {/* The channel panels below start at level 3. */}
         {slackSyncWorkspaceId ? <h2 className="sr-only">Channel connections</h2> : null}
@@ -1123,7 +1119,7 @@ export function SettingsSectionBody({
         {slackSyncWorkspaceId ? <SlackSyncSection key={`slack:${slackSyncWorkspaceId}`} workspaceId={slackSyncWorkspaceId} /> : null}
         {slackWorkspaceId && nativeSession ? <TeamsConnectionPanel workspaceId={slackWorkspaceId} /> : null}
         {slackSyncWorkspaceId ? <TeamsSyncSection key={`teams:${slackSyncWorkspaceId}`} workspaceId={slackSyncWorkspaceId} /> : null}
-        {invited ? null : <SlackImportSection key={`import:${slackSyncWorkspaceId ?? "personal"}`} workspaceId={slackSyncWorkspaceId} />}
+        {slackSyncWorkspaceId ? null : <p className="text-xs text-(--muted-foreground-1)">Channel sync works in a team workspace. An owner or admin can link a Slack channel to a room there, and Shiba copies the history of the channel.</p>}
         {onOpenChannels ? <SectionLink label="Other chat channels" onClick={onOpenChannels} /> : null}
       </SectionShell>
     );

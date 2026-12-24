@@ -78,7 +78,7 @@ export interface TokenRecord {
   keyId?: string;
   /** Epoch ms; absent means no expiry. */
   expiresAt?: number;
-  /** Epoch ms of the last successful API key authentication. */
+  /** Epoch ms of the last use. Only `listApiKeys` fills it, from its own KV key. */
   lastUsedAt?: number;
 }
 
@@ -114,6 +114,11 @@ export async function hashToken(rawToken: string): Promise<string> {
 /** KV key for a raw bearer token: `tok_<sha256(token)>`. */
 async function tokenKey(rawToken: string): Promise<string> {
   return `${TOKEN_PREFIX}${await hashToken(rawToken)}`;
+}
+
+/** Outside {@link TOKEN_PREFIX}, so a token listing never reads a time stamp as a record. */
+function lastUsedKey(keyId: string): string {
+  return `api_key_last_used:${keyId}`;
 }
 
 /**
@@ -266,10 +271,10 @@ export async function verifyToken(
   if (record.expiresAt !== undefined && Date.now() >= record.expiresAt) {
     return null;
   }
-  if (record.kind === "api_key" && !record.revoked) {
-    record.lastUsedAt = Date.now();
+  if (record.kind === "api_key" && record.keyId) {
+    // Never write the record here: KV reads can be old, and the write would undo a revoke.
     try {
-      await env.AGENT_TOKENS.put(await tokenKey(bearer), JSON.stringify(record), { metadata: tokenMetadata(record) });
+      await env.AGENT_TOKENS.put(lastUsedKey(record.keyId), String(Date.now()));
     } catch {
       // Best-effort last-used stamp; auth still succeeds.
     }
@@ -362,10 +367,17 @@ export async function revokeApiKeyById(
   return revoked;
 }
 
-export function listApiKeys(env: AgentTokensEnv, orgId?: string): Promise<TokenRecord[]> {
+/** The org's API keys, each with the time of its last use. */
+export async function listApiKeys(env: AgentTokensEnv, orgId?: string): Promise<TokenRecord[]> {
   const want = (orgId?.trim() || DEFAULT_ORG_ID);
-  return listTokens(env).then((rows) =>
-    rows.filter((row) => row.kind === "api_key" && orgIdForRecord(row) === want),
+  const keys = (await listTokens(env)).filter(
+    (row) => row.kind === "api_key" && orgIdForRecord(row) === want,
+  );
+  return Promise.all(
+    keys.map(async (row) => {
+      const lastUsedAt = row.keyId ? Number(await kvGet(env, lastUsedKey(row.keyId))) : 0;
+      return lastUsedAt ? { ...row, lastUsedAt } : row;
+    }),
   );
 }
 

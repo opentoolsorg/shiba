@@ -417,7 +417,7 @@ import {
 import { InputError, makeSandboxId, parseGitHubRepoUrl, redactSecrets } from "../security.js";
 import { DEFAULT_ORCHESTRATOR_MODEL, distillSession } from "../session-distill.js";
 import { evaluateSessionTriage } from "../session-triage.js";
-import { answerSideQuestion, sideQuestionSchema } from "../side-question.js";
+import { answerSideQuestion, sideQuestionSchema, sideQuestionTail } from "../side-question.js";
 import { areSkillPinsActive, resolveSkillPins } from "../skills-store.js";
 import { type SlackAgentSessionIntent, SlackAgentSessionOutbox } from "../slack-agent-sessions.js";
 import {
@@ -11704,13 +11704,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
     }
     if (url.pathname === "/internal/side-question" && request.method === "POST") {
+      if (this.sessionDeleted) return Response.json({ error: "Session deleted." }, { status: 410 });
       const body = (await request.json()) as Record<string, unknown>;
       const parsed = sideQuestionSchema.safeParse(body);
       if (!parsed.success || typeof body.instructions !== "string")
         return Response.json({ error: "Invalid side question." }, { status: 400 });
       // Side questions use the thread chat provider, not the employee's execution harness/model.
-      return answerSideQuestion(parsed.data, body.instructions, this.messages, () =>
-        this.resolveModel(),
+      const employeeChat = Array.isArray(body.employeeChat) ? (body.employeeChat as UIMessage[]) : [];
+      return answerSideQuestion(
+        parsed.data,
+        body.instructions,
+        sideQuestionTail(this.messages, employeeChat),
+        () => this.resolveModel(),
       );
     }
     if (url.pathname === "/internal/slack-canvas") {

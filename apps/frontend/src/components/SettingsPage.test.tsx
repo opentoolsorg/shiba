@@ -141,9 +141,8 @@ describe("SettingsPage", () => {
       access: { required: true },
     })));
     const onNavigate = vi.fn();
-    const onSectionChange = vi.fn();
     const onOpenApps = vi.fn();
-    render(<SettingsPage section="slack" onNavigate={onNavigate} onSectionChange={onSectionChange} onOpenApps={onOpenApps} />);
+    render(<SettingsPage section="slack" onNavigate={onNavigate} onOpenApps={onOpenApps} />);
     expect(await screen.findByText("Slack app credentials")).toBeTruthy();
     expect(screen.getByText("Approval access")).toBeTruthy();
     expect(screen.getByText("Repository routing")).toBeTruthy();
@@ -163,8 +162,6 @@ describe("SettingsPage", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "Set up Teams, Discord and other channels →" }));
     expect(onOpenApps).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Import a Slack channel →" }));
-    expect(onSectionChange).toHaveBeenCalledWith("slack-import");
   });
 
   it("renders breadcrumb Settings > <Section> and updates with the selected section", () => {
@@ -320,9 +317,6 @@ describe("SettingsPage", () => {
     const view = render(<SettingsPage section="notifications" workspaceId={id} slackSyncWorkspaceId={id} personalDataBlocked providersBlocked />);
     expect(await screen.findByRole("note", { name: "Preferences do not grant approval" })).toBeTruthy();
     expect(screen.queryByText(/browser push|push notifications/i)).toBeNull();
-    view.rerender(<SettingsPage section="slack" workspaceId={id} slackSyncWorkspaceId={id} personalDataBlocked providersBlocked />);
-    expect(await screen.findByText("Slack channel sync")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Start Slack import" })).toBeNull();
   });
 
   it("drops the data of a team in the channel and check-in cards when the person opens another team", async () => {
@@ -343,8 +337,8 @@ describe("SettingsPage", () => {
     }));
     const page = (section: string, id: string) => <SettingsPage section={section} actorId="test@example.com" workspaceId={id} slackSyncWorkspaceId={id} />;
     const view = render(page("slack", first));
-    // The Slack card, the Teams card and the room list of the import.
-    await waitFor(() => expect(screen.getAllByText(/^First team/)).toHaveLength(3));
+    // The Slack card and the Teams card.
+    await waitFor(() => expect(screen.getAllByText(/^First team/)).toHaveLength(2));
     view.rerender(page("slack", next));
     expect(screen.queryAllByText(/^First team/)).toEqual([]);
 

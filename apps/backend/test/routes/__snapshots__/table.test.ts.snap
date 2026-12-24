@@ -49,6 +49,7 @@ workspaceEventsResponse | authenticated | * | ^/api/workspaces/[^/]+/events$ | s
 workspaceResponse | authenticated | * | ^/api/workspaces(?:/|$) | session |
 workspaceBehaviourResponse | authenticated | * | ^/api/workspace-behaviour(?:/|$) | session |
 governanceResponse | authenticated | * | ^/api/governance | session |
+workspaceFactsResponse | authenticated | * | ^/api/admin/workspace-facts(?:/|$) | session | Deployment operator only; the handler checks it.
 share-late | authenticated | * | ^/api/share$ | session | Second legacy share invocation after ingress policies.
 emailDeliveryResponse | authenticated | * | ^/api/email/delivery-status$ | session |
 seedResponse | authenticated | * | ^/api/first-run-seed$ | session |
@@ -110,7 +111,7 @@ runsResponse | model | * | ^/api/(?:runs|spine|tasks|employee-drafts) | session 
 swarmResponse | model | * | ^/api/swarm/ | session |
 v1-schema | model | * | ^/api/v1/openapi\\.json$ | public | Published API schema; ingress permits GET only.
 v1 | model | * | ^/api/v1(?:/(?!openapi\\.json$).*)?$ | bearer | In-Worker verification of dashboard sessions, scoped API keys, OAuth tokens, stream tickets, or paired-device JWTs.
-usageResponse | model | * | ^/api/usage$ | session |
+usageResponse | model | * | ^/api/usage(?:/budget)?$ | session |
 usageBreakdown | model | * | ^/api/usage/breakdown$ | session | Team scope checks membership; members read only their own labelled debits.
 billingWebhook | model | * | ^/api/billing/stripe/webhook$ | signature | Stripe-Signature HMAC verified inside handler.
 billing | model | * | ^/api/billing(?:$|/(?:checkout|portal|plan/(?:trial|checkout))$) | session |
@@ -120,6 +121,7 @@ activityResponse | model | * | ^/api/activity$ | session |
 screenshotResponse | model | * | ^/api/screenshots/ | session |
 e2eEvidenceResponse | model | * | ^/api/e2e-evidence/ | session |
 webSessionsResponse | model | * | ^/api/(?:sessions|rooms/[^/]+/websocket) | session |
+sideQuestionResponse | model | * | ^/api/employees/[^/]+/side-question$ | session | The person's own private employee thread only.
 inboxResponse | model | * | ^/api/(?:mailboxes|emails|emails-search|threads/|drafts) | session |
 memoryResponse | model | * | ^/api/memory/ | session |
 filesResponse | model | * | ^/api/files | session |

@@ -8,10 +8,13 @@ import {
   createSlackImportJob,
   getSlackImportJob,
   SlackImportStoreError,
+  slackHistoryPager,
 } from "./store.js";
 import { log } from "../obs/log.js";
 
 const PREFIX = "/api/slack-import";
+const SLACK_IMPORT_UNAVAILABLE =
+  "This import cannot read Slack yet. In a team workspace, an owner or admin can use Slack channel sync, which copies the history of a channel.";
 
 function json(value: unknown, status = 200): Response {
   return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
@@ -43,6 +46,7 @@ export async function handleSlackImport(request: Request, env: Env): Promise<Res
   const path = url.pathname.slice(PREFIX.length).split("/").filter(Boolean);
   try {
     if (path.length === 0 && request.method === "POST") {
+      if (!slackHistoryPager) return json({ error: SLACK_IMPORT_UNAVAILABLE }, 501);
       const body = await request.json().catch(() => null) as Record<string, unknown> | null;
       if (!body) return json({ error: "JSON body required." }, 400);
       const roomId = typeof body.roomId === "string" ? body.roomId : "";
