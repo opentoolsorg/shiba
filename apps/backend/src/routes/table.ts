@@ -440,6 +440,15 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.governanceResponse,
   ),
   route(
+    "workspaceFactsResponse",
+    "authenticated",
+    "*",
+    "^/api/admin/workspace-facts(?:/|$)",
+    "session",
+    handlers.workspaceFactsResponse,
+    "Deployment operator only; the handler checks it.",
+  ),
+  route(
     "share-late",
     "authenticated",
     "*",
@@ -906,7 +915,7 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.v1Response,
     "In-Worker verification of dashboard sessions, scoped API keys, OAuth tokens, stream tickets, or paired-device JWTs.",
   ),
-  route("usageResponse", "model", "*", "^/api/usage$", "session", handlers.usageResponse),
+  route("usageResponse", "model", "*", "^/api/usage(?:/budget)?$", "session", handlers.usageResponse),
   route(
     "usageBreakdown",
     "model",
@@ -975,6 +984,15 @@ export const ROUTES: readonly RouteEntry[] = [
     "^/api/(?:sessions|rooms/[^/]+/websocket)",
     "session",
     handlers.webSessionsResponse,
+  ),
+  route(
+    "sideQuestionResponse",
+    "model",
+    "*",
+    "^/api/employees/[^/]+/side-question$",
+    "session",
+    handlers.sideQuestionResponse,
+    "The person's own private employee thread only.",
   ),
   route(
     "inboxResponse",

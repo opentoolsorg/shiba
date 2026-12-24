@@ -106,7 +106,7 @@ sections that work for a team. A direct link to an advanced section always opens
 direct link to a personal section in a team shows the personal-workspace notice. An invited person has no
 personal workspace, so the notice says that only the person who runs this Shiba can open the page, and has no
 button. Account, Notifications and Appearance belong to the person and open in every team. Some sections have no link
-of their own: Billing, Usage and Providers mark AI and spending, and Slack import marks Slack and Teams.
+of their own: Billing, Usage and Providers mark AI and spending, and `slack-import` marks Slack and Teams.
 
 Settings pages are addressable today as `/settings/?section=<id>`. A bare `/settings/` opens General. Six sections read
 real state in the scope the app is in (`components/settings/`): `workspace`, `members`,

@@ -1,7 +1,6 @@
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
-import { enqueue } from "../platform/queues.js";
 import {
   getTeamWorkspaceMembership,
   normalizeTeamWorkspaceEmail,
@@ -14,7 +13,7 @@ import {
   upsertResourceGrant,
 } from "./governance-store.js";
 
-type StoreEnv = Pick<Env, "AGENT_AUDIT" | "EMAIL_QUEUE">;
+type StoreEnv = Pick<Env, "AGENT_AUDIT">;
 
 export async function inviteWorkspaceGuest(
   env: StoreEnv,
@@ -63,20 +62,7 @@ export async function inviteWorkspaceGuest(
     },
     now,
   );
-  // WS02's EMAIL_QUEUE consumer sends the invitation. Missing binding is not a failure.
-  if (env.EMAIL_QUEUE) {
-    await enqueue(
-      "EMAIL_QUEUE",
-      {
-        template: "workspace_guest_invite",
-        workspaceId,
-        guestId,
-        email,
-        invitedBy: actorId,
-      },
-      env as Env,
-    ).catch(() => {});
-  }
+  // No email goes out: no page accepts a guest token yet, so its link would open nothing.
   return { guestId, token };
 }
 

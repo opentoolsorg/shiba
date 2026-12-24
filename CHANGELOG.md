@@ -172,6 +172,8 @@ How to use this file:
 ### Security
 - The access and refresh tokens from a Google, Slack or company (SSO) sign-in are now saved encrypted. A token that was saved before stays as it was until the provider sends a new one.
 - An employee now asks before it opens a web address, because an address can carry data out. A person can set the tool to Auto. Always approve now also works for a tool that never had a stored level. App results and all webhook payloads, batched ones too, are marked as untrusted outside text.
+- A revoked API key stays revoked. Before, a request that used the key during the revoke could turn it on again.
+- An outbound webhook cannot point to a private IPv6 address, such as `https://[::1]/`, or to a private IPv4 address inside an IPv6 one. Shiba checks the address again before each delivery, so an old webhook with such an address no longer sends.
 - SDK error redaction now covers compact device access JWTs and `shdr_`
   device refresh tokens in addition to existing API-key and bearer redaction.
 
@@ -182,6 +184,10 @@ How to use this file:
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain finds many more facts. Before, it lost most facts about who owns what, who works on what and who reports to whom. In the last test with the real AI model, it found 185 of 192 facts in 54 texts.
 - The company brain reads a long file or note in parts, up to about 240,000 characters. Before, it read only the first 24,000. A source with many facts no longer stops at 60 facts; dense sources use bounded writer batches.
+- **Ask on the side** in an employee thread, **Workspace facts** in **Settings** and a change of the **Spending limits** in **Analytics** work. Before, the server did not know their addresses and answered "Not found".
+- **Ask on the side** reads the employee chat that is on screen. Before, it could read only older threads.
+- **API keys** shows when a key was last used.
+- **Settings** no longer offers a Slack import. It never read Slack, and it added two sample messages to a room. In a team workspace, an owner or admin can use **Slack channel sync**, which copies the history of a channel.
 - **Projects** and **Pages** show only the item that you chose, also on a slow network. Before, a late answer could put another item on screen, and **Rename**, **Delete** or an approval then changed that one. After you delete a page, the next one opens.
 - **Mailbox** shows only the mail of the mailbox that you chose. A reply that you type stays when the reply before it saves.
 - After you change the workspace, the Slack, Teams, import and check-in cards in **Settings** and the employees in the search start again. Before, they could show data of the last workspace.
