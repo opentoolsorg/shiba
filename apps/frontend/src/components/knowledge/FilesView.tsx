@@ -266,6 +266,11 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   const [selectedFileId, setSelectedFileId] = useState<string | null>(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("file"),
   );
+  const selectedFileIdRef = useRef(selectedFileId);
+  selectedFileIdRef.current = selectedFileId;
+  // The address can refer to a file beyond the newest list page. Keep its
+  // independently authorized metadata out of the paginated list.
+  const [linkedFile, setLinkedFile] = useState<KnowledgeFile | null>(null);
   const [viewer, setViewer] = useState<FileViewerState>({ status: "idle" });
   const [sourceOpenFor, setSourceOpenFor] = useState<string | null>(null);
   // Drafts carry the file version they were authored against. Saving always
@@ -278,7 +283,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
   const [contentSaving, setContentSaving] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
   const workspaceHeaders = useMemo(() => teamWorkspaceHeaders(workspaceId ?? undefined), [workspaceId]);
-  const selectedFile = files.find((file) => file.id === selectedFileId) ?? null;
+  const selectedFile = files.find((file) => file.id === selectedFileId) ?? (linkedFile?.id === selectedFileId && linkedFile.scope === scope ? linkedFile : null);
   const currentFolder = folderId ? folders.find((folder) => folder.id === folderId) ?? null : null;
   const folderTrail = useMemo(() => {
     const trail: FolderRow[] = [];
@@ -394,7 +399,26 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       hasMore = page.hasMore === true;
       nextCursor = page.nextCursor ?? null;
     }
+    if (request !== fileRequest.current) return;
+    const linkedId = selectedFileIdRef.current;
+    let linked: KnowledgeFile | null = null;
+    let linkedError: string | null = null;
+    if (linkedId && !seen.has(linkedId) && !showArchived) {
+      try {
+        const response = await fetch(`/api/files/${encodeURIComponent(linkedId)}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders, signal });
+        const body = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
+        if (!response.ok || body.file?.id !== linkedId || body.file.scope !== scope) throw new Error(body.error ?? "File unavailable.");
+        linked = body.file;
+      } catch (err: unknown) {
+        if (signal?.aborted) return;
+        linkedError = err instanceof Error ? err.message : "File unavailable.";
+      }
+    }
     if (request === fileRequest.current) {
+      if (selectedFileIdRef.current === linkedId) {
+        setLinkedFile(linked);
+        if (linkedError) setError(linkedError);
+      }
       setFiles((current) => reuseSame(current, filesAcrossLoadedPages));
       setFilePage((current) => reuseSame(current, { hasMore, nextCursor }));
       setFilesLoadError(null);
@@ -729,6 +753,7 @@ export function FilesView({ onNavigate, memoryAvailable = true, appPreviewOwner,
       const result = await response.json().catch(() => ({})) as { file?: KnowledgeFile; error?: string };
       if (!response.ok || !result.file) throw new Error(result.error ?? "File content could not be saved.");
       setFiles((current) => current.map((item) => item.id === file.id ? result.file! : item));
+      setLinkedFile((current) => current?.id === file.id ? result.file! : current);
       viewerLoadedRef.current = { id: file.id, version: result.file!.version };
       setViewer((current) => current.status === "ready" ? { ...current, text: content, version: result.file!.version } : current);
       setContentDrafts((current) => {

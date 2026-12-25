@@ -692,6 +692,33 @@ describe("FilesView", () => {
     expect(window.location.search).toBe("?tab=files");
   });
 
+  it("opens an addressed older file without loading further list pages", async () => {
+    const old = { id: "old-file", name: "old.md", scope: "workspace", mime: "text/markdown", size: 12, version: 1, ingestion: { state: "done" } };
+    const firstPage = [{ ...old, id: "new-file", name: "new.md" }];
+    const api = vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: firstPage, hasMore: true, nextCursor: "page-two" });
+      if (url.pathname === "/api/files/old-file") return Response.json({ file: old });
+      if (url.pathname === "/api/files/old-file/download") return new Response("# Older file");
+      return Response.json({ error: "unexpected" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", api);
+    window.history.replaceState(null, "", "/memory/?tab=files&file=old-file&scope=workspace");
+    try {
+      render(<FilesView />);
+      await screen.findByRole("region", { name: "old.md viewer" });
+      await screen.findByText("Older file");
+      expect(api.mock.calls.some(([url]) => url === "/api/files/old-file")).toBe(true);
+      expect(api.mock.calls.some(([url]) => url.includes("cursor="))).toBe(false);
+      fireEvent.click(screen.getByRole("button", { name: /All files/ }));
+      await screen.findByRole("region", { name: "File list" });
+      expect(screen.queryByRole("button", { name: "Open old.md" })).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("edits markdown source, saves it with the current version, and returns to preview", async () => {
     const record = {
       id: "file-1",

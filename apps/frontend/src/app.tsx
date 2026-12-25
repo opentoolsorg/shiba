@@ -532,7 +532,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
   const teamWorkspaceSelectedRef = useRef(false);
   // Apps reads its part from the address when it mounts, so a visit that keeps the view needs a new mount.
   const [appsVisit, setAppsVisit] = useState(0);
-  // Files and Notes also read what to open when they mount.
+  // Files reads its address on mount; Notes consumes a visit without replacing the editor.
   const [knowledgeVisit, setKnowledgeVisit] = useState(0);
   const openView = useCallback((target: AppNavView) => {
     const view = target === "marketplace" ? "integrations" : target;
@@ -928,6 +928,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       const memoryModeChanged = view === "memory" && nextMemoryView !== memoryViewRef.current;
       if (nextView !== syncedView.current || memoryModeChanged) historyTraversal.current = true;
       if (view === "memory") setMemoryView(nextMemoryView);
+      if (nextView === "files" && syncedView.current === "files") setKnowledgeVisit((visit) => visit + 1);
       setWorkLocationTick((tick) => tick + 1);
       setWorkViewMode(workViewFromUrl());
       setAnalyticsRunId(
@@ -5694,7 +5695,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
               />
             ) : mainView === "notes" ? (
               <NotesEditor
-                key={knowledgeVisit}
+                libraryVisit={knowledgeVisit}
                 workspaceId={teamWorkspaceId || null}
                 workspaceRole={teamWorkspace?.membership.role}
                 actorId={orchestratorName?.trim().toLowerCase()}

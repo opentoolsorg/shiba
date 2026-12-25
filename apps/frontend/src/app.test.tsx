@@ -1913,7 +1913,7 @@ describe("app Work and Threads routing", () => {
       fireEvent.keyDown(window, { key: "k", metaKey: true });
       // The box is made again when the employees arrive.
       await screen.findByRole("option", { name: /^Alice/ });
-      fireEvent.change(screen.getByRole("combobox"), { target: { value: query } });
+      fireEvent.change(screen.getByPlaceholderText("Search employees, chats, tasks, settings…"), { target: { value: query } });
       const row = await screen.findByRole("option", { name: option });
       await act(async () => { fireEvent.click(row); });
     };
@@ -1935,6 +1935,12 @@ describe("app Work and Threads routing", () => {
           tasks: [{ ...hit, taskId, title: "Zebra task", status: "todo", ownerId: null }],
           knowledge: [file, { ...file, chunkId: "chunk_2", sourceKind: "note", sourceId: "note_1", sourceName: "Zebra note" }],
         });
+        if (path.startsWith("/api/files?")) return Response.json({ files: [
+          { id: "file_0", name: "alpha.md", scope: "workspace", mime: "text/markdown", size: 5, version: 1, ingestion: { state: "done" } },
+          { id: "file_1", name: "zebra.md", scope: "workspace", mime: "text/markdown", size: 5, version: 1, ingestion: { state: "done" } },
+        ] });
+        if (path.startsWith("/api/files/folders?")) return Response.json({ folders: [] });
+        if (path === "/api/files/file_0/download" || path === "/api/files/file_1/download") return new Response(path);
         if (path === "/api/collaboration/rooms") return Response.json({ rooms: [room(roomA), room(roomB)] });
         const roomId = /^\/api\/collaboration\/rooms\/(room_[a-f0-9]{24})$/.exec(path)?.[1];
         if (roomId) return Response.json({ room: room(roomId), currentUserId: actor, members: [], messages: [], handoffs: [] });
@@ -1974,6 +1980,22 @@ describe("app Work and Threads routing", () => {
       await waitFor(() => expect(address()).toBe(target));
       act(() => window.history.back());
       await waitFor(() => expect(address()).toBe(start));
+    });
+
+    it("restores the selected file on Back and Forward within Files", async () => {
+      const start = "/memory/?tab=files&file=file_0&scope=workspace";
+      const target = "/memory/?tab=files&file=file_1&scope=workspace";
+      await openAt(start);
+      await screen.findByRole("region", { name: "alpha.md viewer" });
+      await search("zebra", /zebra\.md/);
+      await screen.findByRole("region", { name: "zebra.md viewer" });
+      expect(address()).toBe(target);
+      await act(async () => { window.history.back(); });
+      await screen.findByRole("region", { name: "alpha.md viewer" });
+      expect(address()).toBe(start);
+      await act(async () => { window.history.forward(); });
+      await screen.findByRole("region", { name: "zebra.md viewer" });
+      expect(address()).toBe(target);
     });
 
     it("hands the chosen note and its scope to Notes", async () => {
