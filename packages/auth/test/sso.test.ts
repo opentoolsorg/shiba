@@ -200,6 +200,18 @@ describe("OIDC discovery and code exchange", () => {
     expect(read.accessToken).toBe("fixture-access");
     f.sqlite.close();
   });
+  it.each(["sign-in/social", "link-social"])("refuses %s with an ID token in the request", async path => {
+    const { f, callback } = await roundTrip();
+    const cookie = callback.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
+    const fresh = await (await fetch(`${f.env.SSO_OIDC_ISSUER}/token`, { method: "POST" })).json() as { id_token: string };
+    const request = post(path, { provider: "sso", idToken: { token: fresh.id_token } });
+    if (path === "link-social") request.headers.set("cookie", cookie);
+    const response = await f.auth.handler(request);
+    expect(response.status).toBe(400);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(f.sqlite.prepare('SELECT COUNT(*) AS c FROM "session"').get()?.c).toBe(1);
+    f.sqlite.close();
+  });
   it("signs in through the Google Workspace preset on the same callback", async () => {
     const { f, callback } = await roundTrip({ preset: true });
     expect(callback.headers.get("location")).toBe(`${BASE}/app/`);
