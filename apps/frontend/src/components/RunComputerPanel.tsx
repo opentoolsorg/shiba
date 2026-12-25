@@ -51,9 +51,23 @@ function desktopKey(event: KeyboardEvent): Input | undefined {
 }
 
 export function RunComputerPanel({ runId, sessionId, status, display }: { runId: string; sessionId?: string; status: RunStatus; display?: string }) {
-  const titleId = useId();
   const query = sessionId !== undefined ? `?${new URLSearchParams({ session: sessionId })}` : "";
-  const url = `/api/runs/${encodeURIComponent(runId)}/screen${query}`;
+  return <ComputerPanel url={`/api/runs/${encodeURIComponent(runId)}/screen${query}`} status={status} display={display} />;
+}
+
+/** The computer of a room task. Everyone in the room sees the same screen. */
+export function RoomComputerPanel({ workspaceId, roomId, handoffId, status, display, canControl }: {
+  workspaceId?: string; roomId: string; handoffId: string; status: string; display?: string; canControl: boolean;
+}) {
+  const query = workspaceId ? `?${new URLSearchParams({ workspaceId })}` : "";
+  const url = `/api/collaboration/rooms/${encodeURIComponent(roomId)}/handoffs/${encodeURIComponent(handoffId)}/screen${query}`;
+  return <ComputerPanel url={url} status={status} display={display} room={{ canControl }} />;
+}
+
+interface ComputerPanelProps { url: string; status: string; display?: string; room?: { canControl: boolean } }
+
+function ComputerPanel({ url, status, display, room }: ComputerPanelProps) {
+  const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="min-w-0 rounded-(--radius-card) border border-(--border-1) bg-(--card)">
       <h3 id={titleId} className="flex items-center gap-2 border-b border-(--border-1) px-3 py-2.5 text-sm font-semibold text-(--fg)">
@@ -61,13 +75,14 @@ export function RunComputerPanel({ runId, sessionId, status, display }: { runId:
         Computer
       </h3>
       {status === "running"
-        ? <LiveComputer key={url} url={url} display={display} />
+        ? <LiveComputer key={url} url={url} display={display} room={room} />
         : <p className="p-3 text-xs text-(--muted-foreground-2)">{status === "pending" ? "The screen opens when the approved run starts." : CLOSED}</p>}
     </section>
   );
 }
 
-function LiveComputer({ url, display }: { url: string; display?: string }) {
+function LiveComputer({ url, display, room }: Omit<ComputerPanelProps, "status">) {
+  const mayControl = room?.canControl !== false;
   const streamUrl = url.replace(/\/screen(\?|$)/, "/screen/stream$1");
   const [frame, setFrame] = useState<string | null>(null);
   const [control, setControl] = useState<Control | null>(null);
@@ -88,7 +103,8 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
     closed: boolean;
     queuedInputs: number;
   } | null>(null);
-  const canInput = frame !== null && control === "you" && !changingControl;
+  const inRoom = room !== undefined;
+  const canInput = frame !== null && control === "you" && !changingControl && mayControl;
 
   const post = useCallback((command: Command) => {
     const scope = connection.current;
@@ -120,6 +136,12 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
           if ([404, 410].includes(response.status) || (response.status === 409 && !nextControl) || body?.code === "run_not_running") {
             scope.closed = true;
             setMessage(CLOSED);
+          } else if (inRoom && response.status === 403 && !isShot) {
+            // This person may still watch the room's computer, so the picture stays.
+            scope.control = null;
+            setControl(null);
+            setMessage("You can watch this computer, but you can’t control it.");
+            return false;
           } else if ([401, 403].includes(response.status)) {
             scope.closed = true;
             setMessage("You don’t have access to this screen.");
@@ -156,7 +178,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
     }).finally(() => { if (isInput) scope.queuedInputs--; });
     scope.tail = request;
     return request;
-  }, [url]);
+  }, [url, inRoom]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -196,6 +218,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
         stream?.close();
         streamActive = false;
         streamReady = false;
+        pollingStarted = false;
         return;
       }
       if (!streamActive) startPolling();
@@ -204,7 +227,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
     let streamReady = false;
     let pollingStarted = false;
     const startPolling = () => {
-      if (pollingStarted || streamReady || scope.closed) return;
+      if (pollingStarted || streamReady || scope.closed || document.hidden) return;
       pollingStarted = true;
       void poll();
     };
@@ -213,6 +236,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
       stream.addEventListener("ready", () => {
         streamReady = true;
         streamActive = true;
+        pollingStarted = false;
         window.clearTimeout(timer);
         setMessage("");
       });
@@ -236,9 +260,11 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
         } catch { /* malformed control events are ignored */ }
       });
       stream.addEventListener("error", () => {
-        if (!streamReady && !scope.closed) {
+        // CLOSED means the browser gave up, for example after a refused reconnect.
+        if ((!streamReady || stream?.readyState === 2) && !scope.closed) {
           stream?.close();
           streamActive = false;
+          streamReady = false;
           startPolling();
         } else if (!scope.closed) {
           setMessage("Reconnecting the live screen…");
@@ -307,7 +333,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
         <p role="status" className="text-xs text-(--muted-foreground-2)">
           {message || (control ? CONTROL_LABEL[control] : "Waiting for the live screen…")}
         </p>
-        {frame && control ? (
+        {frame && control && mayControl ? (
           <label className="flex items-center gap-1 text-xs text-(--muted-foreground-2)">
             Manual step
             <select
@@ -324,7 +350,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
             </select>
           </label>
         ) : null}
-        {frame && control ? (
+        {frame && control && mayControl ? (
           <button
             className={BUTTON}
             type="button"
@@ -355,7 +381,9 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
       ) : null}
       {frame ? (
         <p className="text-xs text-(--muted-foreground-2)">
-          {canInput ? "Focus the screen to send clicks, keys, or scroll. Press Done when finished; control also returns after about 60 seconds without input. Authorized run viewers can see the screen; don’t enter passwords, card codes or other secrets." : "This desktop belongs to this run and closes when it ends."}
+          {canInput
+            ? `Focus the screen to send clicks, keys, or scroll. Press Done when finished; control also returns after about 60 seconds without input. ${room ? "Everyone in this room" : "Authorized run viewers"} can see the screen; don’t enter passwords, card codes or other secrets.`
+            : room ? "Everyone in this room can see this computer. It closes when the task ends." : "This desktop belongs to this run and closes when it ends."}
         </p>
       ) : null}
       {canInput ? (

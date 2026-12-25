@@ -1,14 +1,4 @@
-/**
- * SessionsSidebar — Secondary Panel (~265px rounded-xl bordered card).
- *
- * Header row: title "Work" (14px/600) + search icon button.
- * Segmented control: Personal (selected: white pill) | Workspace.
- * Nav rows (34px tall, 14px, 16px icon, gap 12): List (active), Board, Timeline, Organization.
- * Collapsible groups (12px muted label + chevron):
- *   - Waiting on you → "Nothing waiting on you" (waiting-approval / needs-provider)
- *   - Running → "Nothing running" (running / live)
- *   - Recent → "No recent tasks" (everything else)
- */
+/** The `work` variant groups tasks by what waits, runs or is recent. The `sessions` variant is one flat list. */
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import {
   ChevronDown,
@@ -49,7 +39,6 @@ export interface SessionsSidebarProps {
   onToggleCollapse?: () => void;
   isMobileDrawer?: boolean;
 
-  /** Optional customization props */
   variant?: "work" | "sessions";
   title?: string;
   scope?: "personal" | "workspace";
@@ -255,7 +244,6 @@ export function SessionsSidebar({
       className={`w-[265px] min-w-[265px] max-w-[265px] shrink-0 h-full flex flex-col bg-(--sidebar-surface) border border-(--border-1) rounded-xl shadow-none overflow-hidden select-none ${className}`.trim()}
       aria-label={title}
     >
-      {/* Header row: title + search/new thread icon buttons */}
       <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between shrink-0">
         <h2 className="text-[14px] font-semibold text-(--fg)">
           {title}
@@ -288,7 +276,6 @@ export function SessionsSidebar({
         </div>
       </div>
 
-      {/* New thread button in sessions variant */}
       {variant === "sessions" ? (
         <div className="px-3 pb-2 shrink-0">
           <button
@@ -303,7 +290,6 @@ export function SessionsSidebar({
         </div>
       ) : null}
 
-      {/* Inline search bar (revealed when search is active or query is typed, or in sessions variant) */}
       {isSearchOpen || query || variant === "sessions" ? (
         <div className="px-3 pb-2 pt-0.5 shrink-0">
           <div className="relative">
@@ -335,7 +321,6 @@ export function SessionsSidebar({
         </div>
       ) : null}
 
-      {/* Nav list rows: List, Board, Timeline, Organization (work variant only) */}
       {variant !== "sessions" ? (
         <nav className="px-3 flex flex-col gap-0.5 shrink-0" aria-label="Views">
           {NAV_ITEMS.map((item) => {
@@ -360,7 +345,6 @@ export function SessionsSidebar({
         </nav>
       ) : null}
 
-      {/* Body: Full sessions list for sessions variant, or grouped collapsible sections for work variant */}
       {variant === "sessions" ? (
         <div className="flex-1 overflow-y-auto px-2 pb-2">
           {filtered.length === 0 ? (
@@ -421,7 +405,6 @@ export function SessionsSidebar({
       </div>
       )}
 
-      {/* Discrete status footer when the connection has an error */}
       {connectionTone === "error" ? (
         <div className="border-t border-(--border-1) px-3 py-2 flex items-center justify-end text-[12px] text-(--muted-foreground-1) shrink-0 bg-(--surface-subtle)">
           <span className="flex items-center gap-1.5 text-(--destructive-fg)">

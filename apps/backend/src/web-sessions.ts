@@ -3,8 +3,7 @@ import { parseDenAgentName } from "@shiba/shared";
 /**
  * Web-Session routing, lifecycle, and listing/resume primitives.
  *
- * Implements T30/T32 web-session support for safe per-user multiple named
- * WorkOrchestrator sessions.
+ * Each user can have multiple named WorkOrchestrator sessions.
  *
  * Security & Routing Invariants:
  * 1. Base session compatibility: The default orchestrator DO named `userId`
@@ -62,18 +61,11 @@ export interface CreateWebSessionOptions {
   metadata?: Record<string, unknown>;
 }
 
-/**
- * Server-mints a cryptographically secure random session ID (UUIDv4).
- */
 export function mintSessionId(): string {
   return crypto.randomUUID();
 }
 
-/**
- * Validates whether a string is a valid session ID.
- * Accepts "default" (base session) or standard UUID format.
- * Strictly rejects path traversals, control characters, colons, or slashes.
- */
+/** Accepts "default" (base session) or a UUID, so path traversals, control characters, colons and slashes are rejected. */
 export function isValidSessionId(id: string): boolean {
   if (typeof id !== "string") return false;
   if (id === DEFAULT_SESSION_ID) return true;
@@ -92,13 +84,9 @@ export function pruneExpiredWebSessions(
   return sessions.filter((session) => session.updatedAt >= cutoff);
 }
 
-/**
- * Sanitizes a user-supplied session name/title.
- * Trims whitespace, strips non-printable control characters, and limits length.
- */
+/** Strips ASCII control characters, trims, and limits a user-supplied session name to 100 characters. */
 export function sanitizeSessionName(name: unknown): string {
   if (typeof name !== "string") return "";
-  // Strip control characters (ASCII 0-31 and 127)
   let cleaned = "";
   for (const ch of name) {
     const code = ch.codePointAt(0)!;
@@ -107,10 +95,7 @@ export function sanitizeSessionName(name: unknown): string {
   return cleaned.trim().slice(0, 100);
 }
 
-/**
- * Sanitizes and bounds session metadata to prevent resource exhaustion or arbitrary storage.
- * Enforces plain object, primitive values only, key/value length limits, and total byte ceiling.
- */
+/** Bounds session metadata to prevent resource exhaustion or arbitrary storage. */
 export function sanitizeSessionMetadata(
   raw: unknown,
 ): Record<string, unknown> | undefined {
@@ -118,7 +103,6 @@ export function sanitizeSessionMetadata(
   if (typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("Session metadata must be a plain object.");
   }
-  // Check prototype to ensure it is a plain object
   const proto = Object.getPrototypeOf(raw);
   if (proto !== null && proto !== Object.prototype) {
     throw new Error("Session metadata must be a plain object.");
@@ -131,7 +115,7 @@ export function sanitizeSessionMetadata(
   const encoder = new TextEncoder();
   const sanitized: Record<string, unknown> = {};
   for (const [key, value] of entries) {
-    if (typeof key !== "string" || key.trim().length === 0 || key.length > MAX_METADATA_KEY_LENGTH) {
+    if (key.trim().length === 0 || key.length > MAX_METADATA_KEY_LENGTH) {
       throw new Error(`Invalid metadata key: "${key.slice(0, 16)}...".`);
     }
     if (typeof value === "string") {
@@ -265,12 +249,10 @@ export function isAuthorizedSessionAgent(
   if (!agentName || typeof agentName !== "string") return false;
   if (!authenticatedUserId || typeof authenticatedUserId !== "string") return false;
 
-  // Base session compatibility
   if (agentName === authenticatedUserId) {
     return true;
   }
 
-  // Named web session
   if (agentName.startsWith(WEB_SESSION_PREFIX)) {
     const parsed = parseSessionAgentName(agentName);
     if (!parsed) return false;
@@ -286,7 +268,7 @@ export function isAuthorizedSessionAgent(
 }
 
 /**
- * T51: whether this orchestrator DO name is a dashboard surface. The local
+ * Whether this orchestrator DO name is a dashboard surface. The local
  * runtime is operator-initiated from the dashboard only, so this predicate
  * is a positive list of the two dashboard shapes — never a fallthrough:
  *
@@ -318,9 +300,7 @@ export function isDashboardAgentName(agentName: string | undefined): boolean {
   return !agentName.includes(":");
 }
 
-/**
- * Returns the synthetic base session record for a user.
- */
+/** The base session is synthetic: it is never stored in the registry. */
 export function getBaseSessionRecord(userId: string): WebSessionRecord {
   return {
     id: DEFAULT_SESSION_ID,
@@ -332,9 +312,6 @@ export function getBaseSessionRecord(userId: string): WebSessionRecord {
   };
 }
 
-/**
- * Creates and server-mints a new named WebSessionRecord.
- */
 export function createWebSession(
   userId: string,
   options?: CreateWebSessionOptions,
@@ -377,9 +354,6 @@ export function formatSessionList(
   return [baseSession, ...userSessions];
 }
 
-/**
- * Resolves a session by ID for a user.
- */
 export function findSession(
   userId: string,
   storedSessions: WebSessionRecord[],

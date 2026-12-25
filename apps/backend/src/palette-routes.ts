@@ -63,7 +63,7 @@ export async function handlePalette(request: Request, env: Env): Promise<Respons
   let body: unknown;
   try { body = await request.json(); }
   catch { return json({ error: "Invalid JSON." }, 400); }
-  const actorId = typeof body === "object" && body && "actorId" in body ? String((body as { actorId?: unknown }).actorId ?? "") : "";
+  const actorId = typeof body === "object" && body && "actorId" in body ? String(body.actorId ?? "") : "";
   if (!actorId.startsWith("agent:")) return json({ error: "A bot actor is required." }, 400);
   const agent = await getCustomAgentById(env, scope.orgId, actorId.slice("agent:".length));
   if (!agent || (await visibleEmployees(env, scope.workspaceId, scope.userId, [agent])).length === 0) return json({ error: "Bot not found." }, 404);

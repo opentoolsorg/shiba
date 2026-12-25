@@ -4,6 +4,20 @@ import { redactSecrets, shellJoin } from "./security.js";
 import type { SandboxOps } from "./runtime.js";
 
 export const SCREEN_INTAKE_PREFIX = "screen:";
+/** Only the room screen route sends this, after it checked the room, the task and the person. */
+export const ROOM_SCREEN_INTAKE_PREFIX = "room-screen:";
+
+/** A person that the Worker vouched for. `room` says that they came through a shared room. */
+export interface ScreenPerson { kind: "human"; id: string; room: boolean }
+
+export function screenPerson(intake: string | null): ScreenPerson | null {
+  for (const [prefix, room] of [[SCREEN_INTAKE_PREFIX, false], [ROOM_SCREEN_INTAKE_PREFIX, true]] as const) {
+    const id = intake?.startsWith(prefix) ? intake.slice(prefix.length) : "";
+    if (id) return { kind: "human", id, room };
+  }
+  return null;
+}
+
 export const SCREEN_FRAME_BASE64_LIMIT = 500_000;
 const SCREEN_TIMEOUT_MS = 8_000;
 const SCREEN_BATCH_TIMEOUT_MS = 30_000;
@@ -300,13 +314,11 @@ export function validateScreenAction(action: ScreenAction, display?: string | nu
       step === null ||
       typeof step !== "object" ||
       Array.isArray(step) ||
-      (step as { type?: string }).type === undefined ||
-      (step as { type?: string }).type === "steps" ||
-      !["click", "type", "scroll", "key", "shot"].includes((step as { type: string }).type)
+      !["click", "type", "scroll", "key", "shot"].includes(step.type)
     ) {
       throw new ScreenActionError("steps must contain primitive screen actions.");
     }
-    if ((step as { type?: string; elementToken?: unknown }).type === "click" && (step as { elementToken?: unknown }).elementToken !== undefined) {
+    if (step.type === "click" && step.elementToken !== undefined) {
       throw new ScreenActionError("steps clicks must use x/y coordinates.");
     }
     screenActionArgv(step, display);

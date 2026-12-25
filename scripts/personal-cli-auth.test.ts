@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { isSafePersonalApprovalReview, readPersonalAuthMaterial, stagePersonalAuth } from "./link-operator-auth.ts";
-import { inspectStagedPersonalAccount, personalChildEnvironment, probePersonalAccount, runPersonalAuthCommand } from "./personal-cli-auth.ts";
+import { claudeKeychainEnvironment, inspectClaudeKeychainAccount, inspectStagedPersonalAccount, personalChildEnvironment, probePersonalAccount, runPersonalAuthCommand } from "./personal-cli-auth.ts";
 import { assertPersonalConfigurationSafe, assertPersonalEnvelope, personalGitArgs, personalResultForTransfer, personalRunPaths, personalSessionOptions, validatePersonalBinding } from "./personal-execution-guard.ts";
 
 const now = Date.now();
@@ -104,7 +104,7 @@ test("stages selected Codex auth only and returns no raw account or credentials"
   assert.match(result.accountFingerprint, /^[a-f0-9]{64}$/); assert.match(result.authVersion, /^[a-f0-9]{64}$/);
   for (const forbidden of ["FAKE_REFRESH_SECRET", "account-one", "one@example.test", "access_token"]) assert.ok(!JSON.stringify(result).includes(forbidden));
 });
-test("Claude staging retains only nonsecret identity and disables all other cached settings", async (t) => {
+test("Claude staging retains only nonsecret identity and disables all other cached settings", { skip: process.platform !== "linux" && "a login file is used on Linux only" }, async (t) => {
   const { user, run } = await homes(t); await writeAuth(user, "claude-code"); await writeAuth(user);
   await fs.writeFile(path.join(user, ".claude.json"), JSON.stringify({ oauthAccount: { emailAddress: "one@example.test", organizationUuid: "org-one", injected: "secret" }, apiKeyHelper: "bad", mcpServers: { bad: {} } }));
   const material = await stagePersonalAuth(run, user, "claude-code", now);
@@ -112,6 +112,33 @@ test("Claude staging retains only nonsecret identity and disables all other cach
   await assert.rejects(fs.stat(path.join(run, ".codex")));
   const result = await inspectStagedPersonalAccount({ harness: "claude-code", homeDir: run, material, run: fakeStatus, now });
   assert.equal(result.probeMethod, "claude-auth-status");
+});
+test("a Mac asks Claude who is signed in, in the real home, and never reads a login", async () => {
+  const calls = [];
+  const status = { loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty", configDirectory: "/Users/one/.claude", email: "one@example.test", orgId: "org-one", subscriptionType: "team" };
+  const answer = body => async (_command, args, options) => { calls.push({ args, env: options.env }); return { stdout: args[0] === "--version" ? "2.1.355 (Claude Code)" : JSON.stringify(body) }; };
+  const inspect = (body, at = now) => inspectClaudeKeychainAccount({ userHome: "/Users/one", sourceEnv: { PATH: "/bin", ANTHROPIC_API_KEY: "fake", CLAUDE_CONFIG_DIR: "/other" }, run: answer(body), now: at });
+  const first = await inspect(status);
+  assert.equal(first.probeMethod, "claude-auth-status");
+  assert.ok(!JSON.stringify(first).includes("one@example.test"));
+  assert.deepEqual(calls[1].args, ["--safe-mode", "--setting-sources", "", "auth", "status", "--json"]);
+  assert.equal(calls[1].env.HOME, "/Users/one"); assert.equal(calls[1].env.USER, os.userInfo().username);
+  for (const key of ["ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR"]) assert.equal(claudeKeychainEnvironment("/Users/one", { [key]: "x" })[key], undefined);
+  // A token refresh keeps the approval. Another account does not.
+  assert.equal((await inspect(status, now + 1000)).authVersion, first.authVersion);
+  assert.notEqual((await inspect({ ...status, email: "two@example.test" })).accountFingerprint, first.accountFingerprint);
+  for (const change of [{ loggedIn: false }, { authMethod: "api_key" }, { apiProvider: "bedrock" }, { subscriptionType: null }, { configDirectory: "/other" }]) await assert.rejects(inspect({ ...status, ...change }), /unavailable/);
+});
+test("a Claude task in the real home ignores personal settings and always asks", async () => {
+  const flags = platform => personalSessionOptions("claude-code", platform).binArgs;
+  const mac = flags("darwin"), value = name => mac[mac.indexOf(name) + 1];
+  assert.equal(value("--setting-sources"), "");
+  assert.deepEqual(JSON.parse(value("--settings")).permissions.ask, ["Bash", "Edit", "Write", "NotebookEdit"]);
+  assert.ok(mac.includes("--no-session-persistence"));
+  assert.ok(!flags("linux").includes("--settings"));
+  const review = command => JSON.stringify({ version: 1, provider: "claude", method: "can_use_tool", payload: { request: { tool_name: "Bash", input: { command } } } });
+  assert.equal(await isSafePersonalApprovalReview(review("npm test"), "/none", "claude-code", {}, { loginFile: false }), true);
+  assert.equal(await isSafePersonalApprovalReview(review("echo sk-ant-oat01-abcdefghijkl"), "/none", "claude-code", {}, { loginFile: false }), false);
 });
 test("rejects symlinked credential files, expired login, API-key login, and changed staged bytes", async (t) => {
   const { user, run, root } = await homes(t); await writeAuth(user);

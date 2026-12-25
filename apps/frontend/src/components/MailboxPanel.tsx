@@ -1,18 +1,4 @@
-/**
- * MailboxPanel — Secondary contextual panel (~265px) for Mailbox / Email.
- *
- * Header: "Mailbox" (14px/600) + Search action + Compose / New draft action.
- * Scope switch: Personal | Workspace.
- * Folders:
- *   - Inbox (real email count)
- *   - Unread (real unread count)
- *   - Sent (real outbound count)
- *   - Drafts (real drafts count)
- *   - Queued for approval (real queued count)
- * Mailboxes group:
- *   - Lists the mailboxes passed in by the app.
- * The panel never fetches; the app gates the data on private access.
- */
+/** The panel beside Mailbox. The panel never fetches; the app gates the data on private access. */
 import type { JSX } from "react";
 import {
   AtSign,
@@ -31,7 +17,6 @@ import {
   PanelGroup,
   PanelIconButton,
   PanelNavItem,
-  type Scope,
 } from "./ui/ContextPanel";
 
 export interface MailboxCounts {
@@ -115,7 +100,6 @@ export function MailboxPanel({
         </>
       }
     >
-      {/* Folders navigation */}
       <div className="flex flex-col gap-0.5">
         <PanelNavItem
           icon={Inbox}
@@ -154,7 +138,6 @@ export function MailboxPanel({
         />
       </div>
 
-      {/* Registered Mailboxes */}
       <PanelGroup
         label="Mailboxes"
         emptyText="No mailboxes registered"

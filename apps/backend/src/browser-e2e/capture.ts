@@ -1,5 +1,5 @@
 /**
- * Phase 3 — agent-authored browser E2E via Workers Browser Rendering (CDP).
+ * Agent-authored browser E2E via Workers Browser Rendering (CDP).
  * Plans live in `.shiba/browser-e2e.json` (or `shiba-browser-e2e.json`);
  * when missing, a minimal smoke plan runs. Evidence (frame PNGs + manifest)
  * is stored in R2 and linked from the published PR body.
@@ -44,7 +44,6 @@ async function readPlanFromWorkdir(
       const parsed = parseBrowserE2ePlan(JSON.parse(result.stdout));
       if (parsed.plan) return parsed.plan;
     } catch {
-      continue;
     }
   }
   return null;

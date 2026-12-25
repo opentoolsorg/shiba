@@ -24,7 +24,7 @@ function projectDto(
     name: String(row.name),
     ...(typeof row.created_by === "string" ? { createdBy: row.created_by } : {}),
     createdAt: Number(row.created_at),
-    ...(counts ? counts : {}),
+    ...counts,
   };
 }
 

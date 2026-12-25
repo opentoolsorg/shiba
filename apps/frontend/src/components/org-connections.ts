@@ -25,7 +25,6 @@ export interface SaveModelResponse {
 }
 
 export interface UseOrgConnectionsResult {
-  // Sandbox connection state
   runnerUrl: string;
   setRunnerUrl: (val: string) => void;
   runnerToken: string;
@@ -42,7 +41,6 @@ export interface UseOrgConnectionsResult {
   testSandbox: () => Promise<TestResult>;
   saveSandbox: () => Promise<SaveSandboxResponse>;
 
-  // Model key connection state
   modelProvider: ModelProvider;
   setModelProvider: (val: ModelProvider) => void;
   modelApiKey: string;
@@ -59,7 +57,6 @@ export interface UseOrgConnectionsResult {
 }
 
 export function useOrgConnections(): UseOrgConnectionsResult {
-  // Sandbox state
   const [runnerUrl, setRunnerUrl] = useState("");
   const [runnerToken, setRunnerToken] = useState("");
   const [runnerBackend, setRunnerBackend] = useState<RunnerBackend>("e2b");
@@ -74,7 +71,6 @@ export function useOrgConnections(): UseOrgConnectionsResult {
     token: string;
   } | null>(null);
 
-  // Model key state
   const [modelProvider, setModelProvider] = useState<ModelProvider>("anthropic");
   const [modelApiKey, setModelApiKey] = useState("");
   const [modelConfigured, setModelConfigured] = useState(false);

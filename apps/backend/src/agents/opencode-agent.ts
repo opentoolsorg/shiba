@@ -62,7 +62,7 @@ import type { RunSignal } from "@shiba/shared";
 import { boundTail, parseGitHubRepoUrl, redactSecrets } from "../security.js";
 import { captureBrowserE2eEvidence, formatBrowserE2ePrSection } from "../browser-e2e/capture.js";
 import { captureRunPreview } from "../screenshot.js";
-import { guardRunEnvLeak, openRunEnv, runEnvDiffLeakName, runEnvScrubber } from "../run-env-seal.js";
+import { guardRunEnvLeak, openRunEnv, runEnvDiffLeakName, runEnvLeakName, runEnvScrubber } from "../run-env-seal.js";
 import { openRunAttachment } from "../run-attachments.js";
 import { assertChildDispatchAuthorized } from "../child-dispatch.js";
 import { createSlackRunProgress } from "../slack.js";
@@ -81,6 +81,7 @@ import { isQuietRoutine } from "../routine-outcome.js";
 import { recordBlockedWrite } from "../dry-run.js";
 import { DASHBOARD_ORG_ID } from "../org-request-auth.js";
 import { saveRunComputerRecording, saveRunComputerScreenshot } from "../run-computer-output.js";
+import { type EmployeeFileChanges, employeeFileBytes, EmployeeFilesError, type EmployeeFilesRef, loadEmployeeFiles, saveEmployeeFiles } from "../employee-files.js";
 import { log } from "../obs/log.js";
 
 export async function pinSandboxEgress(
@@ -158,8 +159,8 @@ export function createSandboxOps(
     },
     async gitCheckout(repoUrl, opts) {
       // The clone runs before anything else, so it is where this run's egress
-      // is pinned down: the selected harness's hosts only (T22), and the
-      // GitHub credential scoped to this one repo (B6). The pin + clone pair
+      // is pinned down: the selected harness's hosts only, and the GitHub
+      // credential scoped to this one repo. The pin + clone pair
       // is one retried unit — a half-pinned sandbox must not be reused.
       await withRetry(HARNESS_RETRY, async () => {
         await pinSandboxEgress(env, sandboxId, repoUrl, egressHosts, egressOverrides, selection, registry);
@@ -210,7 +211,7 @@ export function createSandboxOps(
 }
 
 /**
- * T51: the production LocalDispatchClient — adapter requests ride the
+ * The production LocalDispatchClient — adapter requests ride the
  * intra-deployment DO stub; the bearer-token front door is for the
  * operator daemon only, so these calls carry no credential.
  */
@@ -324,7 +325,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
         let executionInput: CodingTaskInput | undefined;
         let runTrace: RunTracer | undefined;
         let recovering = false;
-        // T42: the adapter and the publish step append milestones here;
+        // The adapter and the publish step append milestones here;
         // the result envelope carries them back to the orchestrator.
         const runSignals: RunSignal[] = [];
         const noteSignal = (kind: RunSignal["kind"], detail?: string) => {
@@ -392,25 +393,29 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           if (input.publishPullRequest && input.deferPullRequestPublish !== true && !input.routineRun?.dryRun && !this.env.GITHUB_TOKEN) {
             throw new Error("publishPullRequest was requested but GITHUB_TOKEN is not configured.");
           }
-          // The approval froze the harness (and model) for this run. The
-          // deployment default is only the fallback for pre-harness inputs.
           slackProgress = await createSlackProgress(this.env, input);
           let result: CodingTaskResult;
           let computerScreenshot: string | undefined;
           let computerRecording: string | undefined;
+          const employeeFilesRef: EmployeeFilesRef | undefined = input.employeeFiles && input.customAgentId && input.initiatorUserId
+            ? { orgId: input.orgId ?? DASHBOARD_ORG_ID, employeeId: input.customAgentId, ownerId: input.initiatorUserId } : undefined;
+          let employeeFileChanges: EmployeeFileChanges | undefined;
+          let employeeFilesLeak = false;
           if (verifyStandinEnabled(this.env)) {
             result = await runVerifyStandInTask(input, emit);
           } else {
+            // The approval froze the harness (and model) for this run. The
+            // deployment default is only the fallback for pre-harness inputs.
             const harness = resolveHarness(input.harness ?? this.env.AGENT_HARNESS, this.env);
             if (input.computer) {
               const issue = runComputerCredentialIssue(harness.name, input);
               if (issue) throw new Error(issue);
             }
-            // T48: subscription-authed harnesses must have a succeeded auth
+            // Subscription-authed harnesses must have a succeeded auth
             // flow before a container spins up — assert at the admission seam,
             // after the harness is resolved, before any sandbox work starts.
             await assertHarnessAuthorized(this.env, harness, input);
-            // T51: only the runtime frozen on the approved envelope may run.
+            // Only the runtime frozen on the approved envelope may run.
             // The deployment RUNTIME default never upgrades an absent field to local.
             const runtimeName = input.runtime ?? "sandbox";
             if (runtimeName === "local" && input.runtime !== "local") {
@@ -461,7 +466,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
                 };
               }
             }
-            // T68: a wrong owner or digest fails to open — the run fails rather than running unapproved env.
+            // A wrong owner or digest fails to open — the run fails rather than running unapproved env.
             const runEnv =
               runInput.envSealed === undefined
                 ? undefined
@@ -532,6 +537,14 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
                     exportComputerRecording: async (recordingBase64) => { computerRecording = recordingBase64; },
                   }
                 : {}),
+              ...(employeeFilesRef ? {
+                loadEmployeeFiles: () => loadEmployeeFiles(this.env, employeeFilesRef),
+                onEmployeeFiles: (changes: EmployeeFileChanges) => {
+                  employeeFileChanges = changes;
+                  employeeFilesLeak = runEnv !== undefined && changes.files.some((file) =>
+                    runEnvLeakName(new TextDecoder().decode(employeeFileBytes(file)), runEnv) !== undefined);
+                },
+              } : {}),
               // T44: an oversize diff lands in R2 instead of being truncated
               // away — the settle receipt carries this key.
               exportDiff: async (diff) => {
@@ -546,9 +559,8 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             }), signal);
             if (runEnv !== undefined) result = guardRunEnvLeak(result, runEnv);
             if (input.role === "reviewer" && result.status === "completed") {
-              const rawFindings = (result as CodingTaskResult & { findings?: unknown }).findings;
               const envelope = parseReviewEnvelope(
-                rawFindings !== undefined ? { summary: result.summary, findings: rawFindings } : result.summary,
+                result.findings !== undefined ? { summary: result.summary, findings: result.findings } : result.summary,
               );
               if (!envelope.findingsPresent || envelope.rejected > 0) {
                 result = {
@@ -650,6 +662,13 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
             }
             noteSignal("pr.opened", pullUrl);
           }
+          // Last: a task that failed above must not change what the employee keeps.
+          if (employeeFilesRef && result.status === "completed" && !verifyStandinEnabled(this.env)) {
+            const note = employeeFilesLeak
+              ? "The employee's saved files did not change: one contains the value of an approved environment variable."
+              : await this.keepEmployeeFiles(employeeFilesRef, employeeFileChanges, input.runId ?? input.sandboxId, signal);
+            if (note) result = { ...result, summary: `${result.summary}\n\n${note}` };
+          }
           const safeResult = this.uiResult(result);
           const quiet = isQuietRoutine({ routineRun: input.routineRun, routineOutcome: safeResult.routineOutcome, status: safeResult.status === "completed" ? "completed" : "error" });
           if (!quiet) await slackProgress?.finish(safeResult.status === "completed" ? "completed" : "error",
@@ -677,7 +696,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           if (verifyStandinEnabled(this.env) && isReviewerStandIn(input)) {
             finalText = formatStandInReviewOutput({
               ...safeResult,
-              findings: (result as CodingTaskResult & { findings?: unknown[] }).findings ?? [],
+              findings: result.findings ?? [],
             });
           } else {
             finalText = formatAgentResult({
@@ -694,11 +713,13 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           }
           if (safeResult.status === "completed" && !signal?.aborted &&
               input.initiatorUserId && input.runRoom?.ownerId === input.initiatorUserId) {
+            // Files name a team by its workspace id, without the prefix that a run uses.
+            const workspaceId = (input.orgId ?? DASHBOARD_ORG_ID).replace(/^team:/, "");
             if (computerScreenshot) {
               await saveRunComputerScreenshot(this.env, {
                 screenshotBase64: computerScreenshot,
                 userId: input.initiatorUserId,
-                workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
+                workspaceId,
                 runId: input.runRoom.runId,
               }).catch(() => undefined);
             }
@@ -706,7 +727,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
               await saveRunComputerRecording(this.env, {
                 recordingBase64: computerRecording,
                 userId: input.initiatorUserId,
-                workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
+                workspaceId,
                 runId: input.runRoom.runId,
               }).catch(() => undefined);
             }
@@ -750,6 +771,23 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
       },
     });
     return createUIMessageStreamResponse({ stream });
+  }
+
+  /** Saves what the task changed. Returns what the person must know: a finished task stays finished when this fails. */
+  private async keepEmployeeFiles(
+    ref: EmployeeFilesRef, changes: EmployeeFileChanges | undefined, runId: string, signal: AbortSignal | undefined,
+  ): Promise<string | undefined> {
+    const lost = "The employee's saved files did not change:";
+    if (!changes) return `${lost} the changes of this task could not be read.`;
+    try {
+      await saveEmployeeFiles(this.env, ref, changes, runId, signal);
+    } catch (error) {
+      log.warn("employee_files_not_saved", { runId, error: error instanceof Error ? error.message : String(error) });
+      return `${lost} ${error instanceof EmployeeFilesError ? error.message : "the save failed."}`;
+    }
+    return changes.skipped.length > 0
+      ? `These files were not kept for the next task: ${changes.skipped.slice(0, 5).join(", ")}. A link, a hidden or unusual name, or a file over 1 MB cannot be kept.`
+      : undefined;
   }
 
   /** T68: set once the run's sealed env opens; every safeText output passes through it. */
@@ -811,7 +849,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
       throw new Error("Publishing requires the exact captured base revision.");
     }
     signal?.throwIfAborted();
-    // T33: render the finished workdir through the preview port and screenshot
+    // Render the finished workdir through the preview port and screenshot
     // it BEFORE the PR is written so the links land in the body. captureRunPreview
     // is fail-safe — it returns null rather than throwing, so a Browser Rendering
     // or sandbox problem can never lose a publish.
@@ -827,10 +865,10 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
       "",
       `Sandbox: ${input.sandboxId}`,
     ];
-    // T46 proof section: a reviewer verifies from the PR body without reading
+    // Proof section: a reviewer verifies from the PR body without reading
     // the diff line by line. The stored screenshot is the durable proof; the
     // tokenized exposePort URL is a bearer credential and never leaves the
-    // Worker (T33). When no capture exists (no servable app), the body says
+    // Worker. When no capture exists (no servable app), the body says
     // so instead of implying proof that isn't there.
     if (capture?.screenshotUrl) bodyLines.push("", `[Preview screenshot](${capture.screenshotUrl})`);
     else bodyLines.push("", "No preview captured — this change has no servable app; verify via the diff and test evidence.");

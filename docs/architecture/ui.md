@@ -106,7 +106,7 @@ sections that work for a team. A direct link to an advanced section always opens
 direct link to a personal section in a team shows the personal-workspace notice. An invited person has no
 personal workspace, so the notice says that only the person who runs this Shiba can open the page, and has no
 button. Account, Notifications and Appearance belong to the person and open in every team. Some sections have no link
-of their own: Billing, Usage and Providers mark AI and spending, and Slack import marks Slack and Teams.
+of their own: Billing, Usage and Providers mark AI and spending, and `slack-import` marks Slack and Teams.
 
 Settings pages are addressable today as `/settings/?section=<id>`. A bare `/settings/` opens General. Six sections read
 real state in the scope the app is in (`components/settings/`): `workspace`, `members`,
@@ -446,9 +446,12 @@ These rules hold for every read and change:
   to keep, so it shows the error.
 - **A late answer.** An answer belongs to the workspace that its request started in. Check that before you
   store it (`put` in `work-mutations.ts`).
-  The same holds for the open item: `ProjectsView`, `PagesView` and `InboxTab` drop an answer for an item that is
-  no longer open, and the page shows only the selected one. A settings card gets a `key` with the workspace. Two
-  cards beside each other need different keys.
+  The same holds for the open item: `InboxTab` drops an answer for an item that is no longer open. A settings card
+  gets a `key` with the workspace. Two cards beside each other need different keys.
+- **React Query.** `ProjectsView` and `PagesView` read through `src/query-client.ts`, which holds the two rules above
+  for them. The key of a query starts with the workspace and ends with the item, so a late answer cannot reach another
+  item. A change goes through `useChange`, which then reads the page again. Give `queryClient` to `useQuery` as the
+  second argument: there is no provider, so the first page does not load the library.
 - **Unsaved text.** A page that saves after a pause also saves when it closes (`saveOnLeave` in
   `NotesEditor.tsx`). A card with two forms updates only the form that the person saved.
 

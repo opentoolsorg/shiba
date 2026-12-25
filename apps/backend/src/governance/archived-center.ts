@@ -52,8 +52,8 @@ export async function listArchivedCenter(
   const tasks = await safeQuery(() =>
     env
       .AGENT_AUDIT!.prepare(
-        `SELECT task_id AS resourceId, title, archived_at AS archivedAt
-     FROM team_work_tasks WHERE tenant_id=? AND workspace_id=? AND archived_at IS NOT NULL LIMIT 50`,
+        `SELECT task_id AS resourceId, title, updated_at AS archivedAt
+     FROM team_work_tasks WHERE tenant_id=? AND workspace_id=? AND archived=1 AND status<>'proposed' ORDER BY updated_at DESC LIMIT 50`,
       )
       .bind(COLLAB_TENANT_ID, workspaceId)
       .all<{ resourceId: string; title: string; archivedAt: number }>(),
@@ -64,7 +64,8 @@ export async function listArchivedCenter(
       resourceId: row.resourceId,
       title: row.title,
       archivedAt: row.archivedAt,
-      restoreSupported: true,
+      // No route restores a task yet.
+      restoreSupported: false,
     });
   }
   const agents = await safeQuery(() =>

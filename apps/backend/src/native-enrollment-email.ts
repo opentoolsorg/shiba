@@ -86,3 +86,21 @@ export async function sendWorkspaceInvitationEmail(
   await requireAccepted(env, outboxId);
   return true;
 }
+
+/** True when the mail was sent or a queue owns it. False means the inviter has to share the link. */
+export async function sendGuestInvitationEmail(
+  env: Env,
+  input: { email: string; token: string; inviter: string; itemName: string },
+): Promise<boolean> {
+  const config = nativeEnrollmentEmailConfiguration(env);
+  if (!config) return false;
+  // The name goes into the subject, and a mail service refuses a subject that is long or has a line break.
+  const itemName = [...input.itemName.replace(/\s+/g, " ").trim()].slice(0, 100).join("");
+  const outboxId = await enqueueTransactionalEmail(env, {
+    kind: "guest_invitation",
+    to: input.email,
+    meta: { url: `${config.origin}/guest/#${input.token}`, inviter: input.inviter, itemName },
+  });
+  await requireAccepted(env, outboxId);
+  return true;
+}

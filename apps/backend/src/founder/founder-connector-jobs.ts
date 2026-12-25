@@ -37,7 +37,6 @@ export async function assertFounderConnectorStorage(env: Env) {
 }
 function contract(row: JobRow): FounderConnectorContract { return JSON.parse(row.contract_json) as FounderConnectorContract; }
 function binding(row: JobRow): WorkspaceActionBinding { return JSON.parse(row.binding_json) as WorkspaceActionBinding; }
-function manager(row: JobRow): WorkspaceNativeMember { return { workspaceId: row.workspace_id, userId: row.owner_id, accountId: row.owner_account_id, role: row.member_role, version: row.member_version, joinedAt: 0 }; }
 function sourceGuard(row: JobRow) {
   const action = workspaceActionSourceGuard(binding(row));
   return { sql: `${action.sql} AND EXISTS (SELECT 1 FROM skills s JOIN skill_versions v ON v.skill_id=s.id AND v.version=s.version

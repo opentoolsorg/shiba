@@ -48,5 +48,6 @@ export function integrationRecommendedForRole(
   if (catalogId && recommended.includes(catalogId)) return true;
   if (!item) return false;
   return INTEGRATION_CATALOG.some((entry) => recommended.includes(entry.id) &&
-    (entry.id === item.id || entry.id === item.providerKey || entry.openConnectorServiceIds?.includes(item.providerKey)));
+    (entry.id === item.id || entry.id === item.providerKey || entry.openConnectorServiceIds?.includes(item.providerKey) ||
+      entry.composioServiceIds?.includes(item.providerKey)));
 }

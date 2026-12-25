@@ -3,6 +3,7 @@ import { INTEGRATION_OUTCOME_UNKNOWN_CODE, type IntegrationProviderExecuteRespon
 import { z } from "zod";
 import type { Env } from "./env.js";
 import { ToolNotSentError, type ToolRegistry } from "./mcp-gateway.js";
+import { jsonResult } from "./mcp-tool-result.js";
 import { dispatchEmployeeToolForPrincipal } from "./employee-tool-routes.js";
 import { wrapUntrusted } from "./mailbox-store.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
@@ -24,9 +25,6 @@ export function integrationToolInput(name: string, args: unknown): boolean {
 }
 export const OUTCOME_UNKNOWN = { code: INTEGRATION_OUTCOME_UNKNOWN_CODE,
   guidance: "This action may have gone through. Do not send it again. Check the app first, or ask the person to check it." };
-function result(payload: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
-}
 /** App text reaches the model only under the untrusted label. Status fields stay plain because the gateway reads them. */
 function labelAppText({ output, error, ...rest }: IntegrationProviderExecuteResponse): Record<string, unknown> {
   return {
@@ -62,13 +60,13 @@ export function registerIntegrationTools(registry: ToolRegistry, env: Env, owner
         // The public receipt must repeat the unknown outcome of the employee call, also on a replay.
         const unknown = !isSearch && receipt?.status === "unknown_outcome";
         if (unknown) Object.assign(body, OUTCOME_UNKNOWN);
-        return { ...result(body), ...(!response.ok || nested?.isError || unknown ? { isError: true } : {}) };
+        return { ...jsonResult(body), ...(!response.ok || nested?.isError || unknown ? { isError: true } : {}) };
       }
       if (isSearch) await revalidate?.();
       const provider = getIntegrationProvider(env);
       if (!provider.searchActions) throw new Error("Action discovery is unsupported by this provider.");
       const toolkitSlug = String(args.toolkitSlug);
-      if (isSearch) return result({ actions: await provider.searchActions({ userId: owner, toolkitSlug,
+      if (isSearch) return jsonResult({ actions: await provider.searchActions({ userId: owner, toolkitSlug,
         query: typeof args.query === "string" ? args.query : undefined, limit: typeof args.limit === "number" ? args.limit : 20 }) });
       if (!provider.executeTool) throw new Error("Action execution is unsupported by this provider.");
       try {
@@ -83,7 +81,7 @@ export function registerIntegrationTools(registry: ToolRegistry, env: Env, owner
       }
       const output = await provider.executeTool({ userId: owner, toolkitSlug, toolSlug: String(args.toolSlug), arguments: args.arguments as Record<string, unknown>, approvedConnectionId,
         ...(revalidate ? { beforeDispatch: revalidate } : {}), ...(signal ? { signal } : {}), ...(approvedUntil !== undefined ? { approvedUntil } : {}) });
-      return { ...result({ ...labelAppText(output), ...(output.code === INTEGRATION_OUTCOME_UNKNOWN_CODE ? OUTCOME_UNKNOWN : {}) }), ...(!output.ok ? { isError: true } : {}) };
+      return { ...jsonResult({ ...labelAppText(output), ...(output.code === INTEGRATION_OUTCOME_UNKNOWN_CODE ? OUTCOME_UNKNOWN : {}) }), ...(!output.ok ? { isError: true } : {}) };
     }, {
       description: isSearch ? "Search actions on an employee-authorized connection. Requires employeeId and toolkitSlug. If pending approval, retry the same search with the returned readRequestId after approval. Omit the ID for a new search." : "Request an integration action using employee grants. The action runs at once when the employee has the Auto level for app actions. On Ask, it waits for a person to approve these exact arguments; retry after approval. On Auto, kinds that the employee settings hold, such as money and deletes, still wait. Optional account names the owner's account nickname (for example \"work Gmail\"); the call is refused unless the granted account has that nickname.",
       inputSchema: (isSearch ? publicSearch : execute).shape,

@@ -2,6 +2,7 @@ import type { Env } from "../env.js";
 import { enqueue } from "../platform/queues.js";
 import { redactSecrets } from "../security.js";
 import { buildDeliveryHeaders, signWebhookPayload } from "./signing.js";
+import { validateWebhookDestination } from "./ssrf.js";
 import { getDelivery, subscriptionSecret, updateDeliveryAttempt } from "./store.js";
 import type { WebhookQueueMessage } from "./types.js";
 
@@ -40,6 +41,9 @@ export async function executeWebhookDelivery(env: Env, message: WebhookQueueMess
   const headers = buildDeliveryHeaders(signature, delivery.id, delivery.event);
   let response: Response;
   try {
+    // A saved address can be older than the rule that refuses it now.
+    const destination = validateWebhookDestination(sub.url);
+    if (!destination.ok) throw new Error(destination.reason);
     response = await fetch(sub.url, { method: "POST", headers, body });
   } catch (error) {
     const detail = redactSecrets(error instanceof Error ? error.message : String(error));

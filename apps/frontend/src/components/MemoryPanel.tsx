@@ -1,15 +1,4 @@
-/**
- * MemoryPanel — Secondary contextual panel (~265px) for Durable Agent Memory.
- *
- * Header: "Memory" (14px/600) + Search action + Sync action.
- * Nav:
- *   - Banked Facts (Memory DO facts count)
- *   - Sources (private uploaded/noted memory sources count)
- *   - Recorded Sessions (Memory DO recorded sessions count)
- * Projects group:
- *   - Lists the projects passed in by the app; hidden when there are none.
- *     The panel never fetches.
- */
+/** The panel beside Memory. The app passes in the counts and projects; the panel never fetches. */
 import type { JSX } from "react";
 import { BookOpen, Brain, Database, FolderGit2, History, Network, RefreshCw, Search } from "lucide-react";
 import {
@@ -17,7 +6,6 @@ import {
   PanelGroup,
   PanelIconButton,
   PanelNavItem,
-  type Scope,
 } from "./ui/ContextPanel";
 
 export interface MemoryCounts {
@@ -85,7 +73,6 @@ export function MemoryPanel({
         </>
       }
     >
-      {/* Primary Nav Sections */}
       <div className="flex flex-col gap-0.5">
         <PanelNavItem
           icon={Brain}
@@ -122,7 +109,6 @@ export function MemoryPanel({
         />
       </div>
 
-      {/* Projects / Collections */}
       {projects.length > 0 ? (
         <PanelGroup label="Projects" emptyText="No projects saved" defaultOpen={true}>
           {projects.map((proj) => {

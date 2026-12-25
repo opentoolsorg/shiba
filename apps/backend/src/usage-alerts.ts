@@ -11,6 +11,7 @@
  * balance, a limit or a run.
  */
 import { USAGE_ALERT_THRESHOLDS } from "@shiba/shared";
+import { sha256Hex } from "./agent-tokens.js";
 import { flag } from "./config/flags.js";
 import type { Env } from "./env.js";
 import { COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID } from "./collaboration-store.js";
@@ -136,11 +137,6 @@ export function usageAlertMessage(reading: UsageReading, threshold: number): { t
   };
 }
 
-async function hashHex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 /**
  * Claims every threshold the reading reached and, when any claim is new,
  * sends one alert naming the highest. Returns the threshold sent, if any.
@@ -159,7 +155,7 @@ export async function raiseUsageAlert(
   const highest = thresholds.at(-1);
   if (fresh === null || highest === undefined) return null;
   const { title, body } = usageAlertMessage(reading, highest);
-  const entityId = `usage_${(await hashHex(`${input.subject}:${reading.source}:${reading.period}:${highest}`)).slice(0, 24)}`;
+  const entityId = `usage_${(await sha256Hex(`${input.subject}:${reading.source}:${reading.period}:${highest}`)).slice(0, 24)}`;
   const metadata = { source: reading.source, threshold: highest, period: reading.period, runOutAt: reading.runOutAt };
   for (const userId of audience.userIds) {
     await createWorkspaceNotification(env, {

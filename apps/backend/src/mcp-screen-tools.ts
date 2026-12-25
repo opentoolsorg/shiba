@@ -1,10 +1,9 @@
-// Computer-use tools for external agents (PLAN-V2-NEXT): drive a running
+// Computer-use tools for external agents: drive a running
 // run's sandbox screen — click, type, scroll, key, screenshot. Each call
 // forwards one typed action to the orchestrator's /api/runs/<id>/screen
 // route; the DO is the serialization point (live-run check, exec
 // allowlist, signal receipts). `screen_run_steps` batches validated
 // primitive actions into one serialized desktop operation.
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orchestratorFor } from "./platform/do-resolver.js";
 import { orgIdForRecord, type TokenRecord } from "./agent-tokens.js";
 import {
@@ -18,14 +17,8 @@ import {
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { signInternalRequest } from "./edge-identity.js";
-
+import { jsonResult } from "./mcp-tool-result.js";
 import type { ToolRegistry } from "./mcp-gateway.js";
-
-
-export function jsonResult(payload: Record<string, unknown>, isError = false): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload, ...(isError ? { isError: true as const } : {}) };
-}
-
 
 export async function orchestratorScreen(
   env: Env,
@@ -68,9 +61,9 @@ export function registerScreenTools(registry: ToolRegistry, env: Env): void {
             type: "click",
             x: args.x,
             y: args.y,
-            ...(args.button !== undefined ? { button: args.button } : {}),
-            ...(args.risk !== undefined ? { risk: args.risk } : {}),
-            ...(args.confirm !== undefined ? { confirm: args.confirm } : {}),
+            button: args.button,
+            risk: args.risk,
+            confirm: args.confirm,
           },
           ctx.principal,
         ),

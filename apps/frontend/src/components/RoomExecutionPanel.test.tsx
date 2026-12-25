@@ -48,6 +48,20 @@ describe("RoomExecutionPanel membership-bound replay", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it.each([true, false])("shows the computer of a running task, with control %s", async (canControl) => {
+    const workspaceId = `ws_${"c".repeat(24)}`;
+    fetchMock.mockImplementation(async (input) => String(input).includes("/live")
+      ? response([], { computer: { canControl } })
+      : Response.json({ ok: true, control: "agent", screenshotBase64: "iVBORw0KGgo=" }));
+    render(<RoomExecutionPanel {...props} workspaceId={workspaceId} />);
+    await flush();
+    await flush();
+    expect(screen.getByRole("heading", { name: "Computer" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Live view of the run desktop" })).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([path]) => path)).toContain(`/api/collaboration/rooms/${ROOM}/handoffs/${HANDOFF}/screen?workspaceId=${workspaceId}`);
+    expect(screen.queryByRole("button", { name: "Take control" }) !== null).toBe(canControl);
+  });
+
   it("drains pages in order and only displays complete diff snapshots, including an empty replacement", async () => {
     fetchMock.mockResolvedValueOnce(response([
       frame(1, { kind: "diff", data: "first", reset: true, complete: true }),

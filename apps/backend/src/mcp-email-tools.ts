@@ -1,5 +1,5 @@
 /**
- * Email MCP tools (megaplan task 6): the fifteen-tool agentic-inbox
+ * Email MCP tools: the fifteen-tool agentic-inbox
  * surface registered on the gateway's {@link ToolRegistry}.
  *
  * Routing: one `Mailbox` DO stub per registered address owns that
@@ -12,13 +12,13 @@
  * without touching data, and id collisions across instances are
  * impossible, so the single 2xx hit is authoritative.
  *
- * Two megaplan constraints bind every response:
+ * Two constraints bind every response:
  * - Prompt-injection wrapping: any received email body goes back through
  *   {@link wrapUntrusted} (untrusted text + security notice + per-link
  *   flags). List/search rows carry no body at all.
  * - Approval gate: `send_email`, `send_reply`, and `delete_email` never
  *   execute — they freeze the request into {@link queueEmailApproval}
- *   and answer `pending_approval`. The T7 executor releases the frozen
+ *   and answer `pending_approval`. The approval executor releases the frozen
  *   payload verbatim; callers can't rewrite it at release time. A draft
  *   sent for approval is locked to `queued` through the store's
  *   send-path seam (`POST /drafts/:id/queue`) BEFORE its approval is
@@ -33,7 +33,6 @@
  * principal must not hold it, while `delete_email` remains the
  * approval-gated hard delete.
  */
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { orgIdForRecord, type Scope } from "./agent-tokens.js";
 import {
@@ -61,6 +60,7 @@ import {
   extractVerificationSignals,
 } from "./mailbox-verification.js";
 import type { ToolRegistry } from "./mcp-gateway.js";
+import { jsonResult } from "./mcp-tool-result.js";
 import { InputError } from "./security.js";
 import { log } from "./obs/log.js";
 
@@ -89,10 +89,6 @@ const nonEmptyField = (field: string) =>
     .string()
     .min(1, `${field} must be a non-empty string.`)
     .refine((v) => v.trim() !== "", `${field} must be a non-empty string.`);
-
-// ---------------------------------------------------------------------------
-// DO plumbing
-// ---------------------------------------------------------------------------
 
 interface StubTarget {
   /** `null` = the shared registry instance. */
@@ -162,10 +158,6 @@ function jsonPatch(body: unknown): RequestInit {
 
 const DIRECTORY: StubTarget = { mailbox: null };
 const perMailbox = (address: string): StubTarget => ({ mailbox: address });
-
-// ---------------------------------------------------------------------------
-// Registry + probe helpers
-// ---------------------------------------------------------------------------
 
 async function listMailboxes(env: Env, principal: string): Promise<MailboxRecord[]> {
   const body = await stubJson<{ mailboxes: MailboxRecord[] }>(
@@ -240,17 +232,6 @@ async function findDraft(
   return hit === null ? null : { mailbox: hit.mailbox, draft: hit.value };
 }
 
-// ---------------------------------------------------------------------------
-// Response presenters
-// ---------------------------------------------------------------------------
-
-function jsonResult(payload: Record<string, unknown>): CallToolResult {
-  return {
-    content: [{ type: "text", text: JSON.stringify(payload) }],
-    structuredContent: payload,
-  };
-}
-
 /** List/search rows: identifiers and headers only — never body text. */
 function emailSummary(email: StoredEmail) {
   return {
@@ -303,10 +284,8 @@ function replySubject(subject: string): string {
   return /^re\s*:/i.test(subject) ? subject : `Re: ${subject}`;
 }
 
-// ---------------------------------------------------------------------------
 // Arg parsing — the SDK validates these against the published JSON schema;
 // handlers re-parse so direct `registry.invoke` callers get the same gate.
-// ---------------------------------------------------------------------------
 
 function parseArgs<S extends z.ZodType>(schema: S, args: Record<string, unknown>): z.infer<S> {
   const parsed = schema.safeParse(args);
@@ -315,10 +294,6 @@ function parseArgs<S extends z.ZodType>(schema: S, args: Record<string, unknown>
   }
   return parsed.data;
 }
-
-// ---------------------------------------------------------------------------
-// registerEmailTools
-// ---------------------------------------------------------------------------
 
 export function registerEmailTools(registry: ToolRegistry, env: Env): void {
   const READ: Scope = "email:read";
@@ -617,7 +592,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
           to_addr: input.to,
           subject: input.subject,
           body_text: input.body,
-          ...(input.thread_id !== undefined ? { thread_id: input.thread_id } : {}),
+          thread_id: input.thread_id,
         }),
       );
       return jsonResult({ mailbox: input.mailbox, draft: body?.draft ?? null });

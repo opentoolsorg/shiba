@@ -29,14 +29,21 @@ export async function browserLoginCode(secret: string, now: number): Promise<str
   return String((mac.getUint32(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
+/** A null field is not part of this page: some sites ask for the username, password and code one by one. */
 interface SignInFields {
   origin: string;
-  username: string;
-  password: string;
+  username: string | null;
+  password: string | null;
   code: string | null;
 }
 
-function submitSameOriginForm({ origin, username, password, code }: SignInFields): boolean {
+/** Returns false when the page has no such form, otherwise whether the code was part of it. */
+function submitSameOriginForm({
+  origin,
+  username,
+  password,
+  code,
+}: SignInFields): false | { sentCode: boolean } {
   if (location.origin !== origin) return false;
   const ready = (input: HTMLInputElement) =>
     Boolean(
@@ -46,12 +53,28 @@ function submitSameOriginForm({ origin, username, password, code }: SignInFields
         input.getClientRects().length &&
         getComputedStyle(input).visibility === "visible",
     );
+  const accepts = (input: HTMLInputElement, token: string) =>
+    input.autocomplete.split(" ").includes(token);
   const passwords = Array.from(
     document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
   ).filter(ready);
-  const field = passwords[0],
+  if (passwords.length !== (password === null ? 0 : 1)) return false;
+  // Without a password field, only an explicit username or code field marks a sign-in page.
+  // A lone email field can be a newsletter form.
+  const fields =
+    password === null
+      ? Array.from(document.querySelectorAll<HTMLInputElement>("input")).filter(
+          (input) =>
+            ready(input) &&
+            (username === null
+              ? accepts(input, "one-time-code")
+              : accepts(input, "username") ||
+                /^(username|user|login|identifier)$/i.test(input.name)),
+        )
+      : passwords;
+  const field = fields[0],
     form = field?.form;
-  if (passwords.length !== 1 || !field || !form || field.autocomplete.includes("new-password"))
+  if (fields.length !== 1 || !field || !form || field.autocomplete.includes("new-password"))
     return false;
   const action = new URL(form.getAttribute("action") || location.href, document.baseURI);
   const target =
@@ -68,29 +91,34 @@ function submitSameOriginForm({ origin, username, password, code }: SignInFields
   const inputs = Array.from(form.elements).filter(
     (el): el is HTMLInputElement => el instanceof HTMLInputElement && ready(el),
   );
-  const loginFields = inputs.filter((input) => input.autocomplete.split(" ").includes("username"));
+  const loginFields = inputs.filter((input) => accepts(input, "username"));
   const fallback = inputs.filter(
     (input) =>
       input.type === "email" ||
       (input.type === "text" && /^(email|username|user|login)$/i.test(input.name)),
   );
-  const users = loginFields.length ? loginFields : fallback;
-  if (users.length !== 1 || !users[0] || users[0] === field) return false;
-  const codes = code
-    ? inputs.filter((input) => input.autocomplete.split(" ").includes("one-time-code"))
-    : [];
-  if (codes.length > 1 || codes[0] === field || codes[0] === users[0]) return false;
-  users[0].value = username;
-  field.value = password;
+  let users: HTMLInputElement[] = [];
+  if (username !== null) {
+    users = password === null ? [field] : loginFields.length ? loginFields : fallback;
+    if (users.length !== 1 || users[0] === passwords[0]) return false;
+  }
+  const codes = code ? inputs.filter((input) => accepts(input, "one-time-code")) : [];
+  if (codes.length > 1 || (codes[0] && (codes[0] === passwords[0] || codes[0] === users[0])))
+    return false;
+  if (username !== null && users[0]) users[0].value = username;
+  if (password !== null) field.value = password;
   if (code && codes[0]) codes[0].value = code;
   try {
     HTMLFormElement.prototype.submit.call(form);
   } finally {
-    field.value = "";
+    if (password !== null) field.value = "";
     if (codes[0]) codes[0].value = "";
   }
-  return true;
+  return { sentCode: codes.length === 1 };
 }
+
+/** `needs-code`: the password was accepted, and only a person can finish the code step. */
+export type BrowserLoginOutcome = "signed-in" | "needs-code" | "failed";
 
 export async function submitBrowserLogin(
   page: Pick<
@@ -104,9 +132,9 @@ export async function submitBrowserLogin(
     | "on"
     | "off"
   >,
-  fields: SignInFields,
-): Promise<boolean> {
-  if (new URL(page.url()).origin !== fields.origin) return false;
+  fields: { origin: string; username: string; password: string; code: string | null },
+): Promise<BrowserLoginOutcome> {
+  if (new URL(page.url()).origin !== fields.origin) return "failed";
   const client = await page.createCDPSession();
   const allowOrigin = (request: HTTPRequest) => {
     if (request.isInterceptResolutionHandled()) return;
@@ -117,31 +145,52 @@ export async function submitBrowserLogin(
     await page.setBypassServiceWorker(true);
     page.on("request", allowOrigin);
     await page.setRequestInterception(true);
-    const { frameTree } = await client.send("Page.getFrameTree");
-    const { executionContextId } = await client.send("Page.createIsolatedWorld", {
-      frameId: frameTree.frame.id,
-    });
-    const navigation = page
-      .waitForNavigation({ waitUntil: "domcontentloaded", timeout: 12_000 })
-      .catch(() => null);
-    const submitted = await client.send("Runtime.callFunctionOn", {
-      executionContextId,
-      functionDeclaration: submitSameOriginForm.toString(),
-      arguments: [{ value: fields }],
-      returnByValue: true,
-    });
-    if (submitted.result.value !== true || submitted.exceptionDetails) return false;
-    const response = await navigation;
-    return Boolean(
-      response?.ok() &&
-        new URL(page.url()).origin === fields.origin &&
-        (await page.evaluate(
-          () =>
-            !Array.from(document.querySelectorAll('input[type="password"]')).some(
-              (field) => field.getClientRects().length,
-            ),
-        )),
-    );
+    const submit = async (step: SignInFields) => {
+      const { frameTree } = await client.send("Page.getFrameTree");
+      const { executionContextId } = await client.send("Page.createIsolatedWorld", {
+        frameId: frameTree.frame.id,
+      });
+      const navigation = page
+        .waitForNavigation({ waitUntil: "domcontentloaded", timeout: 12_000 })
+        .catch(() => null);
+      const submitted = await client.send("Runtime.callFunctionOn", {
+        executionContextId,
+        functionDeclaration: submitSameOriginForm.toString(),
+        arguments: [{ value: step }],
+        returnByValue: true,
+      });
+      const sent = submitted.exceptionDetails
+        ? false
+        : (submitted.result.value as ReturnType<typeof submitSameOriginForm>);
+      if (!sent) return null;
+      const response = await navigation;
+      return {
+        ...sent,
+        ok: Boolean(response?.ok() && new URL(page.url()).origin === fields.origin),
+      };
+    };
+    const { origin, username, password, code } = fields;
+    const first = await submit({ origin, username, password: null, code: null });
+    if (first && !first.ok) return "failed";
+    const main = await submit({ origin, username: first ? null : username, password, code });
+    if (!main?.ok) return "failed";
+    const last =
+      code && !main.sentCode
+        ? await submit({ origin, username: null, password: null, code })
+        : null;
+    if (last && !last.ok) return "failed";
+    const shows = (selector: string) =>
+      page.evaluate(
+        (fieldSelector) =>
+          Array.from(document.querySelectorAll(fieldSelector)).some(
+            (field) => field.getClientRects().length > 0,
+          ),
+        selector,
+      );
+    if (await shows('input[type="password"]')) return "failed";
+    if (!(await shows('input[autocomplete~="one-time-code"]'))) return "signed-in";
+    // After a code was sent, the same field means that the site refused it.
+    return last ? "failed" : "needs-code";
   } finally {
     try {
       await page.setRequestInterception(false);

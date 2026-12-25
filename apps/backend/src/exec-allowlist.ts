@@ -1,5 +1,5 @@
 /**
- * T45 — scoped command execution, not blanket bash (PLAN.md §18.6).
+ * Scoped command execution, not blanket bash.
  *
  * Every command the Worker sends to the sandbox exec endpoint passes through
  * here: argv-prefix allowlist, per-command timeout, output cap, and a receipt
@@ -7,7 +7,7 @@
  * trail is inspectable.
  *
  * The allowlist is not a sandbox boundary — the container is. It is the gate
- * that keeps T43's `verify` honest: a declared test command can only run if
+ * that keeps `verify` honest: a declared test command can only run if
  * its argv shape is on the harness's declared allowlist, and a refusal is a
  * typed error + receipt, never a silent exec.
  */

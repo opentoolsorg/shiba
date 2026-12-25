@@ -579,6 +579,27 @@ describe("approval-gated employee handoffs", () => {
       .toHaveLength(1);
   });
 
+  it("asks for a shared computer only with cloud work", async () => {
+    const f = fixture();
+    const employee = await createCustomAgent(f.env, "self-hosted", "writer", {
+      name: "Report Writer", instructions: "Write the requested report.", harness: "opencode", defaultRepoUrl: "https://github.com/example/repo",
+    });
+    const { room: { roomId } } = await json<{ room: { roomId: string } }>(await f.send("/rooms", "POST", { title: "Computer" }));
+    const { member } = await json<{ member: { actorId: string } }>(
+      await f.send(`/rooms/${roomId}/agents`, "POST", { profileId: employee.id, profileVersion: employee.version }),
+    );
+    const ask = (handoffId: string, extra: object) => f.send(`/rooms/${roomId}/handoffs`, "POST", {
+      handoffId, taskId: handoffId, recipientActorId: member.actorId, task: "Read the pricing page.", ...extra,
+    });
+    expect((await ask("computer-local", { computer: true, runtime: "local", targetMachineId: "machine-1" }))?.status).toBe(400);
+    expect((await ask("computer-text", { computer: "yes" }))?.status).toBe(400);
+    expect(vi.mocked(queueCollaborationRun)).not.toHaveBeenCalled();
+    expect((await ask("computer-cloud", { computer: true }))?.status).toBe(201);
+    expect(state.queued).toMatchObject({ computer: true, runtime: "sandbox" });
+    expect((await ask("computer-none", {}))?.status).toBe(201);
+    expect(state.queued).not.toHaveProperty("computer");
+  });
+
   it("cancels a newly queued approval if lineage cancellation wins before the room link is written", async () => {
     const f = fixture();
     const employee = await createCustomAgent(f.env, "self-hosted", "writer", {

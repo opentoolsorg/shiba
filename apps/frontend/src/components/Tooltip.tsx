@@ -53,7 +53,7 @@ export function Tooltip({
   }, []);
 
   const updatePosition = useCallback(() => {
-    if (!triggerRef.current || typeof window === "undefined") return;
+    if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     const gap = 6;
     let top = 0;
@@ -199,18 +199,14 @@ export function Tooltip({
       hide();
     };
 
-    const handleScrollOrResize = () => {
-      updatePosition();
-    };
-
     window.addEventListener("keydown", handleKey, true);
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("resize", updatePosition);
 
     return () => {
       window.removeEventListener("keydown", handleKey, true);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updatePosition);
     };
   }, [isOpen, hide, updatePosition]);
 
@@ -225,7 +221,7 @@ export function Tooltip({
   let triggerNode: ReactNode;
 
   if (isValidElement(children)) {
-    const childProps = (children.props ?? {}) as Record<string, unknown>;
+    const childProps = children.props as Record<string, unknown>;
     triggerNode = cloneElement(children as React.ReactElement<Record<string, unknown>>, {
       ref: (node: HTMLElement | null) => {
         triggerRef.current = node;
@@ -277,7 +273,7 @@ export function Tooltip({
   }
 
   const tooltipPortal =
-    mounted && isOpen && coords && typeof document !== "undefined"
+    mounted && isOpen && coords
       ? createPortal(
           <div
             ref={tooltipRef}

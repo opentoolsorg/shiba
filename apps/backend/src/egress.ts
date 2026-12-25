@@ -225,7 +225,7 @@ function outboundHeaders(request: Request): Headers {
 }
 
 /**
- * The AI Gateway provider slug behind each API host. Adding a harness (T22)
+ * The AI Gateway provider slug behind each API host. Adding a harness
  * means adding an entry here, not a new mechanism.
  */
 export const GATEWAY_PROVIDERS: Record<string, string> = {
@@ -597,7 +597,7 @@ export async function forwardCustomEndpoint(
 }
 
 /**
- * T48 — the claude-subscription egress branch. The container holds only a
+ * The claude-subscription egress branch. The container holds only a
  * placeholder credentials.json; the real `claude setup-token` bearer is
  * attached here — `Authorization: Bearer <token>` plus the oauth beta
  * header the subscription surface requires. Deliberately NOT a
@@ -674,11 +674,6 @@ export async function forwardClaudeSubscription(
 }
 
 /**
- * Legacy T47 verify forwarder for `/api/auth/codex-subscription` only.
- * Harness runs mount auth.json in the sandbox (chatgpt.com bot-challenges
- * Worker fetches — 2026-10-19). Deny-by-default path pin for verify probes.
- */
-/**
  * ChatGPT plan inference for `codex-subscription`. The container's
  * ACCESS_TOKEN is a placeholder. This handler loads the per-user token from
  * ChatGptAuth and attaches it here — never in the sandbox, logs, or the UI.
@@ -739,6 +734,11 @@ export async function forwardCodexPlan(
   }
 }
 
+/**
+ * Legacy verify forwarder for `/api/auth/codex-subscription` only.
+ * Harness runs mount auth.json in the sandbox (chatgpt.com bot-challenges
+ * Worker fetches — 2026-10-19). Deny-by-default path pin for verify probes.
+ */
 export async function forwardCodexSubscription(
   request: Request,
   env: EgressEnv,
@@ -805,7 +805,7 @@ export async function forwardCodexSubscription(
 }
 
 /**
- * The stored-secret parser moved to @shiba/shared (codex-home.ts) so
+ * The stored-secret parser lives in @shiba/shared (codex-home.ts) so
  * packages/auth can validate a provisioned auth.json without reaching
  * back into the app. Re-exported: callers keep `../egress.js` imports.
  */
@@ -1108,7 +1108,7 @@ export function isAllowedGitHubRequest(method: string, pathname: string): boolea
 }
 
 /**
- * B6: the credential is scoped to the one repo this run was approved for, so
+ * The credential is scoped to the one repo this run was approved for, so
  * repository code cannot reach every other repo the token can.
  */
 export async function forwardGitHubScoped(

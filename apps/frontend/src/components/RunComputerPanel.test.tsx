@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RunComputerPanel } from "./RunComputerPanel";
+import { RoomComputerPanel, RunComputerPanel } from "./RunComputerPanel";
 
 const frame = "iVBORw0KGgo=";
 const runId = "web:owner/a";
@@ -15,6 +15,7 @@ class FakeEventSource {
   static instances: FakeEventSource[] = [];
   listeners = new Map<string, Array<(event: unknown) => void>>();
   closed = false;
+  readyState = 0;
   constructor(readonly url: string) { FakeEventSource.instances.push(this); }
   addEventListener(type: string, listener: (event: unknown) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
@@ -152,6 +153,24 @@ describe("RunComputerPanel", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Take control" }).disabled).toBe(false);
   });
 
+  it("keeps the picture of a room computer when a person may no longer control it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) =>
+      JSON.parse(String(init.body)).action?.type === "shot" ? screenResponse("you") : Response.json({ error: "Not allowed." }, { status: 403 })));
+    const panel = (canControl: boolean) => <RoomComputerPanel roomId="room" handoffId="task" status="running" canControl={canControl} />;
+    const { rerender } = render(panel(true));
+    await flush();
+    const viewport = () => screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" });
+    fireEvent.keyDown(viewport(), { key: "ArrowDown" });
+    await flush();
+    expect(screen.getByText("You can watch this computer, but you can’t control it.")).toBeTruthy();
+    expect(viewport().disabled).toBe(true);
+    rerender(panel(false));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText("You have control")).toBeTruthy();
+    expect(viewport().disabled).toBe(true);
+    expect(screen.getByRole("img", { name: "Live view of the run desktop" })).toBeTruthy();
+  });
+
   it("respects another controller, including a conflict while taking control", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(screenResponse())
@@ -199,5 +218,58 @@ describe("RunComputerPanel", () => {
     expect(signal?.aborted).toBe(true);
     await flush();
     expect(fetcher).toHaveBeenLastCalledWith("/api/runs/next/screen", actionRequest({ action: { type: "shot" } }));
+  });
+});
+
+describe("RunComputerPanel stream recovery", () => {
+  let hidden = false;
+  let shots = 0;
+  const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const setHidden = async (value: boolean) => { hidden = value; await act(async () => { document.dispatchEvent(new Event("visibilitychange")); }); };
+  const refreshes = async () => { const before = shots; await tick(10_000); return shots - before; };
+  const stream = () => FakeEventSource.instances.at(-1)!;
+  beforeEach(() => {
+    hidden = false;
+    shots = 0;
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => hidden ? "hidden" : "visible");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const start = (withStream: boolean) => {
+    vi.stubGlobal("EventSource", withStream ? FakeEventSource : undefined);
+    vi.stubGlobal("fetch", vi.fn(async () => { shots++; return Response.json({ ok: true, control: "agent", screenshotBase64: "iVBORw0KGgo=" }); }));
+    render(<RunComputerPanel runId="r1" status="running" />);
+  };
+  it("refreshes after the tab hides twice", async () => {
+    start(true); await tick(0);
+    stream().emit("ready", {}); await tick(2_000);
+    for (let i = 0; i < 2; i++) { await setHidden(true); await tick(3_000); await setHidden(false); await tick(0); }
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes after a refused reconnect", async () => {
+    start(true); await tick(0);
+    stream().emit("ready", {}); await tick(25_000);
+    stream().readyState = 0; stream().emit("error", {}); await tick(0);
+    expect(screen.getByText("Reconnecting the live screen…")).toBeTruthy();
+    expect(shots).toBe(0);
+    stream().readyState = 2; stream().emit("error", {}); await tick(0);
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes after a slow stream started, then was refused", async () => {
+    start(true); await tick(4_000);
+    stream().emit("ready", {}); await tick(5_000);
+    stream().readyState = 2; stream().emit("error", {}); await tick(0);
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes without stream support after the tab hides", async () => {
+    start(false); await tick(0); await setHidden(true); await tick(3_000); await setHidden(false); await tick(0);
+    expect(await refreshes()).toBe(5);
+  });
+  it("refreshes when the panel opened in a hidden tab", async () => {
+    hidden = true; start(true); await tick(5_000);
+    expect(shots).toBe(0);
+    await setHidden(false); await tick(0);
+    expect(await refreshes()).toBe(5);
   });
 });

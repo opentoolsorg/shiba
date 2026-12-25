@@ -6,7 +6,7 @@ import {
 } from "@shiba/shared";
 import { z } from "zod";
 
-/** True when the WS08 schema is on main; mirrors packages/shared/src/ask-user.ts. */
+/** True when the ask-user schema is published; mirrors packages/shared/src/ask-user.ts. */
 export const ASK_USER_PUBLISHED = true;
 
 const askUserMcpShape = {

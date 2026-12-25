@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkspaceAiStatus } from "@shiba/shared";
 import { ConfirmHost } from "./ui/ConfirmDialog";
@@ -36,6 +36,7 @@ function api(status: WorkspaceAiStatus, answers: Record<string, () => Response> 
 const panel = (canManage: boolean, onChatWithEmployee?: () => void, onOpenHome?: () => void) =>
   render(<><WorkspaceAiPanel workspaceId={WORKSPACE} canManage={canManage} managers={["owner@example.test"]} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} /><ConfirmHost /></>);
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+const provider = (name: RegExp) => screen.findByRole("radio", { name });
 
 const WORKS = { ok: true, message: "Anthropic answered. The key works." };
 const isMain = (name: string) => screen.getByRole("button", { name }).className.includes("bg-(--primary)");
@@ -84,9 +85,10 @@ it("keeps the models closed after a save, and brings the result into view for ey
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   const result = await screen.findByText(`Saved. ${WORKS.message}`);
   expect(live).toContain(result);
-  expect(shown.at(-1)).toMatch(/^Save.*The key works\.Chat with an employee$/);
+  // The page scrolls in an effect, which can run after the text is there.
+  await waitFor(() => expect(shown.at(-1)).toMatch(/^Save.*The key works\.Chat with an employee$/));
   expect(models.open).toBe(false);
-  fireEvent.change(field("AI provider"), { target: { value: "xai" } });
+  fireEvent.click(await provider(/xAI/));
   expect(models.open).toBe(true);
 });
 
@@ -132,13 +134,12 @@ it("says that the check is still open when the provider is busy, and goes on aft
 it("shows three steps with the pages of the chosen provider, and what protects the company", async () => {
   api(none);
   panel(true);
-  const provider = await screen.findByLabelText("AI provider");
+  expect((await provider(/Anthropic.*A good first choice/) as HTMLInputElement).checked).toBe(true);
   const links = () => [...details().querySelectorAll("li a")].map((link) => link.getAttribute("href"));
-  expect(screen.getByRole("option", { name: "Anthropic (a good first choice)" })).toBeTruthy();
   expect(links()).toEqual(["https://platform.claude.com/", "https://platform.claude.com/spending/billing", "https://platform.claude.com/keys/api-keys"]);
   expect(screen.getByText("A ChatGPT or Claude subscription is not an AI key, and it does not pay for one.")).toBeTruthy();
   expect(screen.getByText(/at most 300 replies a day/)).toBeTruthy();
-  fireEvent.change(provider, { target: { value: "google" } });
+  fireEvent.click(await provider(/Google Gemini/));
   expect(links()[1]).toBe("https://aistudio.google.com/billing");
   expect(screen.getByText(/Without billing, people at Google may read your messages/)).toBeTruthy();
 });
@@ -210,11 +211,14 @@ it("tests the saved key and shows the answer", async () => {
 it("fills the defaults of another provider, asks for an xAI model and checks the limit", async () => {
   api(anthropic);
   panel(true);
-  const provider = await screen.findByLabelText("AI provider");
-  fireEvent.change(provider, { target: { value: "openrouter" } });
+  expect(await provider(/Anthropic.*In use/)).toBeTruthy();
+  fireEvent.click(await provider(/OpenRouter/));
   expect(field("Model for replies").value).toBe("anthropic/claude-sonnet-5.6");
   expect(screen.queryByRole("button", { name: "Remove key" })).toBeNull();
-  fireEvent.change(provider, { target: { value: "xai" } });
+  fireEvent.click(await provider(/OpenCode/));
+  expect(field("Model for replies").value).toBe("glm-5.3");
+  expect(screen.getByText(/Its Claude, GPT and Gemini models do not work here/)).toBeTruthy();
+  fireEvent.click(await provider(/xAI/));
   fireEvent.change(field("AI key"), { target: { value: "xai-key" } });
   const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);

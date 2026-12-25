@@ -57,7 +57,6 @@ import {
   acknowledgeRoutineWatchState,
   applyRoutineWatchProbe,
   probeRoutineWatch,
-  type RoutineWatchChange,
 } from "./routine-watch.js";
 import { orchestratorFor } from "./platform/do-resolver.js";
 import { AutomationsScope } from "./platform/automations-scope.js";

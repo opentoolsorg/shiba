@@ -1,4 +1,5 @@
 import type { Env } from "./env.js";
+import { hex } from "./security/signing.js";
 
 /** Internal, short-lived propagation of an already verified paired-device identity inside one Worker request. */
 
@@ -23,10 +24,6 @@ function secret(
 
 function canonical(userId: string, deviceId: string, timestamp: string): string {
   return ["shiba/device-identity/v1", userId, deviceId, timestamp].join("\n");
-}
-
-function hex(bytes: ArrayBuffer): string {
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 async function key(

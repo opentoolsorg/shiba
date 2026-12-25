@@ -22,7 +22,6 @@ In a team workspace, **Advanced** lists only the pages that work there. If a pag
 | **Repositories** | Save repositories that the task composer suggests. This list stays in your browser and does not connect GitHub. |
 | **Environments** | Read-only. See whether the model gateway, sign-in, Slack, automations and mailbox are set up. |
 | **Slack and Teams** | Read-only. See whether Slack credentials, approvers and repository routing are set up. |
-| **Slack import**, in **Slack and Teams** | Copy the history of one Slack channel into a room. Slack must be set up first. |
 | **Models** | Choose the model for each kind of work. The page also shows the values that the installation sets. |
 | **Sandbox** | Choose the default sandbox provider, which is the service that runs approved work. A choice on the task or the employee comes first, then this page, then the installation. |
 
@@ -68,7 +67,8 @@ To add credits or change a spending limit, see [Costs](/docs/costs/).
 | Page | What you can do |
 | --- | --- |
 | **Workspace facts** and **Admin** | For the person who runs Shiba. The owner of a workspace cannot open them with that role alone. |
-| **Groups**, **Sharing** and **Archived** | Not ready yet. You cannot use these pages in any workspace. |
+| **Sharing** | Choose if the workspace allows public links, guest invites and sharing by members. [Invite a guest](/docs/team-workspaces/#show-one-file-or-note-to-a-guest) to one file or note. Only owners and admins can change this page. |
+| **Groups** and **Archived** | Not ready yet. You cannot use these pages in any workspace. |
 
 ## Related
 

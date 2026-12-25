@@ -11,6 +11,7 @@ import {
   type McpRegistrySearchResult,
   type McpRegistrySearchResults,
 } from "@shiba/shared";
+import { isRecord } from "./security.js";
 
 const REGISTRY_SERVERS_URL = "https://registry.modelcontextprotocol.io/v0.1/servers";
 const MAX_RESPONSE_BYTES = 256 * 1024;
@@ -18,10 +19,6 @@ const MAX_RESULTS = 20;
 
 export class McpRegistryError extends Error {
   constructor(message: string, readonly status = 502) { super(message); }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function text(value: unknown, max = 500): string | null {

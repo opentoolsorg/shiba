@@ -4,6 +4,7 @@ import {
   isCollaborationSlackDeliverySendable,
   type CollaborationScope,
 } from "./collaboration-store.js";
+import { sha256Hex } from "./agent-tokens.js";
 import type { Env } from "./env.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approvers.js";
 import { postSlackMessageWithReceipt, SlackPostRejectedError, verifySlackBotInstallation } from "./slack.js";
@@ -22,11 +23,6 @@ export type SlackRoomOutboxResult =
   | { status: "disabled" | "not_ready" }
   | { status: "blocked" | "failed" | "unknown" }
   | { status: "sent"; channel: string; ts: string };
-
-async function contentHash(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 async function stableClientMsgId(intentId: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(intentId)));
@@ -58,7 +54,7 @@ export async function deliverApprovedSlackRoomIntent(
   if (
     intent.status !== "pending" || intent.deliveryStatus !== "sending" ||
     intent.channelId !== approvalsChannel || !intent.content ||
-    await contentHash(intent.content) !== intent.contentHash ||
+    await sha256Hex(intent.content) !== intent.contentHash ||
     !intent.approvedByUserId || !isApprover(intent.approvedByUserId, parseApproverAllowlist(env.DASHBOARD_APPROVERS))
   ) {
     await finishCollaborationSlackDeliveryIntent(env, scope, {

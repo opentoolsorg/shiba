@@ -15,6 +15,15 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only. This needs the database step `0125_workspace_ai_providers.sql`.
+- **Settings → AI and spending → Your subscriptions** lists the plans that can pay for the tasks you start: Codex, Claude, Antigravity, Cursor and Grok. When the operator turned a sign-in off, the row says so.
+- Claude on your own computer works on a Mac too, with the plan you signed in to. Shiba starts the Claude app in place and does not read the login. Each command and file change still asks you first.
+- A task for an AI employee in a shared room can use a **Cloud computer**. Everyone in the room watches the same live screen. A person who can give work to employees in that room can take control, one person at a time, and then hand it back. The approval says this before the computer starts. Only the account that owns the installation can start one. No database step.
+- An owner or admin can show one workspace file or note to a person without an account. **Settings → Sharing → Guests** sends the link by email, or gives it to you to copy. The guest can only read. The link ends after 7 days, or at once when you remove the guest. It does not open while **Guest invites** is off. Shiba also deletes the link of each email from its database after the email is sent. Before, the switch was there but no invitation was sent.
+- An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
+- **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.
+- When a page needs a sign-in or a human check, an AI employee sends you a link and waits 15 minutes. After you hand back, it keeps the sign-in of that site for its next task.
+- **Employees → Setup → Browser** shows the browser of an AI employee, also for a team. One conversation uses it at a time, and another one gets a message that it is in use.
 - `pnpm run bootstrap` works on a Cloudflare account that has no Shiba yet. It creates the resources, applies the database migrations and deploys with Wrangler. You can deploy from any computer that has your `.env`.
 - **Home** shows an example before the AI key is connected. **See an example first** opens a message and a finished answer for your type of business. The label says that it was written in advance.
 - **Settings → AI and spending** shows three steps to get an AI key from each provider, with links. **Copy a message for that person** gives the same steps to somebody else who manages the AI account. The message has no key in it.
@@ -170,16 +179,31 @@ How to use this file:
   dist-tags, and this changelog. See `docs/RELEASES.md`.
 
 ### Security
+- Sign-in with Google, Slack or company SSO, and linking such an account, now works only through the page of the provider. Shiba refuses a request that brings its own ID token. The dashboard never sent one.
 - The access and refresh tokens from a Google, Slack or company (SSO) sign-in are now saved encrypted. A token that was saved before stays as it was until the provider sends a new one.
 - An employee now asks before it opens a web address, because an address can carry data out. A person can set the tool to Auto. Always approve now also works for a tool that never had a stored level. App results and all webhook payloads, batched ones too, are marked as untrusted outside text.
+- A revoked API key stays revoked. Before, a request that used the key during the revoke could turn it on again.
+- An outbound webhook cannot point to a private IPv6 address, such as `https://[::1]/`, or to a private IPv4 address inside an IPv6 one. Shiba checks the address again before each delivery, so an old webhook with such an address no longer sends.
 - SDK error redaction now covers compact device access JWTs and `shdr_`
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- Two API requests in the same second no longer get a false `429` answer. The limits for an API key and for `POST /api/trigger` stay at 120 and 10 requests a minute. Cloudflare counts them now, so they are approximate. If you deploy with your own Wrangler config, add `API_KEY_RATE_LIMIT` and `TRIGGER_RATE_LIMIT` from `apps/backend/wrangler.jsonc`. Without them, these two limits are off.
+- A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.
+- **Settings → Archived** shows archived tasks. It offers no **Restore** for them, because Shiba cannot restore a task yet.
+- A sandbox test and an OAuth client registration with a wrong request body now get a clear 400 answer instead of a server error.
+- The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
+- In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
 - Search in files, notes and the company brain finds text by its meaning, and in many languages. Before, the vector index was not set up for the workspace filter, so results came only from matching words. If the vector search is slow, the dashboard search still shows the word matches. A self-hosted installation needs the new `shiba-context` index, see [self-hosting](apps/web/src/content/docs/docs/self-hosting.md). Existing text moves to it in the background.
 - The company brain finds many more facts. Before, it lost most facts about who owns what, who works on what and who reports to whom. In the last test with the real AI model, it found 185 of 192 facts in 54 texts.
 - The company brain reads a long file or note in parts, up to about 240,000 characters. Before, it read only the first 24,000. A source with many facts no longer stops at 60 facts; dense sources use bounded writer batches.
+- **Ask on the side** in an employee thread, **Workspace facts** in **Settings** and a change of the **Spending limits** in **Analytics** work. Before, the server did not know their addresses and answered "Not found".
+- **Ask on the side** reads the employee chat that is on screen. Before, it could read only older threads.
+- **API keys** shows when a key was last used.
+- The Slack import reads Slack. Before, it never did, and it added two sample messages to a room. In a team workspace, an owner or admin opens **Settings → Slack and Teams** and chooses **Copy history once**. Shiba copies what people wrote in the channel into a room, with their names, times and threads. If a person replied to the message of an app, Shiba copies that message too, so the replies keep their thread.
+- A message that came from Slack or Teams shows its author in a team room by name, or by Slack user ID when Shiba does not know the name. Before, it showed an internal ID.
+- A Slack message keeps text such as `Array<string>` or `<div>` in a team room. Before, the brackets were lost.
 - **Projects** and **Pages** show only the item that you chose, also on a slow network. Before, a late answer could put another item on screen, and **Rename**, **Delete** or an approval then changed that one. After you delete a page, the next one opens.
 - **Mailbox** shows only the mail of the mailbox that you chose. A reply that you type stays when the reply before it saves.
 - After you change the workspace, the Slack, Teams, import and check-in cards in **Settings** and the employees in the search start again. Before, they could show data of the last workspace.
@@ -234,7 +258,10 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The dashboard waits less for data. The hosted Worker now runs beside its database, and the **Needs you** list reads its parts together. Self-host installs keep Cloudflare's automatic placement.
+- The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.
 - All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
+- **Projects** and **Pages** show what you saw last at once when you come back, and then ask the server again. They also refresh when you return to the browser tab. A project name that you type stays when the page refreshes. When another request for a public link comes, you must review it again. A link to a project stays open after a short server error, and the file fields on **Pages** are empty after an upload.
 - Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
 - Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.
 - Self-hosted installs deploy with Wrangler. The deploy command is now `pnpm deploy:worker`; `pnpm deploy:alchemy` is gone. Existing installs keep their data and run `pnpm run bootstrap` as before. If you use `ACCESS_EMAILS`, first add `CLOUDFLARE_API_TOKEN` to `.env`, with the deploy permissions and `Access: Apps and Policies Edit`. A deploy no longer removes Worker secrets that `.env` does not name. `SANDBOX_IMAGE` must now end with a digest. The sandbox has no container limit now. File processing, outgoing webhooks and email replies now work on these installs, so the first deploy also sends the messages that still wait in their queues.
@@ -253,6 +280,7 @@ How to use this file:
 - **Book a demo** is the main button on the website: in the header, at the top and the end of each page, and on the price cards. **Get early access** is the second one.
 - The early access form on `tryshiba.dev` reaches the server again. Before, the website could not forward it.
 - **Book a demo** is a new page on the website. The owner of the hosted app sees each request on **Home**, under **Requests for access**.
+- **Ask for access** asks how you heard about Shiba. The answer is optional and shows in the request. This form and **Book a demo** now list Product Hunt and Hacker News.
 - An employee that you create with your own words gets the general rules, and no longer a long text about work in a code repository. An employee from **Draft with Shiba** keeps its example messages for the empty chat.
 - An AI answer with a table shows it as a table, for example the lines and the sum of an estimate.
 - The dark theme of the dashboard and the desktop app is neutral grey, no longer brown, and matches the website. The light theme did not change.

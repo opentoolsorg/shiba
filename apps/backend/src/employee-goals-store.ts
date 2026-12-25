@@ -22,6 +22,7 @@ import {
 } from "@shiba/shared";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
+import { changed } from "./d1-write-check.js";
 import { randomHex } from "./mailbox-store.js";
 import type { AuditEnv } from "./audit.js";
 
@@ -73,7 +74,6 @@ interface LinkRow extends Record<string, unknown> {
   created_at: number;
 }
 
-const changed = (result: D1Result | undefined) => Number(result?.meta?.changes ?? 0) === 1;
 const workspaceKey = (scope: EmployeeGoalScope) => scope.workspaceId ?? "";
 
 function requireStore(env: Partial<AuditEnv>): D1Database {

@@ -10,9 +10,10 @@ dev-oauth-post | ingress | POST | ^/api/dev/oauth-loopback$ | signature | Loopba
 dev-oauth-session | ingress | * | ^/api/dev/oauth-loopback$ | session | GET requires session and pending OAuth state; other methods return 405.
 deep-link-association | ingress | GET | ^/\\.well-known/(?:apple-app-site-association|assetlinks\\.json)$ | public | Reserved native-link association documents; empty until a native app id exists.
 deep-link | ingress | GET | ^/links/(?:approvals|threads|computers)/[^/]+/?$ | public | Credential-free universal-link fallback; native apps intercept before network load.
-shell | ingress | GET | ^(?:/(?:docs|blog|why-shiba|privacy|terms|waitlist|welcome)(?:/|$)|/(?:slack-canvas|quick-panel|signin|login||home|threads|work|custom-agents|memory|settings|operations|approvals|collaboration|tasks|diff|swarm|automations|outputs|team|employee-tools|skills|spaces|files|notes|pages|projects|activity|analytics|providers|agents|inbox|integrations|remote|dashboard|chief-of-staff|run-registry|orchestrator|mailbox)/?$|/auth/(?:forgot|reset)/?$|/spaces/[^/]+/?$|/custom-agents/cag-[a-f0-9]{24}/?$|/share/[cf]/[^/]+/?$) | public | Read-only marketing redirect or dashboard shell; no private API data.
-shell-head | ingress | HEAD | ^(?:/(?:docs|blog|why-shiba|privacy|terms|waitlist|welcome)(?:/|$)|/(?:slack-canvas|quick-panel|signin|login||home|threads|work|custom-agents|memory|settings|operations|approvals|collaboration|tasks|diff|swarm|automations|outputs|team|employee-tools|skills|spaces|files|notes|pages|projects|activity|analytics|providers|agents|inbox|integrations|remote|dashboard|chief-of-staff|run-registry|orchestrator|mailbox)/?$|/auth/(?:forgot|reset)/?$|/spaces/[^/]+/?$|/custom-agents/cag-[a-f0-9]{24}/?$|/share/[cf]/[^/]+/?$) | public | Read-only marketing redirect or dashboard shell; no private API data.
+shell | ingress | GET | ^(?:/(?:docs|blog|why-shiba|privacy|terms|waitlist|welcome)(?:/|$)|/(?:slack-canvas|quick-panel|signin|login||home|threads|work|custom-agents|memory|settings|operations|approvals|collaboration|tasks|diff|swarm|automations|outputs|team|employee-tools|skills|spaces|files|notes|pages|projects|activity|analytics|providers|agents|inbox|integrations|remote|dashboard|chief-of-staff|run-registry|orchestrator|mailbox)/?$|/auth/(?:forgot|reset)/?$|/guest/?$|/spaces/[^/]+/?$|/custom-agents/cag-[a-f0-9]{24}/?$|/share/[cf]/[^/]+/?$) | public | Read-only marketing redirect or dashboard shell; no private API data.
+shell-head | ingress | HEAD | ^(?:/(?:docs|blog|why-shiba|privacy|terms|waitlist|welcome)(?:/|$)|/(?:slack-canvas|quick-panel|signin|login||home|threads|work|custom-agents|memory|settings|operations|approvals|collaboration|tasks|diff|swarm|automations|outputs|team|employee-tools|skills|spaces|files|notes|pages|projects|activity|analytics|providers|agents|inbox|integrations|remote|dashboard|chief-of-staff|run-registry|orchestrator|mailbox)/?$|/auth/(?:forgot|reset)/?$|/guest/?$|/spaces/[^/]+/?$|/custom-agents/cag-[a-f0-9]{24}/?$|/share/[cf]/[^/]+/?$) | public | Read-only marketing redirect or dashboard shell; no private API data.
 share-read | ingress | GET | ^(?:/share/[cf]/[^/]+|/api/share/file/[^/]+)$ | public | Token capability read; unknown/expired tokens fail closed.
+guest-link | ingress | POST | ^/api/guest/(?:open|file)$ | public | Reads one shared file or note with a guest token from the body; ended, removed and unknown tokens answer 404.
 hostedPageFile | ingress | * | ^/p/(?:v|s)/ | public | Hosted page file by view or link token; never reads a session; sandbox CSP on every file.
 hostedPageOpen | ingress | * | ^/p/page_[a-f0-9]{24}/?$ | session | Checks the dashboard session and page access itself, then redirects to a short-lived view token.
 share-early-management | ingress | * | ^/api/share$ | session | Management retains its own session verification.
@@ -49,6 +50,7 @@ workspaceEventsResponse | authenticated | * | ^/api/workspaces/[^/]+/events$ | s
 workspaceResponse | authenticated | * | ^/api/workspaces(?:/|$) | session |
 workspaceBehaviourResponse | authenticated | * | ^/api/workspace-behaviour(?:/|$) | session |
 governanceResponse | authenticated | * | ^/api/governance | session |
+workspaceFactsResponse | authenticated | * | ^/api/admin/workspace-facts(?:/|$) | session | Deployment operator only; the handler checks it.
 share-late | authenticated | * | ^/api/share$ | session | Second legacy share invocation after ingress policies.
 emailDeliveryResponse | authenticated | * | ^/api/email/delivery-status$ | session |
 seedResponse | authenticated | * | ^/api/first-run-seed$ | session |
@@ -101,7 +103,6 @@ internal | authenticated | * | ^/internal/ | internal |
 approvalsResponse | authenticated | * | ^/api/approvals$ | session |
 collaborationResponse | authenticated | * | ^/api/collaboration(?:/|$) | session |
 notificationsResponse | authenticated | * | ^/api/workspace-notifications(?:/|$) | session |
-slackImportResponse | authenticated | * | ^/api/slack-import(?:/|$) | session |
 computersResponse | authenticated | * | ^/api/computers(?:/|$) | session |
 sandboxResponse | model | * | ^/ | session | SDK inspects request and returns null when not applicable.
 denResponse | model | * | ^/api/(?:dens|captains)/ | session |
@@ -110,7 +111,7 @@ runsResponse | model | * | ^/api/(?:runs|spine|tasks|employee-drafts) | session 
 swarmResponse | model | * | ^/api/swarm/ | session |
 v1-schema | model | * | ^/api/v1/openapi\\.json$ | public | Published API schema; ingress permits GET only.
 v1 | model | * | ^/api/v1(?:/(?!openapi\\.json$).*)?$ | bearer | In-Worker verification of dashboard sessions, scoped API keys, OAuth tokens, stream tickets, or paired-device JWTs.
-usageResponse | model | * | ^/api/usage$ | session |
+usageResponse | model | * | ^/api/usage(?:/budget)?$ | session |
 usageBreakdown | model | * | ^/api/usage/breakdown$ | session | Team scope checks membership; members read only their own labelled debits.
 billingWebhook | model | * | ^/api/billing/stripe/webhook$ | signature | Stripe-Signature HMAC verified inside handler.
 billing | model | * | ^/api/billing(?:$|/(?:checkout|portal|plan/(?:trial|checkout))$) | session |
@@ -120,6 +121,7 @@ activityResponse | model | * | ^/api/activity$ | session |
 screenshotResponse | model | * | ^/api/screenshots/ | session |
 e2eEvidenceResponse | model | * | ^/api/e2e-evidence/ | session |
 webSessionsResponse | model | * | ^/api/(?:sessions|rooms/[^/]+/websocket) | session |
+sideQuestionResponse | model | * | ^/api/employees/[^/]+/side-question$ | session | The person's own private employee thread only.
 inboxResponse | model | * | ^/api/(?:mailboxes|emails|emails-search|threads/|drafts) | session |
 memoryResponse | model | * | ^/api/memory/ | session |
 filesResponse | model | * | ^/api/files | session |

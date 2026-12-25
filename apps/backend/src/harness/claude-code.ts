@@ -1,9 +1,9 @@
 /**
- * Claude Code harness (PLAN.md T22).
+ * Claude Code harness.
  *
- * API-key only — this harness is scoped to the gateway/BYOK path (PLAN.md
- * §3). Subscription credentials (`claude setup-token`) are a *separate*
- * harness — claude-subscription.ts (T48/§18.10) — carrying their own
+ * API-key only — this harness is scoped to the gateway/BYOK path
+ * (docs/plans/plan.md §3). Subscription credentials (`claude setup-token`) are a *separate*
+ * harness — claude-subscription.ts (§18.10) — carrying their own
  * egress branch, opt-in gate, and terms note, never a mode flag here.
  * The container gets the dummy key; the real one is injected at the
  * egress boundary.
@@ -22,6 +22,7 @@ import {
   type HarnessEvent,
   PROVIDER_HOSTS,
   PROVIDER_KEY_ENV,
+  stripProvider,
   type VerificationOutcome,
   verifyRunOutcome,
 } from "./types.js";
@@ -221,7 +222,7 @@ export class ClaudeCodeHarness implements AgentHarness {
   parseEvent(line: string, sanitize?: HarnessTextSanitizer): HarnessEvent | null {
     return parseClaudeCodeEvent(line, sanitize);
   }
-  /** T43 declared capabilities — the gates read this, not the name. */
+
   capabilities(_model?: string): HarnessCapabilities {
     return {
       streamsText: true,
@@ -242,16 +243,9 @@ export class ClaudeCodeHarness implements AgentHarness {
     };
   }
 
-  /** Deterministic outcome check — gates the completed claim (T43/T46 feed). */
   async verify(input: CodingTaskInput, result: CodingTaskResult): Promise<VerificationOutcome> {
     return verifyRunOutcome(input, result, this.capabilities(input.codingModel));
   }
-}
-
-/** The CLI takes a bare model id; the `provider/` prefix is ours. */
-function stripProvider(model: string): string {
-  const slash = model.indexOf("/");
-  return slash > 0 ? model.slice(slash + 1) : model;
 }
 
 export const claudeCodeHarness = new ClaudeCodeHarness();

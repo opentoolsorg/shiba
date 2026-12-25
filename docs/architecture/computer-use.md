@@ -67,8 +67,9 @@ uses ffmpeg `x11grab` to emit at most 125 JPEG frames over 25 seconds as
 newline-delimited JSON, which `src/screen-stream.ts` validates against
 `SCREEN_STREAM_LIMITS` before forwarding SSE `ready`, `frame`, `control`, and
 `end` events. The lane is view-only: it honors no input payload, never renews
-the takeover lease, closes on generation/status change, and permits one active
-stream per run generation. Browser `EventSource` reconnects after each bounded
+the takeover lease, and closes on generation/status change. `ScreenBroadcast`
+gives that one exec to every viewer of the run generation (20 at most), and
+stops it when the last viewer leaves. A slow viewer misses frames. Browser `EventSource` reconnects after each bounded
 segment; if streaming is unavailable, the panel falls back to the original
 bounded screenshot polling. Input remains on the serialized POST lane so lease,
 receipt, confirmation, and human precedence semantics are unchanged.
@@ -77,6 +78,70 @@ The sandbox image must actually contain `shiba-run-computer` — deployments
 pin an image tag in `wrangler.jsonc` / `wrangler.dogfood.jsonc`, and an image
 that predates the binary fails the desktop at start. When the image changes,
 pin the new tag in both.
+
+### The computer of a room task
+
+An employee task from a shared room can also ask for the cloud computer. The
+requester approves it as usual, and the approval says who can watch and control
+it. The desktop, its limits and the take-over lease are the same as above.
+
+- `src/collaboration-screen-routes.ts` owns
+  `/api/collaboration/rooms/:room/handoffs/:handoff/screen` and `/screen/stream`.
+  It uses `openRoomRun`, the same access check as the room's live output, and
+  then sends `room-screen:<user>` authority to the exact saved executor.
+- Each person who can read the room can watch. A person needs `handoff.create`
+  in the room to control: the same permission as to give work to an employee.
+- Control has the same reach as the run: its approved repository, its allowed
+  hosts and its model account. That is why the approval states it.
+- The route reads access again before it returns a picture, and every three
+  seconds during a stream. A person who leaves the room stops seeing the screen.
+- `screenRun` in the orchestrator keeps the two routes apart. A room task answers
+  only `room-screen:`, and a private run answers only `screen:`. Chat and MCP
+  screen tools never reach a room task.
+- A team task without a room never gets a computer. Invited people still cannot
+  start any cloud run.
+
+## Files that an employee keeps
+
+The desktop and its container end with each run. An employee can still keep
+files for one person's next task, in the folder `employee-files/`.
+
+- `src/employee-files.ts` owns the store. One row in `employee_workspaces` for
+  each account, employee and person points at one object in `ARTIFACTS`. The
+  object holds the whole set (64 files, 1 MB each, 8 MB in total), and its
+  SHA-256 is checked on each read.
+- `keepsEmployeeFiles` decides in the orchestrator which run gets the sealed
+  `employeeFiles` input: a private cloud run of an employee without a
+  repository. Shared rooms, team runs, Slack threads and routines never get it,
+  because they do not belong to one person.
+- `runtime.ts` writes the files before the baseline checkpoint. After the run it
+  compares the baseline and settled Git trees, so only real changes are saved.
+  The folder is not part of the run result, its diff or its archive. The settled
+  checkpoint starts from the baseline, so a saved file that a new `.gitignore`
+  or a nested repository hides is still saved and never counts as removed. A new
+  file that a `.gitignore` hides is not saved.
+- `opencode-agent.ts` saves last, after the archive and the deliverables. A run
+  that fails or is cancelled changes nothing. A failed save does not fail the
+  run: the summary says it.
+- `src/employee-files-routes.ts` lists, downloads and removes the signed-in
+  person's own files. Files are always downloads, never rendered.
+
+### Notes for AI
+
+- Each save writes a new R2 key and swaps the row only when it still has the old
+  key. Keep this order: it is what protects two runs that end together.
+- When the row write throws, its result is not known. Do not delete an object
+  then, unless the row says that it is not in use.
+- When an employee is deleted, its files go first. A failure stops the delete, so
+  the person can try again.
+- `EMPLOYEE_FILES_NOTE` must stay the same for every run. Recovery hashes the
+  prompt, so do not put file names or counts in it.
+- A missing table turns the feature off and tasks still run. A failed load stops
+  the run before any work starts.
+- The files are data from earlier runs, maybe copied from a web page. The note in
+  the prompt says that they cannot change the task or its rules.
+- Shared files for a team employee need a new explicit design. Do not reuse one
+  person's set in a room (see the product contract).
 
 ## Computer interface and MCP contract
 

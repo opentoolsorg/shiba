@@ -47,6 +47,8 @@ On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a
 
 The app keeps at most 40 answers and drops the oldest first.
 
+**Projects** and **Pages** use React Query (`src/query-client.ts`) for this, and not `last-answers.ts`. The same rules hold. `answersBelongTo` clears both. They also read again when the person returns to the browser tab. An answer that no page shows is dropped after five minutes.
+
 ## Read ahead
 
 `src/read-ahead.ts` makes the first visit fast too. When the dashboard is open and the browser is idle, it asks for what Apps, Chats, Skills, the Library, Files and Settings show first, and keeps the answers in `last-answers.ts`. It sends one read at a time, with the slowest page first. It stops when the account or the workspace changes, and it does not run in a hidden tab. It only reads: it sends no read mark for a chat. A failed read is dropped, and the page asks again when it opens. When a page is refused meanwhile, the answer read ahead is dropped too.
@@ -131,7 +133,7 @@ On 22 December 2026 the sign-in screen needed 165 KB of code and styles (Brotli)
 
 ## Polls
 
-For a new poll, use `createCompletionDrivenPoll` with `documentVisibilityPause` from `src/polling.ts`. The next request starts only after the last one ends. A hidden tab stops asking, and asks once when the person returns. Give the request a timeout (`POLL_REQUEST_TIMEOUT_MS`), because the next one waits for it. Set `waitFirst` when the page has just read the data. Call `refresh()` to read now, for example when the window gets the focus. The panels that read data on a timer work this way. An open group chat without a live socket also reads in a hidden tab, because the server saves an employee's finished result when a member reads the room. A few places still use `setInterval`: a clock that makes no request, and a sign-in or a screen capture that must continue or stop by its own rules.
+For a new poll, use `createCompletionDrivenPoll` with `documentVisibilityPause` from `src/polling.ts`. The next request starts only after the last one ends. A hidden tab stops asking, and asks once when the person returns. Give the request a timeout (`POLL_REQUEST_TIMEOUT_MS`), because the next one waits for it. `fetchSharedGet` sets it itself. Set `waitFirst` when the page has just read the data. Call `refresh()` to read now, for example when the window gets the focus. The panels that read data on a timer work this way. An open group chat without a live socket also reads in a hidden tab, because the server saves an employee's finished result when a member reads the room. A few places still use `setInterval`: a clock that makes no request, and a sign-in or a screen capture that must continue or stop by its own rules.
 
 ## Session check
 

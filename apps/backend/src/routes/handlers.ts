@@ -43,7 +43,6 @@ import { handleLinearWebhook } from "../linear/routes.js";
 import { handleLocalAdapter, isLocalRuntimePath } from "../local-routes.js";
 import { handleMeetingRequest } from "../meeting-routes.js";
 import { handleMemory } from "../memory-routes.js";
-import { handleAgentJobs } from "../jobs/jobs-routes.js";
 import { handleNotes } from "../notes/notes-routes.js";
 import { handleOAuth } from "../oauth-mcp.js";
 import { handleOnboardingProgress } from "../onboarding-progress.js";
@@ -196,8 +195,8 @@ export const handlers = {
       if (isDashboardViewPath(section, url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
       }
-      // WS02: password reset surfaces share the dashboard shell.
-      if (/^\/auth\/(?:forgot|reset)\/?$/.test(url.pathname)) {
+      // Password reset and the guest page share the dashboard shell. Neither needs a session.
+      if (/^\/(?:auth\/(?:forgot|reset)|guest)\/?$/.test(url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
       }
       if (/^\/spaces\/[^/]+\/?$/.test(url.pathname)) {
@@ -208,6 +207,10 @@ export const handlers = {
       }
     }
     return null;
+  },
+  async guestLinkResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../governance/guest-link-routes.js")).handleGuestLink(request, env);
   },
   async publicShareResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -318,6 +321,10 @@ export const handlers = {
   async governanceResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleGovernance(request, env);
+  },
+  async workspaceFactsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../workspace-facts-routes.js")).handleWorkspaceFacts(request, env);
   },
   async shareResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -551,10 +558,6 @@ export const handlers = {
       env,
     );
   },
-  async slackImportResponse(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    return (await import("../slack-import/routes.js")).handleSlackImport(request, env);
-  },
   async computersResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleComputers(request, env);
@@ -623,6 +626,10 @@ export const handlers = {
     const { request, env } = context;
     return handleWebSessions(request, env);
   },
+  async sideQuestionResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../side-question-routes.js")).handleSideQuestion(request, env);
+  },
   async inboxResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleInbox(request, env);
@@ -656,7 +663,7 @@ export const handlers = {
   },
   async jobsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
-    return handleAgentJobs(request, env);
+    return (await import("../jobs/jobs-routes.js")).handleAgentJobs(request, env);
   },
   async notesResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { queueLibraryTarget } from "./library-open-intent";
 import { PagesView, pageUploadPath } from "./PagesView";
 
 afterEach(() => {
@@ -86,6 +87,77 @@ describe("PagesView", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Revenue/ }));
     expect(screen.getByText("Loading page…")).toBeTruthy();
     await act(async () => answerFirst(Response.json({ page: detail })));
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Upload new version" }).disabled).toBe(true);
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Upload new version" })).disabled).toBe(true);
+  });
+
+  it("asks for a new review when another request comes while the person looks at the page", async () => {
+    let current = detail;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/pages"
+      ? { pages: [page], canApprove: true, publicLinksAllowed: true }
+      : { page: current })));
+    render(<PagesView />);
+    fireEvent.click(await screen.findByRole("checkbox"));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve public link" }).disabled).toBe(false);
+
+    const newer = { ...request, requestId: "pgreq_newer", requestedBy: "other@example.test" };
+    current = { ...detail, pendingRequest: newer, requests: [newer] };
+    // The person returns to the browser tab.
+    act(() => { window.dispatchEvent(new Event("visibilitychange")); });
+    expect(await screen.findByText(/Requested by other@example.test/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Approve public link" }).disabled).toBe(true);
+  });
+
+  describe("when the Library opens a page that the last list does not have yet", () => {
+    const added = { ...detail, pageId: "page_added", title: "Hiring", pendingRequest: null, requests: [] };
+    const listOf = (...pages: unknown[]) => Response.json({ pages, canApprove: true, publicLinksAllowed: true });
+
+    /** Shows Pages once with the old list. The next visit opens the added page and reads `nextList`. */
+    async function openAdded(nextList: () => Promise<Response>) {
+      let readList = async () => listOf(page);
+      vi.stubGlobal("fetch", vi.fn((url: string) => url === "/api/pages"
+        ? readList()
+        : Promise.resolve(Response.json({ page: url.endsWith("/page_added") ? added : detail }))));
+      const { unmount } = render(<PagesView />);
+      await screen.findByRole("heading", { level: 2, name: "Revenue" });
+      unmount();
+      readList = nextList;
+      queueLibraryTarget({ view: "pages", id: "page_added" });
+      render(<PagesView />);
+      expect(await screen.findByRole("heading", { level: 2, name: "Hiring" })).toBeTruthy();
+    }
+
+    it("keeps it while the new list loads", async () => {
+      let answerList = (_response: Response) => {};
+      await openAdded(() => new Promise((resolve) => { answerList = resolve; }));
+      await act(async () => answerList(listOf(page, added)));
+      expect((await screen.findByRole("button", { name: /^Hiring/ })).getAttribute("aria-current")).toBe("page");
+    });
+
+    it("keeps it when the new list cannot be read", async () => {
+      await openAdded(async () => Response.json({ error: "Try again soon." }, { status: 503 }));
+      // The client reads one more time after a second.
+      expect(await screen.findByText("Try again soon.", {}, { timeout: 4000 })).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Hiring");
+    });
+  });
+
+  it("shows the new version from the answer when the next read fails, and empties the file field", async () => {
+    const [first] = detail.versions;
+    let uploaded = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/pages") return Response.json({ pages: [page], canApprove: true, publicLinksAllowed: true });
+      if (url.endsWith("/versions")) {
+        uploaded = true;
+        return Response.json({ page: { ...detail, latestVersion: 2, versions: [{ ...first, version: 2 }, first] } });
+      }
+      return uploaded ? Response.json({ error: "Broken." }, { status: 503 }) : Response.json({ page: detail });
+    }));
+    render(<PagesView />);
+    const field = () => screen.getByLabelText<HTMLInputElement>("New version files");
+    await screen.findByText("v1");
+    fireEvent.change(field(), { target: { files: [new File(["x"], "index.html")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload new version" }));
+    expect(await screen.findByText("v2")).toBeTruthy();
+    expect(field().files).toHaveLength(0);
   });
 });

@@ -146,8 +146,8 @@ async function searchTavily(apiKey: string, query: string, options: SearchOption
       include_answer: false,
       ...(domains.include.length ? { include_domains: domains.include } : {}),
       ...(domains.exclude.length ? { exclude_domains: domains.exclude } : {}),
-      ...(options.recency ? { time_range: options.recency } : {}),
-      ...(tavilyCountryName(options.country) ? { country: tavilyCountryName(options.country) } : {}),
+      time_range: options.recency,
+      country: tavilyCountryName(options.country),
     }),
   });
   if (!response.ok) throw new Error(`Tavily search failed (${response.status}).`);
@@ -173,8 +173,8 @@ async function searchExa(apiKey: string, query: string, options: SearchOptions, 
       contents: { text: { maxCharacters: 500 } },
       ...(domains.include.length ? { includeDomains: domains.include } : {}),
       ...(domains.exclude.length ? { excludeDomains: domains.exclude } : {}),
-      ...(startPublishedDate ? { startPublishedDate } : {}),
-      ...(options.country ? { userLocation: options.country.toUpperCase() } : {}),
+      startPublishedDate,
+      userLocation: options.country?.toUpperCase(),
     }),
   });
   if (!response.ok) throw new Error(`Exa search failed (${response.status}).`);

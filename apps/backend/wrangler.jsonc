@@ -4,7 +4,10 @@
   "main": "src/index.ts",
   // Optional secret VAULT_KEYRING: {"current":"k2","keys":{"k2":"<hex64>"}}.
   // VAULT_WRITE_V2=1 opts into keyed ciphertext; default off preserves legacy writes.
-  "placement": { "mode": "smart" },
+  // Beside the primary D1 database, which runs in San Jose. A request reads it many times, one after
+  // another, so the distance to it counts more than the distance to the person. If the database moves,
+  // change this too: `wrangler d1 info shiba-audit` names its region.
+  "placement": { "region": "aws:us-west-1" },
   // Share links carry bearer credentials in URL paths. Keep custom logs, but not full invocation logs.
   "observability": {
     "redact_query_string": true,
@@ -277,6 +280,8 @@
     { "name": "AUTH_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
     { "name": "UPLOAD_RATE_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
     { "name": "CONNECTION_TEST_RATE_LIMIT", "namespace_id": "1005", "simple": { "limit": 6, "period": 60 } },
+    { "name": "API_KEY_RATE_LIMIT", "namespace_id": "1006", "simple": { "limit": 120, "period": 60 } },
+    { "name": "TRIGGER_RATE_LIMIT", "namespace_id": "1007", "simple": { "limit": 10, "period": 60 } },
   ],
   "queues": {
     "producers": [

@@ -4,6 +4,7 @@ import {
   authorizeV1Request,
   requireV1Read,
   requireV1Write,
+  V1RateLimitError,
   type V1Principal,
 } from "../src/v1-auth.js";
 import { createApiKey, revokeApiKeyById } from "../src/agent-tokens.js";
@@ -57,5 +58,28 @@ describe("api key scopes", () => {
       headers: { authorization: `Bearer ${minted.token}` },
     });
     expect(await authorizeV1Request(req, env)).toBeNull();
+  });
+
+  it("limits each key by the Cloudflare limiter, not by KV, which refuses a second write in one second", async () => {
+    const kv = kvMemory(), written = new Set<string>(), counts = new Map<string, number>();
+    const env = {
+      AGENT_TOKENS: { ...kv, put: async (key: string, value: string) => {
+        if (written.has(key)) throw new Error("KV PUT failed: 429 Too Many Requests");
+        written.add(key);
+        await kv.put(key, value);
+      } },
+      API_KEY_RATE_LIMIT: { limit: async ({ key }: { key: string }) => {
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+        return { success: counts.get(key)! <= 3 };
+      } },
+    } as unknown as Env;
+    const first = await createApiKey(env, { label: "a", principal: "a", scopes: ["api:read"] });
+    const second = await createApiKey(env, { label: "b", principal: "b", scopes: ["api:read"] });
+    const ask = (token: string) => authorizeV1Request(new Request("https://example.test/api/v1/runs", {
+      headers: { authorization: `Bearer ${token}` },
+    }), env);
+    for (let i = 0; i < 3; i++) expect((await ask(first.token))?.principal).toBe("a");
+    await expect(ask(first.token)).rejects.toBeInstanceOf(V1RateLimitError);
+    expect((await ask(second.token))?.principal).toBe("b");
   });
 });

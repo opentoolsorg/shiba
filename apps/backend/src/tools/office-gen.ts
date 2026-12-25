@@ -5,7 +5,7 @@ import { chartSpecSchema, chartSvg } from "./office-chart.js";
 import { blockSchema, buildDocx, MAX_DOCUMENT_BLOCKS } from "./office-docx.js";
 import { buildPptx, MAX_SLIDES, slideSchema } from "./office-pptx.js";
 import { buildXlsx, checkSheets, MAX_SHEETS, sheetSchema } from "./office-xlsx.js";
-import { OFFICE_MIME, imageSize, type OfficeImage } from "./office-xml.js";
+import { OFFICE_MIME, imageSize, oneLine, type OfficeImage } from "./office-xml.js";
 
 /**
  * Chat tools that save spreadsheets, slide decks, Word documents and charts
@@ -18,7 +18,6 @@ export const MAX_OFFICE_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGES = 12;
 
-const oneLine = (value: string) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 const titleSchema = z.string().trim().min(1, "Give it a one-line title.").max(160, "Keep the title under 160 characters.").refine(oneLine, "Use a one-line title.");
 
 export const spreadsheetInputSchema = z.object({

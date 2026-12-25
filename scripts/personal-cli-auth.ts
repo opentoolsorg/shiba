@@ -22,6 +22,19 @@ export function personalChildEnvironment(homeDir, source = process.env, harness)
   return env;
 }
 
+/**
+ * On a Mac, Claude Code keeps its login in the Keychain. Shiba then runs Claude in place and never
+ * reads or copies the login, because a new HOME hides the Keychain entry from Claude.
+ */
+export const usesClaudeKeychain = (harness, platform = process.platform) => harness === "claude-code" && platform === "darwin";
+
+/** Environment of the Claude process only. Clone and Git commands keep their separate HOME. */
+export function claudeKeychainEnvironment(userHome, source = process.env) {
+  const env = personalChildEnvironment(userHome, source);
+  // Claude finds its Keychain entry by USER. Setting CLAUDE_CONFIG_DIR, even to the default folder, selects another entry.
+  return { ...env, USER: os.userInfo().username };
+}
+
 /** Bounded non-inference subprocess. Output is parsed locally and never logged. */
 export function runPersonalAuthCommand(command, args, options = {}) {
   if (options.signal?.aborted) return Promise.reject(denied());
@@ -109,8 +122,8 @@ export function personalAccountIdentity(harness, body, material, homeDir) {
 
 export async function inspectStagedPersonalAccount({ harness, homeDir, material, sourceEnv = process.env, run = runPersonalAuthCommand, now = Date.now(), signal }) {
   if (!["claude-code", "codex"].includes(harness) || material.expiresAt <= now + 120_000) throw denied();
-  // The file-backed Claude path is verified here only on Linux. Keychain-only
-  // and native Windows account routing need their own explicit proof adapter.
+  // The file-backed Claude path is verified here only on Linux. A Mac uses
+  // inspectClaudeKeychainAccount. Windows needs its own explicit proof adapter.
   if (process.platform === "win32" || (harness === "claude-code" && process.platform !== "linux")) throw denied();
   const command = harness === "claude-code" ? "claude" : "codex";
   const env = personalChildEnvironment(homeDir, sourceEnv, harness);
@@ -129,7 +142,25 @@ export async function inspectStagedPersonalAccount({ harness, homeDir, material,
     probeMethod: harness === "claude-code" ? "claude-auth-status" : "codex-account-read", probedAt: now };
 }
 
+/** Asks Claude itself who is signed in. The receipt has no credential digest, because Shiba never sees the credential. */
+export async function inspectClaudeKeychainAccount({ userHome = process.env.HOME, sourceEnv = process.env, run = runPersonalAuthCommand, now = Date.now(), signal } = {}) {
+  if (!userHome || !path.isAbsolute(userHome)) throw denied();
+  const options = { env: claudeKeychainEnvironment(userHome, sourceEnv), homeDir: userHome, signal };
+  const cliVersion = versionFrom("claude-code", (await run("claude", ["--version"], options)).stdout);
+  const probe = await run("claude", ["--safe-mode", "--setting-sources", "", "auth", "status", "--json"], options);
+  let body;
+  try { body = JSON.parse(probe.stdout); } catch { throw denied(); }
+  if (typeof body?.subscriptionType !== "string" || !body.subscriptionType) throw denied();
+  const identity = personalAccountIdentity("claude-code", body, null, userHome);
+  signal?.throwIfAborted();
+  const accountFingerprint = digest(["shiba-personal-account-v1", "claude-code", "native-subscription", identity]);
+  return { schemaVersion: 1, harness: "claude-code", billingMode: "native-subscription", accountFingerprint,
+    authVersion: digest(["shiba-personal-auth-v1", "claude-code", cliVersion, accountFingerprint, "keychain"]), cliVersion,
+    probeMethod: "claude-auth-status", probedAt: now };
+}
+
 export async function probePersonalAccount({ harness, userHome = process.env.HOME, sourceEnv = process.env, run, now = Date.now(), signal }) {
+  if (usesClaudeKeychain(harness)) return inspectClaudeKeychainAccount({ userHome, sourceEnv, run, now, signal });
   const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), "shiba-personal-auth-"));
   try {
     const material = await stagePersonalAuth(homeDir, userHome, harness, now);

@@ -26,7 +26,7 @@ export async function emitWebhookEvent(
         attempt: 0,
       }, env);
     } catch {
-      // Tests and local dev without WS01 queue binding deliver inline.
+      // Tests and local dev without a queue binding deliver inline.
       const { executeWebhookDelivery } = await import("./deliver.js");
       await executeWebhookDelivery(env, { deliveryId: delivery.id, subscriptionId: sub.id, attempt: 0 });
     }

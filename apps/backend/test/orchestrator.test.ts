@@ -2197,6 +2197,19 @@ describe("isolated team execution ownership", () => {
       approval: { decidedBy: f.owner, inputHash: first.approvalInputHash } });
   });
 
+  it("freezes a shared computer with the room task, and refuses one for a team task without a room", async () => {
+    const f = await isolated();
+    expect((await f.queue({ computer: true, collaborationHandoffId: undefined })).status).toBe(403);
+    const queued = await f.queue({ computer: true, runtime: "sandbox" });
+    expect(queued.status).toBe(200);
+    const { approvalId, approvalInputHash } = await queued.json() as { approvalId: string; approvalInputHash: string };
+    expect(f.instance.state.pendingApprovals?.[0]).toMatchObject({ computer: true, sandboxProvider: "cloudflare", status: "pending" });
+    expect(f.dispatch).not.toHaveBeenCalled();
+    expect(await f.link(approvalId)).toBe(true);
+    expect((await f.decide(approvalId, approvalInputHash)).status).toBe(200);
+    expect(f.instance.state.runs[0]).toMatchObject({ computer: true, orgId: `team:${f.scope.workspaceId}`, approval: { inputHash: approvalInputHash } });
+  });
+
   it.each(["source", "actor", "revocation"])("refuses a team decision after changed %s without minting a run", async (kind) => {
     const f = await isolated();
     const queued = await f.queue();

@@ -21,16 +21,11 @@ import {
 import { isPendingTeamEnrollmentCurrent, validatePendingTeamInvitation } from "./team-workspaces-store.js";
 
 export {
-  BETTER_AUTH_BASE_PATH,
-  BETTER_AUTH_MIN_SECRET_LENGTH,
-  BETTER_AUTH_INVITATION_HEADER,
   betterAuthFor,
   ensureBetterAuthSchema,
-  enabledBetterAuthProviderIds,
   isBetterAuthConfigured,
   isBetterAuthPath,
 } from "@shiba/auth/better-auth";
-export type { BetterAuthLaneEnv } from "@shiba/auth/better-auth";
 
 const enrollmentAdapters = new WeakMap<Env, Map<boolean, BetterAuthEnrollmentAdapter>>();
 function bootstrapVerificationAdapter(env: Env): BootstrapVerificationAdapter {

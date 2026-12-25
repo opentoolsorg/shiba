@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { buildXlsx, columnLetter } from "./office-xlsx.js";
-import { xmlText } from "./office-xml.js";
+import { oneLine, solid, xmlText } from "./office-xml.js";
 
 /**
  * One chart data spec, drawn two ways: a static SVG (Outputs files and inline
@@ -12,7 +12,6 @@ export const MAX_CHART_CATEGORIES = 50;
 export const MAX_PIE_SLICES = 12;
 export const CHART_PALETTE = ["3B32E8", "F0127F", "059669", "F59E0B", "2A1AA8", "0EA5E9", "B1A6FF", "A1480A"] as const;
 
-const oneLine = (value: string) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 const label = (max: number) => z.string().trim().min(1).max(max).refine(oneLine, "Use one-line chart labels.");
 
 const chartFields = {
@@ -51,8 +50,6 @@ export const pageChartSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,32}$/, "Chart ids use lowercase letters, digits and dashes."),
   ...chartFields,
 }).strict().superRefine(checkChart);
-
-// ---------- SVG ----------
 
 const SVG_WIDTH = 720;
 const SVG_HEIGHT = 420;
@@ -192,8 +189,6 @@ export function chartSvg(spec: ChartSpec): string {
     "</svg>";
 }
 
-// ---------- DrawingML ----------
-
 /** The chart's data as an Excel workbook: categories in column A, one series per following column. */
 export function chartDataWorkbook(spec: ChartSpec): Uint8Array<ArrayBuffer> {
   return buildXlsx({
@@ -206,7 +201,6 @@ export function chartDataWorkbook(spec: ChartSpec): Uint8Array<ArrayBuffer> {
   });
 }
 
-const solid = (hex: string) => `<a:solidFill><a:srgbClr val="${hex}"/></a:solidFill>`;
 const strCache = (values: readonly string[]) =>
   `<c:strCache><c:ptCount val="${values.length}"/>${values.map((value, index) => `<c:pt idx="${index}"><c:v>${xmlText(value)}</c:v></c:pt>`).join("")}</c:strCache>`;
 const numCache = (values: readonly number[]) =>

@@ -1,6 +1,6 @@
 /**
  * The Automations DO stub + durable delivery dedupe, shared by the webhook
- * fan-outs and the cron tick. Extracted from index.ts (PLAN.md §18.0).
+ * fan-outs and the cron tick.
  */
 import type { Env } from "./env.js";
 import { AUTOMATIONS_DO_NAME } from "./automation-runner.js";

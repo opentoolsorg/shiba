@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { options, withPrivateSecretsFile } from "./deploy.ts";
+import { options, retrySlowStart, withPrivateSecretsFile } from "./deploy.ts";
 
 for (const stage of ["prod", "live", "dogfood", "pr-1", "pr-277"]) {
   test(`single entry accepts stage ${stage}`, () => {
@@ -63,6 +63,22 @@ test("fork and checkout protections are present without pull_request_target", ()
   assert.doesNotMatch(workflow, /secrets\.(?:SLACK|AI_GATEWAY|CLAUDE|CODEX)/);
 });
 
+test("an upload is tried again only when Cloudflare measured a slow start", async () => {
+  const uploads = async (...errors: string[]) => {
+    let count = 0;
+    const result = await retrySlowStart(() => {
+      const error = errors[count++];
+      if (error) throw new Error(error);
+      return "live";
+    }, async () => {}).catch((error: Error) => error.message);
+    return { count, result };
+  };
+  const slow = "Error: Script startup exceeded CPU time limit.\n [code: 10021]";
+  assert.deepEqual(await uploads(slow), { count: 2, result: "live" });
+  assert.deepEqual(await uploads(slow, slow, slow), { count: 3, result: slow });
+  const broken = "Error: Uncaught TypeError: Class is not a constructor\n [code: 10021]";
+  assert.deepEqual(await uploads(broken), { count: 1, result: broken });
+});
 
 test("temporary secrets are private and removed after a failed deploy", async () => {
   let path: string | undefined;

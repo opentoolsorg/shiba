@@ -47,7 +47,7 @@ export function TryEmployee({ draft, live, examples = [], employeeId, workspaceI
   const ask = async (profile: TrialProfile): Promise<Answer> => {
     const key = keyOf(profile);
     try {
-      return { profile: key, text: await tryEmployee({ employee: profile, message: message.trim(), ...(employeeId ? { employeeId } : {}) }, workspaceId) };
+      return { profile: key, text: await tryEmployee({ employee: profile, message: message.trim(), employeeId }, workspaceId) };
     } catch (error) {
       return { profile: key, error: failureText(error, "Shiba could not be reached. Try again.") };
     }
@@ -56,7 +56,7 @@ export function TryEmployee({ draft, live, examples = [], employeeId, workspaceI
     if (busy || !ready) return;
     setBusy(true);
     const [answer, saved] = await Promise.all([ask(draft), compare ? ask(live) : undefined]);
-    setTrial({ message: message.trim(), draft: answer, ...(saved ? { live: saved } : {}) });
+    setTrial({ message: message.trim(), draft: answer, live: saved });
     setBusy(false);
   };
   const changed = trial !== null && trial.draft.profile !== keyOf(draft);

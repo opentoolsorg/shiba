@@ -1,13 +1,13 @@
 import {
   INTEGRATION_CATALOG,
-  type ExtensionScope,
   type ExtensionView,
   type IntegrationProviderCatalogItem,
   setupRequiredCatalog,
 } from "@shiba/shared";
 import type { V1Context } from "../v1/context.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-mutation.js";
-import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "../org-request-auth.js";
+import { badRequest, decodePathId, mutationFailure, parseJson } from "../route-utils.js";
+import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import { ConnectorProviderError } from "../ports/connector/errors.js";
 import { getIntegrationProvider } from "../ports/connector/registry.js";
 import { connectorProviderGate, isConnectorSetupError } from "../integrations-provider-routes.js";
@@ -28,35 +28,6 @@ const views = ["personal", "workspace", "archived"] as const;
 
 function catalogServiceIds(entry: (typeof INTEGRATION_CATALOG)[number], providerId: string): string[] | undefined {
   return providerId === "composio" ? entry.composioServiceIds ?? entry.openConnectorServiceIds : entry.openConnectorServiceIds;
-}
-
-function badRequest(message: string): Response {
-  return Response.json({ error: message }, { status: 400 });
-}
-
-async function jsonBody(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const value: unknown = await request.json();
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function decodeConnectorId(raw: string): string | null {
-  try {
-    const id = decodeURIComponent(raw);
-    return id && id.length <= 160 && !/[\\/]/.test(id) && !id.includes("\0") ? id : null;
-  } catch {
-    return null;
-  }
-}
-
-function mutationFailure(result: { ok: false; reason: string }): Response {
-  const status = result.reason === "not_found" ? 404 : result.reason === "forbidden" ? 403 : 409;
-  return Response.json({ ok: false, error: result.reason }, { status });
 }
 
 function toApiConnector(row: Awaited<ReturnType<typeof listWorkspaceConnectors>>[number]) {
@@ -159,7 +130,7 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
     if (!getIntegrationProvider(ctx.env).capabilities.configured) return Response.json(setupRequiredCatalog(undefined, undefined, getIntegrationProvider(ctx.env).id), noStore);
     try {
       const directory = await buildConnectorDirectory(ctx, userId, teamWorkspaceId);
-      return Response.json(directory ?? { items: [], fallbackCatalog: true }, noStore);
+      return Response.json(directory, noStore);
     } catch (error) {
       if (isConnectorSetupError(error)) return Response.json(setupRequiredCatalog(undefined, undefined, getIntegrationProvider(ctx.env).id), noStore);
       return Response.json({ ok: false, error: "Integration catalog unavailable." }, { status: 503 });
@@ -178,7 +149,7 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
   const match = pathname.match(/^\/api\/v1\/extensions\/connectors\/([^/]+)(?:\/(archive|restore))?$/);
   if (!match) {
     if (pathname === BASE && ctx.request.method === "POST") {
-      const body = await jsonBody(ctx.request);
+      const body = await parseJson(ctx.request);
       const providerKey = typeof body?.providerKey === "string" ? body.providerKey.trim() : "";
       const connectedAccountId = typeof body?.connectedAccountId === "string" ? body.connectedAccountId.trim() : "";
       const scope = body?.scope === "workspace" ? "workspace" : "personal";
@@ -207,7 +178,7 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
     return Response.json({ error: "Not found." }, { status: 404 });
   }
 
-  const id = decodeConnectorId(match[1]!);
+  const id = decodePathId(match[1]!);
   if (!id) return badRequest("Invalid connector id.");
   const action = match[2];
 
@@ -224,7 +195,7 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
     return result.ok ? Response.json({ ok: true }) : mutationFailure(result);
   }
   if (!action && ctx.request.method === "PATCH") {
-    const body = await jsonBody(ctx.request);
+    const body = await parseJson(ctx.request);
     if (!body) return badRequest("A JSON object is required.");
     if (body.scope !== undefined) {
       return Response.json({ error: "Use workspace app consent to share connectors with the workspace." }, { status: 409 });

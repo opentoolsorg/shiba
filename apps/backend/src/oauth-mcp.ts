@@ -1,5 +1,5 @@
 /**
- * T29 — OAuth 2.1 authorization server for `/mcp` (PLAN.md §18.7).
+ * OAuth 2.1 authorization server for `/mcp`.
  *
  * Third-party MCP clients (Claude Code, Codex, Cursor) discover and talk
  * OAuth — a static `shb_` bearer is the documented owner path and stays
@@ -37,9 +37,6 @@ import {
 import { randomHex } from "./mailbox-store.js";
 import { redactSecrets } from "./security.js";
 import { log } from "./obs/log.js";
-
-// ---------------------------------------------------------------------------
-// Shapes
 
 interface ClientRecord {
   name: string;
@@ -97,9 +94,6 @@ interface ConsentRecord {
   owner: string;
   expiresAt: number;
 }
-
-// ---------------------------------------------------------------------------
-// Constants
 
 const CLIENT_PREFIX = "oauth_client_";
 const CODE_PREFIX = "oauth_code_";
@@ -174,7 +168,6 @@ export interface OAuthEnv extends AgentTokensEnv, AuditEnv {
   OAUTH_RATE_LIMIT?: RateLimit;
 }
 
-// ---------------------------------------------------------------------------
 // KV helpers — every read fails closed like agent-tokens.
 
 async function kvGet(env: OAuthEnv, key: string): Promise<unknown> {
@@ -241,7 +234,6 @@ function asRecord<T extends object>(value: unknown, required: readonly string[])
   return record as unknown as T;
 }
 
-// ---------------------------------------------------------------------------
 // Dedicated issuance budget: 10 per minute; Workers cannot express hourly periods.
 // Missing or unavailable bindings deny issuance.
 async function rateLimited(env: OAuthEnv, bucket: string): Promise<boolean> {
@@ -259,9 +251,6 @@ function clientIp(request: Request): string {
 function jsonError(status: number, error: string, description: string): Response {
   return Response.json({ error, error_description: description }, { status });
 }
-
-// ---------------------------------------------------------------------------
-// Discovery
 
 function issuer(request: Request): string {
   return new URL(request.url).origin;
@@ -295,7 +284,6 @@ function handleDiscovery(request: Request, pathname: string): Response | null {
   return null;
 }
 
-// ---------------------------------------------------------------------------
 // Dynamic client registration (RFC 7591) — public clients only.
 
 function isLoopbackUri(uri: URL): boolean {
@@ -323,12 +311,11 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
   if (await rateLimited(env, `register:${clientIp(request)}`)) {
     return jsonError(429, "rate_limited", "Too many registrations from this address.");
   }
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
+  const parsed: unknown = await request.json().catch(() => null);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return jsonError(400, "invalid_client_metadata", "Body must be a JSON object.");
   }
+  const body = parsed as Record<string, unknown>;
   const redirectUris = body.redirect_uris;
   if (!Array.isArray(redirectUris) || redirectUris.length === 0 || redirectUris.length > 8) {
     return jsonError(400, "invalid_redirect_uri", "redirect_uris must be a non-empty array (max 8).");
@@ -367,7 +354,6 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
   }, { status: 201 });
 }
 
-// ---------------------------------------------------------------------------
 // Authorization — owner consent mints a single-use code.
 
 function parseScopes(raw: string | null): Scope[] | null {
@@ -514,9 +500,6 @@ async function handleAuthorize(request: Request, env: OAuthEnv, ownerId: string 
   return new Response(null, { status: 302, headers: { location: redirect.toString() } });
 }
 
-// ---------------------------------------------------------------------------
-// Token exchange + refresh rotation.
-
 async function issueTokenPair(
   env: OAuthEnv,
   clientId: string,
@@ -652,7 +635,6 @@ async function s256(verifier: string): Promise<string> {
     .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-// ---------------------------------------------------------------------------
 // Revocation (RFC 7009) — always 200, never reveals whether a token existed.
 
 async function handleRevoke(request: Request, env: OAuthEnv): Promise<Response> {
@@ -678,7 +660,6 @@ async function handleRevoke(request: Request, env: OAuthEnv): Promise<Response> 
   return new Response(null, { status: 200 });
 }
 
-// ---------------------------------------------------------------------------
 // Access-token verify — resolves an `sho_` bearer to the TokenRecord shape
 // the MCP registry already gates on. Fails closed like verifyToken.
 
@@ -697,7 +678,6 @@ export async function verifyOAuthAccessToken(env: OAuthEnv, bearer: string): Pro
   };
 }
 
-// ---------------------------------------------------------------------------
 // Router — returns null for paths this module does not own.
 
 export async function handleOAuth(request: Request, env: OAuthEnv, ownerId: string | null): Promise<Response | null> {

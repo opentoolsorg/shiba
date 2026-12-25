@@ -202,12 +202,8 @@ export async function refreshConnection(
         planUsageEnabled: true,
         grantKind: "device",
       };
-    } catch (error) {
-      throw new ChatGptOAuthError(
-        error instanceof Error ? "ChatGPT could not renew the saved sign-in." : "ChatGPT could not renew the saved sign-in.",
-        "invalid_grant",
-        true,
-      );
+    } catch {
+      throw new ChatGptOAuthError("ChatGPT could not renew the saved sign-in.", "invalid_grant", true);
     }
   }
   if (record.earliestRefreshAt !== null && record.earliestRefreshAt > now && record.expiresAt > now) {

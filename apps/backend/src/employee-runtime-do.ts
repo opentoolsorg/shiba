@@ -954,7 +954,7 @@ ${input.prompt}`, mode: "chat" };
             log.warn("employee_runtime_shared_apps_unavailable", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
             return undefined;
           });
-        return clampEmployeeRunToolContext({ ...context, allowed, ...(sharedApps ? { sharedApps } : {}) }, body.delegation);
+        return clampEmployeeRunToolContext({ ...context, allowed, conversationId: body.conversationId, ...(sharedApps ? { sharedApps } : {}) }, body.delegation);
       },
     );
     return { ...appTools, ...delegationTools };

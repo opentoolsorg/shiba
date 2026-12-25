@@ -3,12 +3,12 @@
 The personal daemon adapter is separate from the legacy deployment-operator
 daemon. Its tests use fake CLIs, Git and Worker responses. No real subscription
 login, model inference, entitlement or hosted deployment is verified by these
-tests. The account receipt means **local account observed**, not provider
+tests; [Claude on a Mac](#claude-on-a-mac) records one real task. The account receipt means **local account observed**, not provider
 entitlement or hardware attestation.
 
 | Adapter | Implemented account probe | Current boundary |
 | --- | --- | --- |
-| Claude Code | `auth status` JSON, first-party `claude.ai`, configuration-directory match, file login | Linux; CLI 2.1.268 or later within 2.1; keychain-only, API-key, external-token/provider routes unavailable |
+| Claude Code | `auth status` JSON, first-party `claude.ai`, configuration-directory match; a login file on Linux, the Keychain on a Mac | Linux and macOS; CLI 2.1.268 or later within 2.1; API-key, external-token/provider routes unavailable |
 | Codex | App-server `account/read` with `refreshToken:false`, ChatGPT identity plus selected file login | Non-Windows; CLI 0.157.1 or later within 0.x; API-key, Bedrock, external-token and missing identity routes unavailable |
 
 Inspect one locally authenticated account without logging in or running a model:
@@ -23,6 +23,31 @@ exact account using the dashboard's personal pairing command, with explicit
 `--personal-account` fingerprint flags. Pairing obtains owner/workspace identity
 from the authenticated server nonce. A local flag cannot assign an owner. The
 saved machine token remains private mode 0600; never paste it into a room.
+
+## Claude on a Mac
+
+Claude Code keeps its login in the macOS Keychain. It finds the entry only with
+the person's real `HOME` and `USER`, and without `CLAUDE_CONFIG_DIR`. So on a Mac
+the daemon starts Claude in place. It does not read, copy or send the login.
+
+- Clone and Git commands still use a separate `HOME`.
+- Personal settings are not loaded (`--setting-sources ""`). An `ask` rule for
+  commands and file changes wins over each `allow` rule, also a rule that a
+  company manages. Without this, a personal `allow` rule runs a command with no
+  approval.
+- The run is not saved in the person's Claude history.
+- Company-managed start-up hooks can still run.
+- An approved command runs with the real home folder, so it can reach the
+  person's files.
+- A token refresh keeps the grant. Another account needs a new grant.
+- The daemon checks the account immediately before launch. If the person changes
+  the Claude account in the few seconds after that check, the task can use the
+  new account.
+
+On 25 December 2026, one small real task ran on a Mac with a Claude Team plan and
+CLI 2.1.355. A company rule allowed the command, and Claude still asked first.
+That task used the session runner directly. Pairing and the hosted Worker were
+not part of it.
 
 The initial execution slice accepts only an approved direct public HTTPS GitHub
 repository task with an explicit matching provider/model, owned machine, current
@@ -67,7 +92,7 @@ review are required. Do not relay native bearer/refresh tokens or run cloud
 remain distinct, explicitly selected routes; no real login or inference was used
 to verify these guards.
 
-Each run receives a fresh HOME containing only the selected provider's login.
+Except for Claude on a Mac, each run receives a fresh HOME containing only the selected provider's login.
 Provider API keys, alternate endpoints, Git credentials/helpers, SSH, proxy and
 daemon tokens are omitted from child environments. Public clone failures have no
 credential or branch fallback. Known project and system CLI configuration is

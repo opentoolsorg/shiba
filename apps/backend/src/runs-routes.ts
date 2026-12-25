@@ -2,7 +2,7 @@ import type { DashboardRunProvenance, PersonalExecutionSnapshot } from "@shiba/s
 /**
  * `/api/runs` — the dashboard's run registry, proxied to the caller's
  * WorkOrchestrator DO (or a session DO when ?session= names one).
- * Extracted from index.ts; the per-surface Access gate stays here.
+ * The per-surface Access gate lives here.
  */
 import { readRoutines, routineForRecord } from "./routine-metadata.js";
 import { getAgentByName } from "agents/routing";
@@ -188,7 +188,7 @@ export async function handleRuns(request: Request, env: Env): Promise<Response |
 export async function queueCollaborationRun(
   request: Request,
   env: Env,
-  input: { task: string; repoUrl?: string; executionTarget?: ExecutionTarget; expectedDeliverables?: string[]; customAgentId: string; profileVersion: number; commandId: string; executorAgentName?: string; collaborationHandoffId?: string; runtime?: "sandbox" | "local"; targetMachineId?: string; personalExecution?: PersonalExecutionSnapshot },
+  input: { task: string; repoUrl?: string; executionTarget?: ExecutionTarget; expectedDeliverables?: string[]; customAgentId: string; profileVersion: number; commandId: string; executorAgentName?: string; collaborationHandoffId?: string; runtime?: "sandbox" | "local"; computer?: boolean; targetMachineId?: string; personalExecution?: PersonalExecutionSnapshot },
 ): Promise<Response | null> {
   const refused = input.personalExecution ? null : await refuseRestrictedEmployeeRun(request, env);
   if (refused) return refused;
@@ -197,7 +197,7 @@ export async function queueCollaborationRun(
   const forwarded = new Request(new URL("/api/runs", request.url), {
     method: "POST",
     headers,
-    body: JSON.stringify({ task: input.task, ...(input.repoUrl ? { repoUrl: input.repoUrl } : {}), ...(input.executionTarget ? { executionTarget: input.executionTarget } : {}), ...(input.expectedDeliverables ? { expectedDeliverables: input.expectedDeliverables } : {}), customAgentId: input.customAgentId, commandId: input.commandId, ...(input.runtime ? { runtime: input.runtime } : {}), ...(input.targetMachineId ? { targetMachineId: input.targetMachineId } : {}) }),
+    body: JSON.stringify({ task: input.task, ...(input.repoUrl ? { repoUrl: input.repoUrl } : {}), ...(input.executionTarget ? { executionTarget: input.executionTarget } : {}), ...(input.expectedDeliverables ? { expectedDeliverables: input.expectedDeliverables } : {}), customAgentId: input.customAgentId, commandId: input.commandId, ...(input.runtime ? { runtime: input.runtime } : {}), ...(input.computer ? { computer: true } : {}), ...(input.targetMachineId ? { targetMachineId: input.targetMachineId } : {}) }),
   });
   if (input.executorAgentName) collaborationExecutorPins.set(forwarded, input.executorAgentName);
   if (input.personalExecution) personalExecutionPins.set(forwarded, structuredClone(input.personalExecution));
@@ -209,7 +209,7 @@ export async function queueCollaborationRun(
 /** `onRegistryRead` runs once, after every access check and before the first store read of the run registry. */
 async function handleRunsInner(request: Request, env: Env, onRegistryRead?: () => void): Promise<Response | null> {
   const url = new URL(request.url);
-  // /api/spine rides this lane: the orchestrator's P9 event log + outbox
+  // /api/spine rides this lane: the orchestrator's event log + outbox
   // live on the same DO, behind the same dashboard auth and session scope.
   const isSpine = url.pathname === "/api/spine";
   const taskPath = /^\/api\/tasks(?:\/[^/]+\/(?:retry|cancel))?$/.test(url.pathname);
@@ -340,7 +340,7 @@ async function handleRunsInner(request: Request, env: Env, onRegistryRead?: () =
     return shared.status === 404 && env.SHIBA_SCOPED_DO === "1" && sharedName !== ORCHESTRATOR_NAME
       ? forward(ORCHESTRATOR_NAME) : shared;
   }
-  // T68: seal per-run env values for the same DO the follow-up queue/chat lands on;
+  // Seal per-run env values for the same DO the follow-up queue/chat lands on;
   // the sealed blob is the only form the values travel in from here.
   if (url.pathname === "/api/runs/env-seal") {
     if (request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405 });
@@ -353,7 +353,7 @@ async function handleRunsInner(request: Request, env: Env, onRegistryRead?: () =
   }
   let intakeBody: Record<string, unknown> | undefined;
   let intakeKind = "run";
-  // T69: stored under the same DO the run lands on; intake only accepts files found there.
+  // Stored under the same DO the run lands on; intake only accepts files found there.
   if (url.pathname === "/api/runs/attachments") {
     if (request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405 });
     if (request.headers.get("origin") !== url.origin) return Response.json({ error: "Same-origin request required." }, { status: 403 });
@@ -447,29 +447,17 @@ async function handleRunsInner(request: Request, env: Env, onRegistryRead?: () =
     delete safeIntakeBody.collaborationHandoffId;
     const trustedProfileVersion = collaborationProfilePins.get(request);
     const trustedCollaborationHandoffId = collaborationHandoffPins.get(request);
+    const commandId = typeof safeIntakeBody.commandId === "string" ? safeIntakeBody.commandId.trim() : "";
+    const requestedThread = typeof safeIntakeBody.threadKey === "string" ? safeIntakeBody.threadKey.trim() : "";
+    const threadKey = /^acp:[A-Za-z0-9-]+$/.test(requestedThread) && commandId.startsWith(`${requestedThread}:`)
+      ? requestedThread
+      : targetAgentName;
     rewritten = new Request(rewritten, {
       body: JSON.stringify({
         ...safeIntakeBody,
         orgId: orgAuth.orgId,
         ...(personalExecutionPins.has(request) ? { personalExecution: personalExecutionPins.get(request) } : {}),
-        ...(intakeKind === "run"
-          ? {
-              threadKey: (() => {
-                const commandId =
-                  typeof safeIntakeBody.commandId === "string" ? safeIntakeBody.commandId.trim() : "";
-                const requested =
-                  typeof safeIntakeBody.threadKey === "string" ? safeIntakeBody.threadKey.trim() : "";
-                if (
-                  requested.startsWith("acp:") &&
-                  /^acp:[A-Za-z0-9-]+$/.test(requested) &&
-                  commandId.startsWith(`${requested}:`)
-                ) {
-                  return requested;
-                }
-                return targetAgentName;
-              })(),
-            }
-          : {}),
+        ...(intakeKind === "run" ? { threadKey } : {}),
         ...(trustedProfileVersion !== undefined ? { customAgentVersion: trustedProfileVersion } : {}),
         ...(trustedCollaborationHandoffId !== undefined ? { collaborationHandoffId: trustedCollaborationHandoffId } : {}),
       }),
@@ -477,7 +465,7 @@ async function handleRunsInner(request: Request, env: Env, onRegistryRead?: () =
     rewritten.headers.set("content-type", "application/json");
     rewritten.headers.delete("content-length");
   }
-  // T51: the intake voucher. Any inbound copy is replaced by the only value
+  // The intake voucher. Any inbound copy is replaced by the only value
   // this Worker ever stamps — a run carrying `runtime: "local"` is provably
   // dashboard-originated when queueSlackRun reads this header. Internal
   // surfaces (Slack, email, MCP, automations) post through

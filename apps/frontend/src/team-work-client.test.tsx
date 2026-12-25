@@ -80,6 +80,36 @@ it("keeps the tasks when one read fails on the server, and says that they are ol
   expect(hook.result.current).toMatchObject({ stale: false, tasks: [] });
 });
 
+it("waits for the answer of a slow manual read before it reads again", async () => {
+  vi.useFakeTimers();
+  let finish!: (response: Response) => void;
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ workspaceId: a, tasks: [] }))
+    .mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }))
+    .mockResolvedValue(Response.json({}, { status: 502 }));
+  vi.stubGlobal("fetch", fetcher);
+  const hook = renderHook(() => useTeamWorkItems("owner@example.com", a, true));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  act(() => { void hook.result.current.reload(); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  await act(async () => { finish(Response.json({ workspaceId: a, tasks: [task(a)] })); });
+  expect(hook.result.current).toMatchObject({ stale: false, tasks: [{ id: "task" }] });
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it("reads the shared work once when the page opens in a hidden tab", async () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const fetcher = vi.fn(async () => Response.json({ workspaceId: a, tasks: [task(a)] }));
+  vi.stubGlobal("fetch", fetcher);
+  const hook = renderHook(() => useTeamWorkItems("owner@example.com", a, true));
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  visibility.mockRestore();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(hook.result.current.tasks).toHaveLength(1);
+});
+
 it("does not fetch private runs when no team workspace is selected", () => {
   const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
   const hook = renderHook(() => useTeamWorkItems("owner@example.com", "", true));

@@ -381,32 +381,10 @@ export async function ensureSlackDmLink(env: Env, account: MemberAccountRow, con
   const row = await linkById(env, dmLinkId);
   return row ? linkOut(row) : null;
 }
-export async function pauseSlackDmLink(env: Db, tenantId: string, workspaceId: string, dmLinkId: string, now: number, error: string | null = null): Promise<boolean> {
-  const result = await env.AGENT_AUDIT.prepare("UPDATE sync_dm_links SET state='paused',last_error=?,updated_at=? WHERE tenant_id=? AND workspace_id=? AND dm_link_id=? AND active=1 AND state<>'unlinked'")
-    .bind(error, now, tenantId, workspaceId, dmLinkId).run();
-  return Number(result.meta?.changes ?? 0) === 1;
-}
-export async function resumeSlackDmLink(env: Env, tenantId: string, workspaceId: string, dmLinkId: string, now: number): Promise<boolean> {
-  const link = await linkById(env, dmLinkId);
-  if (!link || link.tenant_id !== tenantId || link.workspace_id !== workspaceId || Number(link.active) !== 1 || link.state !== "paused") return false;
-  const account = await accountById(env, String(link.member_account_id));
-  if (!account || account.status !== "active" || Number(account.dm_opt_in) !== 1 || account.dm_revoked_at !== null || !account.token_cipher) return false;
-  if (!checkSlackDmScopes(accountScopes(account), { includeWrite: false, includeAttachments: false }).canPoll) return false;
-  const result = await env.AGENT_AUDIT.prepare("UPDATE sync_dm_links SET state=CASE WHEN history_complete=1 THEN 'syncing' ELSE 'history' END,last_error=NULL,updated_at=? WHERE dm_link_id=? AND state='paused'")
-    .bind(now, dmLinkId).run();
-  return Number(result.meta?.changes ?? 0) === 1;
-}
 export async function pauseSlackDmLinksForMember(env: Db, memberAccountId: string, now: number, error: string | null = null): Promise<number> {
   const result = await env.AGENT_AUDIT.prepare("UPDATE sync_dm_links SET state='paused',last_error=?,updated_at=? WHERE member_account_id=? AND active=1 AND state<>'unlinked'")
     .bind(error, now, memberAccountId).run();
   return Number(result.meta?.changes ?? 0);
-}
-export async function resumeSlackDmLinksForMember(env: Env, memberAccountId: string, now: number): Promise<number> {
-  const rows = await env.AGENT_AUDIT.prepare("SELECT dm_link_id,tenant_id,workspace_id FROM sync_dm_links WHERE member_account_id=? AND active=1 AND state='paused'")
-    .bind(memberAccountId).all<{ dm_link_id: string; tenant_id: string; workspace_id: string }>();
-  let count = 0;
-  for (const row of rows.results ?? []) if (await resumeSlackDmLink(env, row.tenant_id, row.workspace_id, row.dm_link_id, now)) count++;
-  return count;
 }
 /** Pause DM ingestion and block every pending write owned by a revoked/disconnected member. */
 export async function fenceSlackDmMemberAccess(env: Db, input: { memberAccountId: string; now: number; reason: string; revokeDmConsent?: boolean }): Promise<{ pausedLinks: number; blockedOperations: number; blockedOutboundMessages: number }> {
@@ -1394,14 +1372,6 @@ export async function queueSlackOutboundOperation(env: Db, input: QueueSlackOutb
     .bind(input.tenantId, input.workspaceId, input.operationKey).first<Record<string, unknown>>();
   if (!row) throw new Error("Slack outbound operation was not persisted.");
   return { operation: operationOut(row), created: Number(inserted.meta?.changes ?? 0) === 1 };
-}
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  if (typeof value === "object" && value !== null) return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`).join(",")}}`;
-  return JSON.stringify(value) ?? "null";
-}
-export async function slackOutboundOperationKey(kind: SlackOutboundOperationKind, parts: Record<string, unknown>): Promise<string> {
-  return `slack:${kind}:${(await sha256Hex(stableStringify(parts))).slice(0, 32)}`;
 }
 export async function slackOutboundOperationById(env: Db, operationId: string): Promise<SlackOutboundOperation | null> {
   const row = await env.AGENT_AUDIT.prepare("SELECT * FROM sync_outbound_operations WHERE operation_id=? AND provider='slack'").bind(operationId).first<Record<string, unknown>>();

@@ -15,6 +15,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   shell: "GET serves a static shell or redirects marketing content.",
   "shell-head": "HEAD serves the same static shell or redirect.",
   "share-read": "Unexpired share token grants read-only capability access.",
+  "guest-link": "A guest without an account sends the link token by POST; each call checks the token, its end date and the shared item again.",
   hostedPageFile:
     "Hosted page files are served only for an unguessable view or share token that is rechecked per request.",
   "oauth-public": "OAuth clients require anonymous discovery, registration and grant exchange.",
@@ -49,6 +50,8 @@ const PATHS = [
   "/auth/reset",
   "/spaces/one",
   "/share/c/token",
+  "/guest/",
+  "/api/guest/open",
   "/api/share/file/token",
   "/api/share",
   "/api/run-output-archives",
@@ -89,6 +92,8 @@ const PATHS = [
   "/api/workspaces/ws_one/events",
   "/api/governance",
   "/api/governanceX",
+  "/api/admin/workspace-facts",
+  "/api/admin/workspace-facts/fact_1",
   "/api/email/delivery-status",
   "/api/first-run-seed",
   "/api/employee-bundles",
@@ -144,7 +149,7 @@ const PATHS = [
   "/api/approvals",
   "/api/collaboration",
   "/api/workspace-notifications",
-  "/api/slack-import",
+  "/api/slack/sync/imports",
   "/api/computers",
   "/api/dens/one",
   "/api/slack-canvas",
@@ -157,6 +162,7 @@ const PATHS = [
   "/api/v1/tasks",
   "/links/approvals/one",
   "/api/usage",
+  "/api/usage/budget",
   "/api/usage/breakdown",
   "/api/billing",
   "/api/billing/checkout",
@@ -169,6 +175,7 @@ const PATHS = [
   "/api/screenshots/one",
   "/api/e2e-evidence/run/file",
   "/api/sessions",
+  "/api/employees/emp/side-question",
   "/api/rooms/room/websocket",
   "/api/mailboxes",
   "/api/emails-search",
@@ -542,6 +549,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
+      "guest-link",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
       "health",
       "agentResponse apiMiss assets internal sandboxResponse",
       "Exact public liveness precedes the internal catch-all; other internal paths keep their own authentication.",
@@ -748,7 +760,7 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "sandboxResponse",
-      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse filesResponse hostedPagesResponse inboxResponse integrationsResponse jobsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
+      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse filesResponse hostedPagesResponse inboxResponse integrationsResponse jobsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse sideQuestionResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
       "SDK sandbox proxy can decline before normal routing.",
     ],
     [
@@ -829,11 +841,6 @@ const INTENDED_SHADOWS = Object.fromEntries(
     [
       "slackEventsResponse",
       "agentResponse apiMiss assets",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
-    ],
-    [
-      "slackImportResponse",
-      "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
@@ -974,6 +981,16 @@ const INTENDED_SHADOWS = Object.fromEntries(
     [
       "webSessionsResponse",
       "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "sideQuestionResponse",
+      "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "workspaceFactsResponse",
+      "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [

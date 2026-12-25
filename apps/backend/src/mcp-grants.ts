@@ -4,6 +4,7 @@
  */
 import { audit, type AuditEnv } from "./audit.js";
 import { sha256Hex } from "./agent-tokens.js";
+import { d1SchemaMarkerApplied } from "./d1-write-check.js";
 
 export type McpGrantAccess = "read" | "write" | "full";
 export type McpGrantKind = "oauth" | "token";
@@ -29,21 +30,6 @@ export interface McpGrantRow {
 
 const MCP_GRANTS_SCHEMA_MARKER = "ws04_mcp_grants_v1";
 const initialized = new WeakSet<D1Database>();
-
-async function d1TableExists(db: D1Database, table: string): Promise<boolean> {
-  const row = await db.prepare(
-    `SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1`,
-  ).bind(table).first<{ ok: number }>();
-  return row?.ok === 1;
-}
-
-async function d1SchemaMarkerApplied(db: D1Database, markerId: string): Promise<boolean> {
-  if (!(await d1TableExists(db, "shiba_schema_markers"))) return false;
-  const marker = await db.prepare(
-    `SELECT 1 AS ok FROM shiba_schema_markers WHERE marker_id = ? LIMIT 1`,
-  ).bind(markerId).first<{ ok: number }>();
-  return marker?.ok === 1;
-}
 
 async function ensureSchema(env: AuditEnv): Promise<void> {
   if (!env.AGENT_AUDIT) throw new Error("MCP grants store unavailable.");

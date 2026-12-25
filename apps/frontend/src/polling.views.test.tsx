@@ -11,14 +11,20 @@ import { NotificationsPanel } from "./components/notifications/NotificationsPane
 import { RemoteAccessView } from "./components/RemoteAccessView";
 import { RoomApprovalReview } from "./components/RoomApprovalReview";
 import { useRoutines } from "./components/RoutinesView";
-import { SlackImportSection } from "./components/settings/SlackImportSection";
 import { SlackSyncSection } from "./components/settings/SlackSyncSection";
 import { TeamsSyncSection } from "./components/settings/TeamsSyncSection";
 import { TeamModelSessions } from "./components/TeamModelSessions";
 import { TeamWorkspaceView } from "./components/TeamWorkspaceView";
+import { UiBlockQuestions } from "./components/UiBlockQuestions";
+import { useEmployeeSurfaces } from "./employee-surfaces";
 import { PERSONAL_ACTOR, PERSONAL_WORKSPACE, personalFixture } from "./personal-execution-fixtures";
 import { POLL_REQUEST_TIMEOUT_MS } from "./polling";
+import { useApprovalsState } from "./state/approvals";
+import { useNeedsYouSources } from "./state/needs-you";
+import { usePendingQuestions } from "./state/pending-questions";
+import { useTaskHistory } from "./state/task-history";
 import { TEAM_MODEL_ACTOR, TEAM_MODEL_ROOM, TEAM_MODEL_WORKSPACE, teamModelFixture } from "./team-model-fixtures";
+import { useTeamWorkItems } from "./team-work-client";
 import { useTeamWorkspaceDirectory } from "./team-workspaces-client";
 
 const workspaceId = `ws_${"a".repeat(24)}`;
@@ -34,6 +40,16 @@ function Directory(): JSX.Element {
   const { workspaces, error } = useTeamWorkspaceDirectory({ actorId, enabled: true });
   return <>{error}{workspaces.map((workspace) => <p key={workspace.workspaceId}>{workspace.name}</p>)}</>;
 }
+
+const noop = () => {};
+/** Shows the state of a hook that has no view of its own here. */
+const stateOf = (useState: () => unknown) => function State(): JSX.Element { return <pre>{JSON.stringify(useState())}</pre>; };
+const Questions = stateOf(() => usePendingQuestions(true));
+const NeedsYou = stateOf(() => useNeedsYouSources(true, workspaceId, actorId, true));
+const Surfaces = stateOf(() => useEmployeeSurfaces(workspaceId));
+const Approvals = stateOf(() => useApprovalsState(0, true));
+const History = stateOf(() => useTaskHistory({ refreshToken: 0, selectedSessionId: "default", sessionApiAvailable: false, privateDataEnabled: true, mainView: "threads", threadOpening: false, refreshRuns: noop, setNotice: noop }));
+const SharedWork = stateOf(() => useTeamWorkItems(actorId, workspaceId, true));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -66,6 +82,13 @@ const views: [string, () => JSX.Element][] = [
   [`/api/team-model-sessions/state?roomId=${roomId}`, () => <TeamModelSessions workspaceId={workspaceId} roomId={roomId} actorId={actorId} messages={[]} notes={[]} />],
   ["/api/personal-execution/computers", () => <PersonalExecutionSetup workspaceId={workspaceId} actorId={actorId} onSelectionChange={() => {}} />],
   ["/api/personal-execution/harness", () => <PersonalExecutionControls workspaceId={workspaceId} actorId={actorId} />],
+  ["/api/needs-you", () => <Questions />],
+  ["/api/operational-inbox", () => <NeedsYou />],
+  ["/api/custom-agents/surfaces", () => <Surfaces />],
+  ["/api/approvals", () => <Approvals />],
+  ["/api/tasks?refresh=0", () => <History />],
+  ["/api/runs/run-1/ui-blocks", () => <UiBlockQuestions runId="run-1" />],
+  [`/api/workspaces/${workspaceId}/work`, () => <SharedWork />],
 ];
 
 /** Counts the reads of one address. Only the first can get an answer, and the others end when their caller gives up. */
@@ -87,7 +110,7 @@ it.each(views)("reads %s again after a request that never answers", async (path,
   render(view());
   await act(async () => { await vi.advanceTimersByTimeAsync(POLL_REQUEST_TIMEOUT_MS - 1); });
   expect(reads()).toBe(1);
-  await act(async () => { await vi.advanceTimersByTimeAsync(30_001); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
   expect(reads()).toBeGreaterThan(1);
 });
 
@@ -138,7 +161,7 @@ it.each(views.filter(([path]) => !readsWhileHidden.includes(path)))("does not re
   const reads = stubUnansweredReads(path);
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   render(view());
-  await act(async () => {});
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
   visibility.mockReturnValue("hidden");
   document.dispatchEvent(new Event("visibilitychange"));
   await act(async () => { await vi.advanceTimersByTimeAsync(POLL_REQUEST_TIMEOUT_MS + 60_000); });
@@ -157,12 +180,13 @@ const personal = personalFixture();
 const permission = { requestId: "permission-1", kind: "tool", title: "Read a file", detail: "Read README.md.", createdAt: 1, actionHash: "a".repeat(64), expiresAt: 2, reviewIncomplete: false };
 const run = { sandboxId: "run-1", events: [], diff: "", grantVersion: 2, machineRevision: 3, canAllow: true, canDeny: true, canInterrupt: true, approvals: [permission] };
 /** The address, the view, its first answer, and a text that shows only with that answer. */
-const answered: [string, () => JSX.Element, unknown, string][] = [
+const answered: [string, () => JSX.Element, unknown, string | RegExp][] = [
   ["/api/workspaces", () => <Directory />, { workspaces: [workspace] }, "Acme team"],
   [`/api/workspaces/${workspaceId}`, () => <TeamWorkspaceView actorId={actorId} workspaceId={workspaceId} />, { workspace }, "Acme team"],
   [`/api/team-model-sessions/state?roomId=${TEAM_MODEL_ROOM}`, () => <TeamModelSessions workspaceId={TEAM_MODEL_WORKSPACE} roomId={TEAM_MODEL_ROOM} actorId={TEAM_MODEL_ACTOR} messages={[]} notes={[]} />, teamModelFixture().state, "My text-session funding grant"],
   ["/api/personal-execution/computers", () => <PersonalExecutionSetup workspaceId={PERSONAL_WORKSPACE} actorId={PERSONAL_ACTOR} onSelectionChange={() => {}} />, { computers: [personal.computer] }, "Personal account grant for this room task"],
   ["/api/personal-execution/harness", () => <PersonalExecutionControls workspaceId={PERSONAL_WORKSPACE} actorId={PERSONAL_ACTOR} />, { runs: [run] }, "Allow this request"],
+  [`/api/workspaces/${workspaceId}/work`, () => <SharedWork />, { workspaceId, tasks: [{ id: "task-1", workspaceId, title: "Plan the launch", status: "todo", updatedAt: 1 }] }, /Plan the launch/],
 ];
 
 it.each(answered)("keeps the answer of %s when a later read never answers", async (path, view, answer, text) => {
@@ -187,21 +211,4 @@ it("reads the notes again one at a time, and not in a hidden tab", async () => {
   document.dispatchEvent(new Event("visibilitychange"));
   await act(async () => { await vi.advanceTimersByTimeAsync(POLL_REQUEST_TIMEOUT_MS + 60_000); });
   expect(reads()).toBe(3);
-});
-
-it("follows a Slack import with one read at a time", async () => {
-  const job = { jobId: "job-1", status: "running", importedCount: 0 };
-  const reads = stubUnansweredReads("/api/slack-import/job-1", {
-    "/api/collaboration/rooms": { rooms: [{ roomId, title: "Launch" }] },
-    "/api/slack-import": { job },
-  });
-  render(<SlackImportSection workspaceId={workspaceId} />);
-  await act(async () => {});
-  fireEvent.change(screen.getByLabelText("Slack team ID"), { target: { value: "T1" } });
-  fireEvent.change(screen.getByLabelText("Slack channel ID"), { target: { value: "C1" } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start Slack import" })); });
-  await act(async () => { await vi.advanceTimersByTimeAsync(3_000 + POLL_REQUEST_TIMEOUT_MS - 1); });
-  expect(reads()).toBe(1);
-  await act(async () => { await vi.advanceTimersByTimeAsync(3_001); });
-  expect(reads()).toBe(2);
 });

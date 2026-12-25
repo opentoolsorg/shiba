@@ -59,7 +59,7 @@ function rowFromDb(raw: Record<string, unknown>): ConnectorRow | null {
     ...(typeof raw.archived_by === "string" ? { archivedBy: raw.archived_by } : {}),
     ...(archivedFromScope ? { archivedFromScope } : {}),
     ...(typeof raw.workspace_app_connection_id === "string" ? { workspaceAppConnectionId: raw.workspace_app_connection_id } : {}),
-    ...(typeof raw.identity_label === "string" || raw.identity_label === null ? { identityLabel: raw.identity_label as string | null } : {}),
+    ...(typeof raw.identity_label === "string" || raw.identity_label === null ? { identityLabel: raw.identity_label } : {}),
     nickname: typeof raw.nickname === "string" ? raw.nickname : null,
     isDefault: Number(raw.is_default) === 1,
     createdAt: Number(raw.created_at),
@@ -104,7 +104,7 @@ async function readById(env: Env, workspaceId: string, id: string): Promise<Conn
   if (!env.AGENT_AUDIT) return null;
   const row = await env.AGENT_AUDIT.prepare(`SELECT ${COLUMNS} FROM workspace_connectors WHERE workspace_id = ? AND id = ?`)
     .bind(workspaceId, id).first();
-  return row ? rowFromDb(row as Record<string, unknown>) : null;
+  return row ? rowFromDb(row) : null;
 }
 
 export async function listWorkspaceConnectors(
@@ -118,21 +118,10 @@ export async function listWorkspaceConnectors(
     `SELECT ${COLUMNS} FROM workspace_connectors WHERE workspace_id = ? ORDER BY updated_at DESC, id ASC`,
   ).bind(workspaceId).all();
   return (results.results ?? [])
-    .map((row) => rowFromDb(row as Record<string, unknown>))
+    .map((row) => rowFromDb(row))
     .filter((row): row is ConnectorRow => row !== null)
     .filter((row) => visibleInView(row, userId, view))
     .map((row) => publicRecord(row, userId));
-}
-
-export async function getWorkspaceConnector(
-  env: Env,
-  workspaceId: string,
-  userId: string,
-  id: string,
-): Promise<WorkspaceConnectorRecord | null> {
-  const row = await readById(env, workspaceId, id);
-  if (!row || (row.userId !== userId && effectiveScope(row) !== "workspace")) return null;
-  return publicRecord(row, userId);
 }
 
 async function verifyOwnedConnection(

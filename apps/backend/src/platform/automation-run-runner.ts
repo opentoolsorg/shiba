@@ -1,7 +1,7 @@
 /**
  * Automation run workflow steps (prepare → approval gate → dispatch → terminal).
- * When AUTOMATION_RUN_WORKFLOW is bound (WS01), starts a durable instance;
- * otherwise runs inline for tests and pre-WS01 deploys.
+ * When AUTOMATION_RUN_WORKFLOW is bound, starts a durable instance;
+ * otherwise runs inline for tests and deploys without the binding.
  */
 import type { Env } from "../env.js";
 import { automationsEnabled, queueOutcomeUnknown, type Automation } from "../automations.js";

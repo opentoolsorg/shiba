@@ -2,7 +2,7 @@ import { CUSTOM_AGENT_ROLE_TEMPLATE_IDS, deriveOnboardingStatus, onboardingTaskT
 import { z } from "zod";
 import type { Env } from "./env.js";
 import { readProviderSnapshot } from "./acp-providers.js";
-import { ensureBetterAuthSchema, isBetterAuthConfigured, resolveBetterAuthSessionAccount } from "./better-auth.js";
+import { isBetterAuthConfigured, resolveBetterAuthSessionAccount } from "./better-auth.js";
 import { getCustomAgentById, getCustomAgentVersion } from "./custom-agents-store.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest } from "./org-request-auth.js";
 import { orchestratorStub } from "./platform/do-resolver.js";
@@ -304,7 +304,7 @@ export async function readOnboardingSourceRefs(env: Env, ownerEmail: string, sou
   try {
     const stub = await ownerMemoryStub(env, ownerEmail);
     const response = await stub.fetch("https://internal/internal/memory/sources/snapshot", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceIds, ...(expectedRefs ? { expectedRefs } : {}) }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceIds, expectedRefs }),
     });
     if (!response.ok) return null;
     const body = await response.json() as { snapshot?: { sources?: unknown } };

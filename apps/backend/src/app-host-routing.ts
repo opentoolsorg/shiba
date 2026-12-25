@@ -1,5 +1,7 @@
 /** Lazy app-host path sets — built on first dashboard or marketing routing decision. */
 
+import type { Env } from "./env.js";
+
 let marketingSections: Set<string> | undefined;
 let dashboardViews: Set<string> | undefined;
 
@@ -48,4 +50,12 @@ export function isDashboardViewPath(section: string, pathname: string): boolean 
 /** Canonical flat dashboard paths the app host shell serves. Legacy ids redirect before this check. */
 export function getDashboardViews(): ReadonlySet<string> {
   return dashboardViewsSet();
+}
+
+/** The https dashboard origin that links posted in chat point at. */
+export function dashboardOrigin(env: Pick<Env, "WORKER_HOSTNAME">): string {
+  const host = env.WORKER_HOSTNAME?.trim() || "app.tryshiba.dev";
+  const base = new URL(host.includes("://") ? host : `https://${host}`);
+  if (base.protocol !== "https:" || base.username || base.password) throw new Error("Invalid dashboard origin.");
+  return base.origin;
 }

@@ -1,5 +1,5 @@
 /**
- * MCP gateway (megaplan task 5, T29a): a stateless MCP server built per
+ * MCP gateway: a stateless MCP server built per
  * request by {@link createShibaMcpHandler} — `createMcpHandler` from
  * `agents/mcp` over an SDK v2 `McpServer` factory. No Durable Object is
  * involved; the `McpAgent` DO base class is deprecated since agents@0.23.0.
@@ -49,6 +49,7 @@ import {
   type CapabilityInvocationReceipt,
 } from "./capability-invocations.js";
 import { registerAllMcpTools } from "./mcp-tool-registration.js";
+import { errorResult } from "./mcp-tool-result.js";
 import { registerExtensionSkillMcpPrompts } from "./mcp-skill-prompts.js";
 import { registerExternalMcpTools } from "./external-mcp.js";
 import type { Env } from "./env.js";
@@ -81,10 +82,17 @@ export function encodePrincipal(record: TokenRecord): string {
 /** Narrow env surface — the registry audits against the D1 binding. */
 export type McpGatewayEnv = Env;
 
+/** The employee that makes a call, vouched for by the Worker. `conversationId` stays the same for every turn; a run id does not. */
+export interface ToolEmployeeContext {
+  orgId: string;
+  employeeId: string;
+  conversationId?: string;
+}
+
 /** Per-call context a tool handler receives alongside its args. */
 export interface ToolCallContext {
   env: McpGatewayEnv;
-  employeeContext?: { orgId: string; employeeId: string };
+  employeeContext?: ToolEmployeeContext;
   /** The verified token record for this request. */
   principal: TokenRecord;
   /** Durable receipt identity for this logical dispatch; stable on receipt replays. */
@@ -126,14 +134,10 @@ export interface ToolRegistry {
     name: string,
     args: unknown,
     principal: TokenRecord | null,
-    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt; employeeContext?: { orgId: string; employeeId: string } },
+    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt; employeeContext?: ToolEmployeeContext },
   ): Promise<CallToolResult>;
   /** Every registered tool, registration order. */
   tools(): RegisteredTool[];
-}
-
-function errorResult(text: string): CallToolResult {
-  return { content: [{ type: "text", text }], isError: true };
 }
 
 function receiptResult(
@@ -237,7 +241,7 @@ export class ToolNotSentError extends Error {}
 
 /**
  * Create the tool registry the gateway serves. Domain modules register
- * their tools here (T6 email, T9 memory, run tools) before the per-request
+ * their tools here (email, memory, run tools) before the per-request
  * server publishes them.
  */
 export function createToolRegistry(env: McpGatewayEnv): ToolRegistry {

@@ -1,5 +1,5 @@
 /**
- * Mention dispatch (PLAN T13/T14/T16). Events already acked; this runs in waitUntil.
+ * Mention dispatch. Events already acked; this runs in waitUntil.
  * No bot token → no in-thread card and no run. No repo → ask, no run.
  */
 import { CHAT_MUTE_REACTION, parseChatCommand, type ReasoningEffort } from "@shiba/shared";
@@ -99,7 +99,7 @@ export interface SlackMentionDeps {
   /** Thread root of a reacted message; defaults to conversations.replies. */
   resolveMessageThread?: (channel: string, ts: string) => Promise<string | null>;
   /** Injected in tests to mock the TypeSafe API call for intent classification. */
-  typeSafeFetch?: MentionFetchImpl;
+  typeSafeFetch?: TypeSafeFetch;
 }
 
 interface AppMentionEvent {
@@ -244,9 +244,6 @@ async function defaultFetchThread(token: string, channel: string, threadTs: stri
 export const SLACK_INTENT_TYPES = ["fix", "implement", "explain", "other"] as const;
 export type SlackMentionIntent = (typeof SLACK_INTENT_TYPES)[number];
 
-/** Pluggable fetch for tests. */
-export type MentionFetchImpl = TypeSafeFetch;
-
 export interface SlackMentionIntentResult {
   intent: SlackMentionIntent;
   /** Probability [0, 1] that the chosen intent is correct. */
@@ -265,7 +262,7 @@ export async function classifySlackMentionIntent(
   apiKey: string,
   mentionText: string,
   threadSummary: string,
-  fetchImpl: MentionFetchImpl = fetch,
+  fetchImpl: TypeSafeFetch = fetch,
 ): Promise<SlackMentionIntentResult | null> {
   if (!apiKey.trim() || !mentionText.trim()) return null;
   const answers = await postSystemOne(
@@ -307,7 +304,7 @@ export function intentHint(classification: SlackMentionIntentResult | null): str
     explain: "The user wants an explanation or documentation update.",
     other: "",
   };
-  return labels[classification.intent] ?? "";
+  return labels[classification.intent];
 }
 
 
@@ -373,9 +370,7 @@ export async function handleSlackEvent(
   const teamId = typeof body.team_id === "string" ? body.team_id : "";
   const channelId = event.channel?.trim() ?? "";
   const userId = event.user?.trim() ?? "";
-  if (Array.isArray(body.authorizations) && body.authorizations.some((auth: unknown) =>
-    auth !== null && typeof auth === "object" && (auth as Record<string, unknown>).is_bot === true &&
-    (auth as Record<string, unknown>).user_id === userId)) return;
+  if (slackBotUserIds(body).includes(userId)) return;
   // Commands, repositories and workspaces are read only from the person's words.
   const mentionText = event.text ?? "";
   // The note reaches the approval card, so the approver sees that a file is missing.
@@ -411,7 +406,7 @@ export async function handleSlackEvent(
     catch (error) { console.error("Slack message post failed", redactSecrets(String(error))); }
   };
   const strippedMentionText = stripMentionMarkersKeepLines(mentionText);
-  const threadName = buildSlackThreadName(teamId, channelId, threadTs);
+  const threadKey = buildSlackThreadName(teamId, channelId, threadTs);
   const command = chatCommandsEnabled(env) ? parseChatCommand(strippedMentionText) : null;
   if (command) {
     // Slack also delivers a bot mention as a plain message event; the
@@ -420,7 +415,7 @@ export async function handleSlackEvent(
     if (event.type === "message" && slackMentions(mentionText).some((id) => botIds.includes(id))) return;
     const text = await runChatCommand(env, {
       command,
-      controlKey: threadName,
+      controlKey: threadKey,
       actor: `slack:${userId}`,
       canStop: isApprover(userId, parseApproverAllowlist(env.SLACK_APPROVERS)),
       orchestrators: async () => [deps.threadOrchestrator
@@ -431,14 +426,13 @@ export async function handleSlackEvent(
     return;
   }
   // A muted thread ignores unmentioned follow-ups; a mention still reaches it.
-  if (event.type === "message" && event.thread_ts && await isChatThreadMuted(env, threadName)) return;
+  if (event.type === "message" && event.thread_ts && await isChatThreadMuted(env, threadKey)) return;
   if (isChatEmployeeRosterCommand(strippedMentionText)) {
     await postMessage({ channel: channelId, threadTs, text: await chatEmployeeRosterText(env) });
     return;
   }
   if ((!reply || event.channel_type === "im") && teamId && await requestSlackMedia(env, {
-    id: body.event_id, threadName: buildSlackThreadName(teamId, channelId, threadTs),
-    slackUserId: userId, text: stripMentionMarkersKeepLines(mentionText),
+    id: body.event_id, threadName: threadKey, slackUserId: userId, text: strippedMentionText,
   })) return;
   let continuation: SlackContinuationTarget | null = null;
   const ackOnly = Boolean(event.thread_ts) && isSlackAcknowledgmentOnly(mentionText);
@@ -455,13 +449,12 @@ export async function handleSlackEvent(
     }
   };
 
-  if (await tryAnswerUiBlockFallback(env, buildSlackThreadName(teamId, channelId, threadTs), userId, stripMentionMarkersKeepLines(mentionText))) {
+  if (await tryAnswerUiBlockFallback(env, threadKey, userId, strippedMentionText)) {
     await postMessage({ channel: channelId, threadTs, text: "Answer recorded." });
     return;
   }
 
   if (event.thread_ts) {
-    const threadKey = buildSlackThreadName(teamId, channelId, threadTs);
     const buffer = deps.bufferMessage ?? (env.WorkOrchestrator ? async (input: BufferedSlackMessage & { threadKey: string; lookupOnly?: boolean }) => {
       const stub = await getSlackThreadStub<{ fetch(request: Request): Promise<Response> }>(env, { teamId, channelId, threadTs });
       const response = await stub.fetch(await signSlackBufferRequest(new Request("https://internal/api/slack/buffer", {
@@ -575,7 +568,6 @@ export async function handleSlackEvent(
     : null;
   const hint = intentHint(intentClassification);
 
-  const threadKey = buildSlackThreadName(teamId, channelId, threadTs);
   // The hint becomes part of the task the run executes — the card renders
   // taskWithHint verbatim so the human approves exactly what will run.
   const taskWithHint = hint ? `${hint}

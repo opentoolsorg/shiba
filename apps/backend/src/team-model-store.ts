@@ -4,7 +4,7 @@ import {
   isTeamModelMoneyContract, teamModelFundingContractSchema,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
-import { COLLAB_TENANT_ID, ensureCollaborationSchema, getCollaborationMembership, getCollaborationRoom, humanActorId, listCollaborationMessages } from "./collaboration-store.js";
+import { COLLAB_TENANT_ID, getCollaborationMembership, getCollaborationRoom, humanActorId, listCollaborationMessages } from "./collaboration-store.js";
 import { flag } from "./config/flags.js";
 import { snapshotCollaborationMemory, type CollaborationMemoryNote } from "./collaboration-memory.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";

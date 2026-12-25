@@ -1,5 +1,5 @@
 /**
- * ACP registry resolver (PLAN-V2-NEXT): a run can name ANY agent in the
+ * ACP registry resolver: a run can name ANY agent in the
  * ACP registry — `acp/<agent-id>` as the coding model — and the worker
  * resolves it to a spawnable spec for the shared ACP driver (acp.ts).
  *

@@ -563,9 +563,7 @@ function presentCredential(env: Env, names: readonly string[]): string | null {
 const STALE_FAILURE = /AI_GATEWAY_TOKEN|SHIBA_CLAUDE_SUBSCRIPTION|CLAUDE_SUBSCRIPTION_TOKEN|No credential is provisioned|not enabled/;
 
 function credentialsPresentForProvider(env: Env, provider: ProviderDefinition): boolean {
-  if (presentCredential(env, provider.credentialEnv) !== null) return true;
-  const pasteKind = pasteProviderKind(provider.id);
-  return pasteKind !== null;
+  return presentCredential(env, provider.credentialEnv) !== null || pasteProviderKind(provider.id) !== null;
 }
 
 function shouldReprobeStaleFailure(env: Env, provider: ProviderDefinition, record: StoredConnection): boolean {
@@ -573,8 +571,7 @@ function shouldReprobeStaleFailure(env: Env, provider: ProviderDefinition, recor
   if (STALE_FAILURE.test(record.message ?? "")) return true;
   if (credentialsPresentForProvider(env, provider)) return true;
   const deployedAt = env.CF_VERSION_METADATA?.timestamp ? Date.parse(env.CF_VERSION_METADATA.timestamp) : NaN;
-  if (Number.isFinite(deployedAt) && record.updatedAt !== undefined && record.updatedAt < deployedAt) return true;
-  return false;
+  return Number.isFinite(deployedAt) && record.updatedAt !== undefined && record.updatedAt < deployedAt;
 }
 
 async function maybeRefreshStaleFailure(
@@ -724,7 +721,10 @@ export async function readProviderSnapshot(
   // A repaired connection can become the default.
   const defaultId = changed ? await readDefault(env, org) : stored.defaultId;
   const providers = records.map(({ provider, record }) =>
-    toCard(provider, providerLaneAllowed(env, provider.id, record?.authMode ?? "oauth") ? record : null, defaultId, now));
+  ({
+    ...toCard(provider, providerLaneAllowed(env, provider.id, record?.authMode ?? "oauth") ? record : null, defaultId, now),
+    ...(provider.oauth && !providerLaneAllowed(env, provider.id) ? { signInOff: true as const } : {}),
+  }));
   return { org, defaultProviderId: defaultId, providers };
 }
 
@@ -966,7 +966,7 @@ export async function testProvider(
     phase: credentialCheckFailure === "rejected" ? "failed" : fresh.phase,
     credentialCheckFailure,
     message,
-    ...(operatorSteps ? { operatorSteps } : { operatorSteps: undefined }),
+    operatorSteps,
     testedAt: now,
     testOk: ok,
     updatedAt: now,
@@ -1024,5 +1024,3 @@ export async function setDefaultProvider(
   await writeDefault(env, org, provider.id);
   return readProviderSnapshot(env, org, deps);
 }
-
-export type { ProviderDefinition };

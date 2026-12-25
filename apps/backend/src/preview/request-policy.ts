@@ -1,4 +1,4 @@
-/** Same-origin request policy for untrusted preview HTML (T33 / Phase 3 E2E). */
+/** Same-origin request policy for untrusted preview HTML. */
 
 export interface InterceptedRequest {
   url(): string;

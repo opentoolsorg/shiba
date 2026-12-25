@@ -3,14 +3,13 @@
  * provider key. There is no fallback to Shiba's model or to a member's key.
  */
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { OrgModelProvider } from "@shiba/shared";
-import { defaultSettingsMiddleware, type LanguageModel, wrapLanguageModel } from "ai";
+import { defaultSettingsMiddleware, type LanguageModel, type LanguageModelMiddleware, wrapLanguageModel } from "ai";
 import { teamWorkspaceFromOrgId } from "./billing-subject.js";
 import type { Env } from "./env.js";
 import { log } from "./obs/log.js";
-import { ORG_PROVIDER_BASE_URLS } from "./org-model-key-probe.js";
+import { DEEPSEEK_NO_THINKING, ORG_PROVIDER_BASE_URLS } from "./org-model-key-probe.js";
 import { getDecryptedOrgModelKey } from "./org-model-keys-store.js";
 import { getWorkspaceAiSettings, isSafeModelId } from "./workspace-ai-settings-store.js";
 
@@ -63,7 +62,7 @@ export async function resolveCompanyChatModel(
   }
   if (!apiKey) throw new CompanyChatModelError();
   return {
-    model: languageModel(provider, apiKey, modelId),
+    model: await languageModel(provider, apiKey, modelId),
     provider,
     modelId,
     maxOutputTokens: MAX_OUTPUT_TOKENS[purpose],
@@ -73,10 +72,20 @@ export async function resolveCompanyChatModel(
 /** A redirect could carry the key to another host, so it is never followed. */
 const keyedFetch: typeof fetch = (input, init) => fetch(input, { ...init, redirect: "manual" });
 
-function languageModel(provider: OrgModelProvider, apiKey: string, modelId: string): LanguageModel {
+/** These providers share only the plain JSON mode, which does not carry the schema, so the prompt does. */
+const schemaInPrompt: LanguageModelMiddleware = {
+  transformParams: async ({ params }) => {
+    const format = params.responseFormat;
+    if (format?.type !== "json" || !format.schema) return params;
+    const content = `Answer with one JSON object only. It must match this JSON schema:\n${JSON.stringify(format.schema)}`;
+    return { ...params, responseFormat: { type: "json" }, prompt: [{ role: "system", content }, ...params.prompt] };
+  },
+};
+
+async function languageModel(provider: OrgModelProvider, apiKey: string, modelId: string): Promise<LanguageModel> {
   const options = { apiKey, baseURL: ORG_PROVIDER_BASE_URLS[provider], fetch: keyedFetch };
   if (provider === "anthropic") return createAnthropic(options)(modelId);
-  if (provider === "google") return createGoogle(options)(modelId);
+  if (provider === "google") return (await import("@ai-sdk/google")).createGoogle(options)(modelId);
   if (provider === "openai") {
     // The Responses API stores each answer at OpenAI unless told not to.
     return wrapLanguageModel({
@@ -85,6 +94,15 @@ function languageModel(provider: OrgModelProvider, apiKey: string, modelId: stri
         settings: { providerOptions: { openai: { store: false } } },
       }),
     });
+  }
+  if (provider === "deepseek" || provider === "mistral" || provider === "opencode") {
+    // Unlike createOpenAI, this sends a model's thinking back between the tool calls of one reply. Some models need it.
+    const compatible = (await import("@ai-sdk/openai-compatible")).createOpenAICompatible({
+      ...options,
+      name: provider,
+      ...(provider === "deepseek" ? { transformRequestBody: (body) => ({ ...body, ...DEEPSEEK_NO_THINKING }) } : {}),
+    });
+    return wrapLanguageModel({ model: compatible.chatModel(modelId), middleware: schemaInPrompt });
   }
   // OpenRouter and xAI speak the chat-completions protocol.
   return createOpenAI({ ...options, name: provider }).chat(modelId);

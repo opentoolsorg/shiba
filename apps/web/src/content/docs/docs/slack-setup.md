@@ -218,6 +218,27 @@ A link tells Shiba which Shiba account belongs to a Slack user. It works only wi
 
 To remove the link, choose **Revoke identity** in the same place.
 
+## Copy the history of a Slack channel into a room
+
+An owner or admin of a team workspace can copy a Slack channel into a [room](/docs/collaboration/). Everyone in the room can then read those messages, so check who is in the room first.
+
+1. In Shiba, open **Settings → Slack and Teams**. An owner installs the Slack app there, if the page does not show an installed app. A `SLACK_BOT_TOKEN` in your deployment is not enough.
+2. Choose these permissions for the app: `channels:history`, also `groups:history` for a private channel, and `users:read` for the names. If an installed app does not have them, install it again.
+3. In Slack, invite the Shiba app to the channel.
+4. In Shiba, choose **Connect** if the page shows **Not connected**.
+5. Select the room and enter the Slack channel ID, such as `C0123456789`.
+6. Choose **Copy history once**, or choose **Link channel** to also keep both sides in sync.
+
+Shiba copies what people wrote, with their Slack name, the time and the thread. Without `users:read`, you see the Slack user ID and not the name. It does not copy reactions, files or messages from apps. But when a person replied to the message of an app, Shiba copies that message too, so the replies keep their thread. A message that had a file names the file. Copied messages do not count as unread, and their authors do not become members of the room. You cannot copy a direct message between two people.
+
+A long channel takes time, because Slack limits how fast Shiba can read. You can close the page. To end the copy, choose **Stop**. Messages that are already in the room stay there.
+
+You can copy the same channel again. Shiba adds only the messages that the room does not have. It does not change a message that somebody edited or deleted in Slack after the first copy.
+
+If you link the channel to the room later, the link updates the messages that somebody edited in Slack. A message that somebody deleted in Slack between the copy and the link stays in the room.
+
+A room can already have a thread from [Copy a Slack thread into a team room](#copy-a-slack-thread-into-a-team-room). Copy the channel into another room then, or the room shows that thread two times.
+
 ## Copy a Slack thread into a team room
 
 You can copy new messages from one Slack thread into a Shiba [room](/docs/collaboration/). The room's members can then read that thread, so check who is in the room first.

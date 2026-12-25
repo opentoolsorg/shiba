@@ -10,7 +10,7 @@ import { isEmployeeToolName } from "./employee-tool-policy.js";
 import type { TokenRecord } from "./agent-tokens.js";
 import { orgIdForRecord } from "./agent-tokens.js";
 import type { Env } from "./env.js";
-import type { ToolMeta, ToolRegistry } from "./mcp-gateway.js";
+import type { ToolMeta } from "./mcp-gateway.js";
 import { createToolRegistry } from "./mcp-gateway.js";
 import { registerAllMcpTools } from "./mcp-tool-registration.js";
 import { sha256Hex, type Scope } from "./agent-tokens.js";

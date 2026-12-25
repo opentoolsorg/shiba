@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sha256Hex } from "./agent-tokens.js";
 import type { CodingTaskInput } from "./opencode-input.js";
 import { preparedRuntimeExecutionSchema, type PreparedRuntimeExecution } from "./runtime-recovery.js";
 
@@ -21,10 +22,6 @@ export interface ExecutionRecoveryStorage {
 }
 const KEY = "shiba:execution-recovery:v1";
 const CHUNK_CHARS = 32_768;
-async function hash(text: string): Promise<string> {
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))),
-    (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** Private Worker storage only. Raw output, commands and environment values stay out. */
 export class ExecutionRecoveryStore {
@@ -55,7 +52,7 @@ export class ExecutionRecoveryStore {
         chunks.push(chunk);
       }
       const finalText = chunks.join("");
-      if (finalText.length !== receipt.chars || await hash(finalText) !== receipt.sha256) {
+      if (finalText.length !== receipt.chars || await sha256Hex(finalText) !== receipt.sha256) {
         throw new Error("Execution result cache changed. Execution outcome is uncertain.");
       }
       return { ...record, finalText };
@@ -98,7 +95,7 @@ export class ExecutionRecoveryStore {
     for (let index = 0; index < chunks; index++) {
       await this.storage.put(`${KEY}:result:${index}`, finalText.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS));
     }
-    await this.write({ ...record, phase: "complete", finalReceipt: { chunks, chars: finalText.length, sha256: await hash(finalText) } });
+    await this.write({ ...record, phase: "complete", finalReceipt: { chunks, chars: finalText.length, sha256: await sha256Hex(finalText) } });
   }
 
   async failed(input: CodingTaskInput): Promise<void> {

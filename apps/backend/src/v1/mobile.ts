@@ -11,7 +11,7 @@ import type { V1Context } from "./context.js";
 async function rewritten(
   request: Request,
   path: string,
-  body: unknown | undefined,
+  body: unknown,
   identityHeaders: Record<string, string>,
 ): Promise<Request> {
   const current = new URL(request.url);
@@ -33,7 +33,7 @@ async function rewritten(
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > 0) payload = bytes;
   }
-  return new Request(url, { method, headers, ...(payload !== undefined ? { body: payload } : {}) });
+  return new Request(url, { method, headers, body: payload });
 }
 
 function badMethod(): Response {

@@ -173,7 +173,7 @@ AI employees go to that provider.
 
 | Topic | Rule |
 |---|---|
-| Providers | Anthropic, OpenAI, Google Gemini, OpenRouter, xAI |
+| Providers | Anthropic, OpenAI, Google Gemini, OpenRouter, xAI, DeepSeek, Mistral, OpenCode |
 | Storage | Encrypted in `org_secrets` under `team:<workspaceId>`. No route returns the key |
 | Choices | `workspace_ai_settings`: provider, reply model, background model, daily reply limit |
 | Daily count | `workspace_ai_daily_usage`, one row for each UTC day |
@@ -187,11 +187,32 @@ AI employees go to that provider.
 are fixed sentences, because provider text can hold parts of a key.
 
 Until someone saves a choice, Shiba uses the first provider that has a key. The
-order is Anthropic, OpenAI, Google, OpenRouter, xAI. xAI has no default model.
+order is the order in the table. xAI has no default model.
 If the key of the saved provider is removed, Shiba does not switch providers.
 
-A company OpenRouter key pays for chat only. The sandbox egress proxy does not
-attach it to coding runs.
+A company key for OpenRouter, DeepSeek, Mistral or OpenCode pays for chat only.
+The sandbox egress proxy does not attach it to coding runs.
+
+- **DeepSeek:** Shiba turns thinking off. DeepSeek refuses a tool call if the
+  earlier thinking is not sent back.
+- **OpenCode:** only models that use `chat/completions` work, such as `glm-5.3`.
+  Its model list is public, so Shiba asks for one short answer to check a key.
+
+## Which plan sign-ins Shiba offers
+
+A plan pays for the tasks that its owner starts. It never pays for team chat.
+**Settings → AI and spending → Your subscriptions** lists the plans.
+
+| Plan | Cloud sign-in in production | Reason |
+|---|---|---|
+| Codex, Grok | On | |
+| Claude | Off | [Anthropic](https://code.claude.com/docs/en/legal-and-compliance) does not let another product hold a Claude login |
+| Antigravity | Off | [Google](https://antigravity.google/terms) forbids the use of its login token outside its own app |
+| Cursor | Off | The sign-in is not an official way for other products |
+
+The vendors do permit another app to start their own, unchanged app on the
+person's computer. Shiba does this for Claude and Codex. See
+[personal native CLI account execution](personal-local-daemon.md).
 
 ## Kimi Code and Meta Muse plan keys
 

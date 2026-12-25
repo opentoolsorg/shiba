@@ -2,7 +2,6 @@
 // orchestrator operation layer so MCP, employee-tool catalog discovery, and
 // the authenticated UI HTTP routes share one action contract. There is
 // deliberately no approve tool: approval decisions remain human operations.
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { orchestratorFor, orchestratorNameFor } from "./platform/do-resolver.js";
 import { orgIdForRecord, type TokenRecord } from "./agent-tokens.js";
 import { AGENT_PRINCIPAL_HEADER, approvalLinkFor, type RunMutationResult } from "@shiba/shared";
@@ -15,10 +14,7 @@ import {
 } from "./agents/orchestrator-operations.js";
 
 import type { ToolRegistry } from "./mcp-gateway.js";
-
-function jsonResult(payload: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
-}
+import { jsonResult } from "./mcp-tool-result.js";
 
 async function orchestratorJson(env: Env, path: string, init: RequestInit | undefined, principal: TokenRecord): Promise<Record<string, unknown>> {
   const stub = await orchestratorFor(env, { workspaceId: orgIdForRecord(principal) });
