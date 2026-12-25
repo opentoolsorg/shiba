@@ -167,6 +167,12 @@ describe("register", () => {
     expect(body.token_endpoint_auth_method).toBe("none");
   });
 
+  it.each(["null", "[]", "5", "{"])("refuses the body %s as client metadata", async (body) => {
+    const response = await handleOAuth(new Request(`${ORIGIN}/oauth/register`, { method: "POST", body }), makeEnv().env, null);
+    expect(response!.status).toBe(400);
+    expect(await response!.json()).toMatchObject({ error: "invalid_client_metadata" });
+  });
+
   it("refuses non-https, non-loopback, and fragment-bearing redirect URIs", async () => {
     const { env } = makeEnv();
     for (const bad of ["http://evil.example.com/cb", "file:///etc/passwd", "https://ok.example.com/cb#frag"]) {

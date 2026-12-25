@@ -103,12 +103,13 @@ export async function handleOrgSandboxSettings(
   }
 
   if (url.pathname === "/api/org/sandbox/test" && request.method === "POST") {
-    let body: { runnerUrl?: string; runnerToken?: string } = {};
-    try {
-      body = (await request.json()) as typeof body;
-    } catch {}
-    let runnerUrl = body.runnerUrl?.trim();
-    let runnerToken = body.runnerToken?.trim();
+    // Without a body, the test uses the stored runner.
+    const body = (await request.json().catch(() => null)) as { runnerUrl?: unknown; runnerToken?: unknown } | null;
+    const given = [body?.runnerUrl, body?.runnerToken];
+    if (given.some((value) => value !== undefined && value !== null && typeof value !== "string")) {
+      return Response.json({ ok: false, error: "runnerUrl and runnerToken must be text." }, { status: 400 });
+    }
+    let [runnerUrl, runnerToken] = given.map((value) => (typeof value === "string" ? value.trim() : undefined));
 
     if (!runnerUrl || !runnerToken) {
       const existing = await getOrgSandboxProvider(env, auth.orgId);

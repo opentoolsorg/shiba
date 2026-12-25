@@ -41,6 +41,7 @@ import {
   fillBrowserSecretTarget,
   redactBrowserLoginOutput,
   submitBrowserLogin,
+  type BrowserLoginOutcome,
 } from "./browser-sign-in.js";
 import { assertPublicBrowserUrl, browserGuardrails, browserSite } from "./browser-url.js";
 
@@ -903,13 +904,13 @@ export class BrowserSession extends DurableObject<Env> {
           session.refs = undefined;
           this.exactRefLabels.clear();
           await this.save(session);
-          let signedIn = false;
+          let outcome: BrowserLoginOutcome = "failed";
           let code: string | null = null;
           try {
             code = credentials.totpSecret
               ? await browserLoginCode(credentials.totpSecret, usedAt)
               : null;
-            signedIn = await submitBrowserLogin(page, {
+            outcome = await submitBrowserLogin(page, {
               origin,
               username: credentials.username,
               password: credentials.password,
@@ -918,13 +919,14 @@ export class BrowserSession extends DurableObject<Env> {
           } catch {
             // Never return browser/CDP errors from a request that carries plaintext.
           }
-          if (!signedIn) await this.close(session, browser);
+          if (outcome === "failed") await this.close(session, browser);
           else {
-            await this.persistProfileState(session, page);
+            if (outcome === "signed-in") await this.persistProfileState(session, page);
             await this.save(session);
           }
           return json({
-            signedIn,
+            signedIn: outcome === "signed-in",
+            ...(outcome === "needs-code" ? { needsCode: true } : {}),
             url: origin,
             loginLabel: redactBrowserLoginOutput(credentials.label, [
               credentials.password,

@@ -82,6 +82,12 @@ export async function readSlackInstallationCredential(env: SlackInstallationEnv,
   if (!await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${guard.sql}`).bind(...guard.values).first()) throw new SlackInstallationError("slack_installation_changed", 403);
   return { token: value.accessToken };
 }
+/** The bot token of the Slack workspace that this Shiba workspace installed. */
+export async function slackBotToken(env: SlackInstallationEnv, workspaceId: string, teamId: string): Promise<string> {
+  const installation = await activeSlackInstallationForTeam(env, slackOAuthConfiguration(env).appId, teamId);
+  if (installation?.workspaceId !== workspaceId) throw new SlackInstallationError("slack_installation_unavailable");
+  return (await readSlackInstallationCredential(env, installation)).token;
+}
 export async function installationDigest(row: SlackInstallationRow): Promise<string> { return hashToolArgs({ ...installationSnapshot(row), activationExpiresAt: row.activation_expires_at }); }
 export async function listSlackInstallations(env: SlackInstallationEnv, member: WorkspaceNativeMember): Promise<SlackInstallationState> {
   await ensureSlackInstallations(env); await requireSlackInstallationOwner(env, member);

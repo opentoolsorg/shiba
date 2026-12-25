@@ -43,7 +43,9 @@ it sends named commands; the DO is the only owner of the `Page`.
   approval (`browserLoginIntent`); only after a human acts does the DO mark
   the session `signedIn` with the code consumed exactly once. The form can ask
   for the username, password and code on one page or one by one. Every step
-  must stay on the approved origin, and the code is sent once.
+  must stay on the approved origin, and the code is sent once. When the site asks
+  for a code that Shiba does not have, the result is `needsCode` and not
+  `signedIn`. The browser stays open, so the person can take over and finish.
 
 ## Take-over (human in the loop)
 

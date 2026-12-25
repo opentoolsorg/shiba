@@ -3,8 +3,9 @@ import { type JSX, useId, useRef, useState } from "react";
 import { startCallFollowup } from "../../jobs-client";
 import { viewButtonClass } from "../ui/button-classes";
 import { Section } from "../ui/Section";
+import { CopyButton } from "../ui/CopyButton";
 import { EXAMPLE_CALL } from "./examples";
-import { cardClass, CopyButton, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
+import { cardClass, Field, fieldClass, JobError, StartAiJobButton } from "./job-ui";
 
 /** Paste one call, get a draft. The text stays in the form until the draft arrives. */
 export function CallFollowupForm({ workspaceId, onDone }: {
