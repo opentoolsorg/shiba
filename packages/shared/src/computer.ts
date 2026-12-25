@@ -14,6 +14,10 @@ export type ComputerDisplay = (typeof COMPUTER_DISPLAYS)[number];
 export const DEFAULT_COMPUTER_DISPLAY: ComputerDisplay = "1280x800";
 export const computerDisplaySchema = z.enum(COMPUTER_DISPLAYS);
 
+/** The computer of a room task, as the live output of that task describes it to one reader. */
+export const roomComputerSchema = z.object({ display: computerDisplaySchema.optional(), canControl: z.boolean() });
+export type RoomComputer = z.infer<typeof roomComputerSchema>;
+
 export interface ComputerDisplayDimensions {
   width: number;
   height: number;

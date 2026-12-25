@@ -1,6 +1,8 @@
+import { type RoomComputer, roomComputerSchema } from "@shiba/shared";
 import { useEffect, useRef, useState } from "react";
 import type { ConversationRunFrame } from "../conversation-room-realtime";
 import { DiffViewer } from "./DiffViewer";
+import { RoomComputerPanel } from "./RunComputerPanel";
 import { TerminalView } from "./TerminalView";
 
 const MAX_TERMINAL_CHARS = 250_000;
@@ -8,6 +10,7 @@ const MAX_DIFF_CHARS = 500_000;
 const POLL_MS = 1_500;
 
 interface Replay {
+  computer?: RoomComputer;
   roomId: string;
   handoffId: string;
   runId: string;
@@ -37,10 +40,12 @@ interface View {
   limited: boolean;
   error: string;
   children: Record<string, string>;
+  /** The computer of this task, with the task's own status. */
+  computer: (RoomComputer & { status: string }) | null;
 }
 
 function emptyView(key: string, terminalEpoch = 0): View {
-  return { key, terminal: "", terminalTotal: 0, terminalEpoch, diff: "", diffNotice: "", status: "", runtime: null, gap: false, limited: false, error: "", children: {} };
+  return { key, terminal: "", terminalTotal: 0, terminalEpoch, diff: "", diffNotice: "", status: "", runtime: null, gap: false, limited: false, error: "", children: {}, computer: null };
 }
 
 const nextEpoch = (epoch: number) => epoch === Number.MAX_SAFE_INTEGER ? 0 : epoch + 1;
@@ -56,6 +61,7 @@ function replayFrom(value: unknown, roomId: string, handoffId: string, runId: st
     typeof value.status !== "string" || value.status.length > 80 || value.source !== "trusted-run-journal" || value.readOnly !== true ||
     value.after !== after || ![value.oldest, value.latest, value.nextCursor].every((n) => Number.isSafeInteger(n) && Number(n) >= 0) ||
     Number(value.oldest) > Number(value.latest) || Number(value.nextCursor) > Number(value.latest) ||
+    (value.computer !== undefined && !roomComputerSchema.safeParse(value.computer).success) ||
     typeof value.gap !== "boolean" || typeof value.hasMore !== "boolean" || !Array.isArray(value.frames) || value.frames.length > 256) return null;
   const reset = value.gap && after > Number(value.latest);
   if ((!reset && Number(value.nextCursor) < after) || (value.hasMore &&
@@ -79,7 +85,7 @@ function replayFrom(value: unknown, roomId: string, handoffId: string, runId: st
   return value as unknown as Replay;
 }
 
-/** Current room grants authorize each read; this panel cannot publish or control a run. */
+/** Current room grants authorize each read. This panel cannot publish or start a run; only its computer takes input. */
 export function RoomExecutionPanel({ workspaceId, roomId, handoffId, runId, onAccessLost }: {
   workspaceId?: string;
   roomId: string;
@@ -139,7 +145,8 @@ export function RoomExecutionPanel({ workspaceId, roomId, handoffId, runId, onAc
         }
         sourceRunId = replay.runId;
         if (replay.gap) pendingDiff = null;
-        current = { ...current, error: "", gap: current.gap || replay.gap, runtime: replay.runtime, status: replay.status.replaceAll("_", " ") };
+        current = { ...current, error: "", gap: current.gap || replay.gap, runtime: replay.runtime, status: replay.status.replaceAll("_", " "),
+          computer: replay.computer ? { ...replay.computer, status: replay.status } : null };
         for (const { event } of replay.frames) {
           if (event.kind === "terminal" && typeof event.data === "string") {
             const terminal = current.terminal + event.data;
@@ -188,11 +195,12 @@ export function RoomExecutionPanel({ workspaceId, roomId, handoffId, runId, onAc
 
   return <section aria-label="Shared execution" className="min-w-0 rounded-(--radius-card) border border-(--line) bg-(--card)">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-(--line) px-3 py-2">
-      <span className="font-mono text-xs text-(--ink)">Shared execution · Read only</span>
+      <span className="font-mono text-xs text-(--ink)">Shared execution{view.computer ? "" : " · Read only"}</span>
       <span className="text-xs text-(--ink-2)">{view.runtime === "local" ? "Paired local runtime" : view.runtime === "sandbox" ? "Cloud sandbox" : "Checking runtime"}</span>
     </header>
     <div className="min-w-0 space-y-3 p-3">
-      <p className="text-xs text-(--ink-2)">Terminal and complete diff snapshots from this approved task. Computer and browser control are unavailable here.</p>
+      <p className="text-xs text-(--ink-2)">Terminal and complete diff snapshots from this approved task.{view.runtime && !view.computer ? " This task has no computer." : ""}</p>
+      {view.computer ? <RoomComputerPanel workspaceId={workspaceId} roomId={roomId} handoffId={handoffId} status={view.computer.status} display={view.computer.display} canControl={view.computer.canControl} /> : null}
       {view.error ? <p role="alert" className="text-xs text-(--ink-2)">{view.error}</p> : null}
       {view.gap || view.limited ? <p role="status" className="text-xs text-(--ink-2)">Some output is unavailable. Showing retained output within the display limit.</p> : null}
       {view.status ? <p role="status" className="text-xs text-(--ink-2)">{view.status}</p> : null}
