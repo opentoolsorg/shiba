@@ -17,11 +17,12 @@ function chromeSession() {
     setAlarm: () => undefined,
   };
   const session = new BrowserSession({ storage } as never, {} as never);
-  const env = { BrowserSession: { idFromName: (name: string) => name, get: () => ({
+  const namespace = { idFromName: (name: string) => name, get: () => ({
     fetch: (url: string, init: RequestInit) => session.fetch(new Request(url, init)),
-  }) } } as unknown as Pick<Env, "BrowserSession">;
+  }) };
+  const env = { BrowserSession: namespace } as unknown as Pick<Env, "BrowserSession">;
   const send = async <T>(input: BrowserCommand) => browserCommand<T>(env, "chrome", input);
-  return { env, send };
+  return { env, send, namespace };
 }
 
 describe("chrome_browser wait", () => {
@@ -29,8 +30,8 @@ describe("chrome_browser wait", () => {
   type Pending = { state: string; commands: Array<{ id: string }> };
 
   it("never enqueues a Chrome action when the chat was already stopped", async () => {
-    const { env, send } = chromeSession();
-    const idFromName = vi.spyOn(env.BrowserSession, "idFromName");
+    const { env, send, namespace } = chromeSession();
+    const idFromName = vi.spyOn(namespace, "idFromName");
     const chat = new AbortController();
     chat.abort();
     await expect(executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" }, { signal: chat.signal }))
