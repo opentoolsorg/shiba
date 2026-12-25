@@ -2,6 +2,7 @@
  * No network, storage or store writes. This is not a full Shopify import validator. */
 export const MAX_CSV_BYTES = 1_000_000;
 const MAX_ROWS = 5_000;
+const IMAGE_ONLY_HEADERS = new Set(['Handle', 'Image Src', 'Image Position', 'Image Alt Text']);
 const REQUIRED_HEADERS = ['Handle', 'Title', 'Variant SKU', 'Variant Price', 'Image Src'] as const;
 
 export const SAMPLE_CSV = `Handle,Title,Variant SKU,Variant Price,Image Src
@@ -77,8 +78,9 @@ export function reviewLaunchCsv(csv: string): LaunchReview {
       } catch { flag('Review', 'Image URL is not a plain HTTP(S) address'); }
     }
     groups.set(handle, group);
-    // A continuation with only an image is not a new variant.
-    if (old && image && !title && !sku && !price) continue;
+    // Only skip an image continuation when all populated columns are known image metadata.
+    // Option values, variant fields and unrecognized data may identify a separate variant.
+    if (old && image && row.every((cell, index) => !cell.trim() || IMAGE_ONLY_HEADERS.has(columns[index]!))) continue;
     if (!sku) flag('Review', 'Variant SKU needs confirmation');
     else {
       const key = sku.toLowerCase();

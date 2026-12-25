@@ -39,3 +39,15 @@ test('blank records do not shift the reported CSV row', () => {
   assert.equal(result.rows, 2);
   assert.deepEqual(result.findings.map((f) => [f.row, f.check]), [[4, 'Repeated SKU (also row 3)'], [4, 'Missing or invalid variant price']]);
 });
+
+test('image continuation does not hide incomplete variants or unrecognized data', () => {
+  const report = reviewLaunchCsv('Handle,Title,Variant SKU,Variant Price,Image Src,Option1 Name,Option1 Value,Option2 Value,Variant Barcode,Image Position,Image Alt Text,Custom field\n'
+    + 'a,Shirt,A,12.00,https://example.com/a.png,Size,S,,,,,\n'
+    + 'a,,,,https://example.com/b.png,Size,M,,,,,\n'
+    + 'a,,,,https://example.com/c.png,,,Red,,,,\n'
+    + 'a,,,,https://example.com/d.png,,,,123456,,,\n'
+    + 'a,,,,https://example.com/e.png,,,,,2,Back view,\n'
+    + 'a,,,,https://example.com/f.png,,,,,,,Unknown');
+  const expected = ['Variant SKU needs confirmation', 'Missing or invalid variant price'];
+  assert.deepEqual(report.findings.map((f) => [f.row, f.check]), [3,4,5,7].flatMap((row) => expected.map((check) => [row, check])));
+});
