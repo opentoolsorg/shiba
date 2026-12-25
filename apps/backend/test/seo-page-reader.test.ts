@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { pageFacts, publicPageUrl, readPage } from "../src/jobs/seo/page-reader.js";
+import { pageFacts, readPage } from "../src/jobs/seo/page-reader.js";
+import { publicPageUrl } from "../src/jobs/seo/public-page-url.js";
 
 const words = Array.from({ length: 60 }, (_, index) => `word${index}`).join(" ");
 const html = `<!doctype html><html><head>

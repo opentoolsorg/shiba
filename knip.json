@@ -102,6 +102,9 @@
         "src/**/*.ts"
       ]
     },
+    "packages/sandbox": {
+      "ignoreDependencies": ["computesdk"]
+    },
     "packages/sdk": {
       "entry": ["src/index.ts", "scripts/*.ts", "vitest.config.ts", "examples/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts"]
