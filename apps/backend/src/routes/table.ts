@@ -1069,6 +1069,15 @@ export const ROUTES: readonly RouteEntry[] = [
     "An AI employee's own Slack app. Its signature is verified inside handler.",
   ),
   route(
+    "slackEmployeeInteractResponse",
+    "model",
+    "*",
+    "^/api/slack/employees/[^/]+/interact$",
+    "signature",
+    handlers.slackEmployeeInteractResponse,
+    "Approval buttons of an AI employee's own Slack app. Its signature is verified inside handler.",
+  ),
+  route(
     "slackEventsResponse",
     "model",
     "*",

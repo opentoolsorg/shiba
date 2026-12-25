@@ -9,6 +9,8 @@ import type { CustomAgentRecord } from "@shiba/shared";
 import type { Env } from "./env.js";
 
 export const SLACK_EMPLOYEE_EVENTS_PATH = /^\/api\/slack\/employees\/(sla_[a-f0-9]{32})\/events$/;
+/** Clicks on the buttons of an approval card. */
+export const SLACK_EMPLOYEE_INTERACT_PATH = /^\/api\/slack\/employees\/(sla_[a-f0-9]{32})\/interact$/;
 
 /** What the employee needs to read a request, check who may read the answer, and reply. */
 export const SLACK_EMPLOYEE_SCOPES = [
@@ -21,6 +23,8 @@ export const SLACK_EMPLOYEE_SCOPES = [
   "im:history",
   "im:read",
   "users:read",
+  // Shows which person in the dashboard clicked Approve.
+  "users:read.email",
 ] as const;
 
 const clip = (text: string, max: number) => {
@@ -34,6 +38,8 @@ export function slackEmployeeOrigin(env: Pick<Env, "WORKER_HOSTNAME">, requestUr
   if (!host) return new URL(requestUrl).origin;
   return new URL(host.includes("://") ? host : `https://${host}`).origin;
 }
+
+export const slackEmployeeInteractUrl = (origin: string, connectionId: string) => `${origin}/api/slack/employees/${connectionId}/interact`;
 
 export function slackEmployeeManifest(
   employee: Pick<CustomAgentRecord, "slug" | "config">,
@@ -58,6 +64,7 @@ export function slackEmployeeManifest(
           "app_mention", "app_uninstalled", "message.channels", "message.groups", "message.im", "tokens_revoked",
         ],
       },
+      interactivity: { is_enabled: true, request_url: slackEmployeeInteractUrl(origin, connectionId) },
       org_deploy_enabled: false,
       socket_mode_enabled: false,
       token_rotation_enabled: false,

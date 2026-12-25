@@ -245,6 +245,22 @@ const assets: Record<string, IntegrationLogoAsset> = {
     "name": "Shopify",
     "src": "/integration-logos/shopify.svg"
   },
+  "zendesk": {
+    "name": "Zendesk",
+    "src": "/integration-logos/zendesk.svg"
+  },
+  "intercom": {
+    "name": "Intercom",
+    "src": "/integration-logos/intercom.svg"
+  },
+  "gorgias": {
+    "name": "Gorgias",
+    "src": "/integration-logos/gorgias.png"
+  },
+  "triple-whale": {
+    "name": "Triple Whale",
+    "src": "/integration-logos/triple-whale.ico"
+  },
   "xero": {
     "name": "Xero",
     "src": "/integration-logos/xero.svg"
@@ -627,6 +643,18 @@ const aliases: Record<string, readonly string[]> = {
   ],
   "shopify": [
     "shopify"
+  ],
+  "zendesk": [
+    "zendesk"
+  ],
+  "intercom": [
+    "intercom"
+  ],
+  "gorgias": [
+    "gorgias"
+  ],
+  "triple_whale": [
+    "triple-whale"
   ],
   "xero": [
     "xero"

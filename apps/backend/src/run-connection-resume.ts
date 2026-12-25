@@ -5,9 +5,9 @@
  * holds as the single durable record: the block freezes the request (employee,
  * action, exact arguments) and its status is the pause state. Resuming re-enters
  * the normal employee dispatch, so the current employee version, grants,
- * connection generation and Ask level apply again. A write becomes a fresh
- * exact-payload approval, and a completed write returns its recorded receipt
- * instead of running twice.
+ * connection generation and level apply again. On Ask, a write becomes a fresh
+ * exact-payload approval. On Auto, it runs. A write that already ran returns its
+ * recorded receipt instead of running twice.
  */
 import type { Env } from "./env.js";
 import { dispatchEmployeeToolForPrincipal } from "./employee-tool-routes.js";
@@ -57,7 +57,7 @@ export async function resumeRunConnectionPause(env: Env, input: {
   const context = await resolveEmployeeRunToolContext(env, block.employeeId, block.orgId, input.ownerId, input.runId);
   if (!context) return { status: "failed", pauseId: block.id, code: "run_context_unavailable" };
   const response = await dispatchEmployeeToolForPrincipal(env, block.employeeId, context.principal, block.action,
-    frozen as Record<string, unknown>, input.runId);
+    frozen as Record<string, unknown>, input.runId, undefined, undefined, undefined, { turnId: `pause:${block.id}` });
   const body = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) {
     if (body.error === "run_needs_app_connection") {
@@ -70,9 +70,10 @@ export async function resumeRunConnectionPause(env: Env, input: {
     return { status: "awaiting_approval", pauseId: block.id, ...(approvalId ? { approvalId } : {}) };
   }
   // A refused or unconfirmed action must not read as completed.
-  const result = body.result as { isError?: boolean; _meta?: Record<string, { status?: string } | undefined> } | undefined;
-  if (result?._meta?.["com.shiba/invocation"]?.status === "unknown_outcome") return { status: "unknown", pauseId: block.id };
-  if (result?.isError) return { status: "failed", pauseId: block.id, code: "app_action_failed" };
-  return { status: "completed", pauseId: block.id, replayed: Boolean(body.replayed) };
+  const result = body.result as { isError?: boolean; _meta?: Record<string, { status?: string; replayed?: boolean } | undefined> } | undefined;
+  const receipt = result?._meta?.["com.shiba/invocation"];
+  if (receipt?.status === "unknown_outcome" || receipt?.status === "in_progress") return { status: "unknown", pauseId: block.id };
+  if (result?.isError || receipt?.status === "failed" || receipt?.status === "denied") return { status: "failed", pauseId: block.id, code: "app_action_failed" };
+  return { status: "completed", pauseId: block.id, replayed: Boolean(body.replayed) || receipt?.replayed === true };
 }
 

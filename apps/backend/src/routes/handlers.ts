@@ -70,6 +70,7 @@ import { handleSkills } from "../skills-routes.js";
 import { handleSlackInteract } from "../slack-approval.js";
 import { handleSlackCanvas } from "../slack-canvas-routes.js";
 import { handleSlackEmployeeEvents, routeSlackChannelEmployee } from "../slack-employee-events.js";
+import { handleSlackEmployeeInteract } from "../slack-employee-interact.js";
 import { handleSlackEvents } from "../slack-events.js";
 import { handleSlackInstallations } from "../slack-installations-routes.js";
 import { handleMultiInstallationSlackCallback } from "../slack-installations-routing.js";
@@ -730,6 +731,10 @@ export const handlers = {
   async slackEmployeeEventsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleSlackEmployeeEvents(request, env);
+  },
+  async slackEmployeeInteractResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env, execution } = context;
+    return handleSlackEmployeeInteract(request, env, execution);
   },
   async slackEventsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env, execution: ctx } = context;

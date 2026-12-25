@@ -5,15 +5,15 @@
  * every call still goes through the source's own policy and approval checks.
  */
 
-export type ToolCatalogSourceId = "builtin" | "connector" | "mcp" | "custom_api";
+export type ToolCatalogSourceId = "builtin" | "connector" | "shared_app" | "mcp" | "custom_api";
 
 export interface ToolCatalogEntry {
   /** The exact name `tool_call` takes. */
   name: string;
   source: ToolCatalogSourceId;
   summary: string;
-  /** "approval_required" means the call queues an exact-payload approval instead of running. */
-  effect: "read" | "approval_required";
+  /** "approval_required" means the call queues an exact-payload approval instead of running. "runs_now" may change data and does not ask. */
+  effect: "read" | "runs_now" | "approval_required";
   resourceArgument?: string;
   resources?: string[];
   inputSchema?: Record<string, unknown>;

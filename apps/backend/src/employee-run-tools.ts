@@ -32,6 +32,8 @@ import type { IntegrationAction } from "./integrations/contracts.js";
 import { ToolCatalog, TOOL_DESCRIBE_LIMIT, type ToolCatalogEntry, type ToolCatalogSource } from "./tool-catalog.js";
 import { callCustomApiAsEmployee, listCustomApiEmployeeActions, type CustomApiEmployeeAction } from "./custom-api-employee.js";
 import { isCustomApiToolName } from "./custom-api-store.js";
+import { appRuleLevels, heldActionKind, resolveAppActionRules } from "./app-action-rules.js";
+import { callSharedApp, searchSharedApp, type SharedApps } from "./workspace-shared-app-tools.js";
 
 const ACTION_NAMES = Object.keys(EMPLOYEE_TOOL_ACTIONS) as Array<keyof typeof EMPLOYEE_TOOL_ACTIONS>;
 const readRequestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,96}$/).optional();
@@ -85,6 +87,8 @@ export interface EmployeeRunToolContext {
   externalActions?: Awaited<ReturnType<typeof employeeExternalMcpCatalog>>["actions"];
   /** Admin-registered custom API operations not set to Off; app sessions only. */
   customApiActions?: CustomApiEmployeeAction[];
+  /** Workspace-shared accounts that the asking person may use; employee runtime turns in a team only. */
+  sharedApps?: SharedApps;
   /** In-memory proof supplied only by the owning EmployeeRuntime; never persisted into approval bindings. */
   runtimeExecutionPrevalidated?: boolean;
 }
@@ -195,6 +199,8 @@ async function resolveNativeRunToolContext(
   const storedLevels = await listEmployeeToolLevels(env, { orgId, employeeId });
   const levels: Record<string, EmployeeToolLevel> = Object.fromEntries(ACTION_NAMES.map((name) => [capabilityId(name),
     effectiveEmployeeToolLevel(name, EMPLOYEE_TOOL_ACTIONS[name].risk, storedLevels.find((item) => item.capabilityId === capabilityId(name))?.level)]));
+  // What still waits for a person when app actions are on Auto.
+  Object.assign(levels, appRuleLevels(resolveAppActionRules(storedLevels)));
   const allowed = selection.allowedCapabilityIds.filter((id) => (resources[id]?.length ?? 0) > 0 && levels[id] !== "off");
   const context: EmployeeRunToolContext = { employeeId, employeeVersion: employee.version, actorId: membership.actorId, role: membership.role, principal, allowed, resources, levels,
     ...(runtimeExecutionPrevalidated ? { runtimeExecutionPrevalidated } : {}) };
@@ -282,6 +288,8 @@ export function createEmployeeRunTools(
       allowedCapabilityIds: context.allowed,
       resourcesByCapability: context.resources,
       levelsByCapability: context.levels,
+      // Only the employee runtime gives each turn its own execution id. Elsewhere the id names a whole session.
+      ...(context.runtimeExecutionPrevalidated ? { turnId: executionContextId } : {}),
     });
     const body = await response.json().catch(() => ({})) as Record<string, unknown>;
     if (!response.ok) {
@@ -348,7 +356,7 @@ export function createEmployeeRunTools(
       inputSchema,
       execute: async ({ tool: toolName, args, readRequestId }, options) => callTool(toolName, args, options, readRequestId),
     }),
-    ...createLazyCatalogTools(env, currentContext, callTool),
+    ...createLazyCatalogTools(env, currentContext, callTool, resolveExecutionContextId),
   };
 }
 
@@ -407,10 +415,12 @@ export function employeeToolCatalogSources(
   const executeId = capabilityId("integrations.execute");
   const executeToolkits = new Set(context.allowed.includes(executeId) ? context.resources[executeId] ?? [] : []);
   const canSearchApps = context.allowed.includes(capabilityId("integrations.search_actions"));
-  const appEntry = (action: IntegrationAction): ToolCatalogEntry => ({
-    name: action.id, source: "connector", summary: action.description ?? action.name,
-    // A provider "read" label is advisory; integrations.execute always takes the exact-payload approval path.
-    effect: "approval_required",
+  const ownRules = resolveAppActionRules(Object.entries(context.levels ?? {}).map(([id, level]) => ({ capabilityId: id, level })));
+  const appEntry = (source: "connector" | "shared_app", action: IntegrationAction): ToolCatalogEntry => ({
+    name: action.id, source, summary: action.description ?? action.name,
+    // A provider "read" label is advisory, so only the employee's level decides if an action asks first.
+    effect: (source === "shared_app" ? context.sharedApps?.level : context.levels?.[executeId]) === "auto"
+      && !heldActionKind(source === "shared_app" && context.sharedApps ? context.sharedApps.rules : ownRules, action.service, action.id, null) ? "runs_now" : "approval_required",
     keywords: `${action.service} ${action.name}`,
     ...(action.inputSchema ? { inputSchema: action.inputSchema } : {}),
   });
@@ -418,7 +428,33 @@ export function employeeToolCatalogSources(
     const body = await callTool("integrations.search_actions", { toolkitSlug, ...(query ? { query: query.slice(0, 200) } : {}), limit }, options);
     return integrationActionsFrom(body).filter((action) => action.service === toolkitSlug && executeToolkits.has(toolkitSlug));
   };
+  // One app has one account in a conversation: the person's own account when the employee has a grant for it, else the shared one.
+  const ownApps = new Set([...searchToolkits, ...(context.resources[executeId] ?? [])]);
+  const sharedApps = (context.sharedApps?.apps ?? []).filter((app) => app.execute && !ownApps.has(app.providerKey));
+  const searchShared = async (toolkitSlug: string, query: string) =>
+    (await searchSharedApp(env, context.sharedApps!, toolkitSlug, query)).filter((action) => action.service === toolkitSlug);
   const toolkitOf = (name: string) => CONNECTOR_ACTION_NAME.test(name) ? name.slice(0, name.indexOf(".")) : undefined;
+  const appSource = (id: "connector" | "shared_app", runnable: ReadonlySet<string>, searchable: string[],
+    searchActions: (toolkitSlug: string, query: string, limit: number) => Promise<IntegrationAction[]>): ToolCatalogSource => ({
+    id,
+    owns: (name) => !builtinNames.some((builtinName) => builtinName === name) && runnable.has(toolkitOf(name) ?? ""),
+    search: async (terms, limit) => {
+      const named = searchable.filter((slug) => terms.some((term) => slug.toLowerCase() === term || slug.toLowerCase().includes(term)));
+      const query = terms.filter((term) => !named.some((slug) => slug.toLowerCase() === term)).join(" ");
+      const targets = (named.length ? named : searchable).slice(0, CONNECTOR_SEARCH_TOOLKITS);
+      const found = await Promise.all(targets.map((slug) => searchActions(slug, query, limit).catch(() => [])));
+      return found.flat().map((action) => appEntry(id, action));
+    },
+    describe: async (names) => {
+      const entries = await Promise.all(names.map(async (name) => {
+        const toolkitSlug = toolkitOf(name);
+        if (!toolkitSlug || !searchable.includes(toolkitSlug)) return [];
+        const actions = await searchActions(toolkitSlug, name, 50).catch(() => []);
+        return actions.filter((action) => action.id === name).map((action) => appEntry(id, action));
+      }));
+      return entries.flat();
+    },
+  });
   return [
     {
       id: "builtin",
@@ -438,29 +474,8 @@ export function employeeToolCatalogSources(
       search: async () => customApi,
       describe: async (names) => customApi.filter((entry) => names.includes(entry.name)),
     },
-    {
-      id: "connector",
-      owns: (name) => !builtinNames.some((builtinName) => builtinName === name) && executeToolkits.has(toolkitOf(name) ?? ""),
-      search: async (terms, limit) => {
-        if (!canSearchApps) return [];
-        const toolkits = searchToolkits.filter((slug) => executeToolkits.has(slug));
-        const named = toolkits.filter((slug) => terms.some((term) => slug.toLowerCase() === term || slug.toLowerCase().includes(term)));
-        const query = terms.filter((term) => !named.some((slug) => slug.toLowerCase() === term)).join(" ");
-        const targets = (named.length ? named : toolkits).slice(0, CONNECTOR_SEARCH_TOOLKITS);
-        const found = await Promise.all(targets.map((slug) => searchApp(slug, query, limit).catch(() => [])));
-        return found.flat().map(appEntry);
-      },
-      describe: async (names) => {
-        if (!canSearchApps) return [];
-        const entries = await Promise.all(names.map(async (name) => {
-          const toolkitSlug = toolkitOf(name);
-          if (!toolkitSlug || !searchToolkits.includes(toolkitSlug)) return [];
-          const actions = await searchApp(toolkitSlug, name, 50).catch(() => []);
-          return actions.filter((action) => action.id === name).map(appEntry);
-        }));
-        return entries.flat();
-      },
-    },
+    appSource("connector", executeToolkits, canSearchApps ? searchToolkits.filter((slug) => executeToolkits.has(slug)) : [], searchApp),
+    appSource("shared_app", new Set(sharedApps.map((app) => app.providerKey)), sharedApps.filter((app) => app.discover).map((app) => app.providerKey), searchShared),
   ];
 }
 
@@ -478,6 +493,7 @@ function createLazyCatalogTools(
   env: Env,
   currentContext: () => Promise<EmployeeRunToolContext | null>,
   callTool: EmployeeToolCaller,
+  resolveExecutionContextId: () => string | null,
 ) {
   const catalogFor = async (options: CallOptions, discovery?: { operation: "search" | "describe"; requestId?: string }) => {
     options.abortSignal?.throwIfAborted();
@@ -503,7 +519,7 @@ function createLazyCatalogTools(
       return body;
     };
     const catalog = new ToolCatalog(employeeToolCatalogSources(env, context, discovery ? searchCaller : callTool, options));
-    return { catalog, waitingNames, discoveryStatus: () => receipts.length ? { readRequestId: requestId, discoveryRequests: receipts } : {} };
+    return { catalog, sharedApps: context.sharedApps, waitingNames, discoveryStatus: () => receipts.length ? { readRequestId: requestId, discoveryRequests: receipts } : {} };
   };
   return {
     tool_search: tool({
@@ -531,6 +547,12 @@ function createLazyCatalogTools(
         const current = await catalogFor(options);
         const source = current?.catalog.sourceFor(name);
         if (!source) throw new Error("Employee tool is unavailable under the current policy.");
+        if (source.id === "shared_app") {
+          const turnId = resolveExecutionContextId();
+          if (!turnId || !current?.sharedApps) throw new Error("Employee tool is unavailable under the current policy.");
+          if (readRequestId !== undefined) throw new Error("readRequestId is only supported by built-in reads.");
+          return callSharedApp(env, current.sharedApps, { providerKey: name.slice(0, name.indexOf(".")), actionId: name, arguments: args, turnId }, options.abortSignal);
+        }
         if (source.id !== "connector") return callTool(name, args, options, readRequestId);
         const toolkitSlug = name.slice(0, name.indexOf("."));
         return callTool("integrations.execute", { toolkitSlug, toolSlug: name, arguments: args }, options, readRequestId);

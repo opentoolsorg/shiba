@@ -458,6 +458,17 @@ export async function takeOverEmployeeActionApprovals(
   });
 }
 
+/** Requests that this turn made and that wait for a person. A request that an earlier turn made keeps its earlier card. */
+export async function waitingTurnApprovals(
+  env: AuditEnv,
+  input: { orgId: string; employeeId: string; executionId: string; since: number },
+): Promise<EmployeeApprovalRecord[]> {
+  const rows = await env.AGENT_AUDIT.prepare(`${APPROVAL_SELECT} WHERE org_id = ? AND employee_id = ? AND execution_context_id = ?
+    AND status = 'pending' AND employee_context_json IS NULL AND created_at >= ? AND expires_at > ? ORDER BY created_at LIMIT 5`)
+    .bind(input.orgId, input.employeeId, input.executionId, input.since, Date.now()).all<Record<string, unknown>>();
+  return (rows.results ?? []).map(approvalFromRow).filter((item): item is EmployeeApprovalRecord => item !== null);
+}
+
 export async function listEmployeeActionApprovals(
   env: AuditEnv,
   input: { orgId: string; status?: EmployeeApprovalRecord["status"]; decided?: boolean; limit?: number },

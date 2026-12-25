@@ -31,8 +31,11 @@ export const SURFACE_INTERRUPTED_TEXT = "I was interrupted before I finished. Pl
 export const SURFACE_FAILED_TEXT = "I could not finish this. Please try again in a minute.";
 export type SurfaceProblem = "flood" | "unavailable" | { text: string };
 
-/** The text to post. `ok` is false when it only says why no answer came. `cut` is true when the answer reached its limit. */
-export interface SurfaceAnswer { text: string; ok: boolean; cut?: boolean }
+/**
+ * The text to post. `ok` is false when it only says why no answer came. `cut` is true when the answer reached its limit.
+ * `turn` names the turn that ran, so that a place can show what waits for approval.
+ */
+export interface SurfaceAnswer { text: string; ok: boolean; cut?: boolean; turn?: { id: string; startedAt: number } }
 
 /** One message, checked and ready to answer. */
 export interface SurfaceTurn {

@@ -1,5 +1,6 @@
-import { isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type IntegrationProviderConnection } from "@shiba/shared";
-import { registerIntegrationTools, integrationToolInput } from "./mcp-integration-tools.js";
+import { importantActionReasonSchema, isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type AppActionRule, type ImportantActionReason, type IntegrationProviderConnection } from "@shiba/shared";
+import { DEFAULT_APP_ACTION_RULES, appRuleCapabilityId, appRuleKind, heldActionKind, importantActionKinds, isRepeatableAppRead, resolveAppActionRules } from "./app-action-rules.js";
+import { OUTCOME_UNKNOWN, integrationToolInput, registerIntegrationTools } from "./mcp-integration-tools.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { assertActionArgumentsAllowed, assertActionInputAllowed, IntegrationActionInputPolicyError, CREDENTIAL_INPUT_UNAVAILABLE } from "./integrations/action-input-policy.js";
 import type { TokenRecord } from "./agent-tokens.js";
@@ -22,6 +23,7 @@ import { createToolRegistry, hashToolArgs, type ToolRegistry } from "./mcp-gatew
 import {
   EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX,
   claimEmployeeActionInvocation,
+  findUnsettledInvocation,
   getCapabilityInvocationByIdempotencyKey,
 } from "./capability-invocations.js";
 import { registerAllMcpTools } from "./mcp-tool-registration.js";
@@ -85,6 +87,8 @@ interface EmployeeToolDispatchConstraint {
   allowedCapabilityIds?: readonly string[];
   resourcesByCapability?: Readonly<Record<string, readonly string[]>>;
   levelsByCapability?: Readonly<Record<string, EmployeeToolLevel | undefined>>;
+  /** One employee turn, kept when the turn restarts. Not set where the caller only knows its session. */
+  turnId?: string;
 }
 
 function strictestEmployeeToolLevel(standalone: EmployeeToolLevel, ceiling: EmployeeToolLevel | undefined): EmployeeToolLevel {
@@ -276,6 +280,38 @@ async function describeEmployeeToolLevels(env: Env, orgId: string, employeeId: s
   });
 }
 
+type LevelAuth = Exclude<Awaited<ReturnType<typeof resolveOrgForApiRequest>>, Response>;
+
+/** In a team, only an owner or admin may let refunds and other important actions run without a person. */
+function mayRelaxAppRules(auth: LevelAuth): boolean {
+  return !auth.principal && (!auth.workspace || auth.workspace.role === "owner" || auth.workspace.role === "admin");
+}
+
+async function describeLevelSettings(env: Env, auth: LevelAuth, employeeId: string) {
+  const [levels, stored] = await Promise.all([
+    describeEmployeeToolLevels(env, auth.orgId, employeeId), listEmployeeToolLevels(env, { orgId: auth.orgId, employeeId }),
+  ]);
+  const rules = resolveAppActionRules(stored), mayRelax = mayRelaxAppRules(auth);
+  const appRules: AppActionRule[] = importantActionReasonSchema.options.map((kind) => ({
+    kind, level: rules[kind], locked: DEFAULT_APP_ACTION_RULES[kind] === "ask" && !mayRelax }));
+  return { levels, appRules };
+}
+
+async function configureAppRule(env: Env, auth: LevelAuth, employeeId: string, kind: ImportantActionReason, level: unknown, setBy: string): Promise<Response> {
+  if (level !== "ask" && level !== "auto") return jsonError("employee_tool_level_not_allowed", 400);
+  if (level === "auto" && DEFAULT_APP_ACTION_RULES[kind] === "ask" && !mayRelaxAppRules(auth)) return jsonError("workspace_admin_required", 403);
+  if (!await getCustomAgentById(env, auth.orgId, employeeId)) return jsonError("not_found", 404);
+  const key = { orgId: auth.orgId, employeeId };
+  const previousLevel = resolveAppActionRules(await listEmployeeToolLevels(env, key))[kind];
+  try {
+    await setEmployeeToolLevel(env, { ...key, capabilityId: appRuleCapabilityId(kind), level, setBy, previousLevel });
+  } catch (error) {
+    if (error instanceof EmployeeToolLevelWriteConflictError) return jsonError("employee_tool_level_changed", 409);
+    throw error;
+  }
+  return Response.json({ ok: true, employeeId, ...await describeLevelSettings(env, auth, employeeId) }, { headers: { "cache-control": "no-store" } });
+}
+
 async function configureLevel(request: Request, env: Env, employeeId: string): Promise<Response> {
   if (!env.AGENT_AUDIT) return jsonError("employee_policy_storage_unavailable", 503);
   const auth = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
@@ -289,6 +325,8 @@ async function configureLevel(request: Request, env: Env, employeeId: string): P
     if (denied) return denied;
   }
   const body = await parseObject(request);
+  const rule = body && typeof body.capabilityId === "string" ? appRuleKind(body.capabilityId) : null;
+  if (rule) return configureAppRule(env, auth, employeeId, rule, body!.level, userId);
   const toolName = body && typeof body.capabilityId === "string" ? levelSubject(body.capabilityId) : null;
   if (!body || !toolName || !isEmployeeToolLevel(body.level)) return jsonError("invalid_employee_tool_level", 400);
   if (!allowedEmployeeToolLevels(toolName).includes(body.level)) return jsonError("employee_tool_level_not_allowed", 400);
@@ -299,7 +337,7 @@ async function configureLevel(request: Request, env: Env, employeeId: string): P
   const previousLevel = effectiveSubjectLevel(toolName, storedLevel);
   try {
     const receipt = await setEmployeeToolLevel(env, { orgId: auth.orgId, employeeId, capabilityId: id, level: body.level, setBy: userId, previousLevel });
-    return Response.json({ ok: true, employeeId, receipt, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId) }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ ok: true, employeeId, receipt, ...await describeLevelSettings(env, auth, employeeId) }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     if (error instanceof EmployeeToolLevelWriteConflictError) return jsonError("employee_tool_level_changed", 409);
     throw error;
@@ -326,7 +364,7 @@ async function undoLevel(request: Request, env: Env, employeeId: string): Promis
     orgId: auth.orgId, employeeId, capabilityId: levelSubjectCapabilityId(toolName), undoToken: body.undoToken, setBy: userId,
   });
   if (!result.ok) return jsonError(`employee_tool_level_undo_${result.reason}`, result.reason === "expired" ? 410 : result.reason === "token_mismatch" ? 403 : 404);
-  return Response.json({ ok: true, employeeId, level: result.level, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId) }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ ok: true, employeeId, level: result.level, ...await describeLevelSettings(env, auth, employeeId) }, { headers: { "cache-control": "no-store" } });
 }
 
 function employeeClaimFailure(reason: string): EmployeeToolResult {
@@ -335,6 +373,29 @@ function employeeClaimFailure(reason: string): EmployeeToolResult {
     isError: true,
     _meta: { [EMPLOYEE_CLAIM_META]: { reason } },
   };
+}
+
+/** The kind that makes this call wait for a person under the employee's current settings. */
+async function heldReason(env: Env, key: { orgId: string; employeeId: string }, toolName: string, args: Record<string, unknown>, ceiling?: EmployeeToolDispatchConstraint["levelsByCapability"]) {
+  if (toolName !== "integrations.execute") return null;
+  const action = [String(args.toolkitSlug), String(args.toolSlug), args.arguments] as const;
+  const kinds = importantActionKinds(...action);
+  if (!kinds.length) return null;
+  // The employee that delegated this work can hold a kind that this employee lets run.
+  return kinds.find((kind) => ceiling?.[appRuleCapabilityId(kind)] === "ask")
+    ?? heldActionKind(resolveAppActionRules(await listEmployeeToolLevels(env, key)), ...action);
+}
+
+/** The same app action was not sent again. The answer must say how the first one ended. */
+function repeatedAppActionResult(receipt: { invocationId: string; status: string }): EmployeeToolResult {
+  const meta = { _meta: { "com.shiba/invocation": { invocationId: receipt.invocationId, status: receipt.status, replayed: true } } };
+  if (receipt.status === "succeeded") {
+    return { ...meta, content: [{ type: "text", text: "This exact action already ran. Shiba did not send it again." }] };
+  }
+  if (receipt.status === "unknown_outcome" || receipt.status === "in_progress") {
+    return { ...meta, isError: true, content: [{ type: "text", text: JSON.stringify(OUTCOME_UNKNOWN) }], structuredContent: OUTCOME_UNKNOWN };
+  }
+  return { ...meta, isError: true, content: [{ type: "text", text: "This exact action already failed. Shiba did not send it again. Tell the person, who can ask for it again." }] };
 }
 
 function employeeReceiptReplay(receipt: { invocationId: string; status: string; approvalId?: string }): EmployeeToolResult {
@@ -508,7 +569,7 @@ async function readPolicy(request: Request, env: Env, employeeId: string): Promi
   const externalGaps = ownerId ? await explainEmployeeExternalMcpGaps(env, auth.orgId, ownerId,
     [...new Set(grants.filter((grant) => grant.lifecycle === "active" && isEmployeeExternalMcpScope(grant.capabilityId) && !offered.has(grant.capabilityId)).map((grant) => grant.capabilityId))]) : {};
   return Response.json({ ok: true, employeeId, employeeVersion: profile.version,
-    externalCapabilities, externalResourceArguments, externalGaps, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId),
+    externalCapabilities, externalResourceArguments, externalGaps, ...await describeLevelSettings(env, auth, employeeId),
     toolScopes: profile.config.toolScopes ?? [], grants: grants.map(({ subjectType, subjectId, capabilityId, resourceId, lifecycle, updatedAt }) => ({
       subjectType, subjectId, capabilityId, resourceId, lifecycle, updatedAt,
     })) }, { headers: { "cache-control": "no-store" } });
@@ -619,7 +680,13 @@ export async function dispatchEmployeeToolForPrincipal(
   const levelKey = { orgId, employeeId, capabilityId: id };
   const storedLevel = await getStoredEmployeeToolLevel(env, levelKey);
   const standaloneLevel = effectiveEmployeeToolLevel(toolName, action.risk, storedLevel);
-  const level = strictestEmployeeToolLevel(standaloneLevel, constraint?.levelsByCapability?.[id]);
+  // On Auto, refunds, deletes and the other kinds that the employee's settings hold still wait for a person.
+  const importantReason = await heldReason(env, levelKey, toolName, args, constraint?.levelsByCapability);
+  const levelFor = (standalone: EmployeeToolLevel, held: typeof importantReason) => {
+    const chosen = strictestEmployeeToolLevel(standalone, constraint?.levelsByCapability?.[id]);
+    return held && chosen === "auto" ? "ask" : chosen;
+  };
+  const level = levelFor(standaloneLevel, importantReason);
   if (level === "off") return jsonError("employee_tool_off", 403);
   const policyState = await resolveEmployeeToolPolicy(env, {
     orgId, employeeId, employeeVersion: employee.version, actorId,
@@ -772,6 +839,7 @@ export async function dispatchEmployeeToolForPrincipal(
       }).catch(() => undefined);
       return Response.json({ ok: true, status: "pending_approval", approvalId: pending.approvalId,
         ...(pending.accountId ? { approvalSurface: "employee_tool_policy" } : {}),
+        ...(importantReason ? { importantReason } : {}),
         employeeId, employeeVersion: employee.version, tool: toolName }, { status: 202, headers: { "cache-control": "no-store" } });
     }
     if (level === "ask" && saved && saved.status !== "approved") return Response.json({ ok: true, status: saved.status, approvalId: saved.approvalId,
@@ -805,7 +873,7 @@ export async function dispatchEmployeeToolForPrincipal(
   const policy = { ...connectionPolicy(toolName, level === "ask" || Boolean(approval)), version: connection.policyVersion };
   const assertCurrentLevel = async () => {
     const current = effectiveEmployeeToolLevel(toolName, action.risk, await getStoredEmployeeToolLevel(env, levelKey));
-    if (strictestEmployeeToolLevel(current, constraint?.levelsByCapability?.[id]) !== level) throw new Error("Employee approval level changed.");
+    if (levelFor(current, await heldReason(env, levelKey, toolName, args, constraint?.levelsByCapability)) !== level) throw new Error("Employee approval level changed.");
   };
   const integrationRegistry = toolName.startsWith("integrations.") ? createToolRegistry(env) : null;
   if (integrationRegistry && connection.accountId) {
@@ -874,13 +942,27 @@ export async function dispatchEmployeeToolForPrincipal(
       return employeeClaimFailure(claim.kind);
     },
   } : guardedDispatchRegistry;
+  // Reads may repeat. A write on Auto has no approval to stop a second send, so it needs its own fence.
+  const autoWrite = !approval && toolName === "integrations.execute" && !isRepeatableAppRead(String(args.toolkitSlug), String(args.toolSlug));
+  if (autoWrite && !constraint?.turnId) {
+    const unsettled = await findUnsettledInvocation(env, { orgId, principal: actorId, tool: toolName, argsHash: await hashToolArgs(args),
+      since: Date.now() - APPROVAL_TTL_MS });
+    if (unsettled) return Response.json({ ok: true, result: repeatedAppActionResult(unsettled) }, { headers: { "cache-control": "no-store" } });
+  }
   const result = await dispatchEmployeeTool({
     registry: dispatchRegistry, authority, selection, toolName, args, connection,
     connectionPolicy: policy, ...(approval ? { approval } : {}),
     ...(executionContextId ? { executionContextId } : {}),
-    ...(approval ? { idempotencyKey: `${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${approval.approvalId}` } : {}),
+    ...(approval ? { idempotencyKey: `${EMPLOYEE_ACTION_IDEMPOTENCY_PREFIX}${approval.approvalId}` }
+      // A turn that restarts asks the model again. The same write must not reach the app twice.
+      : autoWrite && constraint?.turnId
+        ? { idempotencyKey: `employee-turn:${await hashToolArgs({ turnId: constraint.turnId, args })}` } : {}),
   });
   if (!result.allowed) return jsonError(result.reason, result.reason === "approval_required" ? 202 : 403);
+  const invocation = result.result._meta?.["com.shiba/invocation"] as { invocationId: string; status: string; replayed?: boolean } | undefined;
+  if (autoWrite && invocation?.replayed) {
+    return Response.json({ ok: true, result: repeatedAppActionResult(invocation) }, { headers: { "cache-control": "no-store" } });
+  }
   const claimMeta = result.result._meta && typeof result.result._meta === "object"
     ? (result.result._meta as Record<string, unknown>)[EMPLOYEE_CLAIM_META]
     : undefined;
@@ -900,6 +982,74 @@ export async function dispatchEmployeeToolForPrincipal(
       : "employee_action_approval_not_dispatchable", reason === "failed" ? 503 : 409);
   }
   return Response.json({ ok: true, result: result.result }, { headers: { "cache-control": "no-store" } });
+}
+
+/** A signed-in person who wants to decide. `accountId` is the identity that owns connected apps. */
+export interface ApprovalDecider { orgId: string; workspaceId: string | null; userId: string; accountId: string | null }
+
+/** The request, only when this person may decide it. */
+export async function openEmployeeApproval(env: Env, who: ApprovalDecider, ref: { employeeId: string; approvalId: string }): Promise<EmployeeApprovalRecord | Response> {
+  const record = await getEmployeeActionApproval(env, { orgId: who.orgId, ...ref });
+  if (!record) return jsonError("not_found", 404);
+  if (who.workspaceId) {
+    const denied = employeeAccessDenial(await resolveEmployeeAccess(env, who.workspaceId, record.employeeId, who.userId), "chat");
+    if (denied) return denied;
+  }
+  if (record.employeeContext) return jsonError("external_mcp_owner_approval_route_required", 409);
+  const mayDecide = isCustomApiApproval(record) ? customApiApprovalAudience(record, who.userId)
+    : isEmployeeDelegationApproval(record) ? await delegationApprovalAudience(env, record, who.userId)
+    : await nativeApprovalAudience(env, record, who.userId, who.accountId);
+  return mayDecide ? record : jsonError("not_found", 404);
+}
+
+/** Every place where a person decides uses this, so all of them do the same checks. */
+export async function decideEmployeeApproval(env: Env, who: ApprovalDecider, ref: { employeeId: string; approvalId: string }, input: { approved: boolean; alwaysApprove?: boolean }): Promise<Response> {
+  const record = await openEmployeeApproval(env, who, ref);
+  if (record instanceof Response) return record;
+  const custom = isCustomApiApproval(record);
+  // One request at a time: a standing Auto is set on the API's level screen, never from an approval.
+  if (custom && input.alwaysApprove === true) return jsonError("employee_tool_level_not_allowed", 400);
+  const toolName = levelSubject(record.capability.id);
+  if (!custom && (!toolName || toolName !== record.action)) return jsonError("approval_not_decidable", 409);
+  const alwaysApprove = input.approved && input.alwaysApprove === true;
+  if (alwaysApprove) {
+    if (!toolName || toolName === EMPLOYEE_DELEGATION_TOOL || await heldReason(env, record, toolName, record.payload) || !allowedEmployeeToolLevels(toolName).includes("auto")) return jsonError("employee_tool_level_not_allowed", 400);
+    if (who.workspaceId) {
+      const denied = employeeAccessDenial(await resolveEmployeeAccess(env, who.workspaceId, record.employeeId, who.userId), "manage");
+      if (denied) return denied;
+    }
+  }
+  const decided = await decideEmployeeActionApproval(env, {
+    orgId: who.orgId, employeeId: record.employeeId, approvalId: record.approvalId,
+    approved: input.approved, decidedBy: who.userId, requirePendingTransition: true,
+    ...(alwaysApprove ? { standingCapabilityId: record.capability.id } : {}),
+    ...(!custom && record.accountId ? { decisionOwnerAccountId: who.accountId! } : {}),
+  });
+  if (!decided || decided.status === "pending" || decided.status === "expired") return jsonError("approval_not_decidable", 409);
+  return Response.json({ ok: true, approvalId: record.approvalId, status: decided.status, decidedAt: decided.decidedAt, ...(alwaysApprove ? { level: "auto" } : {}) }, { headers: { "cache-control": "no-store" } });
+}
+
+/**
+ * The kinds that make this action wait and that this person may let run from now on.
+ * It is empty when every action of the employee waits, because then a kind changes nothing.
+ */
+export async function allowableAppKinds(env: Env, who: ApprovalDecider, employeeId: string, action: string, args: Record<string, unknown>): Promise<ImportantActionReason[]> {
+  if (who.workspaceId) {
+    const member = await getTeamWorkspaceMembership(env, who.workspaceId, who.userId);
+    if (!member || member.role === "member" || await resolveEmployeeAccess(env, who.workspaceId, employeeId, who.userId) !== "manage") return [];
+  }
+  const stored = await listEmployeeToolLevels(env, { orgId: who.orgId, employeeId });
+  const level = stored.find(({ capabilityId: id }) => id === levelSubjectCapabilityId("integrations.execute"))?.level;
+  if (effectiveSubjectLevel("integrations.execute", level) !== "auto") return [];
+  const rules = resolveAppActionRules(stored);
+  return importantActionKinds(action.split(".", 1)[0] ?? "", action, args).filter((kind) => rules[kind] === "ask");
+}
+
+/** The caller got these kinds from `allowableAppKinds`. */
+export async function allowAppKinds(env: Env, who: ApprovalDecider, employeeId: string, kinds: ImportantActionReason[]): Promise<void> {
+  for (const kind of kinds) {
+    await setEmployeeToolLevel(env, { orgId: who.orgId, employeeId, capabilityId: appRuleCapabilityId(kind), level: "auto", setBy: who.userId, previousLevel: "ask" });
+  }
 }
 
 async function handleApprovals(request: Request, env: Env, approvalId?: string): Promise<Response> {
@@ -936,51 +1086,16 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
       if (isCustomApiApproval(row)) return customApiApprovalAudience(row, ownerId) ? row : null;
       return row.employeeContext
         ? await getExternalMcpServer(env, auth.orgId, signedInId, row.employeeId) ? row : null
-        : await nativeApprovalAudience(env, row, ownerId, ownerAccountId) ? row : null;
+        : await nativeApprovalAudience(env, row, ownerId, ownerAccountId) ? { ...row, importantReason: await heldReason(env, row, row.action, row.payload) ?? undefined } : null;
     }));
     return Response.json({ ok: true, approvals: visible.filter((row) => row !== null) }, { headers: { "cache-control": "no-store" } });
   }
   if (request.method === "POST" && approvalId) {
     const body = await parseObject(request);
     if (!body || typeof body.approved !== "boolean" || (body.alwaysApprove !== undefined && typeof body.alwaysApprove !== "boolean")) return jsonError("invalid_approval_decision", 400);
-    const record = await getEmployeeActionApproval(env, {
-      orgId: auth.orgId, employeeId: typeof body.employeeId === "string" ? body.employeeId : "", approvalId,
-    });
-    if (!record) return jsonError("not_found", 404);
-    if (auth.workspace) {
-      const denied = employeeAccessDenial(await resolveEmployeeAccess(env, auth.workspace.workspaceId, record.employeeId, ownerId), "chat");
-      if (denied) return denied;
-    }
-    if (record.employeeContext) return jsonError("external_mcp_owner_approval_route_required", 409);
-    if (isCustomApiApproval(record)) {
-      // One request at a time: a standing Auto is set on the API's level screen, never from an approval.
-      if (!customApiApprovalAudience(record, ownerId)) return jsonError("not_found", 404);
-      if (body.alwaysApprove === true) return jsonError("employee_tool_level_not_allowed", 400);
-      const decided = await decideEmployeeActionApproval(env, {
-        orgId: auth.orgId, employeeId: record.employeeId, approvalId, approved: body.approved, decidedBy: ownerId, requirePendingTransition: true,
-      });
-      if (!decided || decided.status === "pending" || decided.status === "expired") return jsonError("approval_not_decidable", 409);
-      return Response.json({ ok: true, approvalId, status: decided.status, decidedAt: decided.decidedAt }, { headers: { "cache-control": "no-store" } });
-    }
-    if (!await (isEmployeeDelegationApproval(record) ? delegationApprovalAudience(env, record, ownerId) : nativeApprovalAudience(env, record, ownerId, ownerAccountId))) return jsonError("not_found", 404);
-    const toolName = levelSubject(record.capability.id);
-    if (!toolName || toolName !== record.action) return jsonError("approval_not_decidable", 409);
-    const alwaysApprove = body.approved === true && body.alwaysApprove === true;
-    if (alwaysApprove) {
-      if (toolName === EMPLOYEE_DELEGATION_TOOL || !allowedEmployeeToolLevels(toolName).includes("auto")) return jsonError("employee_tool_level_not_allowed", 400);
-      if (auth.workspace) {
-        const denied = employeeAccessDenial(await resolveEmployeeAccess(env, auth.workspace.workspaceId, record.employeeId, ownerId), "manage");
-        if (denied) return denied;
-      }
-    }
-    const decided = await decideEmployeeActionApproval(env, {
-      orgId: auth.orgId, employeeId: record.employeeId, approvalId,
-      approved: body.approved, decidedBy: ownerId, requirePendingTransition: true,
-      ...(alwaysApprove ? { standingCapabilityId: record.capability.id } : {}),
-      ...(record.accountId ? { decisionOwnerAccountId: ownerAccountId! } : {}),
-    });
-    if (!decided || decided.status === "pending" || decided.status === "expired") return jsonError("approval_not_decidable", 409);
-    return Response.json({ ok: true, approvalId, status: decided.status, decidedAt: decided.decidedAt, ...(alwaysApprove ? { level: "auto" } : {}) }, { headers: { "cache-control": "no-store" } });
+    return decideEmployeeApproval(env, { orgId: auth.orgId, workspaceId: auth.workspace?.workspaceId ?? null, userId: ownerId, accountId: ownerAccountId },
+      { employeeId: typeof body.employeeId === "string" ? body.employeeId : "", approvalId },
+      { approved: body.approved, ...(body.alwaysApprove === undefined ? {} : { alwaysApprove: body.alwaysApprove }) });
   }
   return jsonError("method_not_allowed", 405);
 }

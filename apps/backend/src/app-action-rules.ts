@@ -1,0 +1,84 @@
+/**
+ * What the name and the input of a connected-app action say about it.
+ *
+ * Composio does not tell Shiba if an action reads, writes or moves money. These
+ * rules read the action name, so they can miss a name that nobody expected.
+ * They may add an approval. They never remove one that the employee's level asks for.
+ */
+import { importantActionReasonSchema, type ImportantActionReason } from "@shiba/shared";
+
+const READ_VERBS = /^(GET|LIST|SEARCH|FETCH|FIND|COUNT|RETRIEVE)(_|$)/;
+const WRITE_WORDS = /(^|_)(AND|OR|ADD|CREATE|UPDATE|UPSERT|SET|REPLACE|SEND|DELETE|REMOVE)(_|$)/;
+
+const word = (words: string) => new RegExp(`(^|_)(${words})(_|$)`);
+/** The most serious kind comes first, because a card shows only one. */
+const IMPORTANT_WORDS: ReadonlyArray<readonly [ImportantActionReason, RegExp]> = [
+  ["money", word("REFUNDS?|PAYOUTS?|PAY|PURCHASES?|PAYMENTS?|PAYMENTINTENTS?|CHARGES?|CAPTURES?|TRANSFERS?|TRANSACTIONS?|CREDITS?|DISPUTES?|GIFT|DISCOUNTS?|COUPONS?|PRICES?|BUDGETS?|CAMPAIGNS?")],
+  ["delete", word("DELETES?|DELETION|DESTROY|ERASE|PURGE|WIPE|TRUNCATE|DROP|REDACT|REDACTION|TRASH|CANCELS?|VOIDS?|MERGE|DISCONNECT|REVOKE|UNINSTALL")],
+  ["bulk", word("BULK|BATCH|MANY|MASS|BROADCAST")],
+  ["access", word("PERMISSIONS?|ROLES?|ACCESS|INVITES?|INVITATIONS?|PASSWORDS?|COLLABORATORS?|MEMBERSHIPS?|WEBHOOKS?|FILTERS?|SEND_AS")],
+  ["free_form", word("MUTATION|WRITE_OPERATIONS")],
+  ["message", word("SENDS?|REPLY|REPLIES|FORWARD|MESSAGES?|OUTBOUND|NOTIFY|CREATE_TICKET|CREATE_CONVERSATION|CREATE_ZENDESK_TICKET")],
+];
+/** These actions run text that the AI wrote, so a refund can hide in the text. */
+const FREE_FORM_NAME = word("GRAPH_QL|GRAPHQL|SQL|QUERY|EXECUTE|SCRIPT|PROXY|REQUEST");
+const FREE_FORM_CHANGE = /\b(mutation|insert|update|delete|drop|alter|truncate|merge|create|replace|grant|revoke)\b/i;
+/** A ticket update can carry a reply to the customer. */
+const TICKET_NAME = word("TICKETS?|CONVERSATIONS?");
+const REPLY_FIELD = /"(comment|message|reply|body)[^"]*":/i;
+/** Reports and previews. They are not repeatable reads, but they do not need a person. */
+const LOOKUP_VERBS = /^(QUERY|CALCULATE|SHOW|RETRIEVES|SEARCHES)(_|$)/;
+
+function actionName(toolkitSlug: string, toolSlug: string): string {
+  const plain = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  const prefix = `${plain(toolkitSlug)}_`, name = plain(toolSlug);
+  return name.startsWith(prefix) ? name.slice(prefix.length) : name;
+}
+
+/** The name says that this action only reads, so it may repeat in one turn. A name that is not clear counts as a write. */
+export function isRepeatableAppRead(toolkitSlug: string, toolSlug: string): boolean {
+  const name = actionName(toolkitSlug, toolSlug);
+  return READ_VERBS.test(name) && !WRITE_WORDS.test(name);
+}
+
+/** Every kind that this action belongs to. The kind that matters most comes first. */
+export function importantActionKinds(toolkitSlug: string, toolSlug: string, args: unknown): ImportantActionReason[] {
+  const name = actionName(toolkitSlug, toolSlug), text = JSON.stringify(args ?? null);
+  const kinds = new Set<ImportantActionReason>();
+  if (FREE_FORM_NAME.test(name) && FREE_FORM_CHANGE.test(text)) kinds.add("free_form");
+  if (isRepeatableAppRead(toolkitSlug, toolSlug) || (LOOKUP_VERBS.test(name) && !WRITE_WORDS.test(name))) return [...kinds];
+  for (const [kind, words] of IMPORTANT_WORDS) if (words.test(name)) kinds.add(kind);
+  if (TICKET_NAME.test(name) && REPLY_FIELD.test(text)) kinds.add("message");
+  return [...kinds];
+}
+
+export type AppActionRules = Record<ImportantActionReason, "ask" | "auto">;
+/** What waits on Auto until a person changes it. Messages run, so an employee can answer customers without a wait. */
+export const DEFAULT_APP_ACTION_RULES: AppActionRules = { money: "ask", delete: "ask", bulk: "ask", access: "ask", free_form: "ask", message: "auto" };
+const RULE_PREFIX = "mcp:shiba:integrations.execute:";
+
+/** A rule is one more row in the employee's levels, so it has the same write and conflict checks. */
+export function appRuleCapabilityId(kind: ImportantActionReason): string {
+  return `${RULE_PREFIX}${kind}`;
+}
+export function appRuleKind(capabilityId: string): ImportantActionReason | null {
+  const kind = capabilityId.startsWith(RULE_PREFIX) ? importantActionReasonSchema.safeParse(capabilityId.slice(RULE_PREFIX.length)) : null;
+  return kind?.success ? kind.data : null;
+}
+/** A stored value that Shiba cannot read counts as Ask. */
+export function resolveAppActionRules(stored: ReadonlyArray<{ capabilityId: string; level: string }>): AppActionRules {
+  const rules = { ...DEFAULT_APP_ACTION_RULES };
+  for (const { capabilityId, level } of stored) {
+    const kind = appRuleKind(capabilityId);
+    if (kind) rules[kind] = level === "auto" ? "auto" : "ask";
+  }
+  return rules;
+}
+/** The rules as level rows, so a colleague that does delegated work gets them together with the other levels. */
+export function appRuleLevels(rules: AppActionRules): Record<string, "ask" | "auto"> {
+  return Object.fromEntries(importantActionReasonSchema.options.map((kind) => [appRuleCapabilityId(kind), rules[kind]]));
+}
+/** The kind that makes this action wait. One kind on Ask is enough, also when the action has other kinds. */
+export function heldActionKind(rules: AppActionRules, toolkitSlug: string, toolSlug: string, args: unknown): ImportantActionReason | null {
+  return importantActionKinds(toolkitSlug, toolSlug, args).find((kind) => rules[kind] === "ask") ?? null;
+}

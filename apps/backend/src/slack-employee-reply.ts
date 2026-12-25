@@ -15,6 +15,7 @@ import { resolveEmployeeAccess } from "./governance/employee-access.js";
 import { log } from "./obs/log.js";
 import { redactSecrets } from "./security.js";
 import { type EmployeeSurface, SURFACE_INTERRUPTED_TEXT, SURFACE_WORKING_TEXT, surfaceProfile, type SurfaceTurn } from "./employee-surface-inbox.js";
+import { approvalCard, waitingActions } from "./slack-employee-approvals.js";
 import { getSlackConnection, noteSlackChannel, noteSlackMessage, slackAppSecret, type SlackEmployeeConnectionRow } from "./slack-employee-store.js";
 import { slackEmployeeIdentity } from "./slack-persona.js";
 import { fetchOnceMoreWhenRateLimited } from "./slack-reply-review.js";
@@ -102,12 +103,15 @@ async function threadBefore(adapter: Adapter, message: SlackEmployeeMessage): Pr
     : "";
 }
 
-function surfaceNote(name: string, direct: boolean, usesApps: boolean): string {
+/** `card` means that Slack shows buttons for a waiting action. `null` means that the employee has no apps here. */
+function surfaceNote(name: string, direct: boolean, approvals: "card" | "dashboard" | null): string {
   return [
     `This conversation is in Slack${direct ? ", in a direct message" : ", where everyone in the channel can read your answer"}. You appear there as ${name}.`,
     "Keep the answer short. Use short paragraphs or simple lists. Do not use tables.",
     "Each message starts with the name of the person who wrote it. You cannot ask other AI employees from here.",
-    usesApps
+    approvals === "card"
+      ? "When an action needs approval, say in one sentence what it will do and that it waits. A card with the approval buttons appears below your answer. After the approval you get a new message and go on."
+      : approvals === "dashboard"
       ? "When an action needs approval, say that it waits for approval in the dashboard, under this employee's tools. Ask the person to write to you again after that."
       : "You have no connected apps in this conversation. If a request needs one, say so.",
   ].join(" ");
@@ -153,16 +157,17 @@ export async function slackReplyTarget(
   const persona = row.kind === "app" ? false : slackEmployeeIdentity(agent.config, row.icon_url);
   return {
     row, agent, adapter, teamId: row.team_id,
-    async post(text: string) {
+    async post(text: string, blocks?: unknown[]) {
       const receipt = await adapter.post({
         placeId: message.channelId, ...(threadId ? { threadId } : {}), text, persona,
         // An answer can hold an address from a private source, so Slack must not open it for a preview.
-        native: { unfurl_links: false, unfurl_media: false },
+        native: { unfurl_links: false, unfurl_media: false, ...(blocks ? { blocks } : {}) },
       });
       return receipt.messageId;
     },
     // Unlike a post, an edit turns a plain "@channel" into a real one unless `parse` says no.
-    edit: (ts: string, text: string) => adapter.edit({ ref: { placeId: message.channelId, messageId: ts }, text, native: { parse: "none" } }),
+    edit: (ts: string, text: string, blocks?: unknown[]) =>
+      adapter.edit({ ref: { placeId: message.channelId, messageId: ts }, text, native: { parse: "none", ...(blocks ? { blocks } : {}) } }),
     remove: (ts: string) => adapter.remove({ placeId: message.channelId, messageId: ts }),
   };
 }
@@ -205,19 +210,27 @@ export async function prepareSlackTurn(
   const before = conversationIsNew ? await threadBefore(adapter, message) : "";
   // The person who shared their apps may have lost access since then.
   const toolActorId = row.tool_actor_id && await stillManages(env, row, row.tool_actor_id) ? row.tool_actor_id : null;
+  // An app from before the approval buttons lacks the email permission, and its clicks reach nobody.
+  const approvals = toolActorId === null ? null : row.kind === "app" && author.email !== null ? "card" : "dashboard";
   const name = author.name.replace(/[\r\n:]+/g, " ").trim().slice(0, 80) || "A Slack user";
   return {
     profile: surfaceProfile(row.org_id, agent),
     conversationId: slackConversationId(message),
     message: `${before}${name}: ${words || SLACK_ONLY_MENTION}`,
-    surfaceNote: surfaceNote(agent.config.name, message.direct, toolActorId !== null),
+    surfaceNote: surfaceNote(agent.config.name, message.direct, approvals),
     ...(toolActorId ? { toolActorId } : {}),
     begin: () => target.post(SURFACE_WORKING_TEXT),
     // The answer is a new message and not an edit of that line. Only a new
     // message notifies people, and only a post can keep link previews off.
-    async finish(sign, answer) {
+    async finish(sign, answer, { turn }) {
       for (const chunk of slackChunks(slackText(answer))) await target.post(chunk);
       if (sign !== null) await target.remove(sign).catch(() => undefined);
+      if (approvals !== "card" || !turn) return;
+      const thread = { t: message.threadTs ?? (message.direct ? null : message.ts), d: message.direct };
+      for (const waiting of await waitingActions(env, row, turn)) {
+        const card = approvalCard(waiting, thread);
+        await target.post(card.text, card.blocks);
+      }
     },
     giveUp: (sign, reason) => target.edit(sign, reason),
   };

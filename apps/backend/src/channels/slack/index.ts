@@ -71,12 +71,12 @@ export interface SlackChannelAdapter extends ChannelAdapter {
   /** True only for a live, non-guest, non-bot member of this same workspace. */
   isInternalUser(teamId: string, userId: string): Promise<boolean>;
   /** What Slack says about one user. `member` has the same meaning as `isInternalUser`. */
-  person(teamId: string, userId: string): Promise<{ member: boolean; bot: boolean; name: string }>;
+  person(teamId: string, userId: string): Promise<{ member: boolean; bot: boolean; name: string; /** Only an address that Slack confirmed. It needs the scope `users:read.email`. */ email: string | null }>;
   /** The person on the other side of a direct conversation, or null when it is not one. */
   directPartner(placeId: string): Promise<string | null>;
   remove(ref: ChannelMessageRef): Promise<void>;
   openDirect(userId: string): Promise<string>;
-  postPrivate(message: { placeId: string; threadId: string; userId: string; text: string; blocks: unknown[] }): Promise<void>;
+  postPrivate(message: { placeId: string; threadId?: string; userId: string; text: string; blocks: unknown[] }): Promise<void>;
 }
 
 export function createSlackAdapter(input: { token: string; fetch?: typeof fetch }): SlackChannelAdapter {
@@ -196,6 +196,7 @@ export function createSlackAdapter(input: { token: string; fetch?: typeof fetch 
           user.is_stranger !== true && user.is_restricted !== true && user.is_ultra_restricted !== true,
         bot: user?.id === userId && user.is_bot === true,
         name: asString(profile?.display_name) || asString(profile?.real_name) || asString(user?.name),
+        email: user?.is_email_confirmed === true ? asString(profile?.email).trim().toLowerCase() || null : null,
       };
     },
     async directPartner(placeId) {

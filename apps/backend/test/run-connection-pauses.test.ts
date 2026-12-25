@@ -29,6 +29,7 @@ vi.mock("../src/runs-routes.js", async (importOriginal) => ({
 import type { Env } from "../src/env.js";
 import type { TokenRecord } from "../src/agent-tokens.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
+import { setEmployeeToolLevel, type EmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { dispatchEmployeeToolForPrincipal, handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { handleUiBlocks } from "../src/ui-block-routes.js";
 import { getUiBlock, listUiBlocks } from "../src/ui-block-store.js";
@@ -45,7 +46,8 @@ function principal(): TokenRecord {
   return { principal: OWNER, orgId: "self-hosted", kind: "agent", scopes: ["integrations:read", "integrations:execute"], created: 1, revoked: false };
 }
 
-async function fixture() {
+/** Without a level the employee keeps the default for app actions, which is Auto. */
+async function fixture(level?: EmployeeToolLevel) {
   const db = customAgentD1();
   const env = { AGENT_AUDIT: db.database, WorkOrchestrator: {}, WorkspaceEvents: { getByName: () => ({ fetch: async () => Response.json({ ok: true }) }) }, DASHBOARD_APPROVERS: OWNER } as unknown as Env;
   authState.dashboard = true;
@@ -58,6 +60,7 @@ async function fixture() {
       resourcesByCapability: { "mcp:shiba:integrations.execute": ["github"] } }),
   }), env);
   expect(policy?.status, await policy?.clone().text()).toBe(200);
+  if (level) await setEmployeeToolLevel(env, { orgId: "self-hosted", employeeId: employee.id, capabilityId: "mcp:shiba:integrations.execute", level, setBy: OWNER });
   authState.dashboard = false;
   integrations.ready = false;
   return { env, employee };
@@ -115,8 +118,8 @@ describe("paused app calls resume the same run", () => {
     expect(integrations.executeTool).not.toHaveBeenCalled();
   });
 
-  it("resumes into a fresh exact approval after the account connects and never executes on resume", async () => {
-    const { env, employee } = await fixture();
+  it("resumes on Ask into a fresh exact approval after the account connects and never executes on resume", async () => {
+    const { env, employee } = await fixture("ask");
     const paused = await (await dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, RUN)).json() as { pauseId: string; blockId: string };
     integrations.ready = true;
     authState.dashboard = true;
@@ -133,6 +136,40 @@ describe("paused app calls resume the same run", () => {
     // A second resume of the same settled pause is a read, not another call.
     expect((await resumeRunConnectionPause(env, { ownerId: OWNER, runId: RUN, blockId: paused.blockId }))?.status).toBe("not_pending");
     expect(integrations.executeTool).not.toHaveBeenCalled();
+  });
+
+  it("runs a paused call once on Auto when two resumes overlap", async () => {
+    const { env, employee } = await fixture();
+    const paused = await (await dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, RUN)).json() as { pauseId: string };
+    integrations.ready = true;
+    let sent!: () => void;
+    let answer!: () => void;
+    const providerReached = new Promise<void>((resolve) => { sent = resolve; });
+    const providerAnswered = new Promise<void>((resolve) => { answer = resolve; });
+    integrations.executeTool.mockImplementationOnce(async () => { sent(); await providerAnswered; return { ok: true, status: "completed", output: { id: 1 } }; });
+    const resume = () => resumeRunConnectionPause(env, { ownerId: OWNER, runId: RUN, blockId: paused.pauseId });
+    const first = resume();
+    await providerReached;
+    // The first call has no outcome yet, so the second resume must not claim one.
+    expect(await resume()).toEqual({ status: "unknown", pauseId: paused.pauseId });
+    answer();
+    expect(await first).toEqual({ status: "completed", pauseId: paused.pauseId, replayed: false });
+    expect(await resume()).toEqual({ status: "completed", pauseId: paused.pauseId, replayed: true });
+    expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["failed", undefined, { status: "failed", code: "app_action_failed" }],
+    ["unknown", "outcome_unknown", { status: "unknown" }],
+  ])("reports a %s outcome on Auto from the first resume and from a repeated one", async (_outcome, code, expected) => {
+    const { env, employee } = await fixture();
+    const paused = await (await dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, RUN)).json() as { pauseId: string };
+    integrations.ready = true;
+    integrations.executeTool.mockResolvedValueOnce({ ok: false, status: "failed", ...(code ? { code } : {}), error: "Provider error." } as never);
+    const resume = () => resumeRunConnectionPause(env, { ownerId: OWNER, runId: RUN, blockId: paused.pauseId });
+    expect(await resume()).toEqual({ ...expected, pauseId: paused.pauseId });
+    expect(await resume()).toEqual({ ...expected, pauseId: paused.pauseId });
+    expect(integrations.executeTool).toHaveBeenCalledTimes(1);
   });
 
   it("never resumes another owner's pause", async () => {
@@ -163,7 +200,7 @@ function linkRequest(path: string, body: unknown = {}) {
 }
 
 async function chatFixture() {
-  const base = await fixture();
+  const base = await fixture("ask");
   Object.assign(base.env, { SHIBA_CONNECT_FROM_CHAT: "1", TELEGRAM_BOT_TOKEN: "fixture-bot", WORKER_HOSTNAME: "shiba.example.test" });
   return base;
 }

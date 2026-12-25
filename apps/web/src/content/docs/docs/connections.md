@@ -41,11 +41,11 @@ If **Apps** says **This sign-in cannot use team apps**, sign in with a Shiba acc
 4. Sign in with an account that you may share with this workspace.
 5. On the new account, choose **Review … permissions**. The button shows the app's name in the middle.
 6. Choose one employee and one workspace member.
-7. Tick what they may do: **Discover available app actions**, **Request approved actions**, or both. Then choose **Save exact grant**.
+7. Tick what they may do: **Discover available app actions**, **Run actions**, or both. Then choose **Save exact grant**.
 
 Repeat steps 5 to 7 for each employee and each member who needs the account. Nobody else gets access.
 
-**Request approved actions** does not approve an action. A person still reviews each write.
+With **Run actions**, the employee can change and send things with this account in chat, without approval. [Important actions](/docs/approval-gates/#choose-what-waits-on-auto), such as refunds and deletes, wait until you change that setting. To approve each action first, set its **App actions** to **Ask**. An owner or admin then decides on the Apps page.
 
 [Work with your team](/docs/team-workspaces/#share-an-app-account-with-the-workspace) explains how to check a shared account, and when sharing pauses.
 
@@ -73,7 +73,7 @@ A task pauses when it needs an account that is not connected. The conversation s
 2. Check the employee's access. In your personal workspace, the card links to **What it may do**.
 3. Choose **Resume run**.
 
-Nothing runs by itself after you connect. A write asks for your approval again, with the exact action. A result that Shiba already recorded does not run twice.
+After you choose **Resume run**, the action runs. It waits for your approval if the employee is set to **Ask**, or if the action is important, such as a refund. A result that Shiba already recorded does not run twice.
 
 In Slack, Teams, Discord and Telegram, the task stops without this card. Your administrator can set `SHIBA_CONNECT_FROM_CHAT=1`. Shiba then posts a private link in the thread. The link works once, for one person, for 24 hours.
 

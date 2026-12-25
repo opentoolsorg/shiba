@@ -538,7 +538,7 @@ describe("EmployeePage", () => {
     render(<Page section="profile" employee={agent} workspaceId={teamWorkspace} onOpenToolPolicy={vi.fn()} />);
     openRow("Advanced");
     const boundaries = screen.getByRole("complementary", { name: "Boundaries" });
-    expect(within(boundaries).getByText(/A team cannot change what an employee may do here yet/)).toBeTruthy();
+    expect(within(boundaries).getByText(/A team can change only the app actions of an employee/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /what it may do/ })).toBeNull();
   });
 
@@ -719,6 +719,13 @@ describe("EmployeePage", () => {
     expect(screen.queryByText(/personal workspace/)).toBeNull();
     await waitFor(() => expect((fetchMock.mock.calls as unknown as [RequestInfo][]).map(([url]) => String(url)).filter((url) => url.startsWith("/api/employee-tools"))).toEqual([]));
     expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
+  });
+
+  it.each([["view", false], ["manage", true]] as const)("shows a team member with %s access the app action level, with controls: %s", async (level, controls) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => Response.json(String(url).endsWith("/policy") ? { levels: [{ capabilityId: "mcp:shiba:integrations.execute", level: "auto" }] } : { level, grants: [] })));
+    render(<Page section="tools" employee={agent} workspaceId={teamWorkspace} />);
+    expect(await screen.findByText(/Actions run at once/)).toBeTruthy();
+    expect(screen.queryAllByRole("radio")).toHaveLength(controls ? 3 : 0);
   });
 
   it("labels tools that are Off, unreviewed or on an unhealthy server", async () => {

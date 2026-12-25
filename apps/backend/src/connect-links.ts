@@ -10,8 +10,8 @@
  * only the SHA-256 digest is stored, bound to one person, valid for a day and
  * redeemable once. Redeeming it starts nothing; it only tells the dashboard
  * which app to connect. Finishing re-enters the paused call through the normal
- * employee dispatch, so grants are checked again and a write waits for a fresh
- * exact-payload approval.
+ * employee dispatch, so grants are checked again. On Ask, a write waits for
+ * a fresh exact-payload approval.
  */
 import { CONNECT_LINK_FRAGMENT, CONNECT_LINK_TOKEN, connectAppLabel, parseChatThreadName, type ConnectLinkResumeState } from "@shiba/shared";
 import { dashboardOrigin } from "./channel-output-delivery.js";
@@ -205,7 +205,7 @@ export async function offerConnectLinkInChat(env: Env, input: {
   const app = connectAppLabel(input.providerKey);
   const text = `${input.employeeLabel} needs a ${app} account to continue. `
     + `The link works once, only for the person whose apps ${input.employeeLabel} uses, and expires in 24 hours. `
-    + "Connecting runs nothing; the paused request asks for approval again.";
+    + "After you connect, the paused request goes on. It waits for approval only if this employee is set to Ask.";
   return postToThread(env, input.threadName, `connect-link:${minted.id}`, text, { label: `Connect ${app}`, url: minted.url });
 }
 
@@ -221,7 +221,7 @@ const RESUME_TEXT: Record<ConnectLinkResumeState, string> = {
 
 /**
  * Queue the paused call again through normal dispatch and tell the thread.
- * Resuming re-checks grants; a write becomes a fresh pending approval.
+ * Resuming re-checks grants. On Ask, a write becomes a fresh pending approval. On Auto, it runs.
  */
 export async function finishConnectLink(env: Env, link: ConnectLinkRecord): Promise<{ resume: ConnectLinkResumeState; notified: boolean }> {
   let resume: ConnectLinkResumeState = "none";

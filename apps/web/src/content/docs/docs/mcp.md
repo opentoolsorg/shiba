@@ -152,7 +152,7 @@ These tools work only in a team workspace. The token's name must be the email of
 | Tool | Scope | What it does |
 | --- | --- | --- |
 | `integrations.search_actions` | `integrations:read` | Lists actions of one connected app. Needs an `employeeId` with a current grant and the exact `toolkitSlug`. |
-| `integrations.execute` | `integrations:execute` | Asks to run one app action. Every call needs a person's approval of the exact values. |
+| `integrations.execute` | `integrations:execute` | Runs one app action. If the employee is set to **Ask**, or the action is important, a person approves the exact values first. |
 | `list_skills`, `get_skill_instructions` | `integrations:read` | Find a skill and read its instructions. |
 | Tools that start with `ext_` | `mcp:external` | Tools of an [outside MCP server](#add-an-owner-reviewed-external-mcp-server) that you granted to this token. |
 

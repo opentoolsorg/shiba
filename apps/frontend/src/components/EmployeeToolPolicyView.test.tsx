@@ -50,7 +50,7 @@ describe("EmployeeToolPolicyView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save grants" }));
     expect(await screen.findByText(/No catalog-only app can be granted/)).toBeTruthy();
     expect(writes).toHaveLength(0);
-    fireEvent.click(screen.getByLabelText(/Execute approved actions in selected apps/));
+    fireEvent.click(screen.getByLabelText(/Run actions in selected apps/));
     fireEvent.click(screen.getByRole("button", { name: "Revoke all grants" }));
     await screen.findByText(/All tool grants revoked/);
     expect(writes[0]?.resourcesByCapability).toEqual({});

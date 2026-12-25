@@ -29,8 +29,11 @@ import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import type { Env } from "../src/env.js";
 import { setOrgModelKey } from "../src/org-model-keys-store.js";
 import { readTeamStart } from "../src/team-start.js";
-import { createTeamWorkspace } from "../src/team-workspaces-store.js";
+import { createTeamWorkspace, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
 import { countWorkspaceAiReplies, saveWorkspaceAiSettings } from "../src/workspace-ai-settings-store.js";
+import { getIntegrationProvider } from "../src/ports/connector/registry.js";
+import { createWorkspaceConnection, reconcileWorkspaceConnection, saveWorkspaceGrant } from "../src/workspace-integrations-store.js";
+import { COMPOSIO_FIXTURE_ENV, composioFixture } from "./fixtures/composio.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const MEMBER = "member@example.test";
@@ -445,6 +448,74 @@ describe("EmployeeRuntime in a team workspace", () => {
     calls[requests.length] = { name: "delegate_agent", input: JSON.parse(line.slice("- delegate_agent ".length)) };
     await send(lead, "Now ask the analyst");
     expect((await readState(lead)).delegations).toMatchObject([{ status: "completed", childEmployeeId: analyst.profile.employeeId }]);
+  });
+
+  /** A company whose owner shares one GitHub account and lets one person use it through one employee. */
+  async function sharedAccount(person: string) {
+    const { env, company } = await fixture(COMPOSIO_FIXTURE_ENV as Partial<Env>);
+    const acme = await company("acme", "sk-company-a");
+    const employee = await acme.hire("lead", "Team lead");
+    const composio = composioFixture();
+    vi.stubGlobal("fetch", composio.transport);
+    const workspaceId = acme.orgId.replace("team:", ""), OWNER = "owner-acme@example.test";
+    for (const email of [OWNER, MEMBER]) {
+      await env.AGENT_AUDIT.prepare(`INSERT INTO "user"(id,email,emailVerified,name,createdAt,updatedAt) VALUES(?,?,1,'Fixture',1,1)`).bind(`id-${email}`, email).run();
+      await env.AGENT_AUDIT.prepare("INSERT INTO shiba_auth_account_policy(account_id,email,kind,invitation_id,workspace_id) VALUES(?,?,'invited','fixture-invite','fixture-workspace')").bind(`id-${email}`, email).run();
+    }
+    const owner = { ...(await getTeamWorkspaceMembership(env, workspaceId, OWNER))!, accountId: `id-${OWNER}` };
+    const started = await createWorkspaceConnection(env, owner, "github", "https://shiba.test");
+    composio.signIn();
+    const connection = await reconcileWorkspaceConnection(env, owner, started.row.id, started.row.version, started.pendingId, started.authorizationFingerprint);
+    const target = (await getTeamWorkspaceMembership(env, workspaceId, person))!;
+    await saveWorkspaceGrant(env, owner, connection.id, { employeeId: employee.profile.employeeId, employeeVersion: employee.profile.employeeVersion, actorId: person,
+      actorMembershipVersion: target.version, expectedConnectionVersion: connection.version, expectedGrantVersion: null, permissions: ["discover", "execute"] });
+    expect(getIntegrationProvider(env).id).toBe("composio");
+    /** The model provider and Composio share one global fetch. */
+    const answer = (reply: Parameters<typeof provider>[0]) => {
+      const requests = provider(reply), model = globalThis.fetch;
+      vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => String(input).includes("api.anthropic.com") ? model(input, init) : composio.transport(input, init)));
+      return requests;
+    };
+    return { env, employee, composio, answer, OWNER };
+  }
+  const issue = { name: "tool_call", input: { name: "github.create_issue", args: { title: "From chat" } } };
+
+  it("runs an action on a shared account in chat once, also when the turn is recovered", async () => {
+    const { env, employee, composio, answer } = await sharedAccount(MEMBER);
+    answer((_request, index) => index % 2 ? { text: "Done." } : { tool: issue });
+    expect(await (await send(employee, "Create the issue")).json()).toMatchObject({ answer: "Done.", execution: { status: "completed" } });
+    expect(composio.effects).toEqual([{ title: "From chat" }]);
+    employee.db.prepare("DELETE FROM employee_runtime_messages WHERE role='assistant'").run();
+    employee.db.prepare("UPDATE employee_runtime_executions SET status='interrupted',checkpoint='interrupted'").run();
+    expect(await (await call(employee, "recover", { conversationId: "default" })).json()).toMatchObject({ recovered: 1 });
+    expect(composio.effects).toHaveLength(1);
+    expect((await env.AGENT_AUDIT.prepare("SELECT status,decision_id FROM workspace_app_approvals").all()).results).toEqual([{ status: "completed", decision_id: null }]);
+  });
+
+  it("tells the next turn which shared-account request a manager approved", async () => {
+    const { env, employee, composio, answer } = await sharedAccount(MEMBER);
+    const { orgId, employeeId } = employee.profile;
+    await setEmployeeToolLevel(env, { orgId, employeeId, capabilityId: "mcp:shiba:integrations.execute", level: "ask", setBy: "owner" });
+    const requests = answer((_request, index) => index % 2 ? { text: "ok" } : { tool: issue });
+    await send(employee, "Create the issue");
+    expect(composio.effects).toHaveLength(0);
+    await env.AGENT_AUDIT.prepare("UPDATE workspace_app_approvals SET status='approved',decision_id=?,decision_account_id=?,decision_version=1,decision_role='owner'").bind("owner-acme@example.test", "id-owner-acme@example.test").run();
+    await send(employee, "Go on");
+    const seen = (index: number) => (JSON.parse(requests[index]!.system) as Array<{ text: string }>).map((part) => part.text).join("");
+    expect(seen(0)).not.toContain(`- tool_call ${JSON.stringify(issue.input)}`);
+    expect(seen(2)).toContain(`- tool_call ${JSON.stringify(issue.input)}`);
+    expect(composio.effects).toHaveLength(1);
+  });
+
+  it("uses in Slack only the grants of the person who shares their apps, and none for a delegated turn", async () => {
+    const { employee, OWNER } = await sharedAccount("owner-acme@example.test");
+    const runtime = employee.runtime as unknown as { runtimeTools(body: object, executionId: string): Promise<Record<string, { execute(input: object, options: object): Promise<{ matches: Array<{ source: string }> }> }>> };
+    const tools = (extra: object) => runtime.runtimeTools({ profile: employee.profile, conversationId: "slack", message: "hi", surfaceNote: "This conversation is in Slack.", ...extra }, "run_1");
+    const sources = async (extra: object) => (await (await tools(extra)).tool_search!.execute({ queries: ["github"] }, { toolCallId: "call_1", messages: [] })).matches.map((match) => match.source);
+    expect(await sources({ toolActorId: OWNER })).toEqual(["shared_app"]);
+    expect(await sources({ toolActorId: MEMBER })).toEqual([]);
+    expect(await sources({ toolActorId: OWNER, delegation: { permissionCeiling: ["mcp:shiba:integrations.execute"] } })).toEqual([]);
+    expect(await tools({})).toEqual({});
   });
 
   it("does not run a scheduled routine", async () => {

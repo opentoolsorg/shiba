@@ -7,6 +7,7 @@ import { addWorkspaceGroupMember, createWorkspaceGroup, removeWorkspaceGroupMemb
 import { createCustomAgent, deleteCustomAgent, setCustomAgentArchived } from "../src/custom-agents-store.js";
 import { employeeAccessDenial, filterEmployeesByAccess, listEmployeeAccess, resolveEmployeeAccess, setEmployeeAccess, visibleEmployees, visibleEmployeesWithAccess } from "../src/governance/employee-access.js";
 import { enforceEmployeeRouteAccess } from "../src/governance/employee-route-auth.js";
+import { handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { handleEmployeeAccess } from "../src/governance/employee-access-routes.js";
 import { resolveOrgForApiRequest } from "../src/org-request-auth.js";
 import { resolveUserId } from "../src/request-auth.js";
@@ -42,6 +43,22 @@ async function fixture() {
 }
 
 describe("employee access", () => {
+  it("lets only an owner or admin switch off an approval that is on by default", async () => {
+    const { env, employee, set, auth } = await fixture();
+    await set("user", member, "manage");
+    const save = async (kind: string, level: string) => (await handleEmployeeTools(new Request(`https://app.test/api/employee-tools/${employee.id}/levels`, {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ capabilityId: `mcp:shiba:integrations.execute:${kind}`, level }) }), env))!;
+    auth();
+    const refused = await save("money", "auto");
+    expect([refused.status, await refused.json()]).toEqual([403, expect.objectContaining({ error: "workspace_admin_required" })]);
+    const stricter = await save("message", "ask");
+    expect(await stricter.json()).toMatchObject({ appRules: expect.arrayContaining([{ kind: "money", level: "ask", locked: true }, { kind: "message", level: "ask", locked: false }]) });
+    auth(owner);
+    expect((await save("money", "auto")).status).toBe(200);
+    auth();
+    expect((await save("money", "ask")).status).toBe(200);
+  });
+
   it("removes user and group overrides to inheritance with named before-to-null audit entries", async () => {
     const { env, sqlite, workspaceId, set, resolve } = await fixture();
     const group = await createWorkspaceGroup(env, workspaceId, owner, { name: "Finance team" });
@@ -366,6 +383,28 @@ describe("employee access", () => {
     expect(await enforceEmployeeRouteAccess(request("/api/employee-tools/approvals/a", "POST", { employeeId: employee.id }), env)).toBeNull();
     expect((await enforceEmployeeRouteAccess(request(`/api/employee-tools/${employee.id}/policy`, "PUT", {}), env))?.status).toBe(403);
     expect(employeeAccessDenial("manage", "manage")).toBeNull();
+  });
+  it("shows the app action level to a person who can see the employee, and lets only a manager change it", async () => {
+    const { env, employee, workspaceId, set } = await fixture();
+    const { resolveOrgForApiRequest: resolveOrg } = await vi.importActual<typeof import("../src/org-request-auth.js")>("../src/org-request-auth.js");
+    vi.mocked(resolveOrgForApiRequest).mockImplementation(resolveOrg);
+    const capabilityId = "mcp:shiba:integrations.execute";
+    const call = async (actor: string, path: string, body?: unknown) => {
+      vi.mocked(resolveUserId).mockResolvedValue(actor);
+      const request = new Request(`https://app.test/api/employee-tools/${employee.id}/${path}`, { method: body ? "PUT" : "GET", headers: { "X-Shiba-Workspace": workspaceId }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      return await enforceEmployeeRouteAccess(request, env) ?? (await handleEmployeeTools(request, env))!;
+    };
+    const saved = async () => (await (await call(owner, "policy")).json() as { levels: Array<{ capabilityId: string; level: string }> }).levels.find((item) => item.capabilityId === capabilityId)?.level;
+    for (const [level, read, write] of [["none", 404, 404], ["view", 200, 403], ["chat", 200, 403]] as const) {
+      await set("everyone", "*", level);
+      expect((await call(member, "policy")).status).toBe(read);
+      expect((await call(member, "levels", { capabilityId, level: "ask" })).status).toBe(write);
+    }
+    for (const status of [(await call("eve@example.test", "policy")).status, (await call("eve@example.test", "levels", { capabilityId, level: "ask" })).status]) expect(status).toBe(404);
+    expect(await saved()).toBe("auto");
+    await set("user", member, "manage");
+    expect((await call(member, "levels", { capabilityId, level: "ask" })).status).toBe(200);
+    expect(await saved()).toBe("ask");
   });
   it("serves empty settings and rejects invalid input and unauthorized changes", async () => {
     const { env, employee, workspaceId, set, auth } = await fixture(); auth(owner);

@@ -122,6 +122,19 @@ export async function beginCapabilityInvocation(
   }
 }
 
+/** The newest recent call with these exact arguments whose outcome nobody knows yet, or null. */
+export async function findUnsettledInvocation(
+  env: CapabilityInvocationEnv,
+  input: { orgId: string; principal: string; tool: string; argsHash: string; since: number },
+): Promise<CapabilityInvocationReceipt | null> {
+  const row = await env.AGENT_AUDIT.prepare(
+    `SELECT invocation_id, created_at, updated_at, principal, tool, args_hash, status, approval_id, error_code
+     FROM capability_invocations WHERE created_at >= ? AND org_id = ? AND principal = ? AND tool = ? AND args_hash = ?
+       AND status IN ('unknown_outcome', 'dispatching') ORDER BY created_at DESC LIMIT 1`,
+  ).bind(input.since, input.orgId, input.principal, input.tool, input.argsHash).first<StoredInvocation>();
+  return row ? receipt(row) : null;
+}
+
 /** Read the durable fence for one employee approval without invoking a tool. */
 export async function getCapabilityInvocationByIdempotencyKey(
   env: CapabilityInvocationEnv,

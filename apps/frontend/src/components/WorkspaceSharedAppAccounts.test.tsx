@@ -133,7 +133,7 @@ describe("workspace-shared app fixture flows", () => {
     fireEvent.change(await screen.findByLabelText("Employee"), { target: { value: "employee-finance" } });
     fireEvent.change(screen.getByLabelText("Workspace member"), { target: { value: member } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Discover available app actions" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Request approved actions" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Run actions" }));
     fireEvent.click(screen.getByRole("button", { name: "Save exact grant" }));
     await screen.findByText("1 explicit grant");
     const grant = f.calls.find((call) => call.path.endsWith("/grants") && call.method === "PUT")!;

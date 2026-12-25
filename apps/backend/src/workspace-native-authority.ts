@@ -30,11 +30,16 @@ export async function resolveWorkspaceNativeMember(request: Request, env: Env, m
   const native = { ...member, accountId: account.accountId };
   return await isWorkspaceNativeAccountCurrent(env, native) ? native : null;
 }
-/** Grant selection resolves the target's current verified account from the server store. */
-export async function resolveWorkspaceNativeGrantTarget(env: Env, member: TeamWorkspaceMembership): Promise<WorkspaceNativeMember | null> {
+/** The one current, verified account of this email address. */
+export async function nativeAccountIdForEmail(env: Env, email: string): Promise<string | null> {
   try {
     const rows = await env.AGENT_AUDIT.prepare(`SELECT p.account_id FROM shiba_auth_account_policy p JOIN "user" u ON u.id=p.account_id
-      WHERE p.email=? AND lower(u.email)=? AND u.emailVerified=1 LIMIT 2`).bind(member.userId, member.userId).all<{ account_id: string }>();
-    return rows.results.length === 1 ? { ...member, accountId: rows.results[0]!.account_id } : null;
+      WHERE p.email=? AND lower(u.email)=? AND u.emailVerified=1 LIMIT 2`).bind(email, email).all<{ account_id: string }>();
+    return rows.results.length === 1 ? rows.results[0]!.account_id : null;
   } catch { return null; }
+}
+/** Grant selection resolves the target's current verified account from the server store. */
+export async function resolveWorkspaceNativeGrantTarget(env: Env, member: TeamWorkspaceMembership): Promise<WorkspaceNativeMember | null> {
+  const accountId = await nativeAccountIdForEmail(env, member.userId);
+  return accountId ? { ...member, accountId } : null;
 }

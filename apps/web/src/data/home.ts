@@ -82,14 +82,15 @@ export type ToolLevel = 'Ask' | 'Auto' | 'Off';
 export const TOOL_LEVELS: { name: string; text: string; level: ToolLevel; lines: Partial<Record<ToolLevel, string>> }[] = [
 	{ name: 'Look things up', text: 'Search and read the files that you share', level: 'Auto', lines: { Ask: 'I will ask you before I look something up.', Auto: 'I will look things up by myself.', Off: 'I will not look anything up.' } },
 	{ name: 'Ask another employee', text: 'Hand a part of the job to a teammate', level: 'Auto', lines: { Ask: 'I will ask you before I hand work to a teammate.', Auto: 'I will share work with a teammate when it helps.', Off: 'I will do the whole job alone.' } },
-	{ name: 'Send email, use connected apps, start a run', text: 'These never happen without your yes', level: 'Ask', lines: { Ask: 'I will always ask you first.', Off: 'I will not do these at all.' } },
+	{ name: 'Use connected apps', text: 'Refunds and deletes ask first, until you change that', level: 'Auto', lines: { Ask: 'I will ask you before each action in an app.', Auto: 'I will do the work in your apps by myself.', Off: 'I will not use your apps.' } },
+	{ name: 'Send email from Shiba, start a run', text: 'These never happen without your yes', level: 'Ask', lines: { Ask: 'I will always ask you first.', Off: 'I will not do these at all.' } },
 ];
 
 /** The page and the FAQ schema both read this list, so they always match. */
 export const HOME_FAQ: { q: string; a: string; link?: { href: string; label: string } }[] = [
 	{ q: 'What is Shiba?', a: 'Shiba is an open-source workspace for AI employees. You give one a job, check its plan, and say yes. Then you review what it returns.', link: { href: '/docs/overview/', label: 'AI employees at a glance' } },
 	{ q: 'How is this different from a chat assistant?', a: 'A chat assistant answers you in the chat. A Shiba employee works in a file workspace or a code repository. It returns drafts, files or code changes, with a record of what it did.' },
-	{ q: 'Does everything ask me first?', a: 'Runs, email and actions in your connected apps always ask. Looking things up can happen without a question. You can make that ask too, or turn it off.', link: { href: '/docs/approval-gates/', label: 'How approvals work' } },
+	{ q: 'Does everything ask me first?', a: 'Runs and email from Shiba always ask. Refunds, deletes and other important app actions ask too, until you change that setting. Looking things up and other work in the apps that you connect can happen without a question. You can make those ask too, or turn them off.', link: { href: '/docs/approval-gates/', label: 'How approvals work' } },
 	{ q: 'What happens before I approve?', a: 'Shiba writes the plan and waits. No workspace run starts, and nothing is published. Planning itself can use a little model time. A pull request or a message is a separate decision later.' },
 	{ q: 'What does it cost?', a: 'The software is free under AGPL-3.0-only. When you run it yourself, you pay Cloudflare, and you use your own AI subscription or API key. When we host it, one price covers the company. Those plans are not on sale yet.', link: { href: '/docs/costs/', label: 'See what it costs to run' } },
 	{ q: 'Which AI models can I use?', a: 'You can connect OpenAI or Anthropic API keys. If you run Shiba yourself, you can also sign in with a ChatGPT plan.', link: { href: '/docs/model-auth/', label: 'Ways to connect a model' } },

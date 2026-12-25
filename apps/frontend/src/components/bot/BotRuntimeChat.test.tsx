@@ -556,6 +556,13 @@ describe("BotRuntimeChat", () => {
       return decisions;
     }
 
+    it("says why an important app action waits for a person", async () => {
+      api([{ ...approval, action: "integrations.execute", payload: { toolkitSlug: "shopify", toolSlug: "shopify.create_refund", arguments: { amount: 25 } }, importantReason: "money" }]);
+      const card = await screen.findByRole("region", { name: "Waiting for your approval" });
+      expect(card.textContent).toContain("Ledger needs your approval: shopify.create_refund");
+      expect(card.textContent).toContain("This can move money, change a price or change a campaign. A person must approve it.");
+    });
+
     it("shows this employee's open requests in the workspace, and says what to do after a yes", async () => {
       const decisions = api([approval, { ...approval, approvalId: "eap-2", employeeId: "agent-2" }, { ...approval, approvalId: "eap-3", expiresAt: 1 }, { ...approval, approvalId: "eap-4", employeeContext: {} }]);
       const card = await screen.findByRole("region", { name: "Waiting for your approval" });

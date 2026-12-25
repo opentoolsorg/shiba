@@ -25,15 +25,15 @@ export function composioFixtureAccount(user: string, toolkit: string, id: string
 }
 
 /**
- * In-memory Composio with one app and one action, `<service>.create_issue`.
+ * In-memory Composio with one app and one action, `<service>.create_issue` unless the test names another.
  * It replaces only the HTTP of the Composio API. No sign-in, account or vendor is contacted.
  */
-export function composioFixture(service = "github", inputSchema: Record<string, unknown> = { type: "object", properties: { title: { type: "string" } } }) {
+export function composioFixture(service = "github", inputSchema: Record<string, unknown> = { type: "object", properties: { title: { type: "string" } } }, action = "create_issue") {
   const accounts: ComposioFixtureAccount[] = [];
   /** Arguments of each action request that Shiba sent, also when it names a wrong account. */
   const effects: unknown[] = [];
   const hooks: { afterAccountRead?: () => void; action?: () => Response | Promise<Response> } = {};
-  const toolSlug = `${service.toUpperCase()}_CREATE_ISSUE`;
+  const toolSlug = `${service.toUpperCase()}_${action.toUpperCase()}`;
   const toolkit = { slug: service, name: "Fixture app", composio_managed_auth_schemes: ["OAUTH2"], auth_config_details: [{ mode: "OAUTH2" }], meta: { description: "Fixture app" } };
   const tool = { slug: toolSlug, name: "Create issue", description: "Fixture write", toolkit: { slug: service }, input_parameters: inputSchema };
   let links = 0;

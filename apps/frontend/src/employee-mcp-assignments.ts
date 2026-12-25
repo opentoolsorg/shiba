@@ -1,5 +1,7 @@
 const EXTERNAL_CAPABILITY = /^mcp:shiba:ext_[a-f0-9]{12}_[a-f0-9]{16}$/;
 
+import type { AppActionRule } from "@shiba/shared";
+
 export interface McpPolicySnapshot {
   toolScopes: readonly string[];
   grants: readonly { subjectType?: string; subjectId?: string; capabilityId: string; resourceId: string; lifecycle: string }[];
@@ -7,6 +9,8 @@ export interface McpPolicySnapshot {
   externalResourceArguments?: Readonly<Record<string, string>>;
   /** Why a granted tool is not offered now, keyed by capability id. A tool missing from it is disabled, removed or unknown. */
   levels?: readonly { capabilityId: string; level: string }[];
+  /** The kinds of app action that wait for a person on Auto. */
+  appRules?: readonly AppActionRule[];
   externalGaps?: Readonly<Record<string, string>>;
 }
 

@@ -20,6 +20,7 @@ import { redactSecrets } from "./security.js";
 import {
   SLACK_EMPLOYEE_SCOPES,
   slackEmployeeCreateUrl,
+  slackEmployeeInteractUrl,
   slackEmployeeManifest,
   slackEmployeeOrigin,
 } from "./slack-employee-manifest.js";
@@ -51,9 +52,11 @@ function sharedApp(env: Env, orgId: string): SlackEmployeeState["sharedApp"] {
   return { available: true, reason: null };
 }
 
-async function state(env: Env, orgId: string, employeeId: string): Promise<SlackEmployeeState> {
+async function state(env: Env, orgId: string, employeeId: string, origin: string): Promise<SlackEmployeeState> {
   return {
-    connections: (await listSlackConnections(env, orgId, employeeId)).map(publicSlackConnection),
+    connections: (await listSlackConnections(env, orgId, employeeId)).map((row) => ({
+      ...publicSlackConnection(row), ...(row.kind === "app" ? { interactUrl: slackEmployeeInteractUrl(origin, row.id) } : {}),
+    })),
     sharedApp: sharedApp(env, orgId),
     storage: { available: await slackSecretStorageReady(env) },
   };
@@ -121,7 +124,7 @@ export async function handleSlackEmployeeRoute(
     (!actorId || await resolveEmployeeAccess(env, workspaceId, agent.id, actorId) !== "manage"))
     return json({ error: "You need manage access to this employee to set up Slack." }, 403);
   const actor = actorId ?? "local:dashboard-owner";
-  const done = async (status = 200) => json(await state(env, orgId, agent.id), status);
+  const done = async (status = 200) => json(await state(env, orgId, agent.id, slackEmployeeOrigin(env, request.url)), status);
 
   try {
     if (target === undefined) return request.method === "GET" ? await done() : json({ error: "Method not allowed." }, 405);
@@ -138,6 +141,7 @@ export async function handleSlackEmployeeRoute(
         manifest: JSON.stringify(manifest, null, 2),
         createUrl: slackEmployeeCreateUrl(manifest),
         eventsUrl: manifest.settings.event_subscriptions.request_url,
+        interactUrl: manifest.settings.interactivity.request_url,
       } satisfies SlackEmployeeAppSetup, 201);
     }
 
