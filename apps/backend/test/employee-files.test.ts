@@ -65,7 +65,7 @@ describe("saved files of an employee", () => {
   it("lists the newest sets of one person, up to a limit of employees and bytes", async () => {
     const { db, env, ref } = await setup();
     for (let index = 0; index <= 20; index++) {
-      const agent = await createCustomAgent(env, "self-hosted", `agent-${index}`, { name: `Agent ${index}`, instructions: "Help." } as never);
+      const agent = await createCustomAgent(env, "self-hosted", `agent-${index}`, { name: `Agent ${index}`, instructions: "Help." });
       await saveEmployeeFiles(env, { ...ref, employeeId: agent.id }, { files: [text(`${index}.md`, "x")], removed: [] }, "run-1");
       db.prepare("UPDATE employee_workspaces SET updated_at=? WHERE employee_id=?").run(index, agent.id);
     }

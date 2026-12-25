@@ -145,7 +145,7 @@ describe("the browser of an employee", () => {
 
   it("lets only its owner close it, also when a direct call without a conversation opened it", async () => {
     const { env, db } = setup();
-    const agent = await createCustomAgent(env, "self-hosted", "scout", { name: "Scout", instructions: "x" } as never);
+    const agent = await createCustomAgent(env, "self-hosted", "scout", { name: "Scout", instructions: "x" });
     member(db, "self-hosted", agent.id);
     const use = async (tool: string, conversationId?: string, args: object = {}) => (await tools(env).get(tool)!(args, {
       principal: { kind: "agent", principal: actorId, orgId: "self-hosted" }, employeeContext: { orgId: "self-hosted", employeeId: agent.id, ...(conversationId ? { conversationId } : {}) },

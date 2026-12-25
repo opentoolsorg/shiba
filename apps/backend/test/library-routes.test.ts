@@ -240,7 +240,7 @@ describe("saved employee files in the library", () => {
       get: async (key: string) => { const bytes = objects.get(key); return bytes ? { arrayBuffer: async () => bytes.slice().buffer } : null; },
       delete: async (key: string) => { objects.delete(key); },
     } } as unknown as Env;
-    const nova = await createCustomAgent(env, "self-hosted", "nova", { name: "Nova", instructions: "Help." } as never);
+    const nova = await createCustomAgent(env, "self-hosted", "nova", { name: "Nova", instructions: "Help." });
     await saveEmployeeFiles(env, { orgId: "self-hosted", employeeId: nova.id, ownerId: "alice" }, { files: [{ path: "plans/may 1.md", content: "plan", encoding: "utf8" }], removed: [] }, "run-1");
     const saved = async (user: string, org: string, headers: Record<string, string> = {}) => {
       const body = await (await handleLibrary(new Request("https://app.test/api/library", { headers: { "x-test-user": user, "x-test-org": org, ...headers } }), env))!.json() as LibraryResponse;
