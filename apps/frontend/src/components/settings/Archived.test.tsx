@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArchivedSettings } from "./Archived";
 
 const workspaceId = `ws_${"a".repeat(24)}`;
-const task = { resourceKind: "task", resourceId: "t1", title: "Old task", archivedAt: 1, restoreSupported: true };
+const task = { resourceKind: "task", resourceId: "t1", title: "Old task", archivedAt: 1, restoreSupported: false };
+const employee = { resourceKind: "custom_agent", resourceId: "a1", title: "Old employee", archivedAt: 1, restoreSupported: true };
 
 afterEach(() => {
   cleanup();
@@ -20,6 +21,8 @@ describe("ArchivedSettings", () => {
     });
     expect(screen.getByText("Resource")).toBeTruthy();
     expect(screen.getByText("Action")).toBeTruthy();
+    // No route restores a task, so the page must not offer it.
+    expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   });
 
   it("keeps the row and offers a retry when a restore fails", async () => {
@@ -32,16 +35,16 @@ describe("ArchivedSettings", () => {
         archived = false;
         return Response.json({});
       }
-      return Response.json({ items: archived ? [task] : [] });
+      return Response.json({ items: archived ? [employee] : [] });
     });
     vi.stubGlobal("fetch", fetcher);
     render(<ArchivedSettings workspaceId={workspaceId} />);
     fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Restore failed");
-    expect(screen.getByText("Old task")).toBeTruthy();
+    expect(screen.getByText("Old employee")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(screen.queryByText("Old task")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Old employee")).toBeNull());
     expect(restores).toBe(2);
     expect(screen.getByText(/Nothing archived yet/)).toBeTruthy();
   });
