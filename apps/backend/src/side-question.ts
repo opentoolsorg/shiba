@@ -2,7 +2,6 @@ import type { LanguageModel, UIMessage } from "ai";
 import type { MessageEncoded } from "effect/ai/Prompt";
 import { z } from "zod";
 import { RunFailure, runWorkerEffect } from "./effect/runtime.js";
-import { runText } from "./ai/ai-sdk-language-model.js";
 
 const boundedText = z.string().trim().min(1).max(4000);
 export const sideQuestionSchema = z.object({
@@ -35,6 +34,7 @@ export async function answerSideQuestion(
   messages.push({ role: "user", content: input.question });
   const prompt: MessageEncoded[] = [{ role: "system", content: instructions || "You are Shiba, a helpful conversational assistant." }, ...messages];
   try {
+    const { runText } = await import("./ai/ai-sdk-language-model.js");
     const answer = await runWorkerEffect(runText({ model, prompt, timeoutMs: 60000, settings: { maxOutputTokens: 2048, maxRetries: 0 } }));
     if (!answer.trim()) return Response.json({ error: SIDE_QUESTION_FAILED }, { status: 502, headers: { "Cache-Control": "no-store" } });
     return Response.json({ answer }, { headers: { "Cache-Control": "no-store" } });

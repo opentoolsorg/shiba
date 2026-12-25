@@ -1,6 +1,5 @@
 import type { LanguageModel, UIMessage } from "ai";
 import { runWorkerEffect } from "./effect/runtime.js";
-import { runText } from "./ai/ai-sdk-language-model.js";
 import { isDashboardAgentName, parseSessionAgentName } from "./web-sessions.js";
 
 const MAX_SUGGESTIONS = 3;
@@ -104,6 +103,7 @@ function respond(suggestions: string[]): Response {
 
 async function generate(model: () => LanguageModel, lines: string[]): Promise<string[]> {
   try {
+    const { runText } = await import("./ai/ai-sdk-language-model.js");
     const text = await runWorkerEffect(runText({
       model,
       prompt: [
