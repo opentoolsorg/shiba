@@ -1,8 +1,65 @@
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { describe, expect, it } from "vitest";
 import { chromeBrowserResultPostSchema, chromeBrowserStartPostSchema, labelUntrustedPageText } from "@shiba/shared";
-import { chromeBrowserNeedsApproval, validateChromeBrowserInput } from "../src/tools/chrome-browser.js";
+import { chromeBrowserNeedsApproval, executeChromeBrowserCommand, runChromeCommand, validateChromeBrowserInput } from "../src/tools/chrome-browser.js";
 import { BrowserSession } from "../src/tools/browser-session-do.js";
-import type { BrowserCommand } from "../src/tools/browser-sessions.js";
+import type { Env } from "../src/env.js";
+import { browserCommand, type BrowserCommand } from "../src/tools/browser-sessions.js";
+
+/** The real session object behind the binding, on storage in memory. */
+function chromeSession() {
+  const stored = new Map<string, unknown>();
+  const storage = {
+    get: async (key: string) => structuredClone(stored.get(key)),
+    put: async (key: string, value: unknown) => { stored.set(key, structuredClone(value)); },
+    delete: async (key: string) => stored.delete(key),
+    setAlarm: () => undefined,
+  };
+  const session = new BrowserSession({ storage } as never, {} as never);
+  const env = { BrowserSession: { idFromName: (name: string) => name, get: () => ({
+    fetch: (url: string, init: RequestInit) => session.fetch(new Request(url, init)),
+  }) } } as unknown as Pick<Env, "BrowserSession">;
+  const send = async <T>(input: BrowserCommand) => browserCommand<T>(env, "chrome", input);
+  return { env, send };
+}
+
+describe("chrome_browser wait", () => {
+  const base = { actor: "owner@example.test", runId: "thread-one" } as const;
+  type Pending = { state: string; commands: Array<{ id: string }> };
+
+  it("ends at once on a chat stop, and Chrome no longer gets the action", async () => {
+    const { env, send } = chromeSession();
+    const chat = new AbortController();
+    const running = executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" }, { signal: chat.signal });
+    const failed = expect(running).rejects.toMatchObject({ code: "cancelled" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    chat.abort();
+    await failed;
+    // The session itself stays open, so the next message can use Chrome again.
+    expect(await send<Pending>({ kind: "chrome-poll", ...base })).toEqual({ state: "idle", commands: [] });
+    await send({ kind: "chrome-enqueue", ...base, input: { action: "read" } });
+    expect((await send<Pending>({ kind: "chrome-poll", ...base })).commands).toHaveLength(1);
+  });
+
+  it("keeps a finished result when the cancel comes late", async () => {
+    const { send } = chromeSession();
+    const { commandId } = await send<{ commandId: string }>({ kind: "chrome-enqueue", ...base, input: { action: "read" } });
+    await send({ kind: "chrome-result", ...base, commandId, result: { ok: true, action: "read", text: "done" } });
+    await send({ kind: "chrome-cancel", ...base, commandId });
+    expect(await send({ kind: "chrome-status", ...base, commandId })).toMatchObject({ status: "done", result: { ok: true } });
+  });
+
+  it("asks the person to connect Chrome after 125 seconds", async () => {
+    const { env } = chromeSession();
+    const result = await Effect.runPromise(Effect.gen(function* () {
+      const wait = yield* Effect.forkChild(runChromeCommand(env, base.runId, base.actor, { action: "read" }));
+      yield* TestClock.adjust("125 seconds");
+      return yield* Fiber.join(wait);
+    }).pipe(Effect.provide(TestClock.layer())));
+    expect(result).toMatchObject({ ok: false, approval: "required" });
+  });
+});
 
 describe("chrome_browser tool policy", () => {
   it("normalizes public page URLs and rejects embedded credentials", () => {

@@ -1142,6 +1142,22 @@ export class BrowserSession extends DurableObject<Env> {
           ...(relay.stoppedAt ? { stopped: true } : {}),
         });
       }
+      case "chrome-cancel": {
+        // One action only: the session stays open. A finished action keeps its result.
+        await this.writeChromeRelay({
+          ...relay,
+          commands: relay.commands.map((item) =>
+            item.id === command.commandId && (item.status === "pending" || item.status === "claimed")
+              ? {
+                  ...item,
+                  status: "cancelled",
+                  result: { ok: false, action: item.input.action, error: "Stopped by the person." },
+                }
+              : item,
+          ),
+        });
+        return json({ ok: true });
+      }
       case "chrome-start": {
         if (relay.usedReconnectNonces?.includes(command.reconnectNonce))
           throw new BrowserCommandError("Chrome browser reconnect nonce was already used.");

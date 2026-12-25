@@ -6,6 +6,8 @@ import {
   type ChromeBrowserInput,
   type ChromeBrowserResult,
 } from "@shiba/shared";
+import { Effect } from "effect";
+import { runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import type { Env } from "../env.js";
 import { browserCommand, chromeBrowserKey } from "./browser-sessions.js";
 import { selectorRequiresSubmitApproval } from "./browser-url.js";
@@ -35,48 +37,64 @@ export function chromeBrowserNeedsApproval(input: ChromeBrowserInput): boolean {
   return false;
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 type StatusResponse = {
   status: "pending" | "claimed" | "done" | "cancelled" | "expired";
   result?: ChromeBrowserResult;
   stopped?: boolean;
 };
 
-/** Queue one command for the authenticated dashboard bridge and wait for its extension result. */
+/** Longer than one action may wait in the queue, so the queue normally answers first. */
+const RESULT_TIMEOUT = "125 seconds";
+
+/**
+ * Queues one action for the dashboard bridge and waits for the result of the extension. An interrupt
+ * cancels the action, so Chrome cannot do it later. An action that Chrome already took can still finish.
+ */
+export const runChromeCommand = Effect.fn("ChromeBrowser.runCommand")(function* (
+  env: Pick<Env, "BrowserSession">,
+  threadName: string,
+  actor: string,
+  input: ChromeBrowserInput,
+) {
+  const key = chromeBrowserKey(threadName);
+  const base = { actor, runId: threadName };
+  // The queue step cannot be interrupted: a stop at that moment would leave an action that nobody cancels.
+  return yield* Effect.uninterruptibleMask((restore) => Effect.gen(function* () {
+    const { commandId } = yield* tryRunPromise(() => browserCommand<{ commandId: string }>(env, key, { kind: "chrome-enqueue", ...base, input }));
+    const result = Effect.gen(function* () {
+      for (;;) {
+        const status = yield* tryRunPromise(() => browserCommand<StatusResponse>(env, key, { kind: "chrome-status", ...base, commandId }));
+        if (status.status === "done" && status.result) return status.result;
+        if (status.status === "cancelled" || status.status === "expired") {
+          return status.result ?? { ok: false, action: input.action, error: "The Chrome browser bridge did not answer in time." };
+        }
+        yield* Effect.sleep("350 millis");
+      }
+    });
+    return yield* restore(result.pipe(Effect.timeoutOrElse({
+      duration: RESULT_TIMEOUT,
+      orElse: () => Effect.succeed<ChromeBrowserResult>({
+        ok: false, action: input.action, approval: "required", error: "Waiting for the person to approve or connect the Chrome browser extension.",
+      }),
+    }))).pipe(Effect.onInterrupt(() =>
+      tryRunPromise(() => browserCommand(env, key, { kind: "chrome-cancel", ...base, commandId })).pipe(Effect.ignore)));
+  }));
+});
+
+/** Runs one Chrome action for a chat. `signal` is the stop of that chat. */
 export async function executeChromeBrowserCommand(
   env: Pick<Env, "BrowserSession">,
   threadName: string,
   actor: string,
   rawInput: unknown,
-  options: { timeoutMs?: number; pollMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+  options: { signal?: AbortSignal } = {},
 ): Promise<ChromeBrowserResult> {
   const input = validateChromeBrowserInput(rawInput);
-  const key = chromeBrowserKey(threadName);
   if (input.action === "stop") {
-    return browserCommand<ChromeBrowserResult>(env, key, { kind: "chrome-enqueue", actor, runId: threadName, input });
+    return browserCommand<ChromeBrowserResult>(env, chromeBrowserKey(threadName), { kind: "chrome-enqueue", actor, runId: threadName, input });
   }
-  const queued = await browserCommand<{ commandId: string }>(env, key, { kind: "chrome-enqueue", actor, runId: threadName, input });
-  const timeoutMs = options.timeoutMs ?? 125_000;
-  const pollMs = options.pollMs ?? 350;
-  const wait = options.sleep ?? sleep;
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const status = await browserCommand<StatusResponse>(env, key, { kind: "chrome-status", actor, runId: threadName, commandId: queued.commandId });
-    if (status.status === "done" && status.result) {
-      if (status.result.action === "read" && typeof status.result.text === "string") {
-        return { ...status.result, trust: "untrusted", text: labelUntrustedPageText(status.result.text) };
-      }
-      return status.result;
-    }
-    if (status.status === "cancelled" || status.status === "expired") {
-      return status.result ?? { ok: false, action: input.action, error: "The Chrome browser bridge did not answer in time." };
-    }
-    if (Date.now() >= deadline) {
-      return { ok: false, action: input.action, approval: "required", error: "Waiting for the person to approve or connect the Chrome browser extension." };
-    }
-    await wait(pollMs);
-  }
+  const result = await runWorkerEffect(runChromeCommand(env, threadName, actor, input), options);
+  return result.action === "read" && typeof result.text === "string"
+    ? { ...result, trust: "untrusted", text: labelUntrustedPageText(result.text) }
+    : result;
 }
