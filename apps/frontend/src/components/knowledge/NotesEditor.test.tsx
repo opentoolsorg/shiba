@@ -257,9 +257,10 @@ describe("NotesEditor", () => {
     const view = render(<NotesEditor libraryVisit={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
     await waitFor(() => expect(current.editor?.isEditable).toBe(true));
-    queueLibraryTarget({ view: "notes", id: "note-2", scope: "personal" });
+    queueLibraryTarget({ view: "notes", id: "note-2" });
     view.rerender(<NotesEditor libraryVisit={2} />);
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Note title" })).toHaveProperty("value", "Research"));
+    expect(fetchMock.mock.calls.filter(([url]) => url.startsWith("/api/notes?")).every(([url]) => url === "/api/notes?scope=personal")).toBe(true);
   });
 
   it("uses the workspace scope queued by Files navigation", async () => {

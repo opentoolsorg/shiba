@@ -422,13 +422,14 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, memory
     const sequence = ++librarySequence.current;
     const currentId = activeIdRef.current;
     const stillCurrent = () => librarySequence.current === sequence && contextRef.current === context && activeIdRef.current === currentId;
-    if (target.scope === scope && target.id === currentId) return;
-    if (target.scope !== scope) {
+    const targetScope = target.scope ?? scope;
+    if (targetScope === scope && target.id === currentId) return;
+    if (targetScope !== scope) {
       if ((dirty.current || saving.current) && !await saveDraft()) return;
       if (!stillCurrent()) return;
       wantedNote.current = target.id;
       setShowArchived(false);
-      setScope(target.scope);
+      setScope(targetScope);
       return;
     }
     const note = notesRef.current.find((row) => row.id === target.id) ?? (await loadNotes().catch((err: unknown) => {
