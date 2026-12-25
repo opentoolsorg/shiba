@@ -70,6 +70,15 @@ describe("POST /api/trigger", () => {
     expect(wrong!.status).toBe(401);
   });
 
+  it.each([
+    ["the limiter refuses", async () => ({ success: false })],
+    ["the limiter fails", async () => { throw new Error("unavailable"); }],
+  ])("answers 429 before the token check when %s", async (_case, limit) => {
+    const env = { TRIGGER_TOKEN: TOKEN, TRIGGER_RATE_LIMIT: { limit } } as never;
+    const response = await handleTrigger(triggerRequest({ repoUrl: "https://github.com/a/b", task: "x" }, "wrong-token"), env);
+    expect(response!.status).toBe(429);
+  });
+
   it("answers 400 on invalid JSON, a bad repo URL, or a missing task", async () => {
     const env = triggerEnv(TOKEN);
     const stub = makeStub(Response.json({ ok: true, approvalId: "apv-1" }));

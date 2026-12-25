@@ -206,7 +206,7 @@ A wrong key or scope still gives the `_tag` body on these two addresses.
 | `POST /api/trigger` from one IP address | 10 a minute |
 | Events in one page of `GET /api/v1/events` | 1 to 500, or 100 if you do not say |
 
-A `429` answer has no `Retry-After` header. The count starts again each minute.
+A `429` answer has no `Retry-After` header. Wait a minute and try again. The limits for each minute are approximate.
 
 ## Repeat a call safely
 

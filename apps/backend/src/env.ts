@@ -730,6 +730,10 @@ export interface Env {
   UPLOAD_RATE_LIMIT?: RateLimit;
   /** Optional per-connection limit on live "Test connection" probes; absent falls back to an in-isolate cooldown. */
   CONNECTION_TEST_RATE_LIMIT?: RateLimit;
+  /** Per-key limit on `/api/v1` requests that use an API key. */
+  API_KEY_RATE_LIMIT?: RateLimit;
+  /** Per-IP limit on `/api/trigger`, before the token check. */
+  TRIGGER_RATE_LIMIT?: RateLimit;
   /** Maximum single file upload bytes (default 50 MB). */
   FILES_MAX_UPLOAD_BYTES?: string;
   /** Optional deployment OIDC sign-in; enabled only with the value "1". */
