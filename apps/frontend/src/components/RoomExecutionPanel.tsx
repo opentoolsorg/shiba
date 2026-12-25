@@ -1,3 +1,4 @@
+import { type RoomComputer, roomComputerSchema } from "@shiba/shared";
 import { useEffect, useRef, useState } from "react";
 import type { ConversationRunFrame } from "../conversation-room-realtime";
 import { DiffViewer } from "./DiffViewer";
@@ -7,8 +8,6 @@ import { TerminalView } from "./TerminalView";
 const MAX_TERMINAL_CHARS = 250_000;
 const MAX_DIFF_CHARS = 500_000;
 const POLL_MS = 1_500;
-
-interface RoomComputer { display?: string; canControl: boolean }
 
 interface Replay {
   computer?: RoomComputer;
@@ -62,8 +61,7 @@ function replayFrom(value: unknown, roomId: string, handoffId: string, runId: st
     typeof value.status !== "string" || value.status.length > 80 || value.source !== "trusted-run-journal" || value.readOnly !== true ||
     value.after !== after || ![value.oldest, value.latest, value.nextCursor].every((n) => Number.isSafeInteger(n) && Number(n) >= 0) ||
     Number(value.oldest) > Number(value.latest) || Number(value.nextCursor) > Number(value.latest) ||
-    (value.computer !== undefined && (!record(value.computer) || typeof value.computer.canControl !== "boolean" ||
-      (value.computer.display !== undefined && typeof value.computer.display !== "string"))) ||
+    (value.computer !== undefined && !roomComputerSchema.safeParse(value.computer).success) ||
     typeof value.gap !== "boolean" || typeof value.hasMore !== "boolean" || !Array.isArray(value.frames) || value.frames.length > 256) return null;
   const reset = value.gap && after > Number(value.latest);
   if ((!reset && Number(value.nextCursor) < after) || (value.hasMore &&

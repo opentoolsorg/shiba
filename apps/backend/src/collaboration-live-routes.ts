@@ -1,4 +1,4 @@
-import { runInputHash, type DelegatedRun } from "@shiba/shared";
+import { runInputHash, type DelegatedRun, type RoomComputer } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { isCollaborationApprovalDispatchable } from "./collaboration-context.js";
 import { collaborationExecutorIdentity, type CollaborationExecutorIdentity } from "./collaboration-executor.js";
@@ -174,7 +174,7 @@ export async function handleCollaborationLive(
       ...(freshRun.computer === true ? { computer: {
         ...(freshRun.computerDisplay !== undefined ? { display: freshRun.computerDisplay } : {}),
         canControl: await canControlRoomComputer(env, opened.scope, roomId),
-      } } : {}),
+      } satisfies RoomComputer } : {}),
       source: "trusted-run-journal", readOnly: true, after: replay.after, oldest: replay.oldest, latest: replay.latest,
       nextCursor: replay.nextCursor, gap: replay.gap, hasMore: replay.hasMore,
       frames: replay.frames.map(({ type, sequence, eventId, runId, createdAt, event }) => ({ type, sequence, eventId, runId, createdAt, event: publicEvent(event) })),
