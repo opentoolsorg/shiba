@@ -1,6 +1,7 @@
 import { Cause, Effect, Exit, Fiber } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { log } from "../src/obs/log.js";
 import { RunError, toTaggedError } from "../src/run-errors.js";
 import {
   effectWithSignal,
@@ -140,6 +141,33 @@ describe("tryRunPromise", () => {
     } else {
       expect.unreachable();
     }
+  });
+});
+
+describe("original error", () => {
+  it("stays the cause up to the caller, outside of everything that is serialized", async () => {
+    const original = new Error("provider returned status 429 for key sk-secret");
+    const failure = await runWorkerEffect(tryRunPromise(() => Promise.reject(original))).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(RunFailure);
+    expect((failure as RunFailure).cause).toBe(original);
+    expect(Object.keys(failure as RunFailure)).not.toContain("cause");
+    expect(JSON.stringify((failure as RunFailure).wire)).not.toContain("sk-secret");
+  });
+
+  it("reaches the log without its secret", async () => {
+    const line = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+    const failure = await runWorkerEffect(tryRunPromise(() => Promise.reject(new Error(`socket closed for ${secret}`)))).catch((error: unknown) => error);
+    log.error("work failed", failure);
+    const written = String(line.mock.calls[0]?.[0]);
+    line.mockRestore();
+    expect(JSON.parse(written).error.cause.message).toContain("socket closed");
+    expect(written).not.toContain(secret);
+  });
+
+  it("stays the cause of a defect", async () => {
+    const original = new Error("boom");
+    await expect(runWorkerEffect(Effect.die(original))).rejects.toMatchObject({ cause: original });
   });
 });
 

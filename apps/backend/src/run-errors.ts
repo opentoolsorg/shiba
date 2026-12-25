@@ -153,6 +153,15 @@ export class RunError extends Schema.TaggedError<RunError>()("RunError", {
   message: Schema.String,
 }) {}
 
+/**
+ * Keeps the original error on `error`, for the logs. It can hold secrets, so it is not enumerable:
+ * JSON, a spread and a saved run never contain it. `obs/log.ts` redacts it.
+ */
+export function withCause<E extends RunError>(error: E, cause: unknown): E {
+  if (cause !== undefined) Object.defineProperty(error, "cause", { value: cause, configurable: true });
+  return error;
+}
+
 /** Lift a classified run error into an Effect-typed failure. */
-export const toTaggedError = (code: RunErrorCode, message: string): RunError =>
-  new RunError({ code, message });
+export const toTaggedError = (code: RunErrorCode, message: string, cause?: unknown): RunError =>
+  withCause(new RunError({ code, message }), cause);

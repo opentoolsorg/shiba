@@ -15,7 +15,7 @@
  *   log.info("audit.prune", { deleted: auditDeleted });
  *
  * Extra positional args are normalized into fields: an `Error` becomes
- * `error: { name, message, stack }` (redacted, stack capped), a plain
+ * `error: { name, message, stack, cause }` (redacted, stack capped), a plain
  * object is merged field-by-field, and strings/scalars join `detail`.
  * Per-call fields override context fields of the same name; the envelope
  * keys (`ts`, `level`, `service`, `msg`) always win.
@@ -47,6 +47,7 @@ export function currentLogContext(): LogContextFields | undefined {
 }
 
 const MAX_ERROR_STACK = 2000;
+const MAX_ERROR_CAUSES = 2;
 const MAX_DEPTH = 6;
 
 function definedEntries(fields: LogContextFields): Record<string, unknown> {
@@ -57,7 +58,7 @@ function definedEntries(fields: LogContextFields): Record<string, unknown> {
   return out;
 }
 
-function serializeError(error: Error): Record<string, unknown> {
+function serializeError(error: Error, causes = MAX_ERROR_CAUSES): Record<string, unknown> {
   const out: Record<string, unknown> = {
     name: error.name,
     message: redactSecrets(error.message),
@@ -65,6 +66,7 @@ function serializeError(error: Error): Record<string, unknown> {
   if (typeof error.stack === "string" && error.stack !== "") {
     out.stack = redactSecrets(error.stack.slice(0, MAX_ERROR_STACK));
   }
+  if (causes > 0 && error.cause instanceof Error) out.cause = serializeError(error.cause, causes - 1);
   return out;
 }
 
