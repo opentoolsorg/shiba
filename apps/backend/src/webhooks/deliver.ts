@@ -16,7 +16,8 @@ export function webhookBackoffMs(attempt: number): number {
   return Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** exp);
 }
 
-export async function executeWebhookDelivery(env: Env, message: WebhookQueueMessage): Promise<"ok" | "retry" | "dead"> {
+/** `queued`: a new message holds the next try. `retry`: no new message exists, so the queue must repeat this one. */
+export async function executeWebhookDelivery(env: Env, message: WebhookQueueMessage): Promise<"ok" | "queued" | "retry" | "dead"> {
   const delivery = await getDelivery(env, message.deliveryId);
   if (!delivery) return "ok";
   const sub = await env.AGENT_AUDIT.prepare(`SELECT * FROM webhook_subscriptions WHERE id=?`).bind(message.subscriptionId)
@@ -71,7 +72,7 @@ async function handleFailure(
   attempt: number,
   code: number | null,
   body: string,
-): Promise<"retry" | "dead"> {
+): Promise<"queued" | "retry" | "dead"> {
   const nextAttempt = attempt + 1;
   if (nextAttempt >= WEBHOOK_MAX_ATTEMPTS) {
     await updateDeliveryAttempt(env, deliveryId, {
@@ -83,20 +84,21 @@ async function handleFailure(
     });
     return "dead";
   }
-  const nextAt = Date.now() + webhookBackoffMs(nextAttempt);
+  const delay = webhookBackoffMs(nextAttempt);
   await updateDeliveryAttempt(env, deliveryId, {
     status: "pending",
     attempt: nextAttempt,
     response_code: code,
     response_body: body,
-    next_attempt_at: nextAt,
+    next_attempt_at: Date.now() + delay,
   });
   const subscriptionId = (await getDelivery(env, deliveryId))?.subscription_id;
   if (subscriptionId) {
     try {
-      await enqueue("WEBHOOK_QUEUE", { deliveryId, subscriptionId, attempt: nextAttempt }, env);
+      await enqueue("WEBHOOK_QUEUE", { deliveryId, subscriptionId, attempt: nextAttempt }, env, { delaySeconds: delay / 1000 });
+      return "queued";
     } catch {
-      // Retry scheduling is best-effort; the row records next_attempt_at for observability.
+      // The queue repeats the current message instead.
     }
   }
   return "retry";
