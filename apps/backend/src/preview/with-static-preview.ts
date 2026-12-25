@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import { getSandboxInstance, type SandboxRegistry } from "../ports/sandbox/registry.js";
 import { instanceToPreviewSandbox } from "../sandbox/preview-bridge.js";
 import type { Env } from "../env.js";
@@ -61,20 +63,24 @@ export async function withStaticPreview<T>(
         };
   const workdir = input.workdir ?? `/workspace/${input.sandboxId}`;
 
-  const proc = await sandbox.startProcess(`python3 -m http.server ${PREVIEW_PORT} --bind 0.0.0.0`, {
-    cwd: workdir,
-  });
-  let previewUrl: string;
   const launch =
     deps.launch ?? (async (b: Fetcher) =>
       (await import("@cloudflare/puppeteer")).default.launch(b) as unknown as Promise<PreviewPuppeteerBrowser>);
-  const browser = await launch(env.BROWSER);
-  try {
-    await proc.waitForPort(PREVIEW_PORT, { timeout: PORT_READY_TIMEOUT_MS });
-    previewUrl = (await sandbox.expose(PREVIEW_PORT, { hostname })).url;
-    const page = await browser.newPage();
+  const browserBinding = env.BROWSER;
+  // Each part is closed again, newest first, also when a later part does not start.
+  return runWorkerEffect(Effect.scoped(Effect.gen(function* () {
+    const proc = yield* Effect.acquireRelease(
+      tryRunPromise(() => sandbox.startProcess(`python3 -m http.server ${PREVIEW_PORT} --bind 0.0.0.0`, { cwd: workdir })),
+      (started) => close(() => started.kill?.()),
+    );
+    const browser = yield* Effect.acquireRelease(tryRunPromise(() => launch(browserBinding)), (started) => close(() => started.close()));
+    yield* tryRunPromise(() => proc.waitForPort(PREVIEW_PORT, { timeout: PORT_READY_TIMEOUT_MS }));
+    // Registered before the port opens: an open call that fails can still leave the port open.
+    yield* Effect.addFinalizer(() => close(() => sandbox.unexpose(PREVIEW_PORT)));
+    const { url: previewUrl } = yield* tryRunPromise(() => sandbox.expose(PREVIEW_PORT, { hostname }));
+    const page = yield* tryRunPromise(() => browser.newPage());
     const previewOrigin = new URL(previewUrl).origin;
-    await page.evaluateOnNewDocument((allowedOrigin: string) => {
+    yield* tryRunPromise(() => page.evaluateOnNewDocument((allowedOrigin: string) => {
       const NativeWebSocket = WebSocket;
       function Proxy(url: string | URL, protocols?: string | string[]) {
         const resolved = new URL(String(url), allowedOrigin);
@@ -89,18 +95,18 @@ export async function withStaticPreview<T>(
       Proxy.prototype = NativeWebSocket.prototype;
       (globalThis as typeof globalThis & { WebSocket: typeof WebSocket }).WebSocket =
         Proxy as unknown as typeof WebSocket;
-    }, previewOrigin);
-    await page.setRequestInterception(true);
+    }, previewOrigin));
+    yield* tryRunPromise(() => page.setRequestInterception(true));
     page.on("request", (request) => {
       allowSameOriginOnly(request, previewUrl).catch(() => undefined);
     });
-    return await run({ previewUrl, page, sandbox, sandboxId: input.sandboxId, workdir });
-  } finally {
-    await sandbox.unexpose(PREVIEW_PORT).catch(() => undefined);
-    await proc.kill?.().catch(() => undefined);
-    await browser.close().catch(() => undefined);
-  }
+    return yield* tryRunPromise(() => run({ previewUrl, page, sandbox, sandboxId: input.sandboxId, workdir }));
+  })));
 }
+
+/** A close that fails must not hide the result or stop the next close. */
+const close = (stop: () => Promise<unknown> | undefined) =>
+  tryRunPromise(async () => { await stop(); }).pipe(Effect.ignore);
 
 export async function gotoPreview(
   page: PreviewPuppeteerPage,
