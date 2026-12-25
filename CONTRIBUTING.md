@@ -82,7 +82,7 @@ Pull requests do not spend CI runner minutes when opened or updated. A maintaine
 
 | Label | Effect |
 | --- | --- |
-| `build:validate` | Runs the required core lanes: `biome-knip` and `check`. |
+| `build:validate` | Runs the required core lanes: `biome-knip`, `check`, `build`, `test-backend` and `test-frontend`. The two test lanes run in parts, side by side. |
 | `verify:shiba` | Runs the slow browser verification lane in addition to core validation. |
 | `ci:deferred` | Explicitly defers `verify-shiba` for the PR after maintainer review. It never skips `build:validate` core validation. |
 | `skip:check` | Overrides optional validation/deploy labels so browser, desktop, image, and preview lanes skip for a fast pass. It never skips `build:validate` core validation. |

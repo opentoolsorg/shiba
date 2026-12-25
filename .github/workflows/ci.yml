@@ -1,6 +1,6 @@
 name: CI
 # Pull requests spend runner minutes only after a maintainer opts in with
-# validation labels. build:validate selects the lint/check lanes and stays
+# validation labels. build:validate selects the core lanes and stays
 # active for later pushes, so a result always describes the current head.
 # verify:shiba selects the slow browser journey; ci:deferred is the explicit
 # maintainer decision to skip that journey on a pull request. skip:check
@@ -52,12 +52,6 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm routes:check
       - name: Typecheck workspace packages and standalone tools
@@ -65,23 +59,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm lint:imports
       - run: node --test scripts/schema-snapshot.test.ts scripts/ci-workflow.test.ts
-      - run: pnpm test:serial
+      - run: node apps/backend/scripts/check-migrations.ts
+      - name: Test every package except the two big suites, which have their own lanes
+        run: pnpm exec turbo run test --concurrency=1 --filter='!@shiba/backend' --filter='!@shiba/frontend'
       - name: Verify personal native account isolation and daemon controls
         run: pnpm test:personal-daemon
       - name: Verify Docker runner credential isolation
         run: pnpm test:docker-runner
-      - run: pnpm build
-      # Boot guard for the bundled Worker: dependency dedupe has twice broken
-      # startup without any unit test noticing (zod initialized after the
-      # sandbox SDK's top-level schemas -> "Class is not a constructor").
-      - name: Verify the Worker boots and serves the dashboard locally
-        run: pnpm selfhost:smoke
-      - name: Verify invited teammate review of a private research brief
-        run: node --test apps/backend/test/acceptance/research-room-fixture.node-test.ts
-      - run: pnpm docs:check
-      # Marketing page and SEO assertions run against the generated site.
-      # SEO tests skip in the earlier unit step when dist does not exist.
-      - run: pnpm test:built
       - run: pnpm check:deploy
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -93,9 +77,81 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: '00000000000000000000000000000000'
         run: pnpm env:load && pnpm env:scan
-
-    # The full test run takes 25 to 30 minutes, so a slow runner needs room.
-    timeout-minutes: 45
+    timeout-minutes: 20
+  build:
+    if: "${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'build:validate') }}"
+    needs: biome-knip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Boot guard for the bundled Worker: dependency dedupe has twice broken
+      # startup without any unit test noticing (zod initialized after the
+      # sandbox SDK's top-level schemas -> "Class is not a constructor").
+      - name: Verify the Worker boots and serves the dashboard locally
+        run: pnpm selfhost:smoke
+      - name: Verify invited teammate review of a private research brief
+        run: node --test apps/backend/test/acceptance/research-room-fixture.node-test.ts
+      - run: pnpm docs:check
+      # Marketing page and SEO assertions run against the generated site.
+      # SEO tests skip in test-backend, where dist does not exist.
+      - run: pnpm test:built
+    timeout-minutes: 20
+  # To change the number of parts, change only the shard list.
+  test-backend:
+    if: "${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'build:validate') }}"
+    needs: biome-knip
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C apps/backend test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+    timeout-minutes: 20
+  test-frontend:
+    if: "${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'build:validate') }}"
+    needs: biome-knip
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C apps/frontend test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+    timeout-minutes: 20
   verify-shiba:
     if: "${{ github.event_name == 'push' || (contains(github.event.pull_request.labels.*.name, 'verify:shiba') && !contains(github.event.pull_request.labels.*.name, 'skip:check')) }}"
     needs: biome-knip
@@ -181,30 +237,26 @@ jobs:
           contains(github.event.pull_request.labels.*.name, 'verify:shiba') ||
           contains(github.event.pull_request.labels.*.name, 'ci:deferred') ||
           contains(github.event.pull_request.labels.*.name, 'skip:check')) }}
-    needs: [biome-knip, check, verify-shiba]
+    needs: [biome-knip, check, build, test-backend, test-frontend, verify-shiba]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every selected lane
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-          BIOME_RESULT: ${{ needs.biome-knip.result }}
-          CHECK_RESULT: ${{ needs.check.result }}
+          NEEDS: ${{ toJSON(needs) }}
           VERIFY_RESULT: ${{ needs.verify-shiba.result }}
           CORE_EXPECTED: ${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'build:validate') }}
           VERIFY_EXPECTED: ${{ github.event_name == 'push' || (contains(github.event.pull_request.labels.*.name, 'verify:shiba') && !contains(github.event.pull_request.labels.*.name, 'skip:check')) }}
           VERIFY_DEFERRED: ${{ contains(github.event.pull_request.labels.*.name, 'ci:deferred') || contains(github.event.pull_request.labels.*.name, 'skip:check') }}
         run: |
-          echo "lane results: $RESULTS"
+          echo "lane results: $(jq -c 'map_values(.result)' <<<"$NEEDS")"
           if [ "$CORE_EXPECTED" != "true" ]; then
-            echo "Core validation has not been approved. Add build:validate to run biome-knip and check."; exit 1
+            echo "Core validation has not been approved. Add build:validate to run the core lanes."; exit 1
           fi
-          if [ "$BIOME_RESULT" != "success" ]; then
-            echo "biome-knip reported $BIOME_RESULT."; exit 1
-          fi
-          if [ "$CHECK_RESULT" != "success" ]; then
-            echo "check reported $CHECK_RESULT."; exit 1
-          fi
+          # Every lane except the browser one is a core lane, so a new lane is required too.
+          jq -e 'del(."verify-shiba") | length > 0 and all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null || {
+            echo "A core lane did not succeed."; exit 1
+          }
           if [ "$VERIFY_RESULT" = "failure" ] || [ "$VERIFY_RESULT" = "cancelled" ]; then
             echo "verify-shiba reported $VERIFY_RESULT."; exit 1
           fi
