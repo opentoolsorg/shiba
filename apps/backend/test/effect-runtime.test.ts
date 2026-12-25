@@ -154,15 +154,16 @@ describe("original error", () => {
     expect(JSON.stringify((failure as RunFailure).wire)).not.toContain("sk-secret");
   });
 
-  it("reaches the log without its secret", async () => {
+  it("reaches the log without its message", () => {
     const line = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
-    const failure = await runWorkerEffect(tryRunPromise(() => Promise.reject(new Error(`socket closed for ${secret}`)))).catch((error: unknown) => error);
-    log.error("work failed", failure);
+    const provider = Object.assign(new TypeError("provider rejected credential: opaque-test-value"), { code: "ECONNRESET" });
+    log.error("work failed", toTaggedError("container_lost", "The work failed.", provider));
     const written = String(line.mock.calls[0]?.[0]);
     line.mockRestore();
-    expect(JSON.parse(written).error.cause.message).toContain("socket closed");
-    expect(written).not.toContain(secret);
+    const { cause } = JSON.parse(written).error;
+    expect(cause).toMatchObject({ name: "TypeError", code: "ECONNRESET" });
+    expect(cause.stack).toContain("effect-runtime.test.ts");
+    expect(written).not.toContain("opaque-test-value");
   });
 
   it("stays the cause of a defect", async () => {

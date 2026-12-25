@@ -40,7 +40,7 @@ Effect is used and where it is not. This skill is the working checklist.
 - **Retry.** Every retry has an end. Never retry a write with an unknown result.
   For Teams and Slack, wait as long as the service asks.
 - **Errors.** Keep the original error as `cause`. It can hold secrets: only
-  `obs/log.ts` may write it, and no person may see it.
+  `obs/log.ts` may write it, without its message, and no person may see it.
 - **Names.** Use `Effect.fn("Area.action")` for a reusable function and
   `Effect.gen` for inline code.
 - **Handlers.** Read the request, call one function, translate the error.

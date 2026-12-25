@@ -15,7 +15,8 @@
  *   log.info("audit.prune", { deleted: auditDeleted });
  *
  * Extra positional args are normalized into fields: an `Error` becomes
- * `error: { name, message, stack, cause }` (redacted, stack capped), a plain
+ * `error: { name, message, stack, cause }` (redacted, stack capped; a cause
+ * has no message), a plain
  * object is merged field-by-field, and strings/scalars join `detail`.
  * Per-call fields override context fields of the same name; the envelope
  * keys (`ts`, `level`, `service`, `msg`) always win.
@@ -58,7 +59,22 @@ function definedEntries(fields: LogContextFields): Record<string, unknown> {
   return out;
 }
 
-function serializeError(error: Error, causes = MAX_ERROR_CAUSES): Record<string, unknown> {
+/**
+ * Where a cause started, without its message: a provider can repeat a key or private data there, and
+ * `redactSecrets` finds only known forms.
+ */
+function serializeCause(cause: Error, causes: number): Record<string, unknown> {
+  const code = (cause as { code?: unknown }).code;
+  const frames = cause.stack?.split("\n").filter((line) => /^\s+at .+:\d+:\d+\)?$/.test(line)).join("\n");
+  return {
+    name: redactSecrets(cause.name),
+    ...(typeof code === "string" && /^[A-Za-z_]{1,64}$/.test(code) ? { code } : {}),
+    ...(frames ? { stack: redactSecrets(frames.slice(0, MAX_ERROR_STACK)) } : {}),
+    ...(causes > 1 && cause.cause instanceof Error ? { cause: serializeCause(cause.cause, causes - 1) } : {}),
+  };
+}
+
+function serializeError(error: Error): Record<string, unknown> {
   const out: Record<string, unknown> = {
     name: error.name,
     message: redactSecrets(error.message),
@@ -66,7 +82,7 @@ function serializeError(error: Error, causes = MAX_ERROR_CAUSES): Record<string,
   if (typeof error.stack === "string" && error.stack !== "") {
     out.stack = redactSecrets(error.stack.slice(0, MAX_ERROR_STACK));
   }
-  if (causes > 0 && error.cause instanceof Error) out.cause = serializeError(error.cause, causes - 1);
+  if (error.cause instanceof Error) out.cause = serializeCause(error.cause, MAX_ERROR_CAUSES);
   return out;
 }
 
