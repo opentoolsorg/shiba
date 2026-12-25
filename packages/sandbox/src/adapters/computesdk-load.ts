@@ -73,6 +73,9 @@ function missingCred(names: string): SandboxError {
   );
 }
 
+/** Takes the name as a value, so that the Worker bundle does not include packages for a Node/Bun host. */
+const importHostPackage = (name: string): Promise<unknown> => import(name);
+
 export async function loadComputesdkClient(env: ComputesdkLoadEnv): Promise<ComputesdkClient> {
   const backend = env.SHIBA_COMPUTESDK_PROVIDER?.trim().toLowerCase();
   if (!backend) {
@@ -101,7 +104,7 @@ export async function loadComputesdkClient(env: ComputesdkLoadEnv): Promise<Comp
 
   let computeMod: ComputeModule;
   try {
-    computeMod = (await import("computesdk")) as ComputeModule;
+    computeMod = (await importHostPackage("computesdk")) as ComputeModule;
   } catch (error) {
     throw new SandboxError(
       "provider_misconfigured",
@@ -113,7 +116,7 @@ export async function loadComputesdkClient(env: ComputesdkLoadEnv): Promise<Comp
 
   let providerMod: Record<string, unknown>;
   try {
-    providerMod = (await import(pkg)) as Record<string, unknown>;
+    providerMod = (await importHostPackage(pkg)) as Record<string, unknown>;
   } catch (error) {
     throw new SandboxError(
       "provider_misconfigured",

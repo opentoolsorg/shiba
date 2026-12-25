@@ -3,9 +3,7 @@
  * provider key. There is no fallback to Shiba's model or to a member's key.
  */
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { OrgModelProvider } from "@shiba/shared";
 import { defaultSettingsMiddleware, type LanguageModel, type LanguageModelMiddleware, wrapLanguageModel } from "ai";
 import { teamWorkspaceFromOrgId } from "./billing-subject.js";
@@ -64,7 +62,7 @@ export async function resolveCompanyChatModel(
   }
   if (!apiKey) throw new CompanyChatModelError();
   return {
-    model: languageModel(provider, apiKey, modelId),
+    model: await languageModel(provider, apiKey, modelId),
     provider,
     modelId,
     maxOutputTokens: MAX_OUTPUT_TOKENS[purpose],
@@ -84,10 +82,10 @@ const schemaInPrompt: LanguageModelMiddleware = {
   },
 };
 
-function languageModel(provider: OrgModelProvider, apiKey: string, modelId: string): LanguageModel {
+async function languageModel(provider: OrgModelProvider, apiKey: string, modelId: string): Promise<LanguageModel> {
   const options = { apiKey, baseURL: ORG_PROVIDER_BASE_URLS[provider], fetch: keyedFetch };
   if (provider === "anthropic") return createAnthropic(options)(modelId);
-  if (provider === "google") return createGoogle(options)(modelId);
+  if (provider === "google") return (await import("@ai-sdk/google")).createGoogle(options)(modelId);
   if (provider === "openai") {
     // The Responses API stores each answer at OpenAI unless told not to.
     return wrapLanguageModel({
@@ -99,7 +97,7 @@ function languageModel(provider: OrgModelProvider, apiKey: string, modelId: stri
   }
   if (provider === "deepseek" || provider === "mistral" || provider === "opencode") {
     // Unlike createOpenAI, this sends a model's thinking back between the tool calls of one reply. Some models need it.
-    const compatible = createOpenAICompatible({
+    const compatible = (await import("@ai-sdk/openai-compatible")).createOpenAICompatible({
       ...options,
       name: provider,
       ...(provider === "deepseek" ? { transformRequestBody: (body) => ({ ...body, ...DEEPSEEK_NO_THINKING }) } : {}),

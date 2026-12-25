@@ -68,7 +68,7 @@ function wrangler(args) {
   if (result.error || result.status !== 0) throw new Error(`wrangler ${args.slice(0, 2).join(" ")} failed`);
 }
 
-async function readConfig(path) {
+export async function readConfig(path) {
   const { default: ts } = await import("typescript");
   const parsed = ts.parseConfigFileTextToJson(path, readFileSync(resolve(root, path), "utf8"));
   if (parsed.error) throw new Error(`Cannot parse ${path}: ${ts.flattenDiagnosticMessageText(parsed.error.messageText, "\n")}`);
@@ -76,7 +76,7 @@ async function readConfig(path) {
 }
 
 /** Wrangler resolves entrypoints, assets and migrations relative to the config, so it sits beside the committed one. */
-async function withConfigFile(config, use) {
+export async function withConfigFile(config, use) {
   const path = `apps/backend/.wrangler-deploy-${randomUUID()}.jsonc`;
   writeFileSync(resolve(root, path), JSON.stringify(config), { flag: "wx", mode: 0o600 });
   try { return await use(path); } finally { rmSync(resolve(root, path), { force: true }); }
@@ -103,10 +103,25 @@ function build() {
   console.log(command("pnpm", ["build"], env));
 }
 
+/**
+ * Cloudflare measures the start on a machine that can be slow at that moment. It can refuse an upload that it accepts
+ * a little later, and the old version stays live. Its code 10021 also covers real faults, so only the text decides.
+ */
+export async function retrySlowStart<T>(upload: () => T, wait = () => pause(15_000)): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try { return upload(); } catch (error) {
+      if (attempt === 3 || !/startup exceeded CPU/i.test(String(error))) throw error;
+      console.warn(`Cloudflare measured a slow start and refused the upload. Trying again (${attempt + 1} of 3).`);
+      await wait();
+    }
+  }
+}
+
 async function deployCommitted(stage, operation) {
   const path = stage === "dogfood" ? "apps/backend/wrangler.dogfood.jsonc" : BASE_CONFIG;
   const { SANDBOX_IMAGE: sandboxImage, SLACK_CANVAS_OWNERS: canvasOwners } = process.env;
-  const upload = (config) => console.log(command("pnpm", ["exec", "wrangler", "deploy", "--minify", "--config", config, ...(operation === "plan" ? ["--dry-run"] : [])]));
+  const upload = async (config) => console.log(await retrySlowStart(() =>
+    command("pnpm", ["exec", "wrangler", "deploy", "--minify", "--config", config, ...(operation === "plan" ? ["--dry-run"] : [])])));
   if (!sandboxImage && !canvasOwners) return upload(path);
   const config = await readConfig(path);
   if (sandboxImage) {
