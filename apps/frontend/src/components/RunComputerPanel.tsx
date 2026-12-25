@@ -103,7 +103,8 @@ function LiveComputer({ url, display, room }: Omit<ComputerPanelProps, "status">
     closed: boolean;
     queuedInputs: number;
   } | null>(null);
-  const canInput = frame !== null && control === "you" && !changingControl;
+  const inRoom = room !== undefined;
+  const canInput = frame !== null && control === "you" && !changingControl && mayControl;
 
   const post = useCallback((command: Command) => {
     const scope = connection.current;
@@ -135,6 +136,12 @@ function LiveComputer({ url, display, room }: Omit<ComputerPanelProps, "status">
           if ([404, 410].includes(response.status) || (response.status === 409 && !nextControl) || body?.code === "run_not_running") {
             scope.closed = true;
             setMessage(CLOSED);
+          } else if (inRoom && response.status === 403 && !isShot) {
+            // This person may still watch the room's computer, so the picture stays.
+            scope.control = null;
+            setControl(null);
+            setMessage("You can watch this computer, but you can’t control it.");
+            return false;
           } else if ([401, 403].includes(response.status)) {
             scope.closed = true;
             setMessage("You don’t have access to this screen.");
@@ -171,7 +178,7 @@ function LiveComputer({ url, display, room }: Omit<ComputerPanelProps, "status">
     }).finally(() => { if (isInput) scope.queuedInputs--; });
     scope.tail = request;
     return request;
-  }, [url]);
+  }, [url, inRoom]);
 
   useEffect(() => {
     const abort = new AbortController();

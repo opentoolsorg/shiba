@@ -52,11 +52,11 @@ export async function handleCollaborationScreen(
     await signInternalRequest(forwarded, env);
     const response = await opened.owner.fetch(forwarded);
     const allowed = async () => await opened.recheck() !== null;
-    if (stream) {
-      return response.ok && response.body ? new Response(whileAllowed(response.body, allowed), response) : response;
-    }
-    // The picture took time. A person who lost access meanwhile must not get it.
-    return watches && !await allowed() ? liveFailure() : response;
+    // The answer took time. A person who lost access meanwhile must not get a picture.
+    let permitted = false;
+    try { permitted = await allowed(); } finally { if (!permitted) await response.body?.cancel(); }
+    if (!permitted) return liveFailure();
+    return stream && response.ok && response.body ? new Response(whileAllowed(response.body, allowed), response) : response;
   } catch {
     return liveFailure(503);
   }

@@ -59,6 +59,8 @@ After a successful run, Shiba tries to save two private files to **Outputs**:
 
 The recording includes what you did while you had control. A failed recording does not fail the run. Screenshots that an employee takes on purpose can also appear in **Outputs**.
 
+For a task in a team workspace, find these files in the **Library** of that workspace. Only the person who asked for the task sees them.
+
 ## Network and credential limits
 
 The desktop can reach only the hosts allowed for the approved run. The sandbox denies other outbound traffic. GitHub access is still limited to the approved repository. Shiba adds model and GitHub credentials outside the desktop, so they are not stored in it.

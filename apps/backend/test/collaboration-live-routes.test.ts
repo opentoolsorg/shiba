@@ -407,10 +407,17 @@ describe("shared computer of a room task", () => {
     const remove = () => f.sqlite.prepare("UPDATE collaboration_memberships SET status='removed' WHERE actor_id=?").run(humanActorId(MEMBER));
     const restore = () => f.sqlite.prepare("UPDATE collaboration_memberships SET status='active' WHERE actor_id=?").run(humanActorId(MEMBER));
     state.screen = () => { remove(); return Response.json({ ok: true, screenshotBase64: "late" }); };
-    expect(await (await f.sendScreen(shot))!.text()).not.toContain("late");
-    restore();
+    for (const body of [shot, { action: { type: "zoom" } }]) {
+      expect((await f.sendScreen(body))?.status).toBe(404);
+      restore();
+    }
     let push!: ReadableStreamDefaultController<Uint8Array>;
     const cancelled = vi.fn();
+    state.screen = () => { remove(); return new Response(new ReadableStream<Uint8Array>({ cancel: cancelled })); };
+    expect((await f.sendScreen())?.status).toBe(404);
+    expect(cancelled).toHaveBeenCalledOnce();
+    restore();
+    cancelled.mockClear();
     state.screen = () => new Response(new ReadableStream<Uint8Array>({ start: (controller) => { push = controller; }, cancel: cancelled }));
     const clock = vi.spyOn(Date, "now");
     const start = Date.now();
