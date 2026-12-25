@@ -1,6 +1,6 @@
 import { Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { chromeBrowserResultPostSchema, chromeBrowserStartPostSchema, labelUntrustedPageText } from "@shiba/shared";
 import { chromeBrowserNeedsApproval, executeChromeBrowserCommand, runChromeCommand, validateChromeBrowserInput } from "../src/tools/chrome-browser.js";
 import { handleChromeBrowserBridge } from "../src/tools/chrome-browser-routes.js";
@@ -19,16 +19,28 @@ function chromeSession() {
     setAlarm: () => undefined,
   };
   const session = new BrowserSession({ storage } as never, {} as never);
-  const env = { BrowserSession: { idFromName: (name: string) => name, get: () => ({
+  const namespace = { idFromName: (name: string) => name, get: () => ({
     fetch: (url: string, init: RequestInit) => session.fetch(new Request(url, init)),
-  }) } } as unknown as Pick<Env, "BrowserSession">;
+  }) };
+  const env = { BrowserSession: namespace } as unknown as Pick<Env, "BrowserSession">;
   const send = async <T>(input: BrowserCommand) => browserCommand<T>(env, "chrome", input);
-  return { env, send };
+  return { env, send, namespace };
 }
 
 describe("chrome_browser wait", () => {
   const base = { actor: "owner@example.test", runId: "thread-one" } as const;
   type Pending = { state: string; commands: Array<{ id: string }> };
+
+  it("never enqueues a Chrome action when the chat was already stopped", async () => {
+    const { env, send, namespace } = chromeSession();
+    const idFromName = vi.spyOn(namespace, "idFromName");
+    const chat = new AbortController();
+    chat.abort();
+    await expect(executeChromeBrowserCommand(env, base.runId, base.actor, { action: "click", selector: "#pay" }, { signal: chat.signal }))
+      .rejects.toMatchObject({ code: "cancelled" });
+    expect(idFromName).not.toHaveBeenCalled();
+    expect(await send<Pending>({ kind: "chrome-poll", ...base })).toEqual({ state: "idle", commands: [] });
+  });
 
   it("ends at once on a chat stop, and Chrome no longer gets the action", async () => {
     const { env, send } = chromeSession();

@@ -103,8 +103,8 @@ and no Effect type crosses into them.
 `runWorkerEffect` converts all failures — tagged errors, defects and
 interruption — into `RunFailure` using the existing `RunErrorCode` vocabulary.
 The original error stays its `cause`, for the logs only. It can hold secrets, so
-it is not enumerable. `obs/log.ts` writes only its name, code and stack lines,
-never its message. Never send it to a person.
+it is not enumerable. `obs/log.ts` writes only allowlisted diagnostic names and
+codes, never its message, stack or arbitrary provider fields. Never send it to a person.
 
 Rules for new Effect code:
 

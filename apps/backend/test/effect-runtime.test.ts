@@ -154,7 +154,7 @@ describe("original error", () => {
     expect(JSON.stringify((failure as RunFailure).wire)).not.toContain("sk-secret");
   });
 
-  it("reaches the log without its message", () => {
+  it("reaches the log as allowlisted metadata, without its message or stack", () => {
     const line = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const provider = Object.assign(new TypeError("provider rejected credential: opaque-test-value"), { code: "ECONNRESET" });
     log.error("work failed", toTaggedError("container_lost", "The work failed.", provider));
@@ -162,8 +162,29 @@ describe("original error", () => {
     line.mockRestore();
     const { cause } = JSON.parse(written).error;
     expect(cause).toMatchObject({ name: "TypeError", code: "ECONNRESET" });
-    expect(cause.stack).toContain("effect-runtime.test.ts");
+    expect(cause).not.toHaveProperty("stack");
+    expect(cause).not.toHaveProperty("message");
     expect(written).not.toContain("opaque-test-value");
+  });
+
+  it("keeps opaque nested cause fields and forged stack frames out of logs", () => {
+    const line = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const inner = Object.assign(new Error("private-data\n    at opaque-frame (provider:1:2)"), {
+      name: "OpaqueName",
+      code: "OPAQUECODE",
+      stack: "Error: private-data\n    at opaque-frame (provider:1:2)",
+    });
+    const outer = new TypeError("provider failure\n    at another-private-frame (provider:3:4)", { cause: inner });
+    log.error("work failed", toTaggedError("container_lost", "The work failed.", outer));
+    const written = String(line.mock.calls[0]?.[0]);
+    line.mockRestore();
+    expect(JSON.parse(written).error.cause).toEqual({
+      name: "TypeError",
+      cause: { name: "Error" },
+    });
+    for (const secret of ["private-data", "opaque-frame", "another-private-frame", "OpaqueName", "OPAQUECODE"]) {
+      expect(written).not.toContain(secret);
+    }
   });
 
   it("stays the cause of a defect", async () => {
