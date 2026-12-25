@@ -15,13 +15,14 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- **Hide details** on the page of an AI employee hides the panel with **Tasks** and **Setup** on a wide screen too, so the chat gets the room. **Show details** brings it back. Your browser remembers the choice.
 - A task for an AI employee in a shared room can use a **Cloud computer**. Everyone in the room watches the same live screen. A person who can give work to employees in that room can take control, one person at a time, and then hand it back. The approval says this before the computer starts. Only the account that owns the installation can start one. No database step.
 - An owner or admin can show one workspace file or note to a person without an account. **Settings → Sharing → Guests** sends the link by email, or gives it to you to copy. The guest can only read. The link ends after 7 days, or at once when you remove the guest. It does not open while **Guest invites** is off. Shiba also deletes the link of each email from its database after the email is sent. Before, the switch was there but no invitation was sent.
 - **Library** marks the images, videos, documents and charts that your AI employees and tools made. **Generated** shows only these, with previews. The Library also shows the files that each AI employee keeps for you.
 - An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
-- **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.
+- **Computer** on the page of an AI employee, and in the details of its chat, shows what it has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back. **See all computers** opens the full list.
 - When a page needs a sign-in or a human check, an AI employee sends you a link and waits 15 minutes. After you hand back, it keeps the sign-in of that site for its next task.
-- **Employees → Setup → Browser** shows the browser of an AI employee, also for a team. One conversation uses it at a time, and another one gets a message that it is in use.
+- **Computer** also shows the browser of a team's AI employee, to people who manage it. One conversation uses it at a time, and another one gets a message that it is in use.
 - `pnpm run bootstrap` works on a Cloudflare account that has no Shiba yet. It creates the resources, applies the database migrations and deploys with Wrangler. You can deploy from any computer that has your `.env`.
 - **Home** shows an example before the AI key is connected. **See an example first** opens a message and a finished answer for your type of business. The label says that it was written in advance.
 - **Settings → AI and spending** shows three steps to get an AI key from each provider, with links. **Copy a message for that person** gives the same steps to somebody else who manages the AI account. The message has no key in it.

@@ -6020,6 +6020,8 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                           : undefined
                       }
                       runs={retainedRuns}
+                      runsSessionId={runsSourceSession}
+                      onOpenComputers={() => openView("remote")}
                     />
                   </div>
                 ) : employeeLinkTarget.kind !== "none" && employeeLinkTarget.kind !== "found" ? (

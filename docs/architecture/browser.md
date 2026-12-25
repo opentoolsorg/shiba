@@ -34,8 +34,8 @@ it sends named commands; the DO is the only owner of the `Page`.
 - `src/tools/browser-routes.ts` — HTTP routes for dashboard panel operations,
   saved-login management, and sealed masked-secret submission/cancellation.
   `handleEmployeeBrowser` serves `/api/custom-agents/:id/browser`: the Computer
-  tab and the Browser row in Setup watch and control the browser that the
-  employee opened.
+  tab, in the chat details and on the employee's page (`section=browser`),
+  watches and controls the browser that the employee opened.
   `custom-agents-routes.ts` checks the access first.
 - `src/tools/browser-url.ts` — `assertPublicBrowserUrl`, the SSRF guard: only
   public http(s) origins; private/link-local IPs are refused before any
