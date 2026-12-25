@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RunComputerPanel } from "./RunComputerPanel";
+import { RoomComputerPanel, RunComputerPanel } from "./RunComputerPanel";
 
 const frame = "iVBORw0KGgo=";
 const runId = "web:owner/a";
@@ -151,6 +151,24 @@ describe("RunComputerPanel", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" }).disabled).toBe(true);
     expect(screen.queryByRole("textbox", { name: "Text to send to the cloud computer" })).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Take control" }).disabled).toBe(false);
+  });
+
+  it("keeps the picture of a room computer when a person may no longer control it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) =>
+      JSON.parse(String(init.body)).action?.type === "shot" ? screenResponse("you") : Response.json({ error: "Not allowed." }, { status: 403 })));
+    const panel = (canControl: boolean) => <RoomComputerPanel roomId="room" handoffId="task" status="running" canControl={canControl} />;
+    const { rerender } = render(panel(true));
+    await flush();
+    const viewport = () => screen.getByRole<HTMLButtonElement>("button", { name: "Cloud computer screen" });
+    fireEvent.keyDown(viewport(), { key: "ArrowDown" });
+    await flush();
+    expect(screen.getByText("You can watch this computer, but you can’t control it.")).toBeTruthy();
+    expect(viewport().disabled).toBe(true);
+    rerender(panel(false));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText("You have control")).toBeTruthy();
+    expect(viewport().disabled).toBe(true);
+    expect(screen.getByRole("img", { name: "Live view of the run desktop" })).toBeTruthy();
   });
 
   it("respects another controller, including a conflict while taking control", async () => {

@@ -713,11 +713,13 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
           }
           if (safeResult.status === "completed" && !signal?.aborted &&
               input.initiatorUserId && input.runRoom?.ownerId === input.initiatorUserId) {
+            // Files name a team by its workspace id, without the prefix that a run uses.
+            const workspaceId = (input.orgId ?? DASHBOARD_ORG_ID).replace(/^team:/, "");
             if (computerScreenshot) {
               await saveRunComputerScreenshot(this.env, {
                 screenshotBase64: computerScreenshot,
                 userId: input.initiatorUserId,
-                workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
+                workspaceId,
                 runId: input.runRoom.runId,
               }).catch(() => undefined);
             }
@@ -725,7 +727,7 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
               await saveRunComputerRecording(this.env, {
                 recordingBase64: computerRecording,
                 userId: input.initiatorUserId,
-                workspaceId: input.orgId ?? DASHBOARD_ORG_ID,
+                workspaceId,
                 runId: input.runRoom.runId,
               }).catch(() => undefined);
             }

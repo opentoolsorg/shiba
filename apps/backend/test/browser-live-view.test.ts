@@ -188,6 +188,7 @@ function rendering(initialUrl = site) {
   let address = initialUrl;
   let echoed = "";
   let focused = "";
+  let asksForCode = false;
   let capturedLabel = "Password";
   const cookies: Array<Record<string, unknown>> = [];
   const secretFills: string[] = [];
@@ -488,7 +489,9 @@ function rendering(initialUrl = site) {
       if (source.includes("reject all") || source.includes("elementFromPoint"))
         return source.includes("reject all") ? false : null;
       if (source.includes("activeElement")) return { sensitive: true, label: "Password" };
-      return source.includes("getClientRects") ? true : echoed;
+      if (source.includes("getClientRects"))
+        return asksForCode && String(args[0]).includes("one-time-code");
+      return echoed;
     }),
     cookies: vi.fn(async () => cookies),
     setCookie: vi.fn(async (...items: Array<Record<string, unknown>>) => {
@@ -539,6 +542,9 @@ function rendering(initialUrl = site) {
     page,
     cdp,
     submit,
+    askForCode: () => {
+      asksForCode = true;
+    },
     original,
     asTarget,
     cookies,
@@ -1175,6 +1181,25 @@ describe("saved browser logins", () => {
     await expect(f.command({ kind: "prepare-sign-in", ...opts })).rejects.toThrow(
       /no longer applies/,
     );
+  });
+
+  it("keeps the browser open for a person when the site asks for a code", async () => {
+    const f = fixture();
+    const loginId = await createLogin(f.env);
+    const { askForCode } = rendering();
+    askForCode();
+    const opts = { loginId, actor: owner, toolCallId: "approval-code" };
+    await f.command({ kind: "open", runId: owner, url: site });
+    await f.command({ kind: "prepare-sign-in", ...opts });
+    expect(await f.command({ kind: "sign-in", ...opts })).toEqual({
+      signedIn: false,
+      needsCode: true,
+      url: site,
+      loginLabel: "Vendor console",
+    });
+    expect(
+      await f.command({ kind: "control", runId: owner, actor: owner, control: { action: "takeover" } }),
+    ).toMatchObject({ state: "paused", controlling: true });
   });
 
   it("doesn't forward a Browser Rendering error containing a synthetic password, and refuses MCP self-approval", async () => {

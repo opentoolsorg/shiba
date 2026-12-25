@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- A task for an AI employee in a shared room can use a **Cloud computer**. Everyone in the room watches the same live screen. A person who can give work to employees in that room can take control, one person at a time, and then hand it back. The approval says this before the computer starts. Only the account that owns the installation can start one. No database step.
 - An owner or admin can show one workspace file or note to a person without an account. **Settings → Sharing → Guests** sends the link by email, or gives it to you to copy. The guest can only read. The link ends after 7 days, or at once when you remove the guest. It does not open while **Guest invites** is off. Shiba also deletes the link of each email from its database after the email is sent. Before, the switch was there but no invitation was sent.
 - **Library** marks the images, videos, documents and charts that your AI employees and tools made. **Generated** shows only these, with previews. The Library also shows the files that each AI employee keeps for you.
 - An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
@@ -184,6 +185,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.
+- **Settings → Archived** shows archived tasks. It offers no **Restore** for them, because Shiba cannot restore a task yet.
+- A sandbox test and an OAuth client registration with a wrong request body now get a clear 400 answer instead of a server error.
 - The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
 - An AI employee's saved file is deleted only when a task clearly deleted it. Before, an edit together with a rename could delete it. The task summary names each file that was not kept.
 - In **Apps**, the Marketing filter shows Meta Ads.
@@ -257,7 +261,7 @@ How to use this file:
 ### Changed
 - The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.
 - All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
-- **Projects** and **Pages** show what you saw last at once when you come back, and then ask the server again. They also refresh when you return to the browser tab. A project name that you type stays when the page refreshes. When another request for a public link comes, you must review it again.
+- **Projects** and **Pages** show what you saw last at once when you come back, and then ask the server again. They also refresh when you return to the browser tab. A project name that you type stays when the page refreshes. When another request for a public link comes, you must review it again. A link to a project stays open after a short server error, and the file fields on **Pages** are empty after an upload.
 - Private founder evidence reports check their app accounts in Composio. Before, they could check only OpenConnector, so they always failed with Composio.
 - Founder reads, comparisons and their Slack reports stop after this update, because the code that they pin changed. For a Stripe, Meta or HubSpot read, revoke the old permission, enter the account key again and approve a new one. Then approve the comparisons and Slack reports again.
 - Self-hosted installs deploy with Wrangler. The deploy command is now `pnpm deploy:worker`; `pnpm deploy:alchemy` is gone. Existing installs keep their data and run `pnpm run bootstrap` as before. If you use `ACCESS_EMAILS`, first add `CLOUDFLARE_API_TOKEN` to `.env`, with the deploy permissions and `Access: Apps and Policies Edit`. A deploy no longer removes Worker secrets that `.env` does not name. `SANDBOX_IMAGE` must now end with a digest. The sandbox has no container limit now. File processing, outgoing webhooks and email replies now work on these installs, so the first deploy also sends the messages that still wait in their queues.

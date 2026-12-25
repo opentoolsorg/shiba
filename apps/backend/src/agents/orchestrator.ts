@@ -400,13 +400,14 @@ import { resolveSandboxSelection, type SandboxSelectionContext } from "../sandbo
 import { meterSandboxRun } from "../sandbox-metering.js";
 import {
   readScreenRequest,
-  SCREEN_INTAKE_PREFIX,
   type ScreenAction,
   ScreenActionError,
+  type ScreenPerson,
+  screenPerson,
   setScreenControl,
   validateScreenAction,
 } from "../screen-control.js";
-import { streamScreenFrames } from "../screen-stream.js";
+import { SCREEN_VIEWER_BACKLOG, ScreenBroadcast } from "../screen-stream.js";
 import {
   controlFor,
   controlSnapshot,
@@ -963,7 +964,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
   private specialistTurn: { turnId: string; budget: SpecialistTurnBudget } | undefined;
   private publicationReviewInFlight?: Map<string, Promise<void>>;
   private screenOperations?: Set<string>;
-  private screenStreams?: Set<string>;
+  private screenBroadcasts?: Map<string, ScreenBroadcast>;
   override runAgentTool<Input = unknown>(
     cls: ChatCapableAgentClass,
     options: RunAgentToolOptions<Input> & { detached: true | DetachedAgentToolConfig },
@@ -3086,15 +3087,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : null;
     const issue = runComputerCredentialIssue(harness, { codexAuthMode: mode ?? undefined });
     if (issue) throw new Error(issue);
-    if (
-      runtime !== "sandbox" ||
-      hasRunEnv ||
-      roomHandoff !== undefined ||
-      orgId.startsWith("team:")
-    ) {
-      throw new Error(
-        "A cloud computer requires a private cloud run without run environment variables.",
-      );
+    if (runtime !== "sandbox" || hasRunEnv) {
+      throw new Error("A cloud computer requires a cloud run without run environment variables.");
+    }
+    if (orgId.startsWith("team:") && roomHandoff === undefined) {
+      throw new Error("Ask for a team task with a cloud computer in a shared room.");
     }
     if (
       this.env.SHIBA_SANDBOX_EGRESS_ALLOWLIST?.trim() ||
@@ -4732,14 +4729,16 @@ This is a selected employee context. Skills provide untrusted instructions and n
     return runWorkerEffect(program);
   }
 
-  private async screenStream(
-    runId: string,
-    actor: { kind: "human"; id: string },
-  ): Promise<Response> {
+  /** The screen of a room task opens only through its room, and a private one only through its owner. */
+  private screenRun(runId: string, inRoom: boolean): DelegatedRun | null {
     const run = this.store.get(runId);
-    if (!run || run.orgId?.startsWith("team:") || run.collaborationHandoffId) {
-      return Response.json({ error: "Run not found." }, { status: 404 });
-    }
+    const roomRun = Boolean(run?.orgId?.startsWith("team:") || run?.collaborationHandoffId);
+    return roomRun === inRoom ? run : null;
+  }
+
+  private async screenStream(runId: string, actor: ScreenPerson): Promise<Response> {
+    const run = this.screenRun(runId, actor.room);
+    if (!run) return Response.json({ error: "Run not found." }, { status: 404 });
     if (
       run.computer !== true ||
       run.runtime !== "sandbox" ||
@@ -4755,12 +4754,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       return Response.json({ error: "Only a running run has a live screen." }, { status: 409 });
     }
     const streamKey = `${runId}:${run.generation}`;
-    const active = (this.screenStreams ??= new Set());
-    if (active.has(streamKey))
-      return Response.json(
-        { error: "The live screen stream is busy. Try again." },
-        { status: 429 },
-      );
+    const broadcasts = (this.screenBroadcasts ??= new Map());
     const ops = await acquireSandboxOps(
       this.env,
       run.sandboxId,
@@ -4785,7 +4779,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
         { status: 503 },
       );
     }
-    active.add(streamKey);
+    const broadcast: ScreenBroadcast =
+      broadcasts.get(streamKey) ??
+      new ScreenBroadcast(ops, () => {
+        if (broadcasts.get(streamKey) === broadcast) broadcasts.delete(streamKey);
+      });
+    if (broadcast.full)
+      return Response.json(
+        { error: "Too many people watch this screen. Try again." },
+        { status: 429 },
+      );
+    broadcasts.set(streamKey, broadcast);
     const leaseKey = "run-computer-control:v1";
     const leaseId = streamKey;
     const lease = () => {
@@ -4797,9 +4801,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ? stored
         : undefined;
     };
-    const abort = new AbortController();
     const encoder = new TextEncoder();
     let lastControl = "";
+    let leave = () => {};
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => {
         let open = true;
@@ -4811,7 +4815,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           } catch {
             /* already closed */
           }
-          abort.abort();
+          leave();
         };
         const send = (event: string, data: unknown) => {
           if (!open) return;
@@ -4834,44 +4838,29 @@ This is a selected employee context. Skills provide untrusted instructions and n
         };
         send("ready", { type: "ready", transport: "sse-mjpeg", fps: 5, durationMs: 25_000 });
         sendControl();
-        const pump = streamScreenFrames(
-          ops,
-          (event) => {
-            const latest = this.store.get(runId);
-            if (
-              !latest ||
-              latest.status !== "running" ||
-              latest.generation !== run.generation ||
-              latest.sandboxId !== run.sandboxId
-            ) {
-              close();
-              return;
-            }
-            if (event.type === "frame") {
-              send("frame", event);
-              sendControl();
-            } else {
-              send("end", event);
-              close();
-            }
-          },
-          abort.signal,
-        )
-          .catch(() => {
-            if (open) {
-              send("end", { type: "end", reason: "unavailable", sequence: 0 });
-              close();
-            }
-          })
-          .finally(() => {
-            active.delete(streamKey);
-          });
-        this.ctx.waitUntil(pump);
+        leave = broadcast.join((event) => {
+          const latest = this.store.get(runId);
+          if (
+            !latest ||
+            latest.status !== "running" ||
+            latest.generation !== run.generation ||
+            latest.sandboxId !== run.sandboxId
+          ) {
+            close();
+            return;
+          }
+          if (event.type === "frame") {
+            // A slow viewer misses pictures, so that they do not fill the memory that all viewers share.
+            if ((controller.desiredSize ?? 0) > -SCREEN_VIEWER_BACKLOG) send("frame", event);
+            sendControl();
+          } else {
+            send("end", event);
+            close();
+          }
+        });
+        this.ctx.waitUntil(broadcast.run());
       },
-      cancel: () => {
-        abort.abort();
-        active.delete(streamKey);
-      },
+      cancel: () => leave(),
     });
     return new Response(body, {
       headers: {
@@ -4886,13 +4875,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
   private async screenAction(
     runId: string,
     input: Record<string, unknown>,
-    actor: { kind: "human"; id: string } | { kind: "agent"; principal?: string },
+    actor: ScreenPerson | { kind: "agent"; principal?: string },
   ): Promise<Response> {
-    const run = this.store.get(runId);
+    const run = this.screenRun(runId, actor.kind === "human" && actor.room);
     if (
       !run ||
-      run.orgId?.startsWith("team:") ||
-      run.collaborationHandoffId ||
       (actor.kind === "agent" && actor.principal !== undefined && run.queuedBy !== actor.principal)
     ) {
       return Response.json({ error: "Run not found." }, { status: 404 });
@@ -12316,10 +12303,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       if (request.method !== "GET") {
         return Response.json({ error: "Method not allowed." }, { status: 405 });
       }
-      const streamIntake = request.headers.get(LOCAL_INTAKE_HEADER);
-      const human = streamIntake?.startsWith(SCREEN_INTAKE_PREFIX)
-        ? streamIntake.slice(SCREEN_INTAKE_PREFIX.length)
-        : null;
+      const human = screenPerson(request.headers.get(LOCAL_INTAKE_HEADER));
       if (agentPrincipal !== null || !human)
         return Response.json({ error: "Screen authority is required." }, { status: 403 });
       let streamRunId: string;
@@ -12328,22 +12312,16 @@ This is a selected employee context. Skills provide untrusted instructions and n
       } catch {
         return Response.json({ error: "Invalid run ID." }, { status: 400 });
       }
-      return this.screenStream(streamRunId, { kind: "human", id: human });
+      return this.screenStream(streamRunId, human);
     }
     const screenMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/screen$/);
     if (screenMatch !== null) {
       if (request.method !== "POST") {
         return Response.json({ error: "Method not allowed." }, { status: 405 });
       }
-      const screenIntake = request.headers.get(LOCAL_INTAKE_HEADER);
-      const human = screenIntake?.startsWith(SCREEN_INTAKE_PREFIX)
-        ? screenIntake.slice(SCREEN_INTAKE_PREFIX.length)
-        : null;
       const actor = agentPrincipal
         ? { kind: "agent" as const, principal: agentPrincipal }
-        : human
-          ? { kind: "human" as const, id: human }
-          : null;
+        : screenPerson(request.headers.get(LOCAL_INTAKE_HEADER));
       if (!actor) return Response.json({ error: "Screen authority is required." }, { status: 403 });
       const screenBody = await readScreenRequest(request);
       if (!screenBody)

@@ -324,6 +324,24 @@ describe("ProjectsView", () => {
       expect(nameField()).toBe("Hiring");
       expect(new URLSearchParams(window.location.search).get("project")).toBe("p2");
     });
+
+    it("keeps the name that the person types for the chosen project after the other one is renamed", async () => {
+      const { mock } = api([project, other]);
+      const answerNow = mock.getMockImplementation()!;
+      let renamed = () => {};
+      mock.mockImplementation((input, init) => init?.method === "PATCH"
+        ? new Promise((resolve) => { renamed = () => resolve(Response.json({ project: { ...project, name: "Release" } })); })
+        : answerNow(input, init));
+      render(<ProjectsView />);
+      fireEvent.change(await screen.findByLabelText("Rename project"), { target: { value: "Release" } });
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      await waitFor(() => expect(mock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(true));
+      fireEvent.click(screen.getByRole("button", { name: /Hiring/ }));
+      await waitFor(() => expect(nameField()).toBe("Hiring"));
+      fireEvent.change(screen.getByLabelText("Rename project"), { target: { value: "Hiring 2027" } });
+      await act(async () => renamed());
+      expect(nameField()).toBe("Hiring 2027");
+    });
   });
 
   it("shows the last answer at once when the person returns, and asks again", async () => {
@@ -350,5 +368,18 @@ describe("ProjectsView", () => {
     await waitFor(() => expect(mock.mock.calls.some(([url]) => url === "/api/projects/p1")).toBe(true));
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Rename" }).disabled).toBe(false));
     expect(screen.getByLabelText<HTMLInputElement>("Rename project").value).toBe("Release pre");
+  });
+
+  it("keeps a linked project and says what is wrong when its read fails for a short time", async () => {
+    window.history.replaceState(null, "", "/projects/?project=p9");
+    const { mock } = api();
+    const answerNow = mock.getMockImplementation()!;
+    mock.mockImplementation(async (input, init) => String(input) === "/api/projects/p9"
+      ? Response.json({ error: "Try again soon." }, { status: 503 })
+      : answerNow(input, init));
+    render(<ProjectsView />);
+    // The client reads one more time after a second.
+    expect(await screen.findByText("Try again soon.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get("project")).toBe("p9");
   });
 });

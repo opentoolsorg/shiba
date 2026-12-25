@@ -117,6 +117,9 @@ function submitSameOriginForm({
   return { sentCode: codes.length === 1 };
 }
 
+/** `needs-code`: the password was accepted, and only a person can finish the code step. */
+export type BrowserLoginOutcome = "signed-in" | "needs-code" | "failed";
+
 export async function submitBrowserLogin(
   page: Pick<
     Page,
@@ -130,8 +133,8 @@ export async function submitBrowserLogin(
     | "off"
   >,
   fields: { origin: string; username: string; password: string; code: string | null },
-): Promise<boolean> {
-  if (new URL(page.url()).origin !== fields.origin) return false;
+): Promise<BrowserLoginOutcome> {
+  if (new URL(page.url()).origin !== fields.origin) return "failed";
   const client = await page.createCDPSession();
   const allowOrigin = (request: HTTPRequest) => {
     if (request.isInterceptResolutionHandled()) return;
@@ -168,24 +171,29 @@ export async function submitBrowserLogin(
     };
     const { origin, username, password, code } = fields;
     const first = await submit({ origin, username, password: null, code: null });
-    if (first && !first.ok) return false;
+    if (first && !first.ok) return "failed";
     const main = await submit({ origin, username: first ? null : username, password, code });
-    if (!main?.ok) return false;
+    if (!main?.ok) return "failed";
     const last =
       code && !main.sentCode
         ? await submit({ origin, username: null, password: null, code })
         : null;
-    if (last && !last.ok) return false;
+    if (last && !last.ok) return "failed";
+    const shows = (selector: string) =>
+      page.evaluate(
+        (fieldSelector) =>
+          Array.from(document.querySelectorAll(fieldSelector)).some(
+            (field) => field.getClientRects().length > 0,
+          ),
+        selector,
+      );
     // After a wrong password, some sites go back to the page that asks for the username alone.
     const usernameFields = ['[autocomplete~="username" i]', '[name="username" i]', '[name="user" i]', '[name="login" i]', '[name="identifier" i]']
       .map((field) => `input${field}:not([readonly], :disabled)`);
-    return await page.evaluate(
-      (selector) =>
-        !Array.from(document.querySelectorAll(selector)).some(
-          (field) => field.getClientRects().length,
-        ),
-      ['input[type="password"]', ...usernameFields, ...(last ? ['input[autocomplete~="one-time-code"]'] : [])].join(", "),
-    );
+    if (await shows(['input[type="password"]', ...usernameFields].join(", "))) return "failed";
+    if (!(await shows('input[autocomplete~="one-time-code"]'))) return "signed-in";
+    // After a code was sent, the same field means that the site refused it.
+    return last ? "failed" : "needs-code";
   } finally {
     try {
       await page.setRequestInterception(false);

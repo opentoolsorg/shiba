@@ -159,8 +159,8 @@ const codingTaskInputWithRouteSchema = codingTaskInputSchema.superRefine((input,
   }
   if ((input.computerDisplay !== undefined && !input.computer) ||
       (input.computer && (input.runtime !== "sandbox" || input.sandboxProvider !== "cloudflare" ||
-      input.envSealed || input.personalExecution || input.orgId?.startsWith("team:")))) {
-    ctx.addIssue({ code: "custom", message: "A cloud computer requires a private Cloudflare sandbox without run environment variables." });
+      input.envSealed || input.personalExecution))) {
+    ctx.addIssue({ code: "custom", message: "A cloud computer requires a Cloudflare sandbox without run environment variables." });
   }
   if (input.personalExecution) {
     const personal = input.personalExecution;
