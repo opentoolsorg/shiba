@@ -315,7 +315,7 @@ function withDeadline(work: Promise<Response>, ms: number): Promise<Response> {
 }
 
 async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthEnrollmentAdapter) {
-  const { APIError, betterAuth } = await import("better-auth");
+  const [{ APIError, betterAuth }, { createAuthMiddleware }] = await Promise.all([import("better-auth"), import("better-auth/api")]);
   const sso = getSsoConfig(env);
   const plugins = [];
   if (sso.enabled) {
@@ -342,6 +342,12 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
     baseURL: env.BETTER_AUTH_URL,
     basePath: BETTER_AUTH_BASE_PATH,
     socialProviders: socialProviders(env),
+    hooks: {
+      // Sign-in and linking go through the provider's own page only. `disableIdTokenSignIn` does not cover SSO.
+      before: createAuthMiddleware(async (context) => {
+        if (context.body?.idToken) throw new APIError("BAD_REQUEST", { message: "Sign in through the provider's page." });
+      }),
+    },
     account: {
       // A token that was saved before this stays plain until the provider sends a new one.
       encryptOAuthTokens: true,

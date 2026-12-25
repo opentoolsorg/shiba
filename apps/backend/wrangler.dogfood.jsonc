@@ -269,6 +269,22 @@
         "limit": 6,
         "period": 60
       }
+    },
+    {
+      "name": "API_KEY_RATE_LIMIT",
+      "namespace_id": "1006",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "TRIGGER_RATE_LIMIT",
+      "namespace_id": "1007",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
     }
   ],
   "queues": {
