@@ -99,8 +99,8 @@ export async function callSharedApp(env: Env, shared: SharedApps, input: { provi
     signal?.throwIfAborted();
     const approvalId = await requestWorkspaceAction(env, shared.member, app.connectionId, { employeeId: shared.employeeId, employeeVersion: shared.employeeVersion,
       actionId: input.actionId, arguments: input.arguments, requestId }, { chatLevel: level });
-    const asked = level === "ask" ? await readWorkspaceActionReceipt(env, shared.member, requestId) : null;
-    if (!asked || asked.status === "approved") await executeWorkspaceAction(env, shared.member, approvalId, signal, true);
+    const asked = await readWorkspaceActionReceipt(env, shared.member, requestId);
+    if (asked?.status === "approved" || (asked?.autoLevel && asked.status === "pending")) await executeWorkspaceAction(env, shared.member, approvalId, signal, true);
   } catch (error) {
     refusal = error instanceof WorkspaceIntegrationError ? error.code
       : error instanceof IntegrationActionInputPolicyError ? CREDENTIAL_INPUT_UNAVAILABLE : "workspace_integrations_unavailable";

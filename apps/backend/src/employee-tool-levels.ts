@@ -11,8 +11,6 @@ export type EmployeeToolLevel = "ask" | "auto" | "off";
 export const EMPLOYEE_TOOL_LEVELS: readonly EmployeeToolLevel[] = ["ask", "auto", "off"];
 
 const ASK_OR_OFF_ONLY = new Set(["queue_run", "send_email"]);
-/** Connecting an app and granting it to an employee is the consent, so its actions run until a person sets Ask or Off. */
-const AUTO_BY_DEFAULT_WRITES = new Set(["integrations.execute"]);
 /** Reads that send data out in their arguments, such as a page address. They ask until a person sets Auto. */
 const ASK_BY_DEFAULT_READS = new Set(["browser_open"]);
 
@@ -32,7 +30,6 @@ export function allowedEmployeeToolLevels(toolName: string): EmployeeToolLevel[]
 }
 
 export function defaultEmployeeToolLevel(toolName: string, risk: "read" | "external_write"): "ask" | "auto" {
-  if (AUTO_BY_DEFAULT_WRITES.has(toolName)) return "auto";
   return risk === "read" && !ASK_BY_DEFAULT_READS.has(toolName) ? "auto" : "ask";
 }
 

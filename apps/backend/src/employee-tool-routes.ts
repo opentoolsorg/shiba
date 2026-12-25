@@ -280,7 +280,7 @@ async function describeLevelSettings(env: Env, auth: LevelAuth, employeeId: stri
   const rules = resolveAppActionRules(stored), mayRelax = mayRelaxAppRules(auth);
   const appRules: AppActionRule[] = importantActionReasonSchema.options.map((kind) => ({
     kind, level: rules[kind], locked: DEFAULT_APP_ACTION_RULES[kind] === "ask" && !mayRelax }));
-  return { levels, appRules };
+  return { levels: mayRelax ? levels : levels.map((level) => level.tool === "integrations.execute" ? { ...level, allowedLevels: level.allowedLevels.filter((value) => value !== "auto") } : level), appRules };
 }
 
 async function configureAppRule(env: Env, auth: LevelAuth, employeeId: string, kind: ImportantActionReason, level: unknown, setBy: string): Promise<Response> {
@@ -316,6 +316,7 @@ async function configureLevel(request: Request, env: Env, employeeId: string): P
   const toolName = body && typeof body.capabilityId === "string" ? levelSubject(body.capabilityId) : null;
   if (!body || !toolName || !isEmployeeToolLevel(body.level)) return jsonError("invalid_employee_tool_level", 400);
   if (!allowedEmployeeToolLevels(toolName).includes(body.level)) return jsonError("employee_tool_level_not_allowed", 400);
+  if (toolName === "integrations.execute" && body.level === "auto" && !mayRelaxAppRules(auth)) return jsonError("workspace_admin_required", 403);
   const profile = await getCustomAgentById(env, auth.orgId, employeeId);
   if (!profile) return jsonError("not_found", 404);
   const id = levelSubjectCapabilityId(toolName);
@@ -346,6 +347,7 @@ async function undoLevel(request: Request, env: Env, employeeId: string): Promis
   if (!body || !toolName || typeof body.undoToken !== "string" || body.undoToken.length < 16 || body.undoToken.length > 128) {
     return jsonError("invalid_employee_tool_level_undo", 400);
   }
+  if (toolName === "integrations.execute" && !mayRelaxAppRules(auth)) return jsonError("workspace_admin_required", 403);
   const result = await undoEmployeeToolLevel(env, {
     orgId: auth.orgId, employeeId, capabilityId: levelSubjectCapabilityId(toolName), undoToken: body.undoToken, setBy: userId,
   });
@@ -932,7 +934,7 @@ export async function dispatchEmployeeToolForPrincipal(
   } : guardedDispatchRegistry;
   // Reads may repeat. A write on Auto has no approval to stop a second send, so it needs its own fence.
   const autoWrite = !approval && toolName === "integrations.execute" && !isRepeatableAppRead(String(args.toolkitSlug), String(args.toolSlug));
-  if (autoWrite && !constraint?.turnId) {
+  if (autoWrite) {
     const unsettled = await findUnsettledInvocation(env, { orgId, principal: actorId, tool: toolName, argsHash: await hashToolArgs(args),
       since: Date.now() - APPROVAL_TTL_MS });
     if (unsettled) return Response.json({ ok: true, result: repeatedAppActionResult(unsettled) }, { headers: { "cache-control": "no-store" } });
@@ -1004,6 +1006,10 @@ export async function decideEmployeeApproval(env: Env, who: ApprovalDecider, ref
   if (alwaysApprove) {
     if (!toolName || toolName === EMPLOYEE_DELEGATION_TOOL || await heldReason(env, record, toolName, record.payload) || !allowedEmployeeToolLevels(toolName).includes("auto")) return jsonError("employee_tool_level_not_allowed", 400);
     if (who.workspaceId) {
+      if (toolName === "integrations.execute") {
+        const member = await getTeamWorkspaceMembership(env, who.workspaceId, who.userId);
+        if (!member || member.role === "member") return jsonError("workspace_admin_required", 403);
+      }
       const denied = employeeAccessDenial(await resolveEmployeeAccess(env, who.workspaceId, record.employeeId, who.userId), "manage");
       if (denied) return denied;
     }

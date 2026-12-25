@@ -46,8 +46,8 @@ function principal(): TokenRecord {
   return { principal: OWNER, orgId: "self-hosted", kind: "agent", scopes: ["integrations:read", "integrations:execute"], created: 1, revoked: false };
 }
 
-/** Without a level the employee keeps the default for app actions, which is Auto. */
-async function fixture(level?: EmployeeToolLevel) {
+/** Explicit Auto for these tests of the pause/resume path, unless another level is selected. */
+async function fixture(level: EmployeeToolLevel = "auto") {
   const db = customAgentD1();
   const env = { AGENT_AUDIT: db.database, WorkOrchestrator: {}, WorkspaceEvents: { getByName: () => ({ fetch: async () => Response.json({ ok: true }) }) }, DASHBOARD_APPROVERS: OWNER } as unknown as Env;
   authState.dashboard = true;

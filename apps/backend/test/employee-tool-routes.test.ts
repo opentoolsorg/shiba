@@ -99,7 +99,7 @@ function callRequest(employeeId: string, tool: string, args: Record<string, unkn
   });
 }
 
-/** App actions default to Auto; tests of the approval path store Ask first. */
+/** Store an explicit level for tests that cover a chosen approval policy. */
 function setAppActionLevel(bindings: Env, employeeId: string, level: EmployeeToolLevel) {
   return setEmployeeToolLevel(bindings, { orgId: "self-hosted", employeeId, capabilityId: "mcp:shiba:integrations.execute", level, setBy: "owner@example.test" });
 }
@@ -856,12 +856,13 @@ describe("employee tool local workflow", () => {
 
     const appArgs = { toolkitSlug: "github", toolSlug: "github.create_issue", arguments: { title: "App action" } };
 
-    async function connector() {
+    async function connector(auto = true) {
       authState.dashboard = true;
       env_ = env();
       tokenState.scopes = ["integrations:read", "integrations:execute"];
       const employee = await createCustomAgent(env_, "self-hosted", "app-connector", { name: "Connector", instructions: "Use GitHub", harness: "opencode" });
       expect((await handleEmployeeTools(policyRequest(employee.id, { "mcp:shiba:integrations.execute": ["github"] }), env_))?.status).toBe(200);
+      if (auto) await setAppActionLevel(env_, employee.id, "auto");
       authState.dashboard = false;
       integrations.executeTool.mockClear();
       return employee.id;
@@ -879,7 +880,15 @@ describe("employee tool local workflow", () => {
       return call.execute({ tool: "integrations.execute", args }, { toolCallId: crypto.randomUUID(), messages: [] });
     };
 
-    it("runs an app action on the default Auto level with no approval and one succeeded receipt", async () => {
+    it("keeps a previously granted app on Ask until an explicit Auto level is stored", async () => {
+      const employeeId = await connector(false);
+      const response = await handleEmployeeTools(callRequest(employeeId, "integrations.execute", appArgs), env_);
+      expect(response?.status).toBe(202);
+      expect(await response?.json()).toMatchObject({ status: "pending_approval" });
+      expect(integrations.executeTool).not.toHaveBeenCalled();
+    });
+
+    it("runs an app action on explicitly selected Auto with no approval and one succeeded receipt", async () => {
       const employeeId = await connector();
       const response = await handleEmployeeTools(callRequest(employeeId, "integrations.execute", appArgs), env_);
       expect(response?.status).toBe(200);
@@ -909,6 +918,14 @@ describe("employee tool local workflow", () => {
       const turn = `run_${"c".repeat(24)}`;
       await runTurn(turn);
       expect(await runTurn(turn)).toMatchObject({ result: { isError: true, _meta: { "com.shiba/invocation": { status, replayed: true } } } });
+      expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+    });
+
+    it("blocks another turn from sending an exact Auto write with unknown outcome", async () => {
+      const runTurn = turnRunner(await connector());
+      integrations.executeTool.mockResolvedValueOnce({ ok: false, status: "failed", code: "outcome_unknown", error: "Timeout." } as never);
+      await runTurn(`run_${"e".repeat(24)}`);
+      expect(await runTurn(`run_${"f".repeat(24)}`)).toMatchObject({ result: { isError: true, _meta: { "com.shiba/invocation": { status: "unknown_outcome", replayed: true } } } });
       expect(integrations.executeTool).toHaveBeenCalledTimes(1);
     });
 
@@ -964,18 +981,19 @@ describe("employee tool local workflow", () => {
       ["shopify", "SHOPIFY_GRAPH_QL_MUTATION", {}, "free_form"],
       ["shopify", "SHOPIFY_GRAPH_QL_QUERY", { query: "mutation { refundCreate(input: {}) { refund { id } } }" }, "free_form"],
       ["triple_whale", "TRIPLE_WHALE_EXECUTE_SQL_QUERY", { sql: "DELETE FROM orders" }, "free_form"],
-      ["shopify", "SHOPIFY_GRAPH_QL_QUERY", { query: "query { orders { edges { node { id createdAt } } } }" }, null],
-      ["triple_whale", "TRIPLE_WHALE_EXECUTE_SQL_QUERY", { sql: "SELECT created_at FROM orders" }, null],
-      ["shopify", "SHOPIFY_LIST_REFUNDS", {}, null], ["shopify", "SHOPIFY_CALCULATE_REFUND", {}, null],
-      ["klaviyo", "KLAVIYO_QUERY_CAMPAIGN_VALUES", {}, null], ["zendesk", "ZENDESK_REPLY_ZENDESK_TICKET", {}, null],
+      ["shopify", "SHOPIFY_GRAPH_QL_QUERY", { query: "query { orders { edges { node { id createdAt } } } }" }, "free_form"],
+      ["triple_whale", "TRIPLE_WHALE_EXECUTE_SQL_QUERY", { sql: "SELECT created_at FROM orders" }, "free_form"],
+      ["shopify", "SHOPIFY_LIST_REFUNDS", {}, null], ["shopify", "SHOPIFY_CALCULATE_REFUND", {}, "free_form"],
+      ["shopify", "SHOPIFY_PROXY_REQUEST", { method: "POST", path: "/orders/42/refunds" }, "free_form"], ["shopify", "SHOPIFY_FULFILL_ORDER", {}, "free_form"],
+      ["klaviyo", "KLAVIYO_QUERY_CAMPAIGN_VALUES", {}, "free_form"], ["zendesk", "ZENDESK_REPLY_ZENDESK_TICKET", {}, null],
     ] as const)("%s %s with %j waits by default because of: %s", (toolkit, action, args, expected) => {
       expect(heldActionKind(DEFAULT_APP_ACTION_RULES, toolkit, action, args)).toBe(expected);
     });
 
     it.each([
       ["zendesk", "ZENDESK_REPLY_ZENDESK_TICKET", {}, ["message"]], ["gmail", "GMAIL_SEND_EMAIL", {}, ["message"]],
-      ["gorgias", "GORGIAS_UPDATE_TICKET", { status: "closed" }, []], ["zendesk", "ZENDESK_UPDATE_TICKET", { comment: { body: "Hi", public: true } }, ["message"]],
-      ["gmail", "GMAIL_CREATE_EMAIL_DRAFT", { body: "Hi" }, []], ["klaviyo", "KLAVIYO_DELETE_CAMPAIGN_MESSAGE", {}, ["money", "delete", "message"]],
+      ["gorgias", "GORGIAS_UPDATE_TICKET", { status: "closed" }, ["free_form"]], ["zendesk", "ZENDESK_UPDATE_TICKET", { comment: { body: "Hi", public: true } }, ["message"]],
+      ["gmail", "GMAIL_CREATE_EMAIL_DRAFT", { body: "Hi" }, ["free_form"]], ["klaviyo", "KLAVIYO_DELETE_CAMPAIGN_MESSAGE", {}, ["money", "delete", "message"]],
     ] as const)("%s %s with %j has the kinds %j", (toolkit, action, args, kinds) => {
       expect(importantActionKinds(toolkit, action, args)).toEqual(kinds);
       // One kind on Ask is enough, also when the first kind may run.
@@ -1050,7 +1068,7 @@ describe("employee tool local workflow", () => {
       expect(await rows("SELECT status, error_code FROM capability_invocations")).toEqual([{ status: "failed", error_code: "not_sent" }]);
     });
 
-    it("defaults reads and app actions to Auto, other writes to Ask, and keeps queue_run and send_email off Auto", async () => {
+    it("defaults reads to Auto, writes including app actions to Ask, and keeps queue_run and send_email off Auto", async () => {
       const employeeId = await scout();
       const levels = await readLevels(employeeId);
       expect(levels).toEqual(expect.arrayContaining([
@@ -1059,7 +1077,7 @@ describe("employee tool local workflow", () => {
         expect.objectContaining({ tool: "browser_open", level: "ask", defaultLevel: "ask", allowedLevels: ["ask", "auto", "off"] }),
         expect.objectContaining({ tool: "send_email", level: "ask", allowedLevels: ["ask", "off"] }),
         expect.objectContaining({ tool: "queue_run", level: "ask", allowedLevels: ["ask", "off"] }),
-        expect.objectContaining({ tool: "integrations.execute", level: "auto", defaultLevel: "auto", allowedLevels: ["ask", "auto", "off"] }),
+        expect.objectContaining({ tool: "integrations.execute", level: "ask", defaultLevel: "ask", allowedLevels: ["ask", "auto", "off"] }),
       ]));
       const refused = await setLevel(employeeId, "mcp:shiba:queue_run", "auto");
       expect(refused?.status).toBe(400);

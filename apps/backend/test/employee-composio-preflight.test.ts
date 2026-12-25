@@ -26,7 +26,7 @@ function request(path: string, body: unknown, human = auth.human) {
     "content-type": "application/json", ...(human ? { "CF-Access-Authenticated-User-Email": "owner@example.test" } : { authorization: "Bearer shb_fixture" }),
   }, body: JSON.stringify(body) });
 }
-/** App actions default to Auto; these tests cover the approval that level Ask requires. */
+/** These tests explicitly store Ask for the approval that level Ask requires. */
 function askForAppActions(env: Env, employeeId: string) {
   return setEmployeeToolLevel(env, { orgId: "self-hosted", employeeId, capabilityId: "mcp:shiba:integrations.execute", level: "ask", setBy: "owner@example.test" });
 }

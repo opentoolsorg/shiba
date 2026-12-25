@@ -72,7 +72,7 @@ async function fixture(action: Action = "integrations.execute", appSession = fal
     resourcePolicyVersionsByCapability: { [capabilityId]: { [resourceId]: policyVersion } },
     ...(accountId ? { resourceAccountsByCapability: { [capabilityId]: { [resourceId]: accountId } } } : {}),
   });
-  // App actions default to Auto; these tests cover the approval that level Ask requires.
+  // These tests explicitly store Ask for the approval that level Ask requires.
   if (action === "integrations.execute") await setEmployeeToolLevel(env, { orgId: ORG, employeeId: employee.id, capabilityId, level: "ask", setBy: OWNER });
   const session = appSession ? createWebSession(OWNER, { metadata: { customAgentId: employee.id, orgId: ORG } }) : undefined;
   if (session) state.sessions = [session];

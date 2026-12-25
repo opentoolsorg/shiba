@@ -8,7 +8,7 @@ const DETAILS: Record<ImportantActionReason, string> = {
   delete: "Delete, cancel an order, merge customers, move to trash",
   bulk: "Bulk and batch changes",
   access: "Roles, invitations, webhooks and mail filters",
-  free_form: "GraphQL or SQL that changes data. A refund can hide in it.",
+  free_form: "Free-form queries, proxy requests and unclassified changes.",
   message: "Emails, ticket replies and chat messages",
 };
 const MUTED = "text-(--muted-foreground-2)";

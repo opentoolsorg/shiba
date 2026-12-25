@@ -128,17 +128,20 @@ export async function requestWorkspaceAction(env: Env, member: WorkspaceNativeMe
     ...(autoKinds.length ? { autoKinds } : {}) };
   const inputHash = await hashToolArgs({ binding, actionId: input.actionId, arguments: input.arguments });
   if (options.founderContext && (options.founderContext.requestId !== input.requestId || options.resultAudience !== "requester-private" || !options.expiresAt || options.expiresAt > options.founderContext.expiresAt)) throw new WorkspaceIntegrationError("workspace_action_context_changed", 403);
-  if (options.chatLevel === "ask") {
-    // A manager decides after the turn that asked. The next turn takes over the same open request, so a restart of that turn finds it too.
+  const askBinding: ActionBinding = { ...preview.binding, chatLevel: "ask" };
+  const askHash = options.chatLevel ? await hashToolArgs({ binding: askBinding, actionId: input.actionId, arguments: input.arguments }) : undefined;
+  if (askHash) {
+    // Adopt the original Ask receipt even if a manager has since enabled Auto. The original decision and authority stay bound to it.
     await env.AGENT_AUDIT.prepare(`UPDATE OR IGNORE workspace_app_approvals SET request_id=? WHERE id=(SELECT id FROM workspace_app_approvals
       WHERE workspace_id=? AND requester_id=? AND input_hash=? AND status IN ('pending','approved') AND expires_at>? ORDER BY created_at DESC LIMIT 1)`)
-      .bind(input.requestId, member.workspaceId, member.userId, inputHash, Date.now()).run();
+      .bind(input.requestId, member.workspaceId, member.userId, askHash, Date.now()).run();
   }
   const previous = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND request_id=?")
     .bind(member.workspaceId, member.userId, input.requestId).first<ActionRow>();
   if (previous) {
-    if (previous.input_hash !== inputHash) throw new WorkspaceIntegrationError("workspace_action_request_conflict");
-    const context = await founderConnectorActionGuard(binding, previous.id), source = actionGuard(binding);
+    if (previous.input_hash !== inputHash && previous.input_hash !== askHash) throw new WorkspaceIntegrationError("workspace_action_request_conflict");
+    const previousBinding = previous.input_hash === askHash ? askBinding : binding;
+    const context = await founderConnectorActionGuard(previousBinding, previous.id), source = actionGuard(previousBinding);
     if (!await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${source.sql} AND ${context.sql}`).bind(...source.values, ...context.values).first()) throw new WorkspaceIntegrationError("workspace_action_context_changed", 403);
     return previous.id;
   }
@@ -277,7 +280,7 @@ export async function readWorkspaceActionReceipt(env: Env, member: WorkspaceNati
   if (!found) return null;
   const source = actionGuard(JSON.parse(found.binding_json) as ActionBinding), actor = membershipSql(member);
   const current = await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${source.sql} AND ${actor.sql}`).bind(...source.values, ...actor.values).first();
-  return { approvalId: found.id, status: found.status, expired: Date.now() >= found.expires_at, errorCode: found.error_code,
+  return { approvalId: found.id, status: found.status, autoLevel: runsOnAuto(JSON.parse(found.binding_json) as ActionBinding), expired: Date.now() >= found.expires_at, errorCode: found.error_code,
     ...(current && found.result_json ? { result: JSON.parse(found.result_json) as unknown } : {}) };
 }
 export async function listWorkspaceApprovals(env: Env, member: WorkspaceNativeMember) {

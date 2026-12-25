@@ -2,7 +2,7 @@
  * What the name and the input of a connected-app action say about it.
  *
  * Composio does not tell Shiba if an action reads, writes or moves money. These
- * rules read the action name, so they can miss a name that nobody expected.
+ * rules read the action name; unknown writes and free-form commands wait by default.
  * They may add an approval. They never remove one that the employee's level asks for.
  */
 import { importantActionReasonSchema, type ImportantActionReason } from "@shiba/shared";
@@ -22,11 +22,12 @@ const IMPORTANT_WORDS: ReadonlyArray<readonly [ImportantActionReason, RegExp]> =
 ];
 /** These actions run text that the AI wrote, so a refund can hide in the text. */
 const FREE_FORM_NAME = word("GRAPH_QL|GRAPHQL|SQL|QUERY|EXECUTE|SCRIPT|PROXY|REQUEST");
-const FREE_FORM_CHANGE = /\b(mutation|insert|update|delete|drop|alter|truncate|merge|create|replace|grant|revoke)\b/i;
+/** Explicit known ordinary write; everything unclassified waits by default. */
+const SAFE_ORDINARY_WRITES = new Set(["GITHUB_CREATE_ISSUE"]);
 /** A ticket update can carry a reply to the customer. */
 const TICKET_NAME = word("TICKETS?|CONVERSATIONS?");
 const REPLY_FIELD = /"(comment|message|reply|body)[^"]*":/i;
-/** Reports and previews. They are not repeatable reads, but they do not need a person. */
+/** Lookup-like operations lack a reliable read-only contract and are held by default. */
 const LOOKUP_VERBS = /^(QUERY|CALCULATE|SHOW|RETRIEVES|SEARCHES)(_|$)/;
 
 function actionName(toolkitSlug: string, toolSlug: string): string {
@@ -38,17 +39,18 @@ function actionName(toolkitSlug: string, toolSlug: string): string {
 /** The name says that this action only reads, so it may repeat in one turn. A name that is not clear counts as a write. */
 export function isRepeatableAppRead(toolkitSlug: string, toolSlug: string): boolean {
   const name = actionName(toolkitSlug, toolSlug);
-  return READ_VERBS.test(name) && !WRITE_WORDS.test(name);
+  return READ_VERBS.test(name) && !WRITE_WORDS.test(name) && !FREE_FORM_NAME.test(name);
 }
 
 /** Every kind that this action belongs to. The kind that matters most comes first. */
 export function importantActionKinds(toolkitSlug: string, toolSlug: string, args: unknown): ImportantActionReason[] {
   const name = actionName(toolkitSlug, toolSlug), text = JSON.stringify(args ?? null);
   const kinds = new Set<ImportantActionReason>();
-  if (FREE_FORM_NAME.test(name) && FREE_FORM_CHANGE.test(text)) kinds.add("free_form");
-  if (isRepeatableAppRead(toolkitSlug, toolSlug) || (LOOKUP_VERBS.test(name) && !WRITE_WORDS.test(name))) return [...kinds];
+  if (isRepeatableAppRead(toolkitSlug, toolSlug)) return [];
+  if (LOOKUP_VERBS.test(name) && !WRITE_WORDS.test(name)) return ["free_form"];
   for (const [kind, words] of IMPORTANT_WORDS) if (words.test(name)) kinds.add(kind);
   if (TICKET_NAME.test(name) && REPLY_FIELD.test(text)) kinds.add("message");
+  if (FREE_FORM_NAME.test(name) || (!kinds.size && !SAFE_ORDINARY_WRITES.has(`${toolkitSlug.toUpperCase()}_${name}`))) kinds.add("free_form");
   return [...kinds];
 }
 

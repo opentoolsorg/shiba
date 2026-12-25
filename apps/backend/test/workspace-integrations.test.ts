@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Env } from "../src/env.js";
 import { handleWorkspaceIntegrations } from "../src/workspace-integrations-routes.js";
+import { handleEmployeeTools } from "../src/employee-tool-routes.js";
 import { handleIntegrationProviderRoutes } from "../src/integrations-provider-routes.js";
 import { getIntegrationProvider, resetIntegrationProviderCacheForTests } from "../src/integrations/runtime.js";
 import { ConnectorProviderError } from "../src/ports/connector/errors.js";
@@ -935,9 +936,10 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
   type Fixture = Awaited<ReturnType<typeof fixture>>;
   type Outcome = { ok: boolean; status: string; approvalId?: string; error?: string; message?: string; output?: { untrusted: string; security_notice: string } };
   type Row = { id: string; status: string; binding_json: string; decision_id: string | null; decision_account_id: string | null; decided_at: number | null; result_json: string | null };
-  const shared = async (action?: string) => {
+  const shared = async (action?: string, auto = true) => {
     const f = await fixture("github", undefined, action), { connection } = await f.connect();
     await f.grant(connection, ADMIN);
+    if (auto) await setLevel(f, "auto");
     return { f, connection };
   };
   /** The tools of one employee turn, as the employee runtime builds them for this person. */
@@ -1004,6 +1006,47 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     expect(await approve("UOWNER")).toContain("already decided");
     expect(await turn(f, `run_${"b".repeat(24)}`).call(refund)).toMatchObject({ ok: true });
     expect(f.effects).toEqual([refund.args]);
+  });
+
+  it("requires a workspace owner or admin to opt into Auto even for an employee manager", async () => {
+    const { f } = await shared(undefined, false);
+    await setEmployeeAccess(f.env, f.workspace.workspaceId, f.employee.id, OWNER, { principalKind: "user", principalId: MEMBER, level: "manage" });
+    const setAuto = () => handleEmployeeTools(new Request(`https://shiba.test/api/employee-tools/${f.employee.id}/levels`, { method: "PUT", headers: { Origin: "https://shiba.test", "Content-Type": "application/json", "X-Shiba-Workspace": f.workspace.workspaceId }, body: JSON.stringify({ capabilityId: "mcp:shiba:integrations.execute", level: "auto" }) }), f.env);
+    actor.email = MEMBER;
+    const denied = await setAuto();
+    expect(denied?.status).toBe(403);
+    expect(await denied?.json()).toEqual({ ok: false, error: "workspace_admin_required" });
+    expect(await turn(f, "run_1").call()).toMatchObject({ status: "pending_approval" });
+    actor.email = ADMIN;
+    expect((await setAuto())?.status).toBe(200);
+  });
+
+  it("preserves Ask for shared grants until explicit Auto opt-in", async () => {
+    const { f } = await shared(undefined, false);
+    expect(await turn(f, "run_1").call()).toMatchObject({ status: "pending_approval" });
+    expect(f.effects).toHaveLength(0);
+  });
+
+  it("adopts the approved Ask receipt even when Always allow changes the action rule before resume", async () => {
+    const { f } = await shared("create_refund");
+    const refund = { name: "github.create_refund", args: { title: "25 USD" } };
+    const asked = await turn(f, "run_1").call(refund);
+    expect(asked).toMatchObject({ status: "pending_approval" });
+    expect((await decide(f, asked.approvalId!, true)).response.status).toBe(200);
+    await setEmployeeToolLevel(f.env, { orgId: `team:${f.workspace.workspaceId}`, employeeId: f.employee.id, capabilityId: "mcp:shiba:integrations.execute:money", level: "auto", setBy: OWNER, previousLevel: "ask" });
+    expect(await turn(f, "run_2").call(refund)).toMatchObject({ status: "completed", approvalId: asked.approvalId });
+    expect(await turn(f, "run_2").call(refund)).toMatchObject({ status: "completed", approvalId: asked.approvalId });
+    expect(rows(f)).toMatchObject([{ id: asked.approvalId, status: "completed", decision_id: ADMIN }]);
+    expect(f.effects).toEqual([refund.args]);
+  });
+
+  it("does not dispatch a pending Ask receipt just because Auto was enabled", async () => {
+    const { f } = await shared(undefined, false);
+    const asked = await turn(f, "run_1").call();
+    await setLevel(f, "auto");
+    expect(await turn(f, "run_2").call()).toMatchObject({ status: "pending_approval", approvalId: asked.approvalId });
+    expect(f.effects).toHaveLength(0);
+    expect(rows(f)).toHaveLength(1);
   });
 
   it("runs on Auto with the workspace account, and records that no person approved it", async () => {
