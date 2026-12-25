@@ -36,7 +36,8 @@ import { assertQuestionFile, hideContacts, runDataQuestion } from "./data/data-q
 import { JobError, type JobModel, resolveJobModel } from "./job-model.js";
 import { DAILY_CALL_LIMIT, JobsStore } from "./jobs-store.js";
 import { runMeetingPrep } from "./meeting-prep.js";
-import { publicPageUrl, readPage } from "./seo/page-reader.js";
+import { readPage } from "./seo/page-reader.js";
+import { publicPageUrl } from "./seo/public-page-url.js";
 import { runSeoBrief } from "./seo/seo-brief.js";
 import { runSeoRefresh } from "./seo/seo-refresh.js";
 

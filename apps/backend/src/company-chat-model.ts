@@ -3,7 +3,6 @@
  * provider key. There is no fallback to Shiba's model or to a member's key.
  */
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { OrgModelProvider } from "@shiba/shared";
 import { defaultSettingsMiddleware, type LanguageModel, wrapLanguageModel } from "ai";
@@ -63,7 +62,7 @@ export async function resolveCompanyChatModel(
   }
   if (!apiKey) throw new CompanyChatModelError();
   return {
-    model: languageModel(provider, apiKey, modelId),
+    model: await languageModel(provider, apiKey, modelId),
     provider,
     modelId,
     maxOutputTokens: MAX_OUTPUT_TOKENS[purpose],
@@ -73,10 +72,10 @@ export async function resolveCompanyChatModel(
 /** A redirect could carry the key to another host, so it is never followed. */
 const keyedFetch: typeof fetch = (input, init) => fetch(input, { ...init, redirect: "manual" });
 
-function languageModel(provider: OrgModelProvider, apiKey: string, modelId: string): LanguageModel {
+async function languageModel(provider: OrgModelProvider, apiKey: string, modelId: string): Promise<LanguageModel> {
   const options = { apiKey, baseURL: ORG_PROVIDER_BASE_URLS[provider], fetch: keyedFetch };
   if (provider === "anthropic") return createAnthropic(options)(modelId);
-  if (provider === "google") return createGoogle(options)(modelId);
+  if (provider === "google") return (await import("@ai-sdk/google")).createGoogle(options)(modelId);
   if (provider === "openai") {
     // The Responses API stores each answer at OpenAI unless told not to.
     return wrapLanguageModel({

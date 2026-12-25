@@ -11,7 +11,6 @@ import {
 import { endWorkspaceMemberConnections } from "./collaboration-room-access.js";
 import { resolveJobModel } from "./jobs/job-model.js";
 import { DAILY_CALL_LIMIT, JobsStore } from "./jobs/jobs-store.js";
-import { readPage } from "./jobs/seo/page-reader.js";
 import { readTeamStart } from "./team-start.js";
 import { WorkspaceBehaviourError } from "./workspace-behaviour-store.js";
 import { draftBusiness, saveWorkspaceBusiness } from "./workspace-business.js";
@@ -110,6 +109,7 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
         // Each draft opens a page and can use the company's AI key, so it counts with the jobs.
         if (!(await new JobsStore(env.AGENT_AUDIT, { orgId: `team:${workspaceId}`, userId: user }).spendCall(DAILY_CALL_LIMIT)))
           return json({ error: "This workspace used all its jobs for today. Write the text yourself, or try again tomorrow." }, 429);
+        const { readPage } = await import("./jobs/seo/page-reader.js");
         return json({ draft: await draftBusiness(() => readPage(input.data.website), () => resolveJobModel(env, `team:${workspaceId}`)) });
       }
       const input = businessSetupInputSchema.safeParse(body);

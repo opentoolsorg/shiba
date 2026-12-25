@@ -1,11 +1,11 @@
 /**
  * Reads one public web page that a person named, and returns what a search engine sees in it.
  * The page is data. Nothing in it is followed, and only the address the person gave is opened.
+ * Routes that load with the Worker import this file late, because parse5 and the word rules are slow to start.
  */
 import { type DefaultTreeAdapterTypes, defaultTreeAdapter, parse } from "parse5";
-import { isForbiddenEndpointHost } from "../../custom-endpoints.js";
-import { assertPublicBrowserUrl } from "../../tools/browser-url.js";
 import { JobError } from "../job-model.js";
+import { publicPageUrl } from "./public-page-url.js";
 
 /** A parsed page takes many times its size in memory, and a Worker has little. */
 const MAX_PAGE_BYTES = 800 * 1024;
@@ -29,26 +29,6 @@ export interface PageFacts {
   dataTypes: string[];
   /** True when the page is larger than Shiba reads, so the end is missing. */
   cut: boolean;
-}
-
-/**
- * Only https. A public name can point at a private machine, and such a machine has no valid
- * certificate for that name.
- */
-export function publicPageUrl(raw: string, base?: string): URL {
-  const typed = raw.trim();
-  const absolute = base || /^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`;
-  const url = URL.parse(absolute, base);
-  if (url?.protocol === "http:" && !url.port) url.protocol = "https:";
-  try {
-    if (!url || url.protocol !== "https:" || url.port) throw new Error("not a public page");
-    assertPublicBrowserUrl(url.href);
-    if (isForbiddenEndpointHost(url.hostname)) throw new Error("not a public page");
-  } catch {
-    throw new JobError("This is not the address of a public web page. Use one that starts with https://.", 400);
-  }
-  url.hash = "";
-  return url;
 }
 
 async function readLimited(response: Response): Promise<{ bytes: Uint8Array; cut: boolean }> {
