@@ -111,11 +111,9 @@ function RestoreButton({
   const path =
     item.resourceKind === "skill"
       ? `/api/v1/extensions/skills/${item.resourceId}/restore`
-      : item.resourceKind === "task"
-        ? `/api/work/tasks/${item.resourceId}/restore`
-        : item.resourceKind === "custom_agent"
-          ? `/api/custom-agents/${item.resourceId}/restore`
-          : null;
+      : item.resourceKind === "custom_agent"
+        ? `/api/custom-agents/${item.resourceId}/restore`
+        : null;
   if (!path) return <span className="text-xs text-(--muted-foreground-2)">—</span>;
   const restore = () => {
     setBusy(true);

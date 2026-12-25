@@ -311,12 +311,11 @@ async function handleRegister(request: Request, env: OAuthEnv): Promise<Response
   if (await rateLimited(env, `register:${clientIp(request)}`)) {
     return jsonError(429, "rate_limited", "Too many registrations from this address.");
   }
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
+  const parsed: unknown = await request.json().catch(() => null);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return jsonError(400, "invalid_client_metadata", "Body must be a JSON object.");
   }
+  const body = parsed as Record<string, unknown>;
   const redirectUris = body.redirect_uris;
   if (!Array.isArray(redirectUris) || redirectUris.length === 0 || redirectUris.length > 8) {
     return jsonError(400, "invalid_redirect_uri", "redirect_uris must be a non-empty array (max 8).");
