@@ -1676,7 +1676,7 @@ export async function handleCollaboration(
             Object.keys(selection).some((key) => key !== "grantId" && key !== "expectedVersion") ||
             typeof (selection as Record<string, unknown>).grantId !== "string" ||
             !Number.isSafeInteger((selection as Record<string, unknown>).expectedVersion) ||
-            ["runtime", "targetMachineId", "executionTarget", "repoUrl", "harness", "codingModel", "model", "connectionId", "publishPullRequest", "runSetup", "env", "authAccount", "reasoningEffort", "testCommand"].some((key) => body[key] !== undefined)) {
+            ["runtime", "computer", "targetMachineId", "executionTarget", "repoUrl", "harness", "codingModel", "model", "connectionId", "publishPullRequest", "runSetup", "env", "authAccount", "reasoningEffort", "testCommand"].some((key) => body[key] !== undefined)) {
             return invalidBody("Select one current personal execution grant without overriding its account, machine, model or repository.");
           }
           const owner = await resolvePersonalExecutionOwner(request, env);
@@ -1719,6 +1719,13 @@ export async function handleCollaboration(
           return invalidBody("Connected-app room work is not supported yet.");
         }
         const runtime: "local" | "sandbox" = personalExecution || body.runtime === "local" ? "local" : "sandbox";
+        if (body.computer !== undefined && typeof body.computer !== "boolean") {
+          return invalidBody("computer must be a boolean.");
+        }
+        const computer = body.computer === true;
+        if (computer && runtime !== "sandbox") {
+          return invalidBody("A cloud computer needs the cloud sandbox.");
+        }
         if (requestedTarget?.kind === "artifact-workspace" && runtime === "local" && (personalExecution || !requestedTarget.expectedDeliverables.length)) {
           return invalidBody("Local artifact work requires nonempty approved deliverables and cannot use a personal repository grant.");
         }
@@ -1742,7 +1749,7 @@ export async function handleCollaboration(
         if (runtime === "local" && !targetMachineId) {
           return invalidBody("Choose a paired computer for local employee work.");
         }
-        return { task, customAgentId, profile, personalExecution, runtime, requestedTarget, repoUrl, targetMachineId };
+        return { task, customAgentId, profile, personalExecution, runtime, computer, requestedTarget, repoUrl, targetMachineId };
       };
       const prior = recipient.actorKind === "agent"
         ? await getCollaborationHandoff(env, scope, input.handoffId)
@@ -1765,7 +1772,7 @@ export async function handleCollaboration(
         }
       }
       if (work && !saved.approvalId) {
-        const { task, customAgentId, profile, personalExecution, runtime, requestedTarget, repoUrl, targetMachineId } = work;
+        const { task, customAgentId, profile, personalExecution, runtime, computer, requestedTarget, repoUrl, targetMachineId } = work;
         let executorAgentName = saved.executorAgentName ?? mintCollaborationExecutor(scope, resolvedUserId);
         if (!collaborationExecutorIdentity({ ...saved, executorAgentName })) {
           return json({ error: "This handoff has no safe executor. Create a new room request." }, 409);
@@ -1797,6 +1804,7 @@ export async function handleCollaboration(
           collaborationHandoffId: saved.handoffId,
           ...(personalExecution ? { personalExecution } : {}),
           runtime,
+          ...(computer ? { computer } : {}),
           ...(runtime === "local" ? { targetMachineId } : {}),
         });
         if (!queued?.ok) {

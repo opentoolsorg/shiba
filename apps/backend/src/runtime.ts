@@ -323,8 +323,8 @@ export class SandboxRuntimeAdapter implements RuntimeAdapter {
     if (computer !== (approvedInput.computer === true) ||
         (input.computerDisplay ?? null) !== (approvedInput.computerDisplay ?? null) ||
         (computer && (input.runtime !== "sandbox" ||
-        input.sandboxProvider !== "cloudflare" || input.orgId?.startsWith("team:") || input.envSealed || opts?.env))) {
-      return failureResult("A desktop requires a private Cloudflare sandbox without run environment variables.", 0, "", opts?.signals ?? []);
+        input.sandboxProvider !== "cloudflare" || input.envSealed || opts?.env))) {
+      return failureResult("A desktop requires a Cloudflare sandbox without run environment variables.", 0, "", opts?.signals ?? []);
     }
     input = routineTask(withDeliverableInstructions(input));
     if (computer) input = { ...input, task: `${input.task}\n\n${runComputerInstructions(input.computerDisplay)}` };

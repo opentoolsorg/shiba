@@ -4,6 +4,7 @@ import { handleCollaborationApproval } from "./collaboration-approval-routes.js"
 import { handleCollaborationArtifact } from "./collaboration-artifact-routes.js";
 import { handleCollaborationShare } from "./collaboration-share-routes.js";
 import { handleCollaborationLive } from "./collaboration-live-routes.js";
+import { handleCollaborationScreen } from "./collaboration-screen-routes.js";
 import type { CollaborationScope } from "./collaboration-store.js";
 import { canReadCollaborationRoom, collaborationRoomName } from "./collaboration-room-access.js";
 import type { Env } from "./env.js";
@@ -60,6 +61,8 @@ export async function handleCollaborationWithRealtime(request: Request, env: Env
   }
   const execution = await handleCollaborationLive(request, env);
   if (execution) return execution;
+  const computer = await handleCollaborationScreen(request, env);
+  if (computer) return computer;
   const artifact = await handleCollaborationArtifact(request, env);
   if (artifact) return artifact;
   const messageInput = request.method === "POST" && /\/rooms\/[^/]+\/messages$/.test(url.pathname)
