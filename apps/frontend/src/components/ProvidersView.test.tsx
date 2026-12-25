@@ -56,10 +56,11 @@ describe("ProvidersView sign-in", () => {
   it("shows only plans in the subscriptions card, and offers no sign-in that the operator turned off", async () => {
     const off = { ...card({ phase: "disconnected", authMode: null, message: null, userCode: null, verificationUri: null }), id: "claude", label: "Claude Code", signInOff: true } satisfies AcpProviderCard;
     const keyOnly = { ...card({ phase: "disconnected" }), id: "groq", label: "Groq", capabilities: { ...card().capabilities, oauth: false } } satisfies AcpProviderCard;
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...snapshot({ phase: "connected" }), providers: [card({ phase: "connected" }), off, keyOnly] })));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...snapshot({ phase: "connected" }), providers: [off, card({ phase: "connected" }), keyOnly] })));
     render(<ProvidersView subscriptionsOnly />);
     expect(await screen.findByRole("heading", { name: "Your subscriptions" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Codex" })).toBeTruthy();
+    // The plan that works here comes first.
+    expect(screen.getAllByRole("listitem").map((row) => row.dataset.testid)).toEqual(["provider-card-codex", "provider-card-claude"]);
     expect(screen.queryByText("Groq")).toBeNull();
     expect(screen.getByTestId("provider-status-claude").textContent).toBe("Sign-in is off");
     fireEvent.click(screen.getByRole("button", { name: "Options Claude Code" }));
