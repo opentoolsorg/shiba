@@ -2,7 +2,8 @@
 <!-- threat-model-format: 1 -->
 
 **Status: draft.** No owner has approved this file yet. `(assumed)` marks a statement that the repository does not
-prove. An owner must confirm or correct each one. The rules behind this file are in
+prove. An owner must confirm or correct each one. Assumed entries are provisional: they do not exclude findings
+or override existing security rules or role and budget boundaries before owner approval. The rules behind this file are in
 [docs/architecture/security-model.md](docs/architecture/security-model.md).
 
 ## System
@@ -61,8 +62,12 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
 
 - V1 A finding names the principal, the request or message, the route or handler, and the path to the harmful operation.
 - V2 A finding about teams names the role, both workspaces, and the check that is missing or wrong.
-- V3 A finding about outside text shows the tool call or data flow that results. Text that only reaches the model is not enough. (assumed)
-- V4 A finding about load counts only if one caller without an account can cause it. (assumed)
+- V3 A finding about outside text shows the tool call or data flow that results. Text that only reaches the model is not enough. Demonstrate the resulting call or
+  flow with a deterministic test or safe fake; never require an actual external effect. (assumed)
+- V4 A finding about load or cost shows a realistic, bounded reproduction of a harmful effect from an anonymous caller
+  or a low-privilege authenticated caller exceeding role, workspace, quota or budget boundaries (for example,
+  cross-workspace unavailability or consumption of shared capacity or another workspace's budget). Authorized
+  use within the caller's own limits is not enough. Use safe fakes, not live load testing. (assumed)
 - V5 Check a finding with a test in `apps/backend/test`. Command, from `apps/backend`: `pnpm exec vitest run test/<file>.test.ts`. Use the in-memory fakes and dummy credentials. Do not call a live address.
 - V6 These tests lock the non-negotiable rules: `tradeoff-contracts.test.ts`, `codex-subscription.test.ts`, `phase1-core-loop.integration.test.ts`. A fix does not weaken them.
 

@@ -4,7 +4,7 @@ import { type LibraryResponse, libraryFileTypeFor } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { handleLibrary } from "../src/library-routes.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
-import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
+import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { governanceD1Fixture } from "./fixtures/governance-d1.js";
 
@@ -24,12 +24,12 @@ vi.mock("agents/routing", () => ({
 vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeof import("../src/request-auth.js")>(), resolveRequestIdentity: async (request: Request) => ({ authorized: request.headers.has("x-test-user"), userId: request.headers.get("x-test-user") }) }));
 vi.mock("../src/org-request-auth.js", async (original) => ({
   ...await original<typeof import("../src/org-request-auth.js")>(),
-  resolveOrgForApiRequest: async (request: Request) =>
+  resolveOrgForApiRequest: async (request: Request, env: Env) =>
     request.headers.get("x-test-org") === "personal"
       ? { orgId: "self-hosted", principal: null }
       : request.headers.get("x-test-org")?.startsWith("ws_")
-        ? { orgId: `team:${request.headers.get("x-test-org")}`, principal: null, workspace: { workspaceId: request.headers.get("x-test-org") } }
-        : { orgId: "team:ws", principal: null, workspace: { workspaceId: "ws" } },
+        ? { orgId: `team:${request.headers.get("x-test-org")}`, principal: null, workspace: await getTeamWorkspaceMembership(env, request.headers.get("x-test-org")!, request.headers.get("x-test-user")!) }
+        : { orgId: "team:ws", principal: null, workspace: { workspaceId: "ws", role: "owner" } },
 }));
 
 const databases: Array<{ close(): void }> = [];
@@ -246,6 +246,10 @@ describe("library deleted rows, agent roster, and workflows", () => {
     expect(seen).toContain("run-artifact");
     expect(seen).not.toMatch(/Secret hire|run-hidden|cag-hidden/);
     expect(await read("owner@example.test")).toMatch(/Secret hire/);
+    // A soft-deleted employee must not become visible when normal access resolution stops finding it.
+    sqlite.prepare("UPDATE org_custom_agents SET deleted_at=2 WHERE id=?").run("cag-hidden");
+    expect(await read("member@example.test")).not.toMatch(/Secret hire|run-hidden|cag-hidden/);
+    expect(await read("owner@example.test")).toMatch(/Secret hire|run-hidden/);
   });
 
   it("flags items from soft-deleted agents and excludes them from the roster", async () => {

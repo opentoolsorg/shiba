@@ -1740,6 +1740,38 @@ describe("employee browser profile lifecycle", () => {
       [],
     );
   });
+  it("rejects a stale sibling save when a sign-in is revoked during encryption", async () => {
+    const f = fixture();
+    const profile = { orgId: "org-1", employeeId: "employee-race" };
+    const url = "https://one.example.test";
+    const sibling = "https://two.example.test";
+    const sessionOpenedAt = Date.now() - 1000;
+    await bootstrapBrowserProfileState(f.env, profile, url);
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...args) => {
+      await revokeBrowserProfileStates(f.env, profile, url);
+      await bootstrapBrowserProfileState(f.env, profile, url);
+      return encrypt(...args);
+    });
+    const state = { version: 1 as const, origin: sibling, cookies: [{ name: "session", value: "stale-cookie" }], capturedAt: Date.now() };
+    expect(await saveBrowserProfileState(f.env, profile, state, sessionOpenedAt)).toBe(false);
+    expect((await loadBrowserProfileStates(f.env, profile, sibling)).flatMap((saved) => saved.cookies)).toEqual([]);
+    // A new session may intentionally save again; unrelated sites were not revoked.
+    expect(await saveBrowserProfileState(f.env, profile, { ...state, origin: "https://unrelated.test" }, sessionOpenedAt)).toBe(true);
+    expect(await saveBrowserProfileState(f.env, profile, state, Date.now() + 1)).toBe(true);
+    expect((await loadBrowserProfileStates(f.env, profile, sibling)).flatMap((saved) => saved.cookies)).toEqual(state.cookies);
+  });
+
+  it("keeps a profile-wide revoke barrier even if no origin has been saved yet", async () => {
+    const f = fixture();
+    const profile = { orgId: "org-1", employeeId: "employee-global-race" };
+    const sessionOpenedAt = Date.now() - 1000;
+    expect(await revokeBrowserProfileStates(f.env, profile)).toBe(0);
+    const state = { version: 1 as const, origin: "https://one.example", cookies: [{ name: "session", value: "stale" }], capturedAt: Date.now() };
+    expect(await saveBrowserProfileState(f.env, profile, state, sessionOpenedAt)).toBe(false);
+    expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
+  });
+
 });
 
 describe("browser snapshot safety contracts", () => {

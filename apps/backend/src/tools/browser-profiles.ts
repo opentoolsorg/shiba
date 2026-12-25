@@ -20,6 +20,10 @@ const purpose = "browser-profile";
 const MAX_COOKIES = 100;
 const MAX_COOKIE_VALUE = 4096;
 const MAX_STATE_BYTES = 48_000;
+// Reserved non-HTTPS keys remain revoked tombstones, hidden from the sign-in list.
+// Unlike an origin row, bootstrap never clears these barriers.
+const allRevocations = "shiba-revocation:all";
+const siteRevocation = (site: string) => `shiba-revocation:site:${site}`;
 
 function aad(profile: BrowserProfileRef, origin: string) {
   return { aad: new TextEncoder().encode(JSON.stringify([purpose, profile.orgId, profile.employeeId, origin])) };
@@ -75,27 +79,28 @@ export async function loadBrowserProfileStates(env: ProfileEnv, profile: Browser
 
 export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, state: BrowserProfileState, sessionOpenedAt = Date.now()): Promise<boolean> {
   if (!env.AGENT_AUDIT) return false;
-  // Cookies can cover the whole site, so a sign-in that a person deleted must not return under another address of it.
+  // Retain the legacy check for tombstones written before the persistent barriers existed.
   const { results: deleted } = await env.AGENT_AUDIT.prepare(
     `SELECT origin FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND revoked_at >= ?`,
   ).bind(profile.orgId, profile.employeeId, sessionOpenedAt).all<{ origin: string }>();
   const site = browserSite(new URL(state.origin).hostname);
-  if (deleted.some((row) => browserSite(new URL(row.origin).hostname) === site)) return false;
-  const existing = await env.AGENT_AUDIT.prepare(
-    `SELECT revoked_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
-  ).bind(profile.orgId, profile.employeeId, state.origin).first<{ revoked_at: number | null }>();
-  if (existing?.revoked_at) return false;
+  if (deleted.some((row) => row.origin.startsWith("https:") && browserSite(new URL(row.origin).hostname) === site)) return false;
   const ciphertext = await encryptSecret(JSON.stringify(state), env, purpose, aad(profile, state.origin));
   const now = Date.now();
-  const result = existing
-    ? await env.AGENT_AUDIT.prepare(
-      `UPDATE browser_profile_states SET state_ciphertext = ?, revision = revision + 1, updated_at = ?
-       WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
-    ).bind(ciphertext, now, profile.orgId, profile.employeeId, state.origin).run()
-    : await env.AGENT_AUDIT.prepare(
-      `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
-       VALUES (?, ?, ?, ?, 1, ?)`,
-    ).bind(profile.orgId, profile.employeeId, state.origin, ciphertext, now).run();
+  // Check both barriers atomically with the write, including on a new sibling origin.
+  // A concurrent revoke (even followed by bootstrap) cannot revive an older session's cookies.
+  const result = await env.AGENT_AUDIT.prepare(
+    `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
+     SELECT ?, ?, ?, ?, 1, ?
+     WHERE NOT EXISTS (SELECT 1 FROM browser_profile_states
+       WHERE org_id = ? AND employee_id = ? AND origin IN (?, ?) AND revoked_at >= ?)
+     ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
+       state_ciphertext = excluded.state_ciphertext,
+       revision = browser_profile_states.revision + 1,
+       updated_at = excluded.updated_at
+     WHERE browser_profile_states.revoked_at IS NULL`,
+  ).bind(profile.orgId, profile.employeeId, state.origin, ciphertext, now,
+    profile.orgId, profile.employeeId, allRevocations, siteRevocation(site), sessionOpenedAt).run();
   return Boolean(result.meta.changes);
 }
 
@@ -139,24 +144,27 @@ export async function bootstrapBrowserProfileState(env: ProfileEnv, profile: Bro
 export async function revokeBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, profile: BrowserProfileRef, origin?: string): Promise<number> {
   if (!env.AGENT_AUDIT) return 0;
   const now = Date.now();
-  if (origin) {
-    const existing = await env.AGENT_AUDIT.prepare(
-      `SELECT 1 AS present FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
-    ).bind(profile.orgId, profile.employeeId, origin).first<{ present: number }>();
-    const result = existing
-      ? await env.AGENT_AUDIT.prepare(
-        `UPDATE browser_profile_states SET state_ciphertext = '', revoked_at = ?, updated_at = ?
-         WHERE org_id = ? AND employee_id = ? AND origin = ? AND revoked_at IS NULL`,
-      ).bind(now, now, profile.orgId, profile.employeeId, origin).run()
-      : await env.AGENT_AUDIT.prepare(
-        `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
-         VALUES (?, ?, ?, '', 1, ?, ?)`,
-      ).bind(profile.orgId, profile.employeeId, origin, now, now).run();
-    return Number(result.meta.changes ?? 0);
-  }
-  const result = await env.AGENT_AUDIT.prepare(
-    `UPDATE browser_profile_states SET state_ciphertext = '', revoked_at = ?, updated_at = ?
-     WHERE org_id = ? AND employee_id = ? AND revoked_at IS NULL`,
-  ).bind(now, now, profile.orgId, profile.employeeId).run();
-  return Number(result.meta.changes ?? 0);
+  const db = env.AGENT_AUDIT;
+  const barrier = db.prepare(
+    `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
+     VALUES (?, ?, ?, '', 1, ?, ?)
+     ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
+       revoked_at = MAX(browser_profile_states.revoked_at, excluded.revoked_at), updated_at = excluded.updated_at`,
+  ).bind(profile.orgId, profile.employeeId, origin ? siteRevocation(browserSite(new URL(origin).hostname)) : allRevocations, now, now);
+  // The barrier and origin revoke must commit together. The barrier keeps its timestamp
+  // after a user deliberately bootstraps a fresh sign-in on that origin.
+  const revoke = origin
+    ? db.prepare(
+      `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
+       VALUES (?, ?, ?, '', 1, ?, ?)
+       ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
+         state_ciphertext = '', revoked_at = excluded.revoked_at, updated_at = excluded.updated_at
+       WHERE browser_profile_states.revoked_at IS NULL`,
+    ).bind(profile.orgId, profile.employeeId, origin, now, now)
+    : db.prepare(
+      `UPDATE browser_profile_states SET state_ciphertext = '', revoked_at = ?, updated_at = ?
+       WHERE org_id = ? AND employee_id = ? AND revoked_at IS NULL`,
+    ).bind(now, now, profile.orgId, profile.employeeId);
+  const [, result] = await db.batch([barrier, revoke]);
+  return Number(result?.meta.changes ?? 0);
 }

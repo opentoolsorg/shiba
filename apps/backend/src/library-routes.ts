@@ -286,7 +286,10 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   }) : existingAgents;
   const visibleAgentIds = new Set(visibleAgents.map((agent) => agent.id));
   const softDeletedAgentIds = new Set(softDeletedAgents.map((agent) => agent.id));
-  const agentNames = new Map([...visibleAgents, ...softDeletedAgents].map((agent) => [agent.id, agent.config.name]));
+  // Deleted employees no longer participate in normal access resolution. Until historical
+  // access is available, only workspace owners/admins may see their run metadata.
+  const canSeeDeletedAgents = !teamScope || auth.org.workspace?.role === "owner" || auth.org.workspace?.role === "admin";
+  const agentNames = new Map([...visibleAgents, ...(canSeeDeletedAgents ? softDeletedAgents : [])].map((agent) => [agent.id, agent.config.name]));
   const routines = await readRoutines(env, auth.org.orgId);
   const automations = new Map(routines.flatMap((routine) => {
     const metadata = routineMetadata(routine);
@@ -298,7 +301,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   const state = await readRunStates(env, libraryOrchestratorNames(discovery.names, auth.userId, auth.org.orgId, env), auth.userId.trim() || ORCHESTRATOR_NAME, sharedName, teamScope, auth.org.orgId);
   if (discovery.failed || state.failed) incompleteSources.add("runs");
   truncated ||= discovery.truncated;
-  const readableRuns = teamScope ? await filterEmployeesByAccess(env, { workspaceId, userId: auth.userId }, state.runs, "view",
+  const readableRuns = teamScope ? await filterEmployeesByAccess(env, { workspaceId, userId: auth.userId }, state.runs.filter((run) => !run.customAgentId || !softDeletedAgentIds.has(run.customAgentId) || canSeeDeletedAgents), "view",
     (run) => run.customAgentId && !softDeletedAgentIds.has(run.customAgentId) ? run.customAgentId : null).catch(() => {
     incompleteSources.add("runs");
     return [];
