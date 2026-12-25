@@ -64,7 +64,7 @@ function setup() {
     mouse: { click: vi.fn(), move: vi.fn(), wheel: vi.fn() }, keyboard: { press: vi.fn(), sendCharacter: vi.fn() },
   };
   acquire.mockResolvedValue({ sessionId: "remote-1" });
-  connect.mockResolvedValue({ pages: async () => [page], targets: () => [{ ...page.target(), type: () => "page", page: async () => page }], disconnect: async () => {}, close: async () => {} });
+  connect.mockResolvedValue({ pages: async () => [page], waitForTarget: async () => ({ ...page.target(), type: () => "page", page: async () => page }), disconnect: async () => {}, close: async () => {} });
   return { env, db, objects, page };
 }
 

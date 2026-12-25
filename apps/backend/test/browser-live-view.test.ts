@@ -532,6 +532,12 @@ function rendering(initialUrl = site) {
   const browser = {
     pages: vi.fn(async () => [page]),
     targets: vi.fn(() => [original]),
+    // Like the library: it looks at the list, and again when the list changes, until its time ends.
+    waitForTarget: async (matches: (target: typeof original) => Promise<boolean>) => {
+      for (let look = 0; look < 2; look += 1)
+        for (const target of browser.targets()) if (await matches(target)) return target;
+      throw new Error("Timed out after waiting 3000ms");
+    },
     disconnect: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
   };
@@ -797,6 +803,15 @@ describe("dashboard browser access", () => {
     expect(await frame()).toEqual({ state: "paused", controlling: true, url: "", width: 800, height: 600 });
     expect(page.screenshot).not.toHaveBeenCalled();
     expect(await control("handback")).toEqual({ state: "live" });
+  });
+
+  it("keeps the browser open when the tab is not in the list while its page changes", async () => {
+    const f = fixture();
+    const { browser } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    browser.targets.mockReturnValueOnce([]);
+    expect(await f.command({ kind: "frame", actor: owner })).toMatchObject({ state: "live", image: "ZmFrZS1wbmc=" });
+    expect(browser.close).not.toHaveBeenCalled();
   });
 
   it("stops at once while a command is stuck, and the stuck command does not bring the browser back", async () => {

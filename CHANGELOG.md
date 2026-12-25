@@ -186,6 +186,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The browser of an AI employee no longer closes by itself when you look at it while its page changes.
 - A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.
 - **Settings → Archived** shows archived tasks. It offers no **Restore** for them, because Shiba cannot restore a task yet.
 - A sandbox test and an OAuth client registration with a wrong request body now get a clear 400 answer instead of a server error.

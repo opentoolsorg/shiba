@@ -52,6 +52,8 @@ const IDLE_MS = 3 * 60_000;
 const PERSON_WAIT_MS = 15 * 60_000;
 /** A dialog that opens while nothing is connected blocks its page for good. */
 const PAGE_ANSWER_MS = 10_000;
+/** How long a tab can be out of Chrome's list before it counts as closed. */
+const TAB_RETURN_MS = 3_000;
 const APPROVAL_MS = 2 * 60_000;
 const SECRET_REQUEST_MS = 2 * 60_000;
 const SECRET_PURPOSE = "browser-secret";
@@ -648,22 +650,27 @@ export class BrowserSession extends DurableObject<Env> {
     }
     try {
       let page: Page | undefined;
-      for (const target of session.targetId ? browser.targets() : []) {
-        if (
-          target.type() === "page" &&
-          (await browserTargetId(target).catch(() => undefined)) === session.targetId
-        ) {
-          const found = await within(
-            target.page().catch(() => null),
-            PAGE_ANSWER_MS,
+      // Chrome does not list a tab while its page changes, so one look is not enough to say that it is gone.
+      const target =
+        session.targetId &&
+        (await browser
+          .waitForTarget(
+            async (tab) =>
+              tab.type() === "page" &&
+              (await browserTargetId(tab).catch(() => undefined)) === session.targetId,
+            { timeout: TAB_RETURN_MS },
+          )
+          .catch(() => undefined));
+      if (target) {
+        const found = await within(
+          target.page().catch(() => null),
+          PAGE_ANSWER_MS,
+        );
+        if (found === undefined)
+          throw new BrowserCommandError(
+            "The page does not answer. Stop the browser, then open the page again.",
           );
-          if (found === undefined)
-            throw new BrowserCommandError(
-              "The page does not answer. Stop the browser, then open the page again.",
-            );
-          page = found ?? undefined;
-          break;
-        }
+        page = found ?? undefined;
       }
       if (!page) {
         await this.close(session, browser);

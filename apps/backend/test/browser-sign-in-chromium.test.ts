@@ -261,9 +261,9 @@ chromiumTest("a link to a dead host still gives the person a picture and Hand ba
     const { status, body } = await send({ kind: "frame", actor: "me" });
     expect({ status, ...body, image: Boolean(body.image) }).toEqual({ status: 200, state: "paused", controlling: true, url: "", image: true, width: 800, height: 600 });
   }, 10_000);
-  expect((await control({ action: "handback" })).body).toEqual({ state: "live" });
-  await control({ action: "stop" });
-});
+  expect((await control({ action: "handback" })).body).toEqual({ state: "live" }, 15_000);
+  await control({ action: "stop" }, 15_000);
+}, 15_000);
 chromiumTest("knows a sign-in page that asks only for the username, but not a newsletter form", async () => {
   const page = await browser!.newPage();
   const asks = async (path: string) => {
