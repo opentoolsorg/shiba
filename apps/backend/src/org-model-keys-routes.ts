@@ -188,13 +188,13 @@ export async function handleOrgModelKeys(request: Request, env: Env): Promise<Re
     }
 
     if (request.method === "PUT") {
-      let body: Record<string, unknown>;
+      let body: Record<string, unknown> | null;
       try {
         body = (await request.json()) as typeof body;
       } catch {
         return Response.json({ ok: false, error: "invalid_json" }, { status: 400 });
       }
-      if (typeof body.apiKey !== "string" || !body.apiKey.trim()) {
+      if (typeof body?.apiKey !== "string" || !body.apiKey.trim()) {
         return Response.json({ ok: false, error: "apiKey is required." }, { status: 400 });
       }
       const apiKey = body.apiKey.trim();

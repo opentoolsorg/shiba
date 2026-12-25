@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
@@ -12,6 +13,7 @@ import {
   type EmployeeLinkContext,
 } from "./employee-links";
 import { readRoomLink } from "./room-links";
+import { useTeamWorkspaceDirectory } from "./team-workspaces-client";
 
 const actor = "member@example.test";
 const workspaceId = `ws_${"a".repeat(24)}`;
@@ -44,6 +46,8 @@ const context = (patch: Partial<EmployeeLinkContext> = {}, selectedWorkspaceId =
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
 
@@ -62,7 +66,8 @@ describe("employee link selector", () => {
       `?employee=${employeeId.toUpperCase()}`,
       `?employee=${employeeId}x`,
       `?employee=${employeeId}&employee=${otherId}`,
-      `?employee=${employeeId}&workspace=personal`,
+      `?employee=${employeeId}&workspace=Personal`,
+      `?employee=${employeeId}&workspace=personal&workspace=${workspaceId}`,
       `?employee=${employeeId}&workspace=${workspaceId}&workspace=${foreignWorkspaceId}`,
     ]) expect(readEmployeeLink(search)).toBe("invalid");
   });
@@ -118,7 +123,7 @@ describe("resolving an employee link", () => {
   });
 
   it("waits for the directory, the workspace selection and the roster", () => {
-    expect(resolveEmployeeLink(link, { ...context(), directory: { ...directory(), loading: true } })).toEqual({ kind: "loading" });
+    expect(resolveEmployeeLink(link, { ...context(), directory: { ...directory(), verified: false, loading: true } })).toEqual({ kind: "loading" });
     expect(resolveEmployeeLink({ employeeId, workspaceId }, context())).toEqual({ kind: "loading" });
     expect(resolveEmployeeLink({ employeeId, workspaceId }, context({}, workspaceId))).toEqual({ kind: "found", employee });
     expect(resolveEmployeeLink(link, context({ agents: { enabled: true, loading: true, error: null, records: [] } }))).toEqual({ kind: "loading" });
@@ -133,6 +138,17 @@ describe("resolving an employee link", () => {
     expect(resolveEmployeeLink(link, context({}, foreignWorkspaceId))).toEqual({ kind: "unavailable" });
   });
 
+  it("keeps an open employee while the directory is read again, and waits for every other answer", () => {
+    const again = (patch: object = {}) => ({ ...context({}, workspaceId), directory: { ...directory(workspaceId), loading: true, ...patch } });
+    const teamLink = { employeeId, workspaceId };
+    expect(resolveEmployeeLink(teamLink, again())).toEqual({ kind: "found", employee });
+    // A first read, or a read after a refusal, has no verified answer to keep.
+    expect(resolveEmployeeLink(teamLink, again({ verified: false }))).toEqual({ kind: "loading" });
+    expect(resolveEmployeeLink(teamLink, again({ workspaces: [] }))).toEqual({ kind: "loading" });
+    expect(resolveEmployeeLink({ employeeId: otherId, workspaceId }, again())).toEqual({ kind: "loading" });
+    expect(resolveEmployeeLink(teamLink, again({ loading: false, verified: false, workspaces: [], error: "revoked" }))).toEqual({ kind: "unavailable" });
+  });
+
   it("reports a failed roster load separately from an unavailable employee", () => {
     expect(resolveEmployeeLink(link, context({ agents: { enabled: true, loading: false, error: "unavailable", records: [] } }))).toEqual({ kind: "failed" });
     expect(resolveEmployeeLink(link, context({ agents: { enabled: true, loading: false, error: "unavailable", records: [employee] } }))).toEqual({ kind: "found", employee });
@@ -145,7 +161,64 @@ describe("resolving an employee link", () => {
   });
 });
 
+describe("the open employee page", () => {
+  function Page() {
+    const teams = useTeamWorkspaceDirectory({ actorId: actor, enabled: true });
+    const target = resolveEmployeeLink({ employeeId, workspaceId }, { ...context(), directory: teams });
+    return target.kind === "found" ? createElement("textarea", { "aria-label": "Instructions" }) : createElement("p", null, target.kind);
+  }
+
+  it("keeps typed text through a reload of the team list, and closes when that reload says that access was removed", async () => {
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, workspaceId);
+    const reads: Array<(body: unknown) => void> = [];
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { reads.push((body) => resolve(Response.json(body))); })));
+    const answer = async (index: number, workspaces: unknown[]) => {
+      await waitFor(() => expect(reads.length).toBe(index + 1));
+      await act(async () => { reads[index]!({ workspaces }); });
+    };
+    render(createElement(Page));
+    expect(screen.getByText("loading")).toBeTruthy();
+    await answer(0, [workspace]);
+    const field = await screen.findByLabelText<HTMLTextAreaElement>("Instructions");
+    fireEvent.change(field, { target: { value: "half a sentence" } });
+
+    fireEvent.focus(window);
+    await waitFor(() => expect(reads.length).toBe(2));
+    expect(screen.getByLabelText("Instructions")).toBe(field);
+    await answer(1, [workspace]);
+    expect(screen.getByLabelText("Instructions")).toBe(field);
+    expect(field.value).toBe("half a sentence");
+
+    fireEvent.focus(window);
+    await answer(2, []);
+    await waitFor(() => expect(screen.getByText("unavailable")).toBeTruthy());
+    expect(screen.queryByLabelText("Instructions")).toBeNull();
+  });
+});
+
 describe("employee link route", () => {
+  it("opens a personal link from a team workspace, and only for a person who may use the personal workspace", async () => {
+    const link = { employeeId, workspaceId: "personal", section: "browser" as const };
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=personal&section=browser`);
+    expect(readEmployeeLink(window.location.search)).toEqual(link);
+    let value = directory(workspaceId);
+    const { result, rerender } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    await waitFor(() => expect(value.selectWorkspace).toHaveBeenCalledWith(""));
+    expect(resolveEmployeeLink(result.current.link, context({}, workspaceId))).toEqual({ kind: "loading" });
+    value = { ...value, selectedWorkspaceId: "" };
+    rerender();
+    await waitFor(() => expect(result.current.link).toEqual({ ...link, workspaceId: null }));
+    expect(resolveEmployeeLink(result.current.link, context())).toEqual({ kind: "found", employee });
+    expect(value.selectWorkspace).toHaveBeenCalledTimes(1);
+
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=personal`);
+    const refused = directory(workspaceId);
+    const other = renderHook(() => useEmployeeLinkRoute(actor, refused, false));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(refused.selectWorkspace).not.toHaveBeenCalled();
+    expect(resolveEmployeeLink(other.result.current.link, context({ personalAllowed: false }, workspaceId))).toEqual({ kind: "unavailable" });
+  });
+
   it("selects the linked workspace only through verified membership", async () => {
     window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=${workspaceId}`);
     const value = directory();

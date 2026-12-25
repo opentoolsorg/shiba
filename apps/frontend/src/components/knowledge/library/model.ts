@@ -14,8 +14,15 @@ export function sectionKey(section: Section): string {
   return "id" in section ? `${section.kind}:${section.id}` : section.kind;
 }
 
+/** Who made or kept a file that the person did not add. */
+export function madeBy(item: LibraryItem): string | null {
+  if (item.source.kind === "saved-file") return item.source.label;
+  if (!item.generated) return null;
+  return item.source.agentName ? `Made by ${item.source.agentName}` : "Generated";
+}
+
 export function itemText(item: LibraryItem): string {
-  return [item.title, item.description, item.mime, item.source.label, item.source.agentName, item.source.workflowName, item.folderName].filter(Boolean).join(" ").toLowerCase();
+  return [item.title, madeBy(item), item.prompt, item.description, item.mime, item.source.label, item.source.agentName, item.source.workflowName, item.folderName].filter(Boolean).join(" ").toLowerCase();
 }
 
 export function inSection(item: LibraryItem, section: Section, now: number): boolean {
@@ -33,8 +40,13 @@ export function inlineUrl(path: string): string {
 }
 
 export function imagePreview(item: LibraryItem): string | null {
-  if (!item.previewPath || item.mime === "image/svg+xml" || item.type !== "images") return null;
+  // An SVG shows only when it is a chart that Shiba drew.
+  if (!item.previewPath || (item.mime === "image/svg+xml" && !item.generated) || item.type !== "images") return null;
   return inlineUrl(item.previewPath);
+}
+
+export function videoPreview(item: LibraryItem): string | null {
+  return item.previewPath && item.mime.startsWith("video/") ? inlineUrl(item.previewPath) : null;
 }
 
 const FALLBACK_LABEL: Record<LibraryFileType, string> = { images: "IMG", documents: "DOC", code: "CODE", spreadsheets: "SHEET", "audio-video": "AV", notes: "NOTE", pages: "PAGE", results: "WORK", other: "FILE" };

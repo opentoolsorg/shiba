@@ -183,6 +183,24 @@ describe("CommandPalette", () => {
     expect(stored).not.toContain("Opened");
     expect(onOpenBot).toHaveBeenCalled();
   });
+  it("names the recent employees, settings and actions, and opens them again", async () => {
+    localStorage.setItem(`shiba:palette:recents:${workspaceId}`, JSON.stringify(["bot:fixer", "settings:account", "action:shortcuts", "task:task_1", "bot:gone"]));
+    const opened: string[] = [];
+    render(
+      <CommandPalette
+        open workspaceId={workspaceId} roomThreadOpen={false} settings={[{ id: "account", label: "Account" }]}
+        onClose={() => {}} onNewTask={() => {}} onOpenBot={(bot) => opened.push(bot.name)}
+        onOpenChat={() => {}} onOpenTask={() => {}} onOpenSettings={(id) => opened.push(id)} onOpenNeedsYou={() => {}}
+        onToggleTheme={() => {}} onOpenShortcuts={() => opened.push("shortcuts")} onInsertAgentMention={() => {}}
+        onSearchAll={() => {}} onMessageAbout={() => {}}
+      />,
+    );
+    await screen.findByRole("group", { name: "Employees" });
+    const rows = within(await screen.findByRole("group", { name: "Recent" })).getAllByRole("option");
+    expect(rows.map((row) => row.textContent)).toEqual(["Talia", "Account", "Keyboard shortcuts"]);
+    for (const row of rows) fireEvent.click(row);
+    expect(opened).toEqual(["Talia", "account", "shortcuts"]);
+  });
   it("lists matching files and notes and opens Files on select", async () => {
     const onOpenKnowledge = vi.fn();
     render(

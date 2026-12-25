@@ -1,7 +1,7 @@
 /** Local integration: real approval, executor, Git capture, ZIP and completion
  * code. Cloudflare bindings, the model CLI and Slack HTTP are test fixtures. */
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { unzipSync } from "fflate";
@@ -71,12 +71,12 @@ function sandboxFixture(root: string, empty: boolean): SandboxOps {
         options?.onOutput?.("stdout", "local fixture finished\n");
         return { stdout: "local fixture finished\n", stderr: "", exitCode: 0 };
       }
-      const stdout = execFileSync(args[0], args.slice(1).map(mapped), {
+      const done = spawnSync(args[0], args.slice(1).map(mapped), {
         cwd: options?.cwd ? mapped(options.cwd) : root,
         env: { ...process.env, ...options?.env }, maxBuffer: 2_000_000,
         timeout: options?.timeoutMs ?? 10_000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
       });
-      return { stdout, stderr: "", exitCode: 0 };
+      return { stdout: done.stdout, stderr: done.stderr, exitCode: done.status ?? 1 };
     },
   };
 }
@@ -260,7 +260,7 @@ describe("local new-ephemeral approval to archive completion integration", () =>
     const { database } = customAgentD1();
     const stored = new Map<string, Uint8Array<ArrayBuffer>>();
     const seen: string[] = [];
-    const task = async (mode: "outputs" | "storage-failure", secret?: string) => {
+    const task = async (mode: "outputs" | "storage-failure", secret?: string, work?: (folder: string, root: string) => void) => {
       vi.clearAllMocks();
       const context = fixture(mode);
       const archive = context.env.ARTIFACTS!;
@@ -286,6 +286,9 @@ describe("local new-ephemeral approval to archive completion integration", () =>
           seen.push(before);
           writeFileSync(notes, `${before}${mode};`);
           if (secret) writeFileSync(join(dirname(notes), "dump.bin"), Buffer.concat([Buffer.of(0, 255), Buffer.from(secret)]));
+          const done = await exec(command, options);
+          work?.(dirname(notes), roots.at(-1)!);
+          return done;
         }
         return exec(command, options);
       };
@@ -305,6 +308,18 @@ describe("local new-ephemeral approval to archive completion integration", () =>
     expect(await kept("U_PHASE1")).toEqual(["outputs;outputs;"]);
     expect(seen).toEqual(["", "outputs;", "outputs;", "outputs;outputs;"]);
     expect(await kept("U_OTHER")).toEqual([]);
+
+    const renamed = await task("outputs", undefined, (folder) => renameSync(join(folder, "notes.md"), join(folder, "Notes (v2).md")));
+    expect(renamed).toMatchObject({ status: "completed", summary: expect.stringMatching(/not kept for the next task: Notes \(v2\)\.md\.[\s\S]*These saved files stay[\s\S]*: notes\.md\./) });
+    const fresh = await task("outputs", undefined, (_folder, root) => {
+      const git = (...argv: string[]) => execFileSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@t.test", ...argv], { stdio: "ignore" });
+      rmSync(join(root, ".git"), { recursive: true });
+      git("init", "-q");
+      git("add", ".");
+      git("commit", "-qm", "fresh");
+    });
+    expect(fresh).toMatchObject({ status: "completed", artifactBundle: expect.anything(), summary: expect.stringContaining("The employee's saved files did not change: the changes of this task could not be read.") });
+    expect(await kept("U_PHASE1")).toEqual(["outputs;outputs;"]);
   }, 60_000);
 
   it.each(["storage-failure", "storage-rejection", "cancel-storage", "missing-config"] as const)("exposes no completion bundle after %s", async (mode) => {

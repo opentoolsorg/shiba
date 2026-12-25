@@ -187,7 +187,10 @@ export async function submitBrowserLogin(
           ),
         selector,
       );
-    if (await shows('input[type="password"]')) return "failed";
+    // After a wrong password, some sites go back to the page that asks for the username alone.
+    const usernameFields = ['[autocomplete~="username" i]', '[name="username" i]', '[name="user" i]', '[name="login" i]', '[name="identifier" i]']
+      .map((field) => `input${field}:not([readonly], :disabled)`);
+    if (await shows(['input[type="password"]', ...usernameFields].join(", "))) return "failed";
     if (!(await shows('input[autocomplete~="one-time-code"]'))) return "signed-in";
     // After a code was sent, the same field means that the site refused it.
     return last ? "failed" : "needs-code";

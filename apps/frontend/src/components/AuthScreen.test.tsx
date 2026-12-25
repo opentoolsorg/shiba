@@ -32,7 +32,7 @@ function fillSignIn(): void {
 describe("AuthScreen", () => {
   function policies(enabled = true, restricted = false, bootstrap = { ownerExists: false, requiresToken: false, requiresOwnerEmail: false, locked: false }) {
     const fetcher = vi.fn(async (url: string) => ({ ok: true,
-      json: async () => url.endsWith("invitation-policy") ? { enabled, reason: enabled ? undefined : "Invitation enrollment is currently unavailable. Contact your workspace owner." }
+      json: async () => url.endsWith("invitation-policy") ? { enabled, reason: enabled ? undefined : "You cannot create an account yet, because this Shiba cannot send the email that confirms your address. Ask the person who invited you to set up email. If you already have an account, sign in to join." }
         : url.endsWith("social-providers") ? { providers: { google: true, slack: true } }
         : url.endsWith("enrollment-status") ? { restricted, emailVerified: !restricted }
         : bootstrap }));
@@ -253,7 +253,7 @@ describe("AuthScreen", () => {
   it("keeps invitation signup disabled when verified email enrollment is unavailable", async () => {
     policies(false);
     render(<AuthScreen onSignedIn={vi.fn()} invitationToken={"c".repeat(64)} />);
-    expect(await screen.findByText(/Invitation enrollment is currently unavailable/i)).toBeTruthy();
+    expect(await screen.findByText(/Ask the person who invited you to set up email/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Create team account" }) as HTMLButtonElement).disabled).toBe(true);
     expect(signUp).not.toHaveBeenCalled();
   });

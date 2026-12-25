@@ -386,6 +386,7 @@ describe("company AI key of a team workspace", () => {
   it("refuses a value that is not a key, and says so without the value", async () => {
     const { a, call, env } = await setup();
     const owner = { as: OWNER_A, workspace: a };
+    expect((await call("PUT", "/openai", { ...owner, body: null })).status).toBe(400);
     const pasted = await call("PUT", "/openai", { ...owner, body: { apiKey: "sk-one\nsk-two" } });
     expect(pasted.status).toBe(400);
     expect(pasted.text).not.toContain("sk-one");

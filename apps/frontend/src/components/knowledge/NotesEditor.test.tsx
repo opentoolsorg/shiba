@@ -227,6 +227,42 @@ describe("NotesEditor", () => {
     expect(current.editor?.getText()).toBe("Conflicted draft");
   });
 
+  it("keeps a conflicted draft when Search targets this or another note", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      init?.method === "PATCH" ? Response.json({}, { status: 409 }) : defaultFetch(url, init));
+    const view = render(<NotesEditor libraryVisit={1} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
+    await waitFor(() => expect(current.editor?.isEditable).toBe(true));
+    await editBody("Unresolved local draft");
+    fireEvent.blur(screen.getByRole("textbox", { name: "Note title" }));
+    await screen.findByRole("button", { name: "Save draft as a copy" });
+
+    for (const [index, target] of [
+      { view: "notes", id: "note-1", scope: "personal" },
+      { view: "notes", id: "note-2", scope: "personal" },
+      { view: "notes", id: "note-2", scope: "workspace" },
+    ].entries()) {
+      queueLibraryTarget(target as Parameters<typeof queueLibraryTarget>[0]);
+      view.rerender(<NotesEditor libraryVisit={2 + index} />);
+      await act(async () => {});
+      expect(current.editor?.getText()).toBe("Unresolved local draft");
+      expect(screen.getByRole("textbox", { name: "Note title" })).toHaveProperty("value", "Plan");
+      expect(screen.getByRole("button", { name: "Save draft as a copy" })).toBeTruthy();
+    }
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/notes?scope=workspace")).toBe(false);
+  });
+
+  it("opens a clean note selected by Search in the already mounted editor", async () => {
+    const view = render(<NotesEditor libraryVisit={1} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
+    await waitFor(() => expect(current.editor?.isEditable).toBe(true));
+    queueLibraryTarget({ view: "notes", id: "note-2" });
+    view.rerender(<NotesEditor libraryVisit={2} />);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Note title" })).toHaveProperty("value", "Research"));
+    expect(fetchMock.mock.calls.filter(([url]) => url.startsWith("/api/notes?")).every(([url]) => url === "/api/notes?scope=personal")).toBe(true);
+  });
+
   it("uses the workspace scope queued by Files navigation", async () => {
     window.sessionStorage.setItem(NEW_NOTE_INTENT_KEY, "workspace");
     render(<StrictMode><NotesEditor /></StrictMode>);

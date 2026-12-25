@@ -1,4 +1,4 @@
-import type { Page } from "@cloudflare/puppeteer";
+import type { ElementHandle, Frame, Page } from "@cloudflare/puppeteer";
 import { z } from "zod";
 
 export interface BrowserSnapshotElement {
@@ -81,12 +81,23 @@ interface RawSnapshotElement extends BrowserSnapshotElement {
   selector: string;
 }
 
+/** What one document shows that can need a person. The text is only for these checks. */
+interface PersonSignals {
+  title: string;
+  text: string;
+  /** A human check that shows now, not a badge or a script that names one. */
+  challenge: boolean;
+  signIn: boolean;
+}
+
 /**
  * Browser-side extraction shared by snapshots and ref freshness checks. Keep
  * this function self-contained: puppeteer serializes it into the page.
  */
 export function browserPageMetadataInPage(
-  input: { mode: "snapshot" } | { mode: "inspect"; selector: string },
+  input: { mode: "snapshot" | "person" } | { mode: "inspect"; selector: string },
+  /** The element to inspect, when the caller already holds it. */
+  held?: Element,
 ) {
   const exactLabelLimit = 1024;
   const displayLabelLimit = 160;
@@ -97,6 +108,37 @@ export function browserPageMetadataInPage(
     const rect = element.getBoundingClientRect();
     return (
       style.visibility !== "hidden" && style.display !== "none" && rect.width > 0 && rect.height > 0
+    );
+  };
+  const words = (value: string) =>
+    value
+      .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()
+      .toLowerCase();
+  const fieldNames = (field: HTMLInputElement) => [field.name, field.id].map((v) => words(v ?? ""));
+  const fieldLabels = (field: HTMLInputElement) =>
+    [
+      field.getAttribute("aria-label"),
+      field.getAttribute("title"),
+      field.placeholder,
+      ...Array.from(field.labels ?? [], (label) => label.innerText),
+    ].map((value) => words(value ?? ""));
+  /** A field that takes a password, a code or a card number. It matches whole words only. */
+  const secretField = (element: Element) => {
+    const field = element as HTMLInputElement;
+    if (!/^(input|textarea)$/i.test(field.tagName)) return false;
+    if (/^(checkbox|radio|button|submit|reset|image|range|color|file|hidden)$/i.test(field.type))
+      return false;
+    const names = fieldNames(field);
+    return (
+      field.type === "password" ||
+      names.some((name) => /\botc\d*\b/.test(name)) ||
+      [...names, ...fieldLabels(field), words(field.autocomplete ?? "")].some((value) =>
+        /\b(password|passcode|passphrase|otp\d*|totp|mfa|2fa|cvc|cvv|cc number|cc csc)\b|\bone time (code|pin)\b|\b(verification|security|authentication|authenticator|login|log in|sign in|sms|two factor|digit) code\b|\b(?<!gift )card ?number\b/.test(
+          value,
+        ),
+      )
     );
   };
   const metadataFor = (element: Element) => {
@@ -133,8 +175,9 @@ export function browserPageMetadataInPage(
                 inputType === "search"
               ? "textbox"
               : tag);
+    // This rule only masks a field, so it is loose on purpose. `personSignals` decides who must act.
     const sensitive =
-      inputType === "password" ||
+      secretField(element) ||
       /password|passcode|otp|one-time|secret|token|card|cvc|cvv/i.test(
         `${inputType} ${inputElement.name ?? ""} ${inputElement.autocomplete ?? ""} ${rawLabel}`,
       );
@@ -160,9 +203,104 @@ export function browserPageMetadataInPage(
     };
   };
   if (input.mode === "inspect") {
-    const element = document.querySelector(input.selector);
-    return element ? metadataFor(element) : null;
+    const element = held ?? document.querySelector(input.selector);
+    if (!element) return null;
+    const active = (element.getRootNode?.() as Document | undefined)?.activeElement;
+    // A selector can name the text inside a submit button.
+    const button = element.closest?.<HTMLButtonElement>("button,input");
+    return {
+      ...metadataFor(element),
+      credential: secretField(element),
+      submits: Boolean(button?.form && /^(submit|image)$/.test(button.type)),
+      focused: Boolean(active && element.contains(active)),
+    };
   }
+  const personSignals = () => {
+    const shownText = (element: HTMLElement | null) => element?.innerText ?? "";
+    const size = (element: HTMLElement | null) => clean(shownText(element)).length;
+    const signInPage = /(^|[^a-z])(log|sign)[\s_-]?(in|on)([^a-z]|$)/i.test(
+      `${document.title} ${location.pathname}`,
+    );
+    const signInPath = /\/(log|sign)[_-]?(in|on)(\.\w+)?\/?$/i.test(location.pathname);
+    /** A small sign-in form next to the real content, such as one in the header of each page. */
+    const besideContent = (field: HTMLElement) => {
+      const rest = (box: HTMLElement) =>
+        size(document.body) -
+        size(box) -
+        Array.from(document.querySelectorAll<HTMLElement>("footer"))
+          .filter((footer) => !footer.contains(box) && !box.contains(footer))
+          .reduce((total, footer) => total + size(footer), 0);
+      for (let box = field.parentElement; box && box !== document.body; box = box.parentElement) {
+        if (box.matches("dialog,[role='dialog'],[aria-modal='true']")) return false;
+        const named = /(^|\s)((site|page|main|top|global)[_-]?)?(header|topbar|navbar|nav|masthead|sidebar|footer)(\s|$)/i.test(
+          `${box.id} ${box.getAttribute("class") ?? ""}`,
+        );
+        const landmark = box.matches("header,nav,[role='banner'],[role='navigation']");
+        const side = named || box.matches("aside,footer,[role='complementary']");
+        if (((landmark && !signInPath) || (side && !signInPage)) && rest(box) > 1) return true;
+      }
+      const form = field.closest("form");
+      return Boolean(
+        form &&
+          !signInPage &&
+          form.getBoundingClientRect().bottom + window.scrollY < 130 &&
+          rest(form) > 400,
+      );
+    };
+    const fields = Array.from(document.querySelectorAll<HTMLInputElement>("input,textarea")).filter(
+      (field) =>
+        visible(field) &&
+        !field.disabled &&
+        field.type !== "search" &&
+        !field.closest("[role='search']") &&
+        !fieldLabels(field).some((label) => /^(search|find)\b/.test(label)),
+    );
+    const asksForUsername = (field: HTMLInputElement) =>
+      /(^|\s)username(\s|$)/i.test(field.autocomplete) ||
+      (signInPage &&
+        (field.type === "email" ||
+          (field.type === "text" && /user|email|login|account|identifier/i.test(field.name))) &&
+        !/newsletter|subscribe/i.test(shownText(field.form)));
+    const solved = Array.from(
+      document.querySelectorAll<HTMLInputElement>(
+        "[name='cf-turnstile-response'],[name='g-recaptcha-response'],[name='h-captcha-response']",
+      ),
+    ).some((answer) => answer.value);
+    const widget = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        "iframe,.cf-turnstile,.g-recaptcha,.h-captcha,#px-captcha",
+      ),
+    ).some((element) => {
+      const source = element.getAttribute("src") ?? "";
+      return (
+        visible(element) &&
+        element.getBoundingClientRect().bottom + window.scrollY > 0 &&
+        !element.closest(".grecaptcha-badge") &&
+        !element.matches("button,input,[data-size='invisible']") &&
+        !/[?&#]size=invisible\b/.test(source) &&
+        (element.tagName !== "IFRAME" ||
+          /captcha|turnstile|challenges\.cloudflare\.com|arkoselabs\.com/i.test(
+            source.replace(/[?#].*$/, ""),
+          ))
+      );
+    });
+    // An article can write about these checks, so its text does not count.
+    const text = Array.from(document.querySelectorAll<HTMLElement>("article")).reduce(
+      (rest, article) => rest.replace(shownText(article), "\n"),
+      shownText(document.body),
+    );
+    return {
+      title: document.title,
+      text: text.slice(0, 4000),
+      challenge:
+        (widget && !solved) ||
+        fields.some((field) => fieldNames(field).some((name) => /\bcaptcha\b/.test(name))),
+      signIn: fields.some(
+        (field) => (secretField(field) || asksForUsername(field)) && !besideContent(field),
+      ),
+    };
+  };
+  if (input.mode === "person") return personSignals();
   const elementPath = (element: Element): string => {
     const parts: string[] = [];
     let current: Element | null = element;
@@ -205,21 +343,11 @@ export function browserPageMetadataInPage(
       };
     });
   const root = document.querySelector("article") ?? document.querySelector("main") ?? document.body;
-  const signInPage = /(^|[^a-z])(log|sign)[\s_-]?(in|on)([^a-z]|$)/i.test(
-    `${document.title} ${location.pathname}`,
-  );
   return {
     title: document.title,
     text: clean(root?.textContent ?? "").slice(0, 12000),
     elements: interactive,
-    asksForUsername: Array.from(document.querySelectorAll("input")).some(
-      (field) =>
-        visible(field) &&
-        (/(^|\s)username(\s|$)/i.test(field.autocomplete) ||
-          (signInPage &&
-            (field.type === "email" ||
-              (field.type === "text" && /user|email|login|account|identifier/i.test(field.name))))),
-    ),
+    person: personSignals(),
   };
 }
 
@@ -278,7 +406,11 @@ function rejectCookieBannerInPage() {
   return true;
 }
 
-function teachTargetInPage(x: number, y: number) {
+/** The words of `secretField` for the two functions below. They get it as an argument, because the page runs them alone. */
+const SECRET_FIELD =
+  "pass(word|code|phrase)|otp|(^|[^a-z])(otc|mfa|2fa)|one[\\s_-]?time|(verification|security|authentication|authenticator|log[\\s_-]?in|sign[\\s_-]?in|sms|factor|digit)[\\s_-]?code|card[\\s_-]?number|cc-(number|csc)";
+
+function teachTargetInPage(x: number, y: number, secretField: string) {
   const element = document.elementFromPoint(x, y);
   if (!element) return null;
   const html = element as HTMLElement;
@@ -294,6 +426,9 @@ function teachTargetInPage(x: number, y: number) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
+  const names = [input.id, input.title, input.placeholder].concat(
+    Array.from(input.labels ?? [], (item) => item.innerText),
+  );
   return {
     label,
     tag: element.tagName.toLowerCase(),
@@ -310,11 +445,13 @@ function teachTargetInPage(x: number, y: number) {
       input.type === "password" ||
       /password|passcode|otp|one-time|secret|token|card|cvc|cvv/i.test(
         `${input.type} ${input.name} ${input.autocomplete} ${label}`,
-      ),
+      ) ||
+      (/^(INPUT|TEXTAREA)$/.test(element.tagName) &&
+        new RegExp(secretField, "i").test(`${input.name} ${names.join(" ")}`)),
   };
 }
 
-function activeFieldSensitivityInPage() {
+function activeFieldSensitivityInPage(secretField: string) {
   const element = document.activeElement as HTMLInputElement | null;
   if (!element) return { sensitive: false, label: "" };
   const label = (
@@ -327,32 +464,121 @@ function activeFieldSensitivityInPage() {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
+  const names = [element.id, element.title, element.placeholder].concat(
+    Array.from(element.labels ?? [], (item) => item.innerText),
+  );
   return {
     sensitive:
       element.type === "password" ||
       /password|passcode|otp|one-time|secret|token|card|cvc|cvv/i.test(
         `${element.type} ${element.name} ${element.autocomplete} ${label}`,
-      ),
+      ) ||
+      new RegExp(secretField, "i").test(`${element.name} ${names.join(" ")}`),
     label,
   };
 }
 
-export function classifyBotCheck(title: string, text: string, url = ""): BrowserBotCheck {
-  const haystack = `${title}\n${text}\n${url}`.toLowerCase();
+/** A page that waits for a person is short. A longer page can only write about these checks. */
+const CHECK_TEXT_LIMIT = 1500;
+
+function checkLines(title: string, text: string): string {
+  if (text.replace(/\s+/g, " ").length > CHECK_TEXT_LIMIT) return title.trim();
+  return `${title}\n${text}`.replace(/’/g, "'").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").trim();
+}
+
+export function classifyBotCheck(title: string, text: string, challenge = false): BrowserBotCheck {
+  const lines = checkLines(title, text);
+  // An instruction starts a line or a sentence. "Sites ask you to solve a CAPTCHA" is not one.
+  const instruction = (words: string) =>
+    new RegExp(
+      `(^|[.!?:] )(please |to continue,? |before (you|we) continue,? )*(${words})`,
+      "im",
+    );
   const patterns: Array<[RegExp, string]> = [
     [
-      /cf-chl|cloudflare.{0,40}(challenge|verify|security check)|checking your browser/,
+      /^just a moment(\.{3}|…)?$|^checking (your browser|if the site connection is secure)|needs to review the security of your connection/im,
       "Cloudflare browser check",
     ],
-    [/captcha|recaptcha|hcaptcha|turnstile/, "CAPTCHA or Turnstile challenge"],
     [
-      /verify you are human|are you a robot|unusual traffic|bot detection/,
+      instruction(
+        "(complete|solve|finish|pass|enter|type) (the |this |a |our )?((re|h)?captcha|characters (you see|shown)|(security check|challenge|puzzle) to (continue|proceed|access))",
+      ),
+      "CAPTCHA or Turnstile challenge",
+    ],
+    [
+      instruction(
+        "(verify|verifying|confirm|prove) (that )?you( are|'re) (a )?(human|not a (ro)?bot)|are you a robot|i'm not a robot|press (&|and) hold",
+      ),
       "human verification prompt",
     ],
-    [/access denied.{0,80}(automation|bot)|automated access/, "bot access denial"],
+    [
+      /unusual traffic from your|(make|be) sure (that )?you( are|'re) not a (ro)?bot/i,
+      "human verification prompt",
+    ],
+    [/access denied.{0,80}(automation|bot)|automated access/i, "bot access denial"],
   ];
-  const reasons = patterns.flatMap(([pattern, reason]) => (pattern.test(haystack) ? [reason] : []));
-  return { suspected: reasons.length > 0, reasons, takeoverRecommended: reasons.length > 0 };
+  const reasons = patterns.flatMap(([pattern, reason]) => (pattern.test(lines) ? [reason] : []));
+  if (challenge) reasons.push("CAPTCHA or Turnstile challenge");
+  return {
+    suspected: reasons.length > 0,
+    reasons: [...new Set(reasons)],
+    takeoverRecommended: reasons.length > 0,
+  };
+}
+
+/** The page waits for a tap in an app or on a phone, and shows no field for it. */
+function asksForApproval({ title, text }: PersonSignals): boolean {
+  const lines = checkLines(title, text);
+  return (
+    /\bapprove\b.{0,60}\bon your (phone|mobile|device|tablet)\b|\bapprove (the |this |a )?(sign|log)[ -]?in request\b/i.test(
+      lines,
+    ) ||
+    (/\bcheck your (phone|mobile|device)\b|\bopen your authenticator app\b/i.test(lines) &&
+      /\b(sign|log)[ -]?in\b|\bverif|\b(2|two)-step\b/i.test(lines))
+  );
+}
+
+/** Waits for `work`, but not longer than `ms`. A page or frame can stop answering. */
+export async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(resolve, ms, undefined);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function frameSignals(frame: Frame): Promise<PersonSignals | undefined> {
+  try {
+    // The page around a CAPTCHA frame already says whether the widget shows.
+    if (/captcha|challenges\.cloudflare\.com|arkoselabs\.com/i.test(frame.url())) return undefined;
+    const element = await frame.frameElement();
+    if (!(await element?.isVisible())) return undefined;
+    return (await frame.evaluate(browserPageMetadataInPage, { mode: "person" } as const)) as PersonSignals;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a person must act, from the page itself and from the frames that show in it. */
+export async function checkForPerson(
+  page: Pick<Page, "frames" | "mainFrame">,
+  main: PersonSignals,
+): Promise<{ botCheck: BrowserBotCheck; signIn: boolean }> {
+  const frames = page
+    .frames()
+    .filter((frame) => frame !== page.mainFrame())
+    .slice(0, 12);
+  const inner = await Promise.all(frames.map((frame) => within(frameSignals(frame), 1500)));
+  const signals = [main, ...inner.filter((item) => item !== undefined)];
+  const checks = signals.map((item) => classifyBotCheck(item.title, item.text, item.challenge));
+  return {
+    botCheck: checks.find((check) => check.suspected) ?? checks[0]!,
+    signIn: signals.some((item) => item.signIn || asksForApproval(item)),
+  };
 }
 
 export async function settleBrowserPage(page: Page, timeoutMs = 2500): Promise<boolean> {
@@ -415,6 +641,20 @@ export async function verifyBrowserRefTarget(
   }
 }
 
+/** What a click or text on this one element would touch now. Unlike `sensitive` and `submitLike`, these are exact. */
+export async function inspectBrowserElement(
+  page: Pick<Page, "evaluate">,
+  element: ElementHandle<Element>,
+  selector: string,
+): Promise<{ credential: boolean; submits: boolean; focused: boolean }> {
+  const found = await page.evaluate(
+    browserPageMetadataInPage,
+    { mode: "inspect", selector } as const,
+    element,
+  );
+  return found as { credential: boolean; submits: boolean; focused: boolean };
+}
+
 export async function captureBrowserRefs(
   page: Pick<Page, "evaluate" | "title">,
   revision: number,
@@ -422,8 +662,7 @@ export async function captureBrowserRefs(
 ): Promise<{
   refs: BrowserRefMap;
   exactLabels: Record<string, string>;
-  /** The first page of a sign-in can ask for the username alone. A newsletter form must not count as one. */
-  asksForUsername: boolean;
+  person: PersonSignals;
   snapshot: Omit<
     BrowserSnapshot,
     "url" | "revision" | "settled" | "cookieBannerRejected" | "botCheck"
@@ -433,7 +672,7 @@ export async function captureBrowserRefs(
     title: string;
     text: string;
     elements: RawSnapshotElement[];
-    asksForUsername?: boolean;
+    person: PersonSignals;
   };
   const targets: Record<string, BrowserRefTarget> = {};
   const exactLabels: Record<string, string> = {};
@@ -461,14 +700,14 @@ export async function captureBrowserRefs(
   return {
     refs: { revision, targets },
     exactLabels,
-    asksForUsername: Boolean(raw.asksForUsername),
+    person: raw.person,
     snapshot: { title: redact(raw.title), text: redact(raw.text), elements },
   };
 }
 
 export async function captureTeachTarget(page: Pick<Page, "evaluate">, x: number, y: number) {
   try {
-    return (await page.evaluate(teachTargetInPage, x, y)) as {
+    return (await page.evaluate(teachTargetInPage, x, y, SECRET_FIELD)) as {
       label: string;
       tag: string;
       role: string;
@@ -481,7 +720,7 @@ export async function captureTeachTarget(page: Pick<Page, "evaluate">, x: number
 
 export async function activeFieldSensitivity(page: Pick<Page, "evaluate">) {
   try {
-    return (await page.evaluate(activeFieldSensitivityInPage)) as {
+    return (await page.evaluate(activeFieldSensitivityInPage, SECRET_FIELD)) as {
       sensitive: boolean;
       label: string;
     };

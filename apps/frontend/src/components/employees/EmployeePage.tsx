@@ -22,6 +22,7 @@ import type { EmployeeStatus } from "../../agent-status";
 import { EmployeeAvatarEditor } from "./EmployeeAvatarEditor";
 import { EmployeeStatusChip } from "./EmployeeStatusChip";
 import { EmployeeChatSection } from "./EmployeeChatSection";
+import { EmployeeComputerSection } from "./EmployeeComputerSection";
 import { EmployeeResultSection } from "./EmployeeResultSection";
 import { EmployeeSetup, FoldRow } from "./EmployeeSetup";
 import { EmployeeThreadsSection } from "./EmployeeThreadsSection";
@@ -31,16 +32,30 @@ import { useEmployeeToolPolicy } from "./useEmployeeToolPolicy";
 
 const ICON = "inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-button) text-(--muted-foreground-1) hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:size-11";
 
-type Tab = "chat" | "result" | "tasks" | "setup";
-const TAB_LABEL: Record<Tab, string> = { chat: "Chat", result: "Result", tasks: "Tasks", setup: "Setup" };
+type Tab = "chat" | "result" | "tasks" | "computer" | "setup";
+const TAB_LABEL: Record<Tab, string> = { chat: "Chat", result: "Result", tasks: "Tasks", computer: "Computer", setup: "Setup" };
 /** The section that a tab opens. */
-const TAB_SECTION: Record<Tab, EmployeeSection> = { chat: "chat", result: "result", tasks: "work", setup: "profile" };
-const SECTION_TAB: Record<EmployeeSection, Tab> = { chat: "chat", result: "result", work: "tasks", goals: "tasks", profile: "setup", tools: "setup", browser: "setup", slack: "setup", access: "setup" };
+const TAB_SECTION: Record<Tab, EmployeeSection> = { chat: "chat", result: "result", tasks: "work", computer: "browser", setup: "profile" };
+const SECTION_TAB: Record<EmployeeSection, Tab> = { chat: "chat", result: "result", work: "tasks", goals: "tasks", profile: "setup", tools: "setup", browser: "computer", slack: "setup", access: "setup" };
 
 /** From this width the chat and the panel fit beside each other. Below it, the panel takes the place of the chat. */
 const BESIDE_WIDTH = 660;
-/** From this width the panel is always open. Between the two, a button opens it. */
+/** From this width the panel is open until the person hides it. Between the two, a button opens it. */
 const WIDE_WIDTH = 880;
+
+const PANEL_HIDDEN_KEY = "shiba:employee-panel-hidden";
+
+/** Whether the person hid the panel on a wide page. This browser remembers it for every employee. */
+function usePanelHidden() {
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem(PANEL_HIDDEN_KEY) === "true"; } catch { return false; }
+  });
+  const change = (next: boolean) => {
+    setHidden(next);
+    try { localStorage.setItem(PANEL_HIDDEN_KEY, String(next)); } catch { /* Private mode: the choice lasts until the page closes. */ }
+  };
+  return [hidden, change] as const;
+}
 
 /** The room the page has. The menu and the employee list take their part of the window, so the window's own width does not say it. */
 function usePageWidth() {
@@ -104,6 +119,10 @@ export interface EmployeePageProps {
   /** Opens the exact team room handoff that owns a goal execution. */
   onOpenHandoff?: (roomId: string, handoffId: string) => void;
   runs?: readonly RetainedRun[];
+  /** The conversation that owns `runs`. */
+  runsSessionId?: string;
+  /** Opens the list of every computer. */
+  onOpenComputers?: () => void;
 }
 
 /** An opened employee belongs to the scope it was opened in. After a workspace switch it is never read or shown under the new scope, so no request pairs its id with another workspace. */
@@ -119,14 +138,14 @@ export function EmployeePage(props: EmployeePageProps): JSX.Element {
 }
 
 /**
- * The one page for an employee: the chat in the middle, and Result, Tasks and Setup at the right.
+ * The one page for an employee: the chat in the middle, and Result, Tasks, Computer and Setup at the right.
  * The section in the address says what is open, so each part has a link. Nothing here grants access,
  * credentials or approval.
  */
 function EmployeePageBody({
   employee, employees, section = "chat", status, actorId, workspaceId, workspaceName, workspaceMembers, onBack, onSelectSection, onOpenEmployee, onChat, onStartRoom, onOpenAiSettings, onEdit, onRestored, onRemoved, onChanged,
   onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, onOpenThread, threads, threadsLoading, threadsUnavailable,
-  sharedTasks = [], sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, canStartRuns, onOpenHandoff, runs = [],
+  sharedTasks = [], sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, canStartRuns, onOpenHandoff, runs = [], runsSessionId, onOpenComputers,
 }: EmployeePageProps): JSX.Element {
   const { config } = employee;
   const archived = employee.archivedAt !== undefined;
@@ -138,18 +157,20 @@ function EmployeePageBody({
   const canChat = !workspaceId || level === "chat" || level === "manage";
   const result = latestEmployeeResult(employee.id, runs, sharedTasks);
   const [page, width] = usePageWidth();
+  const [panelHidden, setPanelHidden] = usePanelHidden();
   // An archived team employee answers nobody, so its page is only the panel. A person can still read their own old chats.
   const hasChat = !workspaceId || !archived;
   const beside = hasChat && width >= BESIDE_WIDTH;
   const wide = hasChat && width >= WIDE_WIDTH;
-  const first: Tab = result ? "result" : "tasks";
+  const first: Tab = archived ? "setup" : result ? "result" : "tasks";
   const asked = SECTION_TAB[section];
-  const tab: Tab = asked === "result" && !result ? "tasks" : asked === "chat" && (wide || !hasChat) ? (archived ? "setup" : first) : asked;
+  // An archived employee opens no browser and starts no task.
+  const tab: Tab = asked === "result" && !result ? "tasks" : asked === "computer" && archived ? "setup" : asked === "chat" && ((wide && !panelHidden) || !hasChat) ? first : asked;
   const chatShown = hasChat && (tab === "chat" || beside);
   // A chat that was on screen stays in the page, so the text in its message box is not lost.
   const chatOpened = useRef(false);
   if (chatShown) chatOpened.current = true;
-  const tabs: Tab[] = [...(hasChat && !beside ? ["chat" as const] : []), ...(result ? ["result" as const] : []), "tasks", "setup"];
+  const tabs: Tab[] = [...(hasChat && !beside ? ["chat" as const] : []), ...(result ? ["result" as const] : []), "tasks", ...(archived ? [] : ["computer" as const]), "setup"];
   const [busy, setBusy] = useState<"chat" | "room" | "lifecycle" | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -192,7 +213,7 @@ function EmployeePageBody({
         </div>
       </div>
       {archived && onRestored && canManage ? <button type="button" className={PRIMARY} disabled={busy !== null} onClick={() => void restore()}>{busy === "lifecycle" ? "Restoring…" : "Restore employee"}</button> : null}
-      {beside && !wide ? <button type="button" aria-expanded={tab !== "chat"} onClick={() => onSelectSection(tab === "chat" ? TAB_SECTION[first] : "chat")} className={`${ACTION} gap-1.5`}>
+      {beside ? <button type="button" aria-expanded={tab !== "chat"} onClick={() => { if (wide) setPanelHidden(tab !== "chat"); onSelectSection(tab === "chat" ? TAB_SECTION[first] : "chat"); }} className={`${ACTION} gap-1.5`}>
         <PanelRight className="size-4" aria-hidden="true" />{tab === "chat" ? "Show details" : "Hide details"}
       </button> : null}
       {archived && !(onRemoved && canManage) ? null : <Menu>
@@ -238,6 +259,7 @@ function EmployeePageBody({
               />
             </FoldRow>
           </div> : null}
+          {tab === "computer" ? <EmployeeComputerSection employee={employee} workspaceId={workspaceId} level={level} runs={runs} runsSessionId={runsSessionId} onOpenComputers={onOpenComputers} /> : null}
           {tab === "setup" ? <EmployeeSetup employee={employee} employees={employees} section={section} onSelectSection={onSelectSection} level={level} policy={policy} actorId={actorId}
             workspaceId={workspaceId} workspaceName={workspaceName} workspaceMembers={workspaceMembers} manageGrants={access.status === "ready" && access.level === "manage" ? access.grants : undefined}
             onAccessChange={refreshAccess} onOpenEmployee={onOpenEmployee} onOpenToolPolicy={onOpenToolPolicy}

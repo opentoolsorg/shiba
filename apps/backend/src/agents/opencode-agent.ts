@@ -778,16 +778,19 @@ export class OpenCodeAgent extends AIChatAgent<Env> {
     ref: EmployeeFilesRef, changes: EmployeeFileChanges | undefined, runId: string, signal: AbortSignal | undefined,
   ): Promise<string | undefined> {
     const lost = "The employee's saved files did not change:";
-    if (!changes) return `${lost} the changes of this task could not be read.`;
+    if (!changes || changes.problem) return `${lost} ${changes?.problem ?? "the changes of this task could not be read."}`;
     try {
       await saveEmployeeFiles(this.env, ref, changes, runId, signal);
     } catch (error) {
       log.warn("employee_files_not_saved", { runId, error: error instanceof Error ? error.message : String(error) });
       return `${lost} ${error instanceof EmployeeFilesError ? error.message : "the save failed."}`;
     }
-    return changes.skipped.length > 0
-      ? `These files were not kept for the next task: ${changes.skipped.slice(0, 5).join(", ")}. A link, a hidden or unusual name, or a file over 1 MB cannot be kept.`
-      : undefined;
+    const some = (paths: string[]) => `${paths.slice(0, 5).join(", ")}${paths.length > 5 ? " and more" : ""}`;
+    const notes = [
+      ...(changes.skipped.length > 0 ? [`These files were not kept for the next task: ${some(changes.skipped)}. An employee cannot keep a link, a hidden or unusual name, a file that Git ignores, a Git repository or a file over 1 MB.`] : []),
+      ...(changes.held.length > 0 ? [`These saved files stay, because it is not certain that the task wanted to delete them: ${some(changes.held)}. You can remove them under Saved files.`] : []),
+    ];
+    return notes.length > 0 ? notes.join("\n\n") : undefined;
   }
 
   /** T68: set once the run's sealed env opens; every safeText output passes through it. */

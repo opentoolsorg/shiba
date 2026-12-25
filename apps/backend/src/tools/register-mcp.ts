@@ -8,15 +8,15 @@ import type { ToolCallContext, ToolRegistry } from "../mcp-gateway.js";
 import { registerAskUserTool } from "./ws08-ask-user.js";
 import { registerAskUiTool } from "./ask-ui.js";
 import { registerKnowledgeSearchTool } from "../knowledge/knowledge-tool.js";
-import { browserClick, browserOpen, browserRead, browserScreenshot, browserToolError, browserType } from "./browser.js";
+import { browserClick, browserOpen, browserRead, browserRunSteps, browserScreenshot, browserSnapshot, browserToolError, browserType, selectorIsCredential } from "./browser.js";
 import { loginIdSchema } from "./browser-logins.js";
 import { videoCapability, videoInputSchema } from "./video-gen.js";
 import { generateImage } from "./image-gen.js";
 import { imageInputSchema } from "./image-models.js";
 import { WEB_SEARCH_DESCRIPTION, runWebSearch, webSearchConfigured, webSearchInputSchema, webSearchInputShape, webSearchQueries } from "./web-search.js";
-import type { BrowserSnapshot } from "./browser-page.js";
+import { browserStepsSchema, type BrowserSnapshot } from "./browser-page.js";
 import type { BrowserProfileRef } from "./browser-profiles.js";
-import { employeeBrowserKey } from "./browser-sessions.js";
+import { browserCommand, employeeBrowserKey } from "./browser-sessions.js";
 import { DEFAULT_WEB_SEARCH_BUDGET, incrementToolUsage } from "./tool-usage-store.js";
 
 function jsonResult(payload: Record<string, unknown>): CallToolResult {
@@ -28,15 +28,23 @@ function runIdFromArgs(args: Record<string, unknown>, ctxRunId?: string): string
   return ctxRunId?.trim() || "mcp-session";
 }
 
+/** Owns a browser that `/api/employee-tools/:id/call` opened, because that call has no conversation. */
+const DIRECT_CALL_OWNER = "direct-call";
+
 /** The browser of one call. An employee has one browser, and the conversation that opened it owns it. */
-function browserFor(ctx: ToolCallContext, args: Record<string, unknown>): { key: string; owner?: string; profile?: BrowserProfileRef } {
+function browserFor(ctx: ToolCallContext, args: Record<string, unknown>): { key: string; owner?: string; profile?: BrowserProfileRef; approved?: true } {
   const { principal, employeeContext } = ctx;
   const orgId = principal.orgId ?? "self-hosted";
   if (employeeContext?.orgId !== orgId) {
     return { key: JSON.stringify(["mcp", orgId, principal.principal, runIdFromArgs(args, principal.principal)]) };
   }
   const profile = { orgId, employeeId: employeeContext.employeeId };
-  return { key: employeeBrowserKey(profile, principal.principal), owner: employeeContext.conversationId, profile };
+  return {
+    key: employeeBrowserKey(profile, principal.principal),
+    owner: employeeContext.conversationId ?? DIRECT_CALL_OWNER,
+    profile,
+    ...(employeeContext.approved ? { approved: true } : {}),
+  };
 }
 
 /** Gives an employee a link to send when its page needs a person. */
@@ -48,7 +56,7 @@ function askPerson(env: Env, profile: BrowserProfileRef | undefined, snapshot: B
     const url = new URL("/custom-agents/", dashboardOrigin(env));
     const workspaceId = profile.orgId.replace(/^team:/, "");
     url.searchParams.set("employee", profile.employeeId);
-    if (isTeamWorkspaceId(workspaceId)) url.searchParams.set("workspace", workspaceId);
+    url.searchParams.set("workspace", isTeamWorkspaceId(workspaceId) ? workspaceId : "personal");
     url.searchParams.set("section", "browser");
     link = url.href;
   } catch {
@@ -149,7 +157,7 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const browser = browserFor(ctx, args);
-        const clicked = await browserClick(env, browser, String(args.selector ?? ""));
+        const clicked = await browserClick(env, browser, String(args.selector ?? ""), { approved: browser.approved });
         return jsonResult({ ok: true, ...askPerson(env, browser.profile, clicked.snapshot), ...clicked });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -168,7 +176,10 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
     async (args, ctx) => {
       try {
         const browser = browserFor(ctx, args);
-        const typed = await browserType(env, browser, String(args.selector ?? ""), String(args.text ?? ""));
+        const selector = String(args.selector ?? "");
+        // An approval covers the click or the text, never a password: a person types that through Take over.
+        if (selectorIsCredential(selector)) throw new Error("Credential fields require saved sign-in or direct human takeover.");
+        const typed = await browserType(env, browser, selector, String(args.text ?? ""), { approved: browser.approved });
         return jsonResult({ ok: true, ...askPerson(env, browser.profile, typed.snapshot), ...typed });
       } catch (error) {
         return jsonResult({ ok: false, ...browserToolError(error) });
@@ -240,6 +251,66 @@ export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): vo
         ...browserRunSchema,
         ...imageInputSchema.shape,
       },
+      annotations: { readOnlyHint: false },
+    },
+  );
+}
+
+/** Browser tools for employee dispatch only. `/mcp` cannot supply the approval that a batch of steps needs. */
+export function registerEmployeeBrowserTools(registry: ToolRegistry, env: Env): void {
+  registry.registerTool(
+    "browser_snapshot",
+    "api:read",
+    async (args, ctx) => {
+      try {
+        const browser = browserFor(ctx, args);
+        const taken = await browserSnapshot(env, browser);
+        return jsonResult({ ok: true, ...askPerson(env, browser.profile, taken.snapshot), ...taken });
+      } catch (error) {
+        return jsonResult({ ok: false, ...browserToolError(error) });
+      }
+    },
+    {
+      description: "List the text and controls of the open page, with fresh element references for browser_run_steps.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+  );
+
+  registry.registerTool(
+    "browser_run_steps",
+    "sandbox:exec",
+    async (args, ctx) => {
+      try {
+        const browser = browserFor(ctx, args);
+        if (!browser.approved) throw new Error("browser_run_steps requires human approval.");
+        const ran = await browserRunSteps(env, browser, args.steps);
+        return jsonResult({ ok: true, ...askPerson(env, browser.profile, ran.snapshot), ...ran });
+      } catch (error) {
+        return jsonResult({ ok: false, ...browserToolError(error) });
+      }
+    },
+    {
+      description: "Run 1-12 clicks, text inputs, keys and waits on fresh snapshot references. Never use it for credentials.",
+      inputSchema: { steps: browserStepsSchema },
+      annotations: { readOnlyHint: false },
+    },
+  );
+
+  registry.registerTool(
+    "browser_close",
+    "api:write",
+    async (args, ctx) => {
+      try {
+        const closed = await browserCommand<{ closed: boolean }>(env, browserFor(ctx, args), { kind: "close" });
+        return jsonResult({ ok: true, closed: closed.closed });
+      } catch (error) {
+        return jsonResult({ ok: false, ...browserToolError(error) });
+      }
+    },
+    {
+      description: "Close the browser when the work is done, so another conversation can use it. Saved sign-ins stay. Do not close it while a person is asked to help.",
+      inputSchema: {},
       annotations: { readOnlyHint: false },
     },
   );
