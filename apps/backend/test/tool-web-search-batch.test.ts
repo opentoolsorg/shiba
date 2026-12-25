@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { runWebSearch, tavilyCountryName } from "../src/tools/web-search.js";
+import { heldTimeLimit, stalledAnswer } from "./fixtures/stalled-service.js";
 
 const key = "partial-batch-key";
 
@@ -24,6 +25,29 @@ describe("web_search batch resilience", () => {
     expect(result.ok).toBe(false);
     expect(result.errors).toHaveLength(2);
     expect(JSON.stringify(result)).not.toContain(key);
+  });
+
+  it.each(["tavily", "exa", "brave"])("ends a %s query that does not answer and keeps the other results", async (provider) => {
+    const limit = heldTimeLimit();
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {
+      if (`${url}${String(init?.body)}`.includes("slow")) {
+        setImmediate(limit.end);
+        return stalledAnswer(init, "body");
+      }
+      const rows = [{ title: "alpha", url: "https://alpha.example.com/a" }];
+      return Response.json({ results: rows, web: { results: rows } });
+    }));
+    try {
+      const env = { WEB_SEARCH_API_KEY: key, WEB_SEARCH_PROVIDER: provider };
+      const result = await runWebSearch(env, { query: ["alpha", "slow"] });
+      expect(result.ok).toBe(true);
+      expect(result.results?.map((row) => row.query)).toEqual(["alpha"]);
+      expect(result.errors).toEqual([{ query: "slow", error: "Web search did not answer within 15 seconds." }]);
+      expect(limit.timeout).toHaveBeenCalledWith(15_000);
+    } finally {
+      vi.unstubAllGlobals();
+      limit.timeout.mockRestore();
+    }
   });
 
   it("sends Tavily a country name instead of an ISO code, and omits an unknown one", async () => {

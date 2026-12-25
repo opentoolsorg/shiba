@@ -15,9 +15,10 @@ vi.mock("agents/routing", () => ({ getAgentByName: async () => ({ fetch: async (
 
 import { handleWorkspaceBilling } from "../src/workspace-billing-routes.js";
 import {
-  creditedMicroUsd, debitedMicroUsd, listLedgerEntries, readCreditState, recordRunDebit, syncPendingSpend, verifyStripeSignature, findTopUp,
+  creditedMicroUsd, debitedMicroUsd, listLedgerEntries, readCreditState, recordRunDebit, stripeGet, syncPendingSpend, verifyStripeSignature, findTopUp,
 } from "../src/workspace-billing.js";
 import { personalBillingSubject } from "../src/billing-subject.js";
+import { heldTimeLimit, stalledAnswer } from "./fixtures/stalled-service.js";
 
 interface D1Runtime { getD1Database(name: string): Promise<D1Database>; dispose(): Promise<void> }
 let runtime: D1Runtime;
@@ -236,6 +237,38 @@ describe("workspace credits", () => {
     const response = await handleWorkspaceBilling(dashboard("/api/billing"), env({ STRIPE_WEBHOOK_SECRET: "" }));
     expect(await response!.json()).toMatchObject({ billing: { enabled: false, missing: ["STRIPE_WEBHOOK_SECRET"], exhausted: false } });
     expect((await handleWorkspaceBilling(dashboard("/api/billing/checkout", { method: "POST", body: JSON.stringify({ amountUsd: 10 }) }), env({ STRIPE_SECRET_KEY: "" })))!.status).toBe(503);
+  });
+
+  it.each(["headers", "body"] as const)("reports a Stripe time limit before the %s arrive, and sends the write once", async (part) => {
+    const limit = heldTimeLimit();
+    const send = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/customers")) return Response.json({ id: "cus_1" });
+      queueMicrotask(limit.end);
+      return stalledAnswer(init, part);
+    });
+    vi.stubGlobal("fetch", send);
+    try {
+      const response = await handleWorkspaceBilling(dashboard("/api/billing/checkout", { method: "POST", body: JSON.stringify({ amountUsd: 25 }) }), env());
+      expect(response!.status).toBe(502);
+      expect(await response!.json()).toEqual({ error: "Stripe did not answer in time. Try again.", code: "timeout" });
+      expect(send.mock.calls.filter(([url]) => String(url).endsWith("/checkout/sessions"))).toHaveLength(1);
+      expect(limit.timeout).toHaveBeenCalledWith(20_000);
+    } finally {
+      limit.timeout.mockRestore();
+    }
+  });
+
+  it("puts a time limit on Stripe reads", async () => {
+    const limit = heldTimeLimit();
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => {
+      queueMicrotask(limit.end);
+      return stalledAnswer(init, "body");
+    }));
+    try {
+      await expect(stripeGet(env(), "checkout/sessions", { status: "open" })).rejects.toMatchObject({ code: "timeout" });
+    } finally {
+      limit.timeout.mockRestore();
+    }
   });
 
   it("refuses cross-origin mutations", async () => {

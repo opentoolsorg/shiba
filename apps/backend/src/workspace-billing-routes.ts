@@ -38,7 +38,8 @@ const ROLES_WHO_BUY = new Set(["owner", "admin"]);
 
 function billingError(error: unknown): Response {
   if (error instanceof StripeRequestError) {
-    return Response.json({ error: "Stripe rejected the request.", code: error.code }, { status: 502 });
+    const message = error.code === "timeout" ? "Stripe did not answer in time. Try again." : "Stripe rejected the request.";
+    return Response.json({ error: message, code: error.code }, { status: 502 });
   }
   throw error;
 }

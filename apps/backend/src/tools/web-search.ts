@@ -25,6 +25,7 @@ export interface WebSearchResponse {
 
 const MAX_QUERY_LENGTH = 500;
 const MAX_RESULTS = 8;
+const SEARCH_TIMEOUT_MS = 15_000;
 export const MAX_BATCHED_QUERIES = 5;
 
 const domainPattern = /^-?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
@@ -134,10 +135,11 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-async function searchTavily(apiKey: string, query: string, options: SearchOptions, maxResults: number): Promise<WebSearchResult[]> {
+async function searchTavily(apiKey: string, query: string, options: SearchOptions, maxResults: number, signal: AbortSignal): Promise<WebSearchResult[]> {
   const domains = splitDomains(options.domains);
   const response = await fetch("https://api.tavily.com/search", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       api_key: apiKey,
@@ -158,13 +160,14 @@ async function searchTavily(apiKey: string, query: string, options: SearchOption
   }));
 }
 
-async function searchExa(apiKey: string, query: string, options: SearchOptions, maxResults: number): Promise<WebSearchResult[]> {
+async function searchExa(apiKey: string, query: string, options: SearchOptions, maxResults: number, signal: AbortSignal): Promise<WebSearchResult[]> {
   const domains = splitDomains(options.domains);
   const startPublishedDate = options.recency
     ? new Date(Date.now() - RECENCY_DAYS[options.recency] * 86_400_000).toISOString()
     : undefined;
   const response = await fetch("https://api.exa.ai/search", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", "x-api-key": apiKey },
     body: JSON.stringify({
       query,
@@ -185,7 +188,7 @@ async function searchExa(apiKey: string, query: string, options: SearchOptions, 
   }));
 }
 
-async function searchBrave(apiKey: string, query: string, options: SearchOptions, maxResults: number): Promise<WebSearchResult[]> {
+async function searchBrave(apiKey: string, query: string, options: SearchOptions, maxResults: number, signal: AbortSignal): Promise<WebSearchResult[]> {
   const domains = splitDomains(options.domains);
   const operators = [
     domains.include.length ? `(${domains.include.map((domain) => `site:${domain}`).join(" OR ")})` : "",
@@ -196,7 +199,7 @@ async function searchBrave(apiKey: string, query: string, options: SearchOptions
   url.searchParams.set("count", String(maxResults));
   if (options.recency) url.searchParams.set("freshness", { day: "pd", week: "pw", month: "pm", year: "py" }[options.recency]);
   if (options.country) url.searchParams.set("country", options.country.toUpperCase());
-  const response = await fetch(url, { headers: { Accept: "application/json", "X-Subscription-Token": apiKey } });
+  const response = await fetch(url, { headers: { Accept: "application/json", "X-Subscription-Token": apiKey }, signal });
   if (!response.ok) throw new Error(`Brave search failed (${response.status}).`);
   const body = (await response.json()) as { web?: { results?: Array<{ title?: string; url?: string; description?: string; page_age?: string }> } };
   return (body.web?.results ?? []).map((row) => ({
@@ -215,6 +218,7 @@ const PROVIDERS = { tavily: searchTavily, exa: searchExa, brave: searchBrave } a
 export async function runWebSearch(
   env: Pick<Env, "WEB_SEARCH_API_KEY" | "WEB_SEARCH_PROVIDER">,
   input: string | WebSearchInput,
+  stop?: AbortSignal,
 ): Promise<WebSearchResponse> {
   const parsed = webSearchInputSchema.safeParse(typeof input === "string" ? { query: input } : input);
   if (!parsed.success) {
@@ -229,9 +233,18 @@ export async function runWebSearch(
   const provider = resolveProvider(env);
   const maxResults = parsed.data.maxResults ?? MAX_RESULTS;
   const domains = splitDomains(parsed.data.domains);
+  const timeout = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
+  const signal = stop ? AbortSignal.any([stop, timeout]) : timeout;
   try {
-    const settled = await Promise.allSettled(queries.map(async (query) =>
-      (await PROVIDERS[provider](apiKey, query, parsed.data, maxResults)).slice(0, maxResults).map((row) => ({ ...row, query }))));
+    const settled = await Promise.allSettled(queries.map(async (query) => {
+      try {
+        return (await PROVIDERS[provider](apiKey, query, parsed.data, maxResults, signal)).slice(0, maxResults).map((row) => ({ ...row, query }));
+      } catch (error) {
+        if (stop?.aborted) throw new Error("Web search was stopped.");
+        if (timeout.aborted) throw new Error(`Web search did not answer within ${SEARCH_TIMEOUT_MS / 1000} seconds.`);
+        throw error;
+      }
+    }));
     const scrub = (error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       return redactSecrets(message.split(apiKey).join("[redacted]"));

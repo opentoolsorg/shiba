@@ -9,6 +9,7 @@ import type { WebhookQueueMessage } from "./types.js";
 export const WEBHOOK_MAX_ATTEMPTS = 8;
 const BACKOFF_BASE_MS = 5_000;
 const BACKOFF_MAX_MS = 3_600_000;
+const DELIVERY_TIMEOUT_MS = 10_000;
 
 export function webhookBackoffMs(attempt: number): number {
   const exp = Math.min(attempt, 10);
@@ -40,16 +41,17 @@ export async function executeWebhookDelivery(env: Env, message: WebhookQueueMess
   const signature = await signWebhookPayload(secret, body, ts);
   const headers = buildDeliveryHeaders(signature, delivery.id, delivery.event);
   let response: Response;
+  let responseText: string;
   try {
     // A saved address can be older than the rule that refuses it now.
     const destination = validateWebhookDestination(sub.url);
     if (!destination.ok) throw new Error(destination.reason);
-    response = await fetch(sub.url, { method: "POST", headers, body });
+    response = await fetch(sub.url, { method: "POST", headers, body, signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) });
+    responseText = (await response.text()).slice(0, 2048);
   } catch (error) {
     const detail = redactSecrets(error instanceof Error ? error.message : String(error));
     return handleFailure(env, delivery.id, message.attempt, null, detail);
   }
-  const responseText = (await response.text()).slice(0, 2048);
   if (response.ok) {
     await updateDeliveryAttempt(env, delivery.id, {
       status: "delivered",

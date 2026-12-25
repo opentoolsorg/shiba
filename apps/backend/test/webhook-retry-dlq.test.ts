@@ -4,6 +4,7 @@ import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import type { Env } from "../src/env.js";
 import { createWebhookSubscription, getDelivery, insertDelivery } from "../src/webhooks/store.js";
 import { executeWebhookDelivery, WEBHOOK_MAX_ATTEMPTS } from "../src/webhooks/deliver.js";
+import { heldTimeLimit, stalledAnswer } from "./fixtures/stalled-service.js";
 
 describe("webhook retry and DLQ", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -36,6 +37,31 @@ describe("webhook retry and DLQ", () => {
     }
     const terminal = await getDelivery(env, row.id);
     expect(terminal?.status).toBe("dead_letter");
+  });
+
+  it.each(["headers", "body"] as const)("queues a retry when the time limit ends before the %s arrive", async (part) => {
+    const db = customAgentD1();
+    db.sqlite.exec(readFileSync(new URL("../migrations/0054_webhooks.sql", import.meta.url), "utf8"));
+    const queued = vi.fn(async (_message: unknown) => undefined);
+    const env = { AGENT_AUDIT: db.database, MODEL_CREDENTIAL_KEY: "a".repeat(64), WEBHOOK_QUEUE: { send: queued } } as unknown as Env;
+    const limit = heldTimeLimit();
+    const send = vi.fn((_url: string, init?: RequestInit) => {
+      queueMicrotask(limit.end);
+      return stalledAnswer(init, part);
+    });
+    vi.stubGlobal("fetch", send);
+    try {
+      const { subscription } = await createWebhookSubscription(env, { url: "https://public.example.com/hook", events: ["run.completed"] });
+      const row = await insertDelivery(env, { subscriptionId: subscription.id, event: "run.completed", payload: { sample: true } });
+      expect(await executeWebhookDelivery(env, { deliveryId: row.id, subscriptionId: subscription.id, attempt: 2 })).toBe("retry");
+      expect(await getDelivery(env, row.id)).toMatchObject({ status: "pending", attempt: 3, response_body: expect.stringContaining("timeout") });
+      expect(queued).toHaveBeenCalledWith(expect.objectContaining({ body: { deliveryId: row.id, subscriptionId: subscription.id, attempt: 3 } }));
+      // The receiver may have done the work already, so a repeat carries the same id.
+      expect(new Headers(send.mock.calls[0]?.[1]?.headers).get("x-shiba-delivery-id")).toBe(row.id);
+      expect(limit.timeout).toHaveBeenCalledWith(10_000);
+    } finally {
+      limit.timeout.mockRestore();
+    }
   });
 
   it("does not send to a private address that was saved before the rule refused it", async () => {

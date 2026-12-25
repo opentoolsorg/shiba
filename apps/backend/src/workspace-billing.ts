@@ -19,6 +19,7 @@ export type BillingEnv = Pick<Env, "AGENT_AUDIT" | "STRIPE_SECRET_KEY" | "STRIPE
   | "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS" | "STRIPE_PRICE_STARTER" | "STRIPE_PRICE_BUSINESS" | "STRIPE_PRICE_SCALE">;
 
 const STRIPE_API = "https://api.stripe.com/v1";
+const STRIPE_TIMEOUT_MS = 20_000;
 const MICRO = 1_000_000;
 /** How long a published in-flight cost stays believable without a sweep. */
 export const PENDING_TTL_MS = 7_200_000;
@@ -66,34 +67,35 @@ function appendForm(form: URLSearchParams, key: string, value: unknown): void {
   }
 }
 
-/** One form-encoded POST to the Stripe API. Errors carry Stripe's code only, never the request. */
+/** Errors carry Stripe's code only, never the request. After `timeout`, a write may still have happened. */
+async function stripeRequest<T>(url: string, init: RequestInit): Promise<T> {
+  const signal = AbortSignal.timeout(STRIPE_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(url, { ...init, signal });
+  } catch {
+    throw signal.aborted ? new StripeRequestError(504, "timeout") : new StripeRequestError(502, "unreachable");
+  }
+  const body = await response.json().catch(() => {
+    if (signal.aborted) throw new StripeRequestError(504, "timeout");
+    return null;
+  }) as { error?: { code?: string; type?: string } } | null;
+  if (!response.ok) throw new StripeRequestError(response.status, body?.error?.code ?? body?.error?.type ?? "request_failed");
+  return body as T;
+}
+
+/** One form-encoded POST to the Stripe API. */
 export async function stripePost<T>(env: Pick<Env, "STRIPE_SECRET_KEY">, path: string, params: Record<string, unknown>, idempotencyKey?: string): Promise<T> {
   const form = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) appendForm(form, key, value);
   const headers = new Headers({ authorization: `Bearer ${env.STRIPE_SECRET_KEY?.trim() ?? ""}`, "content-type": "application/x-www-form-urlencoded" });
   if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
-  let response: Response;
-  try {
-    response = await fetch(`${STRIPE_API}/${path}`, { method: "POST", headers, body: form });
-  } catch {
-    throw new StripeRequestError(502, "unreachable");
-  }
-  const body = await response.json().catch(() => null) as { error?: { code?: string; type?: string } } | null;
-  if (!response.ok) throw new StripeRequestError(response.status, body?.error?.code ?? body?.error?.type ?? "request_failed");
-  return body as T;
+  return stripeRequest<T>(`${STRIPE_API}/${path}`, { method: "POST", headers, body: form });
 }
 
 export async function stripeGet<T>(env: Pick<Env, "STRIPE_SECRET_KEY">, path: string, query: Record<string, string>): Promise<T> {
   const headers = new Headers({ authorization: `Bearer ${env.STRIPE_SECRET_KEY?.trim() ?? ""}` });
-  let response: Response;
-  try {
-    response = await fetch(`${STRIPE_API}/${path}?${new URLSearchParams(query).toString()}`, { method: "GET", headers });
-  } catch {
-    throw new StripeRequestError(502, "unreachable");
-  }
-  const body = await response.json().catch(() => null) as { error?: { code?: string; type?: string } } | null;
-  if (!response.ok) throw new StripeRequestError(response.status, body?.error?.code ?? body?.error?.type ?? "request_failed");
-  return body as T;
+  return stripeRequest<T>(`${STRIPE_API}/${path}?${new URLSearchParams(query).toString()}`, { method: "GET", headers });
 }
 
 /** Stripe-Signature: `t=<unix>,v1=<hex hmac-sha256 of "t.payload">`, within a five-minute window. */
