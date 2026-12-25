@@ -7,7 +7,7 @@ import {
   type ChromeBrowserResult,
 } from "@shiba/shared";
 import { Effect } from "effect";
-import { runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
+import { RunFailure, runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import type { Env } from "../env.js";
 import { browserCommand, chromeBrowserKey } from "./browser-sessions.js";
 import { selectorRequiresSubmitApproval } from "./browser-url.js";
@@ -90,6 +90,8 @@ export async function executeChromeBrowserCommand(
   options: { signal?: AbortSignal } = {},
 ): Promise<ChromeBrowserResult> {
   const input = validateChromeBrowserInput(rawInput);
+  // An already stopped chat must not enter the uninterruptible enqueue step.
+  if (options.signal?.aborted) throw new RunFailure("cancelled", "interrupted");
   if (input.action === "stop") {
     return browserCommand<ChromeBrowserResult>(env, chromeBrowserKey(threadName), { kind: "chrome-enqueue", actor, runId: threadName, input });
   }
