@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { entryRouteKey, getCollectionUrl, getVersionStatus, getVisibleEntries, isDiscoverable } from '@cloudflare/nimbus-docs/runtime';
+import { entryRouteKey, isDiscoverable } from '@cloudflare/nimbus-docs/runtime';
 import { getPublishedPosts } from '../lib/journal';
 import { pageCount, pageHref } from '../lib/blog-listing';
 import { FEATURES, INDUSTRIES, RESEARCH_GUIDES } from '../data/marketing-catalogs';
@@ -73,14 +73,8 @@ export async function GET() {
 			path: `/${entryRouteKey(d.id)}/`.replace(/\/+/g, '/'),
 		});
 	}
-	const apiRoot = await getCollectionUrl('api');
-	for (const entry of await getVisibleEntries(['api'])) {
-		const status = entry.data.version ? await getVersionStatus(`api@${entry.data.version}`) : null;
-		if (!isDiscoverable(entry) || status?.isHidden) continue;
-		entries.push({
-			path: `${apiRoot}/${entryRouteKey(entry.id)}/`.replace(/\/+/g, '/'),
-		});
-	}
+	// Only the API home, which links to every operation page. The sitemap asks for the pages that explain the product.
+	entries.push({ path: '/reference/api/' });
 
 	const unique = new Map<string, string | undefined>();
 	for (const e of entries) if (!e.path.startsWith('/404') && !unique.has(e.path)) unique.set(e.path, e.lastmod);
