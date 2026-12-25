@@ -88,8 +88,9 @@ test("an install keeps the container name that its Worker already uses", () => {
   assert.equal(config.exports.Sandbox!.container, "shiba-ai-coworker-sandbox");
 });
 
-test("an install and a preview keep the Worker logs and their privacy settings", () => {
+test("an install and a preview keep the Worker logs and their privacy settings, and find their own place", () => {
   for (const config of [selfHost(), preview()]) {
+    assert.deepEqual(config.placement, { mode: "smart" });
     assert.deepEqual(config.observability, { redact_query_string: true, logs: { enabled: true, invocation_logs: false } });
   }
 });

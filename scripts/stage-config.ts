@@ -213,6 +213,8 @@ export function stageConfig(base: WranglerConfig, input: StageConfigInput): Wran
     keep_vars: false,
     workers_dev: deployment.usesWorkersDev,
     preview_urls: false,
+    // The committed region is where the hosted database runs. The database of another stage can be anywhere.
+    placement: { mode: "smart" },
     ...(deployment.usesWorkersDev ? {} : { routes: [{ pattern: deployment.workerHost, custom_domain: true }] }),
     ...(preview || locked ? { triggers: { crons: [] } } : {}),
     ...(preview || locked ? {} : { send_email }),
