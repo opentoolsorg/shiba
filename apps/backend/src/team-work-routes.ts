@@ -1,6 +1,7 @@
 import { authorizeCollaborationAction, isTeamWorkspaceId, runApprovalInput, runInputHash, sanitizeCustomAgentSlug, type DelegatedRun, type OnboardingStatus, type PendingApproval, type WorkspaceTaskPatch } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { z } from "zod";
+import { handleApprovals } from "./approvals-routes.js";
 import { isCollaborationContextCurrent } from "./collaboration-context.js";
 import { handleCollaborationApproval } from "./collaboration-approval-routes.js";
 import { collaborationExecutorIdentity, type CollaborationExecutorIdentity } from "./collaboration-executor.js";
@@ -493,6 +494,17 @@ async function readOnboardingStatus(request: Request, env: Env): Promise<Onboard
   }
 }
 
+/** The approvals of this session, read by their own route handler, which checks the access itself. */
+async function readApprovalList(request: Request, env: Env): Promise<Array<{ createdAt?: number }>> {
+  try {
+    const response = await handleApprovals(new Request(new URL("/api/approvals", request.url), { headers: request.headers }), env);
+    if (!response?.ok) return [];
+    return ((await response.json()) as { approvals?: Array<{ createdAt?: number }> }).approvals ?? [];
+  } catch {
+    return [];
+  }
+}
+
 const ENDED_RUN: ReadonlySet<string> = new Set(["completed", "error", "aborted", "cancelled"]);
 
 async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
@@ -504,75 +516,46 @@ async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
   if (!identity) return json({ error: "Authenticated human session required." }, 401);
   const storeTarget = await resolveRunStoreTarget(request, env, new URL(request.url));
   const ownerId = "error" in storeTarget ? identity : storeTarget.userId;
-  const runs = "error" in storeTarget
-    ? []
-    : await ownedWorkspaceRuns(env, storeTarget.agentName, request.headers.get("X-Shiba-Workspace"));
-  const runIds = runs.map((run) => run.runId);
-  const endedRunIds = new Set(runs.filter((run) => ENDED_RUN.has(run.status)).map((run) => run.runId));
-  const questions = env.AGENT_AUDIT
-    ? (await env.AGENT_AUDIT.prepare(
+  const db = env.AGENT_AUDIT;
+  const now = Date.now();
+  // None of these reads needs another one, so the answer waits for the slowest and not for the sum.
+  const [runs, questions, cards, approvals, learningSuggestions, onboarding, dismissedIds] = await Promise.all([
+    "error" in storeTarget ? [] : ownedWorkspaceRuns(env, storeTarget.agentName, request.headers.get("X-Shiba-Workspace")),
+    db ? db.prepare(
       `SELECT run_id, ask_id, request_json, created_at FROM ask_user_pending
        WHERE owner_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50`,
-    ).bind(ownerId).all<{ run_id: string; ask_id: string; request_json: string; created_at: number }>()).results
-    : [];
-  // Questions an employee asked through a question card on one of this scope's runs.
-  const cardQuestions = env.AGENT_AUDIT
-    ? (await env.AGENT_AUDIT.prepare(
+    ).bind(ownerId).all<{ run_id: string; ask_id: string; request_json: string; created_at: number }>().then((found) => found.results) : [],
+    // Questions an employee asked through a question card on one of this scope's runs.
+    db ? db.prepare(
       `SELECT run_id, block_id, fallback_text, created_at, json_extract(block_json, '$.type') AS block_type FROM ui_block_questions
        WHERE tenant_id = ? AND owner_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50`,
-    ).bind(COLLAB_TENANT_ID, ownerId).all<{ run_id: string; block_id: string; fallback_text: string; created_at: number; block_type: string | null }>()).results
-      .map((row) => ({ ...row, run_id: row.run_id.split(":ui-task:")[0]! }))
-      // A run that ended does not read an answer any more. A connect card still resumes its own paused call.
-      .filter((row) => runIds.includes(row.run_id) && (row.block_type === "connect_app" || !endedRunIds.has(row.run_id)))
-    : [];
-  let approvals: unknown[] = [];
-  try {
-    const listed = await fetch(new Request(new URL("/api/approvals", request.url), { headers: request.headers }));
-    if (listed.ok) {
-      const body = await listed.json() as { approvals?: unknown[] };
-      approvals = body.approvals ?? [];
-    }
-  } catch {
-    approvals = [];
-  }
-  let mentions: unknown[] = [];
-  let handoffs: unknown[] = [];
-  try {
-    const noteUrl = new URL("/api/notifications?unread=1&kind=mention,handoff", request.url);
-    const notes = await fetch(new Request(noteUrl, { headers: request.headers }));
-    if (notes.ok) {
-      const body = await notes.json() as { notifications?: Array<{ kind?: string }> };
-      const rows = body.notifications ?? [];
-      mentions = rows.filter((row) => row.kind === "mention");
-      handoffs = rows.filter((row) => row.kind === "handoff");
-    }
-  } catch {
-    mentions = [];
-    handoffs = [];
-  }
-  const blocked = await milestoneRows<{ run_id: string; text: string; created_at: number }>(env, "blocked", runIds, 20);
+    ).bind(COLLAB_TENANT_ID, ownerId).all<{ run_id: string; block_id: string; fallback_text: string; created_at: number; block_type: string | null }>().then((found) => found.results) : [],
+    readApprovalList(request, env),
+    db ? d1LearningPort(db).listSuggestions(learningWorkspace(request.headers.get("X-Shiba-Workspace")), ownerId).catch(() => []) : [],
+    readOnboardingStatus(request, env),
+    db ? createNeedsYouDismissalStore(db).readDismissedIds(identity, now) : new Set<string>(),
+  ]);
+  const runIds = runs.map((run) => run.runId);
+  const endedRunIds = new Set(runs.filter((run) => ENDED_RUN.has(run.status)).map((run) => run.runId));
+  const cardQuestions = cards
+    .map((row) => ({ ...row, run_id: row.run_id.split(":ui-task:")[0]! }))
+    // A run that ended does not read an answer any more. A connect card still resumes its own paused call.
+    .filter((row) => runIds.includes(row.run_id) && (row.block_type === "connect_app" || !endedRunIds.has(row.run_id)));
+  const [blocked, statuses] = await Promise.all([
+    milestoneRows<{ run_id: string; text: string; created_at: number }>(env, "blocked", runIds, 20),
+    milestoneRows<{ run_id: string; text: string }>(env, "status", runIds, 80),
+  ]);
   const progress: Record<string, string> = {};
-  for (const row of await milestoneRows<{ run_id: string; text: string }>(env, "status", runIds, 80)) {
+  for (const row of statuses) {
     if (!progress[row.run_id]) progress[row.run_id] = row.text;
   }
-  for (const row of [...blocked, ...questions, ...cardQuestions]) {
-    if (!runIds.includes(row.run_id) || progress[row.run_id]) continue;
-    const status = await latestStatusText(env, row.run_id);
-    if (status) progress[row.run_id] = status;
-  }
-  const learningSuggestions = env.AGENT_AUDIT
-    ? await d1LearningPort(env.AGENT_AUDIT)
-      .listSuggestions(learningWorkspace(request.headers.get("X-Shiba-Workspace")), ownerId)
-      .catch(() => [])
-    : [];
-  const now = Date.now();
-  const suggestions = buildSuggestions({
-    runs,
-    approvals: approvals as Array<{ createdAt?: number }>,
-    onboarding: await readOnboardingStatus(request, env),
-    dismissedIds: env.AGENT_AUDIT ? await createNeedsYouDismissalStore(env.AGENT_AUDIT).readDismissedIds(identity, now) : new Set(),
-    now,
-  });
+  const withoutStatus = new Set([...blocked, ...questions, ...cardQuestions].map((row) => row.run_id)
+    .filter((runId) => runIds.includes(runId) && !progress[runId]));
+  await Promise.all([...withoutStatus].map(async (runId) => {
+    const status = await latestStatusText(env, runId);
+    if (status) progress[runId] = status;
+  }));
+  const suggestions = buildSuggestions({ runs, approvals, onboarding, dismissedIds, now });
   return json({
     suggestions,
     approvals,
@@ -597,8 +580,6 @@ async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
       updatedAt: row.created_at,
       progressText: progress[row.run_id] ?? null,
     }))),
-    mentions,
-    handoffs,
     progress,
     blocked: blocked.map((row) => ({
       runId: row.run_id,
