@@ -136,21 +136,22 @@ it("does not start a later action that a chat stop already cancelled", async () 
   }
 });
 
-it("reads the status of an action only while it runs and the page is open", async () => {
+it("still tells the extension about a stop after another chat was opened, and then reads nothing more", async () => {
   vi.useFakeTimers();
   try {
-    const { reads, statuses, finish } = runningCommands([FIRST, SECOND]);
-    statuses[FIRST] = statuses[SECOND] = "claimed";
-    const { unmount } = render(<ChromeBrowserBridge />);
-    await vi.advanceTimersByTimeAsync(500);
-    finish(FIRST);
+    const { reads, statuses, finish, ofType } = runningCommands([FIRST]);
+    statuses[FIRST] = "claimed";
+    const { rerender } = render(<ChromeBrowserBridge sessionId="first" />);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(reads.filter((url) => url.endsWith(FIRST))).toEqual([]);
-    const before = reads.length;
-    expect(before).toBeGreaterThan(0);
-    unmount();
+    rerender(<ChromeBrowserBridge sessionId="second" />);
+    statuses[FIRST] = "cancelled";
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(ofType("shiba.cancel")).toEqual([{ version: 1, type: "shiba.cancel", commandId: FIRST }]);
+    expect(reads.at(-1)).toContain("session=first");
+    finish(FIRST);
+    const { length } = reads;
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(reads).toHaveLength(before);
+    expect(reads).toHaveLength(length);
   } finally {
     vi.useRealTimers();
   }

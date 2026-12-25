@@ -38,14 +38,13 @@ export function ChromeBrowserBridge({ sessionId = "default" }: { sessionId?: str
       const body = response?.ok ? await response.json().catch(() => null) as { status?: unknown } | null : null;
       return body?.status === "cancelled";
     };
-    // The extension cannot see a chat stop, so this page looks for one while the command runs.
+    // The extension cannot see a chat stop, so this page looks for one until the command ends, also when another chat is open.
     const runCommand = async (command: { id: string }) => {
       let running = true;
       let watchTimer: ReturnType<typeof setTimeout> | undefined;
       const watch = async () => {
-        if (cancelled) return;
         const stopped = await isCancelled(command.id);
-        if (!running || cancelled) return;
+        if (!running) return;
         if (stopped) await sendChromeMessage({ version: 1, type: "shiba.cancel", commandId: command.id });
         else watchTimer = setTimeout(watch, 1000);
       };
