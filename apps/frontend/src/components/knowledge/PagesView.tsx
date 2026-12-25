@@ -68,11 +68,17 @@ function formatTime(at: number): string {
 /** The files belong to one page, so the parent gives this a `key` with the page. */
 function NewVersionFiles({ busy, onUpload }: { busy: boolean; onUpload: (files: File[], done: () => void) => void }): JSX.Element {
   const [files, setFiles] = useState<File[]>([]);
+  /** The key of the file field. A new one empties it, so the person can choose the same files again. */
+  const [uploads, setUploads] = useState(0);
+  const done = () => {
+    setFiles([]);
+    setUploads((count) => count + 1);
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input aria-label="New version files" type="file" multiple className="text-xs"
+      <input key={uploads} aria-label="New version files" type="file" multiple className="text-xs"
         onChange={(event) => setFiles(Array.from(event.target.files ?? []))} />
-      <button type="button" className={buttonClass} disabled={busy || files.length === 0} onClick={() => onUpload(files, () => setFiles([]))}>Upload new version</button>
+      <button type="button" className={buttonClass} disabled={busy || files.length === 0} onClick={() => onUpload(files, done)}>Upload new version</button>
     </div>
   );
 }
@@ -86,10 +92,13 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
   const [selectedId, setSelectedId] = useState<string | null>(() => takeLibraryTarget("pages")?.id ?? null);
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<File[]>([]);
+  /** The key of the file field for a new page, as in `NewVersionFiles`. */
+  const [created, setCreated] = useState(0);
   /** The request that the person reviewed. A newer request needs a new review. */
   const [reviewedId, setReviewedId] = useState<string | null>(null);
 
   const scope = [workspaceId ?? "personal", "pages"];
+  const detailKey = (pageId: string | null) => [...scope, "detail", pageId];
   const headers = teamWorkspaceHeaders(workspaceId ?? undefined);
   const pagePath = (pageId: string) => `/api/pages/${encodeURIComponent(pageId)}`;
   const post = (path: string, body: unknown) => teamWorkspaceRequest<{ page?: HostedPageDetail }>(path, { method: "POST", headers, body: JSON.stringify(body) });
@@ -99,7 +108,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
     queryFn: ({ signal }) => teamWorkspaceRequest<{ pages: HostedPageSummary[]; canApprove: boolean; publicLinksAllowed: boolean }>("/api/pages", { headers, signal }),
   }, queryClient);
   const open = useQuery({
-    queryKey: [...scope, "detail", selectedId],
+    queryKey: detailKey(selectedId),
     queryFn: selectedId
       ? async ({ signal }) => (await teamWorkspaceRequest<{ page: HostedPageDetail }>(pagePath(selectedId), { headers, signal })).page
       : skipToken,
@@ -112,28 +121,42 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
   useEffect(() => {
     if (!list.data) return;
     const { pages } = list.data;
-    setSelectedId((current) => (pages.some((page) => page.pageId === current) ? current : (pages[0]?.pageId ?? null)));
-  }, [list.data]);
+    setSelectedId((current) => {
+      // The last list can miss a page that the Library opens. Only a new list can say that it is gone.
+      if (current && (list.isFetching || list.isError || pages.some((page) => page.pageId === current))) return current;
+      return pages[0]?.pageId ?? null;
+    });
+  }, [list.data, list.isFetching, list.isError]);
 
   const selectPage = (pageId: string) => {
     setSelectedId(pageId);
     setReviewedId(null);
     if (change.isError) change.reset();
   };
-  const createPage = () => change.mutate({
-    send: async () => post("/api/pages", { title: title.trim() || "Untitled page", files: await readPageUpload(picked) }),
+  /** Shows the page from the answer at once, because the read after it can fail. */
+  const act = (send: () => Promise<{ page?: HostedPageDetail }>, done?: (page?: HostedPageDetail) => void) => change.mutate({
+    send,
     done: ({ page }) => {
+      if (page) queryClient.setQueryData(detailKey(page.pageId), page);
+      done?.(page);
+    },
+  });
+  const createPage = () => act(
+    async () => post("/api/pages", { title: title.trim() || "Untitled page", files: await readPageUpload(picked) }),
+    (page) => {
       setPicked([]);
+      setCreated((count) => count + 1);
       setTitle("");
       if (page) selectPage(page.pageId);
     },
-  });
+  );
   const deletePage = async (page: HostedPageDetail) => {
     if (!(await confirmAction({ title: `Delete ${page.title}?`, description: "Every version and any public link are removed.", confirmLabel: "Delete page" }))) return;
     change.mutate({
       send: () => teamWorkspaceRequest(pagePath(page.pageId), { method: "DELETE", headers }),
       done: () => {
-        queryClient.removeQueries({ queryKey: [...scope, "detail", page.pageId] });
+        queryClient.removeQueries({ queryKey: detailKey(page.pageId) });
+        queryClient.setQueryData<typeof list.data>([...scope, "list"], (last) => last && { ...last, pages: last.pages.filter((item) => item.pageId !== page.pageId) });
         // The person may have opened another page before this answer.
         setSelectedId((current) => (current === page.pageId ? null : current));
       },
@@ -171,7 +194,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
           <label className="text-xs font-medium text-(--muted-foreground)" htmlFor="new-page-title">New page</label>
           <input id="new-page-title" className={inputClass} value={title} maxLength={HOSTED_PAGE_LIMITS.maxTitleLength}
             placeholder="Title" onChange={(event) => setTitle(event.target.value)} />
-          <input aria-label="Page files" type="file" multiple className="text-xs"
+          <input key={created} aria-label="Page files" type="file" multiple className="text-xs"
             onChange={(event) => setPicked(Array.from(event.target.files ?? []))} />
           <p className="text-xs text-(--muted-foreground)">
             Include an {HOSTED_PAGE_ENTRY}. Up to {HOSTED_PAGE_LIMITS.maxFiles} files and {formatBytes(HOSTED_PAGE_LIMITS.maxTotalBytes)}.
@@ -203,7 +226,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
                 <button type="button" className={buttonClass} onClick={() => void navigator.clipboard?.writeText(detail.publicUrl ?? "")}>Copy public link</button>
                 {detail.canManage ? (
                   <button type="button" className={buttonClass} disabled={busy}
-                    onClick={() => change.mutate({ send: () => post(`${pagePath(detail.pageId)}/unpublish`, {}) })}>Unpublish</button>
+                    onClick={() => act(() => post(`${pagePath(detail.pageId)}/unpublish`, {}))}>Unpublish</button>
                 ) : null}
               </>
             ) : null}
@@ -253,9 +276,7 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
                   </label>
                   {[true, false].map((approved) => (
                     <button key={String(approved)} type="button" className={buttonClass} disabled={busy || (approved && !reviewed)}
-                      onClick={() => change.mutate({
-                        send: () => post(`${pagePath(detail.pageId)}/publish-requests/${pending.requestId}`, { approved, reviewed: true, expectedManifestSha256: pending.manifestSha256 }),
-                      })}>
+                      onClick={() => act(() => post(`${pagePath(detail.pageId)}/publish-requests/${pending.requestId}`, { approved, reviewed: true, expectedManifestSha256: pending.manifestSha256 }))}>
                       {approved ? "Approve public link" : "Reject"}
                     </button>
                   ))}
@@ -267,9 +288,9 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
           <section aria-label="Versions" className="flex flex-col gap-2">
             <h3 className="text-sm font-medium text-(--fg)">Versions</h3>
             {detail.canManage ? (
-              <NewVersionFiles key={detail.pageId} busy={busy} onUpload={(files, done) => change.mutate({
-                send: async () => post(`${pagePath(detail.pageId)}/versions`, { files: await readPageUpload(files) }), done,
-              })} />
+              <NewVersionFiles key={detail.pageId} busy={busy} onUpload={(files, done) => act(
+                async () => post(`${pagePath(detail.pageId)}/versions`, { files: await readPageUpload(files) }), done,
+              )} />
             ) : null}
             <ul className="flex flex-col divide-y divide-(--border-1) rounded-md border border-(--border-1)">
               {detail.versions.map((version) => (
@@ -283,11 +304,11 @@ export function PagesView({ workspaceId }: { workspaceId?: string | null } = {})
                   <span className="ml-auto flex gap-2">
                     {detail.canManage && version.version !== detail.previewVersion ? (
                       <button type="button" className={buttonClass} disabled={busy}
-                        onClick={() => change.mutate({ send: () => post(`${pagePath(detail.pageId)}/preview`, { version: version.version }) })}>Use as preview</button>
+                        onClick={() => act(() => post(`${pagePath(detail.pageId)}/preview`, { version: version.version }))}>Use as preview</button>
                     ) : null}
                     {publicLinksAllowed && !pending && version.version !== detail.publishedVersion ? (
                       <button type="button" className={buttonClass} disabled={busy}
-                        onClick={() => change.mutate({ send: () => post(`${pagePath(detail.pageId)}/publish-requests`, { version: version.version }) })}>Request public link</button>
+                        onClick={() => act(() => post(`${pagePath(detail.pageId)}/publish-requests`, { version: version.version }))}>Request public link</button>
                     ) : null}
                   </span>
                 </li>
