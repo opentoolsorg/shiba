@@ -14,7 +14,7 @@ const schema = {
 const rows = [
 	{ name: 'Hosting', cells: ['This page treats it as a product that its vendor hosts. Check the current options in the documentation of Viktor.', 'Open source, and you host it yourself today. A managed cloud plan is planned, but it is not live.'] },
 	{ name: 'Keys', cells: ['The platform of the vendor decides. Check the documentation and the terms.', 'Keys stay in your installation. On the default setup, the workspace does not get your model or GitHub keys.'] },
-	{ name: 'Approval', cells: ['Read the product documentation for its exact approval controls.', 'No workspace run starts before a person approves the exact job.'] },
+	{ name: 'Approval', cells: ['Read the product documentation for its exact approval controls.', 'Queued jobs require approval. Tool calls follow their Ask, Auto or Off settings.'] },
 	{ name: 'Records', cells: ['It depends on what the hosted product shows you.', 'You can read the source. Runs are made to leave a receipt: approval, work, output and checks.'] },
 	{ name: 'License', cells: ['The terms of the vendor apply.', 'AGPL-3.0-only. A paid commercial license is a second option, and its price is not set.'] },
 	{ name: 'Upkeep', cells: ['With a hosted service, the vendor does more of the work.', 'You take care of the setup, the access, the providers, the costs and the problems.'] },
@@ -27,7 +27,7 @@ const rows = [
 	path="/compare/viktor/"
 	crumb="Comparison"
 	heading="Shiba compared with Viktor."
-	lead="Shiba is open source, and you host it yourself. Each run waits for your yes. Choose a hosted product when you want the vendor to run it."
+	lead="Shiba is open source, and you host it yourself. You choose which tool calls wait for approval. Choose a hosted product when you want the vendor to run it."
 	coat="research"
 	state="thinking"
 	more={{ label: 'Read the self-hosting guide', href: '/docs/self-hosting/' }}
@@ -57,7 +57,7 @@ const rows = [
 				<div class="panel">
 					<h3>Choose Shiba when</h3>
 					<ul class="plain">
-						<li>You need a yes from a person before a run.</li>
+						<li>You need approval-gated jobs and control over tool permissions.</li>
 						<li>You want source code that you can read and copy.</li>
 						<li>You want the keys, the servers and the evidence under your control.</li>
 						<li>You can take on the setup, the access, the costs and the problems.</li>
