@@ -1762,6 +1762,33 @@ describe("employee browser profile lifecycle", () => {
     expect((await loadBrowserProfileStates(f.env, profile, sibling)).flatMap((saved) => saved.cookies)).toEqual(state.cookies);
   });
 
+  it("does not restore an old sibling cookie after revoking and bootstrapping the site", async () => {
+    const f = fixture();
+    const profile = { orgId: "org-1", employeeId: "employee-stale-sibling" };
+    const url = "https://one.example.test";
+    const sibling = "https://two.example.test";
+    const unrelated = "https://unrelated.test";
+    const now = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const state = { version: 1 as const, origin: sibling, cookies: [{ name: "session", value: "stale" }], capturedAt: now };
+    expect(await saveBrowserProfileState(f.env, profile, state)).toBe(true);
+    expect(await saveBrowserProfileState(f.env, profile, { ...state, origin: unrelated })).toBe(true);
+    await bootstrapBrowserProfileState(f.env, profile, url);
+    await revokeBrowserProfileStates(f.env, profile, url);
+    expect(await loadBrowserProfileStates(f.env, profile, sibling)).toEqual([]);
+    expect((await listBrowserProfileStates(f.env, profile)).map((saved) => saved.origin)).toEqual([unrelated]);
+    await bootstrapBrowserProfileState(f.env, profile, url);
+    expect((await loadBrowserProfileStates(f.env, profile, url)).flatMap((saved) => saved.cookies)).toEqual([]);
+    await bootstrapBrowserProfileState(f.env, profile, sibling);
+    expect((await loadBrowserProfileStates(f.env, profile, sibling)).flatMap((saved) => saved.cookies)).toEqual([]);
+    // Same-millisecond revocation wins; a truly new session can save afresh.
+    expect(await saveBrowserProfileState(f.env, profile, state, now)).toBe(false);
+    vi.mocked(Date.now).mockReturnValue(now + 1);
+    expect(await saveBrowserProfileState(f.env, profile, state, now + 1)).toBe(true);
+    expect((await loadBrowserProfileStates(f.env, profile, sibling)).flatMap((saved) => saved.cookies)).toEqual(state.cookies);
+    expect((await loadBrowserProfileStates(f.env, profile, unrelated)).flatMap((saved) => saved.cookies)).toEqual(state.cookies);
+  });
+
   it("keeps a profile-wide revoke barrier even if no origin has been saved yet", async () => {
     const f = fixture();
     const profile = { orgId: "org-1", employeeId: "employee-global-race" };

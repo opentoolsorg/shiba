@@ -119,17 +119,19 @@ cookies are captured after state-changing actions, encrypted at rest and stored
 for one exact organization/employee/origin. Before navigation,
 `loadBrowserProfileStates` restores every stored origin of the opened site,
 because a sign-in can end on another address than the one that was opened. Each
-cookie keeps its own address, and a revoked origin restores nothing when it is
-opened. They are not shared with other employees or unprofiled browser sessions. Operator
+cookie keeps its own address. Revoking a sign-in invalidates stored cookies from
+the same site captured at or before that revocation, including sibling origins. They are not shared with other employees or unprofiled browser sessions. Operator
 bootstrap is idempotent and additive: the first use creates an exact-origin
 binding with empty encrypted state, while repeat bootstrap preserves cookies
-already captured for that origin. Profiles are HTTPS-only: plain HTTP cookies
+already captured for that origin only if they postdate any revocation barrier. Profiles are HTTPS-only: plain HTTP cookies
 are not restored or newly persisted. Legacy HTTP rows may still exist from the
 earlier implementation, so single-origin revocation accepts exact public HTTP
 or HTTPS origins while bootstrap remains HTTPS-only. Reviving a tombstoned origin is a single
 conditional upsert so revocation cannot be half-cleared. Revocation replaces state with a tombstone
 for one origin or every stored origin, preventing a still-open session from writing the revoked profile back,
-also under another address of the same site.
+also under another address of the same site. Persistent site and all-profile
+revocation barriers survive explicit bootstrap and prevent stale sibling state
+from being listed or restored.
 It does not expose cookies. Active browser sessions are short-lived and may
 already hold cookies in memory, so revocation is a stored-profile cleanup boundary rather than
 remote logout; operators should use site sign-out or session close when a

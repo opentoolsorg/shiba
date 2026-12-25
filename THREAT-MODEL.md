@@ -68,7 +68,7 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
   or a low-privilege authenticated caller exceeding role, workspace, quota or budget boundaries (for example,
   cross-workspace unavailability or consumption of shared capacity or another workspace's budget). Authorized
   use within the caller's own limits is not enough. Use safe fakes, not live load testing. (assumed)
-- V5 Check a finding with a test in `apps/backend/test`. Command, from `apps/backend`: `pnpm exec vitest run test/<file>.test.ts`. Use the in-memory fakes and dummy credentials. Do not call a live address.
+- V5 Check a finding with a test in the affected package. For backend tests, from `apps/backend`: `pnpm exec vitest run test/<file>.test.ts`. For desktop tests, from `apps/desktop`: `pnpm exec vitest run <test-file>`. Use the in-memory fakes and dummy credentials. Do not call a live address.
 - V6 These tests lock the non-negotiable rules: `tradeoff-contracts.test.ts`, `codex-subscription.test.ts`, `phase1-core-loop.integration.test.ts`. A fix does not weaken them.
 
 ## Surfaces
@@ -81,9 +81,9 @@ packages also ship. Tests, `docs/`, `templates/`, `.agents/`, `.codex/` and `.cu
   - I1 With `ACCESS_AUD`, the identity email comes only from a verified Access token. An email header from the client is removed. Enforced: `apps/backend/src/access-jwt.ts` `withVerifiedAccessIdentity`.
   - I2 `x-shiba-principal` and the device identity headers of an outside request are removed before a route runs. Enforced: `apps/backend/src/index.ts` `fetch`, `apps/backend/src/device-identity.ts` `stripDeviceIdentityHeaders`.
   - I3 A route in the phase `authenticated` or `model` runs only after `isAuthorizedRequest`, or the path is on an exemption list and its handler checks a signature or token. Enforced: `apps/backend/src/index.ts` `fetch`, `apps/backend/src/request-auth.ts` `isAuthenticated`.
-  - I4 An invited account gets an API only if its exact path is listed and the membership is active on that request. Enforced: `apps/backend/src/team-member-auth.ts` `enforceTeamMemberApiPolicy`.
+  - I4 An invited account gets only the restricted API allowlist. Workspace APIs require active membership; explicitly allowed personal routes and stop/unpair operations have their own identity and ownership rules. Enforced: `apps/backend/src/team-member-auth.ts` `enforceTeamMemberApiPolicy`.
   - I5 With `INTERNAL_SIGNING_KEY`, a vouched header to a Durable Object needs a valid signature that is at most 60 seconds old. Enforced: `apps/backend/src/edge-identity.ts` `verifyInternalRequest`.
-  - I6 With no sign-in configured, only loopback requests are accepted. Enforced: `apps/backend/src/request-auth.ts` `isAuthenticated`.
+  - I6 With no sign-in configured, the ordinary identity fallback accepts only loopback requests; surface-specific exemptions and separately verified credentials remain governed by their own rules. Enforced: `apps/backend/src/request-auth.ts` `isAuthenticated`.
 - sinks: each dashboard API, Durable Object calls, redirects
 
 ### S2 Dashboard and workspace APIs
