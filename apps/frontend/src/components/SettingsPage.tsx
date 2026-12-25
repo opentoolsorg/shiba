@@ -283,6 +283,8 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   /** When private data is not available, only Team settings render. */
   personalDataBlocked?: boolean;
   providersBlocked?: boolean;
+  /** A plan was connected, removed or made the default, so the task form must read it again. */
+  onProviderStateChanged?: () => void;
   className?: string;
 }
 
@@ -296,6 +298,8 @@ function ScopedSettingsPage({
   section,
   workspaceId,
   actorId,
+  subscriptionsBlocked,
+  onProviderStateChanged,
   onOpenTeam,
   onOpenIntegrations,
   onSelectWorkspace,
@@ -307,6 +311,8 @@ function ScopedSettingsPage({
   section: string;
   workspaceId?: string;
   actorId?: string | null;
+  subscriptionsBlocked: boolean;
+  onProviderStateChanged?: () => void;
   onOpenTeam: () => void;
   onOpenIntegrations?: () => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -319,7 +325,7 @@ function ScopedSettingsPage({
     case "workspace":
       return <WorkspaceSettings workspaceId={workspaceId} onOpenTeam={onOpenTeam} onSelectWorkspace={onSelectWorkspace} onChanged={onChanged} />;
     case "ai":
-      return <AiSettings workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} />;
+      return <AiSettings workspaceId={workspaceId} subscriptionsBlocked={subscriptionsBlocked} onProviderStateChanged={onProviderStateChanged} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} />;
     case "members":
       return <MembersSettings workspaceId={workspaceId} actorId={actorId} onOpenTeam={onOpenTeam} />;
     case "connections":
@@ -393,6 +399,7 @@ export function SettingsPage({
   onOpenPersonalWorkspace,
   personalDataBlocked = false,
   providersBlocked = false,
+  onProviderStateChanged,
   className = "",
 }: SettingsPageProps): JSX.Element {
   const [internalSection, setInternalSection] = useState(initialSection);
@@ -451,6 +458,8 @@ export function SettingsPage({
             section={activeSection}
             workspaceId={workspaceId}
             actorId={actorId}
+            subscriptionsBlocked={providersBlocked}
+            onProviderStateChanged={onProviderStateChanged}
             onOpenTeam={() => handleSectionChange("team")}
             onOpenIntegrations={onNavigate ? () => onNavigate("integrations") : undefined}
             onSelectWorkspace={onSelectWorkspace}

@@ -149,7 +149,7 @@ export async function stagePersonalAuth(homeDir, userHome, harness, now = Date.n
 }
 
 /** Secret-screen complete approval text locally, before any event or upload. */
-export async function isSafePersonalApprovalReview(review, userHome, harness, sourceEnv = process.env) {
+export async function isSafePersonalApprovalReview(review, userHome, harness, sourceEnv = process.env, { loginFile = true } = {}) {
   if (typeof review !== "string" || review.length > 2000 || !review) return false;
   let action;
   try { action = JSON.parse(review); } catch { return false; }
@@ -160,7 +160,8 @@ export async function isSafePersonalApprovalReview(review, userHome, harness, so
   const decode = item => { if (typeof item === "string") displayed.push(item); else if (item && typeof item === "object") for (const value of Object.values(item)) decode(value); };
   decode(action);
   if (displayed.some(text => /\bBearer\s+\S+|\bsk-[A-Za-z0-9_-]{8,}|\beyJ[A-Za-z0-9_-]{12,}\.|https?:\/\/[^\s/@]+:[^\s/@]+@/i.test(text) || /"(?:password|access_token|refresh_token|id_token|api_key|authorization|client_secret)"\s*:/i.test(text))) return false;
-  const { value } = await selectedFile(userHome, harness);
+  // With a Keychain login there is no file to compare. The sk- pattern above still catches a Claude token.
+  const value = loginFile ? (await selectedFile(userHome, harness)).value : null;
   const secrets = [];
   const collect = (object) => {
     if (!object || typeof object !== "object") return;

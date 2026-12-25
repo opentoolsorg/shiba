@@ -1,6 +1,6 @@
 import path from "node:path";
 import fs from "node:fs/promises";
-import { validatePersonalSelection } from "./personal-cli-auth.ts";
+import { usesClaudeKeychain, validatePersonalSelection } from "./personal-cli-auth.ts";
 
 const unavailable = () => new Error("Personal execution authorization or selected account changed; approve a new task after reconnecting.");
 const hash = /^[a-f0-9]{64}$/;
@@ -55,9 +55,14 @@ export function personalGitArgs(args) {
     "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "-c", "http.followRedirects=false", ...args];
 }
 
-export function personalSessionOptions(harness) {
+/** An "ask" rule wins over every "allow" rule, so settings on this computer cannot approve a change or a command. */
+const CLAUDE_ALWAYS_ASK = JSON.stringify({ permissions: { ask: ["Bash", "Edit", "Write", "NotebookEdit"] } });
+
+export function personalSessionOptions(harness, platform = process.platform) {
+  // In place, "user" would load the person's own settings. A staged HOME has none.
+  const settings = usesClaudeKeychain(harness, platform) ? ["--setting-sources", "", "--settings", CLAUDE_ALWAYS_ASK, "--no-session-persistence"] : ["--setting-sources", "user"];
   return harness === "claude-code"
-    ? { binArgs: ["--safe-mode", "--setting-sources", "user", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--tools", "Bash,Edit,Read,Write,Grep,Glob,NotebookEdit", "--disallowedTools", "mcp__*"] }
+    ? { binArgs: ["--safe-mode", ...settings, "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--tools", "Bash,Edit,Read,Write,Grep,Glob,NotebookEdit", "--disallowedTools", "mcp__*"] }
     : { launchArgs: ['model_provider="openai"', 'cli_auth_credentials_store="file"', "features.apps=false", "features.hooks=false", "features.multi_agent=false", "features.goals=false", "features.plugins=false", "features.memories=false", "mcp_servers={}"] };
 }
 
@@ -65,7 +70,8 @@ export async function assertPersonalConfigurationSafe(cloneDir, harness) {
   // This initial lane has no reviewed contract for project/managed CLI hooks,
   // alternate inference endpoints, MCPs, or connector configuration.
   const paths = harness === "codex" ? [path.join(cloneDir, ".codex"), "/etc/codex/config.toml", "/etc/codex/managed_config.toml", "/etc/codex/requirements.toml"]
-    : [path.join(cloneDir, ".claude"), path.join(cloneDir, ".mcp.json"), "/etc/claude-code/managed-settings.json", "/etc/claude-code/managed-settings.d", "/etc/claude-code/managed-mcp.json"];
+    : [path.join(cloneDir, ".claude"), path.join(cloneDir, ".mcp.json"), "/etc/claude-code/managed-settings.json", "/etc/claude-code/managed-settings.d", "/etc/claude-code/managed-mcp.json",
+      ...["managed-settings.json", "managed-settings.d", "managed-mcp.json"].map((name) => path.join("/Library/Application Support/ClaudeCode", name))];
   for (const candidate of paths) {
     try { await fs.lstat(candidate); }
     catch (error) { if (error.code === "ENOENT") continue; throw unavailable(); }

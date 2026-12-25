@@ -6164,6 +6164,7 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
                 }
                 personalDataBlocked={!privateDataEnabled}
                 providersBlocked={restrictedTeamMember}
+                onProviderStateChanged={refreshSetupAfterProviderChange}
                 section={settingsSection}
                 onSectionChange={setSettingsSection}
                 onBack={closeSettings}

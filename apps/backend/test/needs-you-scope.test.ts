@@ -6,6 +6,7 @@ import worker from "../src/index.js";
 import { COLLAB_TENANT_ID } from "../src/collaboration-store.js";
 
 const runsByOwner = vi.hoisted(() => new Map<string, Array<{ runId: string; orgId?: string; createdAt?: number; task?: string; status?: string; queuedBy?: string; parentRunId?: string }>>());
+const approvalsByOwner = vi.hoisted(() => new Map<string, Array<{ approvalId: string; createdAt: number }>>());
 vi.mock("../src/request-auth.js", async (original) => ({
   ...await original<typeof import("../src/request-auth.js")>(),
   isAuthorizedRequest: async (request: Request) => request.headers.has("X-Test-User"),
@@ -13,7 +14,8 @@ vi.mock("../src/request-auth.js", async (original) => ({
 }));
 vi.mock("agents/routing", () => ({
   getAgentByName: async (_binding: unknown, name: string) => ({
-    fetch: async () => Response.json({ runs: runsByOwner.get(name) ?? [] }),
+    fetch: async (request: Request) => Response.json(new URL(request.url).pathname === "/api/approvals"
+      ? { approvals: approvalsByOwner.get(name) ?? [] } : { runs: runsByOwner.get(name) ?? [] }),
   }),
   routeAgentRequest: async () => null,
 }));
@@ -64,6 +66,7 @@ beforeEach(() => {
   onboarding.mockResolvedValue(null);
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
   runsByOwner.clear();
+  approvalsByOwner.clear();
   runsByOwner.set("user-a@example.test", [
     { runId: "run-a", orgId: "self-hosted", createdAt: Date.now() - 1000, status: "error", task: "Fix the build" },
     { runId: "run-a-team", orgId: `team:${TEAM}`, createdAt: 2 },
@@ -121,8 +124,7 @@ describe("needs-you suggestion routes", () => {
 
   it("returns repeat and stale approval suggestions through the endpoint", async () => {
     runsByOwner.set("manual@example.test", ["a", "b", "c"].map((runId) => ({ runId, task: "Summarize open PRs", status: "completed", createdAt: Date.now() })));
-    vi.stubGlobal("fetch", vi.fn(async (request: Request) => Response.json(new URL(request.url).pathname === "/api/approvals"
-      ? { approvals: [{ createdAt: Date.now() - 2 * 86400000 }] } : {})));
+    approvalsByOwner.set("manual@example.test", [{ approvalId: "old", createdAt: Date.now() - 2 * 86400000 }]);
     expect((await needsYou("manual@example.test")).suggestions).toEqual([
       expect.objectContaining({ kind: "approvals" }), expect.objectContaining({ kind: "routine" }),
     ]);

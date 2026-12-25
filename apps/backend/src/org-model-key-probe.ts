@@ -3,7 +3,7 @@
  * an account without credit is found before the key is stored. Answers with
  * Shiba's own sentences only: provider text can hold parts of a key.
  */
-import { ORG_MODEL_PROVIDER_LABELS, type OrgModelProvider, type WorkspaceAiKeyCheck } from "@shiba/shared";
+import { ORG_MODEL_PROVIDER_LABELS, type OrgModelProvider, WORKSPACE_AI_DEFAULT_MODELS, type WorkspaceAiKeyCheck } from "@shiba/shared";
 import { classifyEmployeeRuntimeError } from "./employee-runtime-errors.js";
 
 /** Fixed hosts, so an environment variable can never send a company key elsewhere. */
@@ -13,7 +13,13 @@ export const ORG_PROVIDER_BASE_URLS: Readonly<Record<OrgModelProvider, string>> 
   google: "https://generativelanguage.googleapis.com/v1beta",
   openrouter: "https://openrouter.ai/api/v1",
   xai: "https://api.x.ai/v1",
+  deepseek: "https://api.deepseek.com",
+  mistral: "https://api.mistral.ai/v1",
+  opencode: "https://opencode.ai/inference/openai/v1",
 };
+
+/** DeepSeek thinks unless told not to, and then refuses a tool call whose earlier thinking is not sent back. */
+export const DEEPSEEK_NO_THINKING = { thinking: { type: "disabled" } } as const;
 
 /** Long enough for a model that thinks before a short answer. */
 const PROBE_TIMEOUT_MS = 20_000;
@@ -31,6 +37,9 @@ const ANSWER_FIELD: Readonly<Record<OrgModelProvider, string>> = {
   google: "candidates",
   openrouter: "choices",
   xai: "choices",
+  deepseek: "choices",
+  mistral: "choices",
+  opencode: "choices",
 };
 
 type Fields = Record<string, unknown>;
@@ -59,6 +68,12 @@ function answerRequest(provider: OrgModelProvider, model: string): { path: strin
       body: { contents: [{ role: "user", parts: [{ text: PROBE_TEXT }] }], generationConfig: { maxOutputTokens: PROBE_MAX_TOKENS } },
     };
   }
+  if (provider === "deepseek" || provider === "mistral" || provider === "opencode") {
+    return {
+      path: "chat/completions",
+      body: { model, messages, max_tokens: PROBE_MAX_TOKENS, ...(provider === "deepseek" ? DEEPSEEK_NO_THINKING : {}) },
+    };
+  }
   return { path: "chat/completions", body: { model, messages, max_completion_tokens: PROBE_MAX_TOKENS } };
 }
 
@@ -69,8 +84,11 @@ function answerRequest(provider: OrgModelProvider, model: string): { path: strin
 export async function probeOrgModelKey(
   provider: OrgModelProvider,
   apiKey: string,
-  { model, backgroundModel }: { model?: string | null; backgroundModel?: string | null },
+  chosen: { model?: string | null; backgroundModel?: string | null },
 ): Promise<WorkspaceAiKeyCheck> {
+  const { backgroundModel } = chosen;
+  // OpenCode shows its model list to everybody, so only an answer proves its key.
+  const model = chosen.model || (provider === "opencode" ? WORKSPACE_AI_DEFAULT_MODELS.opencode?.model : null);
   const label = ORG_MODEL_PROVIDER_LABELS[provider];
   const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS);
   // A redirect could carry the key to another host, so it is never followed.
@@ -122,6 +140,13 @@ function parsed(text: string): unknown {
 }
 
 async function isMissing(provider: OrgModelProvider, model: string, send: (path: string) => Promise<Response>): Promise<boolean> {
+  if (provider === "deepseek" || provider === "opencode") {
+    // Neither has an address for one model. OpenCode also lists models that need another protocol than chat completions.
+    const list = await send("models");
+    if (!list.ok) return false;
+    const { data } = (await list.json()) as { data: { id: string; api?: Fields }[] };
+    return !data.some(({ id, api }) => id === model && (!api || "chat-completions" in api));
+  }
   if (provider !== "openrouter") {
     const found = await send(modelPath(provider, model));
     await found.body?.cancel();

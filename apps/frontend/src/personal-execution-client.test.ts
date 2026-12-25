@@ -74,6 +74,14 @@ describe("personal execution scoped client", () => {
     if (failure === "old-cli") computer.personalExecution!.accounts[0]!.cliVersion = "0.1.0";
     expect(personalGrantAvailable(grant, [computer], PERSONAL_WORKSPACE, PERSONAL_ACTOR, now)).toBe(false);
   });
+  it("accepts a Claude account from a Mac", () => {
+    const now = Date.now(), { computer, grant } = personalFixture(now);
+    Object.assign(computer.personalExecution!.accounts[0]!, { harness: "claude-code", probeMethod: "claude-auth-status", cliVersion: "2.1.355 (Claude Code)" });
+    grant.snapshot.harness = "claude-code";
+    expect(personalGrantAvailable(grant, [computer], PERSONAL_WORKSPACE, PERSONAL_ACTOR, now)).toBe(true);
+    computer.platform = "darwin-arm64";
+    expect(personalGrantAvailable(grant, [computer], PERSONAL_WORKSPACE, PERSONAL_ACTOR, now)).toBe(true);
+  });
   it("accepts only fresh account evidence in the requesting actor/workspace", () => {
     const now = Date.now(), { computer, grant } = personalFixture(now);
     expect(personalGrantAvailable(grant, [computer], PERSONAL_WORKSPACE, PERSONAL_ACTOR, now)).toBe(true);

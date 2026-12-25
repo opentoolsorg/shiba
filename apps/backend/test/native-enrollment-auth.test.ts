@@ -358,7 +358,7 @@ describe("invitation-only verified native enrollment", () => {
     const { workspaceId } = setup.workspace, other = await createTeamWorkspace(f.env, owner, { name: "Other" });
     const policy = async (path: string, method = "POST", workspace: string | null = workspaceId) => (await enforceTeamMemberApiPolicy(
       request(path, method, undefined, { cookie, ...(workspace ? { "X-Shiba-Workspace": workspace } : {}) }), f.env))?.status ?? "allowed";
-    const open = ["/api/org/model-keys", "/api/org/model-keys/settings", "/api/org/model-keys/test", "/api/org/model-keys/openrouter",
+    const open = ["/api/org/model-keys", "/api/org/model-keys/settings", "/api/org/model-keys/test", "/api/org/model-keys/openrouter", "/api/org/model-keys/opencode",
       "/api/billing", "/api/billing/checkout", "/api/billing/portal", "/api/billing/plan/trial", "/api/billing/plan/checkout"];
     for (const path of open) {
       expect(await policy(path), path).toBe("allowed");

@@ -16,6 +16,9 @@ How to use this file:
 
 ### Added
 - **Hide details** on the page of an AI employee hides the panel with **Tasks** and **Setup** on a wide screen too, so the chat gets the room. **Show details** brings it back. Your browser remembers the choice.
+- **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only. This needs the database step `0125_workspace_ai_providers.sql`.
+- **Settings → AI and spending → Your subscriptions** lists the plans that can pay for the tasks you start: Codex, Claude, Antigravity, Cursor and Grok. When the operator turned a sign-in off, the row says so.
+- Claude on your own computer works on a Mac too, with the plan you signed in to. Shiba starts the Claude app in place and does not read the login. Each command and file change still asks you first.
 - A task for an AI employee in a shared room can use a **Cloud computer**. Everyone in the room watches the same live screen. A person who can give work to employees in that room can take control, one person at a time, and then hand it back. The approval says this before the computer starts. Only the account that owns the installation can start one. No database step.
 - An owner or admin can show one workspace file or note to a person without an account. **Settings → Sharing → Guests** sends the link by email, or gives it to you to copy. The guest can only read. The link ends after 7 days, or at once when you remove the guest. It does not open while **Guest invites** is off. Shiba also deletes the link of each email from its database after the email is sent. Before, the switch was there but no invitation was sent.
 - **Library** marks the images, videos, documents and charts that your AI employees and tools made. **Generated** shows only these, with previews. The Library also shows the files that each AI employee keeps for you.
@@ -263,6 +266,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The dashboard waits less for data. The hosted Worker now runs beside its database, and the **Needs you** list reads its parts together. Self-host installs keep Cloudflare's automatic placement.
 - The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.
 - All dashboard forms, buttons and boxes have one style: round text buttons, one blue main button, and soft corners on fields and panels. Page names and headings use the normal letters.
 - **Projects** and **Pages** show what you saw last at once when you come back, and then ask the server again. They also refresh when you return to the browser tab. A project name that you type stays when the page refreshes. When another request for a public link comes, you must review it again. A link to a project stays open after a short server error, and the file fields on **Pages** are empty after an upload.

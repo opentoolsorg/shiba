@@ -169,9 +169,8 @@ function supportedLocalReceipt(computer: ConnectedComputer, account: PersonalAcc
   if (!version) return false;
   const actual = [Number(version[1]), Number(version[2]), Number(version[3])];
   const minimum = account.harness === "claude-code" ? [2, 1, 268] : [0, 157, 1];
-  const supportedPlatform = account.harness === "claude-code" ? computer.platform.startsWith("linux-") : /^(?:linux|darwin)-/.test(computer.platform);
   const comparison = actual.findIndex((part, index) => part !== minimum[index]);
-  return supportedPlatform && (comparison < 0 || actual[comparison]! > minimum[comparison]!);
+  return /^(?:linux|darwin)-/.test(computer.platform) && (comparison < 0 || actual[comparison]! > minimum[comparison]!);
 }
 
 export function personalGrantAvailable(grant: PersonalExecutionGrant, computers: readonly ConnectedComputer[], workspaceId: string, actorId: string, now: number): boolean {
