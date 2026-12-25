@@ -40,7 +40,11 @@ describe("webhook retry and DLQ", () => {
     expect(terminal?.status).toBe("dead_letter");
   });
 
-  it.each(["headers", "body"] as const)("queues a retry when the time limit ends before the %s arrive", async (part) => {
+  it.each([
+    { part: "headers", status: 200, outcome: "queued", row: { status: "pending", attempt: 3, response_body: expect.stringContaining("timeout") } },
+    { part: "body", status: 500, outcome: "queued", row: { status: "pending", attempt: 3, response_code: 500 } },
+    { part: "body", status: 200, outcome: "ok", row: { status: "delivered", response_code: 200 } },
+  ] as const)("ends as $outcome when the $part of a $status answer does not arrive in time", async ({ part, status, outcome, row: expected }) => {
     const db = customAgentD1();
     db.sqlite.exec(readFileSync(new URL("../migrations/0054_webhooks.sql", import.meta.url), "utf8"));
     const queued = vi.fn(async (_message: unknown, _options?: unknown) => undefined);
@@ -48,15 +52,16 @@ describe("webhook retry and DLQ", () => {
     const limit = heldTimeLimit();
     const send = vi.fn((_url: string, init?: RequestInit) => {
       queueMicrotask(limit.end);
-      return stalledAnswer(init, part);
+      return stalledAnswer(init, part, status);
     });
     vi.stubGlobal("fetch", send);
     try {
       const { subscription } = await createWebhookSubscription(env, { url: "https://public.example.com/hook", events: ["run.completed"] });
       const row = await insertDelivery(env, { subscriptionId: subscription.id, event: "run.completed", payload: { sample: true } });
-      expect(await executeWebhookDelivery(env, { deliveryId: row.id, subscriptionId: subscription.id, attempt: 2 })).toBe("queued");
-      expect(await getDelivery(env, row.id)).toMatchObject({ status: "pending", attempt: 3, response_body: expect.stringContaining("timeout") });
-      expect(queued).toHaveBeenCalledWith(expect.objectContaining({ body: { deliveryId: row.id, subscriptionId: subscription.id, attempt: 3 } }), { delaySeconds: 40 });
+      expect(await executeWebhookDelivery(env, { deliveryId: row.id, subscriptionId: subscription.id, attempt: 2 })).toBe(outcome);
+      expect(await getDelivery(env, row.id)).toMatchObject(expected);
+      if (outcome === "ok") expect(queued).not.toHaveBeenCalled();
+      else expect(queued).toHaveBeenCalledWith(expect.objectContaining({ body: { deliveryId: row.id, subscriptionId: subscription.id, attempt: 3 } }), { delaySeconds: 40 });
       // The receiver may have done the work already, so a repeat carries the same id.
       expect(new Headers(send.mock.calls[0]?.[1]?.headers).get("x-shiba-delivery-id")).toBe(row.id);
       expect(limit.timeout).toHaveBeenCalledWith(10_000);

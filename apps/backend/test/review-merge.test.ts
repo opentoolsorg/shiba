@@ -40,6 +40,25 @@ describe("mergePullRequest", () => {
     }
   });
 
+  it.each([
+    [502, "no", "outcome_unknown"],
+    [408, "no", "outcome_unknown"],
+    [200, "", "outcome_unknown"],
+    [200, "<html>", "outcome_unknown"],
+    [200, '{"merged":false}', "outcome_unknown"],
+    [405, "no", undefined],
+  ] as const)("reports an HTTP %s answer with the body %j as %s and sends no second merge", async (status, body, code) => {
+    const fetchImpl = vi.fn(async () => new Response(body, { status }));
+    const failure = await mergePullRequest(
+      { owner: "acme", repo: "app", number: 7, expectedHeadSha: "a".repeat(40) },
+      "token",
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    ).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as { code?: string }).code).toBe(code);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects owner names that would alter the request path", async () => {
     await expect(
       mergePullRequest(

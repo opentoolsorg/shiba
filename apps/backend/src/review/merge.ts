@@ -20,18 +20,29 @@ export interface MergePullDeps {
   apiBase?: string;
 }
 
+const unknownOutcome = (what: string, cause?: unknown) =>
+  toTaggedError("outcome_unknown", `${what} The merge may have succeeded. Inspect GitHub before you ask for it again.`, cause);
+
+function parseMergeAnswer(text: string): { merged?: unknown; sha?: string } | null {
+  try {
+    return JSON.parse(text) as { merged?: unknown; sha?: string } | null;
+  } catch {
+    return null;
+  }
+}
+
 async function readAnswer(request: Promise<Response>): Promise<{ response: Response; text: string }> {
   try {
     const response = await request;
     return { response, text: await response.text() };
   } catch (error) {
-    throw toTaggedError("outcome_unknown", "GitHub did not answer. The merge may have succeeded. Inspect GitHub before you ask for it again.", error);
+    throw unknownOutcome("GitHub did not answer.", error);
   }
 }
 
 /**
  * PUT /repos/{owner}/{repo}/pulls/{number}/merge — Worker-side only.
- * Throws `outcome_unknown` when no full answer arrives: GitHub may have merged.
+ * Throws `outcome_unknown` when no clear answer arrives: GitHub may have merged.
  */
 export async function mergePullRequest(
   input: MergePullInput,
@@ -62,11 +73,13 @@ export async function mergePullRequest(
         ...(input.commitMessage ? { commit_message: input.commitMessage } : {}),
       }),
     }));
+    if (response.status === 408 || response.status >= 500) throw unknownOutcome(`GitHub answered ${response.status}.`);
     if (!response.ok) {
       throw new Error(`GitHub merge failed ${response.status}: ${text.slice(0, 300)}`);
     }
-    const body = text ? JSON.parse(text) as { merged?: boolean; sha?: string } : {};
-    return { merged: body.merged === true, sha: body.sha };
+    const body = parseMergeAnswer(text);
+    if (body?.merged !== true) throw unknownOutcome("GitHub did not confirm the merge.");
+    return { merged: true, sha: body.sha };
   } catch (error) {
     if (error instanceof RunError) throw error;
     throw new Error(redactSecrets(error instanceof Error ? error.message : String(error)));

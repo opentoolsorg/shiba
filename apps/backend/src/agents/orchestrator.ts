@@ -8562,6 +8562,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const cred = await resolveGitHubCredential(this.env, `https://github.com/${owner}/${repo}`);
     if (!cred) return "head";
     const response = await fetch(`${cred.apiBase}/repos/${owner}/${repo}/pulls/${number}`, {
+      signal: AbortSignal.timeout(30_000),
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${cred.token}`,

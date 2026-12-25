@@ -42,17 +42,17 @@ export async function executeWebhookDelivery(env: Env, message: WebhookQueueMess
   const signature = await signWebhookPayload(secret, body, ts);
   const headers = buildDeliveryHeaders(signature, delivery.id, delivery.event);
   let response: Response;
-  let responseText: string;
   try {
     // A saved address can be older than the rule that refuses it now.
     const destination = validateWebhookDestination(sub.url);
     if (!destination.ok) throw new Error(destination.reason);
     response = await fetch(sub.url, { method: "POST", headers, body, signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) });
-    responseText = (await response.text()).slice(0, 2048);
   } catch (error) {
     const detail = redactSecrets(error instanceof Error ? error.message : String(error));
     return handleFailure(env, delivery.id, message.attempt, null, detail);
   }
+  // The status is the answer. A body that does not end must not send an accepted event again.
+  const responseText = (await response.text().catch(() => "")).slice(0, 2048);
   if (response.ok) {
     await updateDeliveryAttempt(env, delivery.id, {
       status: "delivered",
