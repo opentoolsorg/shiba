@@ -113,6 +113,21 @@ describe("handleSandboxRoutes", () => {
     expect(body.capabilities).toBeTruthy();
   });
 
+  it.each([["files", "GET"], ["file?path=/workspace/a", "GET"], ["diff", "GET"], ["exec", "POST"]])("does not start a stopped sandbox for %s", async (action, method) => {
+    mocks.exec.mockImplementation(async (_command: string, options?: { activeOnly?: boolean }) => {
+      if (options?.activeOnly) throw new Error("The approved run container is no longer running.");
+      return { exitCode: 0, stdout: "started", stderr: "" };
+    });
+    const res = await handleSandboxRoutes(new Request(`https://internal/api/sandboxes/test-sb-1/${action}`, {
+      method,
+      ...(method === "POST" ? { headers: { origin: "https://internal", "content-type": "application/json" }, body: JSON.stringify({ command: "ls" }) } : {}),
+    }), makeEnv());
+    expect(res?.status).toBe(409);
+    expect(mocks.listFiles).not.toHaveBeenCalled();
+    expect(mocks.readFile).not.toHaveBeenCalled();
+    expect(mocks.exec).toHaveBeenCalledOnce();
+  });
+
   it("handles GET /api/sandboxes/:id/files", async () => {
     mocks.listFiles.mockResolvedValue({
       files: [{ name: "package.json", path: "/workspace/package.json", isDirectory: false, size: 1024 }],

@@ -87,7 +87,10 @@ The browser tools in dashboard Chat and on `/mcp` do not use it.
 settle. The snapshot contains text plus interactive elements keyed by
 ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;
 `browser_click` and `browser_type` accept either a selector (with the existing
-approval gate) or one fresh ref. Ref use is approval-gated in chat; the DO also
+approval gate) or one fresh ref. For a selector, the DO inspects the element on
+the page: without an approval it refuses a click that submits a form and text in
+a credential field. An employee session skips this check, because the tool level
+of the employee already asks. Ref use is approval-gated in chat; the DO also
 rejects sensitive credential fields and unapproved submit-like targets using
 server-owned snapshot metadata. Ref targets expose and persist only the
 redacted display label copy shown in the snapshot. Exact canonical labels are
@@ -125,7 +128,8 @@ are not restored or newly persisted. Legacy HTTP rows may still exist from the
 earlier implementation, so single-origin revocation accepts exact public HTTP
 or HTTPS origins while bootstrap remains HTTPS-only. Reviving a tombstoned origin is a single
 conditional upsert so revocation cannot be half-cleared. Revocation replaces state with a tombstone
-for one origin or every stored origin, preventing a still-open session from writing the revoked profile back.
+for one origin or every stored origin, preventing a still-open session from writing the revoked profile back,
+also under another address of the same site.
 It does not expose cookies. Active browser sessions are short-lived and may
 already hold cookies in memory, so revocation is a stored-profile cleanup boundary rather than
 remote logout; operators should use site sign-out or session close when a
@@ -245,7 +249,8 @@ OTP, and payment-card fields are refused both before transport and in the
 page. Results are schema-normalized, bound to the queued action, capped, and
 read output is explicitly labelled `UNTRUSTED PAGE TEXT` before it reaches the
 model. Native form submission and password-like typing still use Shiba
-approval. The extension does not use imported cookies itself; ordinary Chrome
+approval: the extension refuses a click that submits a form unless the selector
+says `submit`, because Shiba asks the person for each such selector. The extension does not use imported cookies itself; ordinary Chrome
 session state remains under the human browser profile and never enters the
 Worker. MV3 termination during a long approval can still lose the in-flight
 continuation promise; the command expiry remains the safe failure boundary and

@@ -24,6 +24,7 @@ import {
   captureTeachTarget,
   classifyBotCheck,
   rejectCookieBanner,
+  selectorEffectInPage,
   settleBrowserPage,
   teachSkillMarkdown,
   verifyBrowserRefTarget,
@@ -77,6 +78,7 @@ type Session = {
   /** The conversation that opened an employee's browser. No other one may use it. */
   owner?: string;
   profileStateDigest?: string;
+  openedAt?: number;
   refs?: BrowserRefMap;
   snapshotRevision?: number;
   cookieBannerRejected?: boolean;
@@ -348,6 +350,7 @@ export class BrowserSession extends DurableObject<Env> {
         { ...this.env, AGENT_AUDIT: this.env.AGENT_AUDIT },
         session.profile,
         state,
+        session.openedAt ?? 0,
       )
     ) {
       session.profileStateDigest = digest;
@@ -400,6 +403,22 @@ export class BrowserSession extends DurableObject<Env> {
       );
     if (target.submitLike && !approved)
       throw new BrowserCommandError("Submit-like browser actions require human approval.");
+  }
+
+  /** An employee's click has its own approval level, so this covers Chat and `/mcp`. */
+  private async assertSelectorAction(
+    session: Session,
+    page: Page,
+    command: { kind: "click" | "type"; selector?: string; approved?: boolean },
+  ) {
+    if (!command.selector || command.approved || session.profile) return;
+    const effect = await page.evaluate(selectorEffectInPage, command.selector).catch(() => null);
+    if (!effect)
+      throw new BrowserCommandError("No element on this page matches that CSS selector.");
+    if (command.kind === "click" ? effect.submitsForm : effect.credential)
+      throw new BrowserCommandError(
+        "This element needs human approval. In dashboard Chat, use its browser_snapshot reference, so that the person can approve.",
+      );
   }
 
   private async assertFreshRef(
@@ -538,6 +557,7 @@ export class BrowserSession extends DurableObject<Env> {
     const session: Session = {
       remoteId,
       expiresAt,
+      openedAt: Date.now(),
       origin: target.origin,
       site: browserSite(target.hostname),
       ...(command.profile ? { profile: command.profile, ...(owner ? { owner } : {}) } : {}),
@@ -753,6 +773,7 @@ export class BrowserSession extends DurableObject<Env> {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
           if (command.ref) await this.assertFreshRef(session, page, target);
+          await this.assertSelectorAction(session, page, command);
           const selector = target.selector;
           await page.click(selector);
           const settled = await settleBrowserPage(page, 1500);
@@ -770,6 +791,7 @@ export class BrowserSession extends DurableObject<Env> {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
           if (command.ref) await this.assertFreshRef(session, page, target);
+          await this.assertSelectorAction(session, page, command);
           const selector = target.selector;
           await page.type(selector, command.text);
           const settled = await settleBrowserPage(page, 1000);

@@ -51,4 +51,18 @@ describe("webhook retry and DLQ", () => {
     expect(send).not.toHaveBeenCalled();
     expect((await getDelivery(env, row.id))?.response_body).toContain("private addresses are not allowed");
   });
+
+  it("does not follow a redirect", async () => {
+    const db = customAgentD1();
+    db.sqlite.exec(readFileSync(new URL("../migrations/0054_webhooks.sql", import.meta.url), "utf8"));
+    const env = { AGENT_AUDIT: db.database, MODEL_CREDENTIAL_KEY: "a".repeat(64) } as unknown as Env;
+    const send = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 307, headers: { location: "https://other.example.com/" } }));
+    vi.stubGlobal("fetch", send);
+    const { subscription } = await createWebhookSubscription(env, { url: "https://public.example.com/hook", events: ["run.completed"] });
+    const row = await insertDelivery(env, { subscriptionId: subscription.id, event: "run.completed", payload: { sample: true } });
+    expect(await executeWebhookDelivery(env, { deliveryId: row.id, subscriptionId: subscription.id, attempt: 0 })).toBe("retry");
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0]![1].redirect).toBe("manual");
+    expect((await getDelivery(env, row.id))?.response_body).toContain("redirect_rejected");
+  });
 });

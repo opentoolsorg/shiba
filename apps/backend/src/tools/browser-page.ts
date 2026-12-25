@@ -379,6 +379,24 @@ export async function rejectCookieBanner(page: Pick<Page, "evaluate">): Promise<
   }
 }
 
+/**
+ * What the element behind a CSS selector does, because its words do not say.
+ * Puppeteer serializes this function into the page, so keep it self-contained.
+ */
+export function selectorEffectInPage(selector: string) {
+  const element = document.querySelector(selector);
+  if (!element) return null;
+  const control = element.closest("button,input") ?? element.closest("label")?.control ?? null;
+  const button = control as HTMLButtonElement | HTMLInputElement | null;
+  const type = button?.type ?? "";
+  return {
+    submitsForm: Boolean(button?.form) && (type === "submit" || type === "image"),
+    credential:
+      type === "password" ||
+      /one-time-code|password|^cc-/.test(element.getAttribute("autocomplete")?.toLowerCase() ?? ""),
+  };
+}
+
 type BrowserElementInspection = {
   visible: boolean;
   label: string;

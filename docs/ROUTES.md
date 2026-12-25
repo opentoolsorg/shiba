@@ -163,7 +163,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | provider | model | `*` | `^/api/integrations/provider(?:$\|/(?!callback$))` | session |  |
 | sentryResponse | model | `*` | `^/api/sentry/webhook$` | signature |  |
 | agents | model | `*` | `^/agents/` | session |  |
-| agentResponse | model | `*` | `^/` | session | SDK inspects request and returns null when not applicable. |
 | apiMiss | model | `*` | `^/api/` | session |  |
 | public-static | model | `GET` | `^/(?:$\|index\.html$\|(?:waitlist\|why-shiba)(?:/\|/index\.html)?$\|docs(?:/\|$)\|(?:_astro\|assets\|pagefind)/\|favicon(?:\.ico\|\.svg\|-32x32\.png)$\|robots\.txt$\|sitemap(?:-index\|-0)?\.xml$\|llms\.txt$\|404\.html$)` | public | Read-only public site assets under the existing ingress policy. |
 | public-static-head | model | `HEAD` | `^/(?:$\|index\.html$\|(?:waitlist\|why-shiba)(?:/\|/index\.html)?$\|docs(?:/\|$)\|(?:_astro\|assets\|pagefind)/\|favicon(?:\.ico\|\.svg\|-32x32\.png)$\|robots\.txt$\|sitemap(?:-index\|-0)?\.xml$\|llms\.txt$\|404\.html$)` | public | Read-only public site assets under the existing ingress policy. |

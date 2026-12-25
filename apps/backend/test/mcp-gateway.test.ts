@@ -49,6 +49,7 @@ vi.mock("agents/mcp", () => ({
 import worker from "../src/index.js";
 import type { Env } from "../src/env.js";
 import {
+  createApiKey,
   createToken,
   hashToken,
   type AgentTokensEnv,
@@ -153,6 +154,17 @@ describe("/mcp route auth", () => {
     expect(body).toEqual({ error: "Authentication required." });
     // A JSON-RPC-shaped failure would mean the request reached MCP handling.
     expect(body).not.toHaveProperty("jsonrpc");
+    expect(served.requests).toHaveLength(0);
+  });
+
+  it("refuses an API key, which is for /api/v1 only", async () => {
+    const { env } = makeEnv();
+    served.requests.length = 0;
+    const { token } = await createApiKey(env as unknown as AgentTokensEnv, { label: "CI", principal: "ci", scopes: ["api:read", "api:write"] });
+    const response = await worker.fetch(
+      new Request("https://worker/mcp", { method: "POST", headers: { authorization: `Bearer ${token}` } }), env, ctx,
+    );
+    expect(response.status).toBe(401);
     expect(served.requests).toHaveLength(0);
   });
 

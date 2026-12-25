@@ -244,10 +244,9 @@ export async function refreshDeviceToken(env: StoreEnv, refreshToken: string, no
     .bind(now, deviceId)
     .run();
   // Rotation is high-frequency; opportunistically bound credential/table growth.
+  // A used token stays until it expires: without its row, a replay cannot revoke the device.
   await env.AGENT_AUDIT.batch([
-    env.AGENT_AUDIT.prepare(
-      "DELETE FROM device_refresh_tokens WHERE expires_at<? OR (rotated_at IS NOT NULL AND COALESCE(grace_until,0)<?)",
-    ).bind(now, now - 24 * 60 * 60_000),
+    env.AGENT_AUDIT.prepare("DELETE FROM device_refresh_tokens WHERE expires_at<?").bind(now),
     env.AGENT_AUDIT.prepare("DELETE FROM device_pairing_codes WHERE expires_at<?").bind(
       now - 24 * 60 * 60_000,
     ),

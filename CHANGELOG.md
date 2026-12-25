@@ -179,6 +179,16 @@ How to use this file:
   dist-tags, and this changelog. See `docs/RELEASES.md`.
 
 ### Security
+- The private chat of the operator has a stricter access check for members of a team.
+- A file behind a share link is now always a download. Before, a shared HTML page could run on the dashboard address. Links to workspace files now work; before, they gave "not found".
+- When an owner or admin turns public links off, the share links that exist stop too.
+- **Library** no longer shows an AI employee that you cannot see, or its results.
+- In Chat, Shiba asks before each browser click that submits a form, also when the selector does not say so. This covers your own Chrome too; update the extension to get it.
+- When you delete the saved sign-in of an AI employee, an open browser can no longer save it again under another address of the same site.
+- A used refresh token of a paired phone revokes the phone until that token expires. Before, this stopped after about a day. A stream ticket stops when its phone is revoked.
+- API keys (`shk_`) no longer work at `/mcp`, as the documentation says. Use an agent token (`shb_`) or a connected app there.
+- Webhooks do not follow redirects. If your receiver redirects, save its final address.
+- The sandbox debug routes no longer start a container. The installer ignores a Cloudflare sign-in error that does not belong to the current sign-in. The Cursor sign-in exchange stays closed to a sandbox for each spelling of its path.
 - Sign-in with Google, Slack or company SSO, and linking such an account, now works only through the page of the provider. Shiba refuses a request that brings its own ID token. The dashboard never sent one.
 - The access and refresh tokens from a Google, Slack or company (SSO) sign-in are now saved encrypted. A token that was saved before stays as it was until the provider sends a new one.
 - An employee now asks before it opens a web address, because an address can carry data out. A person can set the tool to Auto. Always approve now also works for a tool that never had a stored level. App results and all webhook payloads, batched ones too, are marked as untrusted outside text.

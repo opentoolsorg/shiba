@@ -73,8 +73,14 @@ export async function loadBrowserProfileStates(env: ProfileEnv, profile: Browser
   return states.flat();
 }
 
-export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, state: BrowserProfileState): Promise<boolean> {
+export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, state: BrowserProfileState, sessionOpenedAt = Date.now()): Promise<boolean> {
   if (!env.AGENT_AUDIT) return false;
+  // Cookies can cover the whole site, so a sign-in that a person deleted must not return under another address of it.
+  const { results: deleted } = await env.AGENT_AUDIT.prepare(
+    `SELECT origin FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND revoked_at >= ?`,
+  ).bind(profile.orgId, profile.employeeId, sessionOpenedAt).all<{ origin: string }>();
+  const site = browserSite(new URL(state.origin).hostname);
+  if (deleted.some((row) => browserSite(new URL(row.origin).hostname) === site)) return false;
   const existing = await env.AGENT_AUDIT.prepare(
     `SELECT revoked_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
   ).bind(profile.orgId, profile.employeeId, state.origin).first<{ revoked_at: number | null }>();

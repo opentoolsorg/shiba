@@ -8,6 +8,7 @@ import { DASHBOARD_ORG_ID, resolveOrgForApiRequest, type ResolvedOrgAuth } from 
 import { orchestratorNames } from "./operational-inbox-routes.js";
 import { clip } from "./operational-inbox.js";
 import { listCustomAgents } from "./custom-agents-store.js";
+import { filterEmployeesByAccess, visibleEmployees } from "./governance/employee-access.js";
 import { JobsStore } from "./jobs/jobs-store.js";
 import { listNotes } from "./notes/notes-store.js";
 import { hostedPagesEnabled } from "./pages/hosted-pages-access.js";
@@ -277,7 +278,15 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
     return [];
   });
   const [activeAgents, archivedAgents, softDeletedAgents] = await Promise.all([agentRead(), agentRead({ archived: true }), agentRead({ deleted: true })]);
-  const agentNames = new Map([...activeAgents, ...archivedAgents, ...softDeletedAgents].map((agent) => [agent.id, agent.config.name]));
+  // In a team, an employee that this person cannot see stays out, with its results. A failed check hides them all.
+  const existingAgents = [...activeAgents, ...archivedAgents];
+  const visibleAgents = teamScope ? await visibleEmployees(env, workspaceId, auth.userId, existingAgents).catch(() => {
+    incompleteSources.add("agents");
+    return [];
+  }) : existingAgents;
+  const visibleAgentIds = new Set(visibleAgents.map((agent) => agent.id));
+  const softDeletedAgentIds = new Set(softDeletedAgents.map((agent) => agent.id));
+  const agentNames = new Map([...visibleAgents, ...softDeletedAgents].map((agent) => [agent.id, agent.config.name]));
   const routines = await readRoutines(env, auth.org.orgId);
   const automations = new Map(routines.flatMap((routine) => {
     const metadata = routineMetadata(routine);
@@ -289,7 +298,12 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
   const state = await readRunStates(env, libraryOrchestratorNames(discovery.names, auth.userId, auth.org.orgId, env), auth.userId.trim() || ORCHESTRATOR_NAME, sharedName, teamScope, auth.org.orgId);
   if (discovery.failed || state.failed) incompleteSources.add("runs");
   truncated ||= discovery.truncated;
-  items.push(...artifactItems(state.runs, agentNames, automations, now));
+  const readableRuns = teamScope ? await filterEmployeesByAccess(env, { workspaceId, userId: auth.userId }, state.runs, "view",
+    (run) => run.customAgentId && !softDeletedAgentIds.has(run.customAgentId) ? run.customAgentId : null).catch(() => {
+    incompleteSources.add("runs");
+    return [];
+  }) : state.runs;
+  items.push(...artifactItems(readableRuns, agentNames, automations, now));
   const deletedAgentIds = new Set([...archivedAgents, ...softDeletedAgents].map((agent) => agent.id));
   for (const item of items) if (item.source.agentId && deletedAgentIds.has(item.source.agentId)) item.source.agentDeleted = true;
 
@@ -336,7 +350,7 @@ export async function handleLibrary(request: Request, env: Env): Promise<Respons
       deletedAgents: active.length - roster.length,
       types: typeCounts,
     },
-    agents: countGroups(roster, "agentId", new Map(activeAgents.map((agent) => [agent.id, agent.config.name])), (id) => `Agent ${id}`),
+    agents: countGroups(roster, "agentId", new Map(activeAgents.filter((agent) => visibleAgentIds.has(agent.id)).map((agent) => [agent.id, agent.config.name])), (id) => `Agent ${id}`),
     workflows: countGroups(active, "workflowId", automations, (id) => `Workflow ${id}`),
     items: active,
     deletedItems,

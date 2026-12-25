@@ -9,6 +9,7 @@ import {
   browserPageMetadataInPage,
   browserStepsSchema,
   classifyBotCheck,
+  selectorEffectInPage,
 } from "../src/tools/browser-page.js";
 import {
   bootstrapBrowserProfileState,
@@ -1759,6 +1760,50 @@ describe("browser snapshot safety contracts", () => {
   });
 });
 
+describe("CSS selector actions", () => {
+  const effect = (submitsForm: boolean, credential = false) => {
+    const view = rendering();
+    const evaluate = view.page.evaluate.getMockImplementation()!;
+    view.page.evaluate.mockImplementation(async (fn, ...args) =>
+      fn === selectorEffectInPage ? ({ submitsForm, credential } as never) : evaluate(fn, ...args));
+    return view;
+  };
+
+  it("needs approval to submit a form, whatever the selector says", async () => {
+    const f = fixture();
+    const view = effect(true);
+    await f.command({ kind: "open", runId: owner, url: site });
+    await expect(f.command({ kind: "click", selector: "#confirm" })).rejects.toThrow(/human approval/);
+    expect(view.page.click).not.toHaveBeenCalled();
+    await f.command({ kind: "click", selector: "#confirm", approved: true });
+    expect(view.page.click).toHaveBeenCalledOnce();
+  });
+
+  it("needs approval to type into a credential field, and lets other actions through", async () => {
+    const f = fixture();
+    const field = effect(false, true);
+    await f.command({ kind: "open", runId: owner, url: site });
+    await expect(f.command({ kind: "type", selector: "#code", text: "1" })).rejects.toThrow(/human approval/);
+    expect(field.page.type).not.toHaveBeenCalled();
+    await f.command({ kind: "click", selector: "#code" });
+    expect(field.page.click).toHaveBeenCalledOnce();
+  });
+
+  it("finds the submit button behind an icon or a label", () => {
+    const button = { type: "submit", form: {} };
+    const read = (element: object | null) => {
+      vi.stubGlobal("document", { querySelector: () => element });
+      try { return selectorEffectInPage("#x"); } finally { vi.unstubAllGlobals(); }
+    };
+    const node = (closest: Record<string, unknown>) => ({ closest: (query: string) => closest[query] ?? null, getAttribute: () => null });
+    expect(read(node({ "button,input": button }))?.submitsForm).toBe(true);
+    expect(read(node({ label: { control: button } }))?.submitsForm).toBe(true);
+    expect(read(node({ "button,input": { type: "submit", form: null } }))?.submitsForm).toBe(false);
+    expect(read(node({}))?.submitsForm).toBe(false);
+    expect(read(null)).toBeNull();
+  });
+});
+
 describe("sign-in saved on hand-back", () => {
   const profile = { orgId: "self-hosted", employeeId: "employee-hb" };
   const cookie = { name: "session", value: "after-login", domain: ".example.test", path: "/", expires: 4102444800, httpOnly: true, secure: true };
@@ -1799,6 +1844,19 @@ describe("sign-in saved on hand-back", () => {
     const revoked = rendering();
     await f.command({ kind: "open", runId: owner, url: site, profile });
     expect(revoked.page.setCookie).not.toHaveBeenCalled();
+  });
+  it("does not save a deleted sign-in again under another address of the site", async () => {
+    const f = fixture();
+    const first = rendering();
+    await f.command({ kind: "open", runId: owner, url: site, profile });
+    await control(f, "takeover");
+    first.cookies.push(cookie);
+    await control(f, "handback");
+    await revokeBrowserProfileStates(f.env, profile);
+    first.page.setUrl("https://www.example.test/home");
+    await control(f, "takeover");
+    await control(f, "handback");
+    expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
   });
   it("does not save a Google session as the employee's sign-in", async () => {
     const f = fixture();

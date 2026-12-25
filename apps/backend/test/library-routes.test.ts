@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type LibraryResponse, libraryFileTypeFor } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import { handleLibrary } from "../src/library-routes.js";
+import { setEmployeeAccess } from "../src/governance/employee-access.js";
+import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { governanceD1Fixture } from "./fixtures/governance-d1.js";
 
 const internal = vi.hoisted(() => ({ fetch: vi.fn() }));
 const nativeSession = vi.hoisted(() => ({ account: null as null | { accountId: string; email: string } }));
@@ -24,7 +27,9 @@ vi.mock("../src/org-request-auth.js", async (original) => ({
   resolveOrgForApiRequest: async (request: Request) =>
     request.headers.get("x-test-org") === "personal"
       ? { orgId: "self-hosted", principal: null }
-      : { orgId: "team:ws", principal: null, workspace: { workspaceId: "ws" } },
+      : request.headers.get("x-test-org")?.startsWith("ws_")
+        ? { orgId: `team:${request.headers.get("x-test-org")}`, principal: null, workspace: { workspaceId: request.headers.get("x-test-org") } }
+        : { orgId: "team:ws", principal: null, workspace: { workspaceId: "ws" } },
 }));
 
 const databases: Array<{ close(): void }> = [];
@@ -217,6 +222,30 @@ describe("library deleted rows, agent roster, and workflows", () => {
     expect(body.items.filter((item) => item.source.runId === "run-artifact").some((item) => item.source.agentDeleted)).toBe(false);
     expect(body.counts.deletedAgents).toBe(2);
     expect(body.counts.all).toBe(4);
+  });
+
+  it("hides an employee that the member cannot see, with its results", async () => {
+    const { env, database, sqlite } = await governanceD1Fixture();
+    databases.push(sqlite);
+    const workspace = await createTeamWorkspace({ AGENT_AUDIT: database }, "owner@example.test", { name: "Team" });
+    const invite = await createTeamWorkspaceInvitation({ AGENT_AUDIT: database }, workspace.workspaceId, "owner@example.test", { email: "member@example.test", role: "member" });
+    await acceptTeamWorkspaceInvitation({ AGENT_AUDIT: database }, "member@example.test", invite.token);
+    const orgId = `team:${workspace.workspaceId}`;
+    const add = (id: string, name: string) => sqlite.prepare("INSERT INTO org_custom_agents (id,org_id,slug,version,config_json,created_at,updated_at) VALUES (?,?,?,?,?,1,1)")
+      .run(id, orgId, id, 1, JSON.stringify({ name }));
+    add("cag-1", "Designer");
+    add("cag-hidden", "Secret hire");
+    await setEmployeeAccess(env, workspace.workspaceId, "cag-hidden", "owner@example.test", { principalKind: "everyone", level: "none" });
+    env.WorkOrchestrator = {} as never;
+    internal.fetch.mockImplementation(async (_name: string, req: Request) => new URL(req.url).pathname === "/internal/operational-state"
+      ? Response.json({ runs: [{ ...artifactRun(), orgId }, { ...artifactRun(), orgId, runId: "run-hidden", customAgentId: "cag-hidden" }], processes: [] })
+      : Response.json({}, { status: 404 }));
+    const read = async (user: string) => JSON.stringify(await (await handleLibrary(request(user, workspace.workspaceId), env))!.json());
+    const seen = await read("member@example.test");
+    expect(seen).toContain("Designer");
+    expect(seen).toContain("run-artifact");
+    expect(seen).not.toMatch(/Secret hire|run-hidden|cag-hidden/);
+    expect(await read("owner@example.test")).toMatch(/Secret hire/);
   });
 
   it("flags items from soft-deleted agents and excludes them from the roster", async () => {
