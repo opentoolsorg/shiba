@@ -40,6 +40,9 @@ the daemon starts Claude in place. It does not read, copy or send the login.
 - An approved command runs with the real home folder, so it can reach the
   person's files.
 - A token refresh keeps the grant. Another account needs a new grant.
+- The daemon checks the account immediately before launch. If the person changes
+  the Claude account in the few seconds after that check, the task can use the
+  new account.
 
 On 25 December 2026, one small real task ran on a Mac with a Claude Team plan and
 CLI 2.1.355. A company rule allowed the command, and Claude still asked first.

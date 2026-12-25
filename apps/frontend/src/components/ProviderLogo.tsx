@@ -27,9 +27,9 @@ const LOGO_FILES: Record<AcpProviderId | OrgModelProvider, string> = {
 
 /** The brand mark of an AI provider, or its first letter. The name must stand next to it. */
 export function ProviderLogo({ id, label }: { id: AcpProviderId | OrgModelProvider; label: string }): JSX.Element {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const file = LOGO_FILES[id];
-  if (!file || failed) {
+  if (!file || failed === file) {
     return (
       <span
         aria-hidden="true"
@@ -47,7 +47,7 @@ export function ProviderLogo({ id, label }: { id: AcpProviderId | OrgModelProvid
       width={36}
       height={36}
       className="size-9 shrink-0 rounded-md border border-(--border-1) bg-white object-contain p-1.5"
-      onError={() => setFailed(true)}
+      onError={() => setFailed(file)}
     />
   );
 }

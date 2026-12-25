@@ -1,3 +1,4 @@
+import { ORG_MODEL_PROVIDERS } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiKey } from "../src/agent-tokens.js";
 import type { Env } from "../src/env.js";
@@ -243,6 +244,17 @@ describe("company AI key of a team workspace", () => {
     });
     return sent;
   }
+
+  it("saves the key and the settings of every provider", async () => {
+    const { a, call } = await setup();
+    const owner = { as: OWNER_A, workspace: a };
+    provider(() => Response.json({ content: [], output: [], candidates: [], choices: [{ message: { content: "OK" }, finish_reason: "stop" }] }));
+    for (const name of ORG_MODEL_PROVIDERS) {
+      expect((await call("PUT", `/${name}`, { ...owner, body: { apiKey: KEY, model: "m-1" } })).status, name).toBe(200);
+      const saved = await call("PUT", "/settings", { ...owner, body: { provider: name, model: "m-1", dailyReplyLimit: 7 } });
+      expect(saved.body.settings, name).toMatchObject({ provider: name, model: "m-1", dailyReplyLimit: 7 });
+    }
+  });
 
   it("lets an owner save a key and settings, and shows a member the status only", async () => {
     const { a, call, sqlite } = await setup();

@@ -11,7 +11,7 @@ function More({ children }: { children: ReactNode }): JSX.Element {
   return <div className="flex flex-wrap gap-2">{children}</div>;
 }
 
-function TeamAi({ workspaceId, subscriptionsBlocked, onSelectSection, onChatWithEmployee, onOpenHome }: { workspaceId: string; subscriptionsBlocked: boolean; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void; onOpenHome?: () => void }): JSX.Element {
+function TeamAi({ workspaceId, subscriptionsBlocked, onProviderStateChanged, onSelectSection, onChatWithEmployee, onOpenHome }: { workspaceId: string; subscriptionsBlocked: boolean; onProviderStateChanged?: () => void; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void; onOpenHome?: () => void }): JSX.Element {
   const { state, reload } = useWorkspaceDetail(workspaceId);
   return (
     <ReadBoundary state={state} onRetry={reload} what="AI and spending">
@@ -28,7 +28,7 @@ function TeamAi({ workspaceId, subscriptionsBlocked, onSelectSection, onChatWith
               onChatWithEmployee={onChatWithEmployee}
               onOpenHome={onOpenHome}
             />
-            {subscriptionsBlocked ? null : <ProvidersView subscriptionsOnly />}
+            {subscriptionsBlocked ? null : <ProvidersView subscriptionsOnly onProviderStateChanged={onProviderStateChanged} />}
             <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={canManage} hideUntilUsed />
             <UsageBreakdownCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} />
             <More><button type="button" className={settingsActionClass} onClick={() => onSelectSection("billing")}>Balance and top-up history<span aria-hidden="true">→</span></button></More>
@@ -40,10 +40,10 @@ function TeamAi({ workspaceId, subscriptionsBlocked, onSelectSection, onChatWith
 }
 
 /** Which AI pays for the work, and what it costs. A team has its own key; a person has their own providers. */
-export function AiSettings({ workspaceId, subscriptionsBlocked = false, onSelectSection, onChatWithEmployee, onOpenHome }: { workspaceId?: string; /** An invited account: the server refuses its sign-in to a plan. */ subscriptionsBlocked?: boolean; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void; onOpenHome?: () => void }): JSX.Element {
+export function AiSettings({ workspaceId, subscriptionsBlocked = false, onProviderStateChanged, onSelectSection, onChatWithEmployee, onOpenHome }: { workspaceId?: string; /** An invited account: the server refuses its sign-in to a plan. */ subscriptionsBlocked?: boolean; onProviderStateChanged?: () => void; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void; onOpenHome?: () => void }): JSX.Element {
   return (
     <SettingsPageFrame title="AI and spending" description={workspaceId ? "The AI key of this team, its credits, and where the money goes." : "Your AI accounts, your credits, and where the money goes."}>
-      {workspaceId ? <TeamAi key={workspaceId} workspaceId={workspaceId} subscriptionsBlocked={subscriptionsBlocked} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} /> : (
+      {workspaceId ? <TeamAi key={workspaceId} workspaceId={workspaceId} subscriptionsBlocked={subscriptionsBlocked} onProviderStateChanged={onProviderStateChanged} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} onOpenHome={onOpenHome} /> : (
         <>
           <SettingsSectionBody section="providers" headingLevel={2} />
           <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} />
