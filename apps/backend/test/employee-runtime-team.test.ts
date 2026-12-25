@@ -498,7 +498,11 @@ describe("EmployeeRuntime in a team workspace", () => {
   const issue = { name: "tool_call", input: { name: "github.create_issue", args: { title: "From chat" } } };
 
   it("runs an action on a shared account in chat once, also when the turn is recovered", async () => {
-    const { env, employee, composio, answer } = await sharedAccount(MEMBER);
+    const { env, employee, composio, answer, OWNER } = await sharedAccount(MEMBER);
+    const { orgId, employeeId } = employee.profile;
+    // The shared grant alone does not opt the employee into Auto. This scenario
+    // exercises recovery of an action the workspace owner explicitly enabled.
+    await setEmployeeToolLevel(env, { orgId, employeeId, capabilityId: "mcp:shiba:integrations.execute", level: "auto", setBy: OWNER, previousLevel: "ask" });
     answer((_request, index) => index % 2 ? { text: "Done." } : { tool: issue });
     expect(await (await send(employee, "Create the issue")).json()).toMatchObject({ answer: "Done.", execution: { status: "completed" } });
     expect(composio.effects).toEqual([{ title: "From chat" }]);

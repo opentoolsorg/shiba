@@ -384,7 +384,7 @@ describe("employee access", () => {
     expect((await enforceEmployeeRouteAccess(request(`/api/employee-tools/${employee.id}/policy`, "PUT", {}), env))?.status).toBe(403);
     expect(employeeAccessDenial("manage", "manage")).toBeNull();
   });
-  it("shows the app action level to a person who can see the employee, and lets only a manager change it", async () => {
+  it("shows the app action level to viewers, allows managers to restrict it, and reserves Auto opt-in for owners and admins", async () => {
     const { env, employee, workspaceId, set } = await fixture();
     const { resolveOrgForApiRequest: resolveOrg } = await vi.importActual<typeof import("../src/org-request-auth.js")>("../src/org-request-auth.js");
     vi.mocked(resolveOrgForApiRequest).mockImplementation(resolveOrg);
@@ -401,10 +401,21 @@ describe("employee access", () => {
       expect((await call(member, "levels", { capabilityId, level: "ask" })).status).toBe(write);
     }
     for (const status of [(await call("eve@example.test", "policy")).status, (await call("eve@example.test", "levels", { capabilityId, level: "ask" })).status]) expect(status).toBe(404);
-    expect(await saved()).toBe("auto");
+    expect(await saved()).toBe("ask");
     await set("user", member, "manage");
+    expect((await call(member, "levels", { capabilityId, level: "auto" })).status).toBe(403);
+    expect(await saved()).toBe("ask");
+    expect((await call(owner, "levels", { capabilityId, level: "auto" })).status).toBe(200);
+    expect(await saved()).toBe("auto");
     expect((await call(member, "levels", { capabilityId, level: "ask" })).status).toBe(200);
     expect(await saved()).toBe("ask");
+    expect((await call(member, "levels", { capabilityId, level: "off" })).status).toBe(200);
+    expect(await saved()).toBe("off");
+    const admin = "carol@example.test";
+    const invitation = await createTeamWorkspaceInvitation(env, workspaceId, owner, { email: admin, role: "admin" });
+    await acceptTeamWorkspaceInvitation(env, admin, invitation.token);
+    expect((await call(admin, "levels", { capabilityId, level: "auto" })).status).toBe(200);
+    expect(await saved()).toBe("auto");
   });
   it("serves empty settings and rejects invalid input and unauthorized changes", async () => {
     const { env, employee, workspaceId, set, auth } = await fixture(); auth(owner);
