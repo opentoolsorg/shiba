@@ -165,7 +165,7 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
         },
       }),
       browser_sign_in: tool({
-        description: "Use a saved login by ID on its exact HTTPS origin. Always asks the signed-in person to approve this use. Never ask the user to paste credentials into chat.",
+        description: "Use a saved login by ID on its exact HTTPS origin. Always asks the signed-in person to approve this use. Never ask the user to paste credentials into chat. When the result has needsCode, the sign-in is not finished and the browser stays open: ask the person to select Take over, enter the code and select Hand back.",
         inputSchema: z.strictObject({ loginId: loginIdSchema }),
         needsApproval: async ({ loginId }, { toolCallId }) => {
           if (!userId || !await ctx.canUseBrowserLogins?.()) throw new Error("Saved browser sign-in requires a signed-in dashboard thread.");
@@ -174,7 +174,7 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
         },
         execute: async ({ loginId }, { toolCallId }) => {
           if (!userId || !await ctx.canUseBrowserLogins?.()) throw new Error("Saved browser sign-in requires a signed-in dashboard thread.");
-          return browserCommand<{ signedIn: boolean; url: string; loginLabel: string }>(env, browserKey, {
+          return browserCommand<{ signedIn: boolean; needsCode?: true; url: string; loginLabel: string }>(env, browserKey, {
             kind: "sign-in", actor: userId, loginId, toolCallId,
           });
         },

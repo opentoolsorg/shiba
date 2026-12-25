@@ -331,6 +331,13 @@ function ScopedRoomApproval({
                 {!personal && approval.sandboxProvider ? ` · ${approval.sandboxProvider}` : ""}
               </dd>
             </div>
+            {approval.computer ? <div className="sm:col-span-2">
+              <dt className="font-semibold">Cloud computer</dt>
+              <dd className="mt-1">
+                Starts a temporary desktop with a browser. Everyone in this room can watch it. Each person who can request
+                work here can take control of it, with the same access that this run has. It closes when the task ends.
+              </dd>
+            </div> : null}
             <div>
               <dt className="font-semibold">Provider and coding tool</dt>
               <dd className="mt-1 break-all">

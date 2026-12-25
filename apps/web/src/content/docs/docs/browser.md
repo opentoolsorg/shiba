@@ -75,6 +75,8 @@ The page and the form must both match the saved HTTPS origin. A sibling host, a 
 
 Saved login works with a normal sign-in form in the main tab. The site can ask for the username, the password and the code on one page or on separate pages. Use **Take over** for a CAPTCHA or an embedded form. Use it also when the form needs JavaScript to submit.
 
+If the site asks for a code and the login has no TOTP setup key, the sign-in is not finished. The browser stays open. Select **Take over**, enter the code, then select **Hand back**.
+
 ### Enter a secret once
 
 Shiba can also ask you for one secret, such as a code, without a saved login. A card shows the exact site and a masked field. Check the site, enter the secret, then select **Seal and approve** within two minutes. Never paste a password or code into the chat itself.

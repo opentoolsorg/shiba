@@ -64,6 +64,11 @@ describe("requester-only shared run approval", () => {
     expect(actorRow?.querySelector("dd")?.textContent).toBe("web:requester");
     expect(fields.textContent).not.toContain("requester@example.com");
   });
+  it("says who can watch and control the computer before the approval", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...card(), approval: { ...approval(), computer: true } })));
+    render(<RoomApprovalReview {...props} />);
+    expect(await screen.findByText(/Everyone in this room can watch it\. Each person who can request work here can take control/)).toBeTruthy();
+  });
   it("keeps the card and the review when a later read never answers", async () => {
     const timeout = new AbortController();
     vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);

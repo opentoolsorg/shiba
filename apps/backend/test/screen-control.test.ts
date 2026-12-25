@@ -481,20 +481,50 @@ describe("POST /api/runs/<id>/screen", () => {
     expect(okExec.mock.calls.some(([cmd]) => tokenizeCommand(cmd)?.slice(0, 3).join(" ") === "shiba-run-computer control take")).toBe(false);
   });
 
-  it("refuses a second concurrent stream for the same run generation", async () => {
-    let release: (value: ExecResult) => void = () => {};
-    okExec.mockImplementation(async () => new Promise<ExecResult>((resolve) => { release = resolve; }));
+  const watch = (instance: ReturnType<typeof agent>, intake: string) =>
+    sendWorkerRequest(instance, new Request("https://internal/api/runs/run-1/screen/stream", {
+      method: "GET", headers: { [LOCAL_INTAKE_HEADER]: intake },
+    }));
+
+  it("shows one picture to every viewer and stops it when the last one leaves", async () => {
+    const line = (value: object) => `${JSON.stringify(value)}\n`;
+    let options: Parameters<SandboxOps["exec"]>[1];
+    let finish: (value: ExecResult) => void = () => {};
+    okExec.mockImplementation(async (_cmd: string, opts?: Parameters<SandboxOps["exec"]>[1]) => {
+      options = opts;
+      return new Promise<ExecResult>((resolve) => { finish = resolve; });
+    });
     const instance = agent();
     seedRun(instance, "running");
-    const make = () => sendWorkerRequest(instance, new Request("https://internal/api/runs/run-1/screen/stream", {
-      method: "GET", headers: { [LOCAL_INTAKE_HEADER]: "screen:user-alpha" },
+    const [first, second, third] = [await watch(instance, "screen:a"), await watch(instance, "screen:b"), await watch(instance, "screen:c")];
+    expect(okExec).toHaveBeenCalledOnce();
+    await third!.body?.cancel();
+    options?.onOutput?.("stdout", line({ type: "frame", sequence: 1, at: 1_000, width: 1280, height: 800, jpegBase64: "/9j/4AAQSkZJRg==" }));
+    options?.onOutput?.("stdout", line({ type: "end", reason: "duration", sequence: 1 }));
+    finish({ stdout: "", stderr: "", exitCode: 0 });
+    for (const viewer of [first!, second!]) expect(await viewer.text()).toContain("/9j/4AAQSkZJRg==");
+    const last = await watch(instance, "screen:a");
+    expect(okExec).toHaveBeenCalledTimes(2);
+    expect(options?.signal?.aborted).toBe(false);
+    await last.body?.cancel();
+    expect(options?.signal?.aborted).toBe(true);
+  });
+
+  it("opens the screen of a room task only through its room, and a private screen only through its owner", async () => {
+    const roomShot = () => sendWorkerRequest(instance, new Request("https://internal/api/runs/run-1/screen", {
+      method: "POST", headers: { [LOCAL_INTAKE_HEADER]: "room-screen:user-alpha" }, body: JSON.stringify({ control: "take" }),
     }));
-    const first = await make();
-    expect(first.status).toBe(200);
-    const second = await make();
-    expect(second.status).toBe(429);
-    release({ stdout: "", stderr: "", exitCode: 69 });
-    await first.body?.cancel().catch(() => undefined);
+    const instance = agent();
+    const run = seedRun(instance, "running");
+    expect((await roomShot()).status).toBe(404);
+    expect((await watch(instance, "room-screen:user-alpha")).status).toBe(404);
+    const shared = { ...run, orgId: "team:ws_fixture", collaborationHandoffId: "handoff-1", queuedBy: "agent-alpha" };
+    instance.state.runs = [{ ...shared, approval: { ...run.approval, inputHash: runInputHash(shared) } }];
+    expect((await sendWorkerRequest(instance, controlPost("take"))).status).toBe(404);
+    expect((await sendWorkerRequest(instance, screenPost("run-1", { type: "shot" }, "agent-alpha"))).status).toBe(404);
+    expect((await watch(instance, "screen:user-alpha")).status).toBe(404);
+    expect(okExec).not.toHaveBeenCalled();
+    expect(await (await roomShot()).json()).toMatchObject({ ok: true, control: "you" });
   });
 
   it("405s non-POST", async () => {

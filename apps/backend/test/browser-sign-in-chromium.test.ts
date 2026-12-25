@@ -88,14 +88,14 @@ async function signIn(path: string, code: string | null) {
   const page = await browser!.newPage();
   const origin = at("login");
   await page.goto(origin + path);
-  const ok = await submitBrowserLogin(page, { origin, username: "operator", password: "hunter-2", code });
+  const outcome = await submitBrowserLogin(page, { origin, username: "operator", password: "hunter-2", code });
   const url = new URL(page.url()).pathname;
   await page.close();
-  return { ok, url };
+  return { outcome, url };
 }
 
 chromiumTest.each(["/email", "/email-auto"])("signs in when %s asks for the username, password and code one by one", async (path) => {
-  expect(await signIn(path, "287082")).toEqual({ ok: true, url: "/home" });
+  expect(await signIn(path, "287082")).toEqual({ outcome: "signed-in", url: "/home" });
   expect(posts.map((post) => post.path)).toEqual(["/email", "/password", "/code"]);
   expect(posts[0]!.body).toContain("operator");
   expect(posts[0]!.body).not.toContain("hunter-2");
@@ -103,11 +103,11 @@ chromiumTest.each(["/email", "/email-auto"])("signs in when %s asks for the user
   expect(posts[2]!.body).not.toContain("hunter-2");
 });
 chromiumTest("reports a rejected code as not signed in, and sends it once", async () => {
-  expect((await signIn("/email", "000000")).ok).toBe(false);
+  expect((await signIn("/email", "000000")).outcome).toBe("failed");
   expect(posts.filter((post) => post.path === "/code")).toHaveLength(1);
 });
-chromiumTest("without a saved code it stops on the code page", async () => {
-  expect(await signIn("/email", null)).toEqual({ ok: true, url: "/code" });
+chromiumTest("without a saved code it says that a code is needed", async () => {
+  expect(await signIn("/email", null)).toEqual({ outcome: "needs-code", url: "/code" });
 });
 chromiumTest("knows a sign-in page that asks only for the username, but not a newsletter form", async () => {
   const page = await browser!.newPage();
@@ -121,13 +121,13 @@ chromiumTest("knows a sign-in page that asks only for the username, but not a ne
   await page.close();
 });
 chromiumTest("still signs in on a page with both fields", async () => {
-  expect(await signIn("/one-page", null)).toEqual({ ok: true, url: "/home" });
+  expect(await signIn("/one-page", null)).toEqual({ outcome: "signed-in", url: "/home" });
   expect(posts).toHaveLength(1);
 });
 chromiumTest("never fills a newsletter form or a password form that posts to another site", async () => {
-  expect((await signIn("/newsletter", null)).ok).toBe(false);
+  expect((await signIn("/newsletter", null)).outcome).toBe("failed");
   expect(posts).toEqual([]);
-  expect((await signIn("/evil-step", null)).ok).toBe(false);
+  expect((await signIn("/evil-step", null)).outcome).toBe("failed");
   expect(posts.map((post) => post.path)).toEqual(["/evil-step"]);
   expect(JSON.stringify(posts)).not.toContain("hunter-2");
 });

@@ -15,9 +15,10 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
-- **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only.
+- **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only. This needs the database step `0125_workspace_ai_providers.sql`.
 - **Settings → AI and spending → Your subscriptions** lists the plans that can pay for the tasks you start: Codex, Claude, Antigravity, Cursor and Grok. When the operator turned a sign-in off, the row says so.
 - Claude on your own computer works on a Mac too, with the plan you signed in to. Shiba starts the Claude app in place and does not read the login. Each command and file change still asks you first.
+- A task for an AI employee in a shared room can use a **Cloud computer**. Everyone in the room watches the same live screen. A person who can give work to employees in that room can take control, one person at a time, and then hand it back. The approval says this before the computer starts. Only the account that owns the installation can start one. No database step.
 - An owner or admin can show one workspace file or note to a person without an account. **Settings → Sharing → Guests** sends the link by email, or gives it to you to copy. The guest can only read. The link ends after 7 days, or at once when you remove the guest. It does not open while **Guest invites** is off. Shiba also deletes the link of each email from its database after the email is sent. Before, the switch was there but no invitation was sent.
 - An AI employee keeps files between your tasks. It finds them in the folder `employee-files`, and Shiba saves its changes when the task succeeds. **Computer → Saved files** lists them, and you can download or remove each one. Only you see your files. It works for cloud tasks from the dashboard without a repository, not in shared rooms or team workspaces. This needs the database step `0124_employee_workspaces.sql`.
 - **Employees → Computer** shows what an AI employee has on its screen now: its browser, and the desktop of a running task. Take over to sign in or to help, then hand back.
@@ -186,6 +187,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.
+- **Settings → Archived** shows archived tasks. It offers no **Restore** for them, because Shiba cannot restore a task yet.
+- A sandbox test and an OAuth client registration with a wrong request body now get a clear 400 answer instead of a server error.
 - The lists of approvals, questions, jobs and shared work no longer stop when one request gets no answer. After 20 seconds the dashboard tries again. Shared work also stops reading in a hidden tab.
 - In **Apps**, the Marketing filter shows Meta Ads.
 - Company brain search no longer misses a fact you can read when many facts from private sources match better.
