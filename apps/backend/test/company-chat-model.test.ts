@@ -1,5 +1,6 @@
-import { generateText } from "ai";
+import { generateText, Output, stepCountIs, tool } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { CompanyChatModelError, resolveCompanyChatModel } from "../src/company-chat-model.js";
 import type { Env } from "../src/env.js";
 import { deleteOrgModelKey, setOrgModelKey } from "../src/org-model-keys-store.js";
@@ -115,6 +116,29 @@ describe("company chat model", () => {
     const background = await resolveCompanyChatModel(env, TEAM_A, "background");
     expect(background).toMatchObject({ provider: "xai", modelId: "grok-b", maxOutputTokens: 4_096 });
     expect(await requestOf(background.model)).toMatchObject({ url: "https://api.x.ai/v1/chat/completions", body: { model: "grok-b" } });
+  });
+
+  it("sends DeepSeek's thinking back between tool calls, and puts the JSON schema in the prompt", async () => {
+    const env = fixture();
+    await setOrgModelKey(env, TEAM_A, "deepseek", "sk-deep");
+    const { model } = await resolveCompanyChatModel(env, TEAM_A, "reply");
+    const answers = [
+      { role: "assistant", content: null, reasoning_content: "I add.", tool_calls: [{ id: "c1", type: "function", function: { name: "add", arguments: '{"a":1}' } }] },
+      { role: "assistant", content: "done" },
+      { role: "assistant", content: '{"ok":true}' },
+    ];
+    const sent: Record<string, any>[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const message = answers[sent.push(JSON.parse(String(init.body))) - 1]!;
+      return Response.json({ id: "x", created: 1, model: "m", choices: [{ index: 0, message, finish_reason: message.tool_calls ? "tool_calls" : "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
+    });
+    const add = tool({ inputSchema: z.object({ a: z.number() }), execute: async () => "2" });
+    expect((await generateText({ model, prompt: "hi", tools: { add }, stopWhen: stepCountIs(3) })).text).toBe("done");
+    expect(sent[0]).toMatchObject({ model: "deepseek-v4-pro", thinking: { type: "disabled" } });
+    expect(sent[1]!.messages[1]).toMatchObject({ role: "assistant", reasoning_content: "I add." });
+    expect((await generateText({ model, prompt: "hi", output: Output.object({ schema: z.object({ ok: z.boolean() }) }) })).output).toEqual({ ok: true });
+    expect(sent[2]!.response_format).toEqual({ type: "json_object" });
+    expect(sent[2]!.messages[0]).toMatchObject({ role: "system", content: expect.stringContaining('"ok":{"type":"boolean"}') });
   });
 
   it("takes an employee's own model for replies only with the configured provider's prefix", async () => {

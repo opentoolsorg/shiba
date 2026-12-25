@@ -15,6 +15,7 @@
     "@ai-sdk/anthropic": "4.0.118",
     "@ai-sdk/google": "4.0.136",
     "@ai-sdk/openai": "4.0.132",
+    "@ai-sdk/openai-compatible": "3.0.102",
     "@ai-sdk/provider": "4.0.40",
     "@cfworker/json-schema": "4.1.8",
     "@cloudflare/ai-chat": "0.12.0",

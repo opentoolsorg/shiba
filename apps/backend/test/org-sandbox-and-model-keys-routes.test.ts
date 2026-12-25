@@ -1,3 +1,4 @@
+import { ORG_MODEL_PROVIDERS } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiKey } from "../src/agent-tokens.js";
 import type { Env } from "../src/env.js";
@@ -244,6 +245,17 @@ describe("company AI key of a team workspace", () => {
     return sent;
   }
 
+  it("saves the key and the settings of every provider", async () => {
+    const { a, call } = await setup();
+    const owner = { as: OWNER_A, workspace: a };
+    provider(() => Response.json({ content: [], output: [], candidates: [], choices: [{ message: { content: "OK" }, finish_reason: "stop" }] }));
+    for (const name of ORG_MODEL_PROVIDERS) {
+      expect((await call("PUT", `/${name}`, { ...owner, body: { apiKey: KEY, model: "m-1" } })).status, name).toBe(200);
+      const saved = await call("PUT", "/settings", { ...owner, body: { provider: name, model: "m-1", dailyReplyLimit: 7 } });
+      expect(saved.body.settings, name).toMatchObject({ provider: name, model: "m-1", dailyReplyLimit: 7 });
+    }
+  });
+
   it("lets an owner save a key and settings, and shows a member the status only", async () => {
     const { a, call, sqlite } = await setup();
     const owner = { as: OWNER_A, workspace: a };
@@ -392,6 +404,9 @@ describe("company AI key of a team workspace", () => {
     google: { candidates: [{ content: { role: "model" }, finishReason: "MAX_TOKENS" }] },
     openrouter: { choices: [{ message: { content: "OK" }, finish_reason: "stop" }] },
     xai: { choices: [{ message: { content: "" }, finish_reason: "length" }] },
+    deepseek: { choices: [{ message: { content: "OK" }, finish_reason: "stop" }] },
+    mistral: { choices: [{ message: { content: "OK" }, finish_reason: "stop" }] },
+    opencode: { choices: [{ message: { content: "OK" }, finish_reason: "stop" }] },
   } as const;
   const TEXT = "Reply with the word OK.";
   const MESSAGES = [{ role: "user", content: TEXT }];
@@ -403,6 +418,10 @@ describe("company AI key of a team workspace", () => {
       { contents: [{ role: "user", parts: [{ text: TEXT }] }], generationConfig: { maxOutputTokens: 64 } }],
     ["openrouter", "https://openrouter.ai/api/v1/chat/completions", "authorization", `Bearer ${KEY}`, { model: "m-1", messages: MESSAGES, max_completion_tokens: 64 }],
     ["xai", "https://api.x.ai/v1/chat/completions", "authorization", `Bearer ${KEY}`, { model: "m-1", messages: MESSAGES, max_completion_tokens: 64 }],
+    ["deepseek", "https://api.deepseek.com/chat/completions", "authorization", `Bearer ${KEY}`,
+      { model: "m-1", messages: MESSAGES, max_tokens: 64, thinking: { type: "disabled" } }],
+    ["mistral", "https://api.mistral.ai/v1/chat/completions", "authorization", `Bearer ${KEY}`, { model: "m-1", messages: MESSAGES, max_tokens: 64 }],
+    ["opencode", "https://opencode.ai/inference/openai/v1/chat/completions", "authorization", `Bearer ${KEY}`, { model: "m-1", messages: MESSAGES, max_tokens: 64 }],
   ] as const)("asks the chosen %s model for one very short answer, once", async (name, url, header, value, body) => {
     const { a, call } = await setup();
     const sent = provider(() => Response.json(ANSWERS[name]));
@@ -441,6 +460,18 @@ describe("company AI key of a team workspace", () => {
     expect((await test("acme/none")).body.message).toBe("The key works, but OpenRouter does not offer acme/none for it. Choose another model.");
     expect(sent[1]?.url).toBe("https://openrouter.ai/api/v1/models/user?limit=1000");
     for (const { init } of sent) expect(init?.redirect).toBe("manual");
+  });
+
+  it("asks OpenCode for an answer, because its model list proves no key, and refuses a model of another protocol", async () => {
+    const { a, call } = await setup();
+    const list = { data: [{ id: "glm-small", api: { "chat-completions": {} } }, { id: "claude-small", api: { messages: {} } }] };
+    const sent = provider((url) => Response.json(url.endsWith("/completions") ? ANSWERS.opencode : list));
+    const test = (models: Record<string, string>) =>
+      call("POST", "/test", { as: OWNER_A, workspace: a, body: { provider: "opencode", apiKey: KEY, ...models } });
+    expect((await test({})).body.ok).toBe(true);
+    expect(sent.map(({ url, init }) => [url, JSON.parse(String(init?.body)).model])).toEqual([["https://opencode.ai/inference/openai/v1/chat/completions", "glm-5.3"]]);
+    expect((await test({ model: "glm-5.3", backgroundModel: "glm-small" })).body.ok).toBe(true);
+    expect((await test({ model: "glm-5.3", backgroundModel: "claude-small" })).body.message).toBe("The key works, but OpenCode does not offer claude-small for it. Choose another model.");
   });
 
   const refusal = (message: string, more: Record<string, unknown> = {}) => ({ error: { message, ...more } });

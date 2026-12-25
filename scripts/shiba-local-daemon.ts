@@ -43,7 +43,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { copyOperatorAuth, isSafePersonalApprovalReview, stagePersonalAuth, readPersonalAuthMaterial } from "./link-operator-auth.ts";
-import { inspectStagedPersonalAccount, personalChildEnvironment, probePersonalAccount, validatePersonalSelection } from "./personal-cli-auth.ts";
+import { claudeKeychainEnvironment, inspectClaudeKeychainAccount, inspectStagedPersonalAccount, personalChildEnvironment, probePersonalAccount, usesClaudeKeychain, validatePersonalSelection } from "./personal-cli-auth.ts";
 import { assertPersonalConfigurationSafe, assertPersonalEnvelope, personalGitArgs, personalResultForTransfer, personalRunPaths, personalSessionOptions, personalTransferFailure, validatePersonalBinding } from "./personal-execution-guard.ts";
 import { captureExpectedDeliverables, validateExpectedDeliverables } from "./local-deliverables.ts";
 import { collectLocalRepositorySnapshot } from "./local-repository-snapshot.ts";
@@ -943,12 +943,16 @@ async function execute(envelope, claimToken) {
   try {
     await writeLease(envelope.sandboxId);
     let personalMaterial;
+    const claudeKeychain = Boolean(personalBinding) && usesClaudeKeychain(envelope.harness);
+    const inspectPersonalAccount = () => claudeKeychain
+      ? inspectClaudeKeychainAccount({ signal: execution.signal })
+      : inspectStagedPersonalAccount({ harness: envelope.harness, homeDir, material: personalMaterial, signal: execution.signal });
     if (personalBinding) {
       // Stage only the approved provider, before any repository-controlled code.
       await fs.rm(root, { recursive: true, force: true });
       await fs.mkdir(root, { recursive: true, mode: 0o700 });
-      personalMaterial = await stagePersonalAuth(homeDir, process.env.HOME, envelope.harness);
-      const receipt = await inspectStagedPersonalAccount({ harness: envelope.harness, homeDir, material: personalMaterial, signal: execution.signal });
+      if (!claudeKeychain) personalMaterial = await stagePersonalAuth(homeDir, process.env.HOME, envelope.harness);
+      const receipt = await inspectPersonalAccount();
       assertPersonalEnvelope(envelope, { binding: personalBinding, selection: personalSelection, machineId, receipt });
       const current = await post("control", { sandboxId: envelope.sandboxId, claimToken });
       if (current.interrupt || stopped()) return errorResult("Personal execution was cancelled before clone.");
@@ -1072,9 +1076,11 @@ async function execute(envelope, claimToken) {
       if (personalBinding) {
         await assertPersonalConfigurationSafe(cloneDir, envelope.harness);
         // A refresh/account change requires a new approval, never silently reseal.
-        const source = await readPersonalAuthMaterial(process.env.HOME, envelope.harness);
-        if (source.credentialDigest !== personalMaterial.credentialDigest) return errorResult("The selected personal account changed before launch.");
-        const receipt = await inspectStagedPersonalAccount({ harness: envelope.harness, homeDir, material: personalMaterial, signal: execution.signal });
+        if (!claudeKeychain) {
+          const source = await readPersonalAuthMaterial(process.env.HOME, envelope.harness);
+          if (source.credentialDigest !== personalMaterial.credentialDigest) return errorResult("The selected personal account changed before launch.");
+        }
+        const receipt = await inspectPersonalAccount();
         assertPersonalEnvelope(envelope, { binding: personalBinding, selection: personalSelection, machineId, receipt });
         const current = await post("control", { sandboxId: envelope.sandboxId, claimToken });
         if (current.interrupt || stopped()) return errorResult("Personal execution was cancelled before launch.");
@@ -1092,10 +1098,10 @@ async function execute(envelope, claimToken) {
         // pick up the log as a changed file.
         logDir: homeDir,
         prompt: envelope.task,
-        env: executionEnv,
+        env: claudeKeychain ? claudeKeychainEnvironment(process.env.HOME) : executionEnv,
         ...(personalBinding ? personalSessionOptions(envelope.harness) : {}),
         ...(personalBinding ? { exactApprovalReview: true,
-          validateApprovalReview: detail => isSafePersonalApprovalReview(detail, process.env.HOME, envelope.harness) } : {}),
+          validateApprovalReview: detail => isSafePersonalApprovalReview(detail, process.env.HOME, envelope.harness, process.env, { loginFile: !claudeKeychain }) } : {}),
         // Artifact workspaces have no Git history; capture only approved outputs.
         checkpoints: !artifact,
         emitStdout: false,

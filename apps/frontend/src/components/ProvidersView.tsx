@@ -6,6 +6,7 @@ import { connectedTaskDefault, describeProviderRoute } from "../supported-task-r
 import { CustomEndpointsCard } from "./CustomEndpointsCard";
 import { LoadErrorState } from "./LoadErrorState";
 import { ConnectionsCard } from "./ModelRoutingSection";
+import { ProviderLogo } from "./ProviderLogo";
 import { providerPhaseLabel } from "./provider-phase";
 import { EmptyState } from "./surface";
 import { ToneChip } from "./ToneChip";
@@ -69,8 +70,14 @@ const LONG_MESSAGE_CHARS = 280;
 /** These providers have a real browser sign-in page that can open as soon as Connect starts. Claude instead uses a paired CLI/setup-token lane. */
 const BROWSER_SIGN_IN_PROVIDER_IDS = new Set(["codex", "cursor", "gemini", "grok"]);
 
+/** These vendors allow a plan only inside their own app, so the text must not send people to the operator. */
+const SIGN_IN_OFF_REASON: Partial<Record<AcpProviderCard["id"], string>> = {
+  claude: "Anthropic allows a Claude login only in its own app. Connect an Anthropic API key on your Providers page.",
+  gemini: "Google allows an Antigravity login only in its own app. Use a Gemini API key.",
+};
+
 function hasBrowserSignInPage(card: AcpProviderCard): boolean {
-  return card.capabilities.oauth && BROWSER_SIGN_IN_PROVIDER_IDS.has(card.id);
+  return card.capabilities.oauth && !card.signInOff && BROWSER_SIGN_IN_PROVIDER_IDS.has(card.id);
 }
 
 function openProviderSignInPopup(): Window | null {
@@ -108,17 +115,6 @@ function NewTabLabel({ children }: { children: string }): JSX.Element {
       {children}
       <span className="sr-only"> (opens in a new tab)</span>
     </>
-  );
-}
-
-function ProviderMark({ label }: { label: string }): JSX.Element {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-9 shrink-0 items-center justify-center rounded-md border border-(--border-1) bg-(--secondary) text-[13px] font-semibold text-(--fg)"
-    >
-      {label.trim().charAt(0).toUpperCase()}
-    </span>
   );
 }
 
@@ -446,7 +442,11 @@ function DisconnectedActions({
   const keyPrimary = !card.capabilities.oauth;
   return (
     <div className="flex flex-col gap-4">
-      {card.capabilities.oauth || claudeOnDesktop || card.id === "claude" ? (
+      {card.signInOff ? (
+        <p className="text-[13px] text-(--muted-foreground-2)">
+          {SIGN_IN_OFF_REASON[card.id] ?? "Sign-in with this plan is off. The person who runs this Shiba can turn it on."}
+        </p>
+      ) : card.capabilities.oauth || claudeOnDesktop || card.id === "claude" ? (
         <div className="flex flex-wrap items-center gap-2">
           {card.capabilities.oauth ? (
             <button
@@ -625,6 +625,7 @@ function TechnicalDetails({ card }: { card: AcpProviderCard }): JSX.Element {
 
 function ProviderRow({
   card,
+  flat = false,
   busy,
   action,
   error,
@@ -637,6 +638,8 @@ function ProviderRow({
   onDefault,
 }: {
   card: AcpProviderCard;
+  /** A line in a card of the page, and not a card of its own. */
+  flat?: boolean;
   busy: boolean;
   action: CardAction | null;
   error: string | null;
@@ -677,13 +680,13 @@ function ProviderRow({
     <li
       data-testid={`provider-card-${card.id}`}
       aria-busy={busy}
-      className={`${CARD} min-w-0`}
+      className={flat ? "min-w-0" : `${CARD} min-w-0`}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-        <ProviderMark label={card.label} />
-        <div className="flex min-w-32 flex-1 flex-col gap-1">
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3 ${flat ? "" : "px-4"}`}>
+        <ProviderLogo id={card.id} label={card.label} />
+        <div className={flat ? "flex min-w-24 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3" : "flex min-w-32 flex-1 flex-col gap-1"}>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h3 className="truncate text-sm font-medium text-(--fg)">{card.label}</h3>
+            <h3 className={`text-sm font-medium text-(--fg) ${flat ? "" : "truncate"}`}>{card.label}</h3>
             {card.isDefault ? (
               <span className="shrink-0 rounded-md border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-(--primary-soft) px-1.5 py-0.5 text-[12px] font-medium text-(--text-link)">
                 Default
@@ -691,7 +694,9 @@ function ProviderRow({
             ) : null}
           </div>
           <span data-testid={`provider-status-${card.id}`} className="w-fit">
-            <ToneChip tone={phase.tone} label={phase.label} />
+            {card.signInOff && card.connection.phase === "disconnected"
+              ? <ToneChip tone="neutral" label="Sign-in is off" />
+              : <ToneChip tone={phase.tone} label={phase.label} />}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -721,7 +726,7 @@ function ProviderRow({
               }}
               className={SECONDARY}
             >
-              {expanded ? "Close" : "Connect"}
+              {expanded ? "Close" : card.signInOff ? "Options" : "Connect"}
               <span className="sr-only"> {card.label}</span>
               {hasBrowserSignInPage(card) && !expanded ? (
                 <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -821,7 +826,7 @@ function ProviderRow({
       <div
         id={panelId}
         hidden={!expanded}
-        className={`${expanded ? "flex" : "hidden"} flex-col gap-4 border-t border-(--border-1) px-4 py-4`}
+        className={`${expanded ? "flex" : "hidden"} flex-col gap-4 ${flat ? "pb-4 sm:pl-12" : "border-t border-(--border-1) px-4 py-4"}`}
       >
         {waiting ? (
           <WaitingSignIn
@@ -911,7 +916,7 @@ function ModelStatus({
         data-testid="providers-active-model"
         className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4`}
       >
-        <ProviderMark label={active.label} />
+        <ProviderLogo id={active.id} label={active.label} />
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <p className="text-[13px] text-(--muted-foreground-2)">Your default model</p>
           <div className="flex flex-wrap items-center gap-2">
@@ -1002,6 +1007,7 @@ function SectionHeading({
 function AdapterBody({
   snapshot,
   loading,
+  flat = false,
   busyId,
   busyAction = null,
   actionError,
@@ -1015,6 +1021,7 @@ function AdapterBody({
 }: {
   snapshot: AcpProvidersSnapshot | null;
   loading: boolean;
+  flat?: boolean;
   busyId: string | null;
   busyAction?: CardAction | null;
   actionError: { id: string; message: string } | null;
@@ -1046,11 +1053,12 @@ function AdapterBody({
     );
   }
   return (
-    <ul className="flex min-w-0 flex-col gap-2">
+    <ul className={`flex min-w-0 flex-col ${flat ? "-my-3 divide-y divide-(--border-1)" : "gap-2"}`}>
       {providers.map((card) => (
         <ProviderRow
           key={card.id}
           card={card}
+          flat={flat}
           busy={busyId === card.id}
           action={busyId === card.id ? busyAction : null}
           error={actionError?.id === card.id ? actionError.message : null}
@@ -1086,6 +1094,7 @@ export function ProvidersBoard({
   onSignIn,
   scope = "personal",
   embedded = false,
+  subscriptionsOnly = false,
 }: {
   snapshot: AcpProvidersSnapshot | null;
   loading: boolean;
@@ -1106,6 +1115,7 @@ export function ProvidersBoard({
   onSignIn?: () => void;
   scope?: Scope;
   embedded?: boolean;
+  subscriptionsOnly?: boolean;
 }): JSX.Element {
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listHeadingId = useId();
@@ -1125,6 +1135,41 @@ export function ProvidersBoard({
     if (!heading) return;
     heading.scrollIntoView({ block: "start", behavior: "smooth" });
     heading.focus({ preventScroll: true });
+  }
+
+  if (subscriptionsOnly) {
+    return (
+      <section aria-labelledby={listHeadingId} className="min-w-0 rounded-xl border border-(--border-1) bg-(--card) p-4 shadow-card sm:p-5">
+        <div className="mb-4 border-b border-(--border-1) pb-3">
+          <h3 id={listHeadingId} className="text-sm font-semibold text-(--fg)">Your subscriptions</h3>
+          <p className="mt-0.5 text-xs text-(--muted-foreground-1)">
+            Sign in with a plan that you already pay for. It pays for the tasks that you start, and only you can use it. Chat with AI employees needs the AI key above.
+          </p>
+        </div>
+        {error ? (
+          <LoadErrorState message={error} onRetry={onRetry} {...(onSignIn ? { action: { label: "Sign in again", onClick: onSignIn } } : {})} />
+        ) : null}
+        {error && snapshot === null ? null : (
+          <AdapterBody
+            // The plans that a person can use here come first.
+            snapshot={snapshot && { ...snapshot, providers: snapshot.providers.filter((card) => card.capabilities.oauth)
+              .sort((a, b) => Number(a.signInOff ?? false) - Number(b.signInOff ?? false)) }}
+            loading={loading}
+            flat
+            busyId={busyId}
+            busyAction={busyAction}
+            actionError={actionError}
+            onConnectOauth={onConnectOauth}
+            onConnectSetupToken={onConnectSetupToken}
+            onConnectApiKey={onConnectApiKey}
+            onVerify={onVerify}
+            onTest={onTest}
+            onDisconnect={onDisconnect}
+            onDefault={onDefault}
+          />
+        )}
+      </section>
+    );
   }
 
   const body = (
@@ -1268,6 +1313,8 @@ export function ProvidersBoard({
 
 export interface ProvidersViewProps {
   embedded?: boolean;
+  /** Shows one card with the providers that a person can sign in to with a plan. */
+  subscriptionsOnly?: boolean;
   scope?: Scope;
   /**
    * A connection, key, verification, or default-route change landed. Readiness
@@ -1286,6 +1333,7 @@ export interface ProvidersViewProps {
 export function ProvidersView({
   scope = "personal",
   embedded = false,
+  subscriptionsOnly = false,
   onProviderStateChanged,
   onOpenSettings,
   onSignIn,
@@ -1412,6 +1460,7 @@ export function ProvidersView({
       onSignIn={error && sessionExpired ? onSignIn : undefined}
       scope={scope}
       embedded={embedded}
+      subscriptionsOnly={subscriptionsOnly}
     />
   );
 }

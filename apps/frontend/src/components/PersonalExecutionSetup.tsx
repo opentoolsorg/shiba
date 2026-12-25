@@ -152,7 +152,7 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
       </label>
       <p className="mt-2 text-xs text-(--ink-2)">Local account observation is not proof of live entitlement, available quota or model support. Offline, stale and revoked grants cannot be selected.</p>
       <details onToggle={(event) => { if (!event.currentTarget.open) setPairing(null); }} className="mt-3 border-t border-(--line) pt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs">Pair a computer or create an explicit grant</summary>
-        <p className="text-xs text-(--ink-2)">Inspect your chosen CLI account locally first. Enter only the printed account fingerprint, never an API key, login file or token. Claude currently requires file-backed native login on Linux; Codex supports file-backed ChatGPT login on supported non-Windows machines.</p>
+        <p className="text-xs text-(--ink-2)">Inspect your chosen CLI account locally first. Enter only the printed account fingerprint, never an API key, login file or token. Claude works on a Mac and on Linux; Codex supports file-backed ChatGPT login on supported non-Windows machines.</p>
         {inShell ? (
           <p className="mt-2 text-xs" role="note">{SHELL_PAIRING_INSTRUCTION}</p>
         ) : (
