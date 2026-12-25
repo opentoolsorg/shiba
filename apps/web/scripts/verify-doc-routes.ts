@@ -57,4 +57,5 @@ const sitemap = await readFile(join(dist, 'sitemap.xml'), 'utf8');
 for (const route of ['/employees/', '/features/approval-gates/', '/industries/agencies/', '/research/approval-first-ai/']) {
   if (!sitemap.includes(`https://tryshiba.dev${route}`)) throw new Error(`Sitemap is missing ${route}`);
 }
+if (!sitemap.includes('<loc>https://tryshiba.dev/reference/api/</loc>') || /\/reference\/api\/[^<]/.test(sitemap)) throw new Error('Sitemap must list the API home and no API operation pages');
 console.log('Existing docs URLs, agent Markdown, API reference, search, landing, and marketing catalogs are present.');
