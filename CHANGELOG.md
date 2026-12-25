@@ -185,7 +185,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
-- Two API requests in the same second no longer get a false `429` answer. The limits for an API key and for `POST /api/trigger` stay at 120 and 10 requests a minute. Cloudflare counts them now, so they are approximate.
+- Two API requests in the same second no longer get a false `429` answer. The limits for an API key and for `POST /api/trigger` stay at 120 and 10 requests a minute. Cloudflare counts them now, so they are approximate. If you deploy with your own Wrangler config, add `API_KEY_RATE_LIMIT` and `TRIGGER_RATE_LIMIT` from `apps/backend/wrangler.jsonc`. Without them, these two limits are off.
 - A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.
 - **Settings → Archived** shows archived tasks. It offers no **Restore** for them, because Shiba cannot restore a task yet.
 - A sandbox test and an OAuth client registration with a wrong request body now get a clear 400 answer instead of a server error.
