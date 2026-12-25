@@ -67,8 +67,9 @@ uses ffmpeg `x11grab` to emit at most 125 JPEG frames over 25 seconds as
 newline-delimited JSON, which `src/screen-stream.ts` validates against
 `SCREEN_STREAM_LIMITS` before forwarding SSE `ready`, `frame`, `control`, and
 `end` events. The lane is view-only: it honors no input payload, never renews
-the takeover lease, closes on generation/status change, and permits one active
-stream per run generation. Browser `EventSource` reconnects after each bounded
+the takeover lease, and closes on generation/status change. `ScreenBroadcast`
+gives that one exec to every viewer of the run generation (20 at most), and
+stops it when the last viewer leaves. A slow viewer misses frames. Browser `EventSource` reconnects after each bounded
 segment; if streaming is unavailable, the panel falls back to the original
 bounded screenshot polling. Input remains on the serialized POST lane so lease,
 receipt, confirmation, and human precedence semantics are unchanged.
@@ -77,6 +78,28 @@ The sandbox image must actually contain `shiba-run-computer` — deployments
 pin an image tag in `wrangler.jsonc` / `wrangler.dogfood.jsonc`, and an image
 that predates the binary fails the desktop at start. When the image changes,
 pin the new tag in both.
+
+### The computer of a room task
+
+An employee task from a shared room can also ask for the cloud computer. The
+requester approves it as usual, and the approval says who can watch and control
+it. The desktop, its limits and the take-over lease are the same as above.
+
+- `src/collaboration-screen-routes.ts` owns
+  `/api/collaboration/rooms/:room/handoffs/:handoff/screen` and `/screen/stream`.
+  It uses `openRoomRun`, the same access check as the room's live output, and
+  then sends `room-screen:<user>` authority to the exact saved executor.
+- Each person who can read the room can watch. A person needs `handoff.create`
+  in the room to control: the same permission as to give work to an employee.
+- Control has the same reach as the run: its approved repository, its allowed
+  hosts and its model account. That is why the approval states it.
+- The route reads access again before it returns a picture, and every three
+  seconds during a stream. A person who leaves the room stops seeing the screen.
+- `screenRun` in the orchestrator keeps the two routes apart. A room task answers
+  only `room-screen:`, and a private run answers only `screen:`. Chat and MCP
+  screen tools never reach a room task.
+- A team task without a room never gets a computer. Invited people still cannot
+  start any cloud run.
 
 ## Files that an employee keeps
 

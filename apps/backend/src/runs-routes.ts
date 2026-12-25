@@ -188,7 +188,7 @@ export async function handleRuns(request: Request, env: Env): Promise<Response |
 export async function queueCollaborationRun(
   request: Request,
   env: Env,
-  input: { task: string; repoUrl?: string; executionTarget?: ExecutionTarget; expectedDeliverables?: string[]; customAgentId: string; profileVersion: number; commandId: string; executorAgentName?: string; collaborationHandoffId?: string; runtime?: "sandbox" | "local"; targetMachineId?: string; personalExecution?: PersonalExecutionSnapshot },
+  input: { task: string; repoUrl?: string; executionTarget?: ExecutionTarget; expectedDeliverables?: string[]; customAgentId: string; profileVersion: number; commandId: string; executorAgentName?: string; collaborationHandoffId?: string; runtime?: "sandbox" | "local"; computer?: boolean; targetMachineId?: string; personalExecution?: PersonalExecutionSnapshot },
 ): Promise<Response | null> {
   const refused = input.personalExecution ? null : await refuseRestrictedEmployeeRun(request, env);
   if (refused) return refused;
@@ -197,7 +197,7 @@ export async function queueCollaborationRun(
   const forwarded = new Request(new URL("/api/runs", request.url), {
     method: "POST",
     headers,
-    body: JSON.stringify({ task: input.task, ...(input.repoUrl ? { repoUrl: input.repoUrl } : {}), ...(input.executionTarget ? { executionTarget: input.executionTarget } : {}), ...(input.expectedDeliverables ? { expectedDeliverables: input.expectedDeliverables } : {}), customAgentId: input.customAgentId, commandId: input.commandId, ...(input.runtime ? { runtime: input.runtime } : {}), ...(input.targetMachineId ? { targetMachineId: input.targetMachineId } : {}) }),
+    body: JSON.stringify({ task: input.task, ...(input.repoUrl ? { repoUrl: input.repoUrl } : {}), ...(input.executionTarget ? { executionTarget: input.executionTarget } : {}), ...(input.expectedDeliverables ? { expectedDeliverables: input.expectedDeliverables } : {}), customAgentId: input.customAgentId, commandId: input.commandId, ...(input.runtime ? { runtime: input.runtime } : {}), ...(input.computer ? { computer: true } : {}), ...(input.targetMachineId ? { targetMachineId: input.targetMachineId } : {}) }),
   });
   if (input.executorAgentName) collaborationExecutorPins.set(forwarded, input.executorAgentName);
   if (input.personalExecution) personalExecutionPins.set(forwarded, structuredClone(input.personalExecution));

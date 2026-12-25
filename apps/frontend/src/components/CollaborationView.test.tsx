@@ -698,7 +698,7 @@ describe("CollaborationView room access polling", () => {
     expect(messages).toHaveLength(1);
   });
 
-  it.each(["sandbox", "local-before-switch", "local-after-switch"])("submits an explicit repo-free artifact workspace with %s execution", async (selection) => {
+  it.each(["sandbox", "computer", "local-before-switch", "local-after-switch"])("submits an explicit repo-free artifact workspace with %s execution", async (selection) => {
     let submitted: Record<string, unknown> | null = null;
     const detail = {
       ...roomDetail,
@@ -727,6 +727,7 @@ describe("CollaborationView room access polling", () => {
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Summarize these meeting notes." } });
     await screen.findByRole("option", { name: "Local · dev-laptop" });
     expect((screen.getByLabelText("Employee execution target") as HTMLSelectElement).value).toBe("sandbox");
+    if (selection !== "sandbox") fireEvent.click(screen.getByRole("checkbox", { name: /Cloud computer/ }));
     if (selection === "local-before-switch") {
       fireEvent.change(screen.getByLabelText("Employee execution target"), { target: { value: "local:machine-1" } });
     }
@@ -735,7 +736,8 @@ describe("CollaborationView room access polling", () => {
       fireEvent.change(screen.getByLabelText("Employee execution target"), { target: { value: "local:machine-1" } });
     }
     expect((screen.getByLabelText("Employee execution target") as HTMLSelectElement).value)
-      .toBe(selection === "sandbox" ? "sandbox" : "local:machine-1");
+      .toBe(selection.startsWith("local") ? "local:machine-1" : "sandbox");
+    expect(screen.queryByRole("checkbox", { name: /Cloud computer/ }) === null).toBe(selection.startsWith("local"));
     expect(screen.getByText(/Repo-free work runs on the selected execution target/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Expected deliverable paths"), { target: { value: "reports/meeting-summary.md" } });
     fireEvent.change(screen.getByLabelText("Handoff recipient"), { target: { value: "agent:writer-profile" } });
@@ -745,12 +747,13 @@ describe("CollaborationView room access polling", () => {
       taskId: "Summarize these meeting notes.",
       task: "Summarize these meeting notes.",
       executionTarget: { kind: "artifact-workspace", expectedDeliverables: ["reports/meeting-summary.md"] },
-      runtime: selection === "sandbox" ? "sandbox" : "local",
+      runtime: selection.startsWith("local") ? "local" : "sandbox",
       recipientActorId: "agent:writer-profile",
     }));
     const submittedBody = submitted as Record<string, unknown> | null;
     expect(submittedBody?.repoUrl).toBeUndefined();
-    expect(submittedBody?.targetMachineId).toBe(selection === "sandbox" ? undefined : "machine-1");
+    expect(submittedBody?.targetMachineId).toBe(selection.startsWith("local") ? "machine-1" : undefined);
+    expect(submittedBody?.computer).toBe(selection === "computer" ? true : undefined);
   });
 
   it("offers only parents whose shared handoff budget is still available", async () => {

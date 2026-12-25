@@ -1,9 +1,9 @@
-import { runInputHash, type DelegatedRun } from "@shiba/shared";
+import { runInputHash, type DelegatedRun, type RoomComputer } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { isCollaborationApprovalDispatchable } from "./collaboration-context.js";
-import { collaborationExecutorIdentity } from "./collaboration-executor.js";
+import { collaborationExecutorIdentity, type CollaborationExecutorIdentity } from "./collaboration-executor.js";
 import { canReadCollaborationRoom } from "./collaboration-room-access.js";
-import { getCollaborationHandoff, type CollaborationHandoffRow, type CollaborationScope } from "./collaboration-store.js";
+import { getActiveCollaborationMembership, getCollaborationHandoff, humanActorId, type CollaborationHandoffRow, type CollaborationScope } from "./collaboration-store.js";
 import type { RunRoomReplay } from "./conversation-room-do.js";
 import { signInternalRequest } from "./edge-identity.js";
 import type { Env } from "./env.js";
@@ -18,7 +18,7 @@ const STATUSES = new Set(["pending", "running", "completed", "error", "aborted",
 /** The selector is never authority: implementations must check current workspace membership. */
 export type CollaborationLiveScopeResolver = (request: Request, env: Env) => Promise<CollaborationScope | null>;
 
-function failure(status = 404): Response {
+export function liveFailure(status = 404): Response {
   return Response.json({ error: status === 503 ? "Shared execution is temporarily unavailable." : "Shared execution not found." }, {
     status, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   });
@@ -65,6 +65,57 @@ async function currentAccess(
   return canReadCollaborationRoom(env, identity, scope.userId);
 }
 
+export interface OpenRoomRun {
+  scope: CollaborationScope;
+  handoff: CollaborationHandoffRow;
+  executor: CollaborationExecutorIdentity;
+  owner: { fetch(request: Request): Promise<Response> };
+  run: DelegatedRun;
+  /** Reads the run and the person's access again. Null when one of them changed. */
+  recheck(): Promise<DelegatedRun | null>;
+}
+
+/** The approved run behind one room task, for a person who can read that room now. Null hides every reason. */
+export async function openRoomRun(
+  request: Request, env: Env, roomId: string, handoffId: string, resolveScope: CollaborationLiveScopeResolver,
+): Promise<OpenRoomRun | null> {
+  const userId = (await resolveUserId(request, env))?.trim().toLowerCase();
+  const scope = userId ? await resolveScope(request, env) : null;
+  if (!userId || !scope || scope.userId !== userId) return null;
+  if (!await canReadCollaborationRoom(env, { ...scope, roomId }, userId)) return null;
+  const handoff = await getCollaborationHandoff(env, scope, handoffId);
+  // Team runs use their exact saved isolated executor. Never search private
+  // sessions or adopt a client-supplied executor/room identity.
+  const executor = handoff && collaborationExecutorIdentity(handoff);
+  if (!handoff || handoff.roomId !== roomId || handoff.status !== "active" || !handoff.approvalId || !handoff.runId ||
+    !executor || !handoff.recipientActorId.startsWith("agent:") ||
+    !Number.isSafeInteger(handoff.profileVersion) || Number(handoff.profileVersion) < 1) return null;
+  const owner = await getAgentByName(env.WorkOrchestrator, executor.agentName);
+  const read = async (): Promise<DelegatedRun | null> => {
+    // Fresh requests discard client identity, intake and authorization headers.
+    const lookup = new Request(`https://internal/api/runs/${encodeURIComponent(handoff.runId!)}`);
+    await signInternalRequest(lookup, env);
+    const found = await owner.fetch(lookup);
+    const run = found.ok ? (await found.json() as { run?: DelegatedRun }).run : undefined;
+    return isCollaborationRunBound(run, handoff) && await currentAccess(request, env, scope, handoff, run, resolveScope) ? run : null;
+  };
+  const run = await read();
+  if (!run) return null;
+  return {
+    scope, handoff, executor, owner, run,
+    recheck: async () => {
+      const fresh = await read();
+      return fresh?.approval?.inputHash === run.approval?.inputHash ? fresh : null;
+    },
+  };
+}
+
+/** The people who can give work to an employee in this room can also use the computer of that work. */
+export async function canControlRoomComputer(env: Env, scope: CollaborationScope, roomId: string): Promise<boolean> {
+  const member = await getActiveCollaborationMembership(env, scope, roomId, humanActorId(scope.userId));
+  return member?.actorKind === "human" && member.capabilities.includes("handoff.create");
+}
+
 /** Defense in depth: a binding response cannot broaden the exact approved run. */
 function validReplay(value: RunRoomReplay, runId: string, after: number): boolean {
   if (!value || value.runId !== runId || value.after !== after || !Array.isArray(value.frames) || value.frames.length > 256 ||
@@ -97,49 +148,33 @@ export async function handleCollaborationLive(
   const url = new URL(request.url);
   const match = url.pathname.match(ROUTE);
   if (!match) return null;
-  if (!await isAuthorizedRequest(request, env)) return failure(401);
-  if (request.method !== "GET") return failure(405);
+  if (!await isAuthorizedRequest(request, env)) return liveFailure(401);
+  if (request.method !== "GET") return liveFailure(405);
   const origin = request.headers.get("Origin");
-  if ((origin !== null && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") return failure(403);
+  if ((origin !== null && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") return liveFailure(403);
   let roomId: string, handoffId: string;
-  try { roomId = decodeURIComponent(match[1]!); handoffId = decodeURIComponent(match[2]!); } catch { return failure(400); }
+  try { roomId = decodeURIComponent(match[1]!); handoffId = decodeURIComponent(match[2]!); } catch { return liveFailure(400); }
   const rawAfter = url.searchParams.get("after") ?? "0";
   const after = Number(rawAfter);
   if (!/^room_[a-f0-9]{24}$/.test(roomId) || !/^[A-Za-z0-9_-]{1,100}$/.test(handoffId) ||
     !/^(0|[1-9][0-9]{0,15})$/.test(rawAfter) || !Number.isSafeInteger(after) ||
-    url.searchParams.getAll("after").length > 1 || [...url.searchParams.keys()].some((key) => key !== "after" && key !== "workspaceId")) return failure(400);
-  if (!env.AGENT_AUDIT || !env.WorkOrchestrator || !env.ConversationRoom) return failure(503);
+    url.searchParams.getAll("after").length > 1 || [...url.searchParams.keys()].some((key) => key !== "after" && key !== "workspaceId")) return liveFailure(400);
+  if (!env.AGENT_AUDIT || !env.WorkOrchestrator || !env.ConversationRoom) return liveFailure(503);
   try {
-    const userId = (await resolveUserId(request, env))?.trim().toLowerCase();
-    if (!userId) return failure(401);
-    const scope = await resolveScope(request, env);
-    if (!scope || scope.userId !== userId) return failure();
-    if (!await canReadCollaborationRoom(env, { ...scope, roomId }, userId)) return failure();
-    const handoff = await getCollaborationHandoff(env, scope, handoffId);
-    // Team runs use their exact saved isolated executor. Never search private
-    // sessions or adopt a client-supplied executor/room identity.
-    const executor = handoff && collaborationExecutorIdentity(handoff);
-    if (!handoff || handoff.roomId !== roomId || handoff.status !== "active" || !handoff.approvalId || !handoff.runId ||
-      !executor || !handoff.recipientActorId.startsWith("agent:") ||
-      !Number.isSafeInteger(handoff.profileVersion) || Number(handoff.profileVersion) < 1) return failure();
-    const owner = await getAgentByName(env.WorkOrchestrator, executor.agentName);
-    const readRun = async (): Promise<DelegatedRun | undefined> => {
-      // Fresh requests discard client identity, intake and authorization headers.
-      const lookup = new Request(`https://internal/api/runs/${encodeURIComponent(handoff.runId!)}`);
-      await signInternalRequest(lookup, env);
-      const found = await owner.fetch(lookup);
-      if (!found.ok) return undefined;
-      return (await found.json() as { run?: DelegatedRun }).run;
-    };
-    const run = await readRun();
-    if (!isCollaborationRunBound(run, handoff) || !await currentAccess(request, env, scope, handoff, run, resolveScope)) return failure();
-    const identity = { ownerId: executor.ownerId, sessionId: executor.sessionId, runId: handoff.runId };
+    if (!await resolveUserId(request, env)) return liveFailure(401);
+    const opened = await openRoomRun(request, env, roomId, handoffId, resolveScope);
+    if (!opened) return liveFailure();
+    const { run, executor } = opened;
+    const identity = { ownerId: executor.ownerId, sessionId: executor.sessionId, runId: run.runId };
     const replay = await env.ConversationRoom.getByName(runRoomName(identity.ownerId, identity.sessionId)).readRunEvents(identity, after, 256);
-    if (!validReplay(replay, run.runId, after)) return failure(503);
-    const freshRun = await readRun();
-    if (!isCollaborationRunBound(freshRun, handoff) || freshRun.approval!.inputHash !== run.approval!.inputHash ||
-      !await currentAccess(request, env, scope, handoff, freshRun, resolveScope)) return failure();
+    if (!validReplay(replay, run.runId, after)) return liveFailure(503);
+    const freshRun = await opened.recheck();
+    if (!freshRun) return liveFailure();
     return Response.json({ roomId, handoffId, runId: run.runId, runtime: freshRun.runtime ?? "sandbox", status: freshRun.status,
+      ...(freshRun.computer === true ? { computer: {
+        ...(freshRun.computerDisplay !== undefined ? { display: freshRun.computerDisplay } : {}),
+        canControl: await canControlRoomComputer(env, opened.scope, roomId),
+      } satisfies RoomComputer } : {}),
       source: "trusted-run-journal", readOnly: true, after: replay.after, oldest: replay.oldest, latest: replay.latest,
       nextCursor: replay.nextCursor, gap: replay.gap, hasMore: replay.hasMore,
       frames: replay.frames.map(({ type, sequence, eventId, runId, createdAt, event }) => ({ type, sequence, eventId, runId, createdAt, event: publicEvent(event) })),
@@ -148,6 +183,6 @@ export async function handleCollaborationLive(
     });
   } catch {
     // No executor identity, private room names or upstream error bodies escape.
-    return failure(503);
+    return liveFailure(503);
   }
 }

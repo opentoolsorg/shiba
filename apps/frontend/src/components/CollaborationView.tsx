@@ -348,6 +348,7 @@ function ScopedCollaborationView({
   const [workspaceRoster, setWorkspaceRoster] = useState<TeamWorkspaceDetail["members"] | null>(null);
   const [workspaceRosterUnavailable, setWorkspaceRosterUnavailable] = useState(false);
   const [executionTarget, setExecutionTarget] = useState("sandbox");
+  const [withComputer, setWithComputer] = useState(false);
   const [personalExecutionMode, setPersonalExecutionMode] = useState(false);
   const [showTeamModels, setShowTeamModels] = useState(false);
   const [showSharedComputer, setShowSharedComputer] = useState(false);
@@ -421,6 +422,7 @@ function ScopedCollaborationView({
     setRepoUrl("");
     setWorkDestination("repository");
     setDeliverablePath("reports/employee-summary.md");
+    setWithComputer(false);
     setParentHandoffId("");
     setRecipientActorId("");
     setPersonalExecutionMode(false);
@@ -1558,7 +1560,7 @@ function ScopedCollaborationView({
               }
             : {}),
           ...(!personalExecutionMode && executionTarget === "sandbox"
-            ? { runtime: "sandbox" }
+            ? { runtime: "sandbox", ...(withComputer ? { computer: true } : {}) }
             : !personalExecutionMode ? { runtime: "local", targetMachineId: executionTarget.slice("local:".length) } : {}),
           ...(!personalExecutionMode && workDestination === "repository" && repoUrl.trim()
             ? { repoUrl: repoUrl.trim() }
@@ -1570,6 +1572,7 @@ function ScopedCollaborationView({
       setRepoUrl("");
       setWorkDestination("repository");
       setDeliverablePath("reports/employee-summary.md");
+      setWithComputer(false);
       setParentHandoffId("");
       setHandoffRequestId("");
       setSelectedMemoryIds([]);
@@ -2274,6 +2277,25 @@ function ScopedCollaborationView({
                               </option>
                             ))}
                           </select>
+                        )}
+                        {canStartRuns && asksEmployee && !personalExecutionMode && executionTarget === "sandbox" && (
+                          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px]">
+                            <input
+                              type="checkbox"
+                              checked={withComputer}
+                              onChange={(event) => {
+                                setWithComputer(event.target.checked);
+                                setHandoffRequestId("");
+                              }}
+                              className="size-4 shrink-0 accent-(--primary)"
+                            />
+                            <span>
+                              <span className="block font-medium">Cloud computer</span>
+                              <span className="block text-[12px] text-(--muted-foreground-2)">
+                                The employee gets a desktop with a browser. Everyone in this room can watch it and help.
+                              </span>
+                            </span>
+                          </label>
                         )}
                         {asksEmployee && <p className="text-[12px] text-(--muted-foreground-2)">
                           Employee app-tool grants cover only supported Shiba Worker actions. Coding
