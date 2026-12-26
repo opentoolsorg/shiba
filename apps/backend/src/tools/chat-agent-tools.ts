@@ -64,7 +64,7 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
     web_search: tool({
       description: WEB_SEARCH_DESCRIPTION,
       inputSchema: webSearchInputSchema,
-      execute: async (input) => {
+      execute: async (input, { abortSignal }) => {
         if (!webSearchConfigured(env)) {
           return { ok: false, unavailable: true, message: "Web search is not configured on this deployment." };
         }
@@ -72,7 +72,7 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
           orgId, runId: budgetKey, toolName: "web_search", budgetLimit: DEFAULT_WEB_SEARCH_BUDGET, calls: webSearchQueries(input).length,
         });
         if (!budget.allowed) return { ok: false, error: "Web search budget exceeded for this message." };
-        return runWebSearch(env, input);
+        return runWebSearch(env, input, abortSignal);
       },
     }),
     ...(userId ? {

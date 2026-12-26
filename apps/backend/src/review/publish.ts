@@ -12,6 +12,7 @@ export interface PostReviewDeps {
 }
 
 const API_BASE = "https://api.github.com";
+const API_TIMEOUT_MS = 30_000;
 
 /** GitHub may have accepted the review. A retry could create a second copy. */
 export class ReviewPublicationUnknownError extends Error {
@@ -39,6 +40,18 @@ function commentBody(finding: ReviewFinding): string {
   return `${finding.title}\n\n${finding.failureScenario}`;
 }
 
+/** Reads only, so a time limit here means that nothing was posted. */
+async function readGitHub(url: string, token: string, fetchImpl: typeof fetch): Promise<{ ok: boolean; status: number; text: string }> {
+  const signal = AbortSignal.timeout(API_TIMEOUT_MS);
+  try {
+    const response = await fetchWithBackoff(url, { headers: headers(token) }, { fetchImpl, signal, attempts: 3, baseDelayMs: 200 });
+    return { ok: response.ok, status: response.status, text: await response.text() };
+  } catch (error) {
+    if (signal.aborted) throw new Error("GitHub did not answer in time. The review was not posted.");
+    throw error;
+  }
+}
+
 /**
  * POST /repos/{owner}/{repo}/pulls/{n}/reviews with event COMMENT.
  * Reuses a review whose body already contains the round marker.
@@ -58,24 +71,14 @@ export async function postReview(
   try {
     let publisherLogin: string | undefined;
     if (round.githubReviewId === undefined && deps.credentialMode !== "app") {
-      const identityRes = await fetchWithBackoff(`${apiBase}/user`, { headers: headers(token) }, {
-        fetchImpl,
-        attempts: 3,
-        baseDelayMs: 200,
-      });
-      const identityText = await identityRes.text();
-      if (!identityRes.ok) throw new Error(`GitHub identity failed ${identityRes.status}: ${identityText.slice(0, 300)}`);
-      publisherLogin = (JSON.parse(identityText) as { login?: string }).login;
+      const identityRes = await readGitHub(`${apiBase}/user`, token, fetchImpl);
+      if (!identityRes.ok) throw new Error(`GitHub identity failed ${identityRes.status}: ${identityRes.text.slice(0, 300)}`);
+      publisherLogin = (JSON.parse(identityRes.text) as { login?: string }).login;
       if (!publisherLogin) throw new Error("GitHub identity response missing login.");
     }
-    const listed = await fetchWithBackoff(`${apiBase}${path}`, { headers: headers(token) }, {
-      fetchImpl,
-      attempts: 3,
-      baseDelayMs: 200,
-    });
-    const listedText = await listed.text();
-    if (!listed.ok) throw new Error(`GitHub list reviews failed ${listed.status}: ${listedText.slice(0, 300)}`);
-    const reviews: unknown = listedText ? JSON.parse(listedText) : [];
+    const listed = await readGitHub(`${apiBase}${path}`, token, fetchImpl);
+    if (!listed.ok) throw new Error(`GitHub list reviews failed ${listed.status}: ${listed.text.slice(0, 300)}`);
+    const reviews: unknown = listed.text ? JSON.parse(listed.text) : [];
     const tag = marker(round.roundId);
     if (Array.isArray(reviews)) {
       const existing = reviews.find(
@@ -102,6 +105,7 @@ export async function postReview(
     try {
       created = await fetchImpl(`${apiBase}${path}`, {
         method: "POST",
+        signal: AbortSignal.timeout(API_TIMEOUT_MS),
         headers: headers(token),
         body: JSON.stringify({
           commit_id: headSha,

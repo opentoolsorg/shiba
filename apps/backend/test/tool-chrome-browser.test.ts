@@ -3,9 +3,11 @@ import { TestClock } from "effect/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromeBrowserResultPostSchema, chromeBrowserStartPostSchema, labelUntrustedPageText } from "@shiba/shared";
 import { chromeBrowserNeedsApproval, executeChromeBrowserCommand, runChromeCommand, validateChromeBrowserInput } from "../src/tools/chrome-browser.js";
+import { handleChromeBrowserBridge } from "../src/tools/chrome-browser-routes.js";
 import { BrowserSession } from "../src/tools/browser-session-do.js";
 import type { Env } from "../src/env.js";
 import { browserCommand, type BrowserCommand } from "../src/tools/browser-sessions.js";
+import { buildSessionAgentName, DEFAULT_SESSION_ID } from "../src/web-sessions.js";
 
 /** The real session object behind the binding, on storage in memory. */
 function chromeSession() {
@@ -217,6 +219,23 @@ describe("chrome_browser wait", () => {
     await send({ kind: "chrome-result", ...base, commandId, result: { ok: true, action: "read", text: "done" } });
     await send({ kind: "chrome-cancel", ...base, commandId });
     expect(await send({ kind: "chrome-status", ...base, commandId })).toMatchObject({ status: "done", result: { ok: true } });
+  });
+
+  it("tells the signed-in dashboard that a chat stop cancelled the action", async () => {
+    const { env, send } = chromeSession();
+    const read = async (id: string, headers: Record<string, string> = { "cf-access-authenticated-user-email": base.actor }) => {
+      const response = await handleChromeBrowserBridge(new Request(`http://127.0.0.1/api/chrome-browser/command?id=${id}`, { headers }), env as Env);
+      return { status: response?.status, body: await response?.json() };
+    };
+    const thread = { actor: base.actor, runId: buildSessionAgentName(base.actor, DEFAULT_SESSION_ID) };
+    const { commandId } = await send<{ commandId: string }>({ kind: "chrome-enqueue", ...thread, input: { action: "read" } });
+    // The read claims nothing: the action still waits for the bridge.
+    expect(await read(commandId)).toEqual({ status: 200, body: { status: "pending" } });
+    await send({ kind: "chrome-cancel", ...thread, commandId });
+    expect(await read(commandId)).toEqual({ status: 200, body: { status: "cancelled" } });
+    expect((await read("not-an-id")).status).toBe(400);
+    expect((await read("f".repeat(32))).status).toBe(409);
+    expect((await read(commandId, {})).status).toBe(401);
   });
 
   it("asks the person to connect Chrome after 125 seconds", async () => {

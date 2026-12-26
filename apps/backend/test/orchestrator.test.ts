@@ -5,6 +5,7 @@ import { sendWorkerRequest, productionEnvStubs, setStateLikeProduction } from ".
 import { kvGet } from "./fixtures/kv-get.js";
 import { HARNESS_IDS, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, newRunOutputArchivePolicy, runInputHash, storedApprovalInputHash } from "@shiba/shared";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { heldTimeLimit, stalledAnswer } from "./fixtures/stalled-service.js";
 import { createCustomAgent, updateCustomAgent } from "../src/custom-agents-store.js";
 import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import { activateSkill, createSkill, disableSkill, reviewSkill } from "../src/skills-store.js";
@@ -1985,6 +1986,33 @@ describe("approval handoff recovery", () => {
       body: JSON.stringify({ threadKey: "default", approvalId: "merge-malformed", approved: true, decidedBy: "reviewer@example.test", source: "dashboard" }) }));
     expect(response.status).toBe(409);
     expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === "merge-malformed")?.status).toBe("pending");
+  });
+
+  it.each([
+    ["unknown", "GitHub did not answer. The merge may have succeeded."],
+    ["failed", "GitHub merge failed 409"],
+  ])("records an approved merge as %s", async (status, error) => {
+    const instance = agent();
+    const limit = heldTimeLimit();
+    const send = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (status === "failed") return new Response("Head changed.", { status: 409 });
+      queueMicrotask(limit.end);
+      return stalledAnswer(init, "headers");
+    });
+    vi.stubGlobal("fetch", send);
+    try {
+      await instance.onRequest(new Request("https://internal/api/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "pr_merge", approvalId: "merge-1", threadKey: "default", payload: { owner: "o", repo: "r", number: 1, expectedHeadSha: "a".repeat(40) } }) }));
+      const record = () => instance.state.pendingApprovals?.find((approval) => approval.approvalId === "merge-1");
+      const response = await instance.onRequest(new Request("https://internal/api/approvals", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ threadKey: "default", approvalId: "merge-1", approved: true, decidedBy: "reviewer@example.test", expectedInputHash: storedApprovalInputHash(record() as never) }) }));
+      expect(response.status).toBe(200);
+      await vi.waitFor(() => expect(record()?.execution).toMatchObject({ status, error: expect.stringContaining(error) }));
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      limit.timeout.mockRestore();
+    }
   });
 
   it("canonicalizes pr_merge freeze payloads so equivalent decisions hash identically", async () => {

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { SHIBA_CHROME_EXTENSION_ID, chromeBrowserPendingResponseSchema } from "@shiba/shared";
+import { SHIBA_CHROME_EXTENSION_ID, chromeBrowserCommandStatusResponseSchema, chromeBrowserPendingResponseSchema } from "@shiba/shared";
 
 type ChromeRuntime = {
   sendMessage?: (extensionId: string, message: unknown, callback?: (response: unknown) => void) => void;
@@ -33,6 +33,27 @@ export function ChromeBrowserBridge({ sessionId = "default" }: { sessionId?: str
     let timer: ReturnType<typeof setTimeout> | undefined;
     // A read claims the waiting commands, so only a page whose extension answers may read.
     let extensionAnswers = false;
+    const isCancelled = async (commandId: string) => {
+      const response = await fetch(`/api/chrome-browser/command${sessionQuery ? `${sessionQuery}&` : "?"}id=${commandId}`, { cache: "no-store" }).catch(() => null);
+      const parsed = chromeBrowserCommandStatusResponseSchema.safeParse(response?.ok ? await response.json().catch(() => null) : null);
+      return parsed.data?.status === "cancelled";
+    };
+    // The extension cannot see a chat stop, so this page looks for one until the command ends, also when another chat is open.
+    const runCommand = async (command: { id: string }) => {
+      let running = true;
+      let watchTimer: ReturnType<typeof setTimeout> | undefined;
+      const watch = async () => {
+        const stopped = await isCancelled(command.id);
+        if (!running) return;
+        if (stopped) await sendChromeMessage({ version: 1, type: "shiba.cancel", commandId: command.id });
+        else watchTimer = setTimeout(watch, 1000);
+      };
+      watchTimer = setTimeout(watch, 1000);
+      const completed = await sendChromeMessage({ version: 1, type: "shiba.command", command });
+      running = false;
+      clearTimeout(watchTimer);
+      return completed;
+    };
     const poll = async () => {
       let delay = 1000;
       try {
@@ -57,8 +78,10 @@ export function ChromeBrowserBridge({ sessionId = "default" }: { sessionId?: str
               }).catch(() => null);
               if (resumed?.ok) await sendChromeMessage({ version: 1, type: "shiba.resumed", reconnectNonce: connected.reconnectNonce });
             } else if (connected?.stoppedAt) await fetch(bridgeUrl("/api/chrome-browser/stop"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
-            for (const command of parsed.data.commands) {
-              const completed = await sendChromeMessage({ version: 1, type: "shiba.command", command });
+            for (const [index, command] of parsed.data.commands.entries()) {
+              // A later command waited for the ones before it, so a stop can already be there.
+              if (index > 0 && await isCancelled(command.id)) continue;
+              const completed = await runCommand(command);
               if (completed?.ok) delay = 300;
               if (completed?.commandId && completed.result) {
                 await fetch(bridgeUrl("/api/chrome-browser/result"), {

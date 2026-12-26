@@ -10,7 +10,7 @@ Self-host in your own Cloudflare account. Review the work and its run record.
 <a href="https://tryshiba.dev/docs/"><b>Docs</b></a> ·
 <a href="https://app.tryshiba.dev/app/"><b>Dashboard</b></a> ·
 <a href="https://tryshiba.dev/pricing/"><b>Pricing</b></a> ·
-<a href="https://tryshiba.dev/for-teams/"><b>For teams</b></a> ·
+<a href="https://tryshiba.dev/docs/team-workspaces/"><b>For teams</b></a> ·
 <a href="#quickstart"><b>Quickstart</b></a>
 </p>
 
@@ -20,10 +20,10 @@ Self-host in your own Cloudflare account. Review the work and its run record.
 
 <br>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/live-agents-dark.webp">
-  <img src="docs/readme/live-agents-light.webp" alt="Shiba AI employee workspace with personal and workspace agents, template catalog, and hire actions" width="100%">
-</picture>
+<div align="center">
+<img src="docs/readme/workspace.webp" alt="Shiba group chat with people and AI employees. A client report task waits for approval, with Approve run and Reject run buttons" width="100%">
+<sub>Example screen from <a href="https://tryshiba.dev/">tryshiba.dev</a>, with made-up names and numbers.</sub>
+</div>
 
 ## What it is
 
@@ -105,19 +105,24 @@ Prices and plan details are on [the pricing page](https://tryshiba.dev/pricing/)
 
 ## Product tour
 
+**Watch one job from the question to the result.** The team asks, one person approves, and the report comes back.
+
+<img src="docs/readme/demo.gif" alt="Example in five steps: the team asks, a task waits for approval, a person approves the run, the AI employee works, and the report is ready" width="100%">
+
+<sub>Example screens from <a href="https://tryshiba.dev/">tryshiba.dev</a>, with made-up names and numbers. They show the product flow, not a live model run.</sub>
+
 <table>
 <tr>
-<td width="62%"><img src="docs/readme/live-conversation.webp" alt="Shiba direct conversation with a drafted request and the Turn into task action"></td>
-<td width="38%"><img src="docs/readme/live-exact-approval.webp" alt="Shiba exact frozen approval showing the requester, repository, task, frozen input hash, model, expiry, and approve or reject actions"></td>
+<td width="50%"><img src="docs/readme/templates.webp" alt="Shiba Agents page with the template catalog, role filters and featured employee templates"></td>
+<td width="50%"><img src="docs/readme/apps.webp" alt="Shiba Apps page with a search box, categories, and apps such as Gmail, GitHub, Notion and Slack"></td>
 </tr>
 <tr>
-<td><sub><b>Work starts as a draft.</b> A conversation becomes a task only when the person chooses Turn into task.</sub></td>
-<td><sub><b>Exact approval.</b> The reviewer sees the frozen task, target, input hash, model, and expiry before deciding.</sub></td>
+<td><sub><b>Hire from a template.</b> Choose a ready-made role, then change it to fit your work.</sub></td>
+<td><sub><b>Connect your apps.</b> Find an app and connect it. The page says which apps Shiba cannot connect yet.</sub></td>
 </tr>
 </table>
 
-<!-- DEMO: replace with docs/readme/demo.gif -->
-[Watch the 25-second approval-flow tour](docs/readme/shiba-product-tour.mp4). The capture uses the repository-supported local mock boundary, so it demonstrates the product flow without claiming live model or GitHub execution.
+The two pictures above come from the hosted app at [app.tryshiba.dev](https://app.tryshiba.dev/app/), on December 26, 2026. Hosted access is by invitation.
 
 ## How work flows
 

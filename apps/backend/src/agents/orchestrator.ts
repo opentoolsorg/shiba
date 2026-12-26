@@ -335,6 +335,7 @@ import { openRunEnv } from "../run-env-seal.js";
 import {
   classifyExecutorError,
   classifyRunError,
+  RunError,
   type RunErrorCode,
   type RunErrorWire,
   runErrorWire,
@@ -8538,13 +8539,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
         );
         await finishCapabilityInvocationApproval(this.env, { approvalId, status: "succeeded" });
       } catch (error) {
-        const message = redactSecrets(String(error)).slice(0, 4000);
+        const unknown = error instanceof RunError && error.code === "outcome_unknown";
+        const message = redactSecrets(unknown ? error.message : String(error)).slice(0, 4000);
         console.error(`PR merge approval ${approvalId} failed`, message);
         this.approvalState.replace(
           recordApprovalExecution(this.approvals, {
             threadKey,
             approvalId,
-            execution: { status: "failed", error: message, executedAt: Date.now() },
+            execution: { status: unknown ? "unknown" : "failed", error: message, executedAt: Date.now() },
           }),
         );
         await finishCapabilityInvocationApproval(this.env, {
@@ -8561,6 +8563,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const cred = await resolveGitHubCredential(this.env, `https://github.com/${owner}/${repo}`);
     if (!cred) return "head";
     const response = await fetch(`${cred.apiBase}/repos/${owner}/${repo}/pulls/${number}`, {
+      signal: AbortSignal.timeout(30_000),
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${cred.token}`,
