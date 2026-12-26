@@ -77,5 +77,6 @@ describe.skipIf(!built)("marketing SEO (built dist)", () => {
 		expect(llms).toContain("https://tryshiba.dev/privacy/");
 		expect(llms).toContain("https://tryshiba.dev/terms/");
 		expect(llms).toContain("https://tryshiba.dev/why-shiba/");
+		expect(llms).toContain("https://tryshiba.dev/for-teams/");
 	});
 });

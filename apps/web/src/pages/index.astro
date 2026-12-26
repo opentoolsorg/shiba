@@ -6,6 +6,7 @@ import HomeBoard from '../components/home/HomeBoard.astro';
 import HomeControl from '../components/home/HomeControl.astro';
 import HomeJobs from '../components/home/HomeJobs.astro';
 import HomeNight from '../components/home/HomeNight.astro';
+import HomeProof from '../components/home/HomeProof.astro';
 import EngineerPanel from '../components/marketing/EngineerPanel.astro';
 import { SETUP_PRICE, TALK } from '../data/custom-agents';
 import { BRAIN_FILM, CHAT_FILM, JOB_FILMS, ROOM_FILM, WEB_FILM } from '../data/films';
@@ -84,6 +85,8 @@ const schema = [
       <div class="row next"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href="/agents/">See all agents</a></div>
     </div>
   </section>
+
+  <HomeProof />
 
   <section id="team" class="tight" aria-labelledby="team-title">
     <div class="wrap">

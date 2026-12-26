@@ -74,7 +74,7 @@ const description = `${agents.size} AI agents, each for one kind of job, and ${t
 					<section class="kind" aria-labelledby={`group-${group.id}`} data-section={group.id}>
 						<div class="ghead">
 							<h2 id={`group-${group.id}`}>{group.name}</h2>
-							{group.agents.length > FIRST && <button type="button" class="more" data-more={group.id} aria-label={`Show all ${group.agents.length} ${group.name} agents`}>Show all {group.agents.length}</button>}
+							{group.agents.length > FIRST && <button type="button" class="btn quiet small more" data-more={group.id} aria-label={`Show all ${group.agents.length} ${group.name} agents`}>Show all {group.agents.length}</button>}
 						</div>
 						<ul class="grid">{group.agents.map((agent, index) => <AgentCard agent={agent} extra={index >= FIRST} />)}</ul>
 					</section>
@@ -83,7 +83,7 @@ const description = `${agents.size} AI agents, each for one kind of job, and ${t
 		</div>
 
 		<div id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
-			<p class="fine key">Shiba is open by invitation. “Use this team” opens the form to ask for access. See also <a href="/industries/">the work of each industry</a>.</p>
+			<p class="fine key">Shiba is open by invitation. With no account, “Use this team” opens the form to ask for access. See also <a href="/industries/">the work of each industry</a>.</p>
 			<ul class="grid">{teams.map((entry) => <TeamCard team={entry.team} members={entry.members} />)}</ul>
 		</div>
 
@@ -244,7 +244,6 @@ const description = `${agents.size} AI agents, each for one kind of job, and ${t
 	.kind { padding: 0; }
 	.ghead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; margin-bottom: .7rem; }
 	.ghead h2 { font-size: clamp(1.6rem, 2.4vw, 2rem); }
-	.more { min-height: 44px; padding: 0 .3rem; border: 0; background: none; color: var(--link); font-weight: 560; text-decoration: underline; text-underline-offset: 4px; }
 	[data-all] .more { display: none; }
 	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 

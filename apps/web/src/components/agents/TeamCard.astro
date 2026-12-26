@@ -29,5 +29,6 @@ const { team, members } = Astro.props;
 	.tcard li a { display: inline-flex; align-items: center; min-height: 34px; color: var(--tint-ink); text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
 	.tcard .use { margin-top: auto; background: var(--card); color: var(--ink); }
 	@media (hover: hover) { .tcard li a:hover { color: var(--ink); text-decoration-color: currentColor; } .tcard .use:hover { background: var(--ink); color: var(--page); } }
-	@media (max-width: 640px) { .tcard { border-radius: 24px; } .tcard li a { min-height: 44px; } }
+	@media (max-width: 640px), (pointer: coarse) { .tcard li a { min-height: 44px; } }
+	@media (max-width: 640px) { .tcard { border-radius: 24px; } }
 </style>

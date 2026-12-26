@@ -44,6 +44,7 @@ export async function GET() {
 - Custom agents (a Shiba engineer sets up an agent for one job; small teams can use a plan): ${SITE}/custom-agents/
 - Connectors (chat, email and apps, each with its real state): ${SITE}/connectors/
 - Why self-host AI employees: ${SITE}/why-shiba/
+- Shiba for teams (your own Cloudflare account and model keys, approvals and receipts, ways to run it): ${SITE}/for-teams/
 - Shiba compared with Viktor (hosting, keys, approval, records, license and upkeep): ${SITE}/compare/viktor/
 - Agents (each job and employee template in one list, and ready teams by kind of business; jobs are in early access): ${SITE}/agents/
 - Features (approval gates, self-hosted control, private workspaces, reviewable runs): ${SITE}/features/

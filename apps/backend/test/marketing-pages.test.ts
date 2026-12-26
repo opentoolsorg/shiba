@@ -26,7 +26,7 @@ describe.skipIf(!built)("new marketing pages", () => {
       expect(header).toContain(`id="pane-${id}"`);
     }
     expect(header.match(/data-menu[^>]*aria-expanded="false"/g) ?? []).toHaveLength(3);
-    for (const href of ["/how-it-works/", "/agents/", "/marketplace/", "/pricing/", "/docs/", "/blog/", "/research/", "/waitlist/", "/demo/"]) {
+    for (const href of ["/how-it-works/", "/agents/", "/marketplace/", "/for-teams/", "/pricing/", "/docs/", "/blog/", "/research/", "/waitlist/", "/demo/"]) {
       expect(header).toContain(`href="${href}"`);
     }
     expect(header).not.toContain('href="/integrations/"');
@@ -106,5 +106,16 @@ describe.skipIf(!built)("new marketing pages", () => {
     // Founder-voice narrative body copy lives on the blog essay; the buyer page keeps the licence claim.
     expect(essay).toContain("I wanted background execution");
     expect(why).toContain("AGPL-3.0-only");
+  });
+
+  it("publishes the for-teams page without prices", () => {
+    const teams = page("for-teams/index.html");
+    expect(teams).toContain('rel="canonical" href="https://tryshiba.dev/for-teams/"');
+    expect(teams).toContain("AGPL-3.0-only");
+    expect(teams).toContain('href="/security/"');
+    expect(teams).toContain('href="/pricing/"');
+    expect(teams).toContain('href="/demo/"');
+    const main = teams.split("<main")[1]?.split("</main>")[0] ?? "";
+    expect(main).not.toMatch(/\$\d/);
   });
 });

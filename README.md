@@ -45,7 +45,7 @@ pnpm run bootstrap --dry-run
 pnpm run bootstrap
 ```
 
-The dry run does not change your Cloudflare account. The interactive bootstrap signs in through Wrangler if needed, asks for your account and installation settings, and builds and deploys the Worker. Review those settings and expected costs before confirming. Install and deploy time depends on the machine, sandbox image, and Cloudflare provisioning. After deployment, follow the [installation checks](https://tryshiba.dev/docs/self-hosting/#check-the-installation).
+The dry run does not change your Cloudflare account. The interactive bootstrap signs in through Wrangler if needed, finds your account, `workers.dev` subdomain, and dashboard hostname, asks only for what it cannot find, and builds and deploys the Worker. Run `pnpm run bootstrap --advanced` to answer every question. Review the settings and expected costs before confirming. Install and deploy time depends on the machine, sandbox image, and Cloudflare provisioning. After deployment, follow the [installation checks](https://tryshiba.dev/docs/self-hosting/#check-the-installation).
 
 Prefer to try it locally? See [Local quickstart](#local-quickstart) for the dependencies and commands, or [Deploy](#deploy) for more deployment options.
 
@@ -73,7 +73,7 @@ It is not for teams that need a finished managed enterprise platform today, a co
 | Who operates it | You | Shiba | Proposed support: Shiba engineer |
 | Availability | Source available; prototype | Plans not on sale; hosted access by invitation | Ask about a pilot |
 
-Prices and plan details are on [the pricing page](https://tryshiba.dev/pricing/). Teams can read [the team workspace guide](https://tryshiba.dev/docs/team-workspaces/).
+Prices and plan details are on [the pricing page](https://tryshiba.dev/pricing/). Teams can read [For teams](https://tryshiba.dev/for-teams/) and [the team workspace guide](https://tryshiba.dev/docs/team-workspaces/).
 
 ## Contents
 
