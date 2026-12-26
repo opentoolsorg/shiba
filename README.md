@@ -2,15 +2,16 @@
 
 # Shiba AI employee workspace
 
-**Hire AI employees you own. Approve every move.**
-Every run leaves a receipt.
+**AI employees you own. They ask before they act.**
+They run in your own Cloudflare account. Every run leaves a receipt.
 
 <p>
 <a href="https://tryshiba.dev/"><b>Website</b></a> ·
 <a href="https://tryshiba.dev/docs/"><b>Docs</b></a> ·
 <a href="https://app.tryshiba.dev/app/"><b>Dashboard</b></a> ·
 <a href="https://tryshiba.dev/pricing/"><b>Pricing</b></a> ·
-<a href="#local-quickstart"><b>Run locally</b></a>
+<a href="https://tryshiba.dev/for-teams/"><b>For teams</b></a> ·
+<a href="#30-second-quickstart"><b>Quickstart</b></a>
 </p>
 
 <sub>The workspace for your AI employees. Open source. Self-hosted. AGPL-3.0-only.</sub>
@@ -30,7 +31,26 @@ Shiba is an open-source workspace for AI employees doing company work: engineeri
 
 Describe the outcome. Review the exact proposed input. Approve or reject it before execution. Shiba returns durable output you can inspect: a code change, campaign draft, account brief, operating checklist, research table, or budget draft using figures you supply. Publication to GitHub, Slack, email, or another external system requires separate authority.
 
-**Status: deployed prototype, not production-ready.** No live end-to-end cloud run is claimed. `tryshiba.dev` serves the static landing and docs site. `app.tryshiba.dev` serves the Worker dashboard and API. The Worker deploy proves provisioning and serving, not a live coding run. `docs/verification/verification.md` records local typecheck, lint, test, and build evidence. The backend remains a prototype until a dated run meets the P2 acceptance bar in `docs/plans/plan.md` §15.
+What works today: the dashboard, approval gate, run records, and chat channels are implemented, and the approval gate is covered by repository tests. The Worker deploys to your Cloudflare account with one command. Read [Known limitations](#known-limitations) before you rely on it for important work.
+
+## 30-second quickstart
+
+Deploy to your own Cloudflare account:
+
+```sh
+git clone https://github.com/opentoolsorg/shiba.git && cd shiba && pnpm install && pnpm run bootstrap
+```
+
+Bootstrap signs you in to Cloudflare, finds your account and workers.dev subdomain, and deploys with Wrangler. It only asks for sign-in emails and confirmations. Run `pnpm run bootstrap --advanced` to answer every question yourself.
+
+Or try it on your computer first:
+
+```sh
+cp apps/backend/.dev.vars.example apps/backend/.dev.vars
+pnpm dev
+```
+
+You need Node.js 22.23.4+, pnpm 12+, and a Docker engine. Cloud deploys need a Cloudflare Workers Paid plan. See [Local quickstart](#local-quickstart), [Deploy](#deploy), and the [self-hosting guide](https://tryshiba.dev/docs/self-hosting/).
 
 ## Three claims, with proof
 
@@ -46,8 +66,22 @@ Shiba is for teams that can operate or supervise infrastructure and want inspect
 
 It is not for teams that need a finished managed enterprise platform today, a compliance certification now, or unattended execution without human approval.
 
+## Self-host vs hosted
+
+| | Self-host | Hosted Team plans | Enterprise |
+| --- | --- | --- | --- |
+| Where it runs | Your Cloudflare account | Shiba hosts it | Shiba hosts it, or it runs in your own account |
+| Keys and data | Yours. Credentials stay in your account. | Held in the hosted workspace | Agreed with you |
+| Code | Open source, AGPL-3.0-only | Same code | Same code |
+| Who operates it | You | Shiba | Shiba, with a forward deployed engineer |
+| Availability | Today | Early access | By agreement |
+
+Prices and plan details are on [the pricing page](https://tryshiba.dev/pricing/). Teams can read [Shiba for teams](https://tryshiba.dev/for-teams/).
+
 ## Contents
 
+- [30-second quickstart](#30-second-quickstart)
+- [Self-host vs hosted](#self-host-vs-hosted)
 - [What employees can do](#what-employees-can-do)
 - [Product tour](#product-tour)
 - [How work flows](#how-work-flows)
@@ -56,7 +90,7 @@ It is not for teams that need a finished managed enterprise platform today, a co
 - [Local quickstart](#local-quickstart)
 - [Deploy](#deploy)
 - [Architecture and safety](#architecture-and-safety)
-- [Honest implementation status](#honest-implementation-status)
+- [Known limitations](#known-limitations)
 - [Repository layout](#repository-layout)
 
 ## What employees can do
@@ -85,6 +119,7 @@ It is not for teams that need a finished managed enterprise platform today, a co
 </tr>
 </table>
 
+<!-- DEMO: replace with docs/readme/demo.gif -->
 [Watch the 25-second approval-flow tour](docs/readme/shiba-product-tour.mp4). The capture uses the repository-supported local mock boundary, so it demonstrates the product flow without claiming live model or GitHub execution.
 
 ## How work flows
@@ -161,21 +196,17 @@ pnpm exec wrangler pages deploy public --project-name shiba --branch main --comm
 
 ### Worker backend
 
-Tagged releases include a scoped npm installer that downloads the exact source artifact, verifies its SHA-256, installs the pinned toolchain, runs the same lock-first bootstrap, applies D1 migrations, and checks `/internal/health`:
+Deploy from a checkout of the repository:
 
 ```sh
-npx --yes @shiba/selfhost@latest --plan
-npx --yes @shiba/selfhost@latest --dir ./shiba
-```
-
-When developing from source, use a checkout:
-
-```sh
+git clone https://github.com/opentoolsorg/shiba.git && cd shiba
 pnpm install
 pnpm run bootstrap
 ```
 
-Both paths provision the Worker, Durable Objects, Containers, KV, R2, D1, Vectorize, Queues, Workflows, and Cloudflare Access with Wrangler. Deploy again with `pnpm run deploy:worker`; see the planned changes with `pnpm deploy:preview`. Release channels and tags are documented in [`docs/RELEASES.md`](docs/RELEASES.md).
+The repository also contains a scoped installer, `@shiba/selfhost`. It is not published on npm yet, so do not run `npx @shiba/selfhost`. Once it is published, it will be the path that downloads the exact source artifact, verifies its SHA-256, installs the pinned toolchain, runs the same lock-first bootstrap, applies D1 migrations, and checks `/internal/health`.
+
+Bootstrap provisions the Worker, Durable Objects, Containers, KV, R2, D1, Vectorize, Queues, Workflows, and Cloudflare Access with Wrangler. Deploy again with `pnpm run deploy:worker`; see the planned changes with `pnpm deploy:preview`. Release channels and tags are documented in [`docs/RELEASES.md`](docs/RELEASES.md).
 
 Secure-by-default deployment behavior:
 
@@ -198,7 +229,9 @@ Core invariants:
 
 Read [the security page](https://tryshiba.dev/security/) and [the operator security guide](apps/web/src/content/docs/docs/security.md) before using Shiba for important work.
 
-## Honest implementation status
+## Known limitations
+
+**Status: deployed prototype, not production-ready.** No live end-to-end cloud run is claimed. `tryshiba.dev` serves the static landing and docs site. `app.tryshiba.dev` serves the Worker dashboard and API. The Worker deploy proves provisioning and serving, not a live coding run. `docs/verification/verification.md` records local typecheck, lint, test, and build evidence. The backend remains a prototype until a dated run meets the P2 acceptance bar in `docs/plans/plan.md` §15.
 
 | Area | Status |
 | --- | --- |
