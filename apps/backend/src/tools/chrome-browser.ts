@@ -7,9 +7,10 @@ import {
   type ChromeBrowserResult,
   type ChromeBrowserCommandStatus,
 } from "@shiba/shared";
-import { Effect } from "effect";
+import { Effect, Schedule } from "effect";
 import { RunFailure, runWorkerEffect, tryRunPromise } from "../effect/runtime.js";
 import type { Env } from "../env.js";
+import { log } from "../obs/log.js";
 import { browserCommand, chromeBrowserKey } from "./browser-sessions.js";
 import { selectorRequiresSubmitApproval } from "./browser-url.js";
 
@@ -46,10 +47,12 @@ type StatusResponse = {
 
 /** Longer than one action may wait in the queue, so the queue normally answers first. */
 const RESULT_TIMEOUT = "125 seconds";
+const ENQUEUE_TIMEOUT_MS = 5_000;
 
 /**
  * Queues one action for the dashboard bridge and waits for the result of the extension. An interrupt
- * cancels the action, so Chrome cannot do it later. An action that Chrome already took can still finish.
+ * or a lost response triggers cancellation. An action that Chrome already took, or one whose
+ * cancellation cannot be confirmed, can still finish.
  */
 export const runChromeCommand = Effect.fn("ChromeBrowser.runCommand")(function* (
   env: Pick<Env, "BrowserSession">,
@@ -59,9 +62,22 @@ export const runChromeCommand = Effect.fn("ChromeBrowser.runCommand")(function* 
 ) {
   const key = chromeBrowserKey(threadName);
   const base = { actor, runId: threadName };
-  // The queue step cannot be interrupted: a stop at that moment would leave an action that nobody cancels.
-  return yield* Effect.uninterruptibleMask((restore) => Effect.gen(function* () {
-    const { commandId } = yield* tryRunPromise(() => browserCommand<{ commandId: string }>(env, key, { kind: "chrome-enqueue", ...base, input }));
+  // The caller makes the id so a lost enqueue response does not lose the ability to cancel.
+  const commandId = crypto.randomUUID().replaceAll("-", "");
+  const cancel = tryRunPromise(() => browserCommand(env, key, { kind: "chrome-cancel", ...base, commandId })).pipe(
+    // Cleanup itself is protected, but each attempt must be interruptible by its own deadline.
+    Effect.interruptible,
+    Effect.timeout("2 seconds"),
+    Effect.retry({ times: 2, schedule: Schedule.spaced("250 millis") }),
+    // Do not log provider-controlled error messages or raw input.
+    Effect.catch(() => Effect.sync(() => log.warn("chrome_browser.cancel_failed", { commandId }))),
+  );
+  // A caller id plus relay cancellation tombstone make the enqueue safely interruptible.
+  // A deadline also rejects late requests after the tombstone's finite retention.
+  const enqueueDeadlineAt = Date.now() + ENQUEUE_TIMEOUT_MS;
+  return yield* Effect.gen(function* () {
+    yield* tryRunPromise(() => browserCommand(env, key, { kind: "chrome-enqueue", ...base, input, commandId, enqueueDeadlineAt }))
+      .pipe(Effect.timeout(ENQUEUE_TIMEOUT_MS));
     const result = Effect.gen(function* () {
       for (;;) {
         const status = yield* tryRunPromise(() => browserCommand<StatusResponse>(env, key, { kind: "chrome-status", ...base, commandId }));
@@ -72,14 +88,13 @@ export const runChromeCommand = Effect.fn("ChromeBrowser.runCommand")(function* 
         yield* Effect.sleep("350 millis");
       }
     });
-    return yield* restore(result.pipe(Effect.timeoutOrElse({
+    return yield* result.pipe(Effect.timeoutOrElse({
       duration: RESULT_TIMEOUT,
       orElse: () => Effect.succeed<ChromeBrowserResult>({
         ok: false, action: input.action, approval: "required", error: "Waiting for the person to approve or connect the Chrome browser extension.",
       }),
-    }))).pipe(Effect.onInterrupt(() =>
-      tryRunPromise(() => browserCommand(env, key, { kind: "chrome-cancel", ...base, commandId })).pipe(Effect.ignore)));
-  }));
+    }));
+  }).pipe(Effect.onError(() => cancel));
 });
 
 /** Runs one Chrome action for a chat. `signal` is the stop of that chat. */
