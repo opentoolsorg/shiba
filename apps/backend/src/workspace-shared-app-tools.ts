@@ -94,7 +94,8 @@ export async function callSharedApp(env: Env, shared: SharedApps, input: { provi
   // A clear read may repeat in one turn, so each one is a request of its own. On Ask, its approval still covers one run.
   const repeatable = level === "auto" && isRepeatableAppRead(input.providerKey, input.actionId);
   const requestId = `${TURN_REQUEST_PREFIX}${input.turnId}:${await hashToolArgs({ actionId: input.actionId, arguments: input.arguments })}${repeatable ? `:${crypto.randomUUID()}` : ""}`;
-  const earlier = endedOutcome(await readWorkspaceActionReceipt(env, shared.member, requestId), true);
+  const receiptBinding = { employeeId: shared.employeeId, employeeVersion: shared.employeeVersion, connectionId: app.connectionId };
+  const earlier = endedOutcome(await readWorkspaceActionReceipt(env, shared.member, requestId, receiptBinding), true);
   if (earlier) return earlier;
   let refusal: string | undefined;
   try {
@@ -102,14 +103,14 @@ export async function callSharedApp(env: Env, shared: SharedApps, input: { provi
     const approvalId = await requestWorkspaceAction(env, shared.member, app.connectionId, { employeeId: shared.employeeId, employeeVersion: shared.employeeVersion,
       actionId: input.actionId, arguments: input.arguments, requestId }, { chatLevel: level,
         chatRequestPrefixes: [...new Set([input.turnId, ...(shared.executionIds ?? [])])].map((id) => `${TURN_REQUEST_PREFIX}${id}:`) });
-    const asked = await readWorkspaceActionReceipt(env, shared.member, requestId);
+    const asked = await readWorkspaceActionReceipt(env, shared.member, requestId, receiptBinding);
     if (asked?.status === "approved" || (asked?.autoLevel && asked.status === "pending")) await executeWorkspaceAction(env, shared.member, approvalId, signal, true);
   } catch (error) {
     refusal = error instanceof WorkspaceIntegrationError ? error.code
       : error instanceof IntegrationActionInputPolicyError ? CREDENTIAL_INPUT_UNAVAILABLE : "workspace_integrations_unavailable";
   }
   // The stored receipt, not the error, says if the app was called.
-  const receipt = await readWorkspaceActionReceipt(env, shared.member, requestId);
+  const receipt = await readWorkspaceActionReceipt(env, shared.member, requestId, receiptBinding);
   const ended = endedOutcome(receipt, false);
   if (ended) return ended;
   if (refusal || !receipt) return notSent(refusal ?? "workspace_action_unavailable");

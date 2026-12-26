@@ -28,13 +28,13 @@ export function registerQueueHandler(queueName: string, handler: QueueHandler): 
   handlersByQueue[queueName] = list;
 }
 
-export async function enqueue(kind: QueueKind, payload: Record<string, unknown>, env: Env): Promise<void> {
+export async function enqueue(kind: QueueKind, payload: Record<string, unknown>, env: Env, options?: QueueSendOptions): Promise<void> {
   const binding = env[kind];
   if (!binding || typeof binding !== "object" || !("send" in binding)) {
     throw new Error(`Queue binding ${kind} is not configured on this deployment.`);
   }
   const queue = binding as Queue<QueuePayload>;
-  await queue.send({ kind, v: 1, body: payload });
+  await queue.send({ kind, v: 1, body: payload }, options);
 }
 
 /** Every stage except live suffixes the configured queues, not just PR previews. */

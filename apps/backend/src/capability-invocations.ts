@@ -34,6 +34,8 @@ export interface BeginInvocationInput {
   idempotencyKey?: string;
   /** Internal Auto-write fence. Do not claim while an exact recent write has an unsettled outcome. */
   unsettledWriteSince?: number;
+  /** Legacy unbound receipts are ambiguous: block rather than claim their outcome. */
+  unsettledLegacyArgsHash?: string;
   now?: number;
 }
 
@@ -99,8 +101,8 @@ export async function beginCapabilityInvocation(
   try {
     if (input.unsettledWriteSince !== undefined) {
       if (!Number.isFinite(input.unsettledWriteSince) || input.unsettledWriteSince > now) return { kind: "failed" };
-      const unsettled = "created_at >= ? AND org_id = ? AND principal = ? AND tool = ? AND args_hash = ? AND status IN ('unknown_outcome', 'dispatching')";
-      const identity = [input.unsettledWriteSince, input.orgId, input.principal, input.tool, input.argsHash];
+      const unsettled = "created_at >= ? AND org_id = ? AND principal = ? AND tool = ? AND args_hash IN (?,?) AND status IN ('unknown_outcome', 'dispatching')";
+      const identity = [input.unsettledWriteSince, input.orgId, input.principal, input.tool, input.argsHash, input.unsettledLegacyArgsHash ?? input.argsHash];
       // Both statements execute in one D1 transaction. A second caller can never
       // observe no unsettled row and insert another receipt before this claim.
       const claim = env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO capability_invocations

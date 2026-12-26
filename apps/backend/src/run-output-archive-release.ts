@@ -1,7 +1,11 @@
 import type { RunStatus } from "@shiba/shared";
 import type { Env } from "./env.js";
+import { RetryExhaustedError, withRetry, type RetryPolicy } from "./harness/retry.js";
 import { runRoomName, type RunRoomIdentity } from "./run-room-events.js";
 import { fetchRunOutputArchiveReservationIds, releaseRunOutputArchiveReservations } from "./run-output-archive-reservations.js";
+
+/** Freezing the room twice changes nothing, so every error may be tried again. */
+const FREEZE_RETRY: RetryPolicy = { maxAttempts: 4, baseDelayMs: 1_000, maxDelayMs: 4_000, retryIf: () => true };
 
 /**
  * Only runs that ended without success and can no longer write may hand back archive capacity. `completed` keeps its
@@ -28,17 +32,10 @@ export async function releaseRunOutputArchiveCapacity(
   const reservationIds = await fetchRunOutputArchiveReservationIds(env, value);
   if (!reservationIds.length) return;
   const room = env.ConversationRoom.getByName(runRoomName(value.ownerId, value.sessionId));
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    try {
-      await room.releaseRunOutputArchive(identity, reservationIds);
-      lastError = undefined;
-      break;
-    } catch (error) {
-      lastError = error;
-      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 250 * 4 ** attempt));
-    }
+  try {
+    await withRetry(FREEZE_RETRY, () => room.releaseRunOutputArchive(identity, reservationIds));
+  } catch (error) {
+    throw error instanceof RetryExhaustedError ? error.cause : error;
   }
-  if (lastError !== undefined) throw lastError instanceof Error ? lastError : new Error(String(lastError));
   await releaseRunOutputArchiveReservations(env, value);
 }

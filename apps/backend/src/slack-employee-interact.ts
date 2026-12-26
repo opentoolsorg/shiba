@@ -96,7 +96,7 @@ async function openRequest(env: Env, row: SlackEmployeeConnectionRow, pointer: A
   const record = await openEmployeeApproval(env, who, ref);
   if (record instanceof Response) throw new Refusal(record.status === 403 ? NOT_YOURS : CLOSED);
   const waiting: WaitingAction = { source: "person", id: pointer.id, ...appAction(record.action, record.payload) };
-  return { who, waiting, kinds: await kinds(waiting), pending: record.status === "pending", decide: async (approved: boolean) => {
+  return { who, waiting, kinds: record.action === "integrations.execute" ? await kinds(waiting) : [], pending: record.status === "pending", decide: async (approved: boolean) => {
     if (!(await decideEmployeeApproval(env, who, ref, { approved })).ok) throw new Refusal(CLOSED);
   } };
 }

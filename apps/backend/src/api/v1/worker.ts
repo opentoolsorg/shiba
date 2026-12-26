@@ -1,5 +1,6 @@
-import { Context, Effect, Exit, Layer, Scheduler, Scope } from "effect";
+import { Cause, Context, Effect, Exit, Layer, Option, Result, Scheduler, Scope } from "effect";
 import { HttpEffect, HttpServerResponse } from "effect/http";
+import { log } from "../../obs/log.js";
 
 type AppEffect = Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, any>;
 type Handler = (request: Request, context: Context.Context<never>) => Promise<Response>;
@@ -12,19 +13,32 @@ export interface EffectHandlerInit {
 const syncScheduler = new Scheduler.MixedScheduler("sync");
 const SyncScheduler = Layer.succeed(Scheduler.Scheduler)(syncScheduler);
 
+interface CaughtDefect { readonly defect: unknown; readonly operation: string | undefined }
+
 /** Where a request's defect waits until the handler returns. */
-class DefectSlot extends Context.Service<DefectSlot, { caught?: { readonly defect: unknown } }>()("shiba/api/v1/DefectSlot") {}
+class DefectSlot extends Context.Service<DefectSlot, { caught?: CaughtDefect }>()("shiba/api/v1/DefectSlot") {}
 
 /**
  * Effect answers a defect with an empty 500 of its own. Hand the defect back
  * instead, so the Worker reports it and answers as it does for any other route.
  */
 const surfaceDefects = (app: AppEffect): AppEffect =>
-  Effect.catchDefect(app, (defect) =>
-    Effect.gen(function* () {
-      (yield* DefectSlot).caught = { defect };
-      return HttpServerResponse.empty({ status: 500 });
-    }));
+  Effect.catchCause(app, Effect.fnUntraced(function* (cause) {
+    const defect = Cause.findDefect(cause);
+    if (Result.isFailure(defect)) return yield* Effect.failCause(cause);
+    (yield* DefectSlot).caught = { defect: defect.success, operation: failedOperation(cause) };
+    return HttpServerResponse.empty({ status: 500 });
+  }));
+
+/** The `Effect.fn` names around a failure, outermost first: `Runs.list > Runs.read`. */
+function failedOperation(cause: Cause.Cause<unknown>): string | undefined {
+  const names: string[] = [];
+  let frame = Option.getOrUndefined(Context.getOption(Cause.annotations(cause), Cause.StackTrace));
+  for (; frame; frame = frame.parent) {
+    if (/^[A-Z]\w*\.\w+$/.test(frame.name)) names.unshift(frame.name);
+  }
+  return names.join(" > ") || undefined;
+}
 
 /**
  * Builds the Effect app once per isolate and serves every request from it.
@@ -58,10 +72,13 @@ export function makeEffectHandler<Services>(
     built ??= build();
     if (first) executionOf?.(services)?.waitUntil(built.then(() => undefined, () => undefined));
     const handler = await built;
-    const slot: { caught?: { readonly defect: unknown } } = {};
+    const slot: { caught?: CaughtDefect } = {};
     const context = toContext(services).pipe(Context.add(Scheduler.Scheduler, syncScheduler), Context.add(DefectSlot, slot));
     const response = await handler(request, context as never);
-    if (slot.caught) throw slot.caught.defect;
+    if (slot.caught) {
+      log.error("api_v1.unexpected_failure", { operation: slot.caught.operation });
+      throw slot.caught.defect;
+    }
     return response;
   };
 }

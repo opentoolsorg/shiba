@@ -121,6 +121,7 @@ Locked by `apps/backend/test/tradeoff-contracts.test.ts`.
 - Make the smallest change that preserves the product contract.
 - Put browser-safe wire contracts in `packages/shared` only when they cross a
   package boundary.
+- Before you write or review Effect code, read `.agents/skills/effect/SKILL.md`.
 - Update the canonical docs affected by behavior you change. Do not update a
   historical plan or audit to describe new behavior.
 - Keep validation risk-proportionate: run the narrowest useful local checks,

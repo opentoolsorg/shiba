@@ -4,7 +4,7 @@ import type { Env } from "./env.js";
 import { hashToolArgs } from "./mcp-gateway.js";
 import { capabilityId } from "./employee-tool-policy.js";
 import { defaultEmployeeToolLevel } from "./employee-tool-levels.js";
-import { DEFAULT_APP_ACTION_RULES, appRuleCapabilityId, importantActionKinds } from "./app-action-rules.js";
+import { DEFAULT_APP_ACTION_RULES, appRuleCapabilityId, importantActionKinds, isRepeatableAppRead } from "./app-action-rules.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { assertActionArgumentsAllowed, assertActionInputAllowed } from "./integrations/action-input-policy.js";
 import { redactSecrets } from "./security.js";
@@ -147,19 +147,33 @@ export async function requestWorkspaceAction(env: Env, member: WorkspaceNativeMe
     if (!await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${source.sql} AND ${context.sql}`).bind(...source.values, ...context.values).first()) throw new WorkspaceIntegrationError("workspace_action_context_changed", 403);
     return previous.id;
   }
-  const busy = await env.AGENT_AUDIT.prepare("SELECT id FROM workspace_app_approvals WHERE connection_id=? AND status IN ('executing','unknown') LIMIT 1").bind(connectionId).first();
-  if (busy) throw new WorkspaceIntegrationError("workspace_account_requires_inspection");
   const now = Date.now(), approvalId = `wca_${crypto.randomUUID().replaceAll("-", "")}`;
   const source = actionGuard(binding), context = await founderConnectorActionGuard(binding, approvalId);
   const expiresAt = Math.min(now + ACTION_TTL_MS, options.expiresAt ?? Number.MAX_SAFE_INTEGER);
   if (expiresAt <= Date.now()) throw new WorkspaceIntegrationError("workspace_action_expired", 403);
-  const insert = insertGuarded(env, "workspace_app_approvals", { id: approvalId, workspace_id: member.workspaceId,
+  const requestRow = { id: approvalId, workspace_id: member.workspaceId,
     request_id: input.requestId, requester_id: member.userId, binding_json: JSON.stringify(binding), employee_id: input.employeeId,
     employee_version: input.employeeVersion, employee_name: preview.employee.config.name || preview.employee.slug, connection_id: connectionId,
     connection_version: preview.connection.version, action_id: input.actionId, arguments_json: JSON.stringify(input.arguments), input_hash: inputHash,
     status: "pending", expires_at: expiresAt, decision_id: null, decision_account_id: null, decision_version: null, decision_role: null, decided_at: null,
-    result_json: null, error_code: null, created_at: now, updated_at: now }, { sql: `${source.sql} AND ${context.sql} AND NOT EXISTS(SELECT 1 FROM workspace_app_approvals WHERE connection_id=? AND status IN ('executing','unknown'))`, values: [...source.values, ...context.values, connectionId] });
-  try { requireChanged(await insert.run()); }
+    result_json: null, error_code: null, created_at: now, updated_at: now };
+  const insert = insertGuarded(env, "workspace_app_approvals", requestRow, { sql: `${source.sql} AND ${context.sql} AND NOT EXISTS(SELECT 1 FROM workspace_app_approvals WHERE connection_id=? AND status IN ('executing','unknown'))`, values: [...source.values, ...context.values, connectionId] });
+  // Store a denied, non-executable alias in the same transaction as the
+  // ordinary insert. Only an identically bound unsettled write may be its source.
+  const exact = "workspace_id=? AND requester_id=? AND connection_id=? AND input_hash IN (?,?) AND status IN ('executing','unknown')";
+  const exactValues = [member.workspaceId, member.userId, connectionId, inputHash, askHash ?? inputHash];
+  const alias = binding.chatLevel === "auto" && !isRepeatableAppRead(binding.providerKey, input.actionId)
+    ? [env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO workspace_app_approvals (${Object.keys(requestRow).join(",")})
+      SELECT ${Object.keys(requestRow).map((key) => key === "status" ? "'denied'" : key === "error_code" ? "'workspace_replay_alias:' || original.id" : "?").join(",")}
+      FROM workspace_app_approvals original WHERE ${exact} AND ${source.sql} AND ${context.sql} ORDER BY original.created_at DESC LIMIT 1`)
+      .bind(...Object.entries(requestRow).filter(([key]) => key !== "status" && key !== "error_code").map(([, value]) => value), ...exactValues, ...source.values, ...context.values)] : [];
+  try {
+    const written = await env.AGENT_AUDIT.batch([insert, ...alias]);
+    if (!written.some((result) => result.meta.changes === 1)) {
+      if (await env.AGENT_AUDIT.prepare("SELECT id FROM workspace_app_approvals WHERE connection_id=? AND status IN ('executing','unknown') LIMIT 1").bind(connectionId).first()) throw new WorkspaceIntegrationError("workspace_account_requires_inspection");
+      throw new WorkspaceIntegrationError("workspace_authority_changed");
+    }
+  }
   catch (error) {
     const duplicate = await env.AGENT_AUDIT.prepare("SELECT id,input_hash FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND request_id=?")
       .bind(member.workspaceId, member.userId, input.requestId).first<{ id: string; input_hash: string }>();
@@ -229,9 +243,25 @@ export async function executeWorkspaceAction(env: Env, member: WorkspaceNativeMe
   await assertWorkspaceMemberCurrent(env, member);
   const source = actionGuard(binding), decider = auto ? { sql: "1=1", values: [] } : membershipSql({ workspaceId: approval.workspace_id, userId: approval.decision_id!, accountId: approval.decision_account_id!, version: approval.decision_version!, role: approval.decision_role as TeamWorkspaceMembership["role"], joinedAt: 0 }, true);
   const context = await founderConnectorActionGuard(binding, approvalId);
-  requireChanged(await updateGuarded(env, "workspace_app_approvals", { status: "executing", updated_at: Date.now() },
+  const claim = updateGuarded(env, "workspace_app_approvals", { status: "executing", updated_at: Date.now() },
     `id=? AND workspace_id=? AND requester_id=? AND status=? AND expires_at>? AND ${source.sql} AND ${decider.sql} AND ${context.sql} AND NOT EXISTS(SELECT 1 FROM workspace_app_approvals other WHERE other.connection_id=? AND other.id<>? AND other.status IN ('executing','unknown'))`,
-    [approvalId, member.workspaceId, member.userId, ready, Date.now(), ...source.values, ...decider.values, ...context.values, binding.connectionId, approvalId]).run(), "workspace_action_already_claimed");
+    [approvalId, member.workspaceId, member.userId, ready, Date.now(), ...source.values, ...decider.values, ...context.values, binding.connectionId, approvalId]);
+  // Two independently queued Auto requests can reach the claim concurrently.
+  // A losing exact request must retain the same replay-only fence as one that
+  // encountered the busy row at creation time.
+  const { chatLevel: _chatLevel, autoKinds: _autoKinds, ...baseBinding } = binding;
+  const askHash = await hashToolArgs({ binding: { ...baseBinding, chatLevel: "ask" }, actionId: approval.action_id, arguments: JSON.parse(approval.arguments_json) });
+  const exactOther = "workspace_id=? AND requester_id=? AND connection_id=? AND id<>? AND input_hash IN (?,?) AND status IN ('executing','unknown')";
+  const exactValues = [member.workspaceId, member.userId, binding.connectionId, approvalId, approval.input_hash, askHash];
+  const alias = auto && !isRepeatableAppRead(binding.providerKey, approval.action_id) ? [env.AGENT_AUDIT.prepare(`UPDATE workspace_app_approvals
+    SET status='denied',error_code=(SELECT 'workspace_replay_alias:'||id FROM workspace_app_approvals WHERE ${exactOther} ORDER BY created_at DESC LIMIT 1), updated_at=?
+    WHERE id=? AND status='pending' AND EXISTS (SELECT 1 FROM workspace_app_approvals WHERE ${exactOther}) AND ${source.sql} AND ${context.sql}`)
+    .bind(...exactValues, Date.now(), approvalId, ...exactValues, ...source.values, ...context.values)] : [];
+  const claimed = await env.AGENT_AUDIT.batch([claim, ...alias]);
+  if (claimed[0]?.meta.changes !== 1) {
+    if (claimed[1]?.meta.changes === 1) return approvalId;
+    throw new WorkspaceIntegrationError("workspace_action_already_claimed");
+  }
   let status: "completed" | "failed" | "unknown" = "unknown", result: unknown = null, errorCode: string | null = "workspace_action_outcome_unknown";
   let preflightFailed = false;
   try {
@@ -276,10 +306,25 @@ export async function executeWorkspaceAction(env: Env, member: WorkspaceNativeMe
   return approvalId;
 }
 /** What one chat request became. The result is returned only while the member, the grant and the account still hold. */
-export async function readWorkspaceActionReceipt(env: Env, member: WorkspaceNativeMember, requestId: string) {
-  const found = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND request_id=?")
+export async function readWorkspaceActionReceipt(env: Env, member: WorkspaceNativeMember, requestId: string, expected?: { employeeId: string; employeeVersion: number; connectionId: string }) {
+  let found = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND request_id=?")
     .bind(member.workspaceId, member.userId, requestId).first<ActionRow>();
   if (!found) return null;
+  if (expected && (found.employee_id !== expected.employeeId || found.employee_version !== expected.employeeVersion || found.connection_id !== expected.connectionId)) {
+    return { approvalId: found.id, status: "unknown" as const, autoLevel: false, expired: true, errorCode: "workspace_action_context_changed" };
+  }
+  const alias = found.status === "denied" ? /^workspace_replay_alias:(wca_[a-f0-9]{32})$/.exec(found.error_code ?? "")?.[1] : undefined;
+  if (alias) {
+    const aliasBinding = JSON.parse(found.binding_json) as ActionBinding;
+    const { chatLevel: _chatLevel, autoKinds: _autoKinds, ...baseBinding } = aliasBinding;
+    const askHash = await hashToolArgs({ binding: { ...baseBinding, chatLevel: "ask" }, actionId: found.action_id, arguments: JSON.parse(found.arguments_json) });
+    const original = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_approvals WHERE workspace_id=? AND requester_id=? AND connection_id=? AND id=? AND input_hash IN (?,?)")
+      .bind(member.workspaceId, member.userId, found.connection_id, alias, found.input_hash, askHash).first<ActionRow>();
+    if (!original || !["executing", "unknown", "completed", "failed"].includes(original.status)) {
+      return { approvalId: found.id, status: "unknown" as const, autoLevel: true, expired: true, errorCode: "prior_workspace_receipt_missing" };
+    }
+    found = original;
+  }
   const binding = JSON.parse(found.binding_json) as ActionBinding;
   let upstream = false;
   // An upstream account can be revoked without rewriting local rows. No fresh
@@ -299,7 +344,9 @@ export async function listWorkspaceApprovals(env: Env, member: WorkspaceNativeMe
   await ensureWorkspaceIntegrationSchema(env);
   await assertWorkspaceMemberCurrent(env, member);
   const manager = member.role !== "member";
-  const scope = `workspace_id=?${manager ? "" : " AND requester_id=?"}`, scopeValues = [member.workspaceId, ...(!manager ? [member.userId] : [])];
+  // Replay aliases are not approval decisions or dispatched actions. Keep the
+  // original receipt in history and use the non-dispatched alias only to fence retries.
+  const scope = `workspace_id=?${manager ? "" : " AND requester_id=?"} AND (error_code IS NULL OR error_code NOT LIKE 'workspace_replay_alias:%')`, scopeValues = [member.workspaceId, ...(!manager ? [member.userId] : [])];
   // Many Auto runs must not push a request that still needs a person out of the latest 50.
   const rows = await env.AGENT_AUDIT.prepare(`SELECT * FROM workspace_app_approvals WHERE ${scope} AND (id IN (SELECT id FROM workspace_app_approvals WHERE ${scope} ORDER BY created_at DESC LIMIT 50)
     OR status IN ('executing','unknown') OR (status IN ('pending','approved') AND expires_at>?)) ORDER BY created_at DESC LIMIT 100`)

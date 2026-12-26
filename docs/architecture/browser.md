@@ -267,7 +267,15 @@ back. The backend Durable Object relay binds commands to the private session
 actor and thread and deliberately refuses API-key, automation, Slack, team,
 and agent-to-agent surfaces. A read of `/api/chrome-browser/pending` claims
 the waiting commands, so a dashboard tab reads it only while the extension in
-its own browser answers.
+its own browser answers. A chat stop cancels the one action that the chat waits
+for (`chrome-cancel`) and leaves the Chrome session open. While an action runs,
+the dashboard tab reads its status from `/api/chrome-browser/command` about once
+a second. After a stop it sends `shiba.cancel` with the command id to the
+extension, which closes the approval tab and does not do the action, also when
+the person approves later. An action that the extension starts before that
+message arrives can still finish. If the dashboard tab closes or reloads while
+Chrome waits for approval, nobody sends that message: the approval tab then
+stays until the person answers or the action expires after two minutes.
 
 The extension declares broad HTTP(S) scripting capability because Chrome host
 permissions cannot express the port-sensitive exact-host boundary and native

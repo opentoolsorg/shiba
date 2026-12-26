@@ -1120,6 +1120,29 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     expect(f.effects).toHaveLength(2);
   });
 
+  it("retains a replay-only receipt for an exact Auto write blocked by another turn", async () => {
+    const { f } = await shared();
+    const arrived = f.holdAction();
+    const first = turn(f, "run_a").call();
+    await arrived;
+    try {
+      expect(await turn(f, "run_b").call()).toMatchObject({ status: "unknown_outcome" });
+      expect(rows(f)).toMatchObject([{ status: "executing" }, { status: "denied", decision_id: null }]);
+      expect(f.effects).toHaveLength(1);
+    } finally { f.releaseAction(); }
+    const original = await first;
+    f.respond({ id: "later" });
+    expect(await turn(f, "run_b").call()).toMatchObject({ status: "completed", approvalId: original.approvalId });
+    expect(f.effects).toHaveLength(1);
+    actor.email = OWNER;
+    expect((await f.call("/approvals")).body.approvals).toMatchObject([{ id: original.approvalId, status: "completed" }]);
+    expect(await turn(f, "run_c").call()).toMatchObject({ status: "completed" });
+    expect(f.effects).toHaveLength(2);
+    f.sqlite.prepare("DELETE FROM workspace_app_approvals WHERE id=?").run(original.approvalId!);
+    expect(await turn(f, "run_b").call()).toMatchObject({ status: "unknown_outcome" });
+    expect(f.effects).toHaveLength(2);
+  });
+
   it("lets a clear read repeat in one turn on Auto, and still asks for it on Ask", async () => {
     const { f } = await shared("list_issues");
     const read = { name: "github.list_issues", args: { title: "Open" } };
@@ -1268,11 +1291,13 @@ describe("shared accounts for an AI employee that answers in chat", { timeout: 2
     const { f } = await shared();
     f.unknownAction();
     const unknown = { ok: false, isError: true, status: "unknown_outcome", guidance: expect.stringContaining("Do not send it again") };
+    const first = await turn(f, "run_1").call();
+    expect(first).toMatchObject(unknown);
     expect(await turn(f, "run_1").call()).toMatchObject(unknown);
-    expect(await turn(f, "run_1").call()).toMatchObject(unknown);
-    expect(await turn(f, "run_2").call()).toMatchObject({ status: "not_sent", error: "workspace_account_requires_inspection" });
+    expect(await turn(f, "run_2").call()).toMatchObject({ ...unknown, approvalId: first.approvalId });
+    expect(await turn(f, "run_3").call({ name: ACTION.name, args: { title: "Different action" } })).toMatchObject({ status: "not_sent", error: "workspace_account_requires_inspection" });
     expect(f.effects).toHaveLength(1);
-    expect(rows(f)).toMatchObject([{ status: "unknown" }]);
+    expect(rows(f)).toMatchObject([{ status: "unknown" }, { status: "denied", decision_id: null }]);
   });
 
   it("refuses arguments that look like a credential, and stores nothing", async () => {

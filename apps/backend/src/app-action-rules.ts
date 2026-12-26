@@ -26,7 +26,12 @@ const FREE_FORM_NAME = word("GRAPH_QL|GRAPHQL|SQL|QUERY|EXECUTE|SCRIPT|PROXY|REQ
 const SAFE_ORDINARY_WRITES = new Set(["GITHUB_CREATE_ISSUE"]);
 /** A ticket update can carry a reply to the customer. */
 const TICKET_NAME = word("TICKETS?|CONVERSATIONS?");
-const REPLY_FIELD = /"(comment|message|reply|body)[^"]*":/i;
+const REPLY_FIELD = /^(comment|message|reply|body)(?:$|[_-])/i;
+function hasReplyField(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasReplyField);
+  if (!value || typeof value !== "object") return false;
+  return Object.entries(value).some(([key, child]) => REPLY_FIELD.test(key) || hasReplyField(child));
+}
 /** Lookup-like operations lack a reliable read-only contract and are held by default. */
 const LOOKUP_VERBS = /^(QUERY|CALCULATE|SHOW|RETRIEVES|SEARCHES)(_|$)/;
 
@@ -44,12 +49,12 @@ export function isRepeatableAppRead(toolkitSlug: string, toolSlug: string): bool
 
 /** Every kind that this action belongs to. The kind that matters most comes first. */
 export function importantActionKinds(toolkitSlug: string, toolSlug: string, args: unknown): ImportantActionReason[] {
-  const name = actionName(toolkitSlug, toolSlug), text = JSON.stringify(args ?? null);
+  const name = actionName(toolkitSlug, toolSlug);
   const kinds = new Set<ImportantActionReason>();
   if (isRepeatableAppRead(toolkitSlug, toolSlug)) return [];
   if (LOOKUP_VERBS.test(name) && !WRITE_WORDS.test(name)) return ["free_form"];
   for (const [kind, words] of IMPORTANT_WORDS) if (words.test(name)) kinds.add(kind);
-  if (TICKET_NAME.test(name) && REPLY_FIELD.test(text)) kinds.add("message");
+  if (TICKET_NAME.test(name) && hasReplyField(args)) kinds.add("message");
   if (FREE_FORM_NAME.test(name) || (!kinds.size && !SAFE_ORDINARY_WRITES.has(`${toolkitSlug.toUpperCase()}_${name}`))) kinds.add("free_form");
   return [...kinds];
 }

@@ -22,12 +22,13 @@ import { EmployeeRuntime } from "../src/employee-runtime-do.js";
 import { allowableAppKinds } from "../src/employee-tool-routes.js";
 import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
-import { replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
+import { replaceEmployeeToolGrants, requestEmployeeActionApproval, resolveEmployeeConnectionGrant } from "../src/employee-tool-store.js";
 import type { Env } from "../src/env.js";
 import type { ResolvedOrgAuth } from "../src/org-request-auth.js";
 import { handleSlackEmployeeEvents } from "../src/slack-employee-events.js";
 import { handleSlackEmployeeInteract } from "../src/slack-employee-interact.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
+import { hashToolArgs } from "../src/mcp-gateway.js";
 import { COMPOSIO_FIXTURE_ENV, composioFixture, composioFixtureAccount, composioFixtureFingerprint, composioFixtureUser } from "./fixtures/composio.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
@@ -106,7 +107,7 @@ async function fixture(options: { team?: boolean; shared?: boolean } = {}) {
     const invitation = await createTeamWorkspaceInvitation(env, workspace!.workspaceId, OWNER, { email, role });
     await acceptTeamWorkspaceInvitation(env, email, invitation.token);
   }
-  const employee = await createCustomAgent(env, orgId, "mia", { name: "Mia", instructions: "Help customers.", toolScopes: [CAPABILITY] });
+  const employee = await createCustomAgent(env, orgId, "mia", { name: "Mia", instructions: "Help customers.", toolScopes: [CAPABILITY, "mcp:shiba:run_status"] });
   const auth = { orgId, role: "owner", principal: null, workspace: workspace ? { workspaceId: workspace.workspaceId, userId: OWNER } : null } as unknown as ResolvedOrgAuth;
   const setup = (path: string, body: unknown) => handleCustomAgents(new Request(`https://agents.example.com/api/custom-agents/${employee.id}/slack${path}`, {
     method: "POST", headers: { "content-type": "application/json", origin: "https://agents.example.com" }, body: JSON.stringify(body) }), env, auth) as Promise<Response>;
@@ -198,6 +199,30 @@ describe("approval buttons in an employee's own Slack app", { timeout: 30_000 },
     await f.click(approve, "employee_action_approve", "UOWNER");
     expect(f.clicks.at(-1)!.text).toContain("already decided");
     expect(f.store.effects).toHaveLength(1);
+  });
+
+  it("does not offer or accept Always allow for unrelated built-in approvals", async () => {
+    const f = await fixture();
+    f.env.DASHBOARD_APPROVERS = OWNER;
+    const capabilityId = "mcp:shiba:run_status";
+    await setEmployeeToolLevel(f.env, { orgId: "self-hosted", employeeId: f.employee.id, capabilityId: CAPABILITY, level: "auto", setBy: OWNER, previousLevel: "ask" });
+    await replaceEmployeeToolGrants(f.env, { orgId: "self-hosted", employeeId: f.employee.id, employeeVersion: f.employee.version, actorId: OWNER, role: "member",
+      capabilityIds: [capabilityId], resourcesByCapability: { [capabilityId]: ["run-fixture"] } });
+    const grant = await resolveEmployeeConnectionGrant(f.env, { orgId: "self-hosted", employeeId: f.employee.id, employeeVersion: f.employee.version, actorId: OWNER, capabilityId, resourceId: "run-fixture" });
+    if (!grant) throw new Error("Fixture grant missing");
+    const payload = { runId: "run-fixture" };
+    const approval = await requestEmployeeActionApproval(f.env, {
+      orgId: "self-hosted", employeeId: f.employee.id, employeeVersion: f.employee.version, actorId: OWNER, connectionId: grant.connectionId,
+      connectionGeneration: grant.generation, capability: { kind: "mcp", id: capabilityId }, action: "run_status", resourceId: "run-fixture",
+      argumentDigest: await hashToolArgs(payload), payload, policyVersion: grant.policyVersion, expiresAt: Date.now() + 60_000,
+    });
+    const pointer = JSON.stringify({ s: "person", id: approval.approvalId, t: "1800000000.000001", d: false });
+    const review = await f.review(pointer);
+    expect(review.always).toBe("");
+    expect(review.approve).not.toBe("");
+    await f.click(review.approve, "employee_action_always", "UOWNER");
+    expect(f.status()).toEqual(["pending"]);
+    expect(f.sqlite.prepare("SELECT level FROM employee_tool_levels WHERE capability_id=?").all(CAPABILITY + ":free_form")).toEqual([]);
   });
 
   it("reports a saved approval honestly when the resume inbox is full", async () => {

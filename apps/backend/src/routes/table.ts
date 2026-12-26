@@ -320,7 +320,7 @@ export const ROUTES: readonly RouteEntry[] = [
     "chromeBrowserResponse",
     "authenticated",
     "*",
-    "^/api/chrome-browser/(?:pending|result|stop|start|verify-command)$",
+    "^/api/chrome-browser/(?:pending|command|result|stop|start|verify-command)$",
     "session",
     handlers.chromeBrowserResponse,
     "Dashboard-mediated Chrome extension bridge; the extension receives no backend credential.",

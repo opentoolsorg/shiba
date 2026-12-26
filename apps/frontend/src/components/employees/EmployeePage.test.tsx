@@ -769,7 +769,7 @@ describe("EmployeePage", () => {
   it.each([["view", false], ["manage", true]] as const)("shows a team member with %s access the app action level, with controls: %s", async (level, controls) => {
     vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => Response.json(String(url).endsWith("/policy") ? { levels: [{ capabilityId: "mcp:shiba:integrations.execute", level: "auto" }] } : { level, grants: [] })));
     render(<Page section="tools" employee={agent} workspaceId={teamWorkspace} />);
-    expect(await screen.findByText(/Actions run at once/)).toBeTruthy();
+    expect(await screen.findByText(/Eligible actions can run without separate approval/)).toBeTruthy();
     expect(screen.queryAllByRole("radio")).toHaveLength(controls ? 3 : 0);
   });
 

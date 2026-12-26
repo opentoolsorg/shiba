@@ -136,7 +136,7 @@ export interface ToolRegistry {
     name: string,
     args: unknown,
     principal: TokenRecord | null,
-    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt; employeeContext?: ToolEmployeeContext; unsettledWriteSince?: number },
+    options?: { idempotencyKey?: string; claimedInvocation?: CapabilityInvocationReceipt; employeeContext?: ToolEmployeeContext; unsettledWriteSince?: number; invocationBinding?: string },
   ): Promise<CallToolResult>;
   /** Every registered tool, registration order. */
   tools(): RegisteredTool[];
@@ -296,7 +296,8 @@ export function createToolRegistry(env: McpGatewayEnv): ToolRegistry {
             principal: caller,
             orgId: orgIdForRecord(principal),
             tool: name,
-            argsHash,
+            argsHash: options.invocationBinding ? await hashToolArgs({ argsHash, binding: options.invocationBinding }) : argsHash,
+            ...(options.invocationBinding ? { unsettledLegacyArgsHash: argsHash } : {}),
             ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
             ...(options.unsettledWriteSince !== undefined ? { unsettledWriteSince: options.unsettledWriteSince } : {}),
           });

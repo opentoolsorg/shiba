@@ -80,7 +80,7 @@ catalog:
   wrangler: 4.172.1
   vite: 8.4.2
   yaml: 2.9.1
-  effect: 4.1.5
+  effect: 4.2.2
 
 # Refuse dependency versions published less than a day ago. Most hijacked
 # releases are caught and unpublished within hours, so a short delay blocks

@@ -918,7 +918,9 @@ export async function dispatchEmployeeToolForPrincipal(
       await beforeDispatch?.();
       await assertCurrentLevel();
       return registeredDispatchRegistry.invoke(name, toolArgs, callPrincipal, { ...options,
-        ...(autoWrite ? { unsettledWriteSince: Date.now() - APPROVAL_TTL_MS } : {}) });
+        ...(autoWrite ? { unsettledWriteSince: Date.now() - APPROVAL_TTL_MS,
+          invocationBinding: await hashToolArgs({ employeeId, employeeVersion: employee.version, resourceId,
+            accountId: connection.accountId, connectionId: connection.connectionId, generation: connection.generation, policyVersion: connection.policyVersion }) } : {}) });
     },
   };
   const approvedAction = approval;

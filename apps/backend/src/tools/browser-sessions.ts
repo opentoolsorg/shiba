@@ -38,8 +38,8 @@ export type BrowserCommand =
   | { kind: "secret-submit"; actor: string; toolCallId: string; secret: string }
   | { kind: "secret-cancel"; actor: string; toolCallId: string }
   | { kind: "secret-describe" | "secret-take"; browserKey: string; toolCallId: string }
-  | { kind: "chrome-enqueue"; actor: string; runId: string; input: ChromeBrowserInput }
-  | { kind: "chrome-status"; actor: string; runId: string; commandId: string }
+  | { kind: "chrome-enqueue"; actor: string; runId: string; input: ChromeBrowserInput; commandId?: string; enqueueDeadlineAt?: number }
+  | { kind: "chrome-status" | "chrome-cancel"; actor: string; runId: string; commandId: string }
   | { kind: "chrome-poll"; actor: string; runId: string }
   | { kind: "chrome-result"; actor: string; runId: string; commandId: string; result: ChromeBrowserResult }
   | { kind: "chrome-stop"; actor: string; runId: string }

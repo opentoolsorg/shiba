@@ -958,6 +958,32 @@ describe("employee tool local workflow", () => {
       expect(integrations.executeTool).toHaveBeenCalledTimes(2);
     });
 
+    it("does not replay an unsettled invocation for a different employee and connection", async () => {
+      const firstId = await connector();
+      authState.dashboard = true;
+      const second = await createCustomAgent(env_, "self-hosted", "other-connector", { name: "Other connector", instructions: "Use GitHub", harness: "opencode" });
+      integrations.listConnections.mockResolvedValueOnce([{ id: "other-account", provider: "composio", providerKey: "github", executionReady: true }]);
+      expect((await handleEmployeeTools(policyRequest(second.id, { "mcp:shiba:integrations.execute": ["github"] }), env_))?.status).toBe(200);
+      await setAppActionLevel(env_, second.id, "auto");
+      authState.dashboard = false;
+      integrations.listConnections.mockImplementation(async ({ userId }) => [{ id: `connection:${userId}`, provider: "composio", providerKey: "github", executionReady: true }, { id: "other-account", provider: "composio", providerKey: "github", executionReady: true }]);
+      let release!: () => void, reached!: () => void;
+      const atProvider = new Promise<void>((resolve) => { reached = resolve; });
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      integrations.executeTool.mockImplementationOnce(async () => { reached(); await held; return { ok: true, status: "completed", output: { id: 1 } }; });
+      const first = handleEmployeeTools(callRequest(firstId, "integrations.execute", appArgs), env_);
+      await atProvider;
+      try {
+        const secondCall = await handleEmployeeTools(callRequest(second.id, "integrations.execute", appArgs), env_);
+        expect(await secondCall?.json()).toMatchObject({ result: { structuredContent: { ok: true } } });
+        expect(integrations.executeTool).toHaveBeenCalledTimes(2);
+      } finally {
+        release();
+        integrations.listConnections.mockImplementation(async ({ userId }) => [{ id: `connection:${userId}`, provider: "composio", providerKey: "github", executionReady: true }]);
+      }
+      await first;
+    });
+
     it("atomically claims an unsettled exact receipt across different runtime keys", async () => {
       await connector();
       const identity = { orgId: "self-hosted", principal: "agent-a", tool: "integrations.execute", argsHash: await hashToolArgs(appArgs), now: 1000, unsettledWriteSince: 0 };
@@ -1004,6 +1030,8 @@ describe("employee tool local workflow", () => {
 
     it("describes approval depending on the arguments when a ticket can include a reply", () => {
       expect(appActionCatalogEffect(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket")).toBe("depends_on_arguments");
+      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { subject: '"comment": approved', status: "closed" })).toBe("free_form");
+      expect(heldActionKind(DEFAULT_APP_ACTION_RULES, "zendesk", "zendesk.update_ticket", { ticket: { comment: { body: "Reply" } } })).toBeNull();
       expect(appActionCatalogEffect({ ...DEFAULT_APP_ACTION_RULES, free_form: "auto", message: "ask" }, "zendesk", "zendesk.update_ticket")).toBe("depends_on_arguments");
       expect(appActionCatalogEffect(DEFAULT_APP_ACTION_RULES, "shopify", "shopify.create_refund")).toBe("approval_required");
     });

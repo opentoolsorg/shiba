@@ -1,6 +1,7 @@
 import { Cause, Effect, Exit, Fiber } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { log } from "../src/obs/log.js";
 import { RunError, toTaggedError } from "../src/run-errors.js";
 import {
   effectWithSignal,
@@ -140,6 +141,55 @@ describe("tryRunPromise", () => {
     } else {
       expect.unreachable();
     }
+  });
+});
+
+describe("original error", () => {
+  it("stays the cause up to the caller, outside of everything that is serialized", async () => {
+    const original = new Error("provider returned status 429 for key sk-secret");
+    const failure = await runWorkerEffect(tryRunPromise(() => Promise.reject(original))).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(RunFailure);
+    expect((failure as RunFailure).cause).toBe(original);
+    expect(Object.keys(failure as RunFailure)).not.toContain("cause");
+    expect(JSON.stringify((failure as RunFailure).wire)).not.toContain("sk-secret");
+  });
+
+  it("reaches the log as allowlisted metadata, without its message or stack", () => {
+    const line = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const provider = Object.assign(new TypeError("provider rejected credential: opaque-test-value"), { code: "ECONNRESET" });
+    log.error("work failed", toTaggedError("container_lost", "The work failed.", provider));
+    const written = String(line.mock.calls[0]?.[0]);
+    line.mockRestore();
+    const { cause } = JSON.parse(written).error;
+    expect(cause).toMatchObject({ name: "TypeError", code: "ECONNRESET" });
+    expect(cause).not.toHaveProperty("stack");
+    expect(cause).not.toHaveProperty("message");
+    expect(written).not.toContain("opaque-test-value");
+  });
+
+  it("keeps opaque nested cause fields and forged stack frames out of logs", () => {
+    const line = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const inner = Object.assign(new Error("private-data\n    at opaque-frame (provider:1:2)"), {
+      name: "OpaqueName",
+      code: "OPAQUECODE",
+      stack: "Error: private-data\n    at opaque-frame (provider:1:2)",
+    });
+    const outer = new TypeError("provider failure\n    at another-private-frame (provider:3:4)", { cause: inner });
+    log.error("work failed", toTaggedError("container_lost", "The work failed.", outer));
+    const written = String(line.mock.calls[0]?.[0]);
+    line.mockRestore();
+    expect(JSON.parse(written).error.cause).toEqual({
+      name: "TypeError",
+      cause: { name: "Error" },
+    });
+    for (const secret of ["private-data", "opaque-frame", "another-private-frame", "OpaqueName", "OPAQUECODE"]) {
+      expect(written).not.toContain(secret);
+    }
+  });
+
+  it("stays the cause of a defect", async () => {
+    const original = new Error("boom");
+    await expect(runWorkerEffect(Effect.die(original))).rejects.toMatchObject({ cause: original });
   });
 });
 

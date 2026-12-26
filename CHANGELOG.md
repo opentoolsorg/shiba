@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- The website has a **For teams** page at `/for-teams/`. It covers self-hosting in your own Cloudflare account, the approval and receipt for each run, a short security summary, and the ways to run Shiba. It links to the pricing page and does not restate prices. The home page can show one dated run and user quotes, and it shows that section only when those are configured.
 - **Hide details** on the page of an AI employee hides the panel with **Tasks** and **Setup** on a wide screen too, so the chat gets the room. **Show details** brings it back. Your browser remembers the choice.
 - **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only. This needs the database step `0125_workspace_ai_providers.sql`.
 - **Settings → AI and spending → Your subscriptions** lists the plans that can pay for the tasks you start: Codex, Claude, Antigravity, Cursor and Grok. When the operator turned a sign-in off, the row says so.
@@ -201,6 +202,9 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- **Stop** in a chat now also stops a waiting action in your own Chrome. Before, Chrome could still do a waiting click after you pressed **Stop**. If Chrome waits at its "Approve this exact host" tab, **Stop** closes that tab. This part needs version 0.1.1 of the Chrome extension and an open Shiba tab. An action that Chrome already started can still finish.
+- Requests to some outside services now have a time limit: 15 seconds for web search, 10 for a customer webhook, 20 for Stripe, and 30 for each GitHub request of a review or a merge. **Stop** in a chat now stops a web search too. If GitHub does not confirm a merge, Shiba shows "Outcome unknown", because the merge may have worked.
+- A webhook that fails now gets one next try with a growing delay. Before, each failure could start several more sends of the same event at once.
 - The browser of an AI employee no longer closes by itself when you look at it while its page changes.
 - Two API requests in the same second no longer get a false `429` answer. The limits for an API key and for `POST /api/trigger` stay at 120 and 10 requests a minute. Cloudflare counts them now, so they are approximate. If you deploy with your own Wrangler config, add `API_KEY_RATE_LIMIT` and `TRIGGER_RATE_LIMIT` from `apps/backend/wrangler.jsonc`. Without them, these two limits are off.
 - A saved login no longer counts as signed in while the site still asks for a code. The browser stays open, and Shiba asks you to take over and enter the code.
@@ -277,6 +281,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- If the public API fails for an unexpected reason, the server log now names the failed operation, for example `Runs.list > Runs.read`. Before, it named only the API.
+- `pnpm run bootstrap` asks fewer questions. It finds your Cloudflare account, `workers.dev` subdomain and hostname from the sign-in, keeps optional features at their defaults, and uses a locked deploy for a new installation behind Cloudflare Access. `pnpm run bootstrap --advanced` asks every question.
 - The website sitemap lists the API reference home only, not each API page. The website has one sitemap, `/sitemap.xml`, and the addresses of the second one redirect to it. The copies of the website on `pages.dev` tell search engines not to index them. The footer and `llms.txt` link to the page that compares Shiba with Viktor, and that page starts with a direct answer.
 - The dashboard waits less for data. The hosted Worker now runs beside its database, and the **Needs you** list reads its parts together. Self-host installs keep Cloudflare's automatic placement.
 - The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DelegatedRun, SpineEvent } from "@shiba/shared";
 import type { Env } from "../src/env.js";
-import { threadUsage } from "../src/api/v1/billing-handler.js";
+import { threadUsage } from "../src/v1/billing.js";
 import { ownedV1Path } from "../src/api/v1/owned-paths.js";
 import { handleV1 } from "../src/v1-routes.js";
 import { defaultUsageBudgetPolicy } from "../src/usage.js";

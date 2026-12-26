@@ -3,6 +3,7 @@ import type { Env } from "../src/env.js";
 import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import { buildSessionAgentName } from "../src/web-sessions.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { stalledAnswer } from "./fixtures/stalled-service.js";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {} }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
@@ -44,6 +45,20 @@ describe("chat web search budget window", () => {
       `${f.instance.name}:turn:m1`,
       `${f.instance.name}:turn:m2`,
     ]);
+  });
+
+  it("stops the search request when the person stops the chat", async () => {
+    const f = fixture([user("m1")]);
+    const stop = new AbortController();
+    const send = vi.fn((_url: string, init?: RequestInit) => {
+      queueMicrotask(() => stop.abort());
+      return stalledAnswer(init, "headers");
+    });
+    vi.stubGlobal("fetch", send);
+    const result = await f.tools().web_search!.execute({ query: "pricing" }, { toolCallId: "t", messages: [], abortSignal: stop.signal });
+    expect(send.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(result).toMatchObject({ ok: false, error: "Web search was stopped." });
+    vi.unstubAllGlobals();
   });
 
   it("charges a batch by its query count", async () => {

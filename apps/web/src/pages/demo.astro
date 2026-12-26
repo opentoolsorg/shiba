@@ -81,6 +81,8 @@ const schema = { '@context': 'https://schema.org', '@type': 'ContactPage', name:
 	const button = form?.querySelector<HTMLButtonElement>('button');
 	// Off until this script runs, so the form is never posted as a page load.
 	if (button) button.disabled = false;
+	const jobField = form?.querySelector<HTMLTextAreaElement>('textarea[name=job]');
+	if (jobField && !jobField.value && new URLSearchParams(location.search).get('job') === 'shopify-launch-reviewer') jobField.value = 'Shopify launch reviewer pilot: review a product export against our checklist.';
 
 	form?.addEventListener('submit', async (event) => {
 		event.preventDefault();

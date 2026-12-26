@@ -10,13 +10,15 @@ import type { WebhookQueueMessage } from "./types.js";
 export const WEBHOOK_MAX_ATTEMPTS = 8;
 const BACKOFF_BASE_MS = 5_000;
 const BACKOFF_MAX_MS = 3_600_000;
+const DELIVERY_TIMEOUT_MS = 10_000;
 
 export function webhookBackoffMs(attempt: number): number {
   const exp = Math.min(attempt, 10);
   return Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** exp);
 }
 
-export async function executeWebhookDelivery(env: Env, message: WebhookQueueMessage): Promise<"ok" | "retry" | "dead"> {
+/** `queued`: a new message holds the next try. `retry`: no new message exists, so the queue must repeat this one. */
+export async function executeWebhookDelivery(env: Env, message: WebhookQueueMessage): Promise<"ok" | "queued" | "retry" | "dead"> {
   const delivery = await getDelivery(env, message.deliveryId);
   if (!delivery) return "ok";
   const sub = await env.AGENT_AUDIT.prepare(`SELECT * FROM webhook_subscriptions WHERE id=?`).bind(message.subscriptionId)
@@ -46,12 +48,13 @@ export async function executeWebhookDelivery(env: Env, message: WebhookQueueMess
     const destination = validateWebhookDestination(sub.url);
     if (!destination.ok) throw new Error(destination.reason);
     // A redirect can lead to a host that the check above refuses.
-    response = await fetchNoRedirect(fetch, sub.url, { method: "POST", headers, body });
+    response = await fetchNoRedirect(fetch, sub.url, { method: "POST", headers, body, signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) });
   } catch (error) {
     const detail = redactSecrets(error instanceof Error ? error.message : String(error));
     return handleFailure(env, delivery.id, message.attempt, null, detail);
   }
-  const responseText = (await response.text()).slice(0, 2048);
+  // The status is the answer. A body that does not end must not send an accepted event again.
+  const responseText = (await response.text().catch(() => "")).slice(0, 2048);
   if (response.ok) {
     await updateDeliveryAttempt(env, delivery.id, {
       status: "delivered",
@@ -71,7 +74,7 @@ async function handleFailure(
   attempt: number,
   code: number | null,
   body: string,
-): Promise<"retry" | "dead"> {
+): Promise<"queued" | "retry" | "dead"> {
   const nextAttempt = attempt + 1;
   if (nextAttempt >= WEBHOOK_MAX_ATTEMPTS) {
     await updateDeliveryAttempt(env, deliveryId, {
@@ -83,20 +86,21 @@ async function handleFailure(
     });
     return "dead";
   }
-  const nextAt = Date.now() + webhookBackoffMs(nextAttempt);
+  const delay = webhookBackoffMs(nextAttempt);
   await updateDeliveryAttempt(env, deliveryId, {
     status: "pending",
     attempt: nextAttempt,
     response_code: code,
     response_body: body,
-    next_attempt_at: nextAt,
+    next_attempt_at: Date.now() + delay,
   });
   const subscriptionId = (await getDelivery(env, deliveryId))?.subscription_id;
   if (subscriptionId) {
     try {
-      await enqueue("WEBHOOK_QUEUE", { deliveryId, subscriptionId, attempt: nextAttempt }, env);
+      await enqueue("WEBHOOK_QUEUE", { deliveryId, subscriptionId, attempt: nextAttempt }, env, { delaySeconds: delay / 1000 });
+      return "queued";
     } catch {
-      // Retry scheduling is best-effort; the row records next_attempt_at for observability.
+      // The queue repeats the current message instead.
     }
   }
   return "retry";

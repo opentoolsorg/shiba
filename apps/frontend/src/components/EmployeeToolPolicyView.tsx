@@ -210,6 +210,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     if (id) showInUrl(id, "push");
     await selectEmployee(id, actorId);
   };
+  const ruleRevision = useRef(0);
   const shown = useRef({ employeeId, employees, actorId, selectEmployee });
   shown.current = { employeeId, employees, actorId, selectEmployee };
   useEffect(() => {
@@ -285,13 +286,14 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
 
   const changeLevel = async (capability: Capability | DelegationTool, level: Level) => {
     if (!employeeId || busy) return;
+    const revision = ruleRevision.current;
     setBusy(true); setError(null); setNotice(null);
     try {
-      const body = await readJson<{ levels?: ToolLevel[]; receipt?: LevelReceipt }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels`, {
+      const body = await readJson<{ levels?: ToolLevel[]; appRules?: AppActionRule[]; receipt?: LevelReceipt }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels`, {
         method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({ capabilityId: `mcp:shiba:${capability}`, level }),
       }));
-      setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
+      setPolicy((current) => current && shown.current.employeeId === employeeId ? { ...current, levels: body.levels ?? current.levels, appRules: revision === ruleRevision.current ? body.appRules ?? current.appRules : current.appRules } : current);
       setUndoReceipt(body.receipt && Date.now() < body.receipt.undoExpiresAt ? body.receipt : null);
       setNotice(`${capability === DELEGATION_TOOL ? DELEGATION_LABEL : CAPABILITIES.find((item) => item.id === capability)?.label ?? capability} is now ${LEVEL_LABELS[level]}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
@@ -300,13 +302,14 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
 
   const undoLevelChange = async () => {
     if (!employeeId || !undoReceipt || busy) return;
+    const revision = ruleRevision.current;
     setBusy(true); setError(null);
     try {
-      const body = await readJson<{ levels?: ToolLevel[]; level?: Level }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels/undo`, {
+      const body = await readJson<{ levels?: ToolLevel[]; appRules?: AppActionRule[]; level?: Level }>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/levels/undo`, {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({ capabilityId: undoReceipt.capabilityId, undoToken: undoReceipt.undoToken }),
       }));
-      setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
+      setPolicy((current) => current && shown.current.employeeId === employeeId ? { ...current, levels: body.levels ?? current.levels, appRules: revision === ruleRevision.current ? body.appRules ?? current.appRules : current.appRules } : current);
       setUndoReceipt(null);
       setNotice(`Undone. Approval level restored to ${LEVEL_LABELS[body.level ?? undoReceipt.previousLevel]}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
@@ -324,8 +327,9 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       }));
       await refreshApprovals();
       if (!approval.employeeContext && employeeId === approval.employeeId) {
+        const revision = ruleRevision.current;
         const current = await readJson<Policy>(await fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/policy`, { credentials: "same-origin" }));
-        setPolicy((previous) => previous ? { ...previous, levels: current.levels } : previous);
+        setPolicy((previous) => previous && shown.current.employeeId === employeeId ? { ...previous, levels: current.levels, appRules: revision === ruleRevision.current ? current.appRules : previous.appRules } : previous);
       }
       if (alwaysApprove) {
         setNotice(`Approved. ${approval.action} now runs on Auto for this employee.`);
@@ -402,8 +406,11 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
                 <button type="button" className={BUTTON} disabled={busy} onClick={() => void changeLevel(capability.id, "auto")}>Switch to Auto</button>
               </div> : null}
               {capability.id === "integrations.execute" && level.level === "auto" && policy?.appRules?.length ? <AppActionRules key={`${employeeId}:${actorId}`} employeeId={employeeId}
-                rules={policy.appRules} canManage onChange={(appRules) => setPolicy((current) => shown.current.employeeId === employeeId && shown.current.actorId === actorId
-                  && current?.levels?.some((item) => item.tool === "integrations.execute" && item.level === "auto") ? { ...current, appRules } : current)} /> : null}
+                rules={policy.appRules} canManage onChange={(appRules) => {
+                  if (shown.current.employeeId !== employeeId || shown.current.actorId !== actorId) return;
+                  ruleRevision.current++;
+                  setPolicy((current) => current?.levels?.some((item) => item.tool === "integrations.execute" && item.level === "auto") ? { ...current, appRules } : current);
+                }} /> : null}
             </div>;
           })()}
           {selected.includes(capability.id) ? capability.id.startsWith("integrations.") ? <div className="mt-3 space-y-2 text-xs text-(--muted-foreground-2)">

@@ -43,7 +43,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | sharedComputerResponse | authenticated | `*` | `^/api/shared-computers(?:/\|$)` | session |  |
 | workspaceIntegrationResponse | authenticated | `*` | `^/api/workspace-integrations(?:/\|$)` | session |  |
 | browserResponse | authenticated | `*` | `^/api/(?:sessions/browser\|browser-logins(?:/[^/]+)?\|browser-secret-requests)$` | session |  |
-| chromeBrowserResponse | authenticated | `*` | `^/api/chrome-browser/(?:pending\|result\|stop\|start\|verify-command)$` | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential. |
+| chromeBrowserResponse | authenticated | `*` | `^/api/chrome-browser/(?:pending\|command\|result\|stop\|start\|verify-command)$` | session | Dashboard-mediated Chrome extension bridge; the extension receives no backend credential. |
 | personalExecutionResponse | authenticated | `*` | `^/api/personal-execution(?:/\|$)` | session |  |
 | teamModelResponse | authenticated | `*` | `^/api/team-model-sessions(?:/\|$)` | session |  |
 | learningResponse | authenticated | `*` | `^/api/learning(?:/\|$)` | session |  |
