@@ -198,6 +198,9 @@ export const handlers = {
       if (/^\/(?:auth\/(?:forgot|reset)|guest)\/?$/.test(url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
       }
+      if (/^\/knowledge\/(?:brain|wiki)\/?$/.test(url.pathname)) {
+        return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
+      }
       if (/^\/spaces\/[^/]+\/?$/.test(url.pathname)) {
         return env.ASSETS.fetch(new Request(new URL("/app/", url), request));
       }

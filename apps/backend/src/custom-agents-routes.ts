@@ -499,17 +499,6 @@ export async function handleCustomAgents(
         { status: 400 },
       );
     }
-    if (parsed.config.toolScopes?.length) {
-      return Response.json(
-        {
-          ok: false,
-          error: "unsupported_tool_scopes",
-          detail:
-            "Custom tool scopes are not enforced yet. Clear legacy scopes explicitly before saving; existing stored configuration was not changed.",
-        },
-        { status: 400 },
-      );
-    }
     try {
       if (parsed.config.harness) resolveHarness(parsed.config.harness, env);
     } catch (error) {
@@ -521,6 +510,20 @@ export async function handleCustomAgents(
     try {
       const current = await getCustomAgentById(env, auth.orgId, agentId);
       if (!current) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+      if (parsed.expectedVersion !== undefined && parsed.expectedVersion !== current.version) throw new CustomAgentWriteConflict();
+      // Only the tool policy route gives tools. An edit can send the saved ones back, leave them out, or clear them with [].
+      const toolScopes = parsed.config.toolScopes ?? current.config.toolScopes;
+      const keepTools = JSON.stringify(toolScopes) === JSON.stringify(current.config.toolScopes);
+      if (!keepTools && toolScopes?.length) {
+        return Response.json(
+          {
+            ok: false,
+            error: "unsupported_tool_scopes",
+            detail: "An edit cannot change the tools of an employee. Use the tool policy instead.",
+          },
+          { status: 400 },
+        );
+      }
       if (
         JSON.stringify(parsed.config.emailRouting ?? null) !==
         JSON.stringify(current.config.emailRouting ?? null)
@@ -538,9 +541,9 @@ export async function handleCustomAgents(
         env,
         auth.orgId,
         agentId,
-        parsed.config,
-        parsed.expectedVersion,
-        reporting.guard,
+        { ...parsed.config, ...(toolScopes ? { toolScopes } : {}) },
+        current.version,
+        { guard: reporting.guard, keepTools },
       );
       return Response.json({ ok: true, agent: publicAgent(updated) });
     } catch (error) {

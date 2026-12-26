@@ -6,7 +6,6 @@ import { DEPARTMENTS, departmentLabel, departmentOf } from "../../employee-depar
 import { employeeLinkHref, type EmployeeSection } from "../../employee-links";
 import { isPlainClick } from "../../employee-tool-policy-link";
 import { memberIdentityLabel, teamMemberIdentity } from "../../team-workspaces-client";
-import { EmployeeBrowserPanel } from "../BrowserPanel";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { EmployeeAccessSection } from "./EmployeeAccessSection";
 import { EmployeeInstructions } from "./EmployeeInstructions";
@@ -160,7 +159,7 @@ export interface EmployeeSetupProps {
   onChanged?: (employee: CustomAgentWire) => void;
 }
 
-type Row = "profile" | "tools" | "browser" | "slack" | "access" | "department" | "advanced";
+type Row = "profile" | "tools" | "slack" | "access" | "department" | "advanced";
 
 /** How the employee is set up: one row for each thing, and one row open at a time. */
 export function EmployeeSetup(props: EmployeeSetupProps): JSX.Element {
@@ -172,7 +171,7 @@ export function EmployeeSetup(props: EmployeeSetupProps): JSX.Element {
   const [local, setLocal] = useState<Row | "none" | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new address wins over the last click.
   useEffect(() => setLocal(null), [section]);
-  const addressed: Row = section === "tools" || section === "browser" || section === "slack" || section === "access" ? section : "profile";
+  const addressed: Row = section === "tools" || section === "slack" || section === "access" ? section : "profile";
   const open = local ?? addressed;
   const row = (id: Row) => ({
     open: open === id,
@@ -190,14 +189,6 @@ export function EmployeeSetup(props: EmployeeSetupProps): JSX.Element {
     <FoldRow label="Apps" {...row("tools")}>
       <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} />
     </FoldRow>
-    {archived ? null : <FoldRow label="Browser" {...row("browser")}>
-      {workspaceId && level === null ? <p role="status" className={`text-xs ${MUTED}`}>Loading the browser…</p>
-        : canManage ? <div className="flex flex-col gap-2">
-          <p className={`text-xs leading-relaxed ${MUTED}`}>The browser shows here while {config.name} uses it. Select Take over to sign in or to help, then Hand back.</p>
-          <EmployeeBrowserPanel employeeId={employee.id} name={config.name} workspaceId={workspaceId} />
-        </div>
-          : <p className={`text-xs ${MUTED}`}>Only a person with manage access can see and control the browser of {config.name}.</p>}
-    </FoldRow>}
     {archived && !canManage ? null : <FoldRow label="Slack" {...row("slack")}>
       {workspaceId && level === null ? <p role="status" className={`text-xs ${MUTED}`}>Loading Slack settings…</p>
         : canManage ? <EmployeeSlackSection employeeId={employee.id} employeeName={config.name} workspaceId={workspaceId} archived={archived} />

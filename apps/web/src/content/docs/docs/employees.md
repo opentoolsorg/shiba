@@ -83,12 +83,13 @@ A template cannot send campaigns, update customer records or make payments by it
 
 **Agents** lists your employees by department. The ones that need you are first, then the ones that work. Select a department name to close or open it. Search looks at the name, the job and the department.
 
-Select an employee to open its page. The chat is in the middle, and three tabs are at the right. On a small screen, the tabs are above the chat.
+Select an employee to open its page. The chat is in the middle, and the tabs are at the right. On a small screen, the tabs are above the chat. Select **Hide details** to give the chat all the room, and **Show details** to bring the tabs back.
 
 | Tab | What it shows |
 | --- | --- |
 | **Result** | The last finished work, to read, copy or open. It shows only when there is one. |
 | **Tasks** | Recent work, runs and goals. In a team workspace, also the assigned tasks. In your personal workspace, also its routines. |
+| **Computer** | What the employee has on its screen now. Select **Take over** to sign in or to help, then **Hand back**. In your personal workspace, also the files that it keeps. **See all computers** opens [Remote access](/docs/remote-access/). |
 | **Setup** | **Instructions**, **Apps**, **Slack**, **Who can use it**, **Department** and **Advanced**. |
 
 In a team workspace, the chat is private to you. See [Chat with an employee](/docs/team-workspaces/#chat-with-an-employee). In your personal workspace, the page lists your chats with the employee. Choose one to continue earlier work, or start a new conversation for unrelated work.

@@ -65,6 +65,7 @@ import { generateText } from "ai";
 import { EmployeeRuntime } from "../src/employee-runtime-do.js";
 import type { Env } from "../src/env.js";
 import { clampEmployeeRunToolContext } from "../src/employee-delegation.js";
+import { createEmployeeRunTools } from "../src/employee-run-tools.js";
 import { decideEmployeeActionApproval, listEmployeeActionApprovals } from "../src/employee-tool-store.js";
 import { EMPLOYEE_DELEGATION_CAPABILITY_ID, setEmployeeToolLevel, type EmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -232,6 +233,25 @@ describe("EmployeeRuntime agent delegation", () => {
     expect(childMessages[0]?.content).not.toContain("coordinate this work");
     expect(childMessages[0]?.conversation_id).toMatch(/^delegation:[a-f0-9]{40}$/);
     expect(childMessages[0]?.conversation_id).not.toContain("owner@example.test");
+  });
+
+  it("gives a child one browser owner for each root conversation, so its next task can continue after a person helps", async () => {
+    const { parent, instances } = fixture();
+    const askChild = async (task: string, extra: Record<string, unknown> = {}) => {
+      const tools = await turnAndTools(parent, extra);
+      await requiredTool(tools, "delegate_agent").execute({ description: "research specialist", task } as never, options);
+      const call = vi.mocked(createEmployeeRunTools).mock.calls.at(-1)!;
+      expect(call[1]()).toBe("emp-child");
+      return (await call[6]!())?.conversationId;
+    };
+    const first = await askChild("Open the vendor page.");
+    expect(first).toMatch(/^delegated:[a-f0-9]{40}$/);
+    expect(await askChild("Continue on the vendor page.")).toBe(first);
+    expect(await askChild("Open the vendor page.", { conversationId: "another-chat" })).not.toBe(first);
+    expect(await askChild("Open the vendor page.", { toolActorId: "second@example.test" })).not.toBe(first);
+    // The child's own chat is not part of the tree.
+    await turnAndTools(instances.get("employee-runtime:self-hosted:emp-child")!, { profile: { ...parentProfile, employeeId: "emp-child", employeeVersion: 3 } });
+    expect((await vi.mocked(createEmployeeRunTools).mock.calls.at(-1)![6]!())?.conversationId).toBe("default");
   });
 
   it("serves one delegation by id inside its parent conversation and only the child's delegated messages", async () => {

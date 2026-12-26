@@ -187,6 +187,7 @@ async function createLogin(env: Env) {
 function rendering(initialUrl = site) {
   let address = initialUrl;
   let echoed = "";
+  let focused = "";
   let asksForCode = false;
   let capturedLabel = "Password";
   const cookies: Array<Record<string, unknown>> = [];
@@ -413,6 +414,8 @@ function rendering(initialUrl = site) {
     goto: vi.fn(async () => {}),
     setViewport: vi.fn(async () => {}),
     title: () => echoed || "Vendor login",
+    frames: () => [],
+    mainFrame: () => null,
     evaluate: vi.fn(async (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => {
       const source = fn.toString();
       if (source.includes("browserPageMetadataInPage")) {
@@ -427,7 +430,10 @@ function rendering(initialUrl = site) {
                 tag: "input",
                 role: "textbox",
                 sensitive: true,
+                credential: true,
                 submitLike: false,
+                submits: false,
+                focused: true,
                 disabled: false,
                 labelTooLong: false,
               }
@@ -438,7 +444,10 @@ function rendering(initialUrl = site) {
                 tag: "button",
                 role: "button",
                 sensitive: false,
+                credential: false,
                 submitLike: false,
+                submits: false,
+                focused: true,
                 disabled: false,
                 labelTooLong: false,
               };
@@ -447,6 +456,7 @@ function rendering(initialUrl = site) {
           return {
             title: echoed || "Vendor login",
             text: echoed || "Vendor sign in",
+            person: { title: "Vendor login", text: "Vendor sign in", challenge: false, signIn: true },
             elements: [
               {
                 ref: "e1",
@@ -495,10 +505,23 @@ function rendering(initialUrl = site) {
     on: vi.fn(),
     off: vi.fn(),
     waitForNavigation: async () => ({ ok: () => true }),
-    click: vi.fn(async () => {}),
-    type: vi.fn(async () => {}),
+    // `click` and `type` record what reached an element, whichever way the session found it.
+    click: vi.fn(async (_selector: string) => {}),
+    type: vi.fn(async (_selector: string, _text: string) => {}),
+    emulateFocusedPage: async () => {},
+    $: async (selector: string) => ({
+      click: () => page.click(selector),
+      focus: async () => {
+        focused = selector;
+      },
+      dispose: async () => {},
+    }),
     mouse: { click: vi.fn(), move: vi.fn(), wheel: vi.fn() },
-    keyboard: { press: vi.fn(), sendCharacter: vi.fn() },
+    keyboard: {
+      press: vi.fn(),
+      sendCharacter: vi.fn(),
+      type: (text: string) => page.type(focused, text),
+    },
   };
   const asTarget = (tab: typeof page) => ({
     ...tab.target(),
@@ -509,6 +532,12 @@ function rendering(initialUrl = site) {
   const browser = {
     pages: vi.fn(async () => [page]),
     targets: vi.fn(() => [original]),
+    // Like the library: it looks at the list, and again when the list changes, until its time ends.
+    waitForTarget: async (matches: (target: typeof original) => Promise<boolean>) => {
+      for (let look = 0; look < 2; look += 1)
+        for (const target of browser.targets()) if (await matches(target)) return target;
+      throw new Error("Timed out after waiting 3000ms");
+    },
     disconnect: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
   };
@@ -755,6 +784,91 @@ describe("dashboard browser access", () => {
     await f.command({ kind: "end" });
     expect(await f.command({ kind: "frame", actor: owner })).toEqual({ state: "closed" });
     expect(browser.close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the panel in control on a page that did not load, and never shows a private address", async () => {
+    const f = fixture();
+    const { page } = rendering();
+    const frame = () => f.command<Record<string, unknown>>({ kind: "frame", actor: owner });
+    const control = (action: "takeover" | "handback") =>
+      f.command({ kind: "control", actor: owner, runId: owner, control: { action } });
+    await f.command({ kind: "open", runId: owner, url: site });
+    await control("takeover");
+    page.setUrl("chrome-error://chromewebdata/");
+    expect(await frame()).toEqual({
+      state: "paused", controlling: true, url: "", image: "ZmFrZS1wbmc=", width: 800, height: 600,
+    });
+    page.screenshot.mockClear();
+    page.setUrl("http://10.0.0.5/admin");
+    expect(await frame()).toEqual({ state: "paused", controlling: true, url: "", width: 800, height: 600 });
+    expect(page.screenshot).not.toHaveBeenCalled();
+    expect(await control("handback")).toEqual({ state: "live" });
+  });
+
+  it("keeps the browser open when the tab is not in the list while its page changes", async () => {
+    const f = fixture();
+    const { browser } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    browser.targets.mockReturnValueOnce([]);
+    expect(await f.command({ kind: "frame", actor: owner })).toMatchObject({ state: "live", image: "ZmFrZS1wbmc=" });
+    expect(browser.close).not.toHaveBeenCalled();
+  });
+
+  it("stops at once while a command is stuck, and the stuck command does not bring the browser back", async () => {
+    const f = fixture();
+    const { page, browser } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    let fail!: (error: Error) => void;
+    const reached = new Promise<void>((started) => {
+      page.click.mockImplementationOnce(() => {
+        started();
+        return new Promise((_resolve, reject) => { fail = reject; });
+      });
+    });
+    const stuck = f.command({ kind: "click", selector: "button" });
+    await reached;
+    connect.mockRejectedValue(new Error("The session is in use"));
+    expect(
+      await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "stop" } }),
+    ).toMatchObject({ state: "closed" });
+    expect(browser.close).toHaveBeenCalledOnce();
+    fail(new Error("Target closed"));
+    await expect(stuck).rejects.toThrow();
+    expect(await f.command({ kind: "frame", actor: owner })).toEqual({ state: "closed" });
+  });
+
+  it("does not save a session again when its command ends after Stop", async () => {
+    const f = fixture();
+    const { page } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    let finish!: () => void;
+    const reached = new Promise<void>((started) => {
+      page.click.mockImplementationOnce(() => {
+        started();
+        return new Promise<void>((resolve) => { finish = resolve; });
+      });
+    });
+    const late = f.command({ kind: "click", selector: "button" });
+    await reached;
+    await f.command({ kind: "control", actor: owner, runId: owner, control: { action: "stop" } });
+    finish();
+    await expect(late).rejects.toThrow(/was stopped/);
+    expect(f.table.has("session")).toBe(false);
+  });
+
+  it("says so when a page does not answer", async () => {
+    const f = fixture();
+    const { original } = rendering();
+    await f.command({ kind: "open", runId: owner, url: site });
+    vi.useFakeTimers();
+    try {
+      original.page.mockReturnValue(new Promise(() => {}));
+      const read = expect(f.command({ kind: "read" })).rejects.toThrow(/does not answer/);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await read;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("expires idle browsers even if a dashboard keeps polling", async () => {
@@ -1054,7 +1168,7 @@ describe("saved browser logins", () => {
       abort: vi.fn(async () => {}),
     };
     const otherOrigin = { ...sameOrigin, url: () => "https://accounts.example.test:444/session" };
-    const handle = page.on.mock.calls[0]?.[1];
+    const handle = page.on.mock.calls.find(([event]) => event === "request")?.[1];
     handle(sameOrigin);
     handle(otherOrigin);
     expect(sameOrigin.continue).toHaveBeenCalledOnce();
@@ -1712,7 +1826,7 @@ describe("employee browser profile lifecycle", () => {
       cookies: [{ name: "session", value: "saved" }],
       capturedAt: Date.now(),
     };
-    expect(await saveBrowserProfileState(f.env, profile, cookieState)).toBe(true);
+    expect(await saveBrowserProfileState(f.env, profile, cookieState, Date.now())).toBe(true);
     const repeat = await bootstrapBrowserProfileState(f.env, profile, "https://one.example");
     expect(repeat.revision).toBe(2);
     expect((await loadBrowserProfileStates(f.env, profile, "https://one.example"))[0]?.cookies).toEqual(
@@ -1729,7 +1843,7 @@ describe("employee browser profile lifecycle", () => {
         origin: "https://one.example",
         cookies: [],
         capturedAt: Date.now(),
-      }),
+      }, Date.now() + 1),
     ).toBe(false);
     expect(await revokeBrowserProfileStates(f.env, profile)).toBe(1);
     expect(await listBrowserProfileStates(f.env, profile)).toEqual([]);
@@ -1748,6 +1862,14 @@ describe("browser snapshot safety contracts", () => {
         .takeoverRecommended,
     ).toBe(true);
     expect(classifyBotCheck("Vendor console", "Dashboard ready").suspected).toBe(false);
+    expect(classifyBotCheck("Just a moment...", "").takeoverRecommended).toBe(true);
+    expect(classifyBotCheck("Shop", "Ready", true).takeoverRecommended).toBe(true);
+    for (const text of [
+      "Sign in\nThis site is protected by reCAPTCHA and the Google Privacy Policy applies.",
+      "What is a CAPTCHA?\nA site can ask you to solve a CAPTCHA to prove that you are human.",
+      `Verify you are human\n${"A long page about human checks. ".repeat(60)}`,
+    ])
+      expect(classifyBotCheck("Vendor console", text).suspected, text).toBe(false);
     expect(
       browserStepsSchema.safeParse([{ kind: "click", ref: "r1.e1", extra: true }]).success,
     ).toBe(false);
@@ -1756,6 +1878,113 @@ describe("browser snapshot safety contracts", () => {
         .success,
     ).toBe(false);
     expect(browserStepsSchema.safeParse([{ kind: "wait", ms: 100 }]).success).toBe(true);
+  });
+});
+
+describe("a revoke counts for the whole site", () => {
+  const profile = { orgId: "self-hosted", employeeId: "employee-revoke" };
+  const app = "https://app.example.test";
+  const start = 1_800_000_000_000;
+  const cookie = { name: "session", value: "signed-in", domain: ".example.test", path: "/", secure: true };
+  const open = (f: ReturnType<typeof fixture>, url: string) => f.command({ kind: "open", runId: owner, url, profile });
+  const click = (f: ReturnType<typeof fixture>) => f.command({ kind: "click", selector: "button" });
+  const saved = async (f: ReturnType<typeof fixture>) =>
+    (await listBrowserProfileStates(f.env, profile)).map((item) => item.origin).sort();
+  /** An employee signed in on the site, and its browser is still open. */
+  async function signedIn() {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    const f = fixture();
+    const live = rendering();
+    await open(f, site);
+    live.cookies.push(cookie);
+    await click(f);
+    expect(await saved(f)).toEqual([site]);
+    return { f, live, clock };
+  }
+
+  it.each([[undefined], [site], [app]])("an open browser cannot save the login again after a revoke of %s", async (origin) => {
+    const { f, live, clock } = await signedIn();
+    clock.mockReturnValue(start + 1000);
+    expect(await revokeBrowserProfileStates(f.env, profile, origin)).toBe(1);
+    clock.mockReturnValue(start + 2000);
+    for (const address of [app, site]) {
+      live.page.setUrl(address);
+      live.cookies.push({ ...cookie, name: `next-${address}` });
+      await click(f);
+    }
+    expect(await saved(f)).toEqual([]);
+    // Not even after a person allows the site again.
+    await bootstrapBrowserProfileState(f.env, profile, site);
+    live.cookies.push({ ...cookie, name: "late" });
+    await click(f);
+    const next = rendering();
+    await open(f, app);
+    expect(next.page.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("a revoke of everything also counts for a site that was not saved yet", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    const f = fixture();
+    const live = rendering();
+    await open(f, site);
+    clock.mockReturnValue(start + 1000);
+    await revokeBrowserProfileStates(f.env, profile);
+    live.cookies.push(cookie);
+    await click(f);
+    expect(await saved(f)).toEqual([]);
+    clock.mockReturnValue(start + 2000);
+    const next = rendering();
+    await open(f, site);
+    next.cookies.push(cookie);
+    await click(f);
+    expect(await saved(f)).toEqual([site]);
+  });
+
+  it("revokes each address of the site, and leaves other sites alone", async () => {
+    const { f, live, clock } = await signedIn();
+    live.page.setUrl(app);
+    await click(f);
+    live.cookies.push({ ...cookie, name: "second" });
+    await click(f);
+    expect(await saved(f)).toEqual([site, app].sort());
+    await bootstrapBrowserProfileState(f.env, profile, "https://other.test");
+    clock.mockReturnValue(start + 1000);
+    expect(await revokeBrowserProfileStates(f.env, profile, site)).toBe(2);
+    expect(await saved(f)).toEqual(["https://other.test"]);
+    clock.mockReturnValue(start + 2000);
+    const next = rendering();
+    await open(f, app);
+    expect(next.page.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("does not load an address that an older version left active next to a revoked one", async () => {
+    const { f, clock } = await signedIn();
+    f.db.prepare(
+      "INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, updated_at, revoked_at) VALUES (?, ?, ?, '', ?, ?)",
+    ).run(profile.orgId, profile.employeeId, app, start + 1000, start + 1000);
+    clock.mockReturnValue(start + 2000);
+    expect(await saved(f)).toEqual([]);
+    const next = rendering();
+    await open(f, site);
+    expect(next.page.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("lets a person allow the site again and sign in", async () => {
+    const { f, clock } = await signedIn();
+    clock.mockReturnValue(start + 1000);
+    await revokeBrowserProfileStates(f.env, profile, site);
+    await bootstrapBrowserProfileState(f.env, profile, site);
+    expect(await saved(f)).toEqual([site]);
+    clock.mockReturnValue(start + 2000);
+    const fresh = rendering(app);
+    await open(f, app);
+    expect(fresh.page.setCookie).not.toHaveBeenCalled();
+    fresh.cookies.push({ ...cookie, value: "new-login" });
+    await click(f);
+    expect(await saved(f)).toEqual([site, app].sort());
+    const next = rendering();
+    await open(f, site);
+    expect(next.page.setCookie).toHaveBeenCalledWith(expect.objectContaining({ value: "new-login" }));
   });
 });
 

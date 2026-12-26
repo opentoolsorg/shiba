@@ -1,4 +1,4 @@
-import { isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type IntegrationProviderConnection } from "@shiba/shared";
+import { isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type EmployeeToolName, type IntegrationProviderConnection } from "@shiba/shared";
 import { registerIntegrationTools, integrationToolInput } from "./mcp-integration-tools.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { assertActionArgumentsAllowed, assertActionInputAllowed, IntegrationActionInputPolicyError, CREDENTIAL_INPUT_UNAVAILABLE } from "./integrations/action-input-policy.js";
@@ -25,7 +25,7 @@ import {
   claimEmployeeActionInvocation,
   getCapabilityInvocationByIdempotencyKey,
 } from "./capability-invocations.js";
-import { registerAllMcpTools } from "./mcp-tool-registration.js";
+import { registerEmployeeTools } from "./mcp-tool-registration.js";
 import { explainEmployeeExternalMcpGaps, isEmployeeExternalMcpScope, listEmployeeExternalMcpChoices } from "./employee-external-mcp.js";
 import { getExternalMcpServer } from "./external-mcp.js";
 import { isBrowserProfileTool } from "./tools/browser-profiles.js";
@@ -180,7 +180,7 @@ export const EMPLOYEE_TOOL_ACTIONS = {
   browser_type: { risk: "external_write", requiredScope: "sandbox:exec", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_run_steps: { risk: "external_write", requiredScope: "sandbox:exec", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_close: { risk: "external_write", requiredScope: "api:write", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
-} as const;
+} as const satisfies Record<EmployeeToolName, unknown>;
 
 function jsonError(error: string, status: number): Response {
   return Response.json({ ok: false, error }, { status, headers: { "cache-control": "no-store" } });
@@ -366,7 +366,7 @@ async function configurePolicy(request: Request, env: Env, employeeId: string): 
     !resources.every((resource) => typeof resource === "string" && resource.trim() && resource.length <= 200),
   )) return jsonError("unsupported_or_invalid_capability_grants", 400);
   const catalog = createToolRegistry(env);
-  registerAllMcpTools(catalog, env);
+  registerEmployeeTools(catalog, env);
   const externalChoices = await listEmployeeExternalMcpChoices(env, auth.orgId, configurer);
   const externalResourceArguments = body.externalResourceArguments ?? {};
   if (typeof externalResourceArguments !== "object" || externalResourceArguments === null || Array.isArray(externalResourceArguments)) return jsonError("invalid_external_resource_arguments", 400);
@@ -614,7 +614,7 @@ export async function dispatchEmployeeToolForPrincipal(
   });
   if (!policyState) return jsonError("employee_membership_or_grants_missing", 403);
   const registry = createToolRegistry(env);
-  registerAllMcpTools(registry, env);
+  registerEmployeeTools(registry, env);
   const registeredTools = registry.tools();
   const targetTool = registeredTools.find((tool) => tool.name === toolName);
   if (!targetTool || targetTool.scope !== action.requiredScope) return jsonError("unsupported_employee_tool_action", 400);

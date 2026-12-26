@@ -65,6 +65,7 @@ reasons, not narratives. If a doc becomes stale, fix it when you notice.
 | `docs/product/ai-employees.md` | Product contract, employee/workspace goals, acceptance boundaries |
 | `ARCHITECTURE.md` | Architecture roles, spine, and topic index |
 | `docs/architecture/` | Security, lifecycle, browser, computer use, harness, provider runtime design, and change rules |
+| `THREAT-MODEL.md` | Attackers, assets, wanted and unwanted findings, and the security invariants of each surface |
 | `design.md` | Machine-readable visual system, design tokens, and application rules |
 | `docs/SOURCE-LAYOUT.md` | Backend source-file domain ownership |
 | `CONTRIBUTING.md` | Validation labels, contributor gate, and QA handoff |
