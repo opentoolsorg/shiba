@@ -53,8 +53,9 @@ Steps:
 1. Check prerequisites from docs/DEPLOY.md: Node.js 22.23.4+, pnpm 12+, Docker,
    a Cloudflare account with Workers Paid, and `npx wrangler login` or a
    CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID I provide through .env.
-2. Run `pnpm install`, then `pnpm run bootstrap`. It collects non-secret config
-   into .env, signs in to Cloudflare in the browser, and deploys.
+2. Run `pnpm install`, then `pnpm run bootstrap`. It signs in to Cloudflare in
+   the browser, finds the account, workers.dev subdomain and hostname, writes
+   .env, and deploys. `pnpm run bootstrap --advanced` asks every question that is not already set by the environment.
    Edit .env directly for optional secrets, then re-run bootstrap.
 3. Confirm the bootstrap applied remote D1 migrations. If this is a wrangler-only
    rollback install instead, ask me first, then run

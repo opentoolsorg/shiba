@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- The website has a **For teams** page at `/for-teams/`. It covers self-hosting in your own Cloudflare account, the approval and receipt for each run, a short security summary, and the ways to run Shiba. It links to the pricing page and does not restate prices. The home page can show one dated run and user quotes, and it shows that section only when those are configured.
 - **Hide details** on the page of an AI employee hides the panel with **Tasks** and **Setup** on a wide screen too, so the chat gets the room. **Show details** brings it back. Your browser remembers the choice.
 - **Settings → AI and spending** accepts a company key from DeepSeek, Mistral and OpenCode, and shows each provider with its logo. These keys pay for team chat only. This needs the database step `0125_workspace_ai_providers.sql`.
 - **Settings → AI and spending → Your subscriptions** lists the plans that can pay for the tasks you start: Codex, Claude, Antigravity, Cursor and Grok. When the operator turned a sign-in off, the row says so.
@@ -281,6 +282,7 @@ How to use this file:
 
 ### Changed
 - If the public API fails for an unexpected reason, the server log now names the failed operation, for example `Runs.list > Runs.read`. Before, it named only the API.
+- `pnpm run bootstrap` asks fewer questions. It finds your Cloudflare account, `workers.dev` subdomain and hostname from the sign-in, keeps optional features at their defaults, and uses a locked deploy for a new installation behind Cloudflare Access. `pnpm run bootstrap --advanced` asks every question.
 - The website sitemap lists the API reference home only, not each API page. The website has one sitemap, `/sitemap.xml`, and the addresses of the second one redirect to it. The copies of the website on `pages.dev` tell search engines not to index them. The footer and `llms.txt` link to the page that compares Shiba with Viktor, and that page starts with a direct answer.
 - The dashboard waits less for data. The hosted Worker now runs beside its database, and the **Needs you** list reads its parts together. Self-host installs keep Cloudflare's automatic placement.
 - The cloud browser can use all hosts of the site it opened, common file hosts, and the sign-in pages of Google and Microsoft. Before, it could use only the first host, so many sites did not load. A saved login also works when a site asks for the username, the password and the code on separate pages.

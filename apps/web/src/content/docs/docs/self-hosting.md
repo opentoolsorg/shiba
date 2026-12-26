@@ -57,7 +57,7 @@ Both paths use Wrangler, the command-line tool of Cloudflare. Use the bootstrap 
 
 ## Path A: Bootstrap
 
-The script asks for your settings, creates the resources and deploys. You can run it again at any time. It finds the existing resources by name.
+The script signs you in, finds your settings, creates the resources and deploys. It asks only for what it cannot find. You can run it again at any time. It finds the existing resources by name.
 
 Bootstrap can also take over an installation that you made with Path B, or one whose `.env` you lost. It keeps the signing keys and the KV namespace that the Worker uses now. Plain settings do not stay: each deploy replaces them with the values in `.env`. So copy your settings from `wrangler.jsonc` into `.env` first.
 
@@ -76,12 +76,14 @@ Bootstrap changes your Cloudflare account and can cost money.
    ```
 
 3. Approve the Cloudflare sign-in in your browser. To use Cloudflare Access, set `CLOUDFLARE_API_TOKEN` in `.env` first. [Deployment](/docs/deployment/#connect-the-deploy-to-cloudflare) lists its permissions.
-4. Enter your account ID, your `workers.dev` subdomain and the public hostname.
-5. Enter the emails that can sign in with Cloudflare Access (`ACCESS_EMAILS`). Each of these people becomes a deployment operator, so keep the list short. Leave it empty to use the built-in sign-in. The first account then needs `BETTER_AUTH_BOOTSTRAP_TOKEN` from `.env`.
-6. Answer the questions about optional features. Enter `1` to turn a feature on or `0` to turn it off. An empty answer keeps the default. Automations, memory and ChatGPT plan sign-in are on by default.
-7. Enter an agent mailbox address on a domain that you own. The suggested address, `dev@tryshiba.dev`, belongs to the public Shiba installation.
-8. With Cloudflare Access on a new hostname, type the exact hostname when the script asks. This starts a locked deploy. Press Enter for a normal deploy.
-9. Open `https://<your-host>/app/` and sign in. Then do the [checks after deploy](#check-the-installation).
+4. The script finds your account ID and your `workers.dev` subdomain, and names the hostname `shiba-ai-coworker.<subdomain>.workers.dev`. It asks only when it cannot tell: for example, when your sign-in can use several accounts, pick one by its number.
+5. With `CLOUDFLARE_API_TOKEN`, confirm the emails that can sign in with Cloudflare Access (`ACCESS_EMAILS`). The suggestion is the email of your Cloudflare sign-in. Each of these people becomes a deployment operator, so keep the list short. Without a token, the script uses the built-in sign-in. The first account then needs `BETTER_AUTH_BOOTSTRAP_TOKEN` from `.env`.
+6. With Cloudflare Access on a new installation, the script uses a locked deploy without a question. If a Worker already exists, type its exact hostname when the script asks to start a locked deploy, or press Enter for a normal deploy.
+7. Open `https://<your-host>/app/` and sign in. Then do the [checks after deploy](#check-the-installation).
+
+Use a separate checkout and .env for another Cloudflare account. Bootstrap refuses to move a saved installation or its keys to another account, and stops if the Worker or its existing secrets cannot be verified. An exported setting takes precedence over the saved answer.
+
+Optional features keep their defaults: automations, memory and ChatGPT plan sign-in are on, and monitoring is off. To change one, edit `.env` and run the script again, or run `pnpm run bootstrap --advanced`. That asks every question not already set by the environment, including the account, the hostname, each feature, and the agent mailbox. Use a mailbox address on a domain that you own. The default, `dev@tryshiba.dev`, belongs to the public Shiba installation.
 
 The script never asks for a secret value. It creates the signing keys that Shiba needs and saves them in `.env`. To add a token, edit `.env` and run the script again. Keep a safe copy of `.env`, and never commit it.
 
@@ -94,7 +96,7 @@ pnpm deploy:preview          # show the planned changes
 pnpm run deploy:worker       # deploy
 ```
 
-**To use your own domain**, enter it as `WORKER_HOSTNAME`. Its zone must be in the same Cloudflare account. The deploy attaches the domain and turns off the `workers.dev` address.
+**To use your own domain**, set it as `WORKER_HOSTNAME` in `.env`, or enter it with `--advanced`. Its zone must be in the same Cloudflare account. The deploy attaches the domain and turns off the `workers.dev` address.
 
 Do not set `ACCESS_AUD` in `.env`. The deploy creates that value and refuses your own. See [Deployment](/docs/deployment/) for the values that must agree.
 
