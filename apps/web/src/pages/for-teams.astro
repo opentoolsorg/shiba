@@ -1,0 +1,102 @@
+---
+import SalesPage from '../components/marketing/SalesPage.astro';
+import { TALK } from '../data/custom-agents';
+import { EARLY } from '../data/site-navigation';
+
+const description = 'Shiba for teams: AI employees in your own Cloudflare account, with your own model keys, a yes before every run and a receipt after it. Open source under AGPL-3.0-only.';
+const title = 'Shiba for teams: AI employees in your own Cloudflare account';
+const schema = {
+	'@context': 'https://schema.org',
+	'@type': 'WebPage',
+	name: title,
+	description,
+	url: 'https://tryshiba.dev/for-teams/',
+};
+
+const path = [
+	{ title: 'Prepared', text: 'Shiba writes the plan' },
+	{ title: 'Frozen', text: 'The job cannot change after you read it' },
+	{ title: 'Approved', text: 'A person says yes', you: true },
+	{ title: 'Run', text: 'In a separate workspace' },
+	{ title: 'Recorded', text: 'The run leaves a receipt' },
+];
+---
+
+<SalesPage
+	title={title}
+	description={description}
+	path="/for-teams/"
+	crumb="For teams"
+	heading="AI employees your company can own."
+	lead="They run in your Cloudflare account, with your keys. A person approves each run, and each run leaves a receipt."
+	coat="operations"
+	state="asking"
+	more={{ label: 'Read the self-hosting guide', href: '/docs/self-hosting/' }}
+	end={{ title: 'Show us one job.', lead: 'We set it up with you, and you check the result.' }}
+	schema={schema}
+>
+	<section class="tight" aria-labelledby="own-title">
+		<div class="wrap">
+			<h2 id="own-title" class="mb">Why run it in your own account.</h2>
+			<div class="cards3">
+				<article><h3>Your data stays with you</h3><p>Tasks, files and run records live in your Cloudflare account. Shiba uses Workers, Durable Objects, D1 and R2 there. See <a href="/docs/self-hosting/">what runs where</a>.</p></article>
+				<article><h3>Your model keys stay with you</h3><p>Keys go in your own AI Gateway. On the default setup, they are added outside the workspace, which only sees a placeholder. Read <a href="/docs/model-auth/">model sign-in</a>.</p></article>
+				<article><h3>You can read the code</h3><p>Shiba is open source under AGPL-3.0-only. Your security team can read every line. See <a href="/licensing/">licensing</a>.</p></article>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="run-title">
+		<div class="wrap">
+			<div class="top"><h2 id="run-title">One yes per run. One receipt per run.</h2><p class="lead">Nothing starts before a person approves the exact job. Publishing is a separate yes.</p></div>
+			<div class="stepsline" role="list">{path.map((step) => <div role="listitem" class:list={[step.you && 'you']}><b>{step.title}</b><span>{step.text}</span></div>)}</div>
+			<div class="cards3 after">
+				<article><h3>The job is fixed</h3><p>A digital fingerprint (a hash) ties your yes to the text that you read.</p></article>
+				<article><h3>Publishing waits</h3><p>A yes to the work does not approve a pull request or a post.</p></article>
+				<article><h3>The receipt stays</h3><p>It keeps who approved, what ran, the output, the checks and the gaps. Read <a href="/docs/review/">how to review a run</a>.</p></article>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="safe-title">
+		<div class="wrap honest">
+			<div><h2 id="safe-title">Security, in short.</h2><p class="lead">What is built, and what is not proven yet.</p></div>
+			<div>
+				<ul>
+					<li>On the default setup, model keys and the GitHub token stay out of the workspace.</li>
+					<li>Code access opens only for the repository that you approved.</li>
+					<li>The workspace can reach only a short list of services.</li>
+					<li>There is no SOC 2 or ISO certificate, and no independent audit yet.</li>
+				</ul>
+				<p class="note">The <a href="/security/">security page</a> lists every control, and the full list of gaps.</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="deploy-title">
+		<div class="wrap">
+			<div class="top"><h2 id="deploy-title">Three ways to run it.</h2><p class="lead">Start where your team is today. <a href="/pricing/">See the pricing</a></p></div>
+			<div class="cards3">
+				<article><h3>Self-host</h3><p>Run the whole app in your own Cloudflare account. You pay Cloudflare and your model provider directly.</p><a class="btn quiet" href="/docs/self-hosting/">Read the guide</a></article>
+				<article><h3>Hosted Team plans</h3><p>We host it for your company. Hosted plans cannot start code or file runs yet.</p><a class="btn quiet" href="/pricing/">See the pricing</a></article>
+				<article><h3>Enterprise</h3><p>A forward deployed engineer sets Shiba up with your team, for your own systems and limits.</p><a class="btn quiet" href="/custom-agents/">Meet the engineers</a></article>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="talk-title">
+		<div class="wrap">
+			<div class="panel talk">
+				<div><h2 id="talk-title">Talk to us about your team.</h2><p>Bring one real job. We show you how Shiba would do it, and where it stops.</p></div>
+				<div class="row"><a class="btn" href={TALK.href}>{TALK.label}</a><a class="btn quiet" href={EARLY.href}>{EARLY.label}</a></div>
+			</div>
+		</div>
+	</section>
+</SalesPage>
+
+<style>
+	.cards3 .btn { margin-top: 1rem; }
+	.talk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem 3rem; align-items: center; }
+	.talk p { margin-top: .5rem; color: var(--muted); }
+	@media (max-width: 760px) { .talk { grid-template-columns: minmax(0, 1fr); } }
+</style>

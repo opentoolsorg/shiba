@@ -101,6 +101,7 @@ export const SITE_MENU: SiteMenu[] = [
 		],
 		all: [{ label: 'All use cases', href: '/use-cases/' }, { label: 'All industries', href: '/industries/' }],
 	},
+	{ kind: 'link', label: 'For teams', href: '/for-teams/', active: ['/for-teams/'] },
 	{ kind: 'link', label: 'Pricing', href: '/pricing/', active: ['/pricing/'] },
 	{
 		kind: 'menu', id: 'resources', label: 'Resources', active: ['/docs/', '/reference/', '/blog/', '/research/', '/why-shiba/'],
@@ -128,7 +129,7 @@ export const SITE_MENU: SiteMenu[] = [
 export const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
 	{ title: 'Product', links: [
 		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Company brain', href: '/company-brain/' }, { label: 'Custom agents', href: '/custom-agents/' }, { label: 'Features', href: '/features/' }, { label: 'Use cases', href: '/use-cases/' }, { label: 'Connectors', href: '/connectors/' },
-		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'Pricing', href: '/pricing/' }, { label: 'Book a demo', href: '/demo/' }, { label: 'Early access', href: EARLY.href },
+		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'For teams', href: '/for-teams/' }, { label: 'Pricing', href: '/pricing/' }, { label: 'Book a demo', href: '/demo/' }, { label: 'Early access', href: EARLY.href },
 	] },
 	{ title: 'Employees', links: CREW.map((c) => ({ label: c.name, href: `/employees/#${c.id}` })) },
 	{ title: 'For your business', links: [...BUSINESSES.map((b) => ({ label: b.name, href: `/industries/${b.slug}/` })), { label: 'All industries', href: '/industries/' }] },
