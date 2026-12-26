@@ -2,7 +2,7 @@
  * pnpm run bootstrap — one-command self-hosted deploy with Wrangler.
  * Signs in to Cloudflare, finds the account, workers.dev subdomain and hostname,
  * writes .env (gitignored), then builds and runs `scripts/deploy.ts`. It asks only
- * for what it cannot find; `--advanced` asks every question. Re-run anytime; answers persist.
+ * for what it cannot find; `--advanced` asks every question not already set by the environment. Re-run anytime; answers persist.
  * Node stdlib only.
  */
 import { spawnSync } from "node:child_process";
@@ -11,14 +11,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { effectiveDeploymentEnv, isSensitiveEnvName, mintOperationalSecret, parseDeploymentEnvText, patchEnvText, selectWorkerHost, writeEnvFileAtomic } from "./env-file-lib.ts";
 import { pendingLockFirstWork, readLockFirstState } from "./lock-first-lib.ts";
 import { cloudflareApi } from "./deploy.ts";
-import { liveSecretNames } from "./provision.ts";
-import { chooseAccount, defaultWorkerHostname, FEATURE_PROMPTS, lockFirstWithoutAsking, MONITORING_DEFAULTS, pickAccountAnswer, subdomainOf, WORKER_NAME } from "./setup-defaults.ts";
+import { bootstrapAccessChoice, bootstrapOverride, collectBootstrapTarget, FEATURE_PROMPTS, inspectBootstrapWorker, lockFirstWithoutAsking, MONITORING_DEFAULTS } from "./setup-defaults.ts";
 
 const ENV_FILE = ".env";
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 const ok = (s) => console.log(`  ✓ ${s}`);
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { stdio: "inherit", ...opts });
-const capture = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" });
+const capture = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: "utf8", ...opts });
 
 const env = existsSync(ENV_FILE) ? parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")) : {};
 
@@ -68,14 +67,18 @@ for (const [name, bytes] of [
   ["BETTER_AUTH_BOOTSTRAP_TOKEN", 32],
   ["MODEL_CREDENTIAL_KEY", 32],
 ] as const) {
-  if (env[name]?.trim()) continue;
+  if (env[name]?.trim() || process.env[name]?.trim()) continue;
   env[name] = mintOperationalSecret(name, bytes);
   minted.push(name);
 }
-const ask = async (name, hint, fallback = env[name] ?? "") => {
+const askValue = async (name, hint, fallback) => {
   const shown = fallback && isSensitiveEnvName(name) ? "<kept>" : fallback;
   const answer = (await rl.question(`${name} — ${hint}${shown ? ` [${shown}]` : ""}: `)).trim();
-  env[name] = answer || fallback;
+  return answer || fallback;
+};
+const ask = async (name, hint, fallback = env[name] ?? "") => {
+  if (bootstrapOverride(process.env, name) !== undefined) { ok(`${name} is set by the environment`); return; }
+  env[name] = await askValue(name, hint, fallback);
 };
 
 console.log("\n== shiba-ai-coworker bootstrap ==\n");
@@ -89,7 +92,7 @@ if (!dockerAvailable && !process.env.SANDBOX_IMAGE && !env.SANDBOX_IMAGE) {
 ok(dockerAvailable ? "docker running" : "using pre-pushed SANDBOX_IMAGE without Docker");
 
 // 2. Cloudflare credentials: an API token, or the browser sign-in of Wrangler.
-const apiToken = process.env.CLOUDFLARE_API_TOKEN || env.CLOUDFLARE_API_TOKEN;
+const apiToken = (process.env.CLOUDFLARE_API_TOKEN ?? env.CLOUDFLARE_API_TOKEN)?.trim();
 const hasApiToken = Boolean(apiToken);
 const hasWranglerToken = () => {
   try { return Boolean(JSON.parse(capture("npx", ["wrangler", "auth", "token", "--json"]).stdout).token); } catch { return false; }
@@ -101,72 +104,62 @@ if (!hasApiToken && !hasWranglerToken()) {
     process.exit(1);
   }
 }
-const who = capture("npx", ["wrangler", "whoami"]);
+const who = capture("npx", ["wrangler", "whoami"], hasApiToken ? { env: { ...process.env, CLOUDFLARE_API_TOKEN: apiToken } } : {});
 const accountEmail = (/associated with the email (\S+?)\.?\s/.exec(`${who.stdout}${who.stderr}`) ?? [])[1] ?? "";
 ok(hasApiToken ? "using CLOUDFLARE_API_TOKEN" : "signed in to Cloudflare");
 
-// 3. Config. Found from the Cloudflare sign-in where it can be; `--advanced` asks every question.
+// 3. Config. Discover the target, with explicit environment overrides kept authoritative.
 console.log("\n== Cloudflare target ==");
 const api = cloudflareApi(apiToken);
-const preset = (name) => process.env[name]?.trim() || env[name]?.trim() || "";
-if (preset("CLOUDFLARE_ACCOUNT_ID")) env.CLOUDFLARE_ACCOUNT_ID = preset("CLOUDFLARE_ACCOUNT_ID");
-else {
-  const found = chooseAccount(await api.listAccounts().catch(() => []));
-  if ("account" in found) {
-    env.CLOUDFLARE_ACCOUNT_ID = found.account.id;
-    ok(`Cloudflare account ${found.account.name}`);
-  } else if (found.choices.length) {
-    for (const [i, choice] of found.choices.entries()) console.log(`  ${i + 1}. ${choice.name} (${choice.id})`);
-    const picked = pickAccountAnswer(await rl.question("Which account gets Shiba? Enter its number: "), found.choices);
-    if (picked) env.CLOUDFLARE_ACCOUNT_ID = picked;
+let target;
+let workerExists;
+let kept;
+try {
+  if (process.env.SHIBA_SELF_HOST !== undefined && process.env.SHIBA_SELF_HOST !== "1")
+    throw new Error("Bootstrap is only for self-hosting; unset SHIBA_SELF_HOST or set it to 1.");
+  target = await collectBootstrapTarget({
+    saved: env, processEnv: process.env, advanced, api, ask: askValue, notice: ok,
+    choose: async (choices) => {
+      for (const [i, choice] of choices.entries()) console.log(`  ${i + 1}. ${choice.name} (${choice.id})`);
+      return rl.question("Which account gets Shiba? Enter its number: ");
+    },
+  });
+  // Do not proceed to .env or deployment when inspection is inconclusive.
+  try {
+    ({ workerExists, kept } = await inspectBootstrapWorker(api, target.CLOUDFLARE_ACCOUNT_ID, minted));
+  } catch {
+    throw new Error("Could not verify the selected Worker and its existing secrets. Nothing was saved or deployed. Check Cloudflare permissions and retry.");
   }
-}
-if (advanced || !env.CLOUDFLARE_ACCOUNT_ID) await ask("CLOUDFLARE_ACCOUNT_ID", "32-character account id (not a secret)");
-if (!/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? "")) {
-  console.log("CLOUDFLARE_ACCOUNT_ID must be 32 lowercase hexadecimal characters. Nothing was saved.");
+} catch (error) {
+  console.log(error.message);
   process.exit(1);
 }
-if (!env.WORKERS_SUBDOMAIN?.trim()) {
-  const subdomain = subdomainOf(await api.request("GET", `/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/subdomain`).catch(() => null));
-  if (subdomain) {
-    env.WORKERS_SUBDOMAIN = subdomain;
-    ok(`workers.dev subdomain ${subdomain}`);
-  }
-}
-if (advanced || !env.WORKERS_SUBDOMAIN?.trim()) {
-  if (!env.WORKERS_SUBDOMAIN?.trim()) console.log("No workers.dev subdomain found. Pick one in the Cloudflare dashboard under Workers & Pages, or type it here.");
-  await ask("WORKERS_SUBDOMAIN", "your account's workers.dev subdomain (the <x> in *.<x>.workers.dev)");
-}
-if (!env.WORKER_HOSTNAME && env.WORKERS_SUBDOMAIN) env.WORKER_HOSTNAME = defaultWorkerHostname(env.WORKERS_SUBDOMAIN);
-if (advanced || !env.WORKER_HOSTNAME) await ask("WORKER_HOSTNAME", "public dashboard hostname", env.WORKER_HOSTNAME);
-else ok(`dashboard hostname ${env.WORKER_HOSTNAME} (set WORKER_HOSTNAME in .env for your own domain)`);
-env.SHIBA_SELF_HOST = "1";
-// A new key would sign everybody out and make saved provider keys unreadable, so a key that the Worker has always wins.
-// The setup token is different: it guards only the first sign-up, and nobody can read the old one, so the new one wins.
-const workerExists = await api.getWorkerService(env.CLOUDFLARE_ACCOUNT_ID, WORKER_NAME).then(Boolean, () => true);
-const kept = minted.length && workerExists
-  ? (await liveSecretNames(api, env.CLOUDFLARE_ACCOUNT_ID, WORKER_NAME)).filter((name) => minted.includes(name) && name !== "BETTER_AUTH_BOOTSTRAP_TOKEN")
-  : [];
+Object.assign(env, target, { SHIBA_SELF_HOST: "1" });
+// Existing remote keys beat newly minted ones; the one-time bootstrap token remains an exception.
 for (const name of kept) delete env[name];
 if (kept.length) ok(`the Worker keeps its own ${kept.join(", ")}; .env has no copy`);
 
 console.log("\n== Sign-in ==");
-if (hasApiToken) {
-  await ask("ACCESS_EMAILS", "emails allowed to sign in with Cloudflare Access, comma-separated", env.ACCESS_EMAILS ?? accountEmail);
-} else if (env.ACCESS_EMAILS?.trim()) {
+const access = bootstrapAccessChoice(env, process.env, hasApiToken, accountEmail);
+let effectiveAccessEmails = access.emails;
+if (access.ask) {
+  await ask("ACCESS_EMAILS", "emails allowed to sign in with Cloudflare Access, comma-separated", access.emails);
+  effectiveAccessEmails = env.ACCESS_EMAILS?.trim() ?? "";
+} else if (access.requiresToken) {
   save();
   console.log("Cloudflare Access needs CLOUDFLARE_API_TOKEN with the deploy permissions and `Access: Apps and Policies Edit`.");
-  console.log("Answers saved. Add CLOUDFLARE_API_TOKEN to .env, or clear ACCESS_EMAILS there, then re-run `pnpm run bootstrap`.");
+  console.log("Answers saved. Add CLOUDFLARE_API_TOKEN, or clear ACCESS_EMAILS in .env and any exported override, then re-run `pnpm run bootstrap`.");
   process.exit(1);
-} else {
-  ok("built-in sign-in: the first account needs BETTER_AUTH_BOOTSTRAP_TOKEN from .env");
+}
+if (!effectiveAccessEmails) {
+  ok("built-in sign-in: the first account needs BETTER_AUTH_BOOTSTRAP_TOKEN from .env or the deployment environment");
   console.log("  For Cloudflare Access instead, add CLOUDFLARE_API_TOKEN to .env and re-run.");
   console.log("  Did this install use Cloudflare Access before? Delete the Access applications shiba-ai-coworker and\n  shiba-ai-coworker-machine-callers in Cloudflare One. They guard the hostname until you do.");
 }
 
 for (const [name, hint, fallback] of MONITORING_DEFAULTS) {
   if (advanced) await ask(name, hint, env[name] ?? fallback);
-  else env[name] ??= fallback;
+  else if (bootstrapOverride(process.env, name) === undefined) env[name] ??= fallback;
 }
 if (advanced) {
   console.log("\n== Optional features (1 = on, 0 = off, blank = default; stored as plain vars) ==");
@@ -178,6 +171,12 @@ save();
 ok(".env written (mode 600, gitignored) — the deploy uploads every Worker secret present there");
 console.log("Secret values are never typed into this terminal. Edit .env directly for optional tokens/keys/DSNs, then re-run `pnpm run bootstrap`.");
 const deploymentEnv = effectiveDeploymentEnv(parseDeploymentEnvText(readFileSync(ENV_FILE, "utf8")), process.env);
+// Pin the exact checked target and auth lane; the deploy cannot fall back to a different exported target.
+Object.assign(deploymentEnv, target, { SHIBA_SELF_HOST: "1", ACCESS_EMAILS: effectiveAccessEmails, CLOUDFLARE_API_TOKEN: apiToken ?? "" });
+for (const name of minted) if (!process.env[name]?.trim() && process.env[name] !== undefined) {
+  if (kept.includes(name)) delete deploymentEnv[name];
+  else deploymentEnv[name] = env[name];
+}
 
 // 4. Build + deploy. Settings come only from .env. A secret removed from .env stays on the Worker until `wrangler secret delete`.
 // A matching incomplete install always resumes lock-first. Without state, ask before
@@ -190,6 +189,10 @@ if (host !== "<worker-host>") {
   const pending = pendingLockFirstWork(state, { stage: "live", host });
   // Lock-first waits for Cloudflare Access, so it applies only to an install that uses it.
   const usesAccess = Boolean(deploymentEnv.ACCESS_EMAILS?.trim());
+  if (usesAccess && sameInstall && !workerExists && !pending.deployPhases.includes("locked")) {
+    console.log("The saved lock-first state says the Worker was already created, but Cloudflare reports it missing. No deploy started; use a fresh checkout for a new install or recover the existing deployment.");
+    process.exit(1);
+  }
   let lockFirst = usesAccess && sameInstall && (pending.deployPhases.length > 0 || pending.wake);
   if (!sameInstall && lockFirstWithoutAsking({ usesAccess, workerExists })) {
     lockFirst = true;

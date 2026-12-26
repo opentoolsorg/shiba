@@ -55,7 +55,7 @@ Steps:
    CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID I provide through .env.
 2. Run `pnpm install`, then `pnpm run bootstrap`. It signs in to Cloudflare in
    the browser, finds the account, workers.dev subdomain and hostname, writes
-   .env, and deploys. `pnpm run bootstrap --advanced` asks every question.
+   .env, and deploys. `pnpm run bootstrap --advanced` asks every question that is not already set by the environment.
    Edit .env directly for optional secrets, then re-run bootstrap.
 3. Confirm the bootstrap applied remote D1 migrations. If this is a wrangler-only
    rollback install instead, ask me first, then run

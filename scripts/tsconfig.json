@@ -50,6 +50,8 @@
     "reason-network-companion.ts",
     "schema-snapshot.test.ts",
     "schema-snapshot.ts",
+    "setup-defaults.ts",
+    "setup-defaults.test.ts",
     "setup-morph-skills.ts",
     "source-layout.ts",
     "stage-config.test.ts",
