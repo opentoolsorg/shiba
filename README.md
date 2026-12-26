@@ -105,7 +105,7 @@ Prices and plan details are on [the pricing page](https://tryshiba.dev/pricing/)
 
 ## Product tour
 
-**Watch one job from the question to the result.** The team asks, an AI employee answers, one person approves, and the report comes back.
+**Watch one job from the question to the result.** The team asks, one person approves, and the report comes back.
 
 <img src="docs/readme/demo.gif" alt="Example in five steps: the team asks, a task waits for approval, a person approves the run, the AI employee works, and the report is ready" width="100%">
 
