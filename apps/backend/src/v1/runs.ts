@@ -1,5 +1,11 @@
-import type { DelegatedRun } from "@shiba/shared";
+import { isActiveStatus, type DelegatedRun } from "@shiba/shared";
+import { z } from "zod";
+import { publicRunMessage, runTimedOut } from "../public-error.js";
+import type { V1Principal } from "../v1-auth.js";
 import type { V1Context } from "./context.js";
+import { pageAfter, pageLimit } from "./paging.js";
+import { v1RunQueueBody } from "./run-intake.js";
+import { wordsUpTo } from "./text.js";
 
 /** Metadata only: never project durable artifact bodies or storage keys. */
 export function runDeliverableFields(run: DelegatedRun) {
@@ -64,4 +70,71 @@ export async function readAllRuns(ctx: Pick<V1Context, "forward">): Promise<Dele
     offset = Number(body.nextOffset);
   }
   return Response.json({ ok: false, error: "run_pagination_limit" }, { status: 502 });
+}
+
+const iso = (at: number) => new Date(at).toISOString();
+const finishedAt = (run: DelegatedRun) => isActiveStatus(run.status) ? null : iso(run.updatedAt);
+
+export function runState(threadId: string, run: DelegatedRun) {
+  const messages = runMessages(run);
+  return { runId: threadId, status: runStatus(run), finishedAt: finishedAt(run), ...runDeliverableFields(run),
+    userMessage: messages[0]!, assistantMessage: messages[1] ?? null };
+}
+
+export function runRow(threadId: string, run: DelegatedRun) {
+  const startedAt = run.signals?.find((signal) => signal.kind === "harness.started")?.at;
+  return { id: threadId, threadId, status: runStatus(run), ...runDeliverableFields(run),
+    createdAt: iso(run.createdAt), startedAt: startedAt !== undefined ? iso(startedAt) : null, finishedAt: finishedAt(run) };
+}
+
+/** Why a run failed, in words for a person; null when it did not fail. */
+export function runFailure(run: DelegatedRun) {
+  if (runStatus(run) !== "failed") return null;
+  return { code: run.errorCode ?? "unknown", message: publicRunMessage(run) ?? "Sorry, an error occurred", timedOut: runTimedOut(run) };
+}
+
+export function activityBounds(run: DelegatedRun) {
+  const items = runActivity(run);
+  const firstActivityAt = items[0]?.createdAt ?? null;
+  const lastActivityAt = items.at(-1)?.createdAt ?? null;
+  const durationMs = firstActivityAt && lastActivityAt ? Math.max(0, Date.parse(lastActivityAt) - Date.parse(firstActivityAt)) : null;
+  return { firstActivityAt, lastActivityAt, durationMs };
+}
+
+export function activityPage(run: DelegatedRun, query: { limit?: string | undefined; cursor?: string | undefined; pagination?: string | undefined }) {
+  const limit = pageLimit(query.limit ?? "100");
+  if (limit === null || (query.pagination !== undefined && query.pagination !== "cursor")) return "invalid_request";
+  const paged = pageAfter(runActivity(run), query.cursor ?? null, limit, (item) => item.id);
+  if (!paged) return "invalid_cursor";
+  return { items: paged.page, hasMore: paged.nextCursor !== null, nextCursor: paged.nextCursor,
+    activitySpanDurationMs: activityBounds(run).durationMs, activeDurationMs: null, activeDurationProvenance: "unknown" as const };
+}
+
+/** The body of a stop or a retry. */
+export const runActionSchema = z.looseObject({
+  clientOperationId: wordsUpTo(64).optional(),
+});
+
+export const idempotencyKeySchema = wordsUpTo(128).optional();
+
+/** The queue request that starts the same task again. */
+export function retryRequest(principal: V1Principal, threadId: string, run: DelegatedRun, key: string | undefined) {
+  return v1RunQueueBody(principal, {
+    repoUrl: run.repoUrl,
+    task: run.task,
+    baseBranch: run.baseBranch,
+    publishPullRequest: run.publishPullRequest,
+    ...(run.route
+      ? { harness: run.route.harness, codingModel: run.route.modelId, connectionId: run.route.connectionId }
+      : {}),
+    ...(run.route?.reasoningEffort ? { reasoningEffort: run.route.reasoningEffort } : {}),
+    ...(run.runSetup === true ? { runSetup: true } : {}),
+    ...(run.attachments?.length ? { attachments: run.attachments } : {}),
+    ...(run.authAccount ? { authAccount: run.authAccount } : {}),
+    ...(run.runtime ? { runtime: run.runtime } : {}),
+    ...(run.targetMachineId ? { targetMachineId: run.targetMachineId } : {}),
+    ...(run.testCommand ? { testCommand: run.testCommand } : {}),
+    ...(run.expectedDeliverables !== undefined ? { expectedDeliverables: [...run.expectedDeliverables] } : {}),
+    ...(key ? { commandId: `v1:retry:${threadId}:${key}` } : {}),
+  });
 }

@@ -289,3 +289,21 @@ describe("v1 vcs group: behaviors of the legacy path matcher", () => {
     }
   });
 });
+
+describe("text limits of the v1 bodies", () => {
+  // An emoji is two UTF-16 units, and the public limits count units.
+  const emoji = (count: number) => "\u{1F600}".repeat(count);
+  const sha = "a".repeat(40);
+  it.each([
+    ["merge id", "/threads/r1/pr/merge", { expectedHeadSha: sha }, "clientOperationId", 32],
+    ["merge title", "/threads/r1/pr/merge", { expectedHeadSha: sha }, "commitTitle", 128],
+    ["merge message", "/threads/r1/pr/merge", { expectedHeadSha: sha }, "commitMessage", 32_768],
+    ["retry id", "/threads/r1/retry", {}, "clientOperationId", 32],
+  ])("%s: accepts the limit and refuses one emoji more", async (_name, path, body, field, limit) => {
+    const send = (count: number) => call(path, { method: "POST", body: JSON.stringify({ ...body, [field]: emoji(count) }) });
+    expect((await send(limit)).status).not.toBe(400);
+    const refused = await send(limit + 1);
+    expect(refused.status).toBe(400);
+    expect(refused.forwarded.filter((request) => (request as { method: string }).method !== "GET")).toEqual([]);
+  });
+});

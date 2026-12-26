@@ -1,5 +1,5 @@
 import { repositorySnapshotFixture } from "./repository-snapshot-fixture.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sandboxMock = vi.hoisted(() => ({ getSandbox: vi.fn() }));
 vi.mock("../src/ports/sandbox/client.js", () => ({ getSandbox: sandboxMock.getSandbox }));
@@ -35,41 +35,51 @@ function abortError(): Error {
   return error;
 }
 
+/** Moves the clock over every wait. The handler keeps an early rejection from counting as unhandled. */
+async function settle<T>(pending: Promise<T>): Promise<T> {
+  pending.catch(() => undefined);
+  await vi.runAllTimersAsync();
+  return pending;
+}
+
 describe("withRetry", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it("returns the first success without retrying or delaying", async () => {
     let calls = 0;
     const started = Date.now();
-    const result = await withRetry(FAST, async () => {
+    const result = await settle(withRetry(FAST, async () => {
       calls += 1;
       return "ok";
-    });
+    }));
     expect(result).toBe("ok");
     expect(calls).toBe(1);
-    expect(Date.now() - started).toBeLessThan(50);
+    expect(Date.now() - started).toBe(0);
   });
 
-  it("retries a retryable failure with a real delay, then succeeds", async () => {
+  it("waits the exact delay after a retryable failure, then succeeds", async () => {
     vi.spyOn(Math, "random").mockReturnValue(1); // jitter at its ceiling: exact capped delay
     let calls = 0;
     const started = Date.now();
-    const result = await withRetry({ ...FAST, baseDelayMs: 15 }, async () => {
+    const result = await settle(withRetry({ ...FAST, baseDelayMs: 15 }, async () => {
       calls += 1;
       if (calls === 1) throw new Error("provider returned status 503: overloaded");
       return "ok";
-    });
+    }));
     expect(result).toBe("ok");
     expect(calls).toBe(2);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(8);
+    expect(Date.now() - started).toBe(15);
   });
 
   it("does not retry a terminal failure and rethrows it untouched", async () => {
     const failure = new Error("status 401: unauthorized");
     let calls = 0;
     await expect(
-      withRetry(FAST, async () => {
+      settle(withRetry(FAST, async () => {
         calls += 1;
         throw failure;
-      }),
+      })),
     ).rejects.toBe(failure);
     expect(calls).toBe(1);
   });
@@ -78,10 +88,10 @@ describe("withRetry", () => {
     const failure = abortError();
     let calls = 0;
     await expect(
-      withRetry({ ...FAST, retryIf: () => true }, async () => {
+      settle(withRetry({ ...FAST, retryIf: () => true }, async () => {
         calls += 1;
         throw failure;
-      }),
+      })),
     ).rejects.toBe(failure);
     expect(calls).toBe(1);
   });
@@ -99,7 +109,7 @@ describe("withRetry", () => {
       },
       controller.signal,
     );
-    await expect(pending).rejects.toThrow(/cancelled/i);
+    await expect(settle(pending)).rejects.toThrow(/cancelled/i);
     expect(calls).toBe(1);
     expect(Date.now() - started).toBeLessThan(1000);
   });
@@ -108,11 +118,11 @@ describe("withRetry", () => {
     const controller = new AbortController();
     let calls = 0;
     await expect(
-      withRetry(FAST, async () => {
+      settle(withRetry(FAST, async () => {
         calls += 1;
         controller.abort();
         throw new Error("status 503: overloaded");
-      }, controller.signal),
+      }, controller.signal)),
     ).rejects.toThrow(/cancelled/i);
     expect(calls).toBe(1);
   });
@@ -122,10 +132,10 @@ describe("withRetry", () => {
     controller.abort();
     let calls = 0;
     await expect(
-      withRetry(FAST, async () => {
+      settle(withRetry(FAST, async () => {
         calls += 1;
         return "unreachable";
-      }, controller.signal),
+      }, controller.signal)),
     ).rejects.toThrow();
     expect(calls).toBe(0);
   });
@@ -133,10 +143,10 @@ describe("withRetry", () => {
   it("throws RetryExhaustedError carrying the last error after maxAttempts", async () => {
     const last = new Error("status 503: still overloaded");
     let calls = 0;
-    const error = await withRetry(FAST, async () => {
+    const error = await settle(withRetry(FAST, async () => {
       calls += 1;
       throw last;
-    }).then(
+    })).then(
       () => new Error("unreachable"),
       (caught: unknown) => caught,
     );
@@ -153,10 +163,10 @@ describe("withRetry", () => {
     const terminal = new Error("status 401: unauthorized");
     let calls = 0;
     await expect(
-      withRetry(FAST, async () => {
+      settle(withRetry(FAST, async () => {
         calls += 1;
         throw calls === 1 ? new Error("status 500") : terminal;
-      }),
+      })),
     ).rejects.toBe(terminal);
     expect(calls).toBe(2);
   });
@@ -173,26 +183,23 @@ describe("withRetry", () => {
       },
       controller.signal,
     );
-    // Let the first failure land and the long backoff begin before aborting,
-    // so the interrupt hits the wait — not the entry check or the catch path.
-    // [T42 timing exemption — marked per §18.3: the property under test is
-    // that the backoff WAIT itself is interruptible; there is no signal to
-    // await because "the delay has begun" is observable only as elapsed
-    // scheduling. The assertion below pins the abort latency, not a sync.]
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // One second into the 60 second wait, so the abort hits the wait itself,
+    // not the entry check or the catch path.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(calls).toBe(1);
     const started = Date.now();
     controller.abort();
-    await expect(pending).rejects.toThrow(/cancelled/i);
+    await expect(settle(pending)).rejects.toThrow(/cancelled/i);
     expect(Date.now() - started).toBeLessThan(1000);
     expect(calls).toBe(1);
   });
 
   it("rejects with a message the envelope classifier still reads as exhaustion", async () => {
     let calls = 0;
-    const error = await withRetry(FAST, async () => {
+    const error = await settle(withRetry(FAST, async () => {
       calls += 1;
       throw new Error("status 503: overloaded");
-    }).then(
+    })).then(
       () => new Error("unreachable"),
       (caught: unknown) => caught,
     );

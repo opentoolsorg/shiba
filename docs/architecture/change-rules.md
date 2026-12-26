@@ -111,14 +111,16 @@ Rules for new Effect code:
 - Read the installed source first (`apps/backend/node_modules/effect`, version
   4). Examples for version 2 or 3 are wrong here. `.agents/skills/effect/SKILL.md`
   is the checklist for this work.
-- Give a reusable function a name: `Effect.fn("Preview.take")`.
+- Give a reusable function a name: `Effect.fn("Preview.take")`. The log line
+  `api_v1.unexpected_failure` shows these names in `operation`.
 - Every retry has an end. Use `withRetry`, except when the service says how long
   to wait (Teams, Slack).
 - Pass the stop signal to every wait that a person can stop.
 - Keep an API handler thin: read the request, call one function, translate the
-  error.
-- Test time with `TestClock` from `effect/testing`, not with a real wait.
-  `tool-chrome-browser.test.ts` has an example.
+  error. The logic of `/api/v1` is plain TypeScript in `apps/backend/src/v1`, and
+  Zod schemas there check the bodies.
+- Do not wait in a test. Move the clock with `TestClock` from `effect/testing`
+  (an Effect) or `vi.useFakeTimers()` (a Promise function).
 
 Change old code to these rules only when you work there anyway.
 
@@ -127,7 +129,7 @@ The Effect seams are:
 | Seam | What Effect does there |
 |---|---|
 | `packages/shared/src/api/v1` | the `/api/v1` contract: `HttpApi` groups and their schemas |
-| `apps/backend/src/api/v1` | the handlers of that contract, built with `Layer` |
+| `apps/backend/src/api/v1` | the thin handlers of that contract, built with `Layer` |
 | `effect/runtime.ts`, `run-errors.ts` | the Promise boundary and the tagged run error |
 | `sandbox/lifecycle.ts` | `acquireRelease` for containers. Only tests call it now; a live run cleans up in `executeDelegatedTask` |
 | `preview/with-static-preview.ts` | the file server, port and browser of a preview, always closed |
