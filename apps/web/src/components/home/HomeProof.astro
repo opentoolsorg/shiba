@@ -1,0 +1,55 @@
+---
+import { PROOF, proofProblems, proofReady } from '../../data/proof';
+
+/** Real evidence: one dated run and user quotes. Renders nothing until `PROOF` holds real content. */
+const problems = proofProblems(PROOF);
+if (problems.length) throw new Error(`src/data/proof.ts is not valid: ${problems.join('; ')}`);
+const { run, quotes } = PROOF;
+const lead = run && quotes.length ? 'A real run with its receipt, and what people said after using it.' : run ? 'A real run, with its receipt.' : 'What people said after using it.';
+const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+---
+
+{proofReady(PROOF) && (
+	<section id="proof" class="tight" aria-labelledby="proof-title">
+		<div class="wrap">
+			<div class="top"><h2 id="proof-title">Seen working.</h2><p class="lead">{lead}</p></div>
+			{run && (
+				<div class="run">
+					<video src={run.video.src} poster={run.video.poster} controls preload="none" playsinline aria-label={run.title}></video>
+					<div>
+						<time datetime={run.date}>{day(run.date)}</time>
+						<h3>{run.title}</h3>
+						<p>{run.summary}</p>
+						<a class="btn quiet" href={run.receipt}>Read the receipt</a>
+					</div>
+				</div>
+			)}
+			{quotes.length > 0 && (
+				<div class="cards3 quotes">
+					{quotes.map((q) => (
+						<figure>
+							<blockquote><p>{q.quote}</p></blockquote>
+							<figcaption><b>{q.link ? <a href={q.link}>{q.name}</a> : q.name}</b><span>{q.role}, {q.company}</span></figcaption>
+						</figure>
+					))}
+				</div>
+			)}
+		</div>
+	</section>
+)}
+
+<style>
+	.run { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.5rem 3rem; align-items: center; }
+	.run video { width: 100%; aspect-ratio: 16 / 9; border-radius: 24px; background: var(--panel); object-fit: cover; }
+	.run time { color: var(--muted); font-variant-numeric: tabular-nums; }
+	.run h3 { margin-top: .4rem; font-size: 1.45rem; letter-spacing: -.03em; }
+	.run p { margin-top: .5rem; color: var(--muted); }
+	.run .btn { margin-top: 1.2rem; }
+	.quotes { margin-top: clamp(1.6rem, 3vw, 2.6rem); }
+	figure { margin: 0; border-top: 1px solid var(--line2); padding-top: 1.1rem; }
+	blockquote { margin: 0; }
+	blockquote p { font-size: 1.15rem; letter-spacing: -.015em; color: var(--ink); }
+	figcaption { margin-top: .8rem; display: grid; gap: .15rem; }
+	figcaption span { color: var(--muted); font-size: .96rem; }
+	@media (max-width: 760px) { .run { grid-template-columns: minmax(0, 1fr); } }
+</style>

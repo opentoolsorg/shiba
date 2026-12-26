@@ -26,6 +26,7 @@ export async function GET() {
 		{ path: '/custom-agents/' },
 		{ path: '/connectors/' },
 		{ path: '/why-shiba/' },
+		{ path: '/for-teams/' },
 		{ path: '/licensing/' },
 		{ path: '/pricing/' },
 		{ path: '/demo/' },
