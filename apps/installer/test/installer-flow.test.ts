@@ -314,6 +314,13 @@ test("OAuth PKCE callback encrypts tokens and rejects state mismatch", async () 
   );
   assert.equal(mismatch.response.status, 500);
   assert.equal(tokenRequestBody, "");
+  const forgedError = await post(
+    session,
+    "/internal/oauth/callback",
+    { error: "access_denied", state: "wrong-state", origin: "https://installer.test" },
+    "",
+  );
+  assert.equal(forgedError.response.status, 500);
 
   const callback = await post(
     session,

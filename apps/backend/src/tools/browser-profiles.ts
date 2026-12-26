@@ -52,6 +52,11 @@ export function normalizeBrowserProfileState(origin: string, cookies: CookiePara
 
 /** The row that marks a revoke of everything. It also counts for a site that has no row yet. */
 const ALL_SITES = "*";
+// Every revoke advances this revision in the same D1 batch, including two in the same millisecond.
+const REVOCATION_EPOCH = "**";
+const isMarker = (row: ProfileRow) => row.origin === ALL_SITES || row.origin === REVOCATION_EPOCH;
+const epochRevision = (rows: ProfileRow[]) => rows.find((row) => row.origin === REVOCATION_EPOCH)?.revision ?? 0;
+const unchangedEpoch = `COALESCE((SELECT revision FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = '**'), 0) = ?`;
 
 interface ProfileRow {
   origin: string;
@@ -75,13 +80,13 @@ async function readRows(db: D1Database, profile: BrowserProfileRef, extra = ""):
  */
 function siteState(rows: ProfileRow[], origin: string) {
   const site = browserSite(new URL(origin).hostname);
-  const own = rows.filter((row) => row.origin !== ALL_SITES && browserSite(new URL(row.origin).hostname) === site);
+  const own = rows.filter((row) => !isMarker(row) && browserSite(new URL(row.origin).hostname) === site);
   const revokedAt = Math.max(0, ...own.map((row) => row.revoked_at ?? 0));
   return { own, revokedAt, live: own.filter((row) => row.updated_at > revokedAt) };
 }
 
 function liveRows(rows: ProfileRow[]): ProfileRow[] {
-  return rows.filter((row) => row.origin !== ALL_SITES && siteState(rows, row.origin).live.includes(row));
+  return rows.filter((row) => !isMarker(row) && siteState(rows, row.origin).live.includes(row));
 }
 
 /**
@@ -111,18 +116,18 @@ export async function saveBrowserProfileState(env: ProfileEnv, profile: BrowserP
   if (openedAt <= Math.max(revokedAt, allRevokedAt)) return false;
   if (revokedAt && !live.length) return false;
   const ciphertext = await encryptSecret(JSON.stringify(state), env, purpose, aad(profile, state.origin));
-  // A revoke that arrives after the read above must win, so the write looks for a newer one.
+  // A revoke that arrives after the read above must win, even at the same clock timestamp.
   const result = await env.AGENT_AUDIT.prepare(
     `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
      SELECT ?, ?, ?, ?, 1, ?
-     WHERE NOT EXISTS (SELECT 1 FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND revoked_at > ?)
+     WHERE ${unchangedEpoch}
      ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
        state_ciphertext = excluded.state_ciphertext,
        revision = browser_profile_states.revision + 1,
        updated_at = excluded.updated_at`,
   ).bind(
     profile.orgId, profile.employeeId, state.origin, ciphertext, Math.max(Date.now(), revokedAt + 1),
-    profile.orgId, profile.employeeId, Math.max(0, ...rows.map((row) => row.revoked_at ?? 0)),
+    profile.orgId, profile.employeeId, epochRevision(rows),
   ).run();
   return Boolean(result.meta.changes);
 }
@@ -143,21 +148,27 @@ export async function listBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, pr
 /** Binds an address with no cookies. After a revoke, this is how a person allows the whole site again. */
 export async function bootstrapBrowserProfileState(env: ProfileEnv, profile: BrowserProfileRef, origin: string): Promise<BrowserProfileMetadata> {
   const db = env.AGENT_AUDIT!;
-  const { revokedAt, live } = siteState(await readRows(db, profile), origin);
+  const rows = await readRows(db, profile);
+  const { revokedAt, live } = siteState(rows, origin);
   const existing = live.find((row) => row.origin === origin);
   if (existing) return { origin, revision: existing.revision, updatedAt: existing.updated_at };
   const state = normalizeBrowserProfileState(origin, []);
   if (!state) throw new Error("Invalid browser profile origin.");
   const ciphertext = await encryptSecret(JSON.stringify(state), env, purpose, aad(profile, origin));
-  await db.prepare(
+  const result = await db.prepare(
     `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at)
-     VALUES (?, ?, ?, ?, 1, ?)
+     SELECT ?, ?, ?, ?, 1, ? WHERE ${unchangedEpoch}
      ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
        state_ciphertext = excluded.state_ciphertext,
        revision = browser_profile_states.revision + 1,
        updated_at = excluded.updated_at
      WHERE browser_profile_states.updated_at <= ?`,
-  ).bind(profile.orgId, profile.employeeId, origin, ciphertext, Math.max(Date.now(), revokedAt + 1), revokedAt).run();
+  ).bind(profile.orgId, profile.employeeId, origin, ciphertext, Math.max(Date.now(), revokedAt + 1), profile.orgId, profile.employeeId, epochRevision(rows), revokedAt).run();
+  if (!result.meta.changes) {
+    const refreshed = siteState(await readRows(db, profile), origin).live.find((row) => row.origin === origin);
+    if (!refreshed) throw new Error("Browser sign-in changed during bootstrap; retry explicitly.");
+    return { origin, revision: refreshed.revision, updatedAt: refreshed.updated_at };
+  }
   const row = await db.prepare(
     `SELECT revision, updated_at FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = ?`,
   ).bind(profile.orgId, profile.employeeId, origin).first<{ revision: number; updated_at: number }>();
@@ -172,16 +183,27 @@ export async function revokeBrowserProfileStates(env: Pick<Env, "AGENT_AUDIT">, 
   const now = Date.now();
   const own = origin ? siteState(rows, origin).own : rows;
   const origins = origin ? new Set([origin, ...own.map((row) => row.origin)]) : [ALL_SITES];
+  // Take the revoke timestamp from D1 at write time, fencing even a sibling saved
+  // after the read above. The epoch revision (not timestamp) fences racing writes.
+  const epoch = db.prepare(
+    `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
+     SELECT ?, ?, '**', '', 1, stamp, stamp FROM
+       (SELECT MAX(?, COALESCE(MAX(updated_at), 0)) AS stamp FROM browser_profile_states WHERE org_id = ? AND employee_id = ?) WHERE true
+     ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
+       revision = browser_profile_states.revision + 1, updated_at = excluded.updated_at, revoked_at = excluded.revoked_at`,
+  ).bind(profile.orgId, profile.employeeId, now, profile.orgId, profile.employeeId);
+  const stamp = `SELECT updated_at AS stamp FROM browser_profile_states WHERE org_id = ? AND employee_id = ? AND origin = '**'`;
   await db.batch([
+    epoch,
     ...[...origins].map((address) => db.prepare(
       `INSERT INTO browser_profile_states (org_id, employee_id, origin, state_ciphertext, revision, updated_at, revoked_at)
-       VALUES (?, ?, ?, '', 1, ?, ?)
+       SELECT ?, ?, ?, '', 1, stamp, stamp FROM (${stamp}) WHERE true
        ON CONFLICT(org_id, employee_id, origin) DO UPDATE SET
          state_ciphertext = '', updated_at = excluded.updated_at, revoked_at = excluded.revoked_at`,
-    ).bind(profile.orgId, profile.employeeId, address, now, now)),
+    ).bind(profile.orgId, profile.employeeId, address, profile.orgId, profile.employeeId)),
     ...(origin ? [] : [db.prepare(
-      `UPDATE browser_profile_states SET state_ciphertext = '', updated_at = ?, revoked_at = ? WHERE org_id = ? AND employee_id = ?`,
-    ).bind(now, now, profile.orgId, profile.employeeId)]),
+      `UPDATE browser_profile_states SET state_ciphertext = '', updated_at = (${stamp}), revoked_at = (${stamp}) WHERE org_id = ? AND employee_id = ? AND origin <> '**'`,
+    ).bind(profile.orgId, profile.employeeId, profile.orgId, profile.employeeId, profile.orgId, profile.employeeId)]),
   ]);
   return liveRows(rows).filter((row) => own.includes(row)).length;
 }

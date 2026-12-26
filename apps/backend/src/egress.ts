@@ -111,9 +111,18 @@ function credentialExchangeAllowed(ctx?: OutboundHandlerCtx): boolean {
   return (params as { allowCredentialExchange?: unknown }).allowCredentialExchange === "1";
 }
 
+/** The provider can read an encoded path as the plain one, so every spelling of the exchange path counts. */
+function isCredentialExchangePath(pathname: string): boolean {
+  try {
+    const path = decodeURIComponent(pathname).toLowerCase();
+    return path.includes("exchange_user_api_key") || path.includes("%");
+  } catch {
+    return true;
+  }
+}
+
 function denyCredentialExchangePath(request: Request, ctx?: OutboundHandlerCtx): Response | null {
-  const target = new URL(request.url);
-  if (target.pathname !== "/auth/exchange_user_api_key") return null;
+  if (!isCredentialExchangePath(new URL(request.url).pathname)) return null;
   if (credentialExchangeAllowed(ctx)) return null;
   return new Response("Credential exchange is not available through sandbox egress.", {
     status: 403,

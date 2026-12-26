@@ -37,6 +37,11 @@ If a control says that it needs a deployment operator, a workspace admin role is
 
 **With Cloudflare Access, everyone is an operator.** Shiba treats each person that your Access policy admits as a deployment operator. Keep that policy small. With the built-in login, invited people are not operators.
 
+**When a person leaves**, do both steps:
+
+1. Remove the person from your Access policy or from the workspace. This stops the dashboard sign-in.
+2. Open **Settings → Admin** and revoke each paired phone and connected app of that person. These have their own sign-in, so they keep working until you revoke them.
+
 ## How an employee gets access to a tool
 
 Shiba checks four layers, and each layer that applies must say yes:

@@ -458,6 +458,15 @@ export const ROUTES: readonly RouteEntry[] = [
     "Deployment operator only; the handler checks it.",
   ),
   route(
+    "peopleAccessResponse",
+    "authenticated",
+    "*",
+    "^/api/admin/people-access(?:/|$)",
+    "session",
+    handlers.peopleAccessResponse,
+    "Deployment operator only; the handler checks it.",
+  ),
+  route(
     "share-late",
     "authenticated",
     "*",
@@ -1180,15 +1189,6 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.sentryResponse,
   ),
   route("agents", "model", "*", "^/agents/", "session", handlers.agents),
-  route(
-    "agentResponse",
-    "model",
-    "*",
-    "^/",
-    "session",
-    handlers.agentResponse,
-    "SDK inspects request and returns null when not applicable.",
-  ),
   route("apiMiss", "model", "*", "^/api/", "session", handlers.apiMiss),
   route(
     "public-static",

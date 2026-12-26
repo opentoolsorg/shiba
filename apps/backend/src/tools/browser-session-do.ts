@@ -25,6 +25,7 @@ import {
   checkForPerson,
   inspectBrowserElement,
   rejectCookieBanner,
+  selectorEffectInPage,
   settleBrowserPage,
   teachSkillMarkdown,
   verifyBrowserRefTarget,
@@ -73,8 +74,6 @@ type RecordedStep = Record<string, unknown> & { kind: string; at: number };
 
 type Session = {
   remoteId: string;
-  /** When this browser opened. A sign-in that was revoked later must not be saved again from it. */
-  openedAt?: number;
   targetId?: string;
   expiresAt: number;
   controller?: string;
@@ -85,6 +84,7 @@ type Session = {
   /** The conversation that opened an employee's browser. No other one may use it. */
   owner?: string;
   profileStateDigest?: string;
+  openedAt?: number;
   refs?: BrowserRefMap;
   snapshotRevision?: number;
   cookieBannerRejected?: boolean;
@@ -433,6 +433,22 @@ export class BrowserSession extends DurableObject<Env> {
       );
     if (target.submitLike && !approved)
       throw new BrowserCommandError("Submit-like browser actions require human approval.");
+  }
+
+  /** An employee's click has its own approval level, so this covers Chat and `/mcp`. */
+  private async assertSelectorAction(
+    session: Session,
+    page: Page,
+    command: { kind: "click" | "type"; selector?: string; approved?: boolean },
+  ) {
+    if (!command.selector || command.approved || session.profile) return;
+    const effect = await page.evaluate(selectorEffectInPage, command.selector).catch(() => null);
+    if (!effect)
+      throw new BrowserCommandError("No element on this page matches that CSS selector.");
+    if (command.kind === "click" ? effect.submitsForm : effect.credential)
+      throw new BrowserCommandError(
+        "This element needs human approval. In dashboard Chat, use its browser_snapshot reference, so that the person can approve.",
+      );
   }
 
   private async assertFreshRef(
@@ -827,6 +843,7 @@ export class BrowserSession extends DurableObject<Env> {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
           if (command.ref) await this.assertFreshRef(session, page, target);
+          await this.assertSelectorAction(session, page, command);
           const selector = target.selector;
           await this.act(page, selector, command.approved);
           const settled = await settleBrowserPage(page, 1500);
@@ -844,6 +861,7 @@ export class BrowserSession extends DurableObject<Env> {
           const target = this.resolveRef(session, command.ref, command.selector);
           this.assertRefAction(target, command.approved);
           if (command.ref) await this.assertFreshRef(session, page, target);
+          await this.assertSelectorAction(session, page, command);
           const selector = target.selector;
           await this.act(page, selector, command.approved, command.text);
           const settled = await settleBrowserPage(page, 1000);

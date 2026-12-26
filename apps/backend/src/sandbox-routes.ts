@@ -57,6 +57,7 @@ async function listFilesViaProvider(
   const result = await instance.exec(`ls -la '${quoted}'`, {
     cwd: "/",
     timeoutMs: 15_000,
+    activeOnly: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(result.stderr || result.stdout || `ls failed (${result.exitCode})`);
@@ -102,6 +103,16 @@ export async function handleSandboxRoutes(request: Request, env: Env): Promise<R
   if (denied) return denied;
 
   try {
+    // Only an approved run starts a container. These routes look at one that already runs.
+    if (action === "files" || action === "file" || action === "exec" || action === "diff") {
+      const { instance } = await resolveDebugSandbox(env, sandboxId, selectionCtx);
+      try {
+        await instance.exec("true", { timeoutMs: 5_000, activeOnly: true });
+      } catch {
+        return Response.json({ sandboxId, error: "This sandbox is not running." }, { status: 409 });
+      }
+    }
+
     if (action === "info" && request.method === "GET") {
       let placementId: string | null | undefined = null;
       let processes: unknown[] = [];
@@ -119,7 +130,7 @@ export async function handleSandboxRoutes(request: Request, env: Env): Promise<R
         providerId = resolved.providerId;
         selectionSource = resolved.selectionSource;
         capabilities = sandboxFeatureMatrix(resolved.instance.capabilities);
-        await resolved.instance.exec("true", { timeoutMs: 5_000 });
+        await resolved.instance.exec("true", { timeoutMs: 5_000, activeOnly: true });
         reachable = true;
         if (providerId === "cloudflare" && env.Sandbox) {
           try {
@@ -237,6 +248,7 @@ export async function handleSandboxRoutes(request: Request, env: Env): Promise<R
         const result = await instance.exec(command, {
           cwd: safeCwd,
           timeoutMs: 30_000,
+          activeOnly: true,
         });
         return Response.json({
           sandboxId,
@@ -269,6 +281,7 @@ export async function handleSandboxRoutes(request: Request, env: Env): Promise<R
         const result = await instance.exec("git diff HEAD", {
           cwd: "/workspace",
           timeoutMs: 15_000,
+          activeOnly: true,
         });
         return Response.json({
           sandboxId,

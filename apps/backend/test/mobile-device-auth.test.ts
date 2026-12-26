@@ -67,6 +67,19 @@ describe("mobile paired-device auth", () => {
     expect(replayedPrincipal).toBeNull();
   });
 
+  it("still sees a replay days after the token was used", async () => {
+    const { env: e } = env();
+    const day = 24 * 60 * 60_000, start = Date.now();
+    const pairing = await createPairingCode(e, { userId: "owner@example.test", platform: "ios" });
+    const paired = await redeemPairingCode(e, { code: pairing.code, deviceName: "Phone", platform: "ios" }, start);
+    const second = await refreshDeviceToken(e, paired.refreshToken, start);
+    const third = await refreshDeviceToken(e, second.refreshToken, start + 2 * day);
+    await expect(refreshDeviceToken(e, paired.refreshToken, start + 3 * day)).rejects.toMatchObject({
+      message: expect.stringContaining("replay"),
+    });
+    await expect(refreshDeviceToken(e, third.refreshToken, start + 3 * day)).rejects.toMatchObject({ status: 401 });
+  });
+
   it("revocation invalidates future access tokens", async () => {
     const { env: e } = env();
     const pairing = await createPairingCode(e, {
