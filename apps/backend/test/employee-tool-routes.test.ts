@@ -965,8 +965,41 @@ describe("employee tool local workflow", () => {
       expect([first.kind, second.kind].sort()).toEqual(["created", "replay"]);
       if (first.kind !== "created" && first.kind !== "replay" || second.kind !== "created" && second.kind !== "replay") throw new Error("No receipt");
       expect(first.receipt.invocationId).toBe(second.receipt.invocationId);
+      const replayKey = first.kind === "replay" ? "employee-turn:one" : "employee-turn:two";
+      expect(await rows("SELECT status,error_code FROM capability_invocations WHERE idempotency_key IS NOT NULL ORDER BY status")).toEqual([
+        { status: "denied", error_code: `employee_replay_alias:${first.receipt.invocationId}` }, { status: "dispatching", error_code: null },
+      ]);
       await finishCapabilityInvocation(env_, { invocationId: first.receipt.invocationId, status: "succeeded", now: 1100 });
+      expect(await beginCapabilityInvocation(env_, { ...identity, now: 1200, idempotencyKey: replayKey })).toMatchObject({
+        kind: "replay", receipt: { invocationId: first.receipt.invocationId, status: "succeeded", replayed: true },
+      });
       expect((await beginCapabilityInvocation(env_, { ...identity, now: 1200, idempotencyKey: "employee-turn:three" })).kind).toBe("created");
+      // A missing original can never turn its alias into a fresh write.
+      await env_.AGENT_AUDIT.prepare("DELETE FROM capability_invocations WHERE invocation_id=?").bind(first.receipt.invocationId).run();
+      expect(await beginCapabilityInvocation(env_, { ...identity, now: 1300, idempotencyKey: replayKey })).toMatchObject({
+        kind: "replay", receipt: { status: "unknown_outcome", errorCode: "prior_invocation_receipt_missing" },
+      });
+    });
+
+    it("keeps a newer runtime turn fenced after the earlier unsettled write finishes", async () => {
+      const runTurn = turnRunner(await connector());
+      let release!: () => void, reached!: () => void;
+      const atProvider = new Promise<void>((resolve) => { reached = resolve; });
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      integrations.executeTool.mockImplementationOnce(async () => { reached(); await held; return { ok: true, status: "completed", output: { id: 1 } }; });
+      const a = `run_${"1".repeat(24)}`, b = `run_${"2".repeat(24)}`, c = `run_${"3".repeat(24)}`;
+      const first = runTurn(a);
+      await atProvider;
+      try {
+        expect(await runTurn(b)).toMatchObject({ result: { isError: true, _meta: { "com.shiba/invocation": { status: "in_progress", replayed: true } } } });
+        expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+      } finally { release(); }
+      const original = await first;
+      const receipt = (original.result as { _meta: { "com.shiba/invocation": { invocationId: string } } })._meta["com.shiba/invocation"];
+      expect(await runTurn(b)).toMatchObject({ result: { _meta: { "com.shiba/invocation": { invocationId: receipt.invocationId, status: "succeeded", replayed: true } } } });
+      expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+      expect(await runTurn(c)).toMatchObject({ result: { structuredContent: { ok: true } } });
+      expect(integrations.executeTool).toHaveBeenCalledTimes(2);
     });
 
     it("describes approval depending on the arguments when a ticket can include a reply", () => {

@@ -103,20 +103,38 @@ export async function beginCapabilityInvocation(
       const identity = [input.unsettledWriteSince, input.orgId, input.principal, input.tool, input.argsHash];
       // Both statements execute in one D1 transaction. A second caller can never
       // observe no unsettled row and insert another receipt before this claim.
-      const [, observed] = await env.AGENT_AUDIT.batch<StoredInvocation>([
-        env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO capability_invocations
-          (invocation_id, org_id, principal, tool, args_hash, idempotency_key, status, created_at, updated_at)
-          SELECT ?, ?, ?, ?, ?, ?, 'dispatching', ?, ? WHERE NOT EXISTS (SELECT 1 FROM capability_invocations WHERE ${unsettled})`)
-          .bind(invocationId, input.orgId, input.principal, input.tool, input.argsHash, input.idempotencyKey ?? null, now, now, ...identity),
-        env.AGENT_AUDIT.prepare(`SELECT invocation_id, created_at, updated_at, principal, tool, args_hash, status, approval_id, error_code
-          FROM capability_invocations WHERE org_id=? AND principal=? AND (idempotency_key=? OR invocation_id=? OR (${unsettled}))
-          ORDER BY CASE WHEN idempotency_key=? THEN 0 WHEN invocation_id=? THEN 1 ELSE 2 END, created_at DESC LIMIT 1`)
-          .bind(input.orgId, input.principal, input.idempotencyKey ?? null, invocationId, ...identity, input.idempotencyKey ?? null, invocationId),
-      ]);
-      const row = observed?.results?.[0];
+      const claim = env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO capability_invocations
+        (invocation_id, org_id, principal, tool, args_hash, idempotency_key, status, created_at, updated_at)
+        SELECT ?, ?, ?, ?, ?, ?, 'dispatching', ?, ? WHERE NOT EXISTS (SELECT 1 FROM capability_invocations WHERE ${unsettled})`)
+        .bind(invocationId, input.orgId, input.principal, input.tool, input.argsHash, input.idempotencyKey ?? null, now, now, ...identity);
+      // A newer runtime turn that sees an earlier unsettled write needs its own
+      // stable replay fence, even if the earlier write settles before this turn
+      // restarts. This non-dispatched row is explicitly denied, never dispatching
+      // or succeeded; it cannot block a genuinely new turn after the old write
+      // settles. The original invocation remains the only outcome receipt.
+      const alias = input.idempotencyKey ? [env.AGENT_AUDIT.prepare(`INSERT OR IGNORE INTO capability_invocations
+        (invocation_id, org_id, principal, tool, args_hash, idempotency_key, status, created_at, updated_at, error_code)
+        SELECT ?, ?, ?, ?, ?, ?, 'denied', ?, ?, 'employee_replay_alias:' || invocation_id
+        FROM capability_invocations WHERE ${unsettled} AND invocation_id<>? ORDER BY created_at DESC LIMIT 1`)
+        .bind(`inv-${randomHex(16)}`, input.orgId, input.principal, input.tool, input.argsHash, input.idempotencyKey, now, now, ...identity, invocationId)] : [];
+      const observe = env.AGENT_AUDIT.prepare(`SELECT invocation_id, created_at, updated_at, principal, tool, args_hash, status, approval_id, error_code
+        FROM capability_invocations WHERE org_id=? AND principal=? AND (idempotency_key=? OR invocation_id=? OR (${unsettled}))
+        ORDER BY CASE WHEN idempotency_key=? THEN 0 WHEN invocation_id=? THEN 1 ELSE 2 END, created_at DESC LIMIT 1`)
+        .bind(input.orgId, input.principal, input.idempotencyKey ?? null, invocationId, ...identity, input.idempotencyKey ?? null, invocationId);
+      const results = await env.AGENT_AUDIT.batch<StoredInvocation>([claim, ...alias, observe]);
+      const row = results.at(-1)?.results?.[0];
       if (!row) return { kind: "failed" };
       if (row.tool !== input.tool || row.args_hash !== input.argsHash) return { kind: "payload_conflict" };
       const created = row.invocation_id === invocationId;
+      const originalId = row.status === "denied" ? /^employee_replay_alias:(inv-[a-f0-9]{32})$/.exec(row.error_code ?? "")?.[1] : undefined;
+      if (originalId) {
+        const original = await env.AGENT_AUDIT.prepare(`SELECT invocation_id, created_at, updated_at, principal, tool, args_hash, status, approval_id, error_code
+          FROM capability_invocations WHERE invocation_id=? AND org_id=? AND principal=? AND tool=? AND args_hash=? LIMIT 1`)
+          .bind(originalId, input.orgId, input.principal, input.tool, input.argsHash).first<StoredInvocation>();
+        // The alias itself never authorizes dispatch, including after receipt
+        // pruning. A missing original is unknown rather than a new invocation.
+        return { kind: "replay", receipt: receipt(original ?? { ...row, status: "unknown_outcome", error_code: "prior_invocation_receipt_missing" }, now, true) };
+      }
       return { kind: created ? "created" : "replay", receipt: receipt(row, now, !created) };
     }
     const inserted = await env.AGENT_AUDIT.prepare(

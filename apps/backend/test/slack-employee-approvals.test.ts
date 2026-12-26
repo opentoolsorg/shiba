@@ -204,6 +204,7 @@ describe("approval buttons in an employee's own Slack app", { timeout: 30_000 },
     const f = await fixture();
     const { approve } = await f.review(await f.askRefund());
     const namespace = f.env.EmployeeRuntime;
+    if (!namespace) throw new Error("Fixture runtime is missing.");
     const originalGet = namespace.get.bind(namespace);
     f.env.EmployeeRuntime = { ...namespace, get(id: Parameters<typeof originalGet>[0]) {
       const stub = originalGet(id);
