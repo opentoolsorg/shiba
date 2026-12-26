@@ -21,12 +21,12 @@ describe.skipIf(!built)("new marketing pages", () => {
 
   it("renders the shared menu with disclosure metadata", () => {
     const header = part(page("index.html"), "header");
-    for (const id of ["product", "employees", "use-cases", "resources"]) {
+    for (const id of ["product", "agents", "resources"]) {
       expect(header).toContain(`aria-controls="pane-${id}"`);
       expect(header).toContain(`id="pane-${id}"`);
     }
-    expect(header.match(/data-menu[^>]*aria-expanded="false"/g) ?? []).toHaveLength(4);
-    for (const href of ["/how-it-works/", "/marketplace/", "/pricing/", "/docs/", "/blog/", "/research/", "/waitlist/", "/demo/"]) {
+    expect(header.match(/data-menu[^>]*aria-expanded="false"/g) ?? []).toHaveLength(3);
+    for (const href of ["/how-it-works/", "/agents/", "/marketplace/", "/pricing/", "/docs/", "/blog/", "/research/", "/waitlist/", "/demo/"]) {
       expect(header).toContain(`href="${href}"`);
     }
     expect(header).not.toContain('href="/integrations/"');
@@ -37,8 +37,12 @@ describe.skipIf(!built)("new marketing pages", () => {
     const hrefs = [...new Set([...(part(html, "header") + part(html, "footer")).matchAll(/href="(\/[^"]*)"/g)].map((match) => match[1] ?? ""))];
     expect(hrefs.length).toBeGreaterThan(20);
     const missing = hrefs.filter((href) => {
-      const [path = "", fragment] = href.split("#");
-      const file = join(root, path, "index.html");
+      const { pathname, searchParams, hash } = new URL(href, "https://tryshiba.dev");
+      const fragment = hash ? hash.slice(1) : undefined;
+      const file = join(root, pathname, "index.html");
+      // A link to one group of agents needs that group on the page.
+      const group = searchParams.get("group");
+      if (group && !readFileSync(file, "utf8").includes(`data-group="${group}"`)) return true;
       return !existsSync(file) || (fragment !== undefined && !readFileSync(file, "utf8").includes(`id="${fragment}"`));
     });
     expect(missing).toEqual([]);
@@ -62,6 +66,13 @@ describe.skipIf(!built)("new marketing pages", () => {
       expect(header).not.toMatch(/data-github-stars-count[^>]*>\d/);
       expect(footer).not.toContain("data-github-stars");
       expect(footer).toContain('href="/docs/self-hosting/"');
+    }
+  });
+
+  it("keeps the old links to the employees and the use cases", () => {
+    for (const old of ["employees", "use-cases"]) expect(page(`${old}/index.html`)).toContain('url=/agents/"');
+    for (const role of ["marketing", "operations", "research", "engineering", "sales", "support", "design", "product", "qa-testing"]) {
+      expect(page("agents/index.html")).toContain(`id="${role}"`);
     }
   });
 
