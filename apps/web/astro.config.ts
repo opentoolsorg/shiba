@@ -127,6 +127,8 @@ export default defineConfig({
 	// lets the next page arrive before the click finishes.
 	prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
 	redirects: {
+		// Nimbus links docs pages to this address.
+		'/sitemap-index.xml': '/sitemap.xml',
 		'/welcome': '/docs/overview/',
 		'/integrations': '/marketplace/?type=integration',
 		'/blog/ai-employees-for-small-teams': '/blog/start-with-your-first-ai-employee/',
@@ -141,14 +143,8 @@ export default defineConfig({
 	integrations: [
         nimbus(nimbusConfig, {
 			markdown: { hastPlugins: [tableScroll()] },
-			sitemap: {
-				serialize: (item) => {
-					// App pages can be noindex. src/pages/sitemap.xml.ts knows their state and lists the ready ones.
-					const pathname = new URL(item.url).pathname;
-					if (pathname === '/mascot-preview/' || pathname.startsWith('/blog/category/') || pathname.startsWith('/marketplace/planned-') || /^\/connectors\/[^/]+\//.test(pathname) || (pathname.startsWith('/reference/api/') && pathname !== '/reference/api/')) return undefined;
-					return item;
-				},
-			},
+			// src/pages/sitemap.xml.ts is the only sitemap. public/_redirects sends the old Nimbus addresses to it.
+			sitemap: false,
 		}),
 	],
 });

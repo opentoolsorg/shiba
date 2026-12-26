@@ -29,6 +29,7 @@ const alsoSee = relatedItems(item, INDUSTRIES).filter((entry) => !BUSINESSES.som
 
 <MarketingPage fresh title={title} description={description} path={path} breadcrumbs={breadcrumbs} schema={schema}>
 	<PageTop title={business.title} lead={business.lead} coat={business.coat} more={{ label: 'See how it works', href: '/how-it-works/' }} />
+	{business.slug === 'e-commerce' && <div class="wrap"><p class="fine">Working with Shopify? <a href="/solutions/shopify/">Try the catalog launch reviewer.</a></p></div>}
 	<div class="wrap"><Film class="bigfilm" spec={JOB_FILMS[business.film]} tint={`var(--tint-${business.coat})`} /><p class="fine filmnote">A made-up example. The screens are simplified.</p></div>
 
 	<section aria-labelledby="jobs-title">

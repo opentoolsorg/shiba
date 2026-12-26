@@ -1,3 +1,7 @@
+# The website has one sitemap. Docs pages still link to the old index address.
+/sitemap-index.xml /sitemap.xml 301
+/sitemap-0.xml /sitemap.xml 301
+
 # Retired paths. Astro also emits a meta-refresh page for each of these; a
 # real 301 here is served first, so crawlers get a permanent redirect.
 /welcome /docs/overview/ 301
